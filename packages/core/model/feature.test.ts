@@ -4,6 +4,8 @@
  * names the document and keeps a run out of it; its events and states reach the model's.
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Channel, pair } from "../../kernel/channel.ts";
 import { Engine, type EngineState } from "../../kernel/engine.ts";
@@ -242,7 +244,7 @@ describe("a feature on the model core", () => {
     expect(await host.engine.call(METHOD.hover, { position }, options as never)).toBe("answer");
     expect(asked?.params).toEqual({ textDocument: { uri: expect.any(String) }, position });
     expect(Object.keys(asked?.options ?? {}).sort()).toEqual(["owner", "timeoutMs"]);
-    // `initialize` and a document sync are the kernel's; a run is `outputs.produce()`.
+    // `initialize` and a document sync are the kernel's; a run is `model.run()`.
     await expect(host.engine.call(METHOD.initialize as never, {} as never)).rejects.toThrow(
       TypeError,
     );
@@ -926,5 +928,119 @@ describe("a run's request, served by a feature (D145)", () => {
     );
     expect(() => host.engine.on(METHOD.input as never, () => ({ eof: true }))).toThrow(TypeError);
     expect(() => host.engine.on(METHOD.items as never, () => {})).toThrow(TypeError);
+  });
+});
+
+/**
+ * The members of `FeatureHost` and who uses each (D117): a built-in feature (`core/features/<name>.ts`),
+ * a consumer's site feature (`tests/consumers/**`), or, for the site's counterpart of a power a
+ * built-in feature has that the kernel does not reserve, the place that power is used. A member
+ * with none goes; the comment of each names its user.
+ */
+const USERS: Readonly<
+  Record<
+    string,
+    { features?: readonly string[]; site?: true; counterpart?: { in: string; text: string } }
+  >
+> = {
+  model: {
+    features: [
+      "autorun",
+      "cells",
+      "degradations",
+      "diff",
+      "examples",
+      "input",
+      "lsp",
+      "marks",
+      "session",
+      "share",
+      "stored",
+    ],
+  },
+  options: {
+    features: ["argv", "autorun", "cells", "input", "lsp", "marks", "session", "share", "stored"],
+  },
+  package: { features: ["degradations", "examples"] },
+  slice: {
+    features: ["cells", "degradations", "diff", "input", "input-live", "lsp", "marks", "session"],
+  },
+  "document.contribute": { features: ["cells"], site: true },
+  "document.onCode": { features: ["stored"] },
+  "document.composed": { features: ["cells", "lsp", "session"] },
+  "run.beforeRun": { features: ["session"] },
+  "run.inputs": { features: ["argv", "input", "session"] },
+  "run.serve": { features: ["input-live"] },
+  "run.session": { features: ["session"] },
+  "outputs.invalidate": { features: ["session"] },
+  hold: { counterpart: { in: "features/autorun.ts", text: "core.hold(" } },
+  "editor.part": { features: ["lsp", "marks"] },
+  "engine.call": { features: ["session"], site: true },
+  "engine.tell": { features: ["session"] },
+  "engine.on": { counterpart: { in: "lsp-session.ts", text: "link.on(" } },
+  "engine.onReady": { features: ["degradations"] },
+  emit: { features: ["input", "input-live", "lsp", "marks"], site: true },
+  state: { features: ["input-live"], site: true },
+  onReset: { features: ["input", "session", "stored"] },
+  onDispose: { features: ["autorun", "cells", "lsp", "marks", "session", "stored"] },
+};
+
+describe("the members of FeatureHost (D117)", () => {
+  const core = join(import.meta.dirname, "..");
+  const read = (path: string) => readFileSync(path, "utf8");
+  const sites = [join(import.meta.dirname, "../../../tests/consumers/vite/src/ext/count.ts")].map(
+    read,
+  );
+  const whole = read(join(import.meta.dirname, "feature.ts"));
+  const declared = whole.slice(whole.indexOf("export interface FeatureHost"));
+
+  /** Every function or leaf of the host an installed feature is given, by its path. */
+  function members(): string[] {
+    let host!: FeatureHost;
+    const model = modelOf();
+    model.use(third("acme.walk", (given) => (host = given)));
+    const out: string[] = [];
+    const walk = (value: object, path: string): void => {
+      for (const key of Object.keys(value).sort()) {
+        const at = path === "" ? key : `${path}.${key}`;
+        const member = (value as Record<string, unknown>)[key];
+        if (typeof member === "object" && member !== null && key !== "model") walk(member, at);
+        else out.push(at);
+      }
+    };
+    walk(host, "");
+    return out.sort();
+  }
+
+  it("are exactly the ones listed, each with a user", () => {
+    expect(members()).toEqual(Object.keys(USERS).sort());
+  });
+
+  it("each is used where its row says, and its comment names that user", () => {
+    for (const [path, row] of Object.entries(USERS)) {
+      const used = new RegExp(`\\bhost\\.${path.replace(".", "\\.")}\\b`);
+      for (const name of row.features ?? [])
+        expect(used.test(read(join(core, "features", `${name}.ts`))), `${path} in ${name}`).toBe(
+          true,
+        );
+      if (row.site)
+        expect(
+          sites.some((text) => used.test(text)),
+          `${path} in a site`,
+        ).toBe(true);
+      if (row.counterpart)
+        expect(read(join(core, row.counterpart.in)), path).toContain(row.counterpart.text);
+      // The comment before its declaration.
+      const last = path.split(".").at(-1) ?? path;
+      const at = declared.search(new RegExp(`^ +(?:readonly )?${last}\\b[<(:]`, "m"));
+      expect(at, `${path} is declared`).toBeGreaterThan(0);
+      const comment = declared.slice(declared.lastIndexOf("/**", at), at);
+      if (row.counterpart) expect(comment, path).toContain("counterpart");
+      for (const name of path === "model" ? [] : (row.features ?? []))
+        expect(comment, `${path}'s comment names ${name}`).toContain(
+          `\`${name.replace("stored", "storage")}\``,
+        );
+      if (row.site) expect(comment, `${path}'s comment names a site`).toMatch(/site's feature/);
+    }
   });
 });

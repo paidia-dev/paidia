@@ -381,7 +381,7 @@ describe("the hosts, as a site's feature uses them, over a real worker (D137)", 
     const model = echoModel({ code: 'echo "own"' });
     let host!: FeatureHost;
     model.use({ name: "acme.out", install: (given) => (host = given) });
-    host.outputs.produce("run");
+    void model.run("run");
     await vi.waitFor(() => expect(model.output("run").status).toBe("ok"), { timeout: 10000 });
     expect(model.snapshot.state.stale).toEqual([]);
     host.outputs.invalidate(["run"]);

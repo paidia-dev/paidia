@@ -46,9 +46,17 @@ pg.use(lspFeature).hover(0);
 pg.use(storageFeature);
 ```
 
-The names `@paidia/core` exports are `lspFeature`, `storageFeature`, `shareFeature`,
-`examplesFeature`, `marksFeature`, `remoteFeature`, `cellsFeature`, `inputFeature` and
-`inputLiveFeature`. The feature interface is unstable until 1.0.0 (D117).
+The features `@paidia/core` exports, each as `<name>Feature` with its API type (`LspApi`, …): `argv`,
+`autorun`, `cells`, `degradations`, `diff`, `examples`, `input`, `input-live` (`inputLiveFeature`),
+`lsp`, `marks`, `remote`, `session`, `share` and `storage`. They are all of `FeatureApis`, so
+`await pg.feature("diff")` and `await pg.feature("session")` type-check. Each is a `Feature<Api>`:
+`use()` takes a feature with `install(host)` alone, and the core's own gets what only it may have
+from the model, never from a type of this package.
+
+The feature interface (`Feature`, `FeatureHost`) is as stable as the rest of the API from 1.0.0
+(semver): a minor release adds members and removes or changes none. Each `FeatureHost` member has
+a user among the features above, a site's feature, or a built-in power it gives a site, named in
+its comment (D117).
 
 ## Queries without a view
 

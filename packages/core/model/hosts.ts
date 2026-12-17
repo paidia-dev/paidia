@@ -396,10 +396,6 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
       session: () => sessionName(me),
     },
     outputs: {
-      produce: (id, options = {}) => {
-        const range = ownKey(options, "range");
-        void me.model.run(id, range === undefined ? {} : { range }).then(undefined, () => {});
-      },
       invalidate: (ids) => invalidate(me, ids),
     },
     // A site's feature is told the kind of the start alone: the event or the kernel's token is no
@@ -418,9 +414,7 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
     engine: {
       call: async (row, params, options = {}) => {
         if ((row as Method).admits === "run")
-          throw new TypeError(
-            `${row.name} runs the document: outputs.produce() asks for an output`,
-          );
+          throw new TypeError(`${row.name} runs the document: model.run() asks for an output`);
         // Own keys by name: what else the object carries (a `why`, a `during`) or inherits is not passed on.
         const by = ownKey(options, "by");
         const signal = ownKey(options, "signal");

@@ -148,7 +148,7 @@ export interface ConfigureOptions {
    * which playgrounds use one, `load()` imports it (a lazy `import()` of a module whose default
    * export, or whose `feature`, is the `Feature`); that import, and its integrity, are the site's.
    * Page code like the site's script: it gets the feature host (`FeatureHost`) and nothing of the
-   * kernel, and cannot change the sandbox. Unstable until 1.0.0.
+   * kernel, and cannot change the sandbox. The feature interface is stable from 1.0.0, like the rest of the API (D117).
    */
   features?: Record<string, SiteFeatureOptions>;
   /**

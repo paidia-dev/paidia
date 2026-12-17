@@ -996,7 +996,7 @@ configure({
 import of a module whose default export, or \`feature\`, is a \`Feature\` of \`@paidia/core\` named the same.
 \`load\` is the site's own import, like any script of the page: what it loads, and that file's
 integrity, are the site's.
-Features see the public model only (\`FeatureHost\`) and are not stable yet. A feature's events
+Features see the public model only (\`FeatureHost\`), whose interface is stable from 1.0.0 like the rest of the API. A feature's events
 (\`host.emit\`) reach the page from \`<paidia-playground>\`, and its states (\`host.state\`,
 \`acme--graded\`) are the element's \`:state()\`.
 

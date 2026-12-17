@@ -253,7 +253,6 @@ describe("a feature's host, by concern", () => {
         return output === "run" ? { ...given, argv: ["-v"] } : given;
       });
       host.hold((start) => start.kind === "auto" && !start.check);
-      host.outputs.produce("run", { range: { from: 0, to: 4 } });
       host.outputs.invalidate(["run", "tests"]);
       host.onReset(async () => {});
     };
@@ -284,7 +283,7 @@ describe("a feature's host, by concern", () => {
       host.engine.tell(METHOD.cancelRequest, { id: 1 });
       host.engine.on(METHOD.diagnostics, async () => undefined);
       host.engine.onReady(async () => {});
-      // @ts-expect-error a run is the model's: `outputs.produce()`.
+      // @ts-expect-error a run is the model's: `model.run()`.
       await host.engine.call(METHOD.produce, { output: "run" });
     };
     expectTypeOf(ask).toBeFunction();
