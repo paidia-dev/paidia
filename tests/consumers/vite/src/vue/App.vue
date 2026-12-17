@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// A Vue page that uses `paidia/vue` as a site would: the server renders it, the client hydrates it.
-import { Playground, PlaygroundOutput, useElementPlayground } from "paidia/vue";
+// A Vue page that uses `@paidia/vue` as a site would: the server renders it, the client hydrates it.
+import { Playground, PlaygroundOutput, useElementPlayground } from "@paidia/vue";
 import { ref } from "vue";
 import PhaseReader from "./PhaseReader.vue";
 

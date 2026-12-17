@@ -1,7 +1,7 @@
 // The mistake of a page with two copies of Paidia (docs/plan.md D135): a script tag for the built
 // `define.js`, and this bundle, which brings its own. The button asks this copy to start.
-import { configure, createPlayground } from "paidia";
-import "paidia/element/define";
+import { configure, createPlayground } from "@paidia/core";
+import "@paidia/core/element/define";
 
 /** The error's code and text, or "started". */
 const outcome = (error: unknown) =>

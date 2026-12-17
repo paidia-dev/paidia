@@ -1,9 +1,11 @@
 # A consuming site, built the way one would build it (docs/plan.md D35):
 # tests/consumer is an Astro site with Solid, whose package-lock.json names
-# the npm package `paidia' as `file:.paidia'. Its node_modules come
-# from nixpkgs' importNpmLock, with that entry taken from `packages.npm'
-# (`packageSourceOverrides'). The check builds the site with the Astro
-# integration and the echo fixture's playgrounds, then looks at the output.
+# the npm packages `@paidia/core', `@paidia/astro' and `@paidia/solid' as
+# `file:.paidia-core', `file:.paidia-astro' and `file:.paidia-solid' (D148). Its
+# node_modules come from nixpkgs' importNpmLock, with those entries taken from
+# `packages.npm-<name>' (`packageSourceOverrides', `lib.npmOverrides'). The check
+# builds the site with the Astro integration and the echo fixture's playgrounds,
+# then looks at the output.
 #
 #   packages.consumer-site  the built site, after `astro check'; tests/consumer.spec.ts runs it in
 #                           three browsers (E2E_CONSUMER, modules/dev/e2e.nix)
@@ -27,13 +29,19 @@
 #                           strict page (tests/ext.spec.ts, D124), and /bundle/, /two-copies/ and
 #                           /tag-and-wrapper/, the pages of one kernel (tests/dist.spec.ts, D135)
 #
-# To change a site's dependencies, or to take a new build of the npm packages into its lock:
-# link `nix build .#npm', `.#npm-protocol' and `.#npm-worker' to .paidia, .paidia-protocol and
-# .paidia-worker in tests/consumer (or tests/consumers/<name>), and there run
-# `npm install --install-links=false', then `npm install --install-links=true' (the lock only).
-# The first reads the linked package again (a plain `npm install' keeps the lock's entry); the
-# second writes the entry back as a copy named `file:.paidia', which `packageSourceOverrides'
-# replaces. Remove the links, and check with `npm ls --package-lock-only --install-links=true'.
+# To change a site's dependencies, or to take a new build of the npm packages into its lock, in
+# tests/consumer (or tests/consumers/<name>):
+#
+#   1. link each package the lock names, and those they depend on, to `.paidia-<name>':
+#      `nix build .#npm-core --out-link .paidia-core', and so for `npm-protocol', `npm-worker'
+#      and the site's framework packages (`npm-react', `npm-astro', …);
+#   2. run `npm install --install-links=false': it reads the linked packages again (a plain
+#      `npm install' keeps the lock's entries);
+#   3. run `npm install --install-links=true': it writes each entry back as a copy named
+#      `file:.paidia-<name>', which `packageSourceOverrides' replaces. The `.npmrc' sets
+#      `package-lock-only', so both write the lock alone;
+#   4. remove the links, and check with `npm ls --package-lock-only --install-links=true': the
+#      lock holds one `node_modules/@paidia/core' and no `/nix/store' path.
 { self, ... }:
 {
   perSystem =

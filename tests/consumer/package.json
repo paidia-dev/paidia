@@ -3,12 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "A site that installs the npm package paidia from the store, as a consuming project would (docs/plan.md D35)",
+  "description": "A site that installs the npm packages @paidia/core, @paidia/astro and @paidia/solid from the store, as a consuming project would (docs/plan.md D35, D148)",
   "dependencies": {
     "@astrojs/solid-js": "8.0.1",
+    "@paidia/astro": "file:.paidia-astro",
+    "@paidia/core": "file:.paidia-core",
+    "@paidia/solid": "file:.paidia-solid",
     "@solidjs/web": "2.0.5",
     "astro": "7.5.2",
-    "paidia": "file:.paidia",
     "solid-js": "2.0.5"
   },
   "devDependencies": {

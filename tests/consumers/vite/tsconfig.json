@@ -22,5 +22,5 @@
     "src/ext",
     "src/bundle"
   ],
-  "exclude": [".paidia", "dist"]
+  "exclude": [".paidia-*", "dist"]
 }

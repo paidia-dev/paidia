@@ -1,11 +1,11 @@
 <script lang="ts">
-  // A Svelte page that uses `paidia/svelte` as a site would: the server renders it, the client hydrates it.
+  // A Svelte page that uses `@paidia/svelte` as a site would: the server renders it, the client hydrates it.
   import {
     elementPlayground,
     Playground,
     PlaygroundOutput,
     type PlaygroundProps,
-  } from "paidia/svelte";
+  } from "@paidia/svelte";
   import Phase from "./Phase.svelte";
 
   const messages = { downloadSize: "[{size}]" };

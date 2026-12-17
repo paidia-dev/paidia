@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "An Angular site that installs the npm package paidia and uses its components and signals, prerendered on a server and hydrated (docs/plan.md D89, D127)",
+  "description": "An Angular site that installs @paidia/core and @paidia/angular and uses its components and signals, prerendered on a server and hydrated (docs/plan.md D89, D127, D148)",
   "dependencies": {
     "@angular/common": "22.3.3",
     "@angular/compiler": "22.3.3",
@@ -13,7 +13,8 @@
     "@angular/platform-server": "22.3.3",
     "@angular/router": "22.3.3",
     "@angular/ssr": "22.3.1",
-    "paidia": "file:.paidia",
+    "@paidia/angular": "file:.paidia-angular",
+    "@paidia/core": "file:.paidia-core",
     "rxjs": "7.8.2",
     "tslib": "2.9.1"
   },

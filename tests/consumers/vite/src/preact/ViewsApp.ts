@@ -1,4 +1,4 @@
-// A Preact page that uses `paidia/preact`: the server renders it, the client hydrates it.
+// A Preact page that uses `@paidia/preact`: the server renders it, the client hydrates it.
 import {
   itemView,
   type ItemViewProps,
@@ -9,8 +9,8 @@ import {
   type PlaygroundModel,
   useElementPlayground,
   usePlaygroundState,
-} from "paidia/preact";
-import type { SiteItemCtx } from "paidia/element";
+} from "@paidia/preact";
+import type { SiteItemCtx } from "@paidia/core/element";
 import { createContext, h } from "preact";
 import { memo } from "preact/compat";
 import { useCallback, useContext, useRef, useState } from "preact/hooks";

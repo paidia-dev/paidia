@@ -1,7 +1,7 @@
 import solid from "@astrojs/solid-js";
 import { generateHydrationScript } from "@solidjs/web";
 import { defineConfig } from "astro/config";
-import paidia from "paidia/astro";
+import paidia from "@paidia/astro";
 
 const dir = process.env["PLAYGROUNDS_DIR"];
 if (!dir) throw new Error("PLAYGROUNDS_DIR: the built playgrounds directory");

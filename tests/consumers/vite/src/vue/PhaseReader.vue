@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Reads one slice of the model, and nothing else: it renders when the phase changes.
-import { type PlaygroundModel, usePlaygroundState } from "paidia/vue";
+import { type PlaygroundModel, usePlaygroundState } from "@paidia/vue";
 import { onBeforeUpdate } from "vue";
 
 const props = defineProps<{ model: PlaygroundModel | undefined }>();

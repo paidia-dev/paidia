@@ -1,6 +1,6 @@
 // Reads one slice of the model, and nothing else: its view is checked when the phase changes.
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
-import { type PlaygroundModel, playgroundSignal } from "paidia/angular";
+import { type PlaygroundModel, playgroundSignal } from "@paidia/angular";
 
 /** How many times each reader of one slice rendered: a page's own bookkeeping, read by the test. */
 const holder = globalThis as { __renders?: Record<string, number> };

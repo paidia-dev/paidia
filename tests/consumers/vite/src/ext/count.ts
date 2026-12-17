@@ -3,11 +3,11 @@
 // it says the answer in an event of its own, which the element dispatches, and holds a state of its
 // own, which is the element's `:state()`. It is loaded by
 // `configure({ features })` in `client.ts`, only for a playground whose `when` says yes.
-import { type Feature, METHOD } from "paidia/core";
-import { schema } from "paidia/items";
+import { type Feature, METHOD } from "@paidia/core";
+import { schema } from "@paidia/core/items";
 
 // The feature's event, declared as a site declares it: `emit` and the element's listeners take it.
-declare module "paidia/core" {
+declare module "@paidia/core" {
   interface PlaygroundEvents {
     "acme.counted": { contents: string };
   }

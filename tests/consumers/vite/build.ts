@@ -17,8 +17,8 @@ import { createHash } from "node:crypto";
 import vue from "@vitejs/plugin-vue";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { build } from "vite";
-import { type Catalogue, checkCatalogue } from "paidia/data";
-import en from "paidia/locales/en";
+import { type Catalogue, checkCatalogue } from "@paidia/core/data";
+import en from "@paidia/core/locales/en";
 import { App as PreactApp } from "./src/preact/App.ts";
 import { App as SolidApp } from "./src/solid/App.ts";
 import { App as ReactApp } from "./src/react/App.ts";
@@ -29,7 +29,7 @@ import { App as ReactViewsApp } from "./src/react/ViewsApp.ts";
 // The pure data and a catalogue's declared type resolve in a site's type check and in Node (D132).
 const catalogue: Catalogue = en;
 const problems = checkCatalogue(catalogue);
-if (problems.length > 0) throw new Error(`paidia/locales/en: ${problems.join("; ")}`);
+if (problems.length > 0) throw new Error(`@paidia/core/locales/en: ${problems.join("; ")}`);
 
 const [out] = process.argv.slice(2);
 const playgrounds = process.env["PLAYGROUNDS_DIR"];
@@ -40,11 +40,11 @@ if (!out || !playgrounds) {
 
 /**
  * What each built chunk is made of, for the size configuration (tests/configurations.spec.ts):
- * the share of its code that comes from paidia (the package, its protocol and worker layers),
- * from a wrapper in particular. Merged across the builds into `sizes.json`.
+ * the share of its code that comes from Paidia's packages (`@paidia/core`, the protocol and worker
+ * layers, the framework packages), from a framework package in particular. Merged across the builds into `sizes.json`.
  */
-const origin = /[/\\](paidia-npm[^/\\]*|\.paidia[^/\\]*|node_modules[/\\](@?paidia))[/\\]/;
-const wrapperOf = /[/\\]adapters[/\\](react|preact|vue|svelte|solid)[/\\]/;
+const origin = /[/\\](paidia-npm[^/\\]*|\.paidia[^/\\]*|node_modules[/\\]@paidia)[/\\]/;
+const wrapperOf = /[/\\](?:@paidia[/\\]|\.paidia-)(react|preact|vue|svelte|solid)[/\\]/;
 const shares = () => ({
   name: "paidia-shares",
   async generateBundle(
@@ -294,7 +294,7 @@ for (const [name, html] of [
 await cp(playgrounds, join(out, "paidia"), { recursive: true });
 
 // Each wrapper's own module, as a site's production build keeps it: the wrapper bundled alone,
-// minified, with its framework and the rest of paidia left out (brotli bytes, which
+// minified, with its framework and `@paidia/core` left out (brotli bytes, which
 // tests/configurations.spec.ts prints).
 process.env["NODE_ENV"] = "production";
 const alone = join(import.meta.dirname, "dist-alone");
@@ -308,7 +308,7 @@ for (const [suffix, exported] of [
 ] as const)
   for (const name of ["react", "preact", "vue", "svelte", "solid"]) {
     const entry = join(alone, `${name}${suffix}.ts`);
-    await writeFile(entry, `export ${exported} from "paidia/${name}";\n`);
+    await writeFile(entry, `export ${exported} from "@paidia/${name}";\n`);
     const result = await build({
       configFile: false,
       logLevel: "silent",
@@ -320,8 +320,8 @@ for (const [suffix, exported] of [
         lib: { entry, formats: ["es"], fileName: name },
         rollupOptions: {
           external: (id: string) =>
-            id !== `paidia/${name}` &&
-            /^(react|react-dom|preact|vue|svelte|solid-js|@solidjs|paidia)(\/|$)/.test(id),
+            id !== `@paidia/${name}` &&
+            /^(react|react-dom|preact|vue|svelte|solid-js|@solidjs|@paidia\/core)(\/|$)/.test(id),
         },
       },
     });

@@ -5,7 +5,7 @@ import {
   Playground,
   useElementPlayground,
   usePlaygroundState,
-} from "paidia/react";
+} from "@paidia/react";
 import { createElement as h, useRef } from "react";
 import { createRoot } from "react-dom/client";
 

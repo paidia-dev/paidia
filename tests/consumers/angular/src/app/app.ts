@@ -1,10 +1,10 @@
-// An Angular page that uses `paidia/angular` as a site would: prerendered on a server, then
+// An Angular page that uses `@paidia/angular` as a site would: prerendered on a server, then
 // hydrated, with no zone.js and no schema for the custom elements. `[(value)]` binds the code
 // both ways, `[formField]` a signal form's field, `(items)` and the other outputs are typed, and
 // `elementPlayground` and `playgroundSignal` read one slice of the model.
 import { Component, signal, viewChild } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
-import { elementPlayground, Playground, PlaygroundOutput } from "paidia/angular";
+import { elementPlayground, Playground, PlaygroundOutput } from "@paidia/angular";
 import { Phase } from "./phase";
 
 @Component({

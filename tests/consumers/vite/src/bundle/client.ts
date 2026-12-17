@@ -1,8 +1,8 @@
 // A bundled page that uses the model and the elements of the npm package together, with the site's
 // own CodeMirror (docs/plan.md D135): its bundle must hold one kernel and one editor.
 import { EditorView } from "@codemirror/view";
-import { configure, createPlayground } from "paidia";
-import "paidia/element/define";
+import { configure, createPlayground } from "@paidia/core";
+import "@paidia/core/element/define";
 
 // Set through `paidia`, read by the elements: the Run button of #remote names the host.
 configure({

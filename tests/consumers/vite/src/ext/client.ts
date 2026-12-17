@@ -2,11 +2,11 @@
 // only: its own control (with a view of its own), its own item view and its own feature
 // (docs/plan.md D124), and its own words in two languages (D136). No framework, no markup written
 // as a string: the DOM is made with the DOM's own calls.
-import { defineControl } from "paidia/controls";
-import { defineItemView } from "paidia/element";
-import { configure } from "paidia/element/define";
-import { registerMessages } from "paidia/i18n";
-import { schema } from "paidia/items";
+import { defineControl } from "@paidia/core/controls";
+import { defineItemView } from "@paidia/core/element";
+import { configure } from "@paidia/core/element/define";
+import { registerMessages } from "@paidia/core/i18n";
+import { schema } from "@paidia/core/items";
 
 const words = registerMessages(
   "acme",

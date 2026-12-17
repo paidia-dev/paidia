@@ -1,6 +1,6 @@
 <script lang="ts">
   // Reads one slice of the model, and nothing else: it updates when the phase changes.
-  import { type PlaygroundModel, playgroundState } from "paidia/svelte";
+  import { type PlaygroundModel, playgroundState } from "@paidia/svelte";
 
   let { model }: { model: PlaygroundModel | undefined } = $props();
   const phase = playgroundState(

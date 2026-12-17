@@ -1,6 +1,6 @@
-import { defineItemView } from "paidia/element";
-import { schema } from "paidia/items";
-import { itemView } from "paidia/vue";
+import { defineItemView } from "@paidia/core/element";
+import { schema } from "@paidia/core/items";
+import { itemView } from "@paidia/vue";
 import { createSSRApp } from "vue";
 import App from "./ViewsApp.vue";
 import Shout from "./ShoutView.vue";
@@ -14,7 +14,7 @@ app.mount(root);
 document.documentElement.setAttribute("data-hydrated", "");
 // The playgrounds directory, where the frame documents come from: an element's `base` names
 // packages only, never the frame they run in (docs/plan.md D68). Set before any Run.
-void import("paidia/element/define").then(({ configure }) => configure({ base: "/paidia/" }));
+void import("@paidia/core/element/define").then(({ configure }) => configure({ base: "/paidia/" }));
 defineItemView({
   kind: "application/vnd.echo.shout+json",
   schema: schema.object({ text: schema.string() }),

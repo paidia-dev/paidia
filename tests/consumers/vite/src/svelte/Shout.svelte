@@ -1,6 +1,6 @@
 <script lang="ts">
   // The echo package's own kind, drawn by a Svelte component (`defineItemView` in `client.ts`).
-  import type { SiteItemCtx } from "paidia/element";
+  import type { SiteItemCtx } from "@paidia/core/element";
   import { getContext, } from "svelte";
 
   let { item, ctx }: { item: { data: { text: string } }; ctx: SiteItemCtx } = $props();

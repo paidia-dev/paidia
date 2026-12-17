@@ -1,6 +1,6 @@
 ---
-import { Playground } from "paidia/solid";
-import "paidia/static.css";
+import { Playground } from "@paidia/solid";
+import "@paidia/core/static.css";
 ---
 <!doctype html>
 <html lang="en">
@@ -17,7 +17,7 @@ import "paidia/static.css";
     </main>
     <script>
       // The directory the frames come from, set before any Run (docs/plan.md D68).
-      void import("paidia/element/define").then(({ configure }) => configure({ base: "/paidia/" }));
+      void import("@paidia/core/element/define").then(({ configure }) => configure({ base: "/paidia/" }));
     </script>
     <style>
       /* The second island hydrates only once scrolled into view, after the first. */

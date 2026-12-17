@@ -1,11 +1,11 @@
-// A Solid page that uses `paidia/solid` as a site would: the server renders it, the client
+// A Solid page that uses `@paidia/solid` as a site would: the server renders it, the client
 // hydrates it. Plain `createComponent` and `Dynamic`, so the page needs no Solid compiler plugin.
 import {
   createElementPlayground,
   createPlaygroundState,
   Playground,
   PlaygroundOutput,
-} from "paidia/solid";
+} from "@paidia/solid";
 import { Dynamic } from "@solidjs/web";
 import { createComponent, createEffect, createSignal, type Accessor } from "solid-js";
 import type { JSX } from "@solidjs/web";
