@@ -31,7 +31,13 @@ export type {
 } from "../view/define-item-view.ts";
 // What a framework package's control view receives (`controlView`, D124).
 export type { BoundControl, ControlViewContext } from "../core/controls/index.ts";
-export { PaidiaControl, PaidiaItems, PaidiaOutput, PaidiaPlayground } from "./shells.ts";
+export {
+  type ElementClass,
+  PaidiaControl,
+  PaidiaItems,
+  PaidiaOutput,
+  PaidiaPlayground,
+} from "./shells.ts";
 // Every generated interface: the elements', their attributes, properties and events, and the
 // model's types they name; the framework packages import them from here (D148).
 export type * from "./generated/elements.ts";

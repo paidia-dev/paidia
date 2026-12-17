@@ -5,6 +5,8 @@ import { EDITOR_PART_NAMES } from "../core/editor.ts";
 import type { PlaygroundEventMap } from "../core/model/events.ts";
 import type { TextChange } from "../core/changes.ts";
 import type { Playground } from "../core/facade.ts";
+import { CONTROLS } from "../core/controls/builtin.ts";
+import { OUTPUT_STATUSES } from "../data/snapshot.ts";
 import { API, attributesOf, implemented, manifest, markdown, reflectedType } from "./api.ts";
 import type * as Define from "./define.ts";
 import type * as Entry from "./index.ts";
@@ -185,6 +187,56 @@ describe("the elements' documented API", () => {
     const documented = new Set(API.flatMap((e) => e.parts.map((p) => p.name)));
     expect(sorted([...documented])).toEqual(sorted([...used]));
     for (const e of API) expect(e.parts.map((p) => p.name)).toContain("root");
+  });
+
+  test("the commands table is each built-in control's command, then a site's", () => {
+    const playground = API.find((e) => e.tag === "paidia-playground");
+    expect(playground?.commands.map((c) => c.name)).toEqual([
+      ...CONTROLS.map((row) => `--${row.name}`),
+      "--<name>",
+    ]);
+    for (const c of playground?.commands ?? []) expect(c.description).not.toBe("");
+  });
+
+  test("the reference names no attribute that does not exist", () => {
+    for (const file of ["docs/elements.md", "docs/fences.md", "docs/sites.md"])
+      expect(readFileSync(join(root, file), "utf8")).not.toMatch(/`(src|integrity)`,/);
+  });
+
+  test("each class is typed as a constructor of its element's interface", () => {
+    expectTypeOf<
+      InstanceType<typeof Entry.PaidiaPlayground>
+    >().toEqualTypeOf<Entry.PaidiaPlaygroundElement>();
+    expectTypeOf<
+      InstanceType<typeof Entry.PaidiaOutput>
+    >().toEqualTypeOf<Entry.PaidiaOutputElement>();
+    expectTypeOf<
+      InstanceType<typeof Entry.PaidiaItems>
+    >().toEqualTypeOf<Entry.PaidiaItemsElement>();
+    expectTypeOf<
+      InstanceType<typeof Entry.PaidiaControl>
+    >().toEqualTypeOf<Entry.PaidiaControlElement>();
+    expectTypeOf<typeof Entry.PaidiaPlayground.formAssociated>().toEqualTypeOf<boolean>();
+    expectTypeOf<typeof Entry.PaidiaPlayground>().toExtend<CustomElementConstructor>();
+  });
+
+  test("the documented states of a view and a control are the ones each sets, and nothing else", () => {
+    const sets = (file: string): Set<string> => {
+      const text = readFileSync(join(root, file), "utf8");
+      const found = new Set<string>();
+      for (const [, name] of text.matchAll(/wanted\.push\("([^"]+)"\)/g)) found.add(name as string);
+      for (const [, list] of text.matchAll(/const wanted(?:: string\[\])? = \[([^\]]*)\]/g))
+        for (const [, name] of (list as string).matchAll(/"([^"]+)"/g)) found.add(name as string);
+      return found;
+    };
+    const output = sets("packages/element/output.ts");
+    // `<paidia-output>` also sets its output's status (`wanted = ["bound", snapshot.status]`).
+    for (const status of OUTPUT_STATUSES) output.add(status);
+    const documented = (tag: string) =>
+      sorted((API.find((e) => e.tag === tag)?.states ?? []).map((s) => s.name));
+    expect(documented("paidia-output")).toEqual(sorted([...output]));
+    expect(documented("paidia-items")).toEqual(sorted([...sets("packages/element/items.ts")]));
+    expect(documented("paidia-control")).toEqual(sorted([...sets("packages/element/control.ts")]));
   });
 
   test("the documented slots are the ones the markup has, and nothing else", () => {

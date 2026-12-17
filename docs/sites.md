@@ -99,7 +99,21 @@ then. It also exports `addStyleSheet()`, `setDefaultStyles()` and
 is in [elements.md](elements.md), the look in [styling.md](styling.md).
 `@paidia/core/element` exports the classes without defining them, for a page with its own tag
 names, and `@paidia/core` is the model without any element (`createPlayground()`,
-[model.md](model.md)).
+[model.md](model.md)). Each class is typed as a constructor of its element's interface
+(`new PaidiaPlayground()` is a `PaidiaPlaygroundElement`), so a subclass keeps the typed members:
+
+```ts
+import { PaidiaControl, PaidiaPlayground } from "@paidia/core/element";
+
+customElements.define("my-playground", class extends PaidiaPlayground {});
+customElements.define("my-control", class extends PaidiaControl {});
+```
+
+Under its own tag name a playground keeps every attribute, property, method and event, and a view
+or control finds it by `for` or `playground`. Three things name `paidia-playground` and do not
+follow a renamed tag: a control without `for` finds only a `<paidia-playground>` around it,
+`upgrade()` makes `<paidia-playground>` elements, and the static view's sheet (`static.css`)
+styles `paidia-playground` before it mounts.
 
 **`<paidia-playground>`** is a playground: the code, its editor, its toolbar and its outputs. The
 code can be the element's text, a `<pre><code>` (the static view, [playgrounds.md](playgrounds.md#the-static-view)) or a
@@ -278,7 +292,7 @@ sent ([sandbox.md](sandbox.md#running-on-a-remote), [remote.md](remote.md)).
 
 A page's content may be written by others (Markdown from users, a CMS). So an element takes
 its code, its language and a few harmless attributes from the content, and nothing that changes
-what may run: `src`, `remote`, `base`, `storage`, `share`, `load`, the sandbox and the rest come
+what may run: `remote`, `base`, `storage`, `share`, `load`, the sandbox and the rest come
 from the site's own script (`configure()`) or its own templates, never from Markdown (AGENTS.md,
 rule 5). `upgrade()` enforces it with an allowlist of `data-pg-*` attributes
 (`id`, `depends-on`, `markers`, `argv`, `inputs`, `title`, `label`, `tabs`, `editor`, `readonly`,

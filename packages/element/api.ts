@@ -21,6 +21,8 @@ import {
   ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
 } from "../data/attributes.ts";
+import { CONTROLS } from "../core/controls/builtin.ts";
+import { OUTPUT_STATUSES, type OutputStatus } from "../data/snapshot.ts";
 import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "./specs.ts";
 
 export interface Member {
@@ -138,6 +140,43 @@ export function attributesOf<T extends AttributeTable>(
   });
 }
 
+/** What each built-in control's command does (`command="--<name>"`); every built-in control has one. */
+const COMMAND_DOC: Readonly<Record<string, string>> = {
+  activate: "Activates.",
+  "code-actions": "Lists the language server's code actions at the cursor.",
+  copy: 'Copies the code to the clipboard; the playground\'s live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s.',
+  diff: "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
+  download: "Saves the program as a ZIP file: the code and the project's files.",
+  edit: 'Makes the code editable; with `editor="none"`, loads the editor then.',
+  examples: "Does nothing: the examples menu is a choice, not a press.",
+  format: "Formats the code with the language server (D94).",
+  keymap: "Turns the Vim keys on or off.",
+  refresh:
+    "Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless `data-pg-act` is on the click's path.",
+  rename: "Opens the box for the new name of the name at the cursor.",
+  "rerun-session":
+    "Once the session's environment ended, runs the playgrounds that had run in it again, in order.",
+  reset: "Resets.",
+  "reset-session":
+    "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
+  run: "Runs, as the Run button: a check-only package activates.",
+  stop: "Stops the run in progress; the engine stays.",
+};
+
+/** The built-in controls' names, in the table's order, as the reference lists them. */
+const CONTROL_NAMES = CONTROLS.map((row) => `\`${row.name}\``).join(", ");
+
+/** The output's status as a state of `<paidia-output>` (`OutputSnapshot.status`). */
+const OUTPUT_STATUS_DOC: Record<OutputStatus, string> = {
+  idle: "The output has not run since the code was loaded or reset.",
+  running: "The output is running.",
+  ok: "The last run ended well.",
+  error: "The last run ended with the program's error.",
+  timeout: "The last run took longer than its limit.",
+  failed: "The last run did not finish: the package or the engine failed.",
+  cancelled: "The last run was stopped.",
+};
+
 const MESSAGES_DOC =
   "Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: \"Go\" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings).";
 
@@ -180,8 +219,7 @@ export const API: ElementApi[] = [
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
       tabs: "The outputs the tabs show: ids separated by spaces, `all` (default) or `none`.",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids.",
-      toolbar:
-        "The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions copy download` and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename`, `code-actions`, `copy` and `download` only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor.",
+      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor.`,
       readonly:
         "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history.",
       editor:
@@ -567,41 +605,7 @@ export const API: ElementApi[] = [
       m("download-label", "", "Replaces Download's label."),
     ],
     commands: [
-      m("--run", "", "Runs, as the Run button: a check-only package activates."),
-      m("--activate", "", "Activates."),
-      m("--stop", "", "Stops the run in progress; the engine stays."),
-      m(
-        "--refresh",
-        "",
-        "Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless `data-pg-act` is on the click's path.",
-      ),
-      m("--reset", "", "Resets."),
-      m("--edit", "", 'Makes the code editable; with `editor="none"`, loads the editor then.'),
-      m("--format", "", "Formats the code with the language server (D94)."),
-      m("--rename", "", "Opens the box for the new name of the name at the cursor."),
-      m("--code-actions", "", "Lists the language server's code actions at the cursor."),
-      m(
-        "--copy",
-        "",
-        'Copies the code to the clipboard; the playground\'s live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s.',
-      ),
-      m("--download", "", "Saves the program as a ZIP file: the code and the project's files."),
-      m(
-        "--diff",
-        "",
-        "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
-      ),
-      m("--keymap", "", "Turns the Vim keys on or off."),
-      m(
-        "--reset-session",
-        "",
-        "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
-      ),
-      m(
-        "--rerun-session",
-        "",
-        "Once the session's environment ended, runs the playgrounds that had run in it again, in order.",
-      ),
+      ...CONTROLS.map((row) => m(`--${row.name}`, "", COMMAND_DOC[row.name] ?? "")),
       m(
         "--<name>",
         "",
@@ -616,7 +620,7 @@ export const API: ElementApi[] = [
       "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: attributesOf(CONTROL_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to control.",
-      name: "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`.",
+      name: `The control: a built-in's name (${CONTROL_NAMES}) or one the site defined with \`defineControl\`.`,
       output:
         "The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none.",
       unstyled: "Leaves out the default look; what function needs stays.",
@@ -725,6 +729,7 @@ export const API: ElementApi[] = [
     ],
     states: [
       m("bound", "", "It has a model."),
+      ...OUTPUT_STATUSES.map((status) => m(status, "", OUTPUT_STATUS_DOC[status])),
       m("stale", "", "It shows an earlier version of the code."),
       m("seeded", "", "It shows a seeded output."),
     ],
@@ -956,7 +961,7 @@ selector, in a \`<paidia-playground>\`. A block gives the element its text, its 
 \`language-x\`, \`lang-x\` or \`highlight-x\`, \`data-lang\` or \`data-language\`, or Pandoc's \`sourceCode x\`, on the
 \`<code>\`, the \`<pre>\` or the one or two \`<div>\`s around it: the output of Hugo, MkDocs, Sphinx, Jekyll,
 Zola, mdBook and Pandoc, docs/sites.md) and these \`data-pg-*\` attributes only: \`id\`, \`depends-on\`, \`markers\` (lines and plain text; a
-\`/regex/\` is dropped), \`argv\`, \`title\`, \`label\`, \`tabs\`, \`editor\` (\`none\`, \`plain\`, \`basic\`, \`full\`), \`inputs\`, \`readonly\` and \`autorun\` (flags). It never gives \`src\`, \`integrity\`,
+\`/regex/\` is dropped), \`argv\`, \`title\`, \`label\`, \`tabs\`, \`editor\` (\`none\`, \`plain\`, \`basic\`, \`full\`), \`inputs\`, \`readonly\` and \`autorun\` (flags). It never gives
 \`remote\`, \`base\`, \`scope\`, \`storage\`, \`storage-key\`, \`share\` or \`load\`, and only a language the
 base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
 With \`{ observe: true, signal }\` it also upgrades blocks that arrive later, one pass per frame, until
@@ -965,8 +970,14 @@ the signal aborts; \`data-upgrade\` observes.
 An element loads its code when it comes within one viewport of the visible area, or when its
 \`load\` attribute says (\`idle\`, \`click\`, \`eager\`); a page below the fold downloads only
 \`define.js\` until the reader scrolls near. Every element answers before its code has loaded:
-attributes and their properties work at once, and a method (\`run\`, \`stop\`, …) or \`ready\` loads
-the code at once and returns a promise that waits for it.
+attributes and their properties work at once, and \`run()\`, \`activate()\`, \`reset()\` or \`ready\` loads
+the code at once and returns a promise that waits for it; \`stop()\` and \`focus()\` return nothing and
+act once the code is in. A playground makes its model when it is in a document: on an element
+that is not, these promises wait until it is inserted. A property set from script, or a method's
+argument, of the wrong type is a \`TypeError\` that names the element and the member
+(\`<paidia-playground>.examples: …\`): a setter, \`stop()\` and \`focus()\` throw it, and \`run()\`,
+\`activate()\` and \`reset()\` reject with it, as a WebIDL operation does. \`null\` and \`undefined\`
+restore a property's default.
 
 ## For a page that produces HTML
 
@@ -989,8 +1000,8 @@ script) (docs/plan.md D118):
 4. Echo rule: a write of a text the element reported (a \`playground-change\`, \`input\` or \`change\`)
    since the site's last write is ignored, so a framework that writes the value back to the
    element does not reset the reader. The element remembers the last 32 texts it reported.
-5. \`<paidia-playground>\` is form-associated: \`name\`, \`value\`, \`defaultValue\`, \`form\` and
-   \`labels\` as a \`<textarea>\` has them. The form submits the code under \`name\` (before the element's
+5. \`<paidia-playground>\` is form-associated: \`name\`, \`value\`, \`form\` and \`labels\` as a
+   \`<textarea>\` has them, and a read-only \`defaultValue\`, the page's own text. The form submits the code under \`name\` (before the element's
    code has loaded, the page's text); a form reset is \`reset()\`; a disabled \`<fieldset>\` makes it
    read-only with its controls unavailable; the browser's restored form state fills it in as the reader's
    edit, but only where the code is not read-only and \`storage\` keeps the reader's edits, and never

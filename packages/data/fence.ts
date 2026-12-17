@@ -464,7 +464,7 @@ const SESSION = /^[A-Za-z0-9][\w.-]{0,63}$/;
  * when it is refused: `id` and `depends-on` are names (`depends-on` a list
  * of them), `tabs` a list of names, `editor`, `keymap` and `start` one of their row's `values`,
  * `inputs` empty or a list of its row's `values`, `disable` a list of its row's `values`,
- * `session` a session's name, the rest text without control characters. Never `src`, `integrity`, `remote`, `base`, `scope`,
+ * `session` a session's name, the rest text without control characters. Never `remote`, `base`, `scope`,
  * `storage`, `storage-key`, `share`, `load`, or anything not in the list.
  */
 export function cleanFenceAttribute(name: string, raw: string): string | undefined {

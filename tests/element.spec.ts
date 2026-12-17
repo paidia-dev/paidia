@@ -623,6 +623,30 @@ test("a property reads one type before and after the element's code loads (D69)"
   expect(await read()).toEqual(before);
 });
 
+test("a method of a playground not in a document waits until it is inserted, then settles", async ({
+  page,
+}) => {
+  await page.goto(`${SITE}/element.html`);
+  const settled = await page.evaluate(async () => {
+    type El = HTMLElement & { run(): Promise<{ outputs: object }>; ready: Promise<unknown> };
+    const e = document.createElement("paidia-playground") as El;
+    for (const [name, value] of Object.entries({ language: "echo", base: "/", load: "eager" }))
+      e.setAttribute(name, value);
+    e.textContent = 'echo "later"';
+    let done = false;
+    const run = e.run().then((result) => {
+      done = true;
+      return result;
+    });
+    await new Promise((r) => setTimeout(r, 500));
+    const before = done;
+    document.querySelector("main")?.append(e);
+    const result = await run;
+    return { before, after: done, outputs: Object.keys(result.outputs).length > 0 };
+  });
+  expect(settled).toEqual({ before: false, after: true, outputs: true });
+});
+
 test("a session attribute the model does not take is dropped with one warning; the element mounts and runs (D98)", async ({
   page,
 }) => {

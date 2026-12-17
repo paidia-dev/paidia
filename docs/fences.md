@@ -62,7 +62,7 @@ A fence may be written by a stranger, so the plugins pass on very little:
   marks, printed back);
 - more only where the site's build names them (`allow`, below): `toolbar`, `keymap`, `disable`,
   `start`, `live`, `session`;
-- never `src`, `integrity`, `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,
+- never `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,
   or any other name. `base` is the site's own, written by the plugin.
 
 `/regex/` markers are the page author's: `parseFence(meta, { regex: true })` keeps them, and no
