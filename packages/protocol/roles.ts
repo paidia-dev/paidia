@@ -65,6 +65,11 @@ export function distinctBytes(variants: readonly (Variant | undefined)[]): {
   return { bytes, runBytes };
 }
 
+/** How many variants the package offers (the most of any worker; one, for a package of remote workers only). */
+export function variantCount(manifest: Pick<Manifest, "workers">): number {
+  return Math.max(1, ...manifest.workers.map((w) => w.variants.length));
+}
+
 /**
  * The variant at `index` of each worker, or its last: the i-th way to run (the engine's choice
  * when a worker has fewer variants). `undefined` for a worker with none (it runs on a remote).

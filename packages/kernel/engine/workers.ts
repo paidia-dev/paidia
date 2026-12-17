@@ -37,6 +37,7 @@ import {
   type Role,
   type Variant,
   variantsAt,
+  variantCount,
   workerFeatures,
   workersFor,
 } from "../../protocol/index.ts";
@@ -52,13 +53,7 @@ import { openDocuments } from "./documents.ts";
 import { fallbackFields, fetchFiles } from "./files.ts";
 import { Generation, Restarted, until } from "./generation.ts";
 import { type EngineParts, setState } from "./parts.ts";
-import {
-  chooseVariant,
-  missingHere,
-  placementOf,
-  takenByRemote,
-  variantCount,
-} from "./placement.ts";
+import { chooseVariant, missingHere, placementOf, takenByRemote } from "./placement.ts";
 
 /** The code of an error that says no worker runs for this. */
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;

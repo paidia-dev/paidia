@@ -26,6 +26,7 @@ import {
   ROLES,
   type Role,
   roleBytes,
+  variantCount,
   variantsAt,
   workersFor,
 } from "../../protocol/index.ts";
@@ -76,11 +77,6 @@ export function placementOf(manifest: Manifest, away: readonly boolean[]): boole
 export function remoteWorkers(manifest: Manifest, away: readonly boolean[]): string[] {
   const placement = placementOf(manifest, away);
   return manifest.workers.filter((_, i) => placement[i]).map((w) => w.id);
-}
-
-/** How many variants the package offers (the most of any worker; one, for a package of remote workers only). */
-export function variantCount(manifest: Manifest): number {
-  return Math.max(1, ...manifest.workers.map((w) => w.variants.length));
 }
 
 /** The first index from `from` whose probes all pass; the last if none does. */
