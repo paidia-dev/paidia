@@ -113,6 +113,8 @@ in
         ../../docs/plan.md
         ../../docs/protocol.md
         ../../docs/decisions
+        # The sed lines a test runs on samples of the old text (D102).
+        ../../docs/migrating.md
         ../../tests
         # The templates' grammars, which the highlighter's token-equality test reads (D112).
         (lib.fileset.fileFilter (f: lib.hasSuffix ".tmLanguage.json" f.name) ../../templates)

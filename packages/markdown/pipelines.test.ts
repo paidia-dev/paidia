@@ -158,6 +158,38 @@ describe("the three pipelines", () => {
   });
 });
 
+describe("a diff fence", () => {
+  test("is one element with its signed text, the same in the three pipelines", async () => {
+    const dir = await playgroundsDir();
+    const markdown = "```echo playground diff\n echo kept\n-echo old\n+echo new\n```\n";
+    const remark = String(
+      await unified()
+        .use(remarkParse)
+        .use(remarkPlaygrounds, { dir, base: "/paidia/" })
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(rehypeStringify, { allowDangerousHtml: true })
+        .process(markdown),
+    );
+    const rehype = String(
+      await unified()
+        .use(remarkParse)
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(rehypePlaygrounds, { dir, base: "/paidia/" })
+        .use(rehypeStringify, { allowDangerousHtml: true })
+        .process(markdown),
+    );
+    const md = new MarkdownIt({ html: true });
+    md.use(playgroundsPlugin as never, { dir, base: "/paidia/" });
+    const [el] = elements(remark);
+    expect(el).toContain('<paidia-playground language="echo" base="/paidia/" diff>');
+    // The `<pre>` keeps the signs; each line is drawn as what it is, the element derives the after text.
+    expect(el).toMatch(/<code> <span[^>]*>echo<\/span> kept\n<del class="pg-line-del">-/);
+    expect(el).toContain('<ins class="pg-line-ins">+<span class="pg-t-keyword">echo</span> new');
+    expect(elements(rehype)).toEqual([el]);
+    expect(elements(md.render(markdown))).toEqual([el]);
+  });
+});
+
 describe("allow and defaults", () => {
   const fence = (meta: string) => `\`\`\`echo playground ${meta}\necho 1\n\`\`\``;
   async function make(extra: object, markdown: string): Promise<string[]> {

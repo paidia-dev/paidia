@@ -146,7 +146,8 @@ renderStatic(
 );
 ```
 
-Pure: no DOM, no files, so it runs in Node, Deno, Bun and edge runtimes. `itemsToHtml(items)` draws
+Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. The tests run it
+under Node only; Deno, Bun and edge runtimes are untested. `itemsToHtml(items)` draws
 text, ANSI, code, tables, diagnostics, verdicts and trees as escaped text in fixed tags, with no
 `style` attribute; `text/html`, SVG and a package's own kinds draw nothing (a renderer frame
 draws them), and a graph draws as text.

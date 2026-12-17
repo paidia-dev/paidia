@@ -24,7 +24,8 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
 ## Measured 2026-12-06
 
 Playwright's builds: Chromium 156.0.8078.4, Firefox 157.0, WebKit 27.2 (Safari's engine), each
-asked on a blank page by `packages/kernel/probes.ts` and the features the host uses.
+asked on a blank page by `packages/kernel/probes.ts` and the features the host uses. Measured once,
+by hand: no test asks again, so a later build may differ.
 
 | Feature | Chromium | Firefox | WebKit | If missing |
 |---|---|---|---|---|

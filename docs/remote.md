@@ -112,6 +112,9 @@ removes any `jail-*` left by a crashed predecessor.
 `--sandbox unsafe-process` runs a plain process: it contains nothing, so it listens on
 loopback only and is for developing against the wire.
 
+No check runs a remote outside NixOS: `checks.remote-vm` (below) starts the NixOS module. The
+commands and the unit above follow what the module sets, untested on other distributions.
+
 ## Native engines
 
 An engine need not be a package's browser code run under Node. A package whose worker declares
