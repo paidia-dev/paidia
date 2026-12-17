@@ -16,7 +16,7 @@ import {
 } from "@angular/core";
 import type { FormValueControl } from "@angular/forms/signals";
 import { ownElement } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
 
 let defined: Promise<unknown> | undefined;
 
@@ -78,7 +78,7 @@ const numeric = (value: unknown): number | undefined =>
     "(playground-items)": "items.emit($any($event).detail)",
     "(playground-diagnostics)": "diagnostics.emit($any($event).detail)",
     "(playground-link)": "link.emit($any($event).detail)",
-    "(playground-ask)": "ask.emit($any($event).detail)",
+    "(playground-ask)": "ask.emit($any($event))",
     "(focusout)": "left($event)",
   },
 })
@@ -113,7 +113,7 @@ export class Playground implements FormValueControl<string> {
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   readonly live = input<string>();
 
-  /** The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename`, `code-actions`, `copy` and `download` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
+  /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
   readonly toolbar = input<string>();
 
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
@@ -143,7 +143,7 @@ export class Playground implements FormValueControl<string> {
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
   readonly disable = input<string>();
 
-  /** The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit; any other name is a `TypeError`. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build. */
+  /** The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build. */
   readonly session = input<string>();
 
   /** A name under which `#<name>=…` in the address pre-fills this playground. */
@@ -186,16 +186,16 @@ export class Playground implements FormValueControl<string> {
   readonly value = model<string>("");
 
   /** Code run before the program, not shown. */
-  readonly setup = input<string>();
+  readonly setup = input<string | undefined>();
 
   /** Code shown before the program. */
-  readonly prelude = input<string>();
+  readonly prelude = input<string | undefined>();
 
   /** Checks run with the program. */
-  readonly tests = input<string>();
+  readonly tests = input<string | undefined>();
 
   /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
-  readonly examples = input<ExampleItem[]>();
+  readonly examples = input<readonly ExampleItem[]>();
 
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   readonly messages = input<MessageOverrides | undefined>();
@@ -207,19 +207,19 @@ export class Playground implements FormValueControl<string> {
   readonly edited = output<{ changes: TextChange[]; value: string; by: "reader" | "host" }>();
 
   /** The engine, server or editor changed state. */
-  readonly state = output<PlaygroundEventMap["playground-state"]["detail"]>();
+  readonly state = output<PlaygroundState>();
 
   /** An output's items changed. */
-  readonly items = output<PlaygroundEventMap["playground-items"]["detail"]>();
+  readonly items = output<ItemsDetail>();
 
   /** The diagnostics changed. */
-  readonly diagnostics = output<PlaygroundEventMap["playground-diagnostics"]["detail"]>();
+  readonly diagnostics = output<{ diagnostics: Diagnostic[] }>();
 
-  /** Ranges were linked or unlinked. */
-  readonly link = output<PlaygroundEventMap["playground-link"]["detail"]>();
+  /** Ranges were linked or unlinked: from hovering the editor, or a mark. */
+  readonly link = output<{ ranges: CodeRange[] | null; origin: "hover" | "mark" }>();
 
-  /** A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. */
-  readonly ask = output<PlaygroundEventMap["playground-ask"]["detail"]>();
+  /** A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. Emits the event: its `detail`, and `preventDefault()` to cancel. */
+  readonly ask = output<CustomEvent<AskDetail>>();
 
   /** The reader left the editor: for signal forms, which mark the field touched. */
   readonly touch = output<void>();
@@ -300,7 +300,7 @@ export class PlaygroundControl {
   /** The id of the `paidia-playground` to control. */
   readonly htmlFor = input<string | undefined>(undefined, { alias: "for" });
 
-  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) or one the site defined with `defineControl`. */
   readonly name = input<string>("");
 
   /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
@@ -312,14 +312,14 @@ export class PlaygroundControl {
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
   readonly load = input<string>();
 
-  /** The model or its element. */
-  readonly playground = input<PlaygroundModel | Element>();
+  /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+  readonly playground = input<PlaygroundModel | Element | null | undefined>();
 
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   readonly messages = input<MessageOverrides | undefined>();
 
   /** It found, or lost, its model. */
-  readonly bind = output<{ playground: PlaygroundModel | Element | null }>();
+  readonly bind = output<{ playground: PlaygroundModel | null }>();
 
   constructor() {
     // The views a site registered (itemView, controlView) are created with this component's injectors.
@@ -363,7 +363,7 @@ export class PlaygroundOutput {
   /** The id of the `paidia-playground` to show. */
   readonly htmlFor = input<string | undefined>(undefined, { alias: "for" });
 
-  /** The output to show; the first by default. */
+  /** The output to show; without it, the playground's first output, once its package has said which outputs it has. */
   readonly output = input<string>();
 
   /** Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
@@ -384,14 +384,14 @@ export class PlaygroundOutput {
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
   readonly load = input<string>();
 
-  /** The model or its element. */
-  readonly playground = input<PlaygroundModel | Element>();
+  /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+  readonly playground = input<PlaygroundModel | Element | null | undefined>();
 
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   readonly messages = input<MessageOverrides | undefined>();
 
   /** It found, or lost, its model. */
-  readonly bind = output<{ playground: PlaygroundModel | Element | null }>();
+  readonly bind = output<{ playground: PlaygroundModel | null }>();
 
   /** Its content's size changed. */
   readonly render = output<{ width: number; height: number }>();
@@ -438,7 +438,7 @@ export class PlaygroundItems {
   /** The id of the `paidia-playground` to show. */
   readonly htmlFor = input<string | undefined>(undefined, { alias: "for" });
 
-  /** The output to show. */
+  /** With a playground, the output to show; without it, the element draws only the `snapshot` or `items` it is given, and their actions act on the snapshot's output. */
   readonly output = input<string>();
 
   /** `full` or `none`. */
@@ -459,20 +459,20 @@ export class PlaygroundItems {
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
   readonly load = input<string>();
 
-  /** The model or its element. */
-  readonly playground = input<PlaygroundModel | Element>();
+  /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+  readonly playground = input<PlaygroundModel | Element | null | undefined>();
 
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   readonly messages = input<MessageOverrides | undefined>();
 
-  /** What to draw. */
-  readonly snapshot = input<RunInfo>();
+  /** What to draw: a snapshot (a `playground-items` detail, a stored one). Checked when set: one that does not fit is a `TypeError`. */
+  readonly snapshot = input<OutputSnapshot | ItemsDetail | null | undefined>();
 
-  /** What to draw, as bare items. */
-  readonly items = input<Item[]>();
+  /** What to draw, as bare items. Checked when set: an item that does not fit is a `TypeError`. */
+  readonly items = input<Item[] | null | undefined>();
 
   /** It found, or lost, its model. */
-  readonly bind = output<{ playground: PlaygroundModel | Element | null }>();
+  readonly bind = output<{ playground: PlaygroundModel | null }>();
 
   /** Its content's size changed. */
   readonly render = output<{ width: number; height: number }>();

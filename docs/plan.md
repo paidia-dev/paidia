@@ -163,3 +163,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D147](decisions/D147.md). A worker that keeps failing pauses its restarts; the stores keep the input (2026-12-16)
 - [D148](decisions/D148.md). Twelve npm packages: `@paidia/core`, one per framework, and the four scoped ones (2026-12-17)
 - [D149](decisions/D149.md). Security fix-ups before 1.0.0: admission, the renderer frame, the remote, the release (2026-12-17)
+- [D150](decisions/D150.md). The public API before 1.0.0: true, consistent and intended (2026-12-17)

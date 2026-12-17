@@ -1,57 +1,57 @@
-attribute ATTRIBUTES argv	{"type":"string","live":"remake","content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES attach	{"type":"boolean","live":"remake"}
-attribute ATTRIBUTES autorun	{"type":"boolean","live":"remake","content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES bands	{"type":"boolean","live":"update","content":{"fence":"default","static":true}}
-attribute ATTRIBUTES base	{"type":"string","live":"remake"}
-attribute ATTRIBUTES chrome	{"type":"string","live":"view","values":["full","none"]}
-attribute ATTRIBUTES depends-on	{"type":"words","live":"update","content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES diff	{"type":"boolean","live":"remake","content":{"fence":"default","static":true}}
-attribute ATTRIBUTES disable	{"type":"words","live":"update","values":["semantic-tokens","signature-help","inlay-hints","completion","hover"],"content":{"fence":"allow"}}
-attribute ATTRIBUTES editor	{"type":"string","live":"update","values":["none","plain","basic","full"],"content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES inputs	{"type":"words","live":"remake","values":["stdin","argv","options"],"content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES keymap	{"type":"string","live":"update","values":["default","vim"],"content":{"fence":"allow"}}
-attribute ATTRIBUTES label	{"type":"string","live":"update","content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES language	{"type":"string","live":"remake"}
-attribute ATTRIBUTES live	{"type":"words","live":"update","content":{"fence":"allow"}}
-attribute ATTRIBUTES load	{"type":"string","live":"view","values":["visible","idle","click","eager"]}
-attribute ATTRIBUTES markers	{"type":"string","live":"update","content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES name	{"type":"string","live":"view"}
-attribute ATTRIBUTES precompute	{"type":"boolean","live":"view","content":{"fence":"default","static":true}}
-attribute ATTRIBUTES readonly	{"type":"boolean","live":"update","property":"readOnly","content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES remote	{"type":"string","live":"remake"}
-attribute ATTRIBUTES run-timeout	{"type":"duration-ms","live":"update"}
-attribute ATTRIBUTES scope	{"type":"string","live":"remake"}
-attribute ATTRIBUTES session	{"type":"string","live":"update","content":{"fence":"allow"}}
-attribute ATTRIBUTES share	{"type":"string","live":"update"}
-attribute ATTRIBUTES start	{"type":"string","live":"update","values":["run","edit","focus"],"content":{"fence":"allow"}}
-attribute ATTRIBUTES storage	{"type":"string","live":"update","values":["none","local","session","indexeddb"]}
-attribute ATTRIBUTES storage-key	{"type":"string","live":"update"}
-attribute ATTRIBUTES tabs	{"type":"words","live":"view","content":{"fence":"default","upgrade":true,"static":true}}
-attribute ATTRIBUTES toolbar	{"type":"words","live":"view","content":{"fence":"allow"}}
-attribute ATTRIBUTES unstyled	{"type":"boolean","live":"view"}
-attribute CONTROL_ATTRIBUTES for	{"type":"string","live":"view","property":"htmlFor"}
-attribute CONTROL_ATTRIBUTES load	{"type":"string","live":"view","values":["visible","idle","click","eager"]}
-attribute CONTROL_ATTRIBUTES name	{"type":"string","live":"view"}
-attribute CONTROL_ATTRIBUTES output	{"type":"string","live":"view"}
-attribute CONTROL_ATTRIBUTES unstyled	{"type":"boolean","live":"view"}
-attribute GLOBAL_CONTENT id	{"fence":"default","upgrade":true,"static":true}
-attribute GLOBAL_CONTENT title	{"fence":"default","upgrade":true,"static":true}
-attribute ITEMS_ATTRIBUTES base	{"type":"string","live":"view"}
-attribute ITEMS_ATTRIBUTES chrome	{"type":"string","live":"view","values":["full","none"]}
-attribute ITEMS_ATTRIBUTES for	{"type":"string","live":"view","property":"htmlFor"}
-attribute ITEMS_ATTRIBUTES language	{"type":"string","live":"view"}
-attribute ITEMS_ATTRIBUTES load	{"type":"string","live":"view","values":["visible","idle","click","eager"]}
-attribute ITEMS_ATTRIBUTES output	{"type":"string","live":"view"}
-attribute ITEMS_ATTRIBUTES readonly	{"type":"boolean","live":"view","property":"readOnly"}
-attribute ITEMS_ATTRIBUTES unstyled	{"type":"boolean","live":"view"}
-attribute OUTPUT_ATTRIBUTES chrome	{"type":"string","live":"view","values":["full","none"]}
-attribute OUTPUT_ATTRIBUTES compare	{"type":"string","live":"view"}
-attribute OUTPUT_ATTRIBUTES controls	{"type":"boolean","live":"view"}
-attribute OUTPUT_ATTRIBUTES for	{"type":"string","live":"view","property":"htmlFor"}
-attribute OUTPUT_ATTRIBUTES layout	{"type":"string","live":"view","values":["unified","split"]}
-attribute OUTPUT_ATTRIBUTES load	{"type":"string","live":"view","values":["visible","idle","click","eager"]}
-attribute OUTPUT_ATTRIBUTES output	{"type":"string","live":"view"}
-attribute OUTPUT_ATTRIBUTES unstyled	{"type":"boolean","live":"view"}
+attribute ATTRIBUTES argv	{"type":"string","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES attach	{"type":"boolean"}
+attribute ATTRIBUTES autorun	{"type":"boolean","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES bands	{"type":"boolean","content":{"fence":"default","static":true}}
+attribute ATTRIBUTES base	{"type":"string"}
+attribute ATTRIBUTES chrome	{"type":"string","values":["full","none"]}
+attribute ATTRIBUTES depends-on	{"type":"words","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES diff	{"type":"boolean","content":{"fence":"default","static":true}}
+attribute ATTRIBUTES disable	{"type":"words","values":["semantic-tokens","signature-help","inlay-hints","completion","hover","definition","format","rename","references","highlight","folding","code-actions"],"content":{"fence":"allow"}}
+attribute ATTRIBUTES editor	{"type":"string","values":["none","plain","basic","full"],"content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES inputs	{"type":"words","values":["stdin","argv","options"],"content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES keymap	{"type":"string","values":["default","vim"],"content":{"fence":"allow"}}
+attribute ATTRIBUTES label	{"type":"string","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES language	{"type":"string"}
+attribute ATTRIBUTES live	{"type":"words","content":{"fence":"allow"}}
+attribute ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
+attribute ATTRIBUTES markers	{"type":"string","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES name	{"type":"string"}
+attribute ATTRIBUTES precompute	{"type":"boolean","content":{"fence":"default","static":true}}
+attribute ATTRIBUTES readonly	{"type":"boolean","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES remote	{"type":"string"}
+attribute ATTRIBUTES run-timeout	{"type":"duration-ms"}
+attribute ATTRIBUTES scope	{"type":"string"}
+attribute ATTRIBUTES session	{"type":"string","content":{"fence":"allow"}}
+attribute ATTRIBUTES share	{"type":"string"}
+attribute ATTRIBUTES start	{"type":"string","values":["run","edit","focus"],"content":{"fence":"allow"}}
+attribute ATTRIBUTES storage	{"type":"string","values":["none","local","session","indexeddb"]}
+attribute ATTRIBUTES storage-key	{"type":"string"}
+attribute ATTRIBUTES tabs	{"type":"words","content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES toolbar	{"type":"words","content":{"fence":"allow"}}
+attribute ATTRIBUTES unstyled	{"type":"boolean"}
+attribute CONTROL_ATTRIBUTES for	{"type":"string"}
+attribute CONTROL_ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
+attribute CONTROL_ATTRIBUTES name	{"type":"string"}
+attribute CONTROL_ATTRIBUTES output	{"type":"string"}
+attribute CONTROL_ATTRIBUTES unstyled	{"type":"boolean"}
+attribute GLOBAL_CONTENT id	{}
+attribute GLOBAL_CONTENT title	{}
+attribute ITEMS_ATTRIBUTES base	{"type":"string"}
+attribute ITEMS_ATTRIBUTES chrome	{"type":"string","values":["full","none"]}
+attribute ITEMS_ATTRIBUTES for	{"type":"string"}
+attribute ITEMS_ATTRIBUTES language	{"type":"string"}
+attribute ITEMS_ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
+attribute ITEMS_ATTRIBUTES output	{"type":"string"}
+attribute ITEMS_ATTRIBUTES readonly	{"type":"boolean"}
+attribute ITEMS_ATTRIBUTES unstyled	{"type":"boolean"}
+attribute OUTPUT_ATTRIBUTES chrome	{"type":"string","values":["full","none"]}
+attribute OUTPUT_ATTRIBUTES compare	{"type":"string"}
+attribute OUTPUT_ATTRIBUTES controls	{"type":"boolean"}
+attribute OUTPUT_ATTRIBUTES for	{"type":"string"}
+attribute OUTPUT_ATTRIBUTES layout	{"type":"string","values":["unified","split"]}
+attribute OUTPUT_ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
+attribute OUTPUT_ATTRIBUTES output	{"type":"string"}
+attribute OUTPUT_ATTRIBUTES unstyled	{"type":"boolean"}
 catalogue $lang	key
 catalogue @dir	key
 catalogue @name	key
@@ -281,13 +281,13 @@ element paidia-control css-property --pg-tooltip-font
 element paidia-control css-property --pg-tooltip-radius	
 element paidia-control css-property --pg-warning	
 element paidia-control css-property --pg-yellow	
-element paidia-control event playground-bind	{ playground }
+element paidia-control event playground-bind	{ playground: Playground | null }
 element paidia-control member htmlFor	field string
 element paidia-control member load	field string
 element paidia-control member messages	field MessageOverrides | undefined
 element paidia-control member name	field string
 element paidia-control member output	field string
-element paidia-control member playground	field Playground | Element
+element paidia-control member playground	field Playground | undefined
 element paidia-control member unstyled	field boolean
 element paidia-control part activate	
 element paidia-control part activate-label	
@@ -435,8 +435,8 @@ element paidia-items css-property --pg-tooltip-font
 element paidia-items css-property --pg-tooltip-radius	
 element paidia-items css-property --pg-warning	
 element paidia-items css-property --pg-yellow	
-element paidia-items event playground-bind	{ playground }
-element paidia-items event playground-render	{ width, height }
+element paidia-items event playground-bind	{ playground: Playground | null }
+element paidia-items event playground-render	{ width: number; height: number }
 element paidia-items member base	field string
 element paidia-items member chrome	field string
 element paidia-items member htmlFor	field string
@@ -445,9 +445,9 @@ element paidia-items member language	field string
 element paidia-items member load	field string
 element paidia-items member messages	field MessageOverrides | undefined
 element paidia-items member output	field string
-element paidia-items member playground	field Playground | Element
+element paidia-items member playground	field Playground | undefined
 element paidia-items member readOnly	field boolean
-element paidia-items member snapshot	field RunInfo
+element paidia-items member snapshot	field OutputSnapshot | ItemsDetail | undefined
 element paidia-items member unstyled	field boolean
 element paidia-items part action	
 element paidia-items part actions	
@@ -583,8 +583,8 @@ element paidia-output css-property --pg-tooltip-font
 element paidia-output css-property --pg-tooltip-radius	
 element paidia-output css-property --pg-warning	
 element paidia-output css-property --pg-yellow	
-element paidia-output event playground-bind	{ playground }
-element paidia-output event playground-render	{ width, height }
+element paidia-output event playground-bind	{ playground: Playground | null }
+element paidia-output event playground-render	{ width: number; height: number }
 element paidia-output member chrome	field string
 element paidia-output member compare	field string
 element paidia-output member controls	field boolean
@@ -593,8 +593,8 @@ element paidia-output member layout	field string
 element paidia-output member load	field string
 element paidia-output member messages	field MessageOverrides | undefined
 element paidia-output member output	field string
-element paidia-output member playground	field Playground | Element
-element paidia-output member snapshot	field RunInfo
+element paidia-output member playground	field Playground | undefined
+element paidia-output member snapshot	field OutputSnapshot
 element paidia-output member unstyled	field boolean
 element paidia-output part action	
 element paidia-output part actions	
@@ -639,8 +639,15 @@ element paidia-output slot run-label
 element paidia-output slot stop-icon	
 element paidia-output slot stop-label	
 element paidia-output state bound	
+element paidia-output state cancelled	
+element paidia-output state error	
+element paidia-output state failed	
+element paidia-output state idle	
+element paidia-output state ok	
+element paidia-output state running	
 element paidia-output state seeded	
 element paidia-output state stale	
+element paidia-output state timeout	
 element paidia-playground attribute argv	string
 element paidia-playground attribute attach	boolean
 element paidia-playground attribute autorun	boolean
@@ -779,11 +786,11 @@ element paidia-playground css-property --pg-warning
 element paidia-playground css-property --pg-yellow	
 element paidia-playground event change	
 element paidia-playground event input	
-element paidia-playground event playground-ask	{ output, prompt, run }
-element paidia-playground event playground-change	{ changes, value, by }
-element paidia-playground event playground-diagnostics	Diagnostic[]
+element paidia-playground event playground-ask	AskDetail
+element paidia-playground event playground-change	{ changes: Change[]; value: string; by: "reader" | "host" }
+element paidia-playground event playground-diagnostics	{ diagnostics: Diagnostic[] }
 element paidia-playground event playground-items	ItemsDetail
-element paidia-playground event playground-link	{ ranges }
+element paidia-playground event playground-link	{ ranges: CodeRange[] | null; origin: "hover" | "mark" }
 element paidia-playground event playground-state	PlaygroundState
 element paidia-playground member activate	method
 element paidia-playground member attach	field boolean
@@ -797,7 +804,7 @@ element paidia-playground member diff	field boolean
 element paidia-playground member disable	field string
 element paidia-playground member editor	field string
 element paidia-playground member editorExtensions	field readonly unknown[] | (() => Promise<unknown>) | undefined
-element paidia-playground member examples	field Example[]
+element paidia-playground member examples	field readonly Example[]
 element paidia-playground member focus	method
 element paidia-playground member form	field HTMLFormElement | null
 element paidia-playground member keymap	field string
@@ -806,28 +813,28 @@ element paidia-playground member labels	field NodeList
 element paidia-playground member language	field string
 element paidia-playground member live	field Live
 element paidia-playground member load	field string
-element paidia-playground member markers	field string | Marker[]
+element paidia-playground member markers	field string | readonly Marker[]
 element paidia-playground member messages	field MessageOverrides | undefined
 element paidia-playground member name	field string
 element paidia-playground member playground	field Playground | undefined
 element paidia-playground member precompute	field boolean
-element paidia-playground member prelude	field string
+element paidia-playground member prelude	field string | undefined
 element paidia-playground member readOnly	field boolean
 element paidia-playground member ready	field Promise<Playground>
 element paidia-playground member remote	field string
 element paidia-playground member reset	method
 element paidia-playground member run	method
-element paidia-playground member runTimeout	field number
+element paidia-playground member runTimeout	field number | undefined
 element paidia-playground member scope	field string
 element paidia-playground member session	field string
-element paidia-playground member setup	field string
+element paidia-playground member setup	field string | undefined
 element paidia-playground member share	field string
 element paidia-playground member start	field string
 element paidia-playground member stop	method
 element paidia-playground member storage	field StorageOption
 element paidia-playground member storageKey	field string
 element paidia-playground member tabs	field string
-element paidia-playground member tests	field string
+element paidia-playground member tests	field string | undefined
 element paidia-playground member toolbar	field string
 element paidia-playground member unstyled	field boolean
 element paidia-playground member value	field string

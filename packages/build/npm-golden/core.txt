@@ -113,6 +113,8 @@ cdn/frames/eval/HASH.html
 cdn/frames/plain/HASH.html
 cdn/frames/render/HASH.html
 cdn/frames/wasm/HASH.html
+cdn/licenses.json
+cdn/licenses.md
 dist/build/assemble.js
 dist/build/blobs.js
 dist/build/cli.js
@@ -338,6 +340,7 @@ dist/serve/index.js
 dist/static/index.js
 dist/testing/index.js
 dist/testing/node.js
+dist/testing/serve-cli.js
 dist/testing/serve.js
 dist/themes/presets.js
 dist/themes/theme.js

@@ -1,4 +1,4 @@
-export .	"./dist/index.js"
+export .	{"types":"./dist/index.d.ts","node":"./dist/index.js"}
 export ./Playground.astro	"./dist/Playground.astro"
 internal BuildDoneContext	interface BuildDoneContext { }
 internal BuildDoneContext.dir	dir: URL;

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://paidia.invalid/schemas/manifest.v1.json",
+  "$id": "https://paidia-dev.github.io/schemas/manifest.v1.json",
   "type": "object",
   "properties": {
     "manifest": {

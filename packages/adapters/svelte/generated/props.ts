@@ -4,7 +4,7 @@
 
 import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
-import type { PaidiaPlaygroundElement, PaidiaControlElement, PaidiaOutputElement, PaidiaItemsElement, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaControlElement, PaidiaOutputElement, PaidiaItemsElement, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
 
 /** Props of `<Playground>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
 export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children" | "onchange"> {
@@ -24,7 +24,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   tabs?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   live?: string;
-  /** The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename`, `code-actions`, `copy` and `download` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
+  /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
   toolbar?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readonly?: boolean;
@@ -44,7 +44,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   dependsOn?: string;
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
   disable?: string;
-  /** The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit; any other name is a `TypeError`. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build. */
+  /** The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build. */
   session?: string;
   /** A name under which `#<name>=…` in the address pre-fills this playground. */
   share?: string;
@@ -75,13 +75,13 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   /** The program the editor starts with, not bound. */
   defaultValue?: string;
   /** Code run before the program, not shown. */
-  setup?: string;
+  setup?: string | undefined;
   /** Code shown before the program. */
-  prelude?: string;
+  prelude?: string | undefined;
   /** Checks run with the program. */
-  tests?: string;
+  tests?: string | undefined;
   /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
-  examples?: ExampleItem[];
+  examples?: readonly ExampleItem[];
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
   /** CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). */
@@ -135,15 +135,15 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
   /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
   onchange?: (value: string, detail: { changes: TextChange[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
-  onstate?: (detail: PlaygroundEventMap["playground-state"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-state"]["detail"]>) => void;
+  onstate?: (detail: PlaygroundState, event: CustomEvent<PlaygroundState>) => void;
   /** An output's items changed. */
-  onitems?: (detail: PlaygroundEventMap["playground-items"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-items"]["detail"]>) => void;
+  onitems?: (detail: ItemsDetail, event: CustomEvent<ItemsDetail>) => void;
   /** The diagnostics changed. */
-  ondiagnostics?: (detail: PlaygroundEventMap["playground-diagnostics"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-diagnostics"]["detail"]>) => void;
-  /** Ranges were linked or unlinked. */
-  onlink?: (detail: PlaygroundEventMap["playground-link"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-link"]["detail"]>) => void;
+  ondiagnostics?: (detail: { diagnostics: Diagnostic[] }, event: CustomEvent<{ diagnostics: Diagnostic[] }>) => void;
+  /** Ranges were linked or unlinked: from hovering the editor, or a mark. */
+  onlink?: (detail: { ranges: CodeRange[] | null; origin: "hover" | "mark" }, event: CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark" }>) => void;
   /** A running program asks the reader for a line (docs/plan.md D97). Cancelable: `preventDefault()` keeps the playground's own line away, and the page answers with `playground.feature("input-live")`'s `answer({ text })` or `answer({ eof: true })`. */
-  onask?: (detail: PlaygroundEventMap["playground-ask"]["detail"], event: CustomEvent<PlaygroundEventMap["playground-ask"]["detail"]>) => void;
+  onask?: (detail: AskDetail, event: CustomEvent<AskDetail>) => void;
   /** The custom element, once rendered: `bind:element`. */
   element?: PaidiaPlaygroundElement | null;
   /** The static view: a snippet that renders a `<pre><code>`. Replaces the one `value` renders. */
@@ -155,7 +155,7 @@ export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundEle
 export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaControlElement>, "style" | "children" | "onchange"> {
   /** The id of the `paidia-playground` to control. */
   for?: string;
-  /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) or one the site defined with `defineControl`. */
   name?: string;
   /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
   output?: string;
@@ -163,8 +163,8 @@ export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaContro
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
   load?: string;
-  /** The model or its element. */
-  playground?: PlaygroundModel | Element;
+  /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+  playground?: PlaygroundModel | Element | null | undefined;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
   /** Slot `run-icon`. An icon or any content before the label of `name="run"`; the slot is the control's name and `-icon`. */
@@ -172,7 +172,7 @@ export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaContro
   /** Slot `run-label`. Replaces the label; the name stays the words. */
   runLabel?: Snippet;
   /** It found, or lost, its model. */
-  onbind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
+  onbind?: (detail: { playground: PlaygroundModel | null }, event: CustomEvent<{ playground: PlaygroundModel | null }>) => void;
   /** The custom element, once rendered: `bind:element`. */
   element?: PaidiaControlElement | null;
   /** Content of the element. */
@@ -184,7 +184,7 @@ export interface PlaygroundControlProps extends Omit<HTMLAttributes<PaidiaContro
 export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputElement>, "style" | "children" | "onchange"> {
   /** The id of the `paidia-playground` to show. */
   for?: string;
-  /** The output to show; the first by default. */
+  /** The output to show; without it, the playground's first output, once its package has said which outputs it has. */
   output?: string;
   /** Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
   compare?: string;
@@ -198,8 +198,8 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
   load?: string;
-  /** The model or its element. */
-  playground?: PlaygroundModel | Element;
+  /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+  playground?: PlaygroundModel | Element | null | undefined;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
   /** Slot `run-icon`. An icon or any content before Run's label. */
@@ -215,7 +215,7 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
   /** Slot `stop-label`. Replaces Stop's label. */
   stopLabel?: Snippet;
   /** It found, or lost, its model. */
-  onbind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
+  onbind?: (detail: { playground: PlaygroundModel | null }, event: CustomEvent<{ playground: PlaygroundModel | null }>) => void;
   /** Its content's size changed. */
   onrender?: (detail: { width: number; height: number }, event: CustomEvent<{ width: number; height: number }>) => void;
   /** The custom element, once rendered: `bind:element`. */
@@ -229,7 +229,7 @@ export interface PlaygroundOutputProps extends Omit<HTMLAttributes<PaidiaOutputE
 export interface PlaygroundItemsProps extends Omit<HTMLAttributes<PaidiaItemsElement>, "style" | "children" | "onchange"> {
   /** The id of the `paidia-playground` to show. */
   for?: string;
-  /** The output to show. */
+  /** With a playground, the output to show; without it, the element draws only the `snapshot` or `items` it is given, and their actions act on the snapshot's output. */
   output?: string;
   /** `full` or `none`. */
   chrome?: string;
@@ -243,16 +243,16 @@ export interface PlaygroundItemsProps extends Omit<HTMLAttributes<PaidiaItemsEle
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
   load?: string;
-  /** The model or its element. */
-  playground?: PlaygroundModel | Element;
+  /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+  playground?: PlaygroundModel | Element | null | undefined;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
-  /** What to draw. */
-  snapshot?: RunInfo;
-  /** What to draw, as bare items. */
-  items?: Item[];
+  /** What to draw: a snapshot (a `playground-items` detail, a stored one). Checked when set: one that does not fit is a `TypeError`. */
+  snapshot?: OutputSnapshot | ItemsDetail | null | undefined;
+  /** What to draw, as bare items. Checked when set: an item that does not fit is a `TypeError`. */
+  items?: Item[] | null | undefined;
   /** It found, or lost, its model. */
-  onbind?: (detail: { playground: PlaygroundModel | Element | null }, event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => void;
+  onbind?: (detail: { playground: PlaygroundModel | null }, event: CustomEvent<{ playground: PlaygroundModel | null }>) => void;
   /** Its content's size changed. */
   onrender?: (detail: { width: number; height: number }, event: CustomEvent<{ width: number; height: number }>) => void;
   /** The custom element, once rendered: `bind:element`. */

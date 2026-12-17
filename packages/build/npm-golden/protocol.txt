@@ -12,6 +12,7 @@ finding.js
 framing.js
 freeze.js
 index.js
+internal.js
 items-text.js
 items.js
 json-schemas.js
@@ -21,6 +22,7 @@ manifest.js
 methods.js
 outputs.js
 package.json
+public.js
 remote.js
 renderers.js
 roles.js

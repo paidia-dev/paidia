@@ -76,7 +76,7 @@
             },
             {
               "name": "toolbar",
-              "description": "The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename`, `code-actions`, `copy` and `download` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor.",
+              "description": "The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -155,7 +155,7 @@
             },
             {
               "name": "session",
-              "description": "The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says \"Session nb · 3 runs\", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: [\"session\"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit; any other name is a `TypeError`. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build.",
+              "description": "The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says \"Session nb · 3 runs\", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: [\"session\"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -282,31 +282,31 @@
               {
                 "name": "setup",
                 "description": "Code run before the program, not shown.",
-                "type": "string"
+                "type": "string | undefined"
               },
               {
                 "name": "prelude",
                 "description": "Code shown before the program.",
-                "type": "string"
+                "type": "string | undefined"
               },
               {
                 "name": "tests",
                 "description": "Checks run with the program.",
-                "type": "string"
+                "type": "string | undefined"
               },
               {
                 "name": "examples",
                 "description": "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`.",
-                "type": "Example[]"
+                "type": "readonly Example[]"
               },
               {
                 "name": "live",
-                "description": "As the attribute.",
+                "description": "As the attribute, read as a `Live` before and after the element's code has loaded; set it to the attribute's words as one text or to the outputs' ids.",
                 "type": "Live"
               },
               {
                 "name": "storage",
-                "description": "As the attribute.",
+                "description": "As the attribute (a word it does not take reads `none`), or a `Storage` of the site's own.",
                 "type": "StorageOption"
               },
               {
@@ -421,8 +421,8 @@
               },
               {
                 "name": "runTimeout",
-                "description": "As the `run-timeout` attribute.",
-                "type": "number"
+                "description": "As the `run-timeout` attribute: undefined when absent or not a number above zero.",
+                "type": "number | undefined"
               },
               {
                 "name": "unstyled",
@@ -437,7 +437,7 @@
               {
                 "name": "markers",
                 "description": "As the `markers` attribute, or markers as data; setting it replaces the attribute's until the attribute changes.",
-                "type": "string | Marker[]"
+                "type": "string | readonly Marker[]"
               },
               {
                 "name": "bands",
@@ -487,7 +487,7 @@
               },
               {
                 "name": "playground-link",
-                "description": "Ranges were linked or unlinked."
+                "description": "Ranges were linked or unlinked: from hovering the editor, or a mark."
               },
               {
                 "name": "playground-ask",
@@ -510,7 +510,7 @@
             },
             {
               "name": "name",
-              "description": "The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`.",
+              "description": "The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) or one the site defined with `defineControl`.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -544,8 +544,8 @@
             "properties": [
               {
                 "name": "playground",
-                "description": "The model or its element.",
-                "type": "Playground | Element"
+                "description": "The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide.",
+                "type": "Playground | undefined"
               },
               {
                 "name": "messages",
@@ -600,7 +600,7 @@
             },
             {
               "name": "output",
-              "description": "The output to show; the first by default.",
+              "description": "The output to show; without it, the playground's first output, once its package has said which outputs it has.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -657,8 +657,8 @@
             "properties": [
               {
                 "name": "playground",
-                "description": "The model or its element.",
-                "type": "Playground | Element"
+                "description": "The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide.",
+                "type": "Playground | undefined"
               },
               {
                 "name": "messages",
@@ -667,8 +667,8 @@
               },
               {
                 "name": "snapshot",
-                "description": "What is shown.",
-                "type": "RunInfo"
+                "description": "What is shown: the output's snapshot, `idle` while unbound.",
+                "type": "OutputSnapshot"
               },
               {
                 "name": "htmlFor",
@@ -737,7 +737,7 @@
             },
             {
               "name": "output",
-              "description": "The output to show.",
+              "description": "With a playground, the output to show; without it, the element draws only the `snapshot` or `items` it is given, and their actions act on the snapshot's output.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -794,8 +794,8 @@
             "properties": [
               {
                 "name": "playground",
-                "description": "The model or its element.",
-                "type": "Playground | Element"
+                "description": "The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide.",
+                "type": "Playground | undefined"
               },
               {
                 "name": "messages",
@@ -804,12 +804,12 @@
               },
               {
                 "name": "snapshot",
-                "description": "What to draw.",
-                "type": "RunInfo"
+                "description": "What to draw: a snapshot (a `playground-items` detail, a stored one). Checked when set: one that does not fit is a `TypeError`.",
+                "type": "OutputSnapshot | ItemsDetail | undefined"
               },
               {
                 "name": "items",
-                "description": "What to draw, as bare items.",
+                "description": "What to draw, as bare items. Checked when set: an item that does not fit is a `TypeError`.",
                 "type": "Item[]"
               },
               {

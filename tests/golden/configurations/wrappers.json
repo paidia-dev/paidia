@@ -227,6 +227,8 @@
       "/angular/chunk-*.js",
       "/angular/main-*.js",
       "/paidia/index.json",
+      "/paidia/packages/degrade.*/degrade.tmLanguage.compiled.json",
+      "/paidia/packages/degrade.*/manifest.json",
       "/paidia/packages/echo.*/echo.tmLanguage.compiled.json",
       "/paidia/packages/echo.*/manifest.json"
     ],

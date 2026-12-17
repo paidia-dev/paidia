@@ -5,7 +5,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef, watchPostEffect } from "vue";
 import type { PropType, SlotsType, VNode } from "vue";
 import { adopt, drawPortals, newPortals } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
 
 /** An element's wiring, named by its component's declared props `P`: a name they lack does not compile. */
 interface Spec<P = Record<string, unknown>> {
@@ -169,7 +169,7 @@ const playgroundProps = {
     tabs: String,
     /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
     live: String,
-    /** The toolbar's items, from `run stop reset activate edit examples keymap diff format rename code-actions copy download`, separated by spaces (default `run stop reset`; `edit`, `activate`, `format`, `rename`, `code-actions`, `copy` and `download` only when named). `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
+    /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
     toolbar: String,
     /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
     readonly: { type: Boolean, default: undefined },
@@ -189,7 +189,7 @@ const playgroundProps = {
     dependsOn: String,
     /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
     disable: String,
-    /** The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit; any other name is a `TypeError`. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build. */
+    /** The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build. */
     session: String,
     /** A name under which `#<name>=…` in the address pre-fills this playground. */
     share: String,
@@ -220,13 +220,13 @@ const playgroundProps = {
     /** The program the editor starts with, not bound. */
     defaultValue: String,
     /** Code run before the program, not shown. */
-    setup: null as unknown as PropType<string>,
+    setup: null as unknown as PropType<string | undefined>,
     /** Code shown before the program. */
-    prelude: null as unknown as PropType<string>,
+    prelude: null as unknown as PropType<string | undefined>,
     /** Checks run with the program. */
-    tests: null as unknown as PropType<string>,
+    tests: null as unknown as PropType<string | undefined>,
     /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
-    examples: null as unknown as PropType<ExampleItem[]>,
+    examples: null as unknown as PropType<readonly ExampleItem[]>,
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
     messages: null as unknown as PropType<MessageOverrides | undefined>,
     /** CodeMirror extensions for this playground's editor (the `basic` and `full` rungs), after the site's `configure({ editorExtensions })`: an array, or a lazy `() => import(...)` of a module whose default export or `extensions` are them. Set before the editor is made; the `plain` rung ignores them. Needs a bundler that gives the site and Paidia one copy of `@codemirror/state` and `@codemirror/view` (docs/elements.md, "Extending"). */
@@ -300,11 +300,11 @@ export const Playground = defineComponent({
   emits: {
     "change": (_value: string, _detail: { changes: TextChange[]; value: string; by: "reader" | "host" }) => true,
     "update:modelValue": (_value: string) => true,
-    "state": (_detail: PlaygroundEventMap["playground-state"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-state"]["detail"]>) => true,
-    "items": (_detail: PlaygroundEventMap["playground-items"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-items"]["detail"]>) => true,
-    "diagnostics": (_detail: PlaygroundEventMap["playground-diagnostics"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-diagnostics"]["detail"]>) => true,
-    "link": (_detail: PlaygroundEventMap["playground-link"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-link"]["detail"]>) => true,
-    "ask": (_detail: PlaygroundEventMap["playground-ask"]["detail"], _event: CustomEvent<PlaygroundEventMap["playground-ask"]["detail"]>) => true,
+    "state": (_detail: PlaygroundState, _event: CustomEvent<PlaygroundState>) => true,
+    "items": (_detail: ItemsDetail, _event: CustomEvent<ItemsDetail>) => true,
+    "diagnostics": (_detail: { diagnostics: Diagnostic[] }, _event: CustomEvent<{ diagnostics: Diagnostic[] }>) => true,
+    "link": (_detail: { ranges: CodeRange[] | null; origin: "hover" | "mark" }, _event: CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark" }>) => true,
+    "ask": (_detail: AskDetail, _event: CustomEvent<AskDetail>) => true,
   },
   slots: Object as SlotsType<{
     /** The static view, for a server's markup with colours: a `<pre><code>`. Replaces the one `modelValue` renders. */
@@ -364,7 +364,7 @@ export const Playground = defineComponent({
 const playgroundControlProps = {
     /** The id of the `paidia-playground` to control. */
     for: String,
-    /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`. */
+    /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) or one the site defined with `defineControl`. */
     name: String,
     /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
     output: String,
@@ -372,8 +372,8 @@ const playgroundControlProps = {
     unstyled: { type: Boolean, default: undefined },
     /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
     load: String,
-    /** The model or its element. */
-    playground: null as unknown as PropType<PlaygroundModel | Element>,
+    /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+    playground: null as unknown as PropType<PlaygroundModel | Element | null | undefined>,
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
     messages: null as unknown as PropType<MessageOverrides | undefined>,
     /** The element's `id`. */
@@ -412,7 +412,7 @@ export const PlaygroundControl = defineComponent({
   inheritAttrs: false,
   props: playgroundControlProps,
   emits: {
-    "bind": (_detail: { playground: PlaygroundModel | Element | null }, _event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => true,
+    "bind": (_detail: { playground: PlaygroundModel | null }, _event: CustomEvent<{ playground: PlaygroundModel | null }>) => true,
   },
   slots: Object as SlotsType<{
     /** The static view, for a server's markup with colours: a `<pre><code>`. Replaces the one `modelValue` renders. */
@@ -430,7 +430,7 @@ export const PlaygroundControl = defineComponent({
 const playgroundOutputProps = {
     /** The id of the `paidia-playground` to show. */
     for: String,
-    /** The output to show; the first by default. */
+    /** The output to show; without it, the playground's first output, once its package has said which outputs it has. */
     output: String,
     /** Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
     compare: String,
@@ -444,8 +444,8 @@ const playgroundOutputProps = {
     unstyled: { type: Boolean, default: undefined },
     /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
     load: String,
-    /** The model or its element. */
-    playground: null as unknown as PropType<PlaygroundModel | Element>,
+    /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+    playground: null as unknown as PropType<PlaygroundModel | Element | null | undefined>,
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
     messages: null as unknown as PropType<MessageOverrides | undefined>,
     /** The element's `id`. */
@@ -488,7 +488,7 @@ export const PlaygroundOutput = defineComponent({
   inheritAttrs: false,
   props: playgroundOutputProps,
   emits: {
-    "bind": (_detail: { playground: PlaygroundModel | Element | null }, _event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => true,
+    "bind": (_detail: { playground: PlaygroundModel | null }, _event: CustomEvent<{ playground: PlaygroundModel | null }>) => true,
     "render": (_detail: { width: number; height: number }, _event: CustomEvent<{ width: number; height: number }>) => true,
   },
   slots: Object as SlotsType<{
@@ -515,7 +515,7 @@ export const PlaygroundOutput = defineComponent({
 const playgroundItemsProps = {
     /** The id of the `paidia-playground` to show. */
     for: String,
-    /** The output to show. */
+    /** With a playground, the output to show; without it, the element draws only the `snapshot` or `items` it is given, and their actions act on the snapshot's output. */
     output: String,
     /** `full` or `none`. */
     chrome: String,
@@ -529,14 +529,14 @@ const playgroundItemsProps = {
     unstyled: { type: Boolean, default: undefined },
     /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
     load: String,
-    /** The model or its element. */
-    playground: null as unknown as PropType<PlaygroundModel | Element>,
+    /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
+    playground: null as unknown as PropType<PlaygroundModel | Element | null | undefined>,
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
     messages: null as unknown as PropType<MessageOverrides | undefined>,
-    /** What to draw. */
-    snapshot: null as unknown as PropType<RunInfo>,
-    /** What to draw, as bare items. */
-    items: null as unknown as PropType<Item[]>,
+    /** What to draw: a snapshot (a `playground-items` detail, a stored one). Checked when set: one that does not fit is a `TypeError`. */
+    snapshot: null as unknown as PropType<OutputSnapshot | ItemsDetail | null | undefined>,
+    /** What to draw, as bare items. Checked when set: an item that does not fit is a `TypeError`. */
+    items: null as unknown as PropType<Item[] | null | undefined>,
     /** The element's `id`. */
     id: String,
     /** The element's `title`. */
@@ -577,7 +577,7 @@ export const PlaygroundItems = defineComponent({
   inheritAttrs: false,
   props: playgroundItemsProps,
   emits: {
-    "bind": (_detail: { playground: PlaygroundModel | Element | null }, _event: CustomEvent<{ playground: PlaygroundModel | Element | null }>) => true,
+    "bind": (_detail: { playground: PlaygroundModel | null }, _event: CustomEvent<{ playground: PlaygroundModel | null }>) => true,
     "render": (_detail: { width: number; height: number }, _event: CustomEvent<{ width: number; height: number }>) => true,
   },
   slots: Object as SlotsType<{
