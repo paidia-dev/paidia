@@ -1,0 +1,46 @@
+// What a site's code may write about features, against the packed package's public entry only
+// (docs/plan.md D117, D137): every feature the core loads has its API typed for `feature(name)`,
+// a site's feature is `install(host)` with the host alone, and the core's port reaches no type a
+// site sees. Compiled by the type check, never run.
+import {
+  createModel,
+  createPlayground,
+  type DiffApi,
+  type Feature,
+  type FeatureApis,
+  type FeatureHost,
+  type SessionApi,
+} from "@paidia/core";
+
+/** Every feature of the core's table: a name missing here or added there fails to compile. */
+const NAMES: Record<keyof FeatureApis, true> = {
+  argv: true,
+  autorun: true,
+  cells: true,
+  degradations: true,
+  diff: true,
+  examples: true,
+  input: true,
+  "input-live": true,
+  lsp: true,
+  marks: true,
+  remote: true,
+  session: true,
+  share: true,
+  storage: true,
+};
+
+export async function reach(): Promise<readonly string[]> {
+  const pg = createPlayground({ language: "toy" });
+  const diff: DiffApi = await pg.feature("diff");
+  const session: SessionApi = await pg.feature("session");
+  await Promise.all(Object.keys(NAMES).map((name) => pg.feature(name as keyof FeatureApis)));
+
+  const model = createModel({ language: "toy" });
+  const own: Feature<number> = { name: "acme.count", install: (_host: FeatureHost) => 1 };
+  const count: number = model.use(own);
+  // A site's feature takes the host alone: nothing hands it a second argument.
+  // @ts-expect-error `install` has one parameter.
+  model.use({ name: "acme.two", install: (_host: FeatureHost, _core: unknown) => 1 });
+  return [typeof diff, typeof session, String(count)];
+}

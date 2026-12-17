@@ -10,7 +10,6 @@
 import { siteSettings } from "../../kernel/index.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import { variantsAt } from "../../protocol/roles.ts";
-import type { CoreFeature } from "../model/core-port.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 
@@ -43,7 +42,7 @@ export interface FeatureWhen {
 export interface FeatureRow<N extends keyof FeatureApis = keyof FeatureApis> {
   readonly name: N;
   readonly when: FeatureWhen;
-  readonly load: () => Promise<CoreFeature<FeatureApis[N]>>;
+  readonly load: () => Promise<Feature<FeatureApis[N]>>;
 }
 
 /** Any row, each with its own name's API. */
@@ -53,7 +52,7 @@ export type AnyFeatureRow = { [N in keyof FeatureApis]: FeatureRow<N> }[keyof Fe
 export interface Row {
   readonly name: string;
   readonly when: FeatureWhen;
-  readonly load: () => Promise<CoreFeature | Feature>;
+  readonly load: () => Promise<Feature>;
 }
 
 /**

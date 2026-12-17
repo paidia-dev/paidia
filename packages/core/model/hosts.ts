@@ -130,7 +130,7 @@ function stateName(feature: string, own: boolean, name: string): boolean {
   );
 }
 
-export function use<Api>(me: Parts, feature: Feature<Api> | CoreFeature<Api>): Api {
+export function use<Api>(me: Parts, feature: Feature<Api>): Api {
   const builtIn = isCoreFeature(feature);
   // Each member read once (a built-in feature is frozen where the core made it): a feature that
   // renames itself in `install`, or a getter that answers twice, is kept under the name it came
@@ -147,7 +147,7 @@ export function use<Api>(me: Parts, feature: Feature<Api> | CoreFeature<Api>): A
   // A built-in feature's API is frozen: no script of the page patches what another reads (D137).
   const api = builtIn
     ? Object.freeze((install as CoreFeature<Api>["install"]).call(feature, host, port(me)))
-    : (install as Feature<Api>["install"]).call(feature, host);
+    : install.call(feature, host);
   me.hosts.features.set(name, api);
   return api;
 }

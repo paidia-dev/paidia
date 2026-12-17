@@ -21,6 +21,7 @@ import type { SessionFeature } from "../editor/index.ts";
 import type { createPlayground, Playground } from "../facade.ts";
 import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
 import { FEATURES } from "../features/table.ts";
+import { lspFeature } from "../index.ts";
 import type * as core from "../index.ts";
 import type { LspLink } from "../lsp-session.ts";
 import type {
@@ -367,8 +368,11 @@ describe("the core's own features", () => {
   it("a row of the table, its condition, and the port its feature gets", () => {
     expectTypeOf(FEATURES).toEqualTypeOf<readonly AnyFeatureRow[]>();
     expectTypeOf<FeatureRow<"lsp">["load"]>().toEqualTypeOf<
-      () => Promise<CoreFeature<FeatureApis["lsp"]>>
+      () => Promise<Feature<FeatureApis["lsp"]>>
     >();
+    // The definition keeps the port; what a package gives out has `install(host)` alone.
+    expectTypeOf(lspFeature).toEqualTypeOf<Feature<core.LspApi>>();
+    expectTypeOf(lspFeature.install).toEqualTypeOf<(host: FeatureHost) => core.LspApi>();
     expectTypeOf<FeatureWhen>().toEqualTypeOf<{
       readonly option?: (options: Readonly<PlaygroundOptions>) => boolean;
       readonly manifest?: (manifest: Manifest, options: Readonly<PlaygroundOptions>) => boolean;
@@ -478,8 +482,12 @@ describe("the core's own features", () => {
   });
 
   it("use() and needs take one as they take a site's", () => {
-    const install = (model: Model, cells: CoreFeature<{ uses(): readonly string[] }>) => {
+    const install = (model: Model, cells: Feature<{ uses(): readonly string[] }>) => {
       expectTypeOf(model.use(cells)).toEqualTypeOf<{ uses(): readonly string[] }>();
+      expectTypeOf<Model["use"]>().toEqualTypeOf<<Api>(feature: Feature<Api>) => Api>();
+      // A feature that asks for a second argument is no feature a site can give: nothing passes one.
+      // @ts-expect-error `install` takes the host alone.
+      model.use({ name: "acme.port", install: (_host: FeatureHost, _core: unknown) => 1 });
       // A site's feature written inline still types its host.
       model.use({
         name: "acme.a",

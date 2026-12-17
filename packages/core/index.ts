@@ -85,7 +85,14 @@ export type {
   StartQuestion,
   Trigger,
 } from "./model/feature.ts";
+export { type ArgvApi, argv as argvFeature } from "./features/argv.ts";
+export { type AutorunApi, autorun as autorunFeature } from "./features/autorun.ts";
 export { type CellsApi, cells as cellsFeature } from "./features/cells.ts";
+export {
+  type DegradationsApi,
+  degradations as degradationsFeature,
+} from "./features/degradations.ts";
+export { type DiffApi, diff as diffFeature } from "./features/diff.ts";
 export {
   type Example,
   type ExamplesApi,
@@ -102,6 +109,7 @@ export type { Asking } from "./model/types.ts";
 export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
 export { type MarksApi, marks as marksFeature } from "./features/marks.ts";
 export { type RemoteApi, remote as remoteFeature } from "./features/remote.ts";
+export { type SessionApi, session as sessionFeature } from "./features/session.ts";
 export { type ShareApi, share as shareFeature } from "./features/share.ts";
 export { type StorageApi, storage as storageFeature } from "./features/stored.ts";
 export { createModel, type Model } from "./model/model.ts";

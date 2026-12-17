@@ -70,7 +70,6 @@ import {
   rungChanged,
 } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import type { CoreFeature } from "./core-port.ts";
 import type {
   PlaygroundEventDetailListener,
   PlaygroundEventForwarder,
@@ -528,9 +527,7 @@ export class Model extends EventTarget {
    * built-in feature (`cellsFeature`, …) gets the core's port and the model's internals too; a
    * third party's gets `FeatureHost` and nothing more, and its name has a dot (`acme.grader`).
    */
-  use<Api>(feature: Feature<Api>): Api;
-  use<Api>(feature: CoreFeature<Api>): Api;
-  use<Api>(feature: Feature<Api> | CoreFeature<Api>): Api {
+  use<Api>(feature: Feature<Api>): Api {
     return use(this.#m, feature);
   }
 

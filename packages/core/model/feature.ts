@@ -29,7 +29,6 @@ import type {
 } from "../../protocol/index.ts";
 import type { EditorFeature } from "../editor.ts";
 import type { Provenance } from "../storage.ts";
-import type { CoreFeature } from "./core-port.ts";
 import type { PlaygroundEvents } from "./events.ts";
 import type { Model } from "./model.ts";
 import type { PlaygroundOptions, RunOptions } from "./types.ts";
@@ -354,7 +353,7 @@ export interface Feature<Api = unknown> {
   /** One per playground; built-in names have no dot, a third party's do (`acme.grader`). */
   readonly name: string;
   /** Installed first, in order: a site's features or the core's (`cellsFeature`, …). */
-  readonly needs?: readonly (Feature | CoreFeature)[];
+  readonly needs?: readonly Feature[];
   install(host: FeatureHost): Api;
 }
 

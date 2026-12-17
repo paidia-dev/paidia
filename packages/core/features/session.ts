@@ -23,7 +23,7 @@ import type { By } from "../../kernel/index.ts";
 import { keepsSession, METHOD, PlaygroundError } from "../../protocol/index.ts";
 import { type Cell, CELL, cellsOf, chainOf } from "../cells.ts";
 import { coreFeature } from "../model/core-port.ts";
-import type { Feature, FeatureHost } from "../model/feature.ts";
+import type { FeatureHost } from "../model/feature.ts";
 import type { Model } from "../model/model.ts";
 import type { SessionKeys, SessionLost, SessionState } from "../model/types.ts";
 
@@ -112,7 +112,7 @@ function forgotten(env: Environment): void {
   touchAll(env);
 }
 
-export const session = coreFeature<Feature<SessionApi>>({
+export const session = coreFeature<SessionApi>({
   name: "session",
   install: (host: FeatureHost): SessionApi => {
     const model = host.model;

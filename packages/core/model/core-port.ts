@@ -193,12 +193,16 @@ export interface CorePort {
   hold(question: (start: CoreStartQuestion) => boolean): Disposer;
 }
 
-/** A feature of the core's own table: its `install` gets the port too. A site's feature never does. */
+/**
+ * The definition of a feature of the core's own table: its `install` gets the port too, which a
+ * site's feature never does. It is typed only here and in `hosts.ts`; `coreFeature()` gives it
+ * out as a `Feature<Api>`, so that no type a package exports reaches the port.
+ */
 export interface CoreFeature<Api = unknown> {
   /** Built-in names have no dot. */
   readonly name: string;
   /** Installed first, in order. */
-  readonly needs?: readonly (Feature | CoreFeature)[];
+  readonly needs?: readonly Feature[];
   install(host: FeatureHost, core: CorePort): Api;
 }
 
@@ -208,10 +212,13 @@ export interface CoreFeature<Api = unknown> {
  */
 const CORE = new WeakSet<object>();
 
-/** Declares a feature of the core's own: frozen, and known to `use()`, which hands it the port. */
-export function coreFeature<F extends CoreFeature | Feature>(feature: F): F {
+/**
+ * Declares a feature of the core's own: frozen, and known to `use()`, which hands it the port.
+ * It is typed as a feature of a site: the port is the model's to give, never a caller's.
+ */
+export function coreFeature<Api>(feature: CoreFeature<Api>): Feature<Api> {
   CORE.add(Object.freeze(feature));
-  return feature;
+  return feature as Feature<Api>;
 }
 
 /** Whether `feature` is one the core made with `coreFeature()`. */
