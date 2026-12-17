@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { itemsToHtml, renderStatic } from "./index.ts";
+import { itemsToHtml, renderStatic, type StaticInput } from "./index.ts";
 
 const snapshot = {
   snapshot: 1,
@@ -31,12 +31,16 @@ describe("renderStatic", () => {
     );
   });
 
-  test("an attribute outside the list is dropped; the site's own are written escaped", () => {
+  test("an attribute outside the list does not compile, and at run time is dropped; the site's own are written escaped", () => {
+    // @ts-expect-error `src` is no attribute of `content.static` (D139).
+    const typed: StaticInput = { language: "echo", code: "x", attributes: { src: "x" } };
+    expect(typed.attributes).toEqual({ src: "x" });
     const html = renderStatic(
       {
         language: "echo",
         code: "x",
-        attributes: { src: "http://evil", onclick: "x", id: "bad id", title: 'a"b' },
+        // A stranger's data, as a Markdown pipeline hands it: not checked by the type.
+        attributes: { src: "http://evil", onclick: "x", id: "bad id", title: 'a"b' } as never,
       },
       { attributes: { keymap: 'v"im', "Bad Name": "x" } },
     );

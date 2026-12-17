@@ -86,8 +86,8 @@ export interface StaticInput {
   markers?: string | readonly Marker[];
   /** Outputs computed in advance, shown to a reader with no script and seeded into the element. */
   outputs?: readonly unknown[];
-  /** `StaticAttributes`: text (cleaned as a fence's) and flags of the attribute table's `content.static`; nothing else. */
-  attributes?: Readonly<Record<string, string | boolean>>;
+  /** Text (cleaned as a fence's) and flags of the attribute table's `content.static`; nothing else. */
+  attributes?: StaticAttributes;
   /** Code that goes before and around the reader's, as the element reads it (D49). */
   parts?: Partial<Record<FenceRole, string>>;
 }
@@ -205,7 +205,8 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     typeof input.markers === "string"
       ? parseFence(input.markers, { regex: options.regex === true }).markers
       : [...(input.markers ?? [])];
-  const given = input.attributes ?? {};
+  // Read by name: a name outside the type is no key of it, and gives nothing.
+  const given: Readonly<Record<string, string | boolean | undefined>> = input.attributes ?? {};
   // A `diff` fence shows its `+` and `-` lines with their signs; its marks follow the lines.
   const diff = given["diff"] === true;
   const marks = diff ? diffMarks(input.code, markers) : resolveMarkers(input.code, markers);
