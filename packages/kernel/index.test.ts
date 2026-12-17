@@ -17,6 +17,7 @@ const KERNEL_EXPORTS = [
   "isReaderPress",
   "markupText",
   "open",
+  "prepareEngine",
   "serve",
   "settings",
   "siteSettings",

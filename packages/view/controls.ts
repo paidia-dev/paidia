@@ -10,7 +10,9 @@
  * words, so an icon-only button is still named. Every drawn control passes the reader's event
  * to the model and names its act (`data-pg-act`, D115); a control with a key says it
  * (`aria-keyshortcuts`, `keys.ts`). A button draws itself again when a press's acknowledgement
- * ("Copied", D143) begins or ends, which is the controls' and not the model's.
+ * ("Copied", D143) begins or ends, which is the controls' and not the model's. The pointer or
+ * the focus on a control whose press starts the workers (`starts`) fetches the engine's code
+ * (D141).
  */
 import {
   type BoundControl,
@@ -21,6 +23,7 @@ import {
 } from "../core/controls/index.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
+import { prepareEngine } from "../kernel/index.ts";
 import { h, set, setText } from "./dom.ts";
 import { shortcutOf } from "./keys.ts";
 
@@ -140,6 +143,11 @@ function drawButton(
     h("slot", { name: `${part}-icon` }),
     label,
   );
+  // On the way to a control that starts the workers, the engine's code (D141): nothing else.
+  if (controlNamed(name)?.starts) {
+    button.addEventListener("pointerenter", prepareEngine, { once: true });
+    button.addEventListener("focus", prepareEngine, { once: true });
+  }
   // The framework-drawn Run names the site's remote while the reader has not agreed: a press of
   // it is that agreement (D115, D118). The kernel registers nothing without a remote.
   const named = name === "run" ? nameRemoteHost(env.pg, button) : undefined;
