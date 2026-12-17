@@ -51,6 +51,8 @@ export interface ServeOptions {
   frameAncestors?: string;
   /** `detach` removes `X-Frame-Options` from the frames (default `keep`). */
   xFrameOptions?: "keep" | "detach";
+  /** Who may frame the framed embed's page, `embed/` (default `*`, D101). */
+  embedAncestors?: string;
   /** Send no header rule of the directory (the file types only). */
   headers?: false;
   /** What the site sends on every path, before the directory's rules. */
@@ -94,6 +96,9 @@ export function serveDirectory(directory: string, options: ServeOptions = {}): H
             ? {}
             : { frameAncestors: options.frameAncestors }),
           ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
+          ...(options.embedAncestors === undefined
+            ? {}
+            : { embedAncestors: options.embedAncestors }),
         });
       },
       // A directory without headers.json (hand-made) has no rules.

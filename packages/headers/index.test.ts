@@ -177,6 +177,61 @@ describe("headers", () => {
   });
 });
 
+describe("the framed embed's page (D101)", () => {
+  // A policy as the page's: the rule carries whatever the build gives it.
+  const policy = "default-src 'none'; script-src 'self'";
+  const embedded = headersData({ frames, embed: { header: policy } });
+  const site = { "Content-Security-Policy": "frame-ancestors 'none'", "X-Frame-Options": "DENY" };
+
+  it("has a rule only in a directory that holds it", () => {
+    expect(data.rules.some((r) => r.pattern.startsWith("embed"))).toBe(false);
+    expect(embedded.rules.slice(0, -1)).toEqual(data.rules);
+    expect(validateHeadersData(JSON.parse(JSON.stringify(embedded)))).toEqual(embedded);
+  });
+
+  it("is framed by any site by default, by the sites of embedAncestors when given, and so are the frames in it", () => {
+    // A browser checks every ancestor of a frame: the frames allow the page's ancestors too.
+    for (const [ancestors, expected, frame] of [
+      [undefined, "*", "*"],
+      ["https://docs.example 'self'", "https://docs.example 'self'", "'self' https://docs.example"],
+    ] as const) {
+      const rules = rulesFor(embedded, {
+        base: "/paidia/",
+        ...(ancestors === undefined ? {} : { embedAncestors: ancestors }),
+      });
+      // Its path with and without `index.html`, and its script: the site's policy detached.
+      for (const path of ["/paidia/embed/", "/paidia/embed/index.html", "/paidia/embed/page.js"]) {
+        const sent = headersAt(path, rules, site);
+        expect(sent["Content-Security-Policy"], path).toBe(
+          `${policy}; frame-ancestors ${expected}`,
+        );
+        expect(sent["Cache-Control"], path).toBe("public, max-age=0, must-revalidate");
+      }
+      expect(
+        headersAt("/paidia/frame/wasm/x.html", rules, site)["Content-Security-Policy"],
+      ).toMatch(new RegExp(`; frame-ancestors ${frame.replace("*", "\\*")}$`));
+      expect(headersAt("/paidia/index.json", rules, site)["Content-Security-Policy"]).toBe(
+        site["Content-Security-Policy"],
+      );
+    }
+  });
+
+  it("detaches X-Frame-Options only when asked, as the frames do", () => {
+    const [kept, detached] = (["keep", "detach"] as const).map(
+      (xFrameOptions) =>
+        rulesFor(embedded, { base: "/", xFrameOptions }).find((r) => r.pattern === "/embed/*")
+          ?.detach,
+    );
+    expect(kept).not.toContain("X-Frame-Options");
+    expect(detached).toContain("X-Frame-Options");
+  });
+
+  it("refuses embedAncestors that would end the directive", () => {
+    for (const wrong of ["*; script-src *", "https://a.example, https://b.example", "a\nb", " "])
+      expect(() => rulesFor(embedded, { base: "/", embedAncestors: wrong })).toThrow(TypeError);
+  });
+});
+
 describe("a host's reading of a rule", () => {
   it("matches a splat anywhere and a placeholder for one segment; the rest is itself", () => {
     expect(patternMatches("*", "")).toBe(true);

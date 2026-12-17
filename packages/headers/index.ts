@@ -6,7 +6,8 @@
  *
  *   headersData(options)     the rules, relative to the directory (`headers.json`)
  *   validateHeadersData(v)   a `headers.json`, checked
- *   rulesFor(data, options)  the rules under a base, with the frames' `frame-ancestors`
+ *   rulesFor(data, options)  the rules under a base, with the frames' `frame-ancestors` and the
+ *                            framed embed page's (D101)
  *   patternMatches(p, path)  whether a rule's pattern matches a path, as a host reads it
  *   headersAt(path, rules)   the headers a host sends at a path (`paidia serve`, `paidia verify`)
  *   pageAdditions(options)   what a page with playgrounds adds to its own CSP
@@ -18,7 +19,8 @@
  *   mergeCsp(policy, adds)   a page's CSP with the additions merged in
  *
  * A host that sends no headers (`none`) gets no file: its pages and frames
- * keep their policy in `<meta>` (D75).
+ * keep their policy in `<meta>` (D75). Such a host cannot restrict who frames
+ * the framed embed's page: a meta policy ignores `frame-ancestors`.
  *
  * The frame documents need their own CSP: the page's would block their
  * inline script and WebAssembly. So their rule detaches the site's CSP
@@ -66,6 +68,11 @@ export interface Rule {
    * which `rulesFor` adds for the site, and `X-Frame-Options` may be detached.
    */
   frame?: boolean;
+  /**
+   * The framed embed's page (`embed/`, D101): as `frame`, but `rulesFor` adds the sites that
+   * may frame the page (`embedAncestors`).
+   */
+  embed?: boolean;
 }
 
 /** `headers.json`. */
@@ -83,13 +90,27 @@ export interface DataOptions {
   precompressed?: boolean;
   /** Further `connect-src` sources a page needs (a server the site operates). */
   connectSrc?: string[];
+  /**
+   * The framed embed's page, when the directory holds it (`paidia site --embed-page`, D101):
+   * its policy without `frame-ancestors` (`embedPageDocument` of `packages/build/site.ts`).
+   */
+  embed?: { header: string };
 }
 
 export interface RenderOptions {
   /** Where the playgrounds are served, with slashes at both ends: `/paidia/`. */
   base: string;
-  /** Who may frame the frame documents (default `'self'`). */
+  /**
+   * Who may frame the frame documents (default `'self'`). With the framed embed's page, its
+   * ancestors are added: a browser checks `frame-ancestors` against every ancestor, so the frames
+   * in the page must allow the page's own.
+   */
   frameAncestors?: string;
+  /**
+   * Who may frame the framed embed's page, as `frame-ancestors` sources (default `*`: any site,
+   * D101). A `;`, a `,` or a line break is a `TypeError`: it would end the directive.
+   */
+  embedAncestors?: string;
   /** `detach` also removes `X-Frame-Options` from the frame documents (default `keep`, D18). */
   xFrameOptions?: "keep" | "detach";
 }
@@ -181,6 +202,22 @@ export function headersData(options: DataOptions): HeadersData {
     { pattern: "packages/*", detach, set: { ...common, "Cache-Control": IMMUTABLE } },
     { pattern: "index.json", detach, set: { ...common, "Cache-Control": REVALIDATE } },
     { pattern: "element/*", detach, set: { ...common, "Cache-Control": REVALIDATE } },
+    // The framed embed's page and its script (D101): a directory, so one rule covers `embed/`,
+    // `embed/index.html` and `embed/page.js` whatever a host's HTML handling does to the path.
+    ...(options.embed === undefined
+      ? []
+      : [
+          {
+            pattern: "embed/*",
+            detach: ["Content-Security-Policy", ...detach],
+            set: {
+              ...common,
+              "Content-Security-Policy": options.embed.header,
+              "Cache-Control": REVALIDATE,
+            },
+            embed: true,
+          },
+        ]),
   ];
   return {
     headers: 1,
@@ -195,6 +232,7 @@ const ruleSchema = object({
   set: record(string()),
   precompressed: optional(boolean()),
   frame: optional(boolean()),
+  embed: optional(boolean()),
 });
 const dataSchema = object({
   headers: literal(1),
@@ -209,23 +247,35 @@ export function validateHeadersData(value: unknown): HeadersData {
   return result.value as HeadersData;
 }
 
-/** The rules under a base: patterns absolute, frames with their `frame-ancestors`. */
+/**
+ * The rules under a base: patterns absolute, the frames and the framed embed's page with their
+ * `frame-ancestors`. Where the directory holds the embed page, the frames also allow its
+ * ancestors (`*` alone when either list is `*`): every ancestor of a frame must match.
+ */
 export function rulesFor(data: HeadersData, options: RenderOptions): Rule[] {
   const base = normaliseBase(options.base);
-  const ancestors = options.frameAncestors ?? "'self'";
-  return data.rules.map(({ frame, ...r }) => ({
-    ...r,
-    pattern: `${base}${r.pattern}`,
-    ...(frame
-      ? {
-          detach: [...r.detach, ...(options.xFrameOptions === "detach" ? ["X-Frame-Options"] : [])],
-          set: {
-            ...r.set,
-            "Content-Security-Policy": `${r.set["Content-Security-Policy"]}; frame-ancestors ${ancestors}`,
-          },
-        }
-      : {}),
-  }));
+  const embedAncestors = options.embedAncestors ?? "*";
+  if (embedAncestors.trim() === "" || /[;,\r\n\0]/.test(embedAncestors))
+    throw new TypeError(
+      `rulesFor: embedAncestors is ${JSON.stringify(embedAncestors)}, not frame-ancestors sources separated by spaces`,
+    );
+  let frameAncestors = options.frameAncestors ?? "'self'";
+  if (data.rules.some((r) => r.embed)) {
+    const sources = new Set(`${frameAncestors} ${embedAncestors}`.split(/\s+/).filter(Boolean));
+    frameAncestors = sources.has("*") ? "*" : [...sources].join(" ");
+  }
+  return data.rules.map(({ frame, embed, ...r }) => {
+    if (!frame && !embed) return { ...r, pattern: `${base}${r.pattern}` };
+    return {
+      ...r,
+      pattern: `${base}${r.pattern}`,
+      detach: [...r.detach, ...(options.xFrameOptions === "detach" ? ["X-Frame-Options"] : [])],
+      set: {
+        ...r.set,
+        "Content-Security-Policy": `${r.set["Content-Security-Policy"]}; frame-ancestors ${embed ? embedAncestors : frameAncestors}`,
+      },
+    };
+  });
 }
 
 /** One step of a pattern: the characters it takes, and whether it takes any number of them, none too. */
