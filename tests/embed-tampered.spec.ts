@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { importMap } from "../packages/build/inline-scripts.ts";
 
 const dir = process.env["E2E_EMBED"];
 test.skip(dir === undefined, "E2E_EMBED names the directory tests/embed-prepare.ts built");
@@ -49,7 +50,7 @@ let CDN = "";
 let html = "";
 
 /** The name of a chunk of the elements, less its hash. */
-const chunkOf = (path: string) => /\/element\/(.+)-[\w-]{8}\.js$/.exec(path)?.[1];
+const chunkOf = (path: string) => /\/(?:element|mapped)\/(.+)-[\w-]{8}\.js$/.exec(path)?.[1];
 
 const read = (path: string) => readFileSync(join(dir ?? "", "cdn-root", path));
 const sri = (path: string, algorithm: string) =>
@@ -107,22 +108,29 @@ test.afterAll(() => {
 async function open(page: Page, names: string[], loader: boolean, runs = true): Promise<void> {
   tampered = names;
   requested = [];
+  // The loader takes `cdn/mapped/` through the page's import map (D151); a page's own script
+  // imports `cdn/element/`, whose modules import each other relative to their address.
   const element = `${CDN}/paidia/cdn/element/`;
+  const mapped = `${CDN}/paidia/cdn/mapped/`;
   const configure = loader
     ? [
-        'import { defineFrom } from "/paidia/cdn/element/loader.js";',
-        `const { configure, entry } = await defineFrom("${element}", { integrity: "${sri("paidia/cdn/element/chunks.json", "sha384")}" });`,
+        'import { defineFrom } from "/paidia/cdn/mapped/loader.js";',
+        `const { configure, entry } = await defineFrom("${mapped}", { integrity: "${sri("paidia/cdn/mapped/chunks.json", "sha384")}" });`,
         'const { diagnoseSandbox } = await entry("index.js");',
       ]
     : [
         `import { configure } from "${element}define.js";`,
         `import { diagnoseSandbox } from "${element}index.js";`,
-        `const { frames } = await (await fetch("${element}chunks.json")).json();`,
-        `const text = async (kind) => (await fetch(new URL(frames[kind].path, "${element}"))).text();`,
+        `const { frames } = await (await fetch("${mapped}chunks.json")).json();`,
+        `const text = async (kind) => (await fetch(new URL(frames[kind].path, "${mapped}"))).text();`,
         "configure({ frameDocument: text });",
       ];
   html = [
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>tampered</title>',
+    importMap(
+      `${CDN}/paidia/`,
+      (JSON.parse(read("paidia/cdn/mapped/chunks.json").toString()) as { prefix: string }).prefix,
+    ).element,
     '<script type="module">',
     ...configure,
     `configure({ base: "${CDN}/echo/cdn/", integrity: "${sri("echo/cdn/index.json", "sha256")}", frames: "inline" });`,

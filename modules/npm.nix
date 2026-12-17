@@ -144,6 +144,7 @@
         ngc -p tsconfig.npm-angular.json --outDir ngc
         cp -r ngc/adapters/angular pkg/dist/adapters/angular
         node packages/element/build.ts pkg/cdn/element --notices pkg/cdn
+        node packages/build/npm-mapped.ts pkg/cdn/element pkg/cdn/mapped
         ${lib.concatMapStringsSep "\n" (
           id: "node packages/build/npm-framework.ts ${id} pkg out/${id}"
         ) frameworks}

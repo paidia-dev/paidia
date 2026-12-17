@@ -166,10 +166,13 @@ A site adds the same kinds of things from its own script, through public functio
    build runs it twice: the second run puts together the modules that the same rows load, by
    `needs` (`element/groups.ts`, D135). `docs/modules.md` prints the table; `docs/sizes.md` the
    bytes (D131).
-4. **The loader's guard.** A built directory's `chunks.json` holds the SHA-384 of every file. The
-   build puts every `import()` behind a guard that the loader installs, so from a CDN each chunk
-   is checked before it runs, and the build fails for an `import()` that is not guarded
-   (`element/pinned.ts`, `element/loader.ts`, D88).
+4. **The loader.** A built directory's `chunks.json` holds the SHA-384 of every file. From a CDN
+   the page loads `cdn/mapped/`, the same chunks written by `element/pinned.ts`: modules import
+   each other by `@paidia/core/cdn/mapped/<file>`, which the page's import map resolves, and every
+   `import()` is behind a guard that the loader installs. The loader checks the map, then loads
+   each module as a script with its hash, imports first, so each chunk is checked before it runs,
+   whatever a CDN redirects; the build fails for an `import()` that is not guarded
+   (`element/loader.ts`, D88, D151). `cdn/element/`, for a page's own origin, has neither.
 5. **The engine.** The catalogue (the index, a package's manifest, its grammar as data) loads
    when a playground needs its language (`kernel/catalog.ts`). On the reader's Run or Activate
    the kernel opens the frame document of the elements' own release (never a package's), and

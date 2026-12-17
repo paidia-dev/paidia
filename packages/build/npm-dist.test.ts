@@ -86,5 +86,5 @@ test("`createModel` alone starts with no element, no view and no editor", () => 
 test("the build adds no preload: the site's bundler adds its own", () => {
   const preloads = [...scripts].filter(([, code]) => /modulepreload|__vitePreload/.test(code));
   // The loader refuses a page's preload without the table's hash.
-  expect(preloads.map(([name]) => name)).toEqual(["element/loader.js"]);
+  expect(preloads.map(([name]) => name)).toEqual(["element/loader-core.js", "element/loader.js"]);
 });

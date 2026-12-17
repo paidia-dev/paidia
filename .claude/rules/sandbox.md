@@ -5,6 +5,7 @@ paths:
   - "packages/core/**"
   - "packages/kernel/**"
   - "packages/element/loader.ts"
+  - "packages/element/loader-core.ts"
   - "packages/element/pinned.ts"
   - "packages/element/embed*.ts"
   - "packages/data/attributes.ts"
@@ -45,7 +46,7 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 - **Trusted Types (D122).** The framework makes two policies and never a default one: `paidia`
   (`kernel/html.ts`: the policy is private to that module, so only its `toNodes` and
   `setFrameDocument` can call it) and
-  `paidia-loader` (`element/loader.ts`, whose `createScriptURL` passes only a URL a loaded chunk
+  `paidia-loader` (`element/loader-core.ts`, whose `createScriptURL` passes only a URL a loaded chunk
   table lists). A new sink or policy needs the author's approval. `paidia headers
   --trusted-types` names both; `tests/trusted-types.spec.ts` (in the e2e checks, three browsers)
   holds a page that enforces them.

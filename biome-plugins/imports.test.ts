@@ -107,7 +107,7 @@ const files: Record<string, { passes: string[]; refused: string[] }> = {
     refused: ["../../sandbox/network/page.ts"],
   },
   // The files that load a module whose address they are given, with every other rule.
-  "packages/element/loader.ts": {
+  "packages/element/loader-core.ts": {
     passes: ["void import(name);"],
     refused: [
       ...["../kernel/x.ts", "./../kernel/x.ts", "./y.test.ts"],

@@ -7,47 +7,61 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { addStyleSheet, configure, setDefaultStyles } from "./define.ts";
 import type { ChunkTable, DefineModule } from "./loader.ts";
 
-type Guard = (spec: string, importer: string) => Promise<void> | undefined;
+type Guard = (url: string) => Promise<void> | undefined;
 const slot = globalThis as unknown as Record<symbol, unknown>;
 const guard = () => slot[Symbol.for("paidia.guard")] as Guard;
 
+const PREFIX = "@paidia/core/cdn/mapped/";
 const table = (...files: string[]): ChunkTable => ({
+  prefix: PREFIX,
   chunks: Object.fromEntries(files.map((f) => [f, { hash: `sha384-${f}`, imports: [] }])),
 });
 
+/** An import map that puts `PREFIX` in `root`, as `import.meta.resolve` reads it; `moved` files elsewhere. */
+const mapTo =
+  (root: string, moved: Record<string, string> = {}) =>
+  (specifier: string): string => {
+    if (specifier in moved) return moved[specifier] as string;
+    if (specifier.startsWith(PREFIX)) return new URL(specifier.slice(PREFIX.length), root).href;
+    throw new TypeError(`${specifier} is a bare specifier the import map does not name`);
+  };
+const CDN = "https://cdn.example/a/";
+const atCdn = mapTo(CDN);
+
 /**
- * A document whose module scripts load (`ok`) or are refused, and that holds `links`. A fetch
- * answers each URL, from where `moved` redirects it. Returns the URLs of the scripts it was asked for.
+ * A document whose module scripts load (`ok`) or are refused, and that holds `links` and the
+ * inline import maps `maps`. Returns the URLs of the scripts it was asked for, in order.
  */
 function page(
   ok: boolean,
   links: { href: string; integrity: string }[] = [],
-  moved: Record<string, string> = {},
+  maps: string[] = [],
 ): string[] {
   const asked: string[] = [];
   vi.stubGlobal("location", { origin: "https://site.example", href: "https://site.example/" });
-  vi.stubGlobal("fetch", async (url: string) => ({
-    ok: true,
-    redirected: url in moved,
-    url: moved[url] ?? url,
-  }));
+  vi.stubGlobal("fetch", async (url: string) => ({ ok: true, redirected: false, url }));
   vi.stubGlobal("document", {
     createElement: () => ({ remove() {} }),
     head: {
-      append(script: { src: string; onload(): void; onerror(): void }) {
+      append(script: { src: string; integrity: string; onload(): void; onerror(): void }) {
         asked.push(script.src);
         queueMicrotask(() => (ok ? script.onload() : script.onerror()));
       },
     },
-    querySelectorAll: () => links,
+    querySelectorAll: (selector: string) =>
+      selector.includes("importmap") ? maps.map((textContent) => ({ textContent })) : links,
   });
   return asked;
 }
 
-/** A fresh copy of the loader module, as a second bundle on the page would have. */
+/**
+ * A fresh copy of the loader module, as a second bundle on the page would have, with `loadWith`:
+ * `defineWith` with the import map's resolver given.
+ */
 async function loader() {
   vi.resetModules();
-  return import("./loader.ts");
+  const { loadWith } = await import("./loader-core.ts");
+  return { ...(await import("./loader.ts")), loadWith };
 }
 
 afterEach(() => {
@@ -60,36 +74,28 @@ afterEach(() => {
 describe("the guard fails closed (D88)", () => {
   it("refuses a URL no table lists unless it is on the page's origin", async () => {
     page(false);
-    const { defineWith } = await loader();
-    await expect(defineWith("https://cdn.example/a/", table("define.js"))).rejects.toThrow(
-      /was refused/,
-    );
-    const importer = "https://cdn.example/a/define.js";
-    await expect(guard()("./unknown.js", importer)).rejects.toMatchObject({
+    const { loadWith } = await loader();
+    await expect(loadWith(CDN, table("define.js"), atCdn)).rejects.toThrow(/was refused/);
+    await expect(guard()(`${CDN}unknown.js`)).rejects.toMatchObject({
       code: "integrity",
       message: expect.stringMatching(/is in no chunk table/),
     });
-    await expect(guard()("https://evil.example/x.js", importer)).rejects.toThrow(/no chunk table/);
-    // The redirect case: the importer's URL is where a redirect led, which no table lists.
-    await expect(guard()("./define.js", "https://cdn.example/moved/define.js")).rejects.toThrow(
-      /no chunk table/,
-    );
-    expect(guard()("/own.js", "https://site.example/x/m.js")).toBeUndefined();
+    await expect(guard()("https://evil.example/x.js")).rejects.toThrow(/no chunk table/);
+    expect(guard()("https://site.example/own.js")).toBeUndefined();
   });
 
   it("asks one map for every copy of the loader", async () => {
     const asked = page(false);
     const first = await loader();
-    await expect(first.defineWith("https://cdn.example/a/", table("define.js"))).rejects.toThrow();
+    await expect(first.loadWith(CDN, table("define.js"), atCdn)).rejects.toThrow();
     const second = await loader();
     expect(second).not.toBe(first);
+    const other = "https://cdn.example/b/";
     await expect(
-      second.defineWith("https://cdn.example/b/", table("define.js", "lazy.js")),
+      second.loadWith(other, table("define.js", "lazy.js"), mapTo(other)),
     ).rejects.toThrow();
     // The guard is the first copy's; the second copy's chunk is checked, not refused as unknown.
-    await expect(guard()("./lazy.js", "https://cdn.example/b/define.js")).rejects.toThrow(
-      /lazy\.js was refused/,
-    );
+    await expect(guard()(`${other}lazy.js`)).rejects.toThrow(/lazy\.js was refused/);
     expect(asked).toContain("https://cdn.example/b/lazy.js");
   });
 });
@@ -98,8 +104,8 @@ describe("what the loader refuses before it runs a module (D88)", () => {
   it("a modulepreload of a listed chunk without the table's integrity", async () => {
     const href = "https://cdn.example/a/define.js";
     const asked = page(true, [{ href, integrity: "" }]);
-    const { defineWith } = await loader();
-    await expect(defineWith("https://cdn.example/a/", table("define.js"))).rejects.toMatchObject({
+    const { loadWith } = await loader();
+    await expect(loadWith(CDN, table("define.js"), atCdn)).rejects.toMatchObject({
       code: "integrity",
       message: expect.stringMatching(/preloaded without its integrity/),
     });
@@ -111,28 +117,8 @@ describe("what the loader refuses before it runs a module (D88)", () => {
       { href: "https://cdn.example/a/define.js", integrity: "sha384-define.js" },
       { href: "https://cdn.example/other.js", integrity: "" },
     ]);
-    const { defineWith } = await loader();
-    await expect(defineWith("https://cdn.example/a/", table("define.js"))).rejects.toThrow(
-      /was refused/,
-    );
-  });
-
-  it("a module whose fetch was redirected, before any script runs", async () => {
-    const asked = page(true, [], {
-      "https://cdn.example/a/shells.js": "https://cdn.example/moved/shells.js",
-    });
-    const { defineWith } = await loader();
-    const chunks = table("define.js", "shells.js", "common.js");
-    chunks.chunks["define.js"] = { hash: "sha384-d", imports: ["shells.js"] };
-    chunks.chunks["shells.js"] = { hash: "sha384-s", imports: ["common.js"] };
-    await expect(defineWith("https://cdn.example/a/", chunks)).rejects.toMatchObject({
-      code: "integrity",
-      message: expect.stringMatching(
-        /shells\.js was redirected to https:\/\/cdn\.example\/moved\/shells\.js/,
-      ),
-    });
-    // The leaf ran; neither the redirected module nor its importer did.
-    expect(asked).toEqual(["https://cdn.example/a/common.js"]);
+    const { loadWith } = await loader();
+    await expect(loadWith(CDN, table("define.js"), atCdn)).rejects.toThrow(/was refused/);
   });
 
   it("a chunk table pinned by anything but one whole sha384 hash, before a fetch", async () => {
@@ -156,13 +142,105 @@ describe("what the loader refuses before it runs a module (D88)", () => {
       );
     page(true);
     write(JSON.stringify("https://cdn.example/moved/define.js"));
-    const { defineWith } = await loader();
-    await expect(defineWith(root, table("define.js"))).rejects.toMatchObject({
+    const { loadWith } = await loader();
+    await expect(loadWith(root, table("define.js"), mapTo(root))).rejects.toMatchObject({
       code: "integrity",
       message: expect.stringMatching(
         /define\.js ran from https:\/\/cdn\.example\/moved\/define\.js/,
       ),
     });
+  });
+});
+
+describe("the page's import map decides where the modules load from (D151)", () => {
+  /** What `defineWith` refuses with, before it asks for a script. */
+  async function refusal(
+    resolve: (specifier: string) => string,
+    maps: string[] = [],
+    chunks: ChunkTable = table("define.js", "shells.js"),
+  ): Promise<string> {
+    const asked = page(true, [], maps);
+    const { loadWith } = await loader();
+    const error = (await loadWith(CDN, chunks, resolve).catch((e: unknown) => e)) as Error;
+    expect(asked).toEqual([]);
+    expect(error).toMatchObject({ code: "integrity" });
+    return error.message;
+  }
+
+  it("refuses a table without a prefix: cdn/element/'s", async () => {
+    const { prefix: _, ...element } = table("define.js");
+    expect(await refusal(atCdn, [], element)).toMatch(/no prefix.*load cdn\/mapped\//);
+  });
+
+  it("refuses a page without the map, and names the line to add", async () => {
+    const root = "https://cdn.example/npm/@paidia/core@1.0.0/cdn/mapped/";
+    const asked = page(true);
+    const { loadWith } = await loader();
+    const none = () => {
+      throw new TypeError("unmapped");
+    };
+    await expect(loadWith(root, table("define.js"), none)).rejects.toThrow(
+      'no import map resolves @paidia/core/cdn/mapped/: add <script type="importmap">{"imports":{"@paidia/core/":"https://cdn.example/npm/@paidia/core@1.0.0/"}}</script>',
+    );
+    expect(asked).toEqual([]);
+  });
+
+  it("refuses a map that puts the prefix or one file elsewhere", async () => {
+    expect(await refusal(mapTo("https://cdn.example/other/"))).toMatch(
+      /resolves @paidia\/core\/cdn\/mapped\/ to https:\/\/cdn\.example\/other\/, not https:\/\/cdn\.example\/a\//,
+    );
+    const moved = mapTo(CDN, { [`${PREFIX}shells.js`]: "https://evil.example/shells.js" });
+    expect(await refusal(moved)).toMatch(/shells\.js to https:\/\/evil\.example\/shells\.js/);
+  });
+
+  it.each([
+    ["the prefix", PREFIX],
+    ["a file", `${PREFIX}shells.js`],
+    ["a shorter prefix", "@paidia/"],
+  ])("refuses an inline map with a scope for %s", async (_, key) => {
+    const map = JSON.stringify({
+      imports: { "@paidia/core/": "https://cdn.example/" },
+      scopes: { "https://cdn.example/": { [key]: "https://evil.example/" } },
+    });
+    // A map without scopes before it (the usual one) is read past, not taken as the answer.
+    const plain = JSON.stringify({ imports: { "@paidia/core/": "https://cdn.example/" } });
+    expect(await refusal(atCdn, ["not json", plain, map])).toMatch(
+      new RegExp(`gives ${key.replaceAll(".", "\\.")} a scope`),
+    );
+  });
+
+  it("asks for each module by its script with its hash once its imports have loaded, none after a refusal, and fetches none", async () => {
+    const chunks = table("define.js", "shells.js", "common.js");
+    chunks.chunks["define.js"] = { hash: "sha384-d", imports: ["shells.js", "common.js"] };
+    chunks.chunks["shells.js"] = { hash: "sha384-s", imports: ["common.js"] };
+    for (const ok of [true, false]) {
+      const asked = page(ok, [], [JSON.stringify({ scopes: { "/": { lodash: "/l.js" } } })]);
+      const fetched = vi.fn();
+      vi.stubGlobal("fetch", fetched);
+      const { loadWith } = await loader();
+      await loadWith(CDN, chunks, atCdn).catch((e: unknown) => e);
+      // A refused import leaves nothing in the module map: its importer would ask for it again.
+      expect(asked).toEqual(
+        ok ? [`${CDN}common.js`, `${CDN}shells.js`, `${CDN}define.js`] : [`${CDN}common.js`],
+      );
+      expect(fetched).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe("an import cycle (D151)", () => {
+  it("is refused before any script: its back edge would fetch the importer without its hash", async () => {
+    const chunks = table("define.js", "a.js", "b.js");
+    chunks.chunks["define.js"] = { hash: "sha384-d", imports: ["a.js"] };
+    chunks.chunks["a.js"] = { hash: "sha384-a", imports: ["b.js"] };
+    chunks.chunks["b.js"] = { hash: "sha384-b", imports: ["a.js"] };
+    const asked = page(true);
+    const { loadWith } = await loader();
+    await expect(loadWith(CDN, chunks, atCdn)).rejects.toMatchObject({
+      code: "integrity",
+      message: "an import cycle: define.js -> a.js -> b.js -> a.js",
+    });
+    expect(asked).toEqual([]);
   });
 });
 
@@ -177,7 +255,7 @@ describe("what the table lists (D88)", () => {
     );
     page(true);
     const frames = { render: { path: "frame/render.html", hash: "sha384-r" } };
-    await (await loader()).defineWith(root, { ...table("define.js"), frames });
+    await (await loader()).loadWith(root, { ...table("define.js"), frames }, mapTo(root));
     const slot = globalThis as unknown as { __frameDocument?: (kind: string) => Promise<string> };
     const frameDocument = slot.__frameDocument;
     delete slot.__frameDocument;
@@ -205,12 +283,17 @@ describe("a second load of the same define.js (D111)", () => {
     page(true);
     const configured = () =>
       (globalThis as unknown as { __configured: unknown[] }).__configured ?? [];
-    await (await loader()).defineWith(root, { ...table("define.js"), frames });
-    await (await loader()).defineWith(root, { ...table("define.js"), frames });
-    await (await loader()).defineWith(root, {
-      ...table("define.js"),
-      frames: { wasm: { path: "frame/wasm.html", hash: "sha384-other" } },
-    });
+    const resolve = mapTo(root);
+    await (await loader()).loadWith(root, { ...table("define.js"), frames }, resolve);
+    await (await loader()).loadWith(root, { ...table("define.js"), frames }, resolve);
+    await (await loader()).loadWith(
+      root,
+      {
+        ...table("define.js"),
+        frames: { wasm: { path: "frame/wasm.html", hash: "sha384-other" } },
+      },
+      resolve,
+    );
     const [first, second, third] = configured();
     expect(typeof first).toBe("function");
     expect(second).toBe(first);
@@ -228,10 +311,8 @@ describe("Trusted Types (D122, D143)", () => {
         throw refusal;
       },
     });
-    const { defineWith } = await loader();
-    const error = await defineWith("https://cdn.example/a/", table("define.js")).catch(
-      (e: unknown) => e,
-    );
+    const { loadWith } = await loader();
+    const error = await loadWith(CDN, table("define.js"), atCdn).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(TypeError);
     expect(error).toMatchObject({

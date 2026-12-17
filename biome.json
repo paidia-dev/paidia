@@ -16,7 +16,7 @@
       "path": "./biome-plugins/no-computed-import.grit",
       "includes": [
         "packages/**",
-        "!packages/element/loader.ts",
+        "!packages/element/loader-core.ts",
         "!packages/frame/{bootstrap,render}.ts",
         "!packages/build/{cli,npm-check}.ts",
         "!packages/conformance/node-worker.ts"
@@ -26,7 +26,7 @@
       "path": "./biome-plugins/import-in-load.grit",
       "includes": [
         "packages/{protocol,data,kernel,core,view,element,sandbox}/**",
-        "!packages/element/loader.ts",
+        "!packages/element/loader-core.ts",
         "!packages/**/*.test.ts",
         "!packages/core/{locales-gen,strings-gen,tokens-gen}.ts",
         "!packages/kernel/registry.ts"

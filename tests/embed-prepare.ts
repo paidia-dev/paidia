@@ -2,7 +2,7 @@
  * Builds what `tests/embed.spec.ts` serves (docs/plan.md D88), into `.cache/embed`
  * (or the given directory), the way a CDN that mirrors npm would hold it:
  *
- *   cdn-root/paidia/cdn/   embed.js, element/ (with chunks.json), frames/
+ *   cdn-root/paidia/cdn/   embed.js, element/ and mapped/ (each with chunks.json), frames/
  *   cdn-root/paidia/themes/   the theme presets
  *   cdn-root/echo/cdn/, cdn-root/escape/cdn/   two languages as npm packages (`npm-language.ts`)
  *
@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { writeLanguageNpm } from "../packages/build/npm-language.ts";
+import { writeCoreMapped } from "../packages/build/npm-mapped.ts";
 import { buildElement } from "../packages/element/build.ts";
 import { buildEmbed } from "../packages/element/embed-build.ts";
 import { buildFrames } from "../packages/frame/build.ts";
@@ -28,6 +29,7 @@ await buildFrames(frames);
 const framework = join(out, "cdn-root", "paidia");
 await mkdir(join(framework, "cdn"), { recursive: true });
 await buildElement(join(framework, "cdn", "element"));
+writeCoreMapped(join(framework, "cdn", "element"), join(framework, "cdn", "mapped"));
 await cp(join(root, "packages", "themes", "css"), join(framework, "themes"), { recursive: true });
 await buildEmbed(framework, frames);
 

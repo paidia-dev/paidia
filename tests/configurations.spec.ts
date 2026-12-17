@@ -27,6 +27,7 @@ import {
   type ModuleName,
 } from "../packages/element/modules.ts";
 import { brotli, measure, normalisePath } from "../packages/element/sizes.ts";
+import { importMap } from "../packages/build/inline-scripts.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { requestsOf } from "./rows.ts";
 
@@ -508,6 +509,10 @@ test.describe("embed: `embed.js` from a second origin", () => {
     const html = [
       "<!doctype html>",
       '<html lang="en"><head><meta charset="utf-8"><title>embed</title>',
+      importMap(
+        `${CDN}/paidia/`,
+        (JSON.parse(read("paidia/cdn/mapped/chunks.json").toString()) as { prefix: string }).prefix,
+      ).element,
       `<script type="module" crossorigin="anonymous" integrity="${sri(read("paidia/cdn/embed.js"), "sha384")}" src="${CDN}/paidia/cdn/embed.js" data-sources="${CDN}/echo/cdn/ ${sri(read("echo/cdn/index.json"), "sha256")}"></script>`,
       "</head><body><main>",
       `<paidia-playground id="p" language="echo" editor="basic"><pre><code>${echo.code.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</code></pre></paidia-playground>`,

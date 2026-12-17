@@ -1,19 +1,25 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildElement } from "./build.ts";
-import { closure, type Graph } from "./chunks.ts";
+import { type ChunkTable, closure, type Graph } from "./chunks.ts";
 import { MODULES, type ModuleSpec } from "./modules.ts";
 import { unnamed } from "./named.ts";
+import { writeMapped } from "./pinned.ts";
 import { measure, problems } from "./sizes.ts";
 
-const dir = mkdtempSync(join(tmpdir(), "element-"));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const root = mkdtempSync(join(tmpdir(), "element-"));
+const dir = join(root, "element");
+const mapped = join(root, "mapped");
+/** The core package's, as `packages/build/npm-mapped.ts` writes it. */
+const PREFIX = "@paidia/core/cdn/mapped/";
+afterAll(() => rmSync(root, { recursive: true, force: true }));
 let graph: Graph;
 beforeAll(async () => {
   graph = await buildElement(dir);
+  writeMapped(dir, mapped, PREFIX);
 }, 60_000);
 
 /** The file that holds a module of the sources. */
@@ -31,8 +37,9 @@ function chain(file: string): number {
 }
 
 // A page finds the static imports of a file when it has parsed it. The playground's chunk names
-// every file it needs itself, so they are all found in one parse, whatever their depth; the depth
-// bound is for the embed's loader, which loads level by level, deepest first (D88).
+// every file it needs itself, so they are all found in one parse, whatever their depth. The depth
+// bound is for the loader (D151), which inserts a module's script once its imports have loaded:
+// one round trip per level, so define.js costs at most 2 and a playground at most 5.
 test("the files of a first playground are found in one parse, and none is deep", () => {
   const playground = holding("element/playground.ts");
   const direct = [playground, ...(graph[playground]?.imports ?? [])];
@@ -91,7 +98,7 @@ test.each([
 
 // `kernel/frozen.test.ts` holds it for the sources; the bundler could drop a freeze.
 test("the protocol's schemas and lists are frozen as the page's file makes them", () => {
-  const run = join(dir, "..", `${basename(dir)}.mjs`);
+  const run = join(root, `${basename(dir)}.mjs`);
   writeFileSync(
     run,
     `const open = (v) => typeof v === "object" && v !== null &&
@@ -108,4 +115,24 @@ test("each row has one file, and it holds the row's entry", () => {
   const { embed: _, ...rows } = MODULES;
   const table: Record<string, ModuleSpec> = rows;
   expect(problems(measure(dir, table), graph, table)).toEqual([]);
+});
+
+// A page's own origin loads `element/`; another origin, through the loader, `mapped/` (D151).
+test("the two directories hold the same chunks; only the mapped one has the guard and its prefix", () => {
+  const tableOf = (at: string) =>
+    JSON.parse(readFileSync(join(at, "chunks.json"), "utf8")) as ChunkTable;
+  const element = tableOf(dir);
+  const map = tableOf(mapped);
+  expect(Object.keys(map.chunks)).toEqual(Object.keys(element.chunks));
+  expect([element.prefix, map.prefix]).toEqual([undefined, PREFIX]);
+  // The loader names the guard and `define.js`'s address: it installs the one and checks the other.
+  const holding = (at: string, text: string) =>
+    readdirSync(at).filter(
+      (f) =>
+        f.endsWith(".js") && f !== "loader.js" && readFileSync(join(at, f), "utf8").includes(text),
+    );
+  expect(holding(dir, "paidia.guard")).toEqual([]);
+  expect(holding(dir, "paidiaModuleUrl")).toEqual([]);
+  expect(holding(mapped, "paidiaModuleUrl")).toEqual(["define.js"]);
+  expect(holding(mapped, '"./')).toEqual([]);
 });

@@ -7,10 +7,12 @@
  * - the modules those load with `import()`, and what several of them share, as chunks beside them:
  *   the bundler runs twice, first for `groups.ts` to see what each row loads. Each file that is
  *   entered names every file it loads (`named.ts`);
- * - `chunks.json`, every script's SHA-384 and static imports, by which the loader checks each file
- *   before it runs (D88): `pinned.ts`. The last step reads the directory back and checks it.
+ * - `chunks.json`, every script's SHA-384 and static imports (D88): `pinned.ts`. The last step reads
+ *   the directory back and checks it.
  *
  * `--notices <dir>` also writes the licences of the packages the files bundle (`notices.ts`).
+ * `packages/build/npm-mapped.ts` writes the same scripts for a page that loads them from another
+ * origin with the loader (`cdn/mapped/`, D151).
  *
  * `<graph>`, if given, is a JSON file for the tools: which modules the bundler put in which file
  * (`Graph` in chunks.ts). It goes in no package and no built directory.
@@ -188,7 +190,7 @@ async function bundle(output?: Output): Promise<Graph> {
           },
           // Library mode keeps whitespace in ES output, for a bundler's pure annotations.
           // These files go to browsers as they are (from a site, a CDN, the npm package's
-          // `cdn/element/`), so they lose it too (D110).
+          // `cdn/element/` and `cdn/mapped/`), so they lose it too (D110).
           ...(minify ? { minify: true } : {}),
         },
       },

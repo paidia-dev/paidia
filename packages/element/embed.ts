@@ -6,12 +6,17 @@
  *     data-sources="https://cdn.jsdelivr.net/npm/@scope/language@1.0.0/cdn/ sha256-…"
  *     data-upgrade="pre > code[class*='language-']"></script>
  *
+ * after the page's import map, which puts the package's files where the page loads them from:
+ *
+ *   <script type="importmap">{"imports":{"@paidia/core/":"https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/"}}</script>
+ *
  * The page's `integrity` checks this file. It holds the SHA-384 of every module
- * of the elements, of the frame documents, the theme sheets and the message
+ * of the elements (`cdn/mapped/`), of the frame documents, the theme sheets and the message
  * catalogues of its release (`chunks.json`, written in by `embed-build.ts`), so one
  * hash pins all of them: the loader (`loader.ts`) loads each module as a script
- * with its `integrity`, leaves first, and an inline frame's document is fetched
- * with `integrity` too. `data-sources` pins the index of the language packages the
+ * with its `integrity`, imports first, from the directory the import map gives the table's
+ * prefix, and an inline frame's document is fetched with `integrity` too. Without the map the
+ * loader loads nothing and says which line to add (D151). `data-sources` pins the index of the language packages the
  * same way. No language is named here: a language's own embed supplies the table
  * of its languages.
  *
@@ -121,7 +126,15 @@ export function embedSettings(
 if (typeof document !== "undefined") {
   const here = import.meta.url;
   const read = embedSettings(document, here, location.href);
-  const loaded = await defineWith(new URL("element/", here), __PG_TABLE__);
+  // Where the page's import map puts the files, whatever address this file came from; without a
+  // map, the directory beside it, which the loader refuses with the line to add.
+  let base: string;
+  try {
+    base = import.meta.resolve(__PG_TABLE__.prefix ?? "");
+  } catch {
+    base = new URL("mapped/", here).href;
+  }
+  const loaded = await defineWith(base, __PG_TABLE__);
   if ("refused" in read) console.error(`embed.js: ${read.refused}; nothing is configured`);
   else {
     const { upgrade, lang, theme } = read.settings;

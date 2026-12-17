@@ -1,5 +1,13 @@
 # Migrating
 
+## Files from a CDN through the page's import map (D151)
+
+| Before | Now | `sed` |
+|---|---|---|
+| a page with `embed.js` or `defineFrom()` from a CDN needed no import map | it adds `<script type="importmap">{"imports":{"@paidia/core/":"https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/"}}</script>` in `<head>`, before its first module script, and the map's hash in `script-src` (`paidia headers --importmap <url>` prints both); without it nothing from the CDN runs | none |
+| `defineFrom(".../cdn/element/", { integrity })`, with the hash of `cdn/element/chunks.json` | `defineFrom(".../cdn/mapped/", { integrity })`, with the hash of `cdn/mapped/chunks.json` (the release text gives it); the loader refuses the table of `cdn/element/` | none: change the directory and the hash in the `defineFrom` call |
+| `cdn/element/` carried the loader's guard and `paidiaModuleUrl` | only `cdn/mapped/` does; `cdn/element/` is for a page's own origin | none |
+
 ## The element's small surface (D139)
 
 `<paidia-playground>` keeps a form control's members, its content's, `playground`, `ready` and

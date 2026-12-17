@@ -32,7 +32,7 @@ The npm package `@paidia/core` holds the elements twice, and a page uses one of 
 | serves its own playgrounds directory | the directory's `element/` | a script tag for `/paidia/element/define.js` (below) |
 | builds its scripts with a bundler (Vite, webpack, esbuild, a framework's own build) | `dist/` of the npm package | `import "@paidia/core/element/define"`, or a wrapper (`@paidia/react`, …, [frameworks.md](frameworks.md)); the exports of the model, the elements and the tools point there, and the wrappers import them |
 | loads files as they are, from its own origin | `cdn/` of the npm package | a script tag for `cdn/element/define.js` of the package |
-| loads files as they are, from another origin (a CDN) | `cdn/` of the npm package, at `https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/` | `embed.js` ([below](#from-a-cdn-with-no-build)), or `defineFrom()` of `@paidia/core/loader` |
+| loads files as they are, from another origin (a CDN) | `cdn/mapped/` of the npm package, at `https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/`, with the page's import map | `embed.js` ([below](#from-a-cdn-with-no-build)), or `defineFrom()` of `@paidia/core/loader` |
 
 ```html
 <script type="module" src="/paidia/element/define.js"></script>
@@ -46,7 +46,8 @@ The elements need no build step and no framework. Your pages' CSP needs `frame-s
 
 - **Never load `dist/` from a CDN.** It has no table of hashes, so nothing checks its files, and a browser
   cannot find the packages it imports by name. `cdn/` holds everything, and the loader checks each
-  file before it runs.
+  file of `cdn/mapped/` before it runs. `cdn/element/` is for the page's own origin: its modules
+  import each other by relative paths, and the loader refuses it.
 - **Not both on one page.** The second copy does not start: its `configure()` and its playgrounds fail
   with the error `two-copies`. The exception is a wrapper (`@paidia/react`, …) beside the script tag: it uses the elements
   the page has, and the console says once that its own copy is not used. Such a page calls
@@ -59,10 +60,11 @@ The elements need no build step and no framework. Your pages' CSP needs `frame-s
 ### From a CDN, with no build
 
 Nothing is published yet: this is how it will work, and it works today from a local build of
-`@paidia/core`. A page adds one script from a CDN that mirrors npm, pinned by its hash, and
-the code blocks it names become playgrounds:
+`@paidia/core`. A page adds an import map and one script from a CDN that mirrors npm, pinned by
+its hash, and the code blocks it names become playgrounds:
 
 ```html
+<script type="importmap">{"imports":{"@paidia/core/":"https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/"}}</script>
 <link rel="stylesheet" crossorigin="anonymous" integrity="sha384-…"
   href="https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/element/static.css">
 <script type="module" crossorigin="anonymous" integrity="sha384-…"
@@ -73,21 +75,33 @@ the code blocks it names become playgrounds:
 ```
 
 Each release states the SHA-384 of the three files a page pins by hand, `cdn/embed.js`,
-`cdn/element/chunks.json` (`defineFrom`'s `integrity`) and `cdn/element/static.css`, computed from
+`cdn/mapped/chunks.json` (`defineFrom`'s `integrity`) and `cdn/element/static.css`, computed from
 the tarball; `node packages/build/release-notes.ts <version> --section --integrity <tarballs-dir>`
 prints them, and `openssl dgst -sha384 -binary <file> | openssl base64 -A` on an installed
 `@paidia/core` gives the same, prefixed with `sha384-`.
 
-The `<link>` draws the code block before any script runs, so the page links it itself. `data-sources`
+The import map comes first in `<head>`, before any module script: the modules of `cdn/mapped/`
+import each other through it (`@paidia/core/cdn/mapped/<file>`), so each import is the module
+the loader checked, whatever a CDN redirects. Without it nothing from the CDN runs, and the console
+names the line. The `<link>` draws the code block before any script runs, so the page links it
+itself. `data-sources`
 is a list: the directory of a language's packages and, after a space, the hash of its `index.json`,
 repeated for each language package (a name two have is the first's); `data-frames`, `data-lang` (message catalogues) and `data-theme` (a preset) are the
 others. The script holds the SHA-384 of every module, so one `integrity` pins the whole graph; a
-changed byte anywhere runs nothing, but for one case [sandbox.md](sandbox.md#residual-risks) lists (a CDN that redirects
-only the script's request). Under a strict page policy, `paidia headers --cdn …`
-prints the lines to add; the sandbox frame is made inline. A page that serves copies
+changed byte anywhere runs nothing. Under a strict page policy, `paidia headers --importmap … --cdn …`
+prints the map and the lines to add, the map's hash among them; the sandbox frame is made inline. A page that serves copies
 (`paidia frames`) loads the elements with `defineFrom()` and calls `configure({ frames })`, see
 [hosts.md](hosts.md#files-from-a-cdn). The script's `data-*` are read only from its one tag in `<head>`. The same loader is `defineFrom(base, { integrity })`
-of `@paidia/core/loader`. A language's own embed, which names its languages, belongs to the
+of `@paidia/core/loader`, with the same import map:
+
+```js
+import { defineFrom } from "@paidia/core/loader"; // in the site's bundle
+const { configure } = await defineFrom("https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/", {
+  integrity: "sha384-…", // of cdn/mapped/chunks.json
+});
+```
+
+A language's own embed, which names its languages, belongs to the
 languages repository.
 
 ## The four elements

@@ -1,15 +1,15 @@
 /**
  * Builds the one-script embed (docs/plan.md D88) into the framework's npm
- * package directory, after the elements (`build.ts` into `cdn/element/`), the
- * frame documents (`packages/frame/build.ts`) and, if there, the package's
- * `themes/` and `locales/`:
+ * package directory, after the elements (`build.ts` into `cdn/element/`, then
+ * `packages/build/npm-mapped.ts` into `cdn/mapped/`), the frame documents (`packages/frame/build.ts`) and, if there, the
+ * package's `themes/` and `locales/`:
  *
  *   node packages/element/embed-build.ts <package-dir> <frames-dir>
  *
  * It writes `cdn/frames/<policy>/<hash>.html` (the frame documents, for a site
- * to copy and for an inline frame to fetch), completes `cdn/element/chunks.json`
- * with those and the theme sheets and catalogues (each SHA-384), checks the directory against
- * it (`pinned.ts`), and writes `cdn/embed.js`: `embed.ts` with that table inside.
+ * to copy and for an inline frame to fetch), completes `cdn/mapped/chunks.json`, the loader's
+ * table, with those and the theme sheets and catalogues (each SHA-384), checks the directory
+ * against it (`pinned.ts`), and writes `cdn/embed.js`: `embed.ts` with that table inside.
  */
 import {
   copyFileSync,
@@ -26,7 +26,7 @@ import { noFramework } from "./no-framework.ts";
 import { type Asset, type ChunkTable, sri } from "./chunks.ts";
 import { checkPinned } from "./pinned.ts";
 
-/** The files of `dir` with `extension`, as table entries (paths relative to `cdn/element/`). */
+/** The files of `dir` with `extension`, as table entries (paths relative to `cdn/mapped/`). */
 function assets(
   dir: string,
   extension: string,
@@ -46,8 +46,8 @@ function assets(
 }
 
 export async function buildEmbed(pkg: string, frames: string): Promise<ChunkTable> {
-  const element = join(pkg, "cdn", "element");
-  const table = JSON.parse(readFileSync(join(element, "chunks.json"), "utf8")) as ChunkTable;
+  const mapped = join(pkg, "cdn", "mapped");
+  const table = JSON.parse(readFileSync(join(mapped, "chunks.json"), "utf8")) as ChunkTable;
 
   // The frame documents: `frame/<policy>/<hash>.html` of the frames build, as `cdn/frames/…`.
   const documents: Record<string, Asset> = {};
@@ -70,8 +70,8 @@ export async function buildEmbed(pkg: string, frames: string): Promise<ChunkTabl
   if (Object.keys(styles).length > 0) table.styles = styles;
   const locales = assets(join(pkg, "locales"), ".js", "../../locales");
   if (Object.keys(locales).length > 0) table.locales = locales;
-  writeFileSync(join(element, "chunks.json"), `${JSON.stringify(table, null, 1)}\n`);
-  checkPinned(element);
+  writeFileSync(join(mapped, "chunks.json"), `${JSON.stringify(table, null, 1)}\n`);
+  checkPinned(mapped);
 
   const result = await build({
     configFile: false,

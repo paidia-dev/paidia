@@ -36,6 +36,7 @@ by hand: no test asks again, so a later build may differ.
 | `command` events and `commandForElement` (`commandfor`, `command="--run"`) | yes | yes | yes | a site's own button needs a click handler that calls the model |
 | `ElementInternals` states and form association | yes | yes | yes | no `:state()` styling, `<paidia-playground>` is not form-associated |
 | `color-mix()`, `light-dark()` (the default look) | yes | yes | yes | the look falls back to the browser's own colours |
+| Import maps and `import.meta.resolve`, for files from a CDN (`embed.js`, `defineFrom()`; D151). Measured 2026-12-17, same builds, by `tests/embed.spec.ts` ("a CDN that redirects a chunk's script request …", "a page without the import map …") | yes | yes | yes | nothing from the CDN runs, and the loader says why; a page serves the files from its own origin |
 
 So in these builds no package degrades. Older releases and other builds can; the rows below say
 what the repository knows of them.

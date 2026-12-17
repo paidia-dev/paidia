@@ -13,9 +13,9 @@
  * (`marked`).
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { importMap } from "../packages/build/inline-scripts.ts";
 import fc from "fast-check";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { markup } from "./markup-arbitrary.ts";
@@ -270,16 +270,25 @@ test("a page whose trusted-types leaves out paidia-loader gets the error that na
   tag: "@cross-browser",
 }, async ({ page }) => {
   // The loader's own error (D143): what the directive must list, with the browser's reason as cause.
-  const table = readFileSync(join(dir, "element", "chunks.json"));
+  // A table of the mapped directory, which the page's import map names (D151); the policy is asked
+  // for before the first script, so the files need not be there.
+  const prefix = "@paidia/core/cdn/mapped/";
+  const table = JSON.stringify({
+    prefix,
+    chunks: { "define.js": { hash: `sha384-${"A".repeat(64)}`, imports: [] } },
+  });
   const integrity = `sha384-${createHash("sha384").update(table).digest("base64")}`;
+  const map = importMap(`${server.url}/tt/`, prefix);
+  await page.route(`${server.url}/tt/cdn/mapped/chunks.json`, (route) =>
+    route.fulfill({ contentType: "application/json", body: table }),
+  );
   await page.route(`${server.url}/tt-loader.html`, (route) =>
     route.fulfill({
       contentType: "text/html",
       headers: {
-        "Content-Security-Policy":
-          "default-src 'none'; script-src 'self'; connect-src 'self'; require-trusted-types-for 'script'; trusted-types paidia",
+        "Content-Security-Policy": `default-src 'none'; script-src 'self' ${map.hash}; connect-src 'self'; require-trusted-types-for 'script'; trusted-types paidia`,
       },
-      body: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>loader</title><script type="module" src="/tt-loader.js"></script></head><body></body></html>',
+      body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>loader</title>${map.element}<script type="module" src="/tt-loader.js"></script></head><body></body></html>`,
     }),
   );
   await page.route(`${server.url}/tt-loader.js`, (route) =>
@@ -287,7 +296,7 @@ test("a page whose trusted-types leaves out paidia-loader gets the error that na
       contentType: "text/javascript",
       body: [
         'import { defineFrom } from "/element/loader.js";',
-        `defineFrom("/element/", { integrity: ${JSON.stringify(integrity)} }).then(`,
+        `defineFrom("/tt/cdn/mapped/", { integrity: ${JSON.stringify(integrity)} }).then(`,
         '  () => { document.body.dataset.outcome = "loaded"; },',
         "  (error) => {",
         '    document.body.dataset.outcome = error.constructor.name + ": " + error.message;',

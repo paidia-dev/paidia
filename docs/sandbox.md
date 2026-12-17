@@ -26,6 +26,12 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   denies each feature every tested browser knows (camera, microphone, geolocation, `sync-xhr`,
   payment and the rest; `DENY_ALL_FEATURES`). A host that sends no headers (docs/hosts.md) loses this header and
   keeps the rest.
+- **Page-side code from a CDN checked by hash.** Through `embed.js` or `defineFrom()`, every
+  module runs only with its SHA-384 from the pinned table, and modules import each other through
+  the page's import map, never relative to the address a response came from: whatever a CDN
+  redirects, no byte that differs from the table's runs. Without the import map, or in a browser
+  without import maps, nothing from the CDN runs (docs/hosts.md, "Files from a CDN"). Files the page
+  serves from its own origin are its own code, unchecked.
 - **Checked against what it says.** The frame reports its own policy when it starts, and the
   page refuses a frame whose policy is not the one it expects (error `sandbox-mismatch`). This
   catches a host that serves the wrong file; a hostile document could report anything, which is
@@ -408,12 +414,6 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   core made get the core's port; any script of the page can import the module that makes one by
   its file's URL. The identity is a wall of the API, not of the realm: a script that runs on the
   page is the page.
-- **A CDN that answers a script otherwise than a fetch.** The loader fetches each module with its
-  `integrity` and refuses one that was redirected, then loads it as a checked script. A CDN that
-  redirects only the script's request (it can tell the two apart) to a copy of the same bytes
-  elsewhere makes that module's imports resolve beside the copy, unchecked. For `define.js` the
-  loader sees it after it ran (`paidiaModuleUrl`). A page that cannot accept this loads the files
-  from its own origin.
 - **WebKit and `<link rel=preconnect>`.** A package's own renderer draws into a document, and in
   WebKit that document opens a TCP connection for a `<link rel=preconnect>` it contains. No
   header or meta tag stops it. What can leak is a host name (an address the connection goes to),

@@ -126,6 +126,8 @@
         ../../packages/build/assemble.ts
         ../../packages/build/blobs.ts
         ../../packages/build/grammar-compile.ts
+        # The page's import map, for the CDN pages' specs (D151).
+        ../../packages/build/inline-scripts.ts
         ../../packages/build/precompute.ts
         ../../packages/build/site.ts
         (fileset.difference tests (
@@ -163,6 +165,9 @@
       embedFiles = [
         ../../tests/embed-prepare.ts
         ../../packages/build/npm-language.ts
+        # `cdn/mapped/`, its prefix from the core's name (D151).
+        ../../packages/build/npm-mapped.ts
+        ../../packages/build/npm-common.ts
       ];
       e2ePrepared = prepare {
         name = "e2e-prepared";

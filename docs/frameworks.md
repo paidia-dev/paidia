@@ -139,15 +139,16 @@ package (`npm-react`, …, `npm-astro`, `npm-protocol`, `npm-worker`, `npm-data`
   of Paidia: `configure()` from `@paidia/core` is the elements' own, and the wrappers import the
   elements from it. The playgrounds directory is `/paidia/` unless `configure({ base })` says
   another.
-- `cdn/`, for a page that loads the files as they are, by their address, from its own copy or a
-  CDN (`https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/…`). No export names them.
+- `cdn/`, for a page that loads the files as they are, by their address: `cdn/element/` from its own
+  copy, `cdn/mapped/` from a CDN (`https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/mapped/`)
+  with the page's import map ([sites.md](sites.md#from-a-cdn-with-no-build)). No export names them.
 
 The exports of `@paidia/core`: `.` (the framework-free model); `./themes/<name>.css` (theme
 presets) and `./static.css` (the static view); `./static` (`renderStatic`, `itemsToHtml`: a
 playground as HTML, no DOM); `./remark`, `./rehype`, `./markdown-it` and `./vite` (Markdown and
 Vite plugins, [fences.md](fences.md)); `./element` and `./element/define` (also the elements'
 interfaces as types: `PaidiaPlaygroundElement`, …); `./loader` (`defineFrom()`: the elements from
-a CDN, each file checked by hash) and `./embed` (the one script for a page with no build);
+a CDN's `cdn/mapped/`, each file checked by hash, through the page's import map) and `./embed` (the one script for a page with no build);
 `./highlight`; `./items` (also the `schema` builders for `defineItemView`); `./controls`; `./data`
 (pure data, no DOM: the fence notation, output snapshots, items as Markdown and HTML, the message
 catalogue and its checks; D132); `./i18n` (`registerLocale`, `registerMessages`,

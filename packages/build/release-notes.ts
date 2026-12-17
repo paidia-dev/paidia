@@ -187,11 +187,7 @@ export function absoluteLinks(text: string, base: string): string {
 }
 
 /** The files of `@paidia/core` that a page pins by hand, with the integrity attribute (D88). */
-export const PINNED = [
-  "cdn/embed.js",
-  "cdn/element/chunks.json",
-  "cdn/element/static.css",
-] as const;
+export const PINNED = ["cdn/embed.js", "cdn/mapped/chunks.json", "cdn/element/static.css"] as const;
 
 /** The integrity section of a release's text: each pinned file and its SHA-384. */
 export function renderIntegrity(integrity: Readonly<Record<string, string>>): string {

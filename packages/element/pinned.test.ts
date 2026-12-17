@@ -15,7 +15,7 @@ import { build } from "vite";
 import { afterAll, describe, expect, test } from "vitest";
 import { buildElement } from "./build.ts";
 import { type ChunkTable, GUARD, sri } from "./chunks.ts";
-import { checkPinned, pinned } from "./pinned.ts";
+import { checkPinned, pinned, writeMapped } from "./pinned.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "pinned-")));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -57,8 +57,38 @@ async function built(files: Record<string, string> = {}): Promise<string> {
 const tableOf = (dir: string) =>
   JSON.parse(readFileSync(join(dir, "chunks.json"), "utf8")) as ChunkTable;
 
+/**
+ * The mapped directory of a build, with the prefix its own file URL: Node resolves it as a page's
+ * import map would resolve `@paidia/core/cdn/mapped/`.
+ */
+function mappedOf(dir: string): string {
+  const to = join(dir, "..", "mapped");
+  writeMapped(dir, to, pathToFileURL(`${to}/`).href);
+  return to;
+}
+
+/** Runs `script` beside the files of `dir`; returns what it logged, parsed. */
+function run(dir: string, script: string): unknown {
+  const file = join(dir, "run.mjs");
+  writeFileSync(file, script);
+  const output = execFileSync(process.execPath, [file], { encoding: "utf8" });
+  rmSync(file);
+  return JSON.parse(output);
+}
+
+/** Calls `go()` of `define.js`, then again with a guard that refuses, and logs what it saw. */
+const guarded = `import * as define from "./define.js";
+  const before = await define.go();
+  const asked = [];
+  globalThis[Symbol.for("${GUARD}")] = async (...args) => {
+    asked.push(args);
+    throw new Error("refused");
+  };
+  const after = await define.go().catch((error) => error.message);
+  console.log(JSON.stringify({ paidiaModuleUrl: define.paidiaModuleUrl ?? null, before, asked, after }));`;
+
 describe("the plugin", () => {
-  test("puts a lazy import behind the guard and pins every script with its static imports", async () => {
+  test("pins every script with its static imports; the files import each other as ./<file>", async () => {
     const dir = await built();
     const { chunks } = tableOf(dir);
     const [define, lazy, loader, shared, ...others] = Object.keys(chunks);
@@ -69,26 +99,34 @@ describe("the plugin", () => {
     for (const [name, { hash }] of Object.entries(chunks))
       expect(sri(readFileSync(join(dir, name)))).toBe(hash);
     expect(() => checkPinned(dir)).not.toThrow();
-
-    // What the guard is for: it is asked first, and what it refuses is not imported.
-    const run = join(dir, "run.mjs");
-    writeFileSync(
-      run,
-      `import { go, paidiaModuleUrl } from "./define.js";
-       const before = await go();
-       const asked = [];
-       globalThis[Symbol.for("${GUARD}")] = async (...args) => {
-         asked.push(args);
-         throw new Error("refused");
-       };
-       const after = await go().catch((error) => error.message);
-       console.log(JSON.stringify({ paidiaModuleUrl, before, asked, after }));`,
-    );
-    const url = pathToFileURL(join(dir, "define.js")).href;
-    expect(JSON.parse(execFileSync(process.execPath, [run], { encoding: "utf8" }))).toEqual({
-      paidiaModuleUrl: url,
+    // No guard and no address of its own: a page's own origin loads these.
+    expect(run(dir, guarded)).toEqual({
+      paidiaModuleUrl: null,
       before: ["lazy", null],
-      asked: [[`./${lazy}`, url]],
+      asked: [],
+      after: ["lazy", null],
+    });
+  });
+
+  test("the mapped directory: the same files, imported through the prefix, each lazy one behind the guard", async () => {
+    const dir = await built();
+    const to = mappedOf(dir);
+    const prefix = pathToFileURL(`${to}/`).href;
+    const table = tableOf(to);
+    expect(table.prefix).toBe(prefix);
+    expect(Object.keys(table.chunks)).toEqual(Object.keys(tableOf(dir).chunks));
+    const lazy = Object.keys(table.chunks)[1] as string;
+    for (const [name, { hash, imports }] of Object.entries(table.chunks)) {
+      expect(sri(readFileSync(join(to, name)))).toBe(hash);
+      expect(imports).toEqual(tableOf(dir).chunks[name]?.imports);
+    }
+    expect(readFileSync(join(to, "define.js"), "utf8")).not.toContain('"./');
+    // What the guard is for: it is asked first, with the URL the map gives, and what it refuses
+    // is not imported.
+    expect(run(to, guarded)).toEqual({
+      paidiaModuleUrl: `${prefix}define.js`,
+      before: ["lazy", null],
+      asked: [[`${prefix}${lazy}`]],
       after: "refused",
     });
   });
@@ -139,9 +177,13 @@ describe("the plugin", () => {
 });
 
 describe("the check of the files on disk", () => {
-  /** A build whose `define.js` is `edit`ed on disk, with the hash of its new text in the table. */
-  async function edited(edit: (code: string) => string): Promise<string> {
-    const dir = await built();
+  /**
+   * A build whose `define.js` is `edit`ed on disk, with the hash of its new text in the table: the
+   * build's own directory, or its mapped one.
+   */
+  async function edited(edit: (code: string) => string, map = true): Promise<string> {
+    const element = await built();
+    const dir = map ? mappedOf(element) : element;
     const code = edit(readFileSync(join(dir, "define.js"), "utf8"));
     const table = tableOf(dir);
     (table.chunks["define.js"] as { hash: string }).hash = sri(code);
@@ -149,20 +191,21 @@ describe("the check of the files on disk", () => {
     writeFileSync(join(dir, "chunks.json"), JSON.stringify(table));
     return dir;
   }
-  const lazyFile = (code: string) => /\.\/lazy-[^`]+/.exec(code)?.[0];
+  /** The mapped specifier of the lazy file, in its quotes (its directory is `$1`). */
+  const LAZY = /"(file:[^"]+\/)lazy-[^"]+"/g;
+  const lazyFile = (code: string) => /"file:[^"]+\/lazy-[^"]+"/.exec(code)?.[0];
 
   test("reads the built form, in any quotes", async () => {
-    const dir = await edited((code) => code.replaceAll(/`(\.\/lazy[^`]+)`/g, "'$1'"));
+    const dir = await edited((code) => code.replaceAll(LAZY, (m) => `'${m.slice(1, -1)}'`));
     expect(() => checkPinned(dir)).not.toThrow();
   });
 
   test.each([
-    ["an import() without the guard", (c: string) => `${c}\nimport("${lazyFile(c)}");`],
+    ["an import() without the guard", (c: string) => `${c}\nimport(${lazyFile(c)});`],
     ["an import() of a computed specifier", (c: string) => `${c}\nconst u = "x"; import(u);`],
     [
       "a guard that is asked for another file",
-      (c: string) =>
-        c.replace(/`\.\/lazy[^`]+`,\s*import\.meta\.url/, "`./loader.js`,import.meta.url"),
+      (c: string) => c.replace(/resolve\("file:[^"]+\/lazy-[^"]+"\)/, 'resolve("./loader.js")'),
     ],
     [
       "a guard that nothing waits for",
@@ -170,28 +213,51 @@ describe("the check of the files on disk", () => {
     ],
     [
       "a lazy import of a file the table does not list",
-      (c: string) => c.replaceAll(/`\.\/lazy[^`]+`/g, "`./other.js`"),
+      (c: string) => c.replaceAll(LAZY, '"$1other.js"'),
     ],
     [
       "a lazy import of a name that every object has",
-      (c: string) => c.replaceAll(/`\.\/lazy[^`]+`/g, "`./constructor`"),
+      (c: string) => c.replaceAll(LAZY, '"$1constructor"'),
     ],
-  ])("refuses %s", async (_, edit) => {
+    [
+      "a lazy import relative to the file's own address",
+      (c: string) => c.replaceAll(LAZY, (m) => `"./${m.slice(1, -1).split("/").pop()}"`),
+    ],
+  ])("refuses in the mapped directory %s", async (_, edit) => {
     const dir = await edited(edit);
     expect(() => checkPinned(dir)).toThrow(
       /define\.js: import\(.*\) is not a listed file behind the loader's guard/,
     );
   });
 
+  test("refuses in the element directory an import() of a file the table does not list", async () => {
+    const dir = await edited((c) => `${c}\nimport("./other.js");`, false);
+    expect(() => checkPinned(dir)).toThrow(
+      /define\.js: import\("\.\/other\.js"\) is not a listed file/,
+    );
+  });
+
   test.each([
-    ["a file the table does not list", "./other.js"],
-    ["another origin", "https://evil.example/a.js"],
-    ["a listed file its entry leaves out", "./loader.js"],
-  ])("refuses a static import of %s", async (_, specifier) => {
-    const dir = await edited((code) => `import "${specifier}";${code}`);
+    ["a file the table does not list", "./other.js", false],
+    ["another origin", "https://evil.example/a.js", false],
+    ["a listed file its entry leaves out", "./loader.js", false],
+    ["a listed file, relative to its own address, in the mapped directory", "./loader.js", true],
+    ["another origin, in the mapped directory", "https://evil.example/a.js", true],
+  ])("refuses a static import of %s", async (_, specifier, map) => {
+    const dir = await edited((code) => `import "${specifier}";${code}`, map);
     expect(() => checkPinned(dir)).toThrow(
       `define.js imports ${specifier}, which the chunk table does not list for it`,
     );
+  });
+
+  test("refuses an import cycle in the mapped directory, which the loader could not load checked", async () => {
+    const dir = mappedOf(await built());
+    const table = tableOf(dir);
+    const define = table.chunks["define.js"] as { imports: string[] };
+    const first = define.imports[0] as string;
+    (table.chunks[first] as { imports: string[] }).imports.push("define.js");
+    writeFileSync(join(dir, "chunks.json"), JSON.stringify(table));
+    expect(() => checkPinned(dir)).toThrow(`an import cycle: define.js -> ${first} -> define.js`);
   });
 
   test("refuses bytes that are not those of their hash", async () => {

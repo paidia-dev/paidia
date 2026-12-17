@@ -18,8 +18,9 @@
  *                                                   (`build.ts <dir> <graph>`)
  *
  * `<dir>` is the `cdn/element` that `build.ts` and then `embed-build.ts` write, with the theme
- * presets in `themes/` beside `cdn/`: `embed.js` lists them. `checks.element-size` has the
- * commands.
+ * presets in `themes/` beside `cdn/`: `embed.js` lists them. A page that loads the files from the
+ * CDN fetches `cdn/mapped/`'s copies, measured from there when `packages/build/npm-mapped.ts`
+ * wrote them beside `<dir>`. `checks.element-size` has the commands.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,7 +75,10 @@ export interface ModuleSize {
 }
 
 export interface Report {
-  /** Brotli bytes of every file in the directory (and `../embed.js` when there). */
+  /**
+   * Brotli bytes of every file in the directory, and when there of `../embed.js` and each script of
+   * `../mapped/` (as `../mapped/<file>`, which only a page's sizes count).
+   */
   files: Record<string, number>;
   modules: Record<string, ModuleSize>;
   /** Built files no module claims. */
@@ -89,7 +93,15 @@ const PACKAGE = "echo";
 export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL): Report {
   const built = readdirSync(dir).filter((n) => /\.(js|css)$/.test(n));
   if (existsSync(join(dir, "..", "embed.js"))) built.push("../embed.js");
-  const files = Object.fromEntries(built.map((n) => [n, brotli(readFileSync(join(dir, n)))]));
+  const mapped = join(dir, "..", "mapped");
+  const copies = existsSync(mapped)
+    ? readdirSync(mapped)
+        .filter((n) => n.endsWith(".js"))
+        .map((n) => `../mapped/${n}`)
+    : [];
+  const files = Object.fromEntries(
+    [...built, ...copies].map((n) => [n, brotli(readFileSync(join(dir, n)))]),
+  );
   const { chunks } = JSON.parse(readFileSync(join(dir, "chunks.json"), "utf8")) as ChunkTable;
   const report: Report = { files, modules: {}, unclaimed: [] };
   const claimed = new Set<string>();
@@ -245,8 +257,8 @@ export interface PageSizes {
 
 /** Where the tested pages find a file of the directory: on the site, or on the CDN. */
 const servedAt = (file: string): string[] =>
-  file === "../embed.js"
-    ? ["/paidia/cdn/embed.js"]
+  file.startsWith("../")
+    ? [`/paidia/cdn/${file.slice("../".length)}`]
     : [`/element/${file}`, `/paidia/cdn/element/${file}`];
 
 /**

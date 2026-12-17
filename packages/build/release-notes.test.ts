@@ -130,7 +130,7 @@ describe("the integrity of the files a page pins by hand (D88)", () => {
     const dir = mkdtempSync(join(tmpdir(), "release-integrity-"));
     const files: Record<string, string> = {
       "cdn/embed.js": "export {};\n",
-      "cdn/element/chunks.json": '{"chunks":{}}\n',
+      "cdn/mapped/chunks.json": '{"prefix":"@paidia/core/cdn/mapped/","chunks":{}}\n',
       "cdn/element/static.css": "a { color: red }\n",
     };
     for (const [file, text] of Object.entries(files)) {

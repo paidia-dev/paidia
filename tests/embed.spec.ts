@@ -13,16 +13,21 @@
  *   frame into the error `frame-policy`; a served frame document opened by itself does nothing;
  * - `embed.js` reads only its one tag in `<head>`: a second tag, a tag in the body, a `<base>`
  *   and a `data-frames` URL move nothing (an attacker's host, `evil.example`, gets no request);
+ * - the modules import each other through the page's import map (D151): each is requested once;
+ *   a page without the map loads nothing from the CDN and says which line to add; a CDN that
+ *   redirects a chunk's script request, or every request of it, to a copy whose other files are
+ *   changed runs none of them;
  * - the loader's guard refuses a URL no table lists; two loaders share one map; a base that
- *   redirects is loaded from where it leads; a chunk moved by a redirect, `define.js` or one
- *   it imports, is refused before it runs; a `modulepreload` without the table's `integrity`
- *   stops the load (and what browsers do with one, measured).
+ *   redirects is loaded from where it leads; a `define.js` that a redirect moved is refused; a
+ *   `modulepreload` without the table's `integrity` stops the load (and what browsers do with
+ *   one, measured).
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { importMap } from "../packages/build/inline-scripts.ts";
 import { checkAttempts, escapeTable } from "./escape-table.ts";
 
 const dir = process.env["E2E_EMBED"];
@@ -41,11 +46,14 @@ const TYPES: Record<string, string> = {
 
 /**
  * Origin B: a CDN. CORS open; a path substring in `tampered` gets a trailing payload; a path
- * that starts with a key of `redirects` is redirected to the value plus the rest; `/alias/` and
- * `/moved/` serve the files of `/paidia/` under another URL.
+ * that starts with a key of `redirects` is redirected to the value plus the rest, and one of
+ * `scriptRedirects` likewise when the request is a script's (`Sec-Fetch-Dest: script`); `/alias/`
+ * and `/moved/` serve the files of `/paidia/` under another URL. `cdnHits` are the paths asked.
  */
 const tampered = new Map<string, string>();
 const redirects = new Map<string, string>();
+const scriptRedirects = new Map<string, string>();
+let cdnHits: string[] = [];
 const ALIASES = ["/alias/", "/moved/"];
 const PAYLOAD = "\n;globalThis.__pwned = true;\n";
 let cdn: Server;
@@ -70,7 +78,9 @@ test.beforeAll(async () => {
   const root = join(dir, "cdn-root");
   cdn = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
-    const redirect = [...redirects].find(([from]) => url.pathname.startsWith(from));
+    cdnHits.push(url.pathname);
+    const script = req.headers["sec-fetch-dest"] === "script" ? [...scriptRedirects] : [];
+    const redirect = [...redirects, ...script].find(([from]) => url.pathname.startsWith(from));
     if (redirect) {
       const location = redirect[1] + url.pathname.slice(redirect[0].length);
       res.writeHead(302, { location, "access-control-allow-origin": "*" }).end();
@@ -154,8 +164,13 @@ test.afterAll(() => {
 test.beforeEach(() => {
   tampered.clear();
   redirects.clear();
+  scriptRedirects.clear();
   pageHits = [];
+  cdnHits = [];
 });
+
+/** The page's import map (`paidia headers --importmap`): the core package at the CDN (D151). */
+const map = () => importMap(`${CDN}/paidia/`, tableOf().prefix);
 
 /** An attacker's host: every request to it is recorded and refused. */
 const EVIL = "https://evil.example";
@@ -177,6 +192,11 @@ function logged(page: Page): string[] {
 }
 
 const read = (path: string) => readFileSync(join(dir ?? "", "cdn-root", path));
+/** The loader's table, and its directory on the CDN. */
+const TABLE = "paidia/cdn/mapped/chunks.json";
+const mappedDir = () => `${CDN}/paidia/cdn/mapped/`;
+/** The loader's table, read. */
+const tableOf = () => JSON.parse(read(TABLE).toString()) as { prefix: string };
 const embedIntegrity = () => sri(read("paidia/cdn/embed.js"));
 const indexIntegrity = (language: string) => sri(read(`${language}/cdn/index.json`), "sha256");
 const frameName = (kind: string) =>
@@ -190,6 +210,8 @@ interface PageOptions {
   csp?: string;
   /** `integrity` of the index, from the file or a wrong one. */
   indexHash?: string;
+  /** `false`: no import map. */
+  map?: false;
 }
 
 /** A page whose one script is the CDN's `embed.js`, pinned by its hash. */
@@ -198,6 +220,7 @@ function register(name: string, options: PageOptions): string {
   const html = [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><title>embed</title>',
+    ...(options.map === false ? [] : [map().element]),
     `<script type="module" crossorigin="anonymous" integrity="${embedIntegrity()}" src="${CDN}/paidia/cdn/embed.js" data-sources="${CDN}/${options.language}/cdn/ ${hash}" ${options.attributes ?? ""}></script>`,
     "</head><body><main>",
     `<paidia-playground id="p" language="${options.language}">${options.code ?? 'echo "hi"'}</paidia-playground>`,
@@ -217,7 +240,7 @@ const embedTag = (attributes: string) =>
 function pageOf(name: string, head: string, body: string, csp?: string): string {
   const html = [
     "<!doctype html>",
-    `<html lang="en"><head><meta charset="utf-8"><title>embed</title>${head}</head>`,
+    `<html lang="en"><head><meta charset="utf-8"><title>embed</title>${map().element}${head}</head>`,
     `<body>${body}<main><paidia-playground id="p" language="echo">echo "hi"</paidia-playground></main></body></html>`,
   ].join("\n");
   pages.set(`/${name}`, { html, ...(csp ? { csp } : {}) });
@@ -230,13 +253,8 @@ function pageOf(name: string, head: string, body: string, csp?: string): string 
  * site does where `embed.js`'s attributes do not reach. `elements` is the directory it loads
  * from; a refusal is logged as `site: <message>`.
  */
-function siteScript(
-  name: string,
-  language: string,
-  csp?: string,
-  elements = `${CDN}/paidia/cdn/element/`,
-): string {
-  const chunks = sri(read("paidia/cdn/element/chunks.json"));
+function siteScript(name: string, language: string, csp?: string, elements = mappedDir()): string {
+  const chunks = sri(read(TABLE));
   scripts.set(
     `/${name}.js`,
     [
@@ -250,6 +268,7 @@ function siteScript(
   const html = [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8"><title>embed</title>',
+    map().element,
     `<script type="module" src="/${name}.js"></script>`,
     "</head><body><main>",
     `<paidia-playground id="p" language="${language}">${language === "echo" ? 'echo "hi"' : "go"}</paidia-playground>`,
@@ -259,7 +278,7 @@ function siteScript(
   return `${SITE}/${name}`;
 }
 
-test("the page loads the elements, a language and an inline frame from the CDN, every file checked", async ({
+test("the page loads the elements, a language and an inline frame from the CDN, every file checked, each module requested once", async ({
   page,
 }) => {
   const url = register("basic", { language: "echo" });
@@ -267,6 +286,12 @@ test("the page loads the elements, a language and an inline frame from the CDN, 
   const element = page.locator("#p");
   await element.locator(".pg-run").click();
   await expect(element.locator(".pg-output")).toContainText('hello, echo "hi"');
+  // The CDN says `no-store`: a module asked for twice would show here.
+  const modules = cdnHits.filter(
+    (path) => path.startsWith("/paidia/cdn/mapped/") && path.endsWith(".js"),
+  );
+  expect(modules.length).toBeGreaterThan(5);
+  expect(modules.filter((path, i) => modules.indexOf(path) !== i)).toEqual([]);
   const frame = page.locator("iframe");
   await expect(frame).toHaveCount(1);
   expect(await frame.getAttribute("sandbox")).toBe("allow-scripts");
@@ -326,6 +351,7 @@ test("`data-upgrade` turns a plain code block into a playground", async ({ page 
     html: [
       "<!doctype html>",
       '<html lang="en"><head><meta charset="utf-8"><title>embed</title>',
+      map().element,
       `<script type="module" crossorigin="anonymous" integrity="${hash}" src="${CDN}/paidia/cdn/embed.js" data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}" data-upgrade="pre > code[class*='language-']"></script>`,
       '</head><body><pre><code class="language-echo">echo "up"</code></pre></body></html>',
     ].join("\n"),
@@ -341,6 +367,7 @@ test("several data-sources are merged, each pinned by its own hash", async ({ pa
     html: [
       "<!doctype html>",
       '<html lang="en"><head><meta charset="utf-8"><title>embed</title>',
+      map().element,
       `<script type="module" crossorigin="anonymous" integrity="${embedIntegrity()}" src="${CDN}/paidia/cdn/embed.js" data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")} ${CDN}/escape/cdn/ ${indexIntegrity("escape")}"></script>`,
       '</head><body><paidia-playground id="a" language="echo">echo "one"</paidia-playground>',
       '<paidia-playground id="b" language="escape">go</paidia-playground></body></html>',
@@ -355,7 +382,7 @@ test("several data-sources are merged, each pinned by its own hash", async ({ pa
 
 /** A file that `define.js` imports, from the table, and its hash. */
 function firstImport(): { name: string; hash: string } {
-  const { chunks } = JSON.parse(read("paidia/cdn/element/chunks.json").toString()) as {
+  const { chunks } = JSON.parse(read(TABLE).toString()) as {
     chunks: Record<string, { hash: string; imports: string[] }>;
   };
   const name = chunks["define.js"]?.imports[0] ?? "";
@@ -363,7 +390,7 @@ function firstImport(): { name: string; hash: string } {
 }
 
 test("a tampered chunk of the first graph runs nothing and defines nothing", async ({ page }) => {
-  tampered.set(`/element/${firstImport().name}`, PAYLOAD);
+  tampered.set(`/mapped/${firstImport().name}`, PAYLOAD);
   await page.goto(register("tamper-chunk", { language: "echo" }));
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => customElements.get("paidia-playground") === undefined)).toBe(
@@ -373,7 +400,7 @@ test("a tampered chunk of the first graph runs nothing and defines nothing", asy
 });
 
 test("a tampered lazy chunk is refused before it is fetched into the page", async ({ page }) => {
-  tampered.set("/element/playground-", PAYLOAD);
+  tampered.set("/mapped/playground-", PAYLOAD);
   await page.goto(register("tamper-lazy", { language: "echo" }));
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => customElements.get("paidia-playground") !== undefined)).toBe(
@@ -411,7 +438,7 @@ test("a strict page policy turns the inline frame into the error frame-policy", 
   page.on("console", (m) => messages.push(m.text()));
   const url = register("strict", {
     language: "echo",
-    csp: `default-src 'self'; script-src 'self' ${CDN}; connect-src ${CDN}; style-src 'self'`,
+    csp: `default-src 'self'; script-src 'self' ${CDN} ${map().hash}; connect-src ${CDN}; style-src 'self'`,
   });
   await page.goto(url);
   await page.locator("#p .pg-run").click();
@@ -431,7 +458,7 @@ test("copied frame documents and frame-src 'self' fix it, set by the site's own 
   const url = siteScript(
     "strict-fixed",
     "echo",
-    `default-src 'self'; script-src 'self' ${CDN}; connect-src ${CDN}; style-src 'self'; frame-src 'self'`,
+    `default-src 'self'; script-src 'self' ${CDN} ${map().hash}; connect-src ${CDN}; style-src 'self'; frame-src 'self'`,
   );
   await page.goto(url);
   await page.locator("#p .pg-run").click();
@@ -529,6 +556,7 @@ test("the embed never opens a remote: not from an attribute, a script's data-*, 
     html: [
       "<!doctype html>",
       '<html lang="en"><head><meta charset="utf-8"><title>embed</title>',
+      map().element,
       `<script type="module" crossorigin="anonymous" integrity="${hash}" src="${CDN}/paidia/cdn/embed.js" data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}" data-remote="wss://evil.example/" data-remotes='{"run":{"url":"wss://evil.example/"}}' data-upgrade="pre > code[class*='language-']"></script>`,
       "</head><body><main>",
       '<paidia-playground id="url" language="echo" remote="wss://evil.example/">echo "u"</paidia-playground>',
@@ -639,21 +667,21 @@ test("the guard refuses a lazy import of a URL no table lists, unless it is the 
 }) => {
   await page.goto(register("guard", { language: "echo" }));
   await expect(page.locator("#p .pg-run")).toHaveCount(1);
+  // A chunk asks the guard with the URL the page's import map gives its specifier.
   const outcomes = await page.evaluate(async (cdn) => {
-    const guard = (globalThis as unknown as Record<symbol, (s: string, i: string) => unknown>)[
+    const guard = (globalThis as unknown as Record<symbol, (url: string) => unknown>)[
       Symbol.for("paidia.guard")
     ];
-    const importer = `${cdn}/paidia/cdn/element/define.js`;
     const outcome = (value: unknown) =>
       Promise.resolve(value).then(
         () => "passed",
         (error: Error) => `refused: ${error.message}`,
       );
     return {
-      unknown: await outcome(guard?.("./unknown.js", importer)),
-      elsewhere: await outcome(guard?.("https://evil.example/x.js", importer)),
-      redirected: await outcome(guard?.("./define.js", `${cdn}/moved/cdn/element/define.js`)),
-      own: await outcome(guard?.("/own.js", location.href)),
+      unknown: await outcome(guard?.(`${cdn}/paidia/cdn/mapped/unknown.js`)),
+      elsewhere: await outcome(guard?.("https://evil.example/x.js")),
+      redirected: await outcome(guard?.(`${cdn}/moved/cdn/mapped/define.js`)),
+      own: await outcome(guard?.(`${location.origin}/own.js`)),
     };
   }, CDN);
   expect(outcomes.unknown).toMatch(/^refused: .* is in no chunk table/);
@@ -663,21 +691,20 @@ test("the guard refuses a lazy import of a URL no table lists, unless it is the 
 });
 
 for (const tamper of [false, true])
-  test(`two loaders on one page share one map: the second one's lazy chunk is ${tamper ? "refused when tampered" : "checked and runs"}`, async ({
+  test(`two loaders on one page share one map: a lazy chunk the second one asks for is ${tamper ? "refused when tampered" : "checked and runs"}`, async ({
     page,
   }) => {
     const messages = logged(page);
-    if (tamper) tampered.set("/alias/cdn/element/upgrade-", PAYLOAD);
-    const chunks = sri(read("paidia/cdn/element/chunks.json"));
-    // embed.js's copy of the loader installs the guard; the site's copy loads the same files
-    // under another URL and asks for a chunk the first copy's table never listed. That copy's kernel
-    // does not start beside the first (D135); its files are still the guard's to check.
+    if (tamper) tampered.set("/mapped/upgrade-", PAYLOAD);
+    const chunks = sri(read(TABLE));
+    // embed.js's copy of the loader installs the guard; the site's copy loads the same directory,
+    // the one the page's import map names, and asks for a chunk the first copy has not loaded.
     scripts.set(
       "/second.js",
       [
         'import { defineFrom } from "/loader.js";',
-        `await defineFrom("${CDN}/alias/cdn/element/", { integrity: "${chunks}" }).catch((error) => console.log(error.code));`,
-        `const index = await import("${CDN}/alias/cdn/element/index.js");`,
+        `const { entry } = await defineFrom("${mappedDir()}", { integrity: "${chunks}" });`,
+        'const index = await entry("index.js");',
         'try { await index.upgrade("pre > code.language-echo", { known: () => true }); console.log("site: upgraded"); }',
         'catch (error) { console.error("site: " + error.message); }',
       ].join("\n"),
@@ -690,7 +717,6 @@ for (const tamper of [false, true])
       ),
     );
     await expect.poll(() => messages.some((m) => m.startsWith("site: "))).toBe(true);
-    expect(messages).toContain("two-copies");
     if (tamper) {
       expect(messages.join("\n")).toMatch(/site: .*upgrade-\S+ was refused/);
       expect(await pwned(page)).toBeUndefined();
@@ -718,14 +744,14 @@ test("a second defineFrom() of the same define.js after a run sets the value in 
         return (error as Error).message;
       }
     },
-    [`${CDN}/paidia/cdn/element/`, sri(read("paidia/cdn/element/chunks.json"))] as const,
+    [mappedDir(), sri(read(TABLE))] as const,
   );
   expect(outcome).toBe("loaded");
   expect(messages.filter((m) => m.startsWith("site: "))).toEqual([]);
 });
 
 test("entry() loads a file of the table checked, and refuses a changed one", async ({ page }) => {
-  tampered.set("/element/highlight.js", PAYLOAD);
+  tampered.set("/mapped/highlight.js", PAYLOAD);
   await page.goto(siteScript("entry", "echo"));
   const found = await page.evaluate(
     async ([elements, integrity]) => {
@@ -742,7 +768,7 @@ test("entry() loads a file of the table checked, and refuses a changed one", asy
         unknown: await outcome("nothing.js"),
       };
     },
-    [`${CDN}/paidia/cdn/element/`, sri(read("paidia/cdn/element/chunks.json"))] as const,
+    [mappedDir(), sri(read(TABLE))] as const,
   );
   expect(found.index).toContain("upgrade");
   expect(found.changed).toMatch(/highlight\.js was refused/);
@@ -754,8 +780,8 @@ test("a base that redirects is loaded from where it leads, every lazy chunk chec
   page,
 }) => {
   redirects.set("/paidia@1/", "/paidia/");
-  tampered.set("/element/playground-", PAYLOAD);
-  await page.goto(siteScript("redirected", "echo", undefined, `${CDN}/paidia@1/cdn/element/`));
+  tampered.set("/mapped/playground-", PAYLOAD);
+  await page.goto(siteScript("redirected", "echo", undefined, `${CDN}/paidia@1/cdn/mapped/`));
   await expect
     .poll(() => page.evaluate(() => customElements.get("paidia-playground") !== undefined))
     .toBe(true);
@@ -766,43 +792,101 @@ test("a base that redirects is loaded from where it leads, every lazy chunk chec
 
 test("a redirecting base runs a playground", async ({ page }) => {
   redirects.set("/paidia@1/", "/paidia/");
-  await page.goto(siteScript("redirected-runs", "echo", undefined, `${CDN}/paidia@1/cdn/element/`));
+  await page.goto(siteScript("redirected-runs", "echo", undefined, `${CDN}/paidia@1/cdn/mapped/`));
   await page.locator("#p .pg-run").click();
   await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
 });
 
-test("a define.js that a redirect moved is refused before it runs", async ({ page }) => {
+test("a define.js that a redirect moved is refused, and the kernel stays in loader mode", async ({
+  page,
+}) => {
   const messages = logged(page);
-  redirects.set("/paidia/cdn/element/define.js", "/moved/cdn/element/define.js");
-  await page.goto(siteScript("moved-define", "echo"));
+  redirects.set("/paidia/cdn/mapped/define.js", "/moved/cdn/mapped/define.js");
+  const url = siteScript("moved-define", "echo");
+  // After the refusal the site takes the define.js that ran (the module map answers, no request)
+  // and asks for an inline frame: only the loader's checked frame documents can give it one.
+  scripts.set(
+    "/moved-define.js",
+    `${scripts.get("/moved-define.js")}
+const { configure } = await import("${mappedDir()}define.js");
+configure({ base: "${CDN}/echo/cdn/", integrity: "${indexIntegrity("echo")}", frames: "inline" });`,
+  );
+  await page.goto(url);
   await expect
     .poll(() => messages.find((m) => m.startsWith("site: ")))
-    .toMatch(/site: \S+\/define\.js was redirected to \S+\/moved\/cdn\/element\/define\.js/);
-  expect(await page.evaluate(() => customElements.get("paidia-playground"))).toBeUndefined();
+    .toMatch(
+      /site: define\.js ran from \S+\/moved\/cdn\/mapped\/define\.js, not \S+\/paidia\/cdn\/mapped\/define\.js/,
+    );
+  // It ran the table's bytes, and the kernel kept the loader's frame documents (loader mode,
+  // D109 row 19): the playground runs in an inline frame.
+  await page.locator("#p .pg-run").click();
+  await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
+  expect(await pwned(page)).toBeUndefined();
 });
 
 /** The lazy chunk of a playground, which imports others, and its first import. */
 function lazyImporter(): { name: string; leaf: string } {
-  const { chunks } = JSON.parse(read("paidia/cdn/element/chunks.json").toString()) as {
+  const { chunks } = JSON.parse(read(TABLE).toString()) as {
     chunks: Record<string, { imports: string[] }>;
   };
   const name = Object.keys(chunks).find((file) => file.startsWith("playground-")) ?? "";
   return { name, leaf: chunks[name]?.imports[0] ?? "" };
 }
 
-test("a lazy chunk that a redirect moved to a copy of its bytes is refused: nothing it imports there runs", async ({
+/**
+ * Moves the playground's chunk and define.js's first import to `/moved/`, every request of them
+ * (`scriptOnly`: only their scripts' requests), where every other file of the directory is
+ * changed; runs the playground. Nothing changed runs, and the copy is asked for the moved files
+ * alone.
+ */
+async function movedToCopy(page: Page, name: string, scriptOnly: boolean): Promise<void> {
+  const moved = [lazyImporter().name, firstImport().name];
+  for (const file of moved)
+    (scriptOnly ? scriptRedirects : redirects).set(
+      `/paidia/cdn/mapped/${file}`,
+      `/moved/cdn/mapped/${file}`,
+    );
+  // Every file of the copy but the moved ones: the modules, the table, the frame documents.
+  const unchanged = new Set(moved.map((file) => `/moved/cdn/mapped/${file}`));
+  for (const file of readdirSync(join(dir ?? "", "cdn-root", "paidia", "cdn", "mapped")))
+    if (!unchanged.has(`/moved/cdn/mapped/${file}`))
+      tampered.set(`/moved/cdn/mapped/${file}`, PAYLOAD);
+  tampered.set("/moved/cdn/frames/", PAYLOAD);
+  await page.goto(register(name, { language: "echo" }));
+  const element = page.locator("#p");
+  await element.locator(".pg-run").click();
+  await expect(element.locator(".pg-output")).toContainText('hello, echo "hi"');
+  expect(await pwned(page)).toBeUndefined();
+  expect(cdnHits.filter((path) => path.startsWith("/moved/")).sort()).toEqual(
+    [...unchanged].sort(),
+  );
+}
+
+test("a CDN that redirects a chunk's script request to a copy whose other files are changed runs none of them", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The residual of the chain before the import map (D109 row 20): the copy's bytes passed their
+  // `integrity`, and the moved module's relative imports were fetched beside it, unchecked.
+  await movedToCopy(page, "script-redirect", true);
+});
+
+test("a chunk that a redirect moved to a copy of its bytes runs them, and nothing of the copy's directory", async ({
   page,
 }) => {
-  // The copy is the same bytes, so its integrity holds; its imports would resolve beside it.
+  await movedToCopy(page, "moved-chunk", false);
+});
+
+test("a page without the import map loads nothing from the CDN and says which line to add", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
   const messages = logged(page);
-  const { name, leaf } = lazyImporter();
-  redirects.set(`/paidia/cdn/element/${name}`, `/moved/cdn/element/${name}`);
-  tampered.set(`/moved/cdn/element/${leaf}`, PAYLOAD);
-  await page.goto(register("moved-chunk", { language: "echo" }));
-  await page.waitForTimeout(1500);
-  expect(await pwned(page)).toBeUndefined();
-  await expect(page.locator("#p .pg-run")).toHaveCount(0);
-  expect(messages.some((m) => m.includes(`${name} was redirected to`))).toBe(true);
+  await page.goto(register("no-map", { language: "echo", map: false }));
+  await expect
+    .poll(() => messages.find((m) => m.includes("no import map resolves")))
+    .toContain(map().element);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => customElements.get("paidia-playground"))).toBeUndefined();
+  expect(cdnHits).toEqual(["/paidia/cdn/embed.js"]);
 });
 
 test("a modulepreload of a chunk without the table's integrity stops the load", async ({
@@ -810,12 +894,12 @@ test("a modulepreload of a chunk without the table's integrity stops the load", 
 }) => {
   const messages = logged(page);
   const { name } = firstImport();
-  tampered.set(`/element/${name}`, PAYLOAD);
+  tampered.set(`/mapped/${name}`, PAYLOAD);
   await page.goto(
     pageOf(
       "preloaded",
       embedTag(`data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}"`),
-      `<link rel="modulepreload" crossorigin="anonymous" href="${CDN}/paidia/cdn/element/${name}">`,
+      `<link rel="modulepreload" crossorigin="anonymous" href="${mappedDir()}${name}">`,
     ),
   );
   await expect
@@ -832,8 +916,8 @@ test("measure: a modulepreload without integrity answers a later script that has
   browserName,
 }) => {
   const { name, hash } = firstImport();
-  const url = `${CDN}/paidia/cdn/element/${name}`;
-  tampered.set(`/element/${name}`, PAYLOAD);
+  const url = `${mappedDir()}${name}`;
+  tampered.set(`/mapped/${name}`, PAYLOAD);
   pages.set("/measure-preload", {
     html: [
       "<!doctype html>",

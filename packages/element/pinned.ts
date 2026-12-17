@@ -1,30 +1,41 @@
 /**
- * What makes a built `element/` directory safe to load from another origin (docs/plan.md D88,
- * D135): a plugin of the elements' build and a check of the files it wrote.
+ * What makes the built elements safe to load (docs/plan.md D88, D135, D151): a plugin of the
+ * elements' build, the second directory written from its files, and a check of what both hold.
  *
  * **The plugin**, `pinned()`:
  *
- * - puts each `import()` behind the loader's guard, so a lazy chunk is checked before it is
- *   fetched: `import("./x.js")` becomes `guarded("./x.js")` below. Without a loader on the page
- *   there is no guard, and the import is as it was. It runs before the minifier and before the
- *   bundler fills in the hashes of file names, and it fails the build for an `import()` of
- *   anything but a literal;
- * - gives `define.js` its own address (`paidiaModuleUrl`): the loader refuses one that ran from
- *   another directory than the table's, where its lazy imports would be in no table;
+ * - fails the build for an `import()` of anything but a literal, so every lazy file is one the
+ *   table can pin. It runs before the minifier and before the bundler fills in the hashes of file
+ *   names;
  * - writes `chunks.json` (`ChunkTable`) from the scripts as they ship: the SHA-384 of each, a
- *   Subresource Integrity value, and the files it imports statically. `loader.ts` loads the
- *   graph by it, and `embed.js` holds the same table, so the page's one `integrity` on that script
- *   pins all;
+ *   Subresource Integrity value, and the files it imports statically;
  * - fails the build when a page that leaves the sandbox alone would load the page side of one of
  *   its switches, and when anything but that side's `page.ts` is loaded by itself (D119).
  *
- * **The check**, `checkPinned()`, is the last step of a build. It reads the files back from disk, as
- * they ship, and fails for a file that is neither in the table nor a sheet, at any depth, for a
- * script whose bytes are not those of its hash, for a static import its entry leaves out, and for
- * an `import()` that is not behind the guard. `loader.js` alone imports by itself: it checks each
- * file first.
+ * Its directory, `cdn/element/`, is for a page that serves the files from its own origin: the
+ * modules import each other by relative specifiers (`./x.js`), and the page takes its origin's
+ * files as its own code.
+ *
+ * **The mapped directory**, `writeMapped()`, is the same files for a page that loads them from
+ * another origin with the loader (`loader.ts`, `embed.js`): `cdn/mapped/`, written from
+ * `cdn/element/` on the bundler's syntax tree. Each specifier between scripts becomes a prefix and
+ * the file's name (`@paidia/core/cdn/mapped/<file>`, from the core package's name:
+ * `packages/build/npm-mapped.ts`), which the page's import map resolves, so a module imports
+ * the URL the loader checked whatever address its own response came from (a relative specifier
+ * would resolve beside a redirect's target). Each `import()` goes behind the loader's guard, so a
+ * lazy chunk is checked before it is fetched: `import(S)` becomes `guarded(S)` below. Without a
+ * loader on the page there is no guard, and the import is as it was. `define.js` gains its own
+ * address (`paidiaModuleUrl`), which the loader compares with the table's. Its `chunks.json` adds
+ * the `prefix`.
+ *
+ * **The check**, `checkPinned()`, is the last step of each. It reads a directory back from disk, as
+ * it ships, and fails for a file that is neither in the table nor a sheet, at any depth, for a
+ * script whose bytes are not those of its hash, for a static import its entry leaves out or that is
+ * not spelled with the table's prefix (`./` without one), and for an `import()` that is not a listed
+ * file, behind the guard where the table has a prefix. `loader.js` alone imports by itself: it
+ * checks each file first.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { type ESTree, type Plugin, parseAst, type Rolldown, Visitor } from "vite";
@@ -32,12 +43,15 @@ import { type ChunkTable, GUARD, sri } from "./chunks.ts";
 
 const LOADER = "loader.js";
 
-/** What `define.js` gains. */
+/** What `define.js` of the mapped directory gains. */
 const MODULE_URL = "\nexport const paidiaModuleUrl = import.meta.url;\n";
 
-/** The one form of a lazy import in a built file: `literal` is its specifier, in quotes. */
+/**
+ * The one form of a lazy import in a mapped file: `literal` is its specifier, in quotes. The guard
+ * gets the URL the page's import map gives it, as the `import()` will.
+ */
 const guarded = (literal: string): string =>
-  `Promise.resolve(globalThis[Symbol.for("${GUARD}")]?.(${literal}, import.meta.url)).then(() => import(${literal}))`;
+  `Promise.resolve(globalThis[Symbol.for("${GUARD}")]?.(import.meta.resolve(${literal}))).then(() => import(${literal}))`;
 
 /** The text of a string literal, in any of JavaScript's quotes (the minifier writes a template). */
 function textOf(node: ESTree.Node): string | undefined {
@@ -46,11 +60,13 @@ function textOf(node: ESTree.Node): string | undefined {
   return node.quasis[0]?.value.cooked ?? undefined;
 }
 
-/** The files a built script imports statically or exports from, each once. */
-export const importsOf = (code: string): string[] => [
+/** The files a built script imports statically or exports from, each once, spelled `<prefix><file>`. */
+export const importsOf = (code: string, prefix = "./"): string[] => [
   ...new Set(
     parseAst(code).body.flatMap((statement) =>
-      "source" in statement && statement.source ? [statement.source.value.slice("./".length)] : [],
+      "source" in statement && statement.source
+        ? [statement.source.value.slice(prefix.length)]
+        : [],
     ),
   ),
 ];
@@ -65,20 +81,15 @@ export function pinned(): Plugin {
     enforce: "post",
     renderChunk(code, { fileName }) {
       if (fileName === LOADER) return null;
-      const lazy: ESTree.ImportExpression[] = [];
-      new Visitor({ ImportExpression: (node) => void lazy.push(node) }).visit(parseAst(code));
-      let text = fileName === "define.js" ? code + MODULE_URL : code;
-      // The last first: an edit moves nothing before it.
-      for (const node of lazy.reverse()) {
-        const { start, end, source } = node;
-        if (specifierOf(node) === undefined)
-          this.error(
-            `${fileName}: ${code.slice(start, end)} cannot be pinned: an import() names its module by a literal`,
-          );
-        const literal = code.slice(source.start, source.end);
-        text = text.slice(0, start) + guarded(literal) + text.slice(end);
-      }
-      return { code: text, map: null };
+      new Visitor({
+        ImportExpression: (node) => {
+          if (specifierOf(node) === undefined)
+            this.error(
+              `${fileName}: ${code.slice(node.start, node.end)} cannot be pinned: an import() names its module by a literal`,
+            );
+        },
+      }).visit(parseAst(code));
+      return null;
     },
     generateBundle: {
       order: "post",
@@ -134,10 +145,67 @@ function switchesLoaded(files: readonly Rolldown.OutputChunk[]): string[] {
   });
 }
 
+/**
+ * Writes `to` (`cdn/mapped/`) from the built directory `from` (`cdn/element/`): the same scripts,
+ * each specifier between them spelled `<prefix><file>`, each `import()` behind the guard, and its
+ * own `chunks.json` with `prefix`; then checks it. `loader.js` is copied as it is. A sheet is not
+ * copied: no module loads one relative to itself.
+ */
+export function writeMapped(from: string, to: string, prefix: string): ChunkTable {
+  const { chunks: built } = JSON.parse(
+    readFileSync(join(from, "chunks.json"), "utf8"),
+  ) as ChunkTable;
+  rmSync(to, { recursive: true, force: true });
+  mkdirSync(to, { recursive: true });
+  const chunks: ChunkTable["chunks"] = {};
+  for (const name of Object.keys(built)) {
+    const code = readFileSync(join(from, name), "utf8");
+    const text = name === LOADER ? code : mapped(name, code, prefix);
+    writeFileSync(join(to, name), text);
+    chunks[name] = { hash: sri(text), imports: importsOf(text, prefix) };
+  }
+  const table: ChunkTable = { prefix, chunks };
+  writeFileSync(join(to, "chunks.json"), `${JSON.stringify(table, null, 1)}\n`);
+  checkPinned(to);
+  return table;
+}
+
+/** The script `name` of `cdn/element/` as `cdn/mapped/` holds it. */
+function mapped(name: string, code: string, prefix: string): string {
+  const program = parseAst(code);
+  const edits: { start: number; end: number; text: string }[] = [];
+  const bare = (specifier: string): string => {
+    if (!specifier.startsWith("./"))
+      throw new Error(
+        `${name} imports ${specifier}: a built file imports its neighbours as ./<file>`,
+      );
+    return JSON.stringify(prefix + specifier.slice(2));
+  };
+  for (const statement of program.body)
+    if ("source" in statement && statement.source) {
+      const { start, end, value } = statement.source;
+      edits.push({ start, end, text: bare(value) });
+    }
+  new Visitor({
+    ImportExpression: (node) => {
+      const specifier = specifierOf(node);
+      if (specifier === undefined)
+        throw new Error(`${name}: ${code.slice(node.start, node.end)} cannot be pinned`);
+      edits.push({ start: node.start, end: node.end, text: guarded(bare(specifier)) });
+    },
+  }).visit(program);
+  let text = code;
+  // The last first: an edit moves nothing before it.
+  for (const { start, end, text: edit } of edits.toSorted((a, b) => b.start - a.start))
+    text = text.slice(0, start) + edit + text.slice(end);
+  return name === "define.js" ? text + MODULE_URL : text;
+}
+
 /** Fails when the files in `dir` are not what its `chunks.json` pins. */
 export function checkPinned(dir: string): void {
   const table = JSON.parse(readFileSync(join(dir, "chunks.json"), "utf8")) as ChunkTable;
-  const { chunks, ...assets } = table;
+  const { chunks, frames, styles, locales } = table;
+  const assets = [frames, styles, locales].flatMap((group) => Object.values(group ?? {}));
   // Its own sheets, and the table, are the only files that are not scripts.
   const isKnown = (path: string) =>
     Object.hasOwn(chunks, path) || path === "chunks.json" || /^[\w-]+\.css$/.test(path);
@@ -149,50 +217,91 @@ export function checkPinned(dir: string): void {
   for (const [name, { hash, imports }] of Object.entries(chunks)) {
     const bytes = readFileSync(join(dir, name));
     if (sri(bytes) !== hash) problems.push(`${name} differs from its hash in the chunk table`);
-    problems.push(...unpinned(name, bytes.toString("utf8"), imports, chunks));
+    problems.push(...unpinned(name, bytes.toString("utf8"), imports, table));
   }
-  for (const { path, hash } of Object.values(assets).flatMap((group) => Object.values(group)))
+  for (const { path, hash } of assets)
     if (sri(readFileSync(join(dir, path))) !== hash)
       problems.push(`${path} differs from its hash in the chunk table`);
+  if (table.prefix !== undefined) problems.push(...cycles(chunks));
   if (problems.length > 0)
     throw new Error(`the chunk table does not pin ${dir}:\n${problems.join("\n")}`);
 }
 
-/** What the script `name`, whose entry lists `imports`, would load that `chunks` does not pin. */
+/**
+ * The import cycles among `chunks`' static imports, one line each. The loader refuses a graph with
+ * one (D151): it loads a module's imports before its script, so a cycle's back edge would let a
+ * module fetch its importer by name, without the hash, before the importer's checked script.
+ */
+function cycles(chunks: ChunkTable["chunks"]): string[] {
+  const found: string[] = [];
+  const done = new Set<string>();
+  const path: string[] = [];
+  const visit = (name: string): void => {
+    const at = path.indexOf(name);
+    if (at >= 0) {
+      found.push(`an import cycle: ${[...path.slice(at), name].join(" -> ")}`);
+      return;
+    }
+    if (done.has(name)) return;
+    path.push(name);
+    for (const next of Object.hasOwn(chunks, name) ? (chunks[name]?.imports ?? []) : [])
+      visit(next);
+    path.pop();
+    done.add(name);
+  };
+  for (const name of Object.keys(chunks)) visit(name);
+  return found;
+}
+
+/**
+ * What the script `name`, whose entry lists `imports`, would load that `table` does not pin: a
+ * specifier is `<prefix><file>` (`./<file>` in a table without a prefix), and an `import()` of the
+ * mapped directory is behind the guard.
+ */
 function unpinned(
   name: string,
   code: string,
   imports: readonly string[],
-  chunks: ChunkTable["chunks"],
+  { chunks, prefix }: ChunkTable,
 ): string[] {
   const problems: string[] = [];
   const program = parseAst(code);
-  const isListed = (specifier: string) =>
-    specifier.startsWith("./") && Object.hasOwn(chunks, specifier.slice(2));
+  const start = prefix ?? "./";
+  const fileOf = (specifier: string) =>
+    specifier.startsWith(start) && Object.hasOwn(chunks, specifier.slice(start.length))
+      ? specifier.slice(start.length)
+      : undefined;
   for (const statement of program.body) {
     const specifier = "source" in statement ? statement.source?.value : undefined;
     if (specifier === undefined) continue;
-    if (!isListed(specifier) || !imports.includes(specifier.slice(2)))
+    const file = fileOf(specifier);
+    if (file === undefined || !imports.includes(file))
       problems.push(`${name} imports ${specifier}, which the chunk table does not list for it`);
   }
   if (name === LOADER) return problems;
-  const behindGuard = new Set<ESTree.ImportExpression>();
+  const allowed = new Set<ESTree.ImportExpression>();
   new Visitor({
     // The call is visited before the `import()` inside it.
     CallExpression(call) {
+      if (prefix === undefined) return;
       const [then] = call.arguments;
       if (then?.type !== "ArrowFunctionExpression" || then.body.type !== "ImportExpression") return;
       const specifier = specifierOf(then.body);
-      if (specifier === undefined || !isListed(specifier)) return;
+      if (specifier === undefined || fileOf(specifier) === undefined) return;
       const [form] = parseAst(guarded(JSON.stringify(specifier))).body;
       if (
         form?.type === "ExpressionStatement" &&
         isDeepStrictEqual(shape(call), shape(form.expression))
       )
-        behindGuard.add(then.body);
+        allowed.add(then.body);
     },
     ImportExpression(node) {
-      if (!behindGuard.has(node))
+      // Without a prefix (`cdn/element/`), a listed file by its literal and nothing else.
+      if (prefix === undefined) {
+        const specifier = specifierOf(node);
+        if (specifier !== undefined && fileOf(specifier) !== undefined) return;
+        problems.push(`${name}: ${code.slice(node.start, node.end)} is not a listed file`);
+      } else if (!allowed.has(node))
         problems.push(
           `${name}: ${code.slice(node.start, node.end)} is not a listed file behind the loader's guard`,
         );

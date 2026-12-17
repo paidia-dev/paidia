@@ -160,6 +160,7 @@ in
           script = ''
             node packages/frame/build.ts frames
             node packages/element/build.ts dist/cdn/element graph.json
+            node packages/build/npm-mapped.ts dist/cdn/element dist/cdn/mapped
             cp -r packages/themes/css dist/themes
             node packages/element/embed-build.ts dist frames
             node packages/element/sizes.ts dist/cdn/element --check graph.json
