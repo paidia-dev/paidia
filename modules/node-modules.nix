@@ -36,6 +36,9 @@
       inherit (pkgs.stdenv) hostPlatform;
 
       package = lib.importJSON ../package.json;
+      # The framework train's version (D82), for the derivations' names: the root's own `version'
+      # is no package's.
+      inherit (package.paidia) version;
       lock = lib.importJSON ../package-lock.json;
 
       # npm's names for this platform, as package-lock.json's os/cpu/libc
@@ -162,6 +165,7 @@
         packages.node-modules = pkgs.importNpmLock.buildNodeModules {
           inherit package packageLock;
           inherit (config) nodejs;
+          derivationArgs = { inherit version; };
         };
 
         npmTask =
@@ -176,7 +180,7 @@
           }:
           pkgs.stdenvNoCC.mkDerivation {
             pname = "${package.name}-${name}";
-            inherit (package) version;
+            inherit version;
             src = lib.fileset.toSource {
               root = ../.;
               fileset = lib.fileset.unions ([ sources ] ++ files);
