@@ -114,7 +114,8 @@
       playgrounds = self.lib.mkPlaygrounds pkgs {
         packages = [ config.packages.echo ];
       };
-      # With the hostile package of the escape tables, which tests/dist.spec.ts runs on bundled pages.
+      # With the hostile package of the escape tables, which tests/dist.spec.ts runs on bundled
+      # pages, and the package that asks the reader for a line, which the Angular page answers.
       frameworksPlaygrounds = self.lib.mkPlaygrounds pkgs {
         packages = [
           config.packages.echo
@@ -122,6 +123,12 @@
             id = "escape";
             src = ../../tests/packages/escape;
             source = lib.importJSON ../../tests/packages/escape/source.json;
+            nodeModules = config.packages.node-modules;
+          })
+          (self.lib.mkLanguage pkgs {
+            id = "degrade";
+            src = ../../tests/packages/degrade;
+            source = lib.importJSON ../../tests/packages/degrade/source.json;
             nodeModules = config.packages.node-modules;
           })
         ];

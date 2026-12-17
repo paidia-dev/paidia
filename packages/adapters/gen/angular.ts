@@ -24,6 +24,9 @@ import { allImports, type ElementModel, elements, hasCode, oneLine } from "./mod
 
 const lit = (value: string) => JSON.stringify(value);
 
+/** An event the page may cancel says so in its description. */
+const CANCELABLE = /\bCancelable\b/;
+
 /** The name of an element's class in Angular: its component, `Playground`. */
 const className = (e: ElementModel) => e.component;
 
@@ -113,9 +116,14 @@ function classOf(e: ElementModel): string {
     this.edited.emit(detail);
   }`);
     } else {
-      members.push(`${doc(v.description)}\n  readonly ${name} = output<${v.detail}>();`);
+      // A cancelable event comes as the event itself (`event.detail`, `event.preventDefault()`):
+      // the output emits while the element dispatches, so the page's call cancels it.
+      const cancelable = CANCELABLE.test(v.description);
+      members.push(
+        `${doc(cancelable ? `${v.description} Emits the event: its \`detail\`, and \`preventDefault()\` to cancel.` : v.description)}\n  readonly ${name} = output<${cancelable ? `CustomEvent<${v.detail}>` : v.detail}>();`,
+      );
       hostListeners.push(
-        `    ${lit(`(${v.event})`)}: ${lit(`${name}.emit($any($event).detail)`)},`,
+        `    ${lit(`(${v.event})`)}: ${lit(`${name}.emit($any($event)${cancelable ? "" : ".detail"})`)},`,
       );
     }
   }

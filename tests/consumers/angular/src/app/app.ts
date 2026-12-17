@@ -41,6 +41,13 @@ import { Phase } from "./phase";
           <li>{{ name }}</li>
         }
       </ul>
+      <h2>A program that asks, answered by the page</h2>
+      <paidia-playground #asker id="asker" language="degrade" base="/paidia/" (ask)="answer($event)">
+        <pre><code class="language-degrade">Name?</code></pre>
+      </paidia-playground>
+      <paidia-output for="asker" output="run" />
+      <button type="button" id="run-asker" (click)="runAsker()">Run the asker</button>
+      <p id="asked">{{ asked() }}</p>
       <h2>A field of a signal form</h2>
       <p id="form-value">{{ account().code }}</p>
       <paidia-playground id="field" language="echo" base="/paidia/" [formField]="fields.code">
@@ -63,12 +70,32 @@ export class App {
   readonly lesson = viewChild("lesson", { read: Playground });
   readonly model = elementPlayground(() => this.lesson()?.element);
 
+  readonly askerRef = viewChild("asker", { read: Playground });
+  readonly askerModel = elementPlayground(() => this.askerRef()?.element);
+  /** What the page heard of `playground-ask`: the prompt, and whether the event was cancelable. */
+  readonly asked = signal("");
+  private answers = 0;
+
   readonly firstField = 'echo "field"';
   readonly account = signal({ code: this.firstField });
   readonly fields = form(this.account);
 
+  /** `(ask)` gives the event: cancelling it keeps the playground's own line away, and the page answers. */
+  answer(event: CustomEvent<{ prompt: string; run: string }>): void {
+    event.preventDefault();
+    this.asked.set(`${event.detail.prompt}|${event.cancelable}`);
+    const reply = this.answers++ === 0 ? { text: "from angular" } : { eof: true as const };
+    void this.askerModel()
+      ?.feature("input-live")
+      .then((api) => api.answer(reply, event.detail.run));
+  }
+
   heard(name: string): void {
     this.events.update((list) => [...list, name]);
+  }
+
+  runAsker(): void {
+    void this.askerRef()?.element.run();
   }
 
   run(): void {
