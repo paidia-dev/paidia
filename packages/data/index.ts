@@ -8,9 +8,15 @@
  * `packages/protocol`.
  *
  * Code of this repository imports the module it needs, not this file. `encoding.ts` and
- * `svg.ts` are the framework's own and are not published here.
+ * `svg.ts` are the framework's own and are not published here. The attribute table is exported as
+ * a projection (`ATTRIBUTES`: `type`, `values`, `content`); the element shells read the whole table
+ * from `attributes.ts`, which is not exported, so `live`, `property` and `option`, their
+ * implementation, are not frozen with the API (D150).
  */
-export * from "./attributes.ts";
+import { ATTRIBUTES as TABLE, type AttributeRow } from "./attributes.ts";
+
+export type { ContentNotations, PlaygroundAttribute } from "./attributes.ts";
+
 export * from "./chain.ts";
 export * from "./diff-fence.ts";
 export * from "./fence.ts";
@@ -19,3 +25,31 @@ export * from "./markdown.ts";
 export * from "./messages.ts";
 export * from "./prefix.ts";
 export * from "./snapshot.ts";
+
+type Table = typeof TABLE;
+
+/**
+ * What a user of an attribute relies on: how its value is read (`type`), the words it takes
+ * (`values`), and which notation of page content may set it (`content`; absent: only the site).
+ */
+export type Attributes = {
+  readonly [K in keyof Table]: Pick<
+    Table[K],
+    Extract<keyof Table[K], "type" | "values" | "content">
+  >;
+};
+
+/** `<paidia-playground>`'s attributes by name, with the columns a user relies on. */
+export const ATTRIBUTES: Attributes = Object.freeze(
+  // Each row is a copy with the three columns, frozen: a site cannot widen what a fence may set.
+  Object.fromEntries(
+    Object.entries<AttributeRow>(TABLE).map(([name, { type, values, content }]) => [
+      name,
+      Object.freeze({
+        type,
+        ...(values && { values: Object.freeze([...values]) }),
+        ...(content && { content: Object.freeze({ ...content }) }),
+      }),
+    ]),
+  ) as Attributes,
+);

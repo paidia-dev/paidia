@@ -3,7 +3,11 @@
 How a fenced code block says it is a playground, and what a Markdown plugin writes for it. One
 notation serves every pipeline, so a plugin in any language can follow it. The reference
 implementation is `parseFence`, `printFence` and `resolveMarkers` in `@paidia/core/data`
-(`packages/data/fence.ts`).
+(`packages/data/fence.ts`). `ATTRIBUTES` of the same entry is the table of
+`<paidia-playground>`'s attributes by name, each with the columns a notation relies on: `type`
+(how its value is read), `values` (the words it takes) and `content` (which notation may set it:
+`fence`, `upgrade`, `static`). It is read-only; how an attribute changes a running element is the
+elements' own and not part of it.
 
 ````md
 ```python playground id=area title="Area" {2} ins={3} "math" precompute
