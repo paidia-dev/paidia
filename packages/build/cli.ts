@@ -46,6 +46,11 @@
  *       `style-src` with `--styles` (a linked theme preset), and each `--network` origin (the
  *       page's `sandbox.network`, D105) in `connect-src` for an inline frame, which inherits
  *       the page's policy. Never `'unsafe-eval'`.
+ *   paidia headers --importmap <url> [--from <dir>] [--cdn …]
+ *       The import map of a page that loads the elements from a CDN (D151), `<url>` the core
+ *       package's URL there: the `<script type="importmap">` line, in one spelling, then its
+ *       hash in `script-src`, alone or with the rest of a CDN page's additions. Its key is the
+ *       prefix of the package's `cdn/mapped/chunks.json` (or `--from`'s `mapped/`).
  *   paidia headers --trusted-types [--cdn …]
  *       The two directives of a page that enforces Trusted Types (D122):
  *       `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`, alone or
@@ -140,6 +145,7 @@ import {
   toJson,
   validateHeadersData,
 } from "../headers/index.ts";
+import { type ImportMap, importMap } from "./inline-scripts.ts";
 import { network } from "../sandbox/network/validate.ts";
 import { buildSwitches, FRAME_TOOLS, flagsOf, readFlags, usageOf } from "../sandbox/node.ts";
 import { checkSwitches, type SwitchValues } from "../sandbox/rules.ts";
@@ -172,7 +178,8 @@ const USAGE = `usage: paidia <command> …
   exercises <package-dir> <dir> [--output <id>] [--mode tests|gaps]
   precompute <site-dir> <playgrounds-dir>
   headers <dir> --base <base> --for cloudflare|netlify|nginx|caddy|json [--frame-ancestors <sources>] [--x-frame-options keep|detach]
-  headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…] [--trusted-types]
+  headers --cdn <url>… [--connect <source>…] [--served-frames] [--styles] [--network <origin>…] [--trusted-types] [--importmap <url>]
+  headers --importmap <url> [--from <dir>]
   headers --trusted-types
   frames <out-dir> [--from <dir>] ${usageOf(FRAME_TOOLS)}
   site <out> [--base <base>] [--precompress] [--messages <dir>] [--frames <dir>] [--element <dir>] ${usageOf()} <package>…
@@ -471,12 +478,38 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             styles: { type: "boolean" },
             network: { type: "string", multiple: true },
             "trusted-types": { type: "boolean" },
+            importmap: { type: "string" },
+            from: { type: "string" },
             ...RENDER_FLAGS,
           },
         });
+        let map: ImportMap | undefined;
+        if (values.importmap !== undefined) {
+          const table = join(values.from ?? frameworkCdn(), "mapped", "chunks.json");
+          const prefix = await readFile(table, "utf8").then(
+            (text) => (JSON.parse(text) as { prefix?: unknown }).prefix,
+            () => undefined,
+          );
+          if (typeof prefix !== "string")
+            return usage(`--importmap reads the prefix of ${table}: there is none`);
+          try {
+            map = importMap(values.importmap, prefix);
+          } catch (error) {
+            return usage(error instanceof Error ? error.message : String(error));
+          }
+        }
+        if (map !== undefined && positionals.length > 0)
+          return usage("--importmap is the page's: use it alone or with --cdn");
         const trusted = values["trusted-types"] ? trustedTypesAdditions() : {};
-        if (values.cdn === undefined && values["trusted-types"] && positionals.length === 0) {
-          io.out(directives(trusted));
+        /** The policy's lines, after the map's element when there is one. */
+        const page = (additions: Record<string, string[]>) =>
+          map === undefined ? directives(additions) : `${map.element}\n${directives(additions)}`;
+        if (
+          values.cdn === undefined &&
+          (map !== undefined || values["trusted-types"]) &&
+          positionals.length === 0
+        ) {
+          io.out(page({ ...(map === undefined ? {} : { "script-src": [map.hash] }), ...trusted }));
           return 0;
         }
         if (values.cdn !== undefined) {
@@ -490,12 +523,13 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
           }
           const additions = cdnAdditions({
             ...(origins === undefined ? {} : { network: [...origins] }),
+            ...(map === undefined ? {} : { importMap: map }),
             cdn: values.cdn,
             ...(values.connect === undefined ? {} : { connect: values.connect }),
             ...(values["served-frames"] ? { servedFrames: true } : {}),
             ...(values.styles ? { styles: true } : {}),
           });
-          io.out(directives({ ...additions, ...trusted }));
+          io.out(page({ ...additions, ...trusted }));
           return 0;
         }
         const [dir] = positionals;

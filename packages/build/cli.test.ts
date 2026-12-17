@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assemble, type ManifestSource } from "./assemble.ts";
+import { importMap } from "./inline-scripts.ts";
 import { run } from "./cli.ts";
 import { echoDirectory } from "./fixtures.ts";
 
@@ -169,6 +171,46 @@ describe("the paidia command", () => {
     const c = capture();
     expect(await run(["headers", dir, "--base", "/p/", "--for", "iis"], c.io)).toBe(2);
     expect(await run(["headers", dir, "--base", "/p/"], capture().io)).toBe(2);
+  });
+
+  it("prints the import map and its hash, alone or with a CDN page's additions (D151)", async () => {
+    const url = "https://cdn.example/npm/@paidia/core@1.0.0/";
+    const prefix = "@paidia/core/cdn/mapped/";
+    const from = await mkdtemp(join(tmpdir(), "cli-cdn-"));
+    await mkdir(join(from, "mapped"));
+    await writeFile(join(from, "mapped", "chunks.json"), JSON.stringify({ prefix, chunks: {} }));
+    const { text, element, hash } = importMap(url, prefix);
+    // One spelling, its element, and the SHA-256 of that text, whether the URL ends in a slash.
+    expect(text).toBe(
+      '{"imports":{"@paidia/core/":"https://cdn.example/npm/@paidia/core@1.0.0/"}}',
+    );
+    expect(element).toBe(`<script type="importmap">${text}</script>`);
+    expect(hash).toBe(`'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+    expect(importMap(url.slice(0, -1), prefix)).toEqual(importMap(url, prefix));
+    for (const wrong of [
+      "/npm/@paidia/core/",
+      "data:text/javascript,",
+      "",
+      `${url}?v=1`,
+      `${url}#x`,
+    ])
+      expect(() => importMap(wrong, prefix)).toThrow(TypeError);
+    const alone = capture();
+    expect(await run(["headers", "--importmap", url, "--from", from], alone.io)).toBe(0);
+    expect(alone.out.join("")).toBe(`${element}\nscript-src ${hash};`);
+    const withCdn = capture();
+    expect(
+      await run(
+        ["headers", "--cdn", "https://cdn.example/npm/", "--importmap", url, "--from", from],
+        withCdn.io,
+      ),
+    ).toBe(0);
+    expect(withCdn.out.join("")).toContain(
+      `${element}\nscript-src https://cdn.example/npm/ ${hash};`,
+    );
+    expect(await run(["headers", "--importmap", "/npm/", "--from", from], capture().io)).toBe(2);
+    // A directory without the mapped table names no key.
+    expect(await run(["headers", "--importmap", url, "--from", tmpdir()], capture().io)).toBe(2);
   });
 
   it("prints the Trusted Types directives alone or with a CDN page's additions (D122)", async () => {

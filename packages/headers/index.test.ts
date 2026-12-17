@@ -246,6 +246,18 @@ describe("cdnAdditions", () => {
   });
 });
 
+describe("cdnAdditions with an import map (D151)", () => {
+  it("adds the map's hash to script-src, and nothing without it", async () => {
+    const { cdnAdditions } = await import("./index.ts");
+    const cdn = ["https://cdn.example/npm/"];
+    const hash = "'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='";
+    expect(cdnAdditions({ cdn, importMap: { hash } })["script-src"]).toEqual([...cdn, hash]);
+    expect(cdnAdditions({ cdn })["script-src"]).toEqual(cdn);
+    for (const wrong of ["sha256-AAAA", `${hash} 'unsafe-inline'`, "'unsafe-inline'", 1])
+      expect(() => cdnAdditions({ cdn, importMap: { hash: wrong as string } })).toThrow(TypeError);
+  });
+});
+
 describe("trustedTypesAdditions", () => {
   it("names the framework's two policies and merges without a fetch fallback (D122)", async () => {
     const { mergeCsp, trustedTypesAdditions } = await import("./index.ts");

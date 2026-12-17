@@ -337,6 +337,11 @@ export interface CdnOptions {
    * policy, and nothing is added for it. The origins are exact (checked by `validateNetwork`).
    */
   network?: string[];
+  /**
+   * The page's import map, as `importMap` of `@paidia/core/build` gives it (D151): adds its
+   * `'sha256-<base64>'` to `script-src`; anything else throws a TypeError.
+   */
+  importMap?: { hash: string };
 }
 
 /**
@@ -344,13 +349,20 @@ export interface CdnOptions {
  * scripts, the `fetch()` of data (each file is checked by hash, so a CDN is trusted for
  * bytes it cannot change), `frame-src 'self'` only for frames the site serves, a style
  * source only for a linked preset, `connect-src` origins for an inline frame under
- * `sandbox.network`. Never `'unsafe-eval'`, `'wasm-unsafe-eval'` or `blob:`
- * and no `worker-src`: the frames' own policies carry what they need.
+ * `sandbox.network`, and the import map's hash (D151). Never `'unsafe-eval'`,
+ * `'wasm-unsafe-eval'` or `blob:` and no `worker-src`: the frames' own policies carry what they
+ * need.
  */
 export function cdnAdditions(options: CdnOptions): Record<string, string[]> {
   const prefixes = options.cdn.map((u) => (u.endsWith("/") ? u : `${u}/`));
+  const map = options.importMap === undefined ? [] : [options.importMap.hash];
+  for (const hash of map)
+    if (typeof hash !== "string" || !/^'sha256-[A-Za-z0-9+/]{43}='$/.test(hash))
+      throw new TypeError(
+        `cdnAdditions: importMap.hash is ${JSON.stringify(hash)}, not the 'sha256-<base64>' that importMap() gives`,
+      );
   const additions: Record<string, string[]> = {
-    "script-src": prefixes,
+    "script-src": [...prefixes, ...map],
     "connect-src": options.connect ?? prefixes,
   };
   if (options.servedFrames) additions["frame-src"] = ["'self'"];

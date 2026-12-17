@@ -11,13 +11,14 @@
  *   joinUrlPath(...parts)       URL paths joined with one slash at each end: `/a/b/`
  *   checkSandboxRecord          the sandbox a directory was built for, against the site's own
  *   inlineScriptHashes          the `sha256-` sources of a page's inline scripts
+ *   importMap(url, prefix)      a CDN page's import map and its hash, for `cdnAdditions` (D151)
  *
  * The Astro integration (`@paidia/astro`) builds on these (D148).
  */
 export { report as formatFindings } from "../conformance/findings.ts";
 export { assemble, type ManifestSource } from "./assemble.ts";
 export { copyInto, joinBase as joinUrlPath } from "./copy-site.ts";
-export { inlineScriptHashes } from "./inline-scripts.ts";
+export { type ImportMap, importMap, inlineScriptHashes } from "./inline-scripts.ts";
 export { precomputeSite } from "./precompute.ts";
 export { checkSandboxRecord, type SandboxBuild } from "./sandbox-record.ts";
 export { assembleSite, type SiteOptions } from "./site.ts";
