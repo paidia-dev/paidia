@@ -61,7 +61,7 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, hoverProvider: true, completionProvider: {}, signatureHelpProvider: {}, definitionProvider: true,semanticTokensProvider: { legend: { tokenTypes: ["type"], tokenModifiers: [] }, full: true }, inlayHintProvider: true, experimental: { playground: { version: 1, outputs: OUTPUTS, features: [] } } },
+        capabilities: { textDocumentSync: 1, hoverProvider: true, completionProvider: {}, signatureHelpProvider: {}, definitionProvider: true,semanticTokensProvider: { legend: { tokenTypes: ["type"], tokenModifiers: [] }, full: true }, inlayHintProvider: true, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["files"] } } },
         serverInfo: { name: "echo" },
       },
     });
@@ -107,6 +107,8 @@ addEventListener("message", function (event) {
       // The context role document is for an output that keeps a session (D98): say if one came.
       (m.params.context || []).forEach(function (c) {
         if (c.role === "document") text += " [document context]";
+        // A file beside the code and the hidden text after it (docs/protocol.md §5.2, the feature "files").
+        if (c.role === "file" || c.role === "after") text += "\n[" + c.role + " " + c.name + ": " + c.text.length + "]";
       });
       if (m.params.stdin !== undefined) text += m.params.stdin;
       if (m.params.argv !== undefined) text += m.params.argv.join(" ");

@@ -78,7 +78,7 @@ describe.concurrent("the conformance kit", () => {
     // The session's initialize lists the host's item kinds; the kit's client lists none.
     const dir = await echo((s) =>
       s.replace(
-        "outputs: OUTPUTS, features: []",
+        'outputs: OUTPUTS, features: ["files"]',
         'outputs: OUTPUTS, features: m.params.capabilities.experimental.playground.kinds.length > 0 ? ["steps"] : []',
       ),
     );
@@ -524,6 +524,7 @@ describe.concurrent("the kit's checks of D67", () => {
         "server:js: run takes stdin and argv",
         "server:js: run option mode=as-is",
         "server:js: run option mode=upper",
+        "server:js: run with files",
         "server:js: graph follows the cursor (start)",
         "server:js: graph follows the cursor (end)",
         "server:js: session runs in a session",
@@ -549,6 +550,18 @@ describe.concurrent("the kit's checks of D67", () => {
       );
     });
 
+    it("fails a worker that names files and refuses a run with them (D96)", async () => {
+      const dir = await echo((s) =>
+        s.replace(
+          "if (m.params.stdin !== undefined) text",
+          'if ((m.params.context || []).some(function (c) { return c.role === "file"; })) return send({ jsonrpc: "2.0", id: m.id, error: { code: -32602, message: "no files" } }); if (m.params.stdin !== undefined) text',
+        ),
+      );
+      expect(report(await checkPackage(dir, options))).toMatch(
+        /FAIL server:js: run with files: .*no files/,
+      );
+    });
+
     // The worker never answers the value it throws on: the kit waits for it, then goes on.
     it("fails a value of an option that the worker cannot produce", {
       timeout: 90_000,
@@ -565,7 +578,7 @@ describe.concurrent("the kit's checks of D67", () => {
     });
 
     it("fails a features list that is not one, and counts none as fine", async () => {
-      const dir = await echo((s) => s.replace("features: []", 'features: ["a", "a"]'));
+      const dir = await echo((s) => s.replace('features: ["files"]', 'features: ["a", "a"]'));
       expect(report(await checkPackage(dir, options))).toMatch(/FAIL server:js: features/);
     });
 

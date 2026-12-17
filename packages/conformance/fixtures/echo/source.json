@@ -5,7 +5,10 @@
   "description": "The conformance kit's fixture: prints its document back.",
   "aliases": [],
   "editor": {
-    "wordChars": "-"
+    "wordChars": "-",
+    "comments": {
+      "line": "//"
+    }
   },
   "extensions": [
     ".echo"

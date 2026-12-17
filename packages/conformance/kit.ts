@@ -48,6 +48,7 @@ import {
   checkItem,
   checkRemoteSpec,
   CloseCodes,
+  type ContextFile,
   ErrorCodes,
   formatIssues,
   type Id,
@@ -75,6 +76,7 @@ import { hasProbe, report } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { checkSession } from "./session.ts";
+import { checkFiles } from "./checks/files.ts";
 import { checkSteps } from "./checks/steps.ts";
 import {
   describeClose,
@@ -904,7 +906,7 @@ async function checkVariant(
       text: string,
       hidden: {
         firstLine?: number;
-        context?: { name: string; text: string; role: "tests" }[];
+        context?: readonly ContextFile[];
         /** The run's inputs (D84), as the host sends them. */
         inputs?: {
           stdin?: string;
@@ -1105,7 +1107,11 @@ async function checkVariant(
         check: string,
         output: OutputDecl,
         trigger: Trigger,
-        extra: { inputs?: Record<string, unknown>; caret?: "start" | "end" } = {},
+        extra: {
+          inputs?: Record<string, unknown>;
+          caret?: "start" | "end";
+          context?: readonly ContextFile[];
+        } = {},
       ) => {
         try {
           await produce(output, uri, trigger, doc.text, { ...base, ...extra } as never);
@@ -1114,6 +1120,12 @@ async function checkVariant(
           note(at(check), false, String(error));
         }
       };
+      await checkFiles({
+        manifest,
+        named,
+        answer: (check, output, trigger, context) =>
+          answer(check, output, trigger, { context: [...(base.context ?? []), ...context] }),
+      });
       for (const output of manifest.outputs) {
         const trigger = output.triggers[0] as Trigger;
         // takes: a line of input and an argument, as a reader would give them.
