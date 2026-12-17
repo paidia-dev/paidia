@@ -23,8 +23,8 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
 - **With every message checked.** Both sides validate what the other sends, and output is
   text, never markup. Renderers and `text/html` output run in a sandboxed frame of their own.
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
-  denies every feature the browsers document (camera, microphone, geolocation, `sync-xhr`,
-  payment and the rest). A host that sends no headers (docs/hosts.md) loses this header and
+  denies each feature every tested browser knows (camera, microphone, geolocation, `sync-xhr`,
+  payment and the rest; `DENY_ALL_FEATURES`). A host that sends no headers (docs/hosts.md) loses this header and
   keeps the rest.
 - **Checked against what it says.** The frame reports its own policy when it starts, and the
   page refuses a frame whose policy is not the one it expects (error `sandbox-mismatch`). This
