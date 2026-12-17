@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { type LimitSettings, readSettings } from "./limits.ts";
-import type { JailLimits } from "./sandbox.ts";
+import { CLOSE_WORDS } from "../protocol/remote.ts";
+import type { JailLimits, Limit } from "./sandbox.ts";
 import { readLimits } from "./sandboxes.ts";
 import { checkFloors, defaultLimits, type RemoteLimits } from "./server.ts";
 
@@ -119,5 +120,22 @@ describe("the settings' type", () => {
     expectTypeOf<LimitSettings>().toEqualTypeOf<
       Partial<Omit<RemoteLimits, Jails> & Record<Jails, Partial<JailLimits>>>
     >();
+  });
+});
+
+describe("the words of a limit that ended a session (4507)", () => {
+  it("name only what the remote enforces: each is sent, and nothing else is", async () => {
+    expectTypeOf<Limit>().toEqualTypeOf<(typeof CLOSE_WORDS)[4507][number]>();
+    // Where a limit is named: the session's own clocks and output, and the jail's cgroup.
+    const sources = await Promise.all(
+      ["server.ts", "bubblewrap.ts"].map((name) =>
+        readFile(join(import.meta.dirname, name), "utf8"),
+      ),
+    );
+    const sent = sources.flatMap((text) => [
+      ...[...text.matchAll(/#limit\("([a-z-]+)"\)/g)].map((m) => m[1]),
+      ...[...text.matchAll(/\bhit = "([a-z-]+)"/g)].map((m) => m[1]),
+    ]);
+    expect([...new Set(sent)].sort()).toEqual([...CLOSE_WORDS[4507]].sort());
   });
 });

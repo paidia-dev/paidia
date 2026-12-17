@@ -31,7 +31,7 @@ export interface JailSpec {
   engine: string;
 }
 
-export type Limit = "memory" | "cpu" | "processes" | "disk" | "output" | "time" | "idle";
+export type Limit = "memory" | "cpu" | "processes" | "output" | "time" | "idle";
 
 export interface JailExit {
   code: number | null;

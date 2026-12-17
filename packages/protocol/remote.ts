@@ -227,7 +227,7 @@ export const CLOSE_WORDS = {
   4429: ["client-limit", "rate", "busy-sockets"],
   4500: ["start", "exited"],
   4503: ["queue-full", "queue-timeout", "maintenance"],
-  4507: ["memory", "cpu", "processes", "disk", "output", "time", "idle"],
+  4507: ["memory", "cpu", "processes", "output", "time", "idle"],
   4512: ["draining"],
 } as const satisfies Record<number, readonly string[]>;
 
