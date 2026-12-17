@@ -933,6 +933,8 @@ const autorunPage = (script: string) =>
     marked("late", ' editor="none" autorun', 'echo "markup"'),
     marked("shared", ' autorun share="shared"', 'echo "page text"'),
     marked("kept", ' autorun storage="local" storage-key="autorun-kept"', 'echo "page text"'),
+    // A package from a directory the site did not list: its page code never runs by itself.
+    '<paidia-playground id="alien" language="echo" base="/chat/paidia/" editor="none" autorun>echo "alien"</paidia-playground>',
     marked("last", ' editor="none" autorun', 'echo "last"'),
     '<div class="spacer"></div>',
     marked("far", ' editor="none" autorun', 'echo "far"'),

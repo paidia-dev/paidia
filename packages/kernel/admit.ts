@@ -26,7 +26,8 @@
  * An autorun (D123) is neither: the autorun switch's page side asks the kernel for a token (a
  * `PageHost` call, `mintAutorun`), and the kernel admits it only while `sandbox.autorun` is
  * `"marked"` and only for a document the page wrote whole (provenance `page`): never the
- * reader's edit, never foreign text. It is not a press and admits nothing foreign.
+ * reader's edit, never foreign text, never a foreign package's page code (the connection refuses
+ * it there, D109 row 4). It is not a press and admits nothing foreign.
  */
 import { own } from "../protocol/freeze.ts";
 import { type ContextFile, PlaygroundError } from "../protocol/index.ts";
@@ -55,7 +56,8 @@ export function mintAutorun(): AutorunToken {
   return token;
 }
 
-const isAutorun = (by: unknown): by is AutorunToken =>
+/** Whether `by` is an autorun admission the kernel minted. */
+export const isAutorun = (by: unknown): by is AutorunToken =>
   typeof by === "object" && by !== null && autoruns.has(by);
 
 /** Who wrote a text (D105): the page, the reader, or someone else (a share link, another user, a remote change). */
@@ -297,9 +299,10 @@ export class Admission {
   /**
    * An act on `text` of class `cls`, with the document's context: refused with `foreign-code`
    * unless the document is not foreign, the reader admitted both for this class, or this press
-   * does now.
+   * does now. With `foreignText`, `text` is judged as foreign whatever the document is (a text an
+   * engine of foreign code holds in place of the call's).
    */
-  admit(cls: Class, why: Why, text: string = why.document.text): void {
+  admit(cls: Class, why: Why, text: string = why.document.text, foreignText = false): void {
     const d = why.document;
     if (isAutorun(why.by)) {
       if (sandboxSettings().autorun !== "marked" || d.provenance !== "page")
@@ -309,7 +312,7 @@ export class Admission {
         );
       return;
     }
-    if (d.provenance !== "foreign") return;
+    if (d.provenance !== "foreign" && !foreignText) return;
     const context = contextOf(d);
     const hash = admissionKey(text, context);
     if (this.#has(cls, hash)) return;

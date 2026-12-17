@@ -2203,6 +2203,46 @@ describe("a worker's faults and the restarts (D147)", () => {
     await expect(run).rejects.toMatchObject({ code: "foreign-code" });
     expect(heard.some((m) => m.method === "playground/produce")).toBe(false);
     conn.close();
+
+    // A foreign package's engine: the call's document is the page's, the text the workers then
+    // hold is a foreign one admitted for a check alone.
+    const other = spoken((message, say) => {
+      if (message.method === "playground/produce")
+        say({ id: message.id, result: { status: "ok", items: [] } });
+    });
+    other.starting.ready = () => new Promise<void>((resolve) => (release = resolve));
+    fakes.set(
+      "held-package",
+      fakeRegistry(async () =>
+        fakeLanguage({ manifest: manifest(), engine: other.engine, provenance: "foreign" }),
+      ),
+    );
+    const alien = await open("toy", { scope: "held-package", uri: () => uri });
+    const page = { provenance: "page" as const, since: 0, text: "a()" };
+    alien.sync(
+      {
+        method: "textDocument/didOpen",
+        params: { textDocument: { uri, languageId: "toy", version: 1, text: "a()" } },
+      },
+      { by: "host", document: page },
+    );
+    const paged = alien.call(
+      METHOD.produce,
+      { output: "run", textDocument: { uri }, trigger: "run" },
+      { why: { by: "host", document: page } },
+    );
+    await vi.waitFor(() => expect(other.engine.state.kind).toBe("starting"));
+    alien.sync(
+      {
+        method: "textDocument/didChange",
+        params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: "b()" }] },
+      },
+      { by: reader, document: doc("b()") },
+    );
+    release();
+    await expect(paged).rejects.toMatchObject({ code: "foreign-code" });
+    expect(other.heard.some((m) => m.method === "playground/produce")).toBe(false);
+    alien.close();
   });
 
   it("ends a restart that a state listener closes the engine at: no worker starts, and no old one is written to", async () => {

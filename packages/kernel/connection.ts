@@ -41,6 +41,7 @@ import {
   admitContext,
   type By,
   contextOf,
+  isAutorun,
   type Provenance,
   type Why,
   type WhyDocument,
@@ -165,7 +166,7 @@ export interface Connection extends Calls, Handshake {
   /** Whether this connection's engine is the one a document of `trust` runs in (else open another, `follows` this). */
   suits(trust: Provenance): boolean;
   onState(handler: (state: EngineState) => void): () => void;
-  /** The autorun switch's rules, loaded now; none when the site turned autorun off (D123). The page's `autorun` feature asks for them. */
+  /** The autorun switch's rules, loaded now; none when the site turned autorun off, or for a foreign package (D109 row 4, D123). The page's `autorun` feature asks for them. */
   autorun(): Promise<Autorun | undefined>;
   /**
    * Starts the workers for a run, an item's action (the `outputs` role) or the language server
@@ -377,6 +378,18 @@ function connect(
     lastWhy = why;
   };
   /**
+   * Admits an act of class `cls` on the document, or on `text`: a foreign package's page code never
+   * runs by itself, whatever the page side of the autorun switch answers (D109 row 4, D123).
+   */
+  const admit = (cls: "check" | "run", why: Why, text?: string, foreignText?: boolean): void => {
+    if (foreignPackage && isAutorun(why.by))
+      throw new PlaygroundError(
+        "foreign-code",
+        "autorun was refused: the package is not one of the site's sources, so its code runs only when the reader presses Run",
+      );
+    admission.admit(cls, why, text, foreignText);
+  };
+  /**
    * The page's engine takes no foreign document (D109 row 7, D115): `start`, `sync`, `initialize`
    * and an admitting `call` refuse it before anything is sent. The model opens a connection of its
    * own for it (`trust: "foreign"`, `follows` this one).
@@ -410,7 +423,7 @@ function connect(
   const admitting: Connection["admission"] = Object.freeze({
     admit: (why: Why) => {
       noted(why);
-      admission.admit("run", why);
+      admit("run", why);
     },
     reader: (by: By) => admission.reader(by),
     carry: (before: string, after: string) => admission.carry(before, after),
@@ -530,10 +543,30 @@ function connect(
   const admitted = (row: Method, cls: "check" | "run", why: Why, sent: unknown): void => {
     const { context = [] } = own(Object(sent) as { context?: ContextFile[] });
     admitContext(why, context);
-    const foreign = why.document.provenance === "foreign";
-    const held = foreign ? l.engine.text(uri) : undefined;
-    if (held === undefined || row !== METHOD.action) admission.admit(cls, why);
-    if (held !== undefined) admission.admit(cls, why, held);
+    const held = heldAs(why);
+    if (held === undefined || row !== METHOD.action) admit(cls, why);
+    if (held !== undefined) judgeHeld(cls, why, held, rolesOf(row));
+  };
+
+  /** The text the workers hold of this document, if it must be judged: a foreign document's, or any on an engine of foreign code. */
+  const heldAs = (why: Why): string | undefined =>
+    why.document.provenance === "foreign" || foreign ? l.engine.text(uri) : undefined;
+
+  /**
+   * Admits the text the workers hold, for that is what they evaluate. On an engine of foreign code
+   * a held text other than the call's is judged as foreign, whatever the call's document is: a
+   * sync admitted for a check alone does not run under a page document's call (D149).
+   */
+  const judgeHeld = (
+    cls: "check" | "run",
+    why: Why,
+    held: string,
+    roles: readonly Role[],
+  ): void => {
+    const d = why.document;
+    if (d.provenance !== "foreign" && held === d.text) return;
+    admit(cls, why, held, true);
+    toRemote(admissionKey(held, contextOf(d)), roles);
   };
 
   /** `Calls.call`. All of it up to the sending, or up to the workers' start, happens at once. */
@@ -559,16 +592,19 @@ function connect(
     toRemote(consentKey(why?.document), rolesOf(row));
     // What the workers hold may change before the request goes (a sync while they start): it is
     // judged again there, in the same turn, as the call judged it (D149).
-    const admit =
-      why && row.admits !== "none" && why.document.provenance === "foreign"
+    const judge =
+      why && row.admits !== "none" && (why.document.provenance === "foreign" || foreign)
         ? (held: string | undefined) => {
-            if (held === undefined) return;
-            admission.admit(row.admits as "check" | "run", why, held);
-            toRemote(consentKey(why.document, held), rolesOf(row));
+            if (held !== undefined)
+              judgeHeld(row.admits as "check" | "run", why, held, rolesOf(row));
           }
         : undefined;
     try {
-      return await l.engine.call(row, sent, { ...asking, owner, ...(admit ? { admit } : {}) });
+      return await l.engine.call(row, sent, {
+        ...asking,
+        owner,
+        ...(judge ? { admit: judge } : {}),
+      });
     } catch (error) {
       throw asTimeout(error, (sent as { output?: string } | undefined)?.output);
     }
@@ -596,7 +632,7 @@ function connect(
     const { roles = ["lsp"], timeoutMs } = own(options);
     ownEngineFor(why);
     noted(why);
-    admission.admit("check", why);
+    admit("check", why);
     toRemote(consentKey(why.document), ROLES);
     const named = naming(checked(METHOD.initialize, params), l.engine.hostFeatures());
     await startRoles(roles, named);
@@ -626,11 +662,12 @@ function connect(
     packageProvenance: foreignPackage ? "foreign" : "site",
     suits: (trust) => foreignPackage || ownEngine(trust) === foreign,
     onState: (handler) => l.engine.onState(handler),
-    autorun: () => autorunGate(),
+    // A foreign package's page code gets no autorun gate (D109 row 4).
+    autorun: async () => (foreignPackage ? undefined : autorunGate()),
     start: async (role, why, options = {}) => {
       ownEngineFor(why);
       noted(why);
-      admission.admit(role === "lsp" ? "check" : "run", why);
+      admit(role === "lsp" ? "check" : "run", why);
       const roles = own(options).roles ?? [role === "lsp" ? "lsp" : "outputs"];
       toRemote(consentKey(why.document), roles);
       await startRoles(roles);
@@ -650,7 +687,7 @@ function connect(
         checked(row, message.params),
         admits
           ? (text) => {
-              admission.admit("check", why, text);
+              admit("check", why, text);
               toRemote(consentKey(why.document, text), ROLES);
             }
           : undefined,

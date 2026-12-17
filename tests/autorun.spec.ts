@@ -5,7 +5,8 @@
  * three browsers (visibility, observers and timing are the browser's).
  *
  * The default page carries marked blocks and the ways a marked block must not run: a script's
- * later `value`, a share link and a stored entry. Save-Data is set through the page's
+ * later `value`, a share link, a stored entry and a package from a directory the site did not
+ * list. Save-Data is set through the page's
  * `navigator.connection`, which only Chromium has: the others get one defined, as the rule
  * reads it. A directory built with `--autorun off` refuses every mark.
  */
@@ -69,6 +70,8 @@ test("a marked block runs once when near, the next after it, and the others show
   tag: "@cross-browser",
 }, async ({ page }) => {
   await watch(page);
+  const fetched: string[] = [];
+  page.on("request", (request) => fetched.push(new URL(request.url()).pathname));
   // The reader's own earlier program, kept in the page's storage, under the key `kept` names.
   await page.addInitScript(() => {
     if (location.pathname !== "/autorun.html") return;
@@ -107,6 +110,9 @@ test("a marked block runs once when near, the next after it, and the others show
   row("a later write of value", await outcome(page, "late", true));
   row("a share link", await outcome(page, "shared", true));
   row("a stored entry", await outcome(page, "kept", true));
+  // A foreign package's page code: no gate, no run, and none of its workers fetched (D109 row 4).
+  expect(await outcome(page, "alien", true)).toBe("refused");
+  expect(fetched.filter((path) => path.startsWith("/chat/paidia/blobs/"))).toEqual([]);
   // The text the reader sees is the one that came, never run.
   await expect(page.locator("#shared .pg-run")).toBeVisible();
   expect(await started(page, "shared")).toBe(false);

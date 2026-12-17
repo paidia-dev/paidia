@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Manifest, type Message, METHOD, notification, success } from "../protocol/index.ts";
 import { object, string } from "../protocol/schema.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
-import { admissionKey, type Why, type WhyDocument } from "./admit.ts";
+import { admissionKey, mintAutorun, type Why, type WhyDocument } from "./admit.ts";
 import { configure } from "./config.ts";
 import type { EngineState } from "./engine.ts";
 import { open } from "./connection.ts";
@@ -332,6 +332,26 @@ describe("the page's engine and foreign code (D109 row 7, D115)", () => {
     ).rejects.toMatchObject(refused);
     await expect(conn.call(METHOD.produce, produce, { why: evil })).rejects.toMatchObject(refused);
     expect([engine.activations, engine.sent, engine.produced]).toEqual([0, [], []]);
+  });
+});
+
+describe("a foreign package and autorun (D109 row 4, D123)", () => {
+  it("gives a foreign package's connection no autorun gate, and refuses an autorun there", async () => {
+    const engine = new FakeEngine();
+    const scope = `c-${++scopes}`;
+    fakes.set(
+      scope,
+      fakeRegistry(async () => fakeLanguage({ manifest, engine, provenance: "foreign" })),
+    );
+    const conn = await open("toy", { scope, uri: "playground:///1/main.toy" });
+    expect(conn.packageProvenance).toBe("foreign");
+    expect(await conn.autorun()).toBeUndefined();
+    const auto = why(mintAutorun());
+    const refused = { code: "foreign-code" };
+    expect(() => conn.admission.admit(auto)).toThrow(expect.objectContaining(refused));
+    await expect(conn.start("run", auto)).rejects.toMatchObject(refused);
+    await expect(conn.call(METHOD.produce, produce, { why: auto })).rejects.toMatchObject(refused);
+    expect([engine.activations, engine.produced]).toEqual([0, []]);
   });
 });
 
