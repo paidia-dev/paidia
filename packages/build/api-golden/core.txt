@@ -249,6 +249,9 @@ internal PageHooks.launcher	launcher?(inner: FrameOpener): FrameOpener;
 internal PageHooks.markup	markup?: MarkupText;
 internal PageHooks.renderer	renderer?(packageId: string): boolean;
 internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
+internal Position	type Position = {};
+internal Position.character	character: number;
+internal Position.line	line: number;
 internal Prefix	interface Prefix { }
 internal Prefix.prelude	prelude?: string;
 internal Prefix.setup	setup?: string;
@@ -1859,6 +1862,91 @@ name ./build inlineScriptHashes	function inlineScriptHashes(scripts: unknown, la
 name ./build joinUrlPath	function joinBase(...parts: string[]): string;
 name ./build precomputeSite	function precomputeSite(site: string, options: PrecomputeOptions): Promise<{ pages: number; playgrounds: number; }>;
 name ./build verifySite	function verifySite(siteDir: string, options: VerifyOptions): Promise<Finding[]>;
+name ./conformance Finding	interface Finding { }
+name ./conformance Finding.check	check: string;
+name ./conformance Finding.message	message?: string;
+name ./conformance Finding.ok	ok: boolean;
+name ./conformance Finding.warning	warning?: boolean;
+name ./conformance KitOptions	interface KitOptions { }
+name ./conformance KitOptions.completion	completion?: {};
+name ./conformance KitOptions.completion.character	character: number;
+name ./conformance KitOptions.completion.label	label: string;
+name ./conformance KitOptions.completion.line	line: number;
+name ./conformance KitOptions.completion.text	text: string;
+name ./conformance KitOptions.definition	definition?: {};
+name ./conformance KitOptions.definition.character	character: number;
+name ./conformance KitOptions.definition.line	line: number;
+name ./conformance KitOptions.definition.target	target?: {};
+name ./conformance KitOptions.definition.target.character	character?: number;
+name ./conformance KitOptions.definition.target.line	line: number;
+name ./conformance KitOptions.definition.text	text: string;
+name ./conformance KitOptions.diagnostic	diagnostic?: {};
+name ./conformance KitOptions.diagnostic.text	text: string;
+name ./conformance KitOptions.hover	hover?: {};
+name ./conformance KitOptions.hover.character	character: number;
+name ./conformance KitOptions.hover.contains	contains: string;
+name ./conformance KitOptions.hover.line	line: number;
+name ./conformance KitOptions.hover.text	text: string;
+name ./conformance KitOptions.inlayHints	inlayHints?: {};
+name ./conformance KitOptions.inlayHints.contains	contains: string;
+name ./conformance KitOptions.inlayHints.range	range?: {};
+name ./conformance KitOptions.inlayHints.range.end	end: Position;
+name ./conformance KitOptions.inlayHints.range.start	start: Position;
+name ./conformance KitOptions.inlayHints.text	text: string;
+name ./conformance KitOptions.input	input?: readonly string[];
+name ./conformance KitOptions.invalid	invalid?: {};
+name ./conformance KitOptions.invalid.text	text: string;
+name ./conformance KitOptions.patienceMs	patienceMs?: number;
+name ./conformance KitOptions.remote	remote?: RemoteOptions;
+name ./conformance KitOptions.signatureHelp	signatureHelp?: {};
+name ./conformance KitOptions.signatureHelp.character	character: number;
+name ./conformance KitOptions.signatureHelp.contains	contains: string;
+name ./conformance KitOptions.signatureHelp.line	line: number;
+name ./conformance KitOptions.signatureHelp.text	text: string;
+name ./conformance KitOptions.update	update?: string;
+name ./conformance KitOptions.wordCompletion	wordCompletion?: {};
+name ./conformance KitOptions.wordCompletion.character	character: number;
+name ./conformance KitOptions.wordCompletion.label	label: string;
+name ./conformance KitOptions.wordCompletion.line	line: number;
+name ./conformance KitOptions.wordCompletion.text	text: string;
+name ./conformance PackageClient	interface PackageClient { }
+name ./conformance PackageClient.action	action(params: ActionParams, options?: RunOptions): Promise<Produced>;
+name ./conformance PackageClient.close	close(): Promise<void>;
+name ./conformance PackageClient.diagnostics	diagnostics(uri: string, options?: { timeoutMs?: number; }): Promise<Diagnostic[]>;
+name ./conformance PackageClient.initialized	readonly initialized: Infer<typeof METHOD.initialize.result>;
+name ./conformance PackageClient.manifest	readonly manifest: Manifest;
+name ./conformance PackageClient.notify	notify(method: string, params?: unknown): void;
+name ./conformance PackageClient.onNotification	onNotification(method: string, handler: (params: unknown) => void): () => void;
+name ./conformance PackageClient.open	open(text: string, options?: { uri?: string; }): string;
+name ./conformance PackageClient.produce	produce(params: ProduceParams, options?: RunOptions): Promise<Produced>;
+name ./conformance PackageClient.request	request(method: string, params?: unknown, options?: { timeoutMs?: number; }): Promise<unknown>;
+name ./conformance PackageClient.variant	readonly variant: number;
+name ./conformance Produced	interface Produced { }
+name ./conformance Produced.items	items: Item[];
+name ./conformance Produced.status	status: ProduceResult["status"];
+name ./conformance RemoteOptions	interface RemoteOptions { }
+name ./conformance RemoteOptions.WebSocket	WebSocket?: typeof WebSocket;
+name ./conformance RemoteOptions.engines	engines?: string;
+name ./conformance RemoteOptions.token	token?: () => Promise<string>;
+name ./conformance RemoteOptions.url	url: string;
+name ./conformance RpcError	class RpcError extends Error { }
+name ./conformance RpcError.code	readonly code: number;
+name ./conformance RpcError.data	readonly data: unknown;
+name ./conformance RpcError.new()	constructor(error: ResponseError);
+name ./conformance RunOptions	interface RunOptions { }
+name ./conformance RunOptions.onItems	onItems?: (items: Item[]) => void;
+name ./conformance RunOptions.onStep	onStep?: (step: string) => void;
+name ./conformance RunOptions.signal	signal?: AbortSignal;
+name ./conformance RunOptions.timeoutMs	timeoutMs?: number;
+name ./conformance StartOptions	interface StartOptions { }
+name ./conformance StartOptions.locale	locale?: string;
+name ./conformance StartOptions.roles	roles?: readonly Role[];
+name ./conformance StartOptions.timeoutMs	timeoutMs?: number;
+name ./conformance StartOptions.variant	variant?: number;
+name ./conformance checkPackage	function checkPackage(dir: string, options?: KitOptions): Promise<Finding[]>;
+name ./conformance hoverText	function hoverText(contents: unknown): string;
+name ./conformance printedText	function printedText(items: Item[]): string;
+name ./conformance startPackage	function startPackage(dir: string, options?: StartOptions): Promise<PackageClient>;
 name ./controls ACKNOWLEDGED_MS	const ACKNOWLEDGED_MS: number
 name ./controls Acknowledgement	interface Acknowledgement { }
 name ./controls Acknowledgement.control	readonly control: string;
@@ -3183,6 +3271,5 @@ name ./vite ViteOptions.sandbox	sandbox?: SandboxBuild;
 name ./vite ViteOptions.xFrameOptions	xFrameOptions?: "keep" | "detach";
 name ./vite default	function paidia(options: ViteOptions): { name: string; configResolved(resolved: ResolvedConfig): void; configureServer(server: DevServer): void; closeBundle(): Promise<void>; };
 name ./web-types.json *	no types
-subpath ./conformance	outside the semver guarantee
 subpath ./fences	outside the semver guarantee
 subpath ./testing/node	outside the semver guarantee

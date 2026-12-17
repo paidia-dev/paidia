@@ -24,11 +24,6 @@ internal CLOSE_WORDS.4507	readonly 4507: readonly [ "memory", "cpu", "processes"
 internal CLOSE_WORDS.4512	readonly 4512: readonly [ "draining" ];
 internal ENCODINGS	const ENCODINGS: readonly [ "gzip" ]
 internal ERROR_CODES	const ERROR_CODES: readonly [ "package-not-found", "package-invalid", "network", "integrity", "integrity-required", "frame-headers", "frame-blocked", "frame-silent", "frame-policy", "worker-failed", "timeout", "cancelled", "protocol", "foreign-code", "foreign-engine", "sandbox-frozen", "sandbox-mismatch", "two-copies", "dependency-cycle", "dependency-language", "dependency-missing", "remote-unknown", "remote-unavailable", "remote-consent", "remote-refused", "remote-failed" ]
-internal Finding	interface Finding { }
-internal Finding.check	check: string;
-internal Finding.message	message?: string;
-internal Finding.ok	ok: boolean;
-internal Finding.warning	warning?: boolean;
 internal InferObject	type InferObject<S extends Shape> = Simplify<{ [K in RequiredKeys<S>]: Infer<S[K]>; } & { [K in OptionalKeys<S>]?: Infer<S[K]>; }>;
 internal Optional	interface Optional<T> extends Schema<T> { }
 internal Optional.optional	readonly optional: true;

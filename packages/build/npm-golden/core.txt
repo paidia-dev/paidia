@@ -250,6 +250,7 @@ dist/conformance/exercises.js
 dist/conformance/findings.js
 dist/conformance/index.js
 dist/conformance/kit.js
+dist/conformance/language.js
 dist/conformance/node-host.js
 dist/conformance/node-worker.js
 dist/conformance/remote-host.js
