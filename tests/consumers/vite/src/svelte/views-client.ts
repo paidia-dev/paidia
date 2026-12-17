@@ -1,8 +1,10 @@
+import { defineControl } from "@paidia/core/controls";
 import { defineItemView } from "@paidia/core/element";
 import { schema } from "@paidia/core/items";
-import { itemView } from "@paidia/svelte";
+import { controlView, itemView } from "@paidia/svelte";
 import { hydrate } from "svelte";
 import App from "./ViewsApp.svelte";
+import RichButton from "./RichButton.svelte";
 import Shout from "./Shout.svelte";
 
 const root = document.getElementById("root");
@@ -18,4 +20,10 @@ defineItemView({
   kind: "application/vnd.echo.shout+json",
   schema: schema.object({ text: schema.string() }),
   view: itemView(Shout),
+});
+defineControl({
+  name: "site.rich",
+  state: () => ({ label: "Rich" }),
+  press: (pg, event) => void pg.run("rich", { by: event as Event }),
+  view: controlView(RichButton),
 });

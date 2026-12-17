@@ -1,11 +1,14 @@
 // A Solid page that uses `@paidia/solid` as a site would: the server renders it, the client
 // hydrates it. Plain `createComponent` and `Dynamic`, so the page needs no Solid compiler plugin.
 import {
+  controlView,
+  type ControlViewProps,
   createElementPlayground,
   itemView,
   type ItemViewProps,
   createPlaygroundState,
   Playground,
+  PlaygroundControl,
   PlaygroundOutput,
 } from "@paidia/solid";
 import type { SiteItemCtx } from "@paidia/core/element";
@@ -61,6 +64,30 @@ function Shout(props: ItemViewProps<{ text: string }, SiteItemCtx>): JSX.Element
 /** The view to register: `defineItemView({ kind, schema, view: shout })`. */
 export const shout = itemView(Shout);
 
+/** The control's words now; `version` says the playground changed, so the state is read again. */
+const label = (
+  control: ControlViewProps["control"],
+  context: ControlViewProps["context"],
+  _version: number,
+) => control.state(context.translator()).label;
+
+/** A site control's view: a button of the framework's, in the context the site gave. */
+function RichButton(props: ControlViewProps): JSX.Element {
+  const theme = useContext(Theme);
+  return h(
+    "button",
+    {
+      type: "button",
+      class: "site-rich",
+      onClick: (event: Event) => void props.control.press(event),
+    },
+    () => `${theme}:${label(props.control, props.context, props.version)}`,
+  );
+}
+
+/** The view to register: `defineControl({ name, state, press, view: richView })`. */
+export const richView = controlView(RichButton);
+
 export function App(): JSX.Element {
   return createComponent(Theme, {
     value: "ocean",
@@ -102,8 +129,9 @@ function Page(): JSX.Element {
       examples: [{ id: "one", label: "One", code: 'echo "one"' }],
       runIcon: h("b", null, "R"),
     }),
-    createComponent(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
-    createComponent(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
+    createComponent(PlaygroundOutput, { for: "lesson", output: "run", controls: true }),
+    createComponent(PlaygroundOutput, { for: "lesson", output: "rich" }),
+    createComponent(PlaygroundControl, { for: "lesson", name: "site.rich" }),
     createComponent(Dynamic, {
       component: "button",
       type: "button",

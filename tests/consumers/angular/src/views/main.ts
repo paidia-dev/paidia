@@ -1,9 +1,11 @@
+import { defineControl } from "@paidia/core/controls";
 import { defineItemView } from "@paidia/core/element";
 import { bootstrapApplication } from "@angular/platform-browser";
 import { App } from "./app";
 import { schema } from "@paidia/core/items";
-import { itemView } from "@paidia/angular";
+import { controlView, itemView } from "@paidia/angular";
 import { appConfig } from "../app/app.config";
+import { RichButton } from "../app/rich";
 import { Shout } from "../app/shout";
 
 bootstrapApplication(App, appConfig)
@@ -16,4 +18,10 @@ defineItemView({
   kind: "application/vnd.echo.shout+json",
   schema: schema.object({ text: schema.string() }),
   view: itemView(Shout),
+});
+defineControl({
+  name: "site.rich",
+  state: () => ({ label: "Rich" }),
+  press: (pg, event) => void pg.run("rich", { by: event as Event }),
+  view: controlView(RichButton),
 });

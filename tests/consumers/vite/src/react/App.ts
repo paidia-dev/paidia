@@ -8,6 +8,7 @@ import {
   useElementPlayground,
   usePlaygroundState,
 } from "@paidia/react";
+import { StaticCode } from "@paidia/react/server";
 import { createElement as h, memo, useRef, useState } from "react";
 
 const MESSAGES = { downloadSize: "[{size}]" };
@@ -75,6 +76,17 @@ export function App() {
         onClick: () => void model?.feature("marks").then((m) => m.link([{ from: 0, to: 4 }])),
       },
       "Link",
+    ),
+    // The code reaches the page as spans, drawn on the server. This page hydrates, so the
+    // component and its code are in its bundle too; only a React Server Component keeps them out.
+    h(
+      Playground,
+      { id: "static", language: "echo", base: "/paidia/" },
+      h(StaticCode, {
+        language: "echo",
+        code: 'echo "static"',
+        tokens: [{ from: 0, to: 4, classes: "pg-t-keyword" }],
+      }),
     ),
     h(
       "ul",

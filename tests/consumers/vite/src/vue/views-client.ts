@@ -1,8 +1,10 @@
+import { defineControl } from "@paidia/core/controls";
 import { defineItemView } from "@paidia/core/element";
 import { schema } from "@paidia/core/items";
-import { itemView } from "@paidia/vue";
+import { controlView, itemView } from "@paidia/vue";
 import { createSSRApp } from "vue";
 import App from "./ViewsApp.vue";
+import RichButton from "./RichButton.vue";
 import Shout from "./ShoutView.vue";
 
 const root = document.getElementById("root");
@@ -19,4 +21,10 @@ defineItemView({
   kind: "application/vnd.echo.shout+json",
   schema: schema.object({ text: schema.string() }),
   view: itemView(Shout),
+});
+defineControl({
+  name: "site.rich",
+  state: () => ({ label: "Rich" }),
+  press: (pg, event) => void pg.run("rich", { by: event as Event }),
+  view: controlView(RichButton),
 });

@@ -3,6 +3,7 @@
   import {
     elementPlayground,
     Playground,
+    PlaygroundControl,
     PlaygroundOutput,
     type PlaygroundProps,
   } from "@paidia/svelte";
@@ -44,6 +45,7 @@
   </Playground>
   <PlaygroundOutput for="lesson" output="run" controls />
   <PlaygroundOutput for="lesson" output="rich" />
+  <PlaygroundControl for="lesson" name="site.rich" />
   <!-- A press before the element has made its model would be lost: the button waits for it. -->
   <button
     type="button"

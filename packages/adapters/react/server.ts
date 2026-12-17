@@ -2,7 +2,8 @@
 /**
  * `@paidia/react/server` (docs/plan.md D87, D127): the static view as a
  * server component. Pass it as the children of `<Playground>`: the code reaches
- * the page as HTML and none of it as JavaScript.
+ * the page as HTML, and from a React Server Component none of it as JavaScript (a component
+ * that hydrates also ships it in its bundle).
  *
  *   <Playground language="python"><StaticCode language="python" code={src} tokens={tokens} /></Playground>
  *

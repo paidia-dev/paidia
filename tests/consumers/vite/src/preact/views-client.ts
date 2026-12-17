@@ -1,7 +1,8 @@
+import { defineControl } from "@paidia/core/controls";
 import { defineItemView } from "@paidia/core/element";
 import { h, hydrate } from "preact";
 import { schema } from "@paidia/core/items";
-import { App, shout } from "./ViewsApp.ts";
+import { App, richView, shout } from "./ViewsApp.ts";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("no #root");
@@ -14,4 +15,10 @@ defineItemView({
   kind: "application/vnd.echo.shout+json",
   schema: schema.object({ text: schema.string() }),
   view: shout,
+});
+defineControl({
+  name: "site.rich",
+  state: () => ({ label: "Rich" }),
+  press: (pg, event) => void pg.run("rich", { by: event as Event }),
+  view: richView,
 });

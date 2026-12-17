@@ -67,6 +67,13 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       expect(html).not.toContain("<template");
     });
 
+    // The asker (Angular) is the package whose first variant needs JSPI: this browser is given the
+    // probe it needs, as tests/input.spec.ts does (the protocol is what is tested).
+    if (framework === "angular")
+      await page.addInitScript(() => {
+        if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
+          Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
+      });
     await page.goto(url);
 
     await test.step("hydration logs no warning, and the wrapper takes over", async () => {
@@ -98,9 +105,9 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       await expect(page.locator("#mirror")).toHaveText(/ # a$/);
       expect(await renders(page)).toBe(settled);
       await page.locator("#run").click();
-      await expect(page.locator('paidia-output .pg-output[data-output="run"]')).toContainText(
-        framework,
-      );
+      await expect(
+        page.locator('paidia-output[for="lesson"] .pg-output[data-output="run"]'),
+      ).toContainText(framework);
       expect(await renders(page)).toBeGreaterThan(settled);
     });
 
@@ -158,9 +165,46 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
         await expect(field.locator(".cm-content")).toContainText('echo "set by the form"');
       });
 
+    if (framework === "angular")
+      await test.step("(ask) gives the event: the page cancels it and answers through input-live", async () => {
+        const asker = page.locator("paidia-playground#asker");
+        await expect(asker.locator(".pg-run")).toBeVisible();
+        await page.locator("#run-asker").click();
+        // The output's text holds the page's answer, and the end of input it gave next.
+        const output = page.locator('paidia-output[for="asker"] .pg-output');
+        await expect(output).toContainText("heard: from angular");
+        await expect(output).toContainText("end of input");
+        // The handler got the event itself: its prompt, and that it was cancelable.
+        await expect(page.locator("#asked")).toHaveText("Name?|true");
+        // Cancelled: the playground drew no line of its own.
+        await expect(asker.locator(".pg-ask")).toHaveCount(0);
+      });
+
     expect(found, found.join("\n")).toEqual([]);
   });
 }
+
+// React's server component: `<StaticCode>` of `@paidia/react/server` is the static view, and the
+// client hydrates it with no warning (a page that is never a client module of its own).
+test("react: StaticCode draws the code as spans in the server's HTML, and the element reads it", async ({
+  page,
+  request,
+}) => {
+  const found = problems(page);
+  const url = `${FRAMEWORKS}/react/`;
+  const html = await (await request.get(url)).text();
+  expect(html).toMatch(
+    /<code class="language-echo"><span class="pg-t-keyword">echo<\/span> &quot;static&quot;(<!-- -->)?\n?<\/code>/,
+  );
+  await page.goto(url);
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+  const element = page.locator("paidia-playground#static");
+  await expect(element.locator(".cm-content")).toContainText('echo "static"');
+  expect(await element.evaluate((el) => (el as unknown as { value: string }).value)).toBe(
+    'echo "static"',
+  );
+  expect(found, found.join("\n")).toEqual([]);
+});
 
 // A site's item view written in the framework (docs/plan.md D124): each wrapper has a twin of its
 // page, `/<name>-views/`, so that the size configuration measures the page that registers none.
@@ -204,5 +248,29 @@ for (const framework of ["react", "preact"] as const) {
     await page.locator("#drop").click();
     await expect(page.locator('paidia-output[output="lines"]')).toHaveCount(0);
     expect(await refs()).toEqual(["ref paidia-output", "cleanup"]);
+  });
+}
+
+// A site's control with a view written in the framework (docs/plan.md D124): `controlView` draws
+// the component through the wrapper's portal, in the site's context, and a press runs the output.
+for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
+  test(`${framework}: a control view written in the framework is drawn through the wrapper's portal`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const found = problems(page);
+    await page.goto(`${FRAMEWORKS}/${framework}-views/`);
+    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+    const control = page.locator('paidia-control[name="site.rich"]');
+    const button = control.locator("button.site-rich");
+    // The site's own context reaches the component, and it reads the control's state.
+    await expect(button).toHaveText("ocean:Rich");
+    // The host is in the control's light DOM.
+    expect(
+      await button.evaluate((el) => el.closest("[data-pg-control], paidia-control")?.localName),
+    ).toBe("paidia-control");
+    await expect(page.locator("#shout")).toHaveCount(0);
+    await button.click();
+    await expect(page.locator("#shout")).toHaveText("ocean|echo|# setup <b>");
+    expect(found, found.join("\n")).toEqual([]);
   });
 }

@@ -1,10 +1,13 @@
 // A Preact page that uses `@paidia/preact`: the server renders it, the client hydrates it.
 import {
+  controlView,
+  type ControlViewProps,
   itemView,
   type ItemViewProps,
   type PaidiaOutputElement,
   type PaidiaPlaygroundElement,
   Playground,
+  PlaygroundControl,
   PlaygroundOutput,
   type PlaygroundModel,
   useElementPlayground,
@@ -43,6 +46,24 @@ function Shout(props: ItemViewProps<{ text: string }, SiteItemCtx>) {
 
 /** The view to register: `defineItemView({ kind, schema, view: shout })`. */
 export const shout = itemView(Shout);
+
+/** A site control's view: a button of the framework's, in the context the site gave. */
+function RichButton({ control, context }: ControlViewProps) {
+  const theme = useContext(Theme);
+  return h(
+    "button",
+    {
+      type: "button",
+      className: "site-rich",
+      onClick: (event: Event | { nativeEvent: Event }) =>
+        void control.press("nativeEvent" in event ? event.nativeEvent : event),
+    },
+    `${theme}:${control.state(context.translator()).label}`,
+  );
+}
+
+/** The view to register: `defineControl({ name, state, press, view: richView })`. */
+export const richView = controlView(RichButton);
 
 export function App() {
   const [code, setCode] = useState('echo "preact"');
@@ -88,6 +109,7 @@ export function App() {
       }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
+      h(PlaygroundControl, { htmlFor: "lesson", name: "site.rich" }),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
       h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),
       h(
