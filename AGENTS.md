@@ -47,8 +47,8 @@ and not built:
   a table, with its `--help` printed from it (D142); the catalogues in 19 languages (D103); the
   snapshot seam (D100).
 
-Next: the npm packages' final layout; then the release candidate; a review of security and of
-the public API; 1.0.0.
+Next: the release candidate; a review of security and of the public API; 1.0.0. The npm
+packages are `@paidia/core`, one per framework and the four scoped ones (D148).
 
 ## Hard rules
 
@@ -91,7 +91,7 @@ the public API; 1.0.0.
 7. **Licences by part** (D73; each file's SPDX header or `REUSE.toml` says which; `reuse lint`
    is a check):
    - **MIT OR Apache-2.0** everywhere, **AGPL-3.0-or-later** for `packages/remote` (its own
-     `LICENSE`, an SPDX header in each file; keep it out of the `paidia` npm package),
+     `LICENSE`, an SPDX header in each file; keep it out of every other npm package),
      **0BSD** for `templates/` and `packages/conformance/fixtures/echo`. A new file in
      `packages/protocol`, `packages/data`, `packages/worker`, the wrappers, generated files and
      the templates copies the SPDX header of its neighbours; a GPL header outside the remote
@@ -140,15 +140,15 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/astro/`, `packages/markdown/` | the Astro integration (`inlineScripts`, D139); the Markdown and Vite plugins (D86) |
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
 | `packages/themes/` | the theme presets and the builder page (D83) |
-| `packages/testing/` | helpers for browser tests, for any project (D69) |
+| `packages/testing/` | helpers for browser tests, for any project (`@paidia/core/testing`, D69); the kernel's Node entry for a package's own tests (`@paidia/core/testing/node`, D148) |
 | `packages/worker/` | the library for a worker written in TypeScript, `serve()` (D77, D133) |
 | `packages/remote/` | the server that runs a site's engines in jails (D71, D142). AGPL-3.0-or-later |
-| `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines, the npm packages and their exports (D67, D68, D82, D135) |
+| `packages/build/` | the `paidia` command (`cli.ts`) and what it runs: packages, playgrounds directories, engines; the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders and `npm-check.ts` (D67, D68, D82, D135, D148) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
 | `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
-| `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`: the configurations, the sandbox's default, what content may set, D108, D109, D139), and the sites that install the npm package (`consumer/`, `consumers/`) |
+| `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`: the configurations, the sandbox's default, what content may set, D108, D109, D139), and the sites that install the npm packages (`consumer/`, `consumers/`) |
 | `templates/` | the λ-calculus as three complete packages to copy: `typescript/`, `rust/` and `native/` (D32, D99). 0BSD |
 | `docs/` | the documents for people, a page per reader (README's table): a site's author starts at `sites.md`, a language's author at `guide.md`, an operator at `hosts.md` and `remote.md`, a contributor at `architecture.md` (the layers, walls and tables, D144). Printed: `plan.md`, `elements.md`, `modules.md`, `sizes.md` |
 | `docs/decisions/` | a file per decision, and `background.md`, the first plan's other parts (D144) |
@@ -177,12 +177,12 @@ own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutat
 | `node packages/element/sizes.ts <element-dir> [--write\|--check <graph>]` | the size report, with each change against `docs/sizes.md`; `<graph>` is what `build.ts <element-dir> <graph>` writes; the file's header has the rest (D131, D135) |
 | `paidia check <dir>` | check a built language package; `--engines <dir>` or `--remote <url>` runs it through a remote. The command's other subcommands and options are in the header of `packages/build/cli.ts` |
 | `paidia remote status\|drain\|resume [--socket <path>]` | talks to a running remote's control socket (D93): drain refuses new sessions with 4503 while running ones finish |
-| `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL and not in the npm package |
+| `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap\|unsafe-process` | the built directory with its headers and a remote's engines on one port, or the remote alone with no `<dir>` (`--origin`, `--listen`, `--seccomp`, `--limits-file`; it prints its ticket secret once; only `unsafe-process` is loopback-only). The engine server is AGPL, `@paidia/remote`, and not in `@paidia/core` |
 | `node packages/remote/cli.ts <engines-dir> --sandbox unsafe-process` | the same remote on its own, for harnesses |
 | `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`, in one go (`--project <browser>` or `--shard=<i>/<n>` narrows it, as the gate's checks do); builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
 | `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed*.spec.ts`), in three browsers |
 | `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
-| `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | rewrite the npm packages' golden lists and size budgets after `nix build .#npm-tarballs` (D82) |
+| `node packages/build/npm-check.ts <tarballs> <node_modules> --update` | rewrite the npm packages' golden lists and size budgets after `nix build .#npm-tarballs` (D82, D148) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
 | `node tests/sandbox-default.ts <dir> [--update]` | compare a built directory's frame documents and header files with the default's goldens (the `sandbox-default` check does it); `--update` rewrites them: only with the author's approval |
 | `mutate [files]` | StrykerJS mutation testing of the unit tests over the files (default: all of `packages/`); slow, never in `check`: run it on the package whose tests you changed |
