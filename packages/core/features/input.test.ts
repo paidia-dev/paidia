@@ -13,6 +13,7 @@ import { echoLanguage } from "./node-rig.ts";
 import { splitArgv } from "../argv.ts";
 import { argv } from "./argv.ts";
 import { cleanInput, input } from "./input.ts";
+import { share } from "./share.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -160,5 +161,60 @@ describe("the input feature", () => {
     );
     expect(cleanInput(link?.input)).toEqual({ run: { stdin: "in", options: { mode: "upper" } } });
     expect(cleanInput({ run: { argv: ["a"] } })).toBeUndefined();
+  }, 30000);
+
+  it("reads stored input by own key only: stdin, options or an output on Object.prototype reach no run", async () => {
+    const model = echoModel({ code: "x", inputs: true });
+    const api = model.use(input);
+    await model.ready;
+    const values = () => (model.snapshot as unknown as InputKeys).input;
+    const proto = Object.prototype as Record<string, unknown>;
+    try {
+      proto["stdin"] = "|polluted";
+      proto["options"] = { mode: "upper" };
+      expect(cleanInput({ run: { stdin: "in" } })).toEqual({ run: { stdin: "in" } });
+      api.take({ run: { options: { mode: "upper" } } });
+      expect(values()["run"]).toMatchObject({ stdin: "", options: { mode: "upper" } });
+      delete proto["stdin"];
+      delete proto["options"];
+      proto["run"] = { stdin: "|polluted" };
+      api.take({ other: { stdin: "y" } });
+      expect(values()["run"]).toMatchObject({ stdin: "" });
+      delete proto["run"];
+      // An output that asks for nothing gets no fields, whatever the prototype holds.
+      proto["lines"] = { kinds: ["stdin"], stdin: "", argv: "", options: {} };
+      api.set("lines", { stdin: "|polluted" });
+      delete proto["lines"];
+      expect(Object.hasOwn(values(), "lines")).toBe(false);
+    } finally {
+      for (const key of ["stdin", "options", "run", "lines"]) delete proto[key];
+    }
+  }, 30000);
+
+  it("takes a share link's input by own key only: one on Object.prototype fills no field", async () => {
+    const packed = await encodeProgram({
+      language: "echo",
+      files: [{ name: "main", text: "linked" }],
+    });
+    vi.stubGlobal("location", { href: "https://site.test/", hash: `#pg.a=${packed}` });
+    const proto = Object.prototype as Record<string, unknown>;
+    try {
+      // Not enumerable, so that a `for…in` elsewhere (the grammar's clone) does not walk it.
+      Object.defineProperty(proto, "input", {
+        value: { run: { stdin: "|polluted" } },
+        configurable: true,
+        writable: true,
+      });
+      const model = echoModel({ inputs: true, share: "a" });
+      model.use(input);
+      model.use(share);
+      await model.ready;
+      await vi.waitFor(() => expect(model.code).toBe("linked"));
+      delete proto["input"];
+      expect((model.snapshot as unknown as InputKeys).input["run"]).toMatchObject({ stdin: "" });
+    } finally {
+      delete proto["input"];
+      vi.unstubAllGlobals();
+    }
   }, 30000);
 });

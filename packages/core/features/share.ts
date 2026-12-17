@@ -37,10 +37,11 @@ export const share = coreFeature({
           .split("&")
           .find((p) => p.startsWith(prefix));
         const program = part ? await decodeProgram(part.slice(prefix.length)) : undefined;
-        const text = program && names.has(program.language) ? program.files[0]?.text : undefined;
-        return text === undefined
-          ? undefined
-          : { text, provenance: "foreign", input: program?.input };
+        if (!program || !names.has(program.language)) return undefined;
+        const text = program.files[0]?.text;
+        // By own key: an `input` on Object.prototype is no part of the link.
+        const input = Object.hasOwn(program, "input") ? program.input : undefined;
+        return text === undefined ? undefined : { text, provenance: "foreign", input };
       },
     });
 

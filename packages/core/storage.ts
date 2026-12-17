@@ -445,7 +445,8 @@ export async function decodeProgram(value: string): Promise<Program | undefined>
     return {
       language: data.language,
       files: data.files.map(({ name, text }) => ({ name, text })),
-      ...(data.input === undefined ? {} : { input: data.input }),
+      // By own key: an `input` on Object.prototype is no part of the link.
+      ...(Object.hasOwn(data, "input") && data.input !== undefined ? { input: data.input } : {}),
     };
   } catch {
     return undefined;

@@ -46,16 +46,24 @@ export const asksInput = (decl: OutputDecl): boolean =>
 
 const INPUT_ID = /^[a-z][a-z0-9-]{0,31}$/;
 
+/** `record[key]` if it is the record's own: nothing on `Object.prototype` is a value. */
+const ownValue = <T extends object, K extends keyof T & string>(
+  record: T,
+  key: K,
+): T[K] | undefined => (Object.hasOwn(record, key) ? record[key] : undefined);
+
 /**
  * The input of a program from outside (a link), cut to what a run may carry: at most 16 outputs
  * and options of 8, ids as the protocol names them, `stdin` under 1 MiB. Anything else is dropped.
+ * Only own keys are read, so a key on `Object.prototype` is no output, `stdin` or option.
  */
 export function cleanInput(raw: unknown): ProgramInput | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const out: ProgramInput = {};
   for (const [id, value] of Object.entries(raw).slice(0, 16)) {
     if (!INPUT_ID.test(id) || typeof value !== "object" || value === null) continue;
-    const { stdin, options } = value as { stdin?: unknown; options?: unknown };
+    const stdin = ownValue(value as Record<string, unknown>, "stdin");
+    const options = ownValue(value as Record<string, unknown>, "options");
     const entry: ProgramInput[string] = {};
     if (typeof stdin === "string" && stdin.length <= 262_144) entry.stdin = stdin;
     if (typeof options === "object" && options !== null) {
@@ -99,14 +107,14 @@ export const input = coreFeature({
     /** Fields for an output that asks, once the package says which do: now, and when it is loaded. */
     const ensure = (): void => {
       const now = slice.get().input;
-      const missing = outputs().filter((o) => !now[o.id]);
+      const missing = outputs().filter((o) => !ownValue(now, o.id));
       if (missing.length > 0) slice.set({ input: { ...initial(), ...now } });
     };
 
     const set = (output: string, values: Partial<InputValues>): void => {
       ensure();
       const now = slice.get().input;
-      const was = now[output];
+      const was = ownValue(now, output);
       if (!was) return;
       slice.set({ input: { ...now, [output]: { ...was, ...values } } });
       // Storage keeps the reader's input as it keeps an edit of the code.
@@ -130,17 +138,17 @@ export const input = coreFeature({
       const found = cleanInput(raw);
       const next = initial();
       for (const decl of outputs()) {
-        const entry = found?.[decl.id];
-        const into = next[decl.id];
+        const entry = found && ownValue(found, decl.id);
+        const into = ownValue(next, decl.id);
         if (!entry || !into) continue;
         const options: Record<string, string> = {};
         // Only what the output declares, as the model would send it.
-        for (const [id, value] of Object.entries(entry.options ?? {}))
+        for (const [id, value] of Object.entries(ownValue(entry, "options") ?? {}))
           if (decl.options?.find((o) => o.id === id)?.values.some((x) => x.id === value))
             options[id] = value;
         next[decl.id] = {
           ...into,
-          stdin: decl.takes?.includes("stdin") ? (entry.stdin ?? "") : "",
+          stdin: decl.takes?.includes("stdin") ? (ownValue(entry, "stdin") ?? "") : "",
           options,
         };
       }
@@ -151,7 +159,7 @@ export const input = coreFeature({
     void model.ready.then(ensure, () => {});
     // What the fields hold under what the call named: stdin when not empty, argv when it has a word.
     host.run.inputs((output, given) => {
-      const v = slice.get().input[output];
+      const v = ownValue(slice.get().input, output);
       if (!v) return given;
       const argv = splitArgv(v.argv);
       const options = { ...v.options, ...given.options };

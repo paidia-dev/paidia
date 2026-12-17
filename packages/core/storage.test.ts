@@ -29,6 +29,18 @@ describe("share links", () => {
     const bad = await encodeProgram({ language: 3, files: [] } as unknown as Program);
     expect(await decodeProgram(bad)).toBeUndefined();
   });
+
+  it("read input by own key: one on Object.prototype is no part of the program", async () => {
+    const value = await encodeProgram(program);
+    const proto = Object.prototype as Record<string, unknown>;
+    try {
+      proto["input"] = { run: { stdin: "|polluted" } };
+      const decoded = await decodeProgram(value);
+      expect(decoded && Object.hasOwn(decoded, "input")).toBe(false);
+    } finally {
+      delete proto["input"];
+    }
+  });
 });
 
 describe("the HTTP adapter", () => {
