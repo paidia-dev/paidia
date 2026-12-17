@@ -248,9 +248,8 @@ export class Model extends EventTarget {
   readonly subscribe = (listener: () => void): (() => void) =>
     this.#m.state.store.subscribe(listener);
 
-  getSnapshot(): CoreSnapshot {
-    return this.#m.state.store.get();
-  }
+  /** The same function for the model's life, so `useSyncExternalStore(pg.subscribe, pg.getSnapshot)` works. */
+  readonly getSnapshot = (): CoreSnapshot => this.#m.state.store.get();
 
   get snapshot(): CoreSnapshot {
     return this.#m.state.store.get();

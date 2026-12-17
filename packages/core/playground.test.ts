@@ -13,7 +13,7 @@ import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 import { FEATURES } from "./features/table.ts";
 import type { FeatureHost } from "./model/feature.ts";
-import type { Model } from "./model/model.ts";
+import { createModel, type Model } from "./model/model.ts";
 
 /** Stands for the reader's press under Node (D115). */
 const reader = readerToken();
@@ -1280,6 +1280,26 @@ describe("the model: snapshot", () => {
     await settle();
     expect(calls).toEqual([[]]);
     expect(pg.snapshot.code).toBe("let y = 2");
+  });
+
+  it("getSnapshot and subscribe are bound to their model, of createPlayground() and createModel()", async () => {
+    // `useSyncExternalStore(pg.subscribe, pg.getSnapshot)` passes them on as bare functions.
+    const { pg } = rig();
+    const model = createModel({ language: "toy", code: "let x = 1", scope: `rig-${rigs}` });
+    for (const one of [pg, model]) {
+      await one.ready;
+      await settle();
+      const { getSnapshot, subscribe } = one;
+      expect(getSnapshot()).toBe(one.snapshot);
+      expect(one.getSnapshot).toBe(one.getSnapshot);
+      const calls: number[] = [];
+      subscribe(() => calls.push(getSnapshot().version));
+      one.code = "let y = 2";
+      await settle();
+      expect(calls).toHaveLength(1);
+      expect(getSnapshot().code).toBe("let y = 2");
+      expect(getSnapshot()).toBe(one.snapshot);
+    }
   });
 
   it("select() keeps a part identical while it does not change", async () => {

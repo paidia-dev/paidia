@@ -25,8 +25,8 @@ errors.subscribe(() => show(errors.get()));
 ```
 
 `pg.snapshot` (also `pg.getSnapshot()`) is immutable and the same object until something changes
-(`Object.is`; parts that did not change keep their identity). `pg.subscribe(listener)` is one
-stable function; the listener gets no argument and runs at most once per microtask, so
+(`Object.is`; parts that did not change keep their identity). `pg.subscribe(listener)` and
+`pg.getSnapshot()` are each one function bound to the model for its life; the listener gets no argument and runs at most once per microtask, so
 `useSyncExternalStore(pg.subscribe, pg.getSnapshot)` works as it is. `snapshot.phase` is
 `static`, `mounted`, `active`, `running` or `ended`. `createPlayground({ load })` says when
 `attach()` makes the editor: `eager` (default), `visible`, `idle` or `click`.

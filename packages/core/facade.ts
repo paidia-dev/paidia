@@ -183,7 +183,8 @@ export interface PlaygroundCore extends EventTarget {
    * most. The function is the same for the model's life.
    */
   readonly subscribe: (listener: () => void) => () => void;
-  getSnapshot(): PlaygroundCoreSnapshot;
+  /** The snapshot now; one function for the model's life, as `subscribe` is. */
+  readonly getSnapshot: () => PlaygroundCoreSnapshot;
   /** One part of the snapshot, identical while that part does not change. */
   select<T>(pick: (snapshot: PlaygroundCoreSnapshot) => T): Selection<T>;
   dispose(): void;
@@ -206,7 +207,7 @@ export interface PlaygroundCore extends EventTarget {
 export interface Playground extends PlaygroundCore {
   /** Immutable; the same object until something changes. Also `getSnapshot()`. */
   readonly snapshot: PlaygroundSnapshot;
-  getSnapshot(): PlaygroundSnapshot;
+  readonly getSnapshot: () => PlaygroundSnapshot;
   /** One part of the snapshot, identical while that part does not change. */
   select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
 }
@@ -264,9 +265,7 @@ class PlaygroundFacade extends Model implements Playground {
     return super.snapshot as PlaygroundSnapshot;
   }
 
-  override getSnapshot(): PlaygroundSnapshot {
-    return super.getSnapshot() as PlaygroundSnapshot;
-  }
+  declare readonly getSnapshot: () => PlaygroundSnapshot;
 
   override select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T> {
     return super.select(pick as (snapshot: ModelSnapshot) => T);
