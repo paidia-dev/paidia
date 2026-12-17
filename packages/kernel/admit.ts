@@ -8,10 +8,11 @@
  * builds on: the composed document's most foreign part decides) reaches no worker before the
  * reader's press admits it:
  *
- * - the kernel hashes what it sends and admits that hash, per class: `check` (the language
+ * - the kernel digests what it sends and admits that digest, per class: `check` (the language
  *   server starts, text is synced) or `run` (produce, an item's action); `run` includes `check`;
- * - the hash covers the document's text and the context texts that go with it (`admissionKey`),
- *   and a run sends no other context of the roles in `ADMITTED_ROLES` (`admitContext`);
+ * - the digest is SHA-256 of the document's text and the context texts that go with it
+ *   (`admissionKey`), computed synchronously, so no other text has the same key; a run sends no
+ *   other context of the roles in `ADMITTED_ROLES` (`admitContext`);
  * - a press admits only if it is the reader's (`reader.ts`), younger than the text (`since`
  *   before its time stamp), on a control that names the act (`data-pg-act`) or the chord
  *   Mod+Enter: a click or focus in the editor admits nothing;
@@ -27,7 +28,6 @@
  * `"marked"` and only for a document the page wrote whole (provenance `page`): never the
  * reader's edit, never foreign text. It is not a press and admits nothing foreign.
  */
-import { documentHash } from "../data/prefix.ts";
 import { own } from "../protocol/freeze.ts";
 import { type ContextFile, PlaygroundError } from "../protocol/index.ts";
 import { sandboxSettings } from "./config.ts";
@@ -81,11 +81,103 @@ export interface WhyDocument {
 export const ADMITTED_ROLES: readonly string[] = Object.freeze(["document"]);
 
 /**
- * What an admission is kept under: the hashes of the document's text and of the context texts, in
- * order. The one encoding of both: for a document alone it is the hash of its text.
+ * What an admission, and the reader's agreement to send a foreign text to a remote, is kept
+ * under: the SHA-256 of the document's text and the context texts, in order, as one JSON array.
+ * A collision-resistant digest, so no text the reader did not press for shares the key; computed
+ * here, synchronously, so admission decides before anything is awaited. A text's `documentHash`
+ * marks staleness only.
  */
-export const admissionKey = (text: string, context: readonly string[]): string =>
-  [text, ...context].map(documentHash).join(" ");
+export function admissionKey(text: string, context: readonly string[]): string {
+  const same = (k: Keyed) =>
+    k.text === text &&
+    k.context.length === context.length &&
+    k.context.every((c, i) => c === context[i]);
+  const known = recent.find(same);
+  if (known) return known.key;
+  const key = sha256(JSON.stringify([text, ...context]));
+  recent.unshift({ text, context: [...context], key });
+  recent.length = Math.min(recent.length, RECENT_KEYS);
+  return key;
+}
+
+interface Keyed {
+  readonly text: string;
+  readonly context: readonly string[];
+  readonly key: string;
+}
+
+/**
+ * The last keys made, newest first. A keystroke on a foreign document asks for the keys of the text
+ * before and after it several times (the carry, the sync's admission, the remote's consent, what the
+ * engine holds); each text is digested once. Bounded: no key per keystroke is kept here.
+ */
+const RECENT_KEYS = 4;
+const recent: Keyed[] = [];
+
+/** The round constants of SHA-256 (FIPS 180-4, 4.2.2). */
+const K = /* @__PURE__ */ Uint32Array.from(
+  "428a2f98 71374491 b5c0fbcf e9b5dba5 3956c25b 59f111f1 923f82a4 ab1c5ed5 d807aa98 12835b01 243185be 550c7dc3 72be5d74 80deb1fe 9bdc06a7 c19bf174 e49b69c1 efbe4786 0fc19dc6 240ca1cc 2de92c6f 4a7484aa 5cb0a9dc 76f988da 983e5152 a831c66d b00327c8 bf597fc7 c6e00bf3 d5a79147 06ca6351 14292967 27b70a85 2e1b2138 4d2c6dfc 53380d13 650a7354 766a0abb 81c2c92e 92722c85 a2bfe8a1 a81a664b c24b8b70 c76c51a3 d192e819 d6990624 f40e3585 106aa070 19a4c116 1e376c08 2748774c 34b0bcb5 391c0cb3 4ed8aa4a 5b9cca4f 682e6ff3 748f82ee 78a5636f 84c87814 8cc70208 90befffa a4506ceb bef9a3f7 c67178f2"
+    .split(" ")
+    .map((word) => Number.parseInt(word, 16)),
+);
+
+const rotr = (x: number, n: number): number => (x >>> n) | (x << (32 - n));
+
+/** SHA-256 (FIPS 180-4) of a string's UTF-8 bytes, as 64 hex digits. */
+export function sha256(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  const size = Math.ceil((bytes.length + 9) / 64) * 64;
+  const padded = new Uint8Array(size);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(size - 8, Math.floor(bytes.length / 0x20000000));
+  view.setUint32(size - 4, (bytes.length * 8) >>> 0);
+  const h = Uint32Array.of(
+    0x6a09e667,
+    0xbb67ae85,
+    0x3c6ef372,
+    0xa54ff53a,
+    0x510e527f,
+    0x9b05688c,
+    0x1f83d9ab,
+    0x5be0cd19,
+  );
+  const w = new Uint32Array(64);
+  for (let block = 0; block < size; block += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(block + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const x = w[i - 15] ?? 0;
+      const y = w[i - 2] ?? 0;
+      w[i] =
+        (rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3)) +
+        (w[i - 7] ?? 0) +
+        (rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10)) +
+        (w[i - 16] ?? 0);
+    }
+    let [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, k = 0] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 =
+        (k +
+          (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) +
+          ((e & f) ^ (~e & g)) +
+          (K[i] ?? 0) +
+          (w[i] ?? 0)) |
+        0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      k = g;
+      g = f;
+      f = e;
+      e = (d + t1) | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (t1 + t2) | 0;
+    }
+    h.set(Array.from([a, b, c, d, e, f, g, k], (x, i) => ((h[i] ?? 0) + x) >>> 0));
+  }
+  return Array.from(h, (word) => word.toString(16).padStart(8, "0")).join("");
+}
 
 /** The context texts a document names. */
 export const contextOf = (document: WhyDocument): readonly string[] => own(document).context ?? [];
