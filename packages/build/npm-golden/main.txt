@@ -68,6 +68,8 @@ cdn/element/pin-HASH.js
 cdn/element/plain-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
+cdn/element/protocol.ansi-HASH.js
+cdn/element/protocol.items-text-HASH.js
 cdn/element/protocol.kinds-HASH.js
 cdn/element/protocol.outputs-HASH.js
 cdn/element/protocol.text-HASH.js

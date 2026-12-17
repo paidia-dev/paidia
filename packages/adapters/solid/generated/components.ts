@@ -445,7 +445,7 @@ export interface PlaygroundControlProps extends HostProps {
   htmlFor?: string;
   /** The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`. */
   name?: string;
-  /** The output a control such as Run or Refresh is for; every output by default. */
+  /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
   output?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;

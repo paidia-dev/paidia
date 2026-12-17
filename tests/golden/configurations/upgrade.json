@@ -22,6 +22,7 @@
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
+      "/element/protocol.ansi-*.js",
       "/element/protocol.text-*.js",
       "/element/rolldown.runtime-*.js",
       "/element/snapshot-*.js",

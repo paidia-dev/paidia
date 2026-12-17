@@ -1,6 +1,7 @@
 {
   "react": {
     "parse": [
+      "/assets/ansi-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -11,10 +12,12 @@
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
       "/assets/item-*.js",
+      "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
       "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",
@@ -43,6 +46,7 @@
   },
   "preact": {
     "parse": [
+      "/assets/ansi-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -53,10 +57,12 @@
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
       "/assets/item-*.js",
+      "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
       "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",
@@ -85,6 +91,7 @@
   },
   "vue": {
     "parse": [
+      "/assets/ansi-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -95,10 +102,12 @@
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
       "/assets/item-*.js",
+      "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
       "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",
@@ -126,6 +135,7 @@
   },
   "svelte": {
     "parse": [
+      "/assets/ansi-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -136,10 +146,12 @@
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
       "/assets/item-*.js",
+      "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
       "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",
@@ -167,6 +179,7 @@
   },
   "solid": {
     "parse": [
+      "/assets/ansi-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -177,10 +190,12 @@
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
       "/assets/item-*.js",
+      "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/manifest-*.js",
       "/assets/messages-base-*.js",
       "/assets/output-*.js",
+      "/assets/outputs-*.js",
       "/assets/pane-*.js",
       "/assets/pane-toolbar-*.js",
       "/assets/playground-*.js",

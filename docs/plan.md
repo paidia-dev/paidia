@@ -155,6 +155,7 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D140](decisions/D140.md). The view as parts that watch slices, a table of regions and a table of item views (2026-12-15)
 - [D141](decisions/D141.md). The kernel's entry holds what its callers use; a manifest is frozen at load (2026-12-16)
 - [D142](decisions/D142.md). The remote's limits are read by a schema, and one matcher reads header rules (2026-12-12)
+- [D143](decisions/D143.md). A press says what it did; Copy of an output; the loader's Trusted Types error (2026-12-16)
 - [D144](decisions/D144.md). A decision is a file, and the documents name real files (2026-12-11)
 - [D145](decisions/D145.md). Sessions and input during a run: the seams in the protocol, kernel and model (2026-12-16)
 - [D146](decisions/D146.md). The browser tests run as checks side by side, each on the files it reads (2026-12-16)

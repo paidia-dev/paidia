@@ -12,6 +12,7 @@ finding.js
 framing.js
 freeze.js
 index.js
+items-text.js
 items.js
 json-schemas.js
 jsonrpc.js

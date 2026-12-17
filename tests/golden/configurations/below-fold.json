@@ -18,6 +18,7 @@
       "/element/keys-*.js",
       "/element/pane-*.js",
       "/element/playground-*.js",
+      "/element/protocol.ansi-*.js",
       "/element/protocol.kinds-*.js",
       "/element/protocol.outputs-*.js",
       "/element/protocol.text-*.js",

@@ -312,7 +312,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `code-actions-label` | Code actions' label. |
 | `activate` | The Activate button, where the page names `activate` in `toolbar`. |
 | `activate-label` | Activate's label. |
-| `copy` | The Copy button, where the page names `copy` in `toolbar`. |
+| `copy` | The Copy button, where the page names `copy` in `toolbar`. After a press it says "Copied" for about 2 s, in the room its label keeps. |
 | `copy-label` | Copy's label. |
 | `download` | The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources. |
 | `download-label` | Download's label. |
@@ -412,7 +412,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `--format` | Formats the code with the language server (D94). |
 | `--rename` | Opens the box for the new name of the name at the cursor. |
 | `--code-actions` | Lists the language server's code actions at the cursor. |
-| `--copy` | Copies the code to the clipboard. |
+| `--copy` | Copies the code to the clipboard; the playground's live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s. |
 | `--download` | Saves the program as a ZIP file: the code and the project's files. |
 | `--diff` | Pins the first output's result, or unpins it: later runs are compared with it (D90). |
 | `--keymap` | Turns the Vim keys on or off. |
@@ -430,7 +430,7 @@ One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Ac
 |---|---|
 | `for` : `string` | The id of the `paidia-playground` to control. |
 | `name` : `string` | The control: a built-in's name (`run`, `stop`, `reset`, `activate`, `edit`, `examples`, `keymap`, `refresh`, `diff`, `format`, `rename`, `code-actions`, `copy`, `download`) or one the site defined with `defineControl`. |
-| `output` : `string` | The output a control such as Run or Refresh is for; every output by default. |
+| `output` : `string` | The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
 

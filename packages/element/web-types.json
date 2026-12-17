@@ -518,7 +518,7 @@
             },
             {
               "name": "output",
-              "description": "The output a control such as Run or Refresh is for; every output by default.",
+              "description": "The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none.",
               "value": {
                 "kind": "plain",
                 "type": "string"

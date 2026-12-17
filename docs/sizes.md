@@ -15,16 +15,16 @@ with the elements inside; the `configurations` test prints its bytes.
 | Configuration | parse | near | active | edit | total |
 |---|---:|---:|---:|---:|---:|
 | `static` | 0 | – | – | – | 0 |
-| `below-fold` | 11917 | 192653 | 15427 | – | 219997 |
-| `upgrade` | 20878 | 185399 | 15427 | – | 221704 |
-| `run` | 81118 | – | 0 | – | 81118 |
-| `parts` | 83151 | – | 0 | – | 83151 |
-| `readonly-none` | 83151 | – | 0 | 138879 | 222030 |
-| `plain` | 84916 | – | 0 | – | 84916 |
-| `basic` | 204570 | – | 0 | – | 204570 |
-| `full` | 204570 | – | 15427 | – | 219997 |
+| `below-fold` | 11920 | 192915 | 15423 | – | 220258 |
+| `upgrade` | 20867 | 185673 | 15423 | – | 221963 |
+| `run` | 81339 | – | 0 | – | 81339 |
+| `parts` | 83369 | – | 0 | – | 83369 |
+| `readonly-none` | 83369 | – | 0 | 138919 | 222288 |
+| `plain` | 85133 | – | 0 | – | 85133 |
+| `basic` | 204835 | – | 0 | – | 204835 |
+| `full` | 204835 | – | 15423 | – | 220258 |
 | `headless` | – | – | – | – | – |
-| `embed` | 214696 | – | 1836 | – | 216532 |
+| `embed` | 215214 | – | 1836 | – | 217050 |
 | `wrappers` | – | – | – | – | – |
 
 ## Modules
@@ -33,83 +33,83 @@ What each module of [`modules.md`](modules.md#every-module) adds to the modules 
 
 | Module | bytes |
 |---|---:|
-| `define` | 11917 |
+| `define` | 11920 |
 | `static-sheet` | 1169 |
-| `upgrade` | 8961 |
-| `controls` | 14502 |
-| `snapshot` | 4086 |
-| `pane` | 9077 |
-| `playground` | 49116 |
+| `upgrade` | 8947 |
+| `controls` | 14908 |
+| `snapshot` | 3115 |
+| `pane` | 9705 |
+| `playground` | 52392 |
 | `html` | 1836 |
 | `diagnose` | 554 |
-| `control` | 8551 |
-| `output` | 1596 |
-| `item-host` | 701 |
-| `view-code` | 1372 |
-| `view-table` | 234 |
-| `view-tree` | 829 |
-| `view-diagnostics` | 764 |
-| `view-verdicts` | 489 |
-| `view-graph` | 3195 |
-| `view-svg` | 924 |
-| `view-frame` | 2365 |
-| `site-view` | 708 |
-| `remote-notice` | 791 |
-| `pane-toolbar` | 2240 |
-| `items` | 6794 |
+| `control` | 8742 |
+| `output` | 1568 |
+| `item-host` | 702 |
+| `view-code` | 1336 |
+| `view-table` | 237 |
+| `view-tree` | 838 |
+| `view-diagnostics` | 771 |
+| `view-verdicts` | 490 |
+| `view-graph` | 3197 |
+| `view-svg` | 926 |
+| `view-frame` | 2362 |
+| `site-view` | 712 |
+| `remote-notice` | 796 |
+| `pane-toolbar` | 2352 |
+| `items` | 9908 |
 | `highlighter` | 20815 |
-| `catalogue-check` | 866 |
+| `catalogue-check` | 870 |
 | `highlight-translate` | 17843 |
-| `editor-keys` | 1441 |
-| `editor-plain` | 2357 |
-| `editor-basic` | 102032 |
-| `editor-lsp` | 7706 |
-| `lsp-editor` | 408 |
-| `editor-capable` | 967 |
-| `editor-refactor` | 1431 |
-| `degradations` | 227 |
-| `lsp` | 7313 |
+| `editor-keys` | 1440 |
+| `editor-plain` | 2354 |
+| `editor-basic` | 102077 |
+| `editor-lsp` | 7699 |
+| `lsp-editor` | 409 |
+| `editor-capable` | 966 |
+| `editor-refactor` | 1429 |
+| `degradations` | 226 |
+| `lsp` | 7315 |
 | `site-features` | 193 |
 | `editor-extensions` | 277 |
-| `marks` | 2644 |
-| `bands` | 1145 |
-| `marks-sheet` | 858 |
+| `marks` | 2638 |
+| `bands` | 1144 |
+| `marks-sheet` | 855 |
 | `diff-host` | 334 |
-| `marks-editor` | 814 |
-| `editor-markers` | 2713 |
-| `diff` | 919 |
-| `compare` | 1826 |
-| `cells` | 749 |
-| `remote` | 565 |
-| `autorun` | 256 |
-| `input` | 1076 |
-| `argv` | 388 |
-| `input-live` | 807 |
-| `input-line` | 886 |
-| `input-fields` | 1041 |
-| `control-copy` | 282 |
+| `marks-editor` | 811 |
+| `editor-markers` | 2726 |
+| `diff` | 1487 |
+| `compare` | 1828 |
+| `cells` | 738 |
+| `remote` | 571 |
+| `autorun` | 248 |
+| `input` | 1080 |
+| `argv` | 389 |
+| `input-live` | 805 |
+| `input-line` | 895 |
+| `input-fields` | 1040 |
+| `control-copy` | 1068 |
 | `control-download` | 1495 |
 | `control-pin` | 192 |
 | `control-server` | 248 |
 | `control-session` | 188 |
-| `examples` | 325 |
+| `examples` | 337 |
 | `storage-codec` | 1594 |
-| `stored` | 865 |
-| `share` | 480 |
-| `session` | 1439 |
-| `session-chip` | 496 |
+| `stored` | 862 |
+| `share` | 470 |
+| `session` | 1434 |
+| `session-chip` | 498 |
 | `markdown` | 16478 |
-| `editor-vim` | 35965 |
-| `launch-remote` | 2304 |
+| `editor-vim` | 35882 |
+| `launch-remote` | 2289 |
 | `sandbox-network` | 493 |
 | `sandbox-renderers` | 97 |
 | `sandbox-markup` | 273 |
 | `sandbox-autorun` | 484 |
 | `dagre` | 14684 |
-| `index` | 12665 |
-| `highlight` | 35661 |
-| `highlight-build` | 53719 |
-| `items-api` | 6672 |
-| `highlight-sheet` | 3495 |
-| `loader` | 1636 |
-| `embed` | 10126 |
+| `index` | 12666 |
+| `highlight` | 35649 |
+| `highlight-build` | 53705 |
+| `items-api` | 6898 |
+| `highlight-sheet` | 3529 |
+| `loader` | 1736 |
+| `embed` | 10379 |
