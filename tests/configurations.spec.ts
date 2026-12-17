@@ -276,7 +276,7 @@ function chunkShares(root: string): Record<string, { paidia: number; wrapper: nu
         total += bytesInOutput;
         if (!/node_modules\/@?paidia\//.test(id)) continue;
         own += bytesInOutput;
-        if (/\/adapters\/angular\//.test(id)) wrapper += bytesInOutput;
+        if (/node_modules\/@paidia\/angular\//.test(id)) wrapper += bytesInOutput;
       }
       if (total > 0)
         result[file.split("/").pop() ?? file] = { paidia: own / total, wrapper: wrapper / total };
