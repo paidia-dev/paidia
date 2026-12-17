@@ -76,6 +76,7 @@ export function createPane(options: PaneOptions): Pane {
   const env: ItemEnv = {
     catalog: () => pg.catalog,
     language: () => pg.language?.id,
+    foreign: () => pg.foreign,
     translator: options.translator,
     linker: () => linker,
     live: (item) => pg.isLive(output) && !!item.id,

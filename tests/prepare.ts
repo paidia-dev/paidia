@@ -1052,7 +1052,7 @@ await writeFile(
     '<script type="module" src="/element/sandbox.js"></script></head>',
     "<body><main>",
     // A package's own kind of output, and an HTML one, drawn by the package renderers the build allows.
-    '<paidia-playground id="rich" language="echo" base="/" scope="rich">',
+    '<paidia-playground id="rich" language="echo" base="/" scope="rich" share="rich">',
     '  echo "rich"',
     "</paidia-playground>",
     // The hostile package's program a share link fills in: foreign code, at the default.

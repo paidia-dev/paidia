@@ -79,9 +79,10 @@ async function probe(page: Page, site: string, options: { only?: string; item?: 
       [heard.udpPort, heard.tcpPort, host, only, item] as const,
     );
     await page.locator("#p .pg-run").click();
+    if (item === "navigate") return { rows: [], udp: [...heard.udp], tcp: [...heard.tcp] };
     const frame = page.frameLocator("#p iframe.pg-render-frame");
     let rows: [string, string][] = [];
-    if (item === "html") {
+    if (item === "html" || item === "meta") {
       await expect(frame.locator("#html-output")).toHaveText("HTML output", { timeout: 30_000 });
     } else {
       const result = frame.locator("html[data-done=true] #probe-result");
@@ -138,6 +139,29 @@ for (const [mode, site] of Object.entries(SITES)) {
     expect(seen.udp).toEqual([]);
     expect(seen.tcp).toEqual([]);
   });
+
+  // `<meta http-equiv=refresh>` and `<base>` are dropped as `<link>` is: the frame is not
+  // navigated to a host the worker names (D105).
+  test(`${mode}: a meta refresh in text/html reaches no server`, {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    const seen = await probe(page, site, { item: "meta" });
+    console.log(`META ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
+    expect(seen.tcp).toEqual([]);
+    await expect(page.frameLocator("#p iframe.pg-render-frame").locator("#html-output")).toHaveText(
+      "HTML output",
+    );
+  });
+
+  // A renderer frame loads one document: one that loads a second is removed, and its item shows
+  // the text alternative (D105).
+  test(`${mode}: a renderer frame that navigates is removed`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await probe(page, site, { item: "navigate" });
+    await expect(page.locator("#p .pg-item-unknown")).toHaveCount(1);
+    await expect(page.locator("#p iframe.pg-render-frame")).toHaveCount(0);
+  });
 }
 
 test("measure: each resource hint alone, in a package's own renderer", {
@@ -185,4 +209,21 @@ test("foreign code on a page with package renderers runs at the default table", 
   await page.goto(`${site}/renderers.html#pg.linked=${link}`);
   await expect(page.locator("#linked .cm-content")).toContainText("go");
   checkAttempts(await escapeRows(page, "#linked"), escapeTable("frame"));
+});
+
+test("foreign code's items reach only the built-in views and renderer, whatever `renderers` says", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${site}/renderers.html`);
+  const link = await sharePayload(page, "echo", 'echo "foreign"');
+  await page.goto("about:blank");
+  await page.goto(`${site}/renderers.html#pg.rich=${link}`);
+  const rich = page.locator("#rich");
+  await expect(rich.locator(".cm-content")).toContainText("foreign");
+  await rich.locator(".pg-run").click();
+  await expect(rich.locator(".pg-output")).toContainText("echo");
+  await rich.locator(".pg-tab", { hasText: "Rich" }).click();
+  // `text/html` is drawn by the built-in renderer; the package's own kind shows its text.
+  await expect(rich.locator("iframe.pg-render-frame")).toHaveCount(1);
+  await expect(rich.locator(".pg-item-unknown")).toHaveCount(1);
 });

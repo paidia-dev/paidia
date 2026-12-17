@@ -3,7 +3,8 @@
  * `<iframe sandbox="allow-scripts">` per item the page cannot draw itself.
  * The frame gets the renderer module and the item's data, and may tell the
  * page only its height, an item's action, and the document ranges it links
- * to (D53); all are checked, and links are rate-limited. The page tells it
+ * to (D53); all are checked, and links are rate-limited. A frame loads one document: one that
+ * loads a second (a renderer that navigates itself) is removed and `onRemoved` says so (D105). The page tells it
  * what is linked and marked now. `drawInFrame` is what a page calls (D111): it finds the
  * frame's document itself and takes the built-in renderer by name.
  */
@@ -116,6 +117,8 @@ export function drawInFrame(options: {
   texts?: FrameTexts;
   /** The page's design tokens for the renderer, from the view that draws the item. */
   tokens?: Tokens;
+  /** The page removed the frame: it loaded a second document, or reported another policy. */
+  onRemoved?: () => void;
 }): Drawing {
   const { catalog, module, ...rest } = options;
   let drawn: Drawing | undefined;
@@ -176,12 +179,24 @@ function renderInFrame(options: {
   /** What the frame says itself (D103), in the language of the view that shows it. */
   texts?: FrameTexts;
   tokens?: Tokens;
+  onRemoved?: () => void;
 }): Drawing {
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
   iframe.setAttribute("title", options.title ?? "Output");
   iframe.className = "pg-render-frame";
   options.fill(iframe);
+  // The frame's own document is its one load; another is a navigation the renderer made (a
+  // `location` it set, a link it clicked): nothing the page's policy lets through is trusted,
+  // so the frame goes (D105).
+  let loads = 0;
+  iframe.addEventListener("load", () => {
+    if (++loads < 2) return;
+    window.removeEventListener("message", onWindow);
+    port?.close();
+    iframe.remove();
+    options.onRemoved?.();
+  });
   let port: MessagePort | undefined;
   let latest: Links = { linked: [], marked: [] };
   let window0 = 0;
@@ -195,6 +210,7 @@ function renderInFrame(options: {
       );
       window.removeEventListener("message", onWindow);
       iframe.remove();
+      options.onRemoved?.();
       return;
     }
     const channel = new MessageChannel();

@@ -106,7 +106,11 @@ a tag to the body, never to the head. `data-sources` resolve against the page's 
 A frame is never assumed to work inline: it must say `listening` within two seconds, else it is
 removed and the error `frame-policy` names the two fixes and prints this command. `about:srcdoc`
 is not blocked by `frame-src`. A frame document opened as a page does nothing: it runs only with
-an opaque origin and a parent.
+an opaque origin and a parent. A renderer frame (a package's renderer with `renderers` lowered,
+or a link the reader clicks in a frame's HTML) can navigate itself to another address; the page
+removes it once a second document loads, and only `frame-src` (or `child-src` or `default-src`)
+without that host stops the request: keep it on a page that lowers `renderers` (docs/sandbox.md,
+"Residual risks").
 
 Frame documents are also sent with a `Permissions-Policy` that denies each browser feature it
 names (`DENY_ALL_FEATURES` in `packages/headers/index.ts`; docs/sandbox.md, docs/plan.md D105);

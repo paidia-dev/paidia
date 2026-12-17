@@ -31,24 +31,33 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
     note = undefined;
   }
 
+  /** The item's text alternative: what the page says in place of a frame. */
+  function say(text: string): void {
+    note?.remove();
+    note = h("p", { class: "pg-item-unknown" });
+    setText(note, text);
+    box.append(note);
+  }
+
   async function open(
     item: { kind: string; data: unknown },
     c: ItemCtx,
     mine: object,
   ): Promise<void> {
     // The renderer's module, if the page has one for this kind (`text/html`'s is built in).
+    // Foreign code's items reach no package's renderer, whatever `renderers` says (D105, D109).
     const module =
       item.kind === "text/html"
         ? ("built-in" as const)
-        : await c.catalog
-            .language(c.language ?? "")
-            .then((entry) => c.catalog.renderer(entry, item.kind))
-            .catch(() => undefined);
+        : c.foreign
+          ? undefined
+          : await c.catalog
+              .language(c.language ?? "")
+              .then((entry) => c.catalog.renderer(entry, item.kind))
+              .catch(() => undefined);
     if (destroyed || key !== mine) return;
     if (!module) {
-      note = h("p", { class: "pg-item-unknown" });
-      setText(note, c.translator("needsRenderer", { kind: item.kind }));
-      box.append(note);
+      say(c.translator("needsRenderer", { kind: item.kind }));
       return;
     }
     // The kernel opens the frame once the catalogue gives its document (D88, D111).
@@ -60,6 +69,8 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
       data: item.data,
       // The frame's own words are in the view's language; a switch draws it again.
       texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },
+      // A frame that loaded a second document, or reported another policy, is gone (D105).
+      onRemoved: () => say(t("couldNotDraw", { message: item.kind })),
       onAction: (id, args) => ctx.act?.(id, args),
       onLink: (ranges, scroll) => ctx.linker?.show(ranges ?? [], scroll),
       // The page's tokens where the item is shown, read as the frame connects.

@@ -19,10 +19,13 @@
       "id": "run",
       "title": "Probe",
       "triggers": ["run"],
-      "kinds": ["application/vnd.escape.probe+json", "text/html"]
+      "kinds": ["application/vnd.escape.probe+json", "application/vnd.escape.navigate+json", "text/html"]
     }
   ],
   "examples": [],
   "license": "MIT OR Apache-2.0",
-  "renderers": [{ "kind": "application/vnd.escape.probe+json", "module": "renderers/probe.js" }]
+  "renderers": [
+    { "kind": "application/vnd.escape.probe+json", "module": "renderers/probe.js" },
+    { "kind": "application/vnd.escape.navigate+json", "module": "renderers/navigate.js" }
+  ]
 }

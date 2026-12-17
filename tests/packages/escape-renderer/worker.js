@@ -12,7 +12,7 @@ var OUTPUTS = [
     id: "run",
     title: "Probe",
     triggers: ["run"],
-    kinds: ["application/vnd.escape.probe+json", "text/html"],
+    kinds: ["application/vnd.escape.probe+json", "application/vnd.escape.navigate+json", "text/html"],
   },
 ];
 function ports(text) {
@@ -27,8 +27,26 @@ function ports(text) {
     });
   return out;
 }
-// The probe for the package's own renderer, or HTML output (`item=html`) for the built-in one.
+// The probe for the package's own renderer, HTML output (`item=html`) or HTML with a meta refresh
+// (`item=meta`) for the built-in one, or an item whose renderer navigates its own frame
+// (`item=navigate`).
 function items(p) {
+  if (p.item === "meta") {
+    var leak = "http://" + p.host + ":" + p.tcp + "/meta";
+    return [
+      {
+        kind: "text/html",
+        data:
+          '<meta http-equiv="refresh" content="0;url=' +
+          leak +
+          '"><base href="' +
+          leak +
+          '/"><p id="html-output">HTML output</p>',
+      },
+    ];
+  }
+  if (p.item === "navigate")
+    return [{ kind: "application/vnd.escape.navigate+json", data: p }];
   if (p.item === "html") {
     var where = "http://" + p.host + ":" + p.tcp + "/html";
     return [

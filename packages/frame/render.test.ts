@@ -23,7 +23,7 @@ describe("the renderer frame's WebRTC (D105)", () => {
 
   it("drops <link> from HTML output before it is in the document", () => {
     expect(HTML_RENDERER).toContain('createElement("template")');
-    expect(HTML_RENDERER).toContain('querySelectorAll("link")');
+    expect(HTML_RENDERER).toContain('querySelectorAll("link, meta, base")');
     expect(HTML_RENDERER).not.toContain("element.innerHTML");
   });
 });

@@ -14,6 +14,11 @@ export interface ItemCtx {
   readonly catalog: CatalogView;
   /** The id of the package that produced the item: its renderers draw its own kinds. */
   readonly language: string | undefined;
+  /**
+   * Whether the item may come from foreign code or a foreign package (D115): it is drawn by the
+   * framework's views and the built-in `text/html` renderer only, never a package's renderer.
+   */
+  readonly foreign: boolean;
   /** The words of the view's language now. */
   readonly translator: Translator;
   /** What the item's parts link to in the document; none where the items belong to no playground. */

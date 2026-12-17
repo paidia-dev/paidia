@@ -20,6 +20,8 @@ export interface ItemEnv {
   catalog(): CatalogView;
   /** The id of the package that produced the items. */
   language(): string | undefined;
+  /** Whether the items may come from foreign code or a foreign package (D115). */
+  foreign(): boolean;
   translator(): Translator;
   /** What items link to; none where there is no playground. */
   linker(): Linker | undefined;

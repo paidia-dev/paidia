@@ -71,9 +71,10 @@ export interface Host {
 
 /**
  * WebRTC is outside Content-Security-Policy in every engine (D105): a renderer that builds
- * an RTCPeerConnection sends STUN requests to any address. The frame's policy refuses every
- * nested frame, window and worker, so the renderer has no second realm to take a pristine
- * constructor from: removing them here, before its module is imported, closes the channel.
+ * an RTCPeerConnection sends STUN requests to any address. The frame's policy gives a worker
+ * realm no `RTCPeerConnection` in Chromium, Firefox and WebKit, and refuses nested frames and
+ * windows, so the renderer has no pristine constructor to take: removing them here, before its
+ * module is imported, closes the channel.
  */
 export function closeWebRtc(frame: Window): void {
   for (const name of [
@@ -172,15 +173,17 @@ export function serveRenderer(frame: Window): void {
 
 /**
  * The built-in renderer for `text/html`: the HTML set inside the renderer
- * frame, where its scripts never run and it can reach nothing; its `<link>`s are dropped.
+ * frame, where its scripts never run and it can reach nothing; its `<link>`s, `<meta>`s and
+ * `<base>`s are dropped (a `<meta http-equiv=refresh>` would navigate the frame to any host).
  * Handed to the frame as a module's source.
  */
 export const HTML_RENDERER = `export function render(data, element) {
   // Parsed inertly, in a template: a <link> is removed before it is in the document, where
-  // WebKit would open a connection for rel=preconnect whatever the policy says (D105).
+  // WebKit would open a connection for rel=preconnect whatever the policy says (D105); a <meta>
+  // (refresh) and a <base> would navigate the frame or redirect what it loads.
   const template = document.createElement("template");
   template.innerHTML = typeof data === "string" ? data : "";
-  for (const link of template.content.querySelectorAll("link")) link.remove();
+  for (const node of template.content.querySelectorAll("link, meta, base")) node.remove();
   element.append(template.content);
 }
 `;

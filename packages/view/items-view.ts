@@ -89,6 +89,9 @@ export function mountItems(
   const env: ItemEnv = {
     catalog,
     language: () => content.snapshot?.language ?? props.language,
+    // A snapshot the page holds may come from anywhere; only what the bound playground produced
+    // and still follows is its own.
+    foreign: () => !(ownOutput && props.playground && !props.playground.foreign),
     translator: () => messages.translator(),
     linker: () => linker,
     live: (item) => live && !!output() && !!item.id,
