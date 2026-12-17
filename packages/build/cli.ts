@@ -1049,7 +1049,7 @@ const VERIFY = command({
   summary: "Checks a built site that holds a playgrounds directory, as its host serves it.",
   args: ["<site-dir> --base <base>"],
   details:
-    "Reads the site's header file and applies it as the host does (packages/build/verify.ts,\ndocs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages, a\nmissing blob, and a rule the host would refuse.",
+    "Reads the site's header file and applies it as the host does (packages/build/verify.ts,\ndocs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages or that\nlimits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), a\nmissing blob, and a rule the host would refuse.",
   options: {
     base: {
       type: "string",

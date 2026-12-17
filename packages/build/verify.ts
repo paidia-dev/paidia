@@ -19,7 +19,9 @@
  *   - nothing detaches a header a host reserves, and the header file is
  *     within the host's rule and line limits;
  *   - the pages that hold a playground allow, in their own policy (a header
- *     or a meta element), the sources `headers.json` lists for pages.
+ *     or a meta element), the sources `headers.json` lists for pages, and
+ *     limit where a frame loads from: `frame-src` (or `child-src`, or
+ *     `default-src`) without `*`, a scheme alone or a host `*`.
  *
  * `cloudflare` and `netlify` read `_headers`; `nginx` and `caddy` have no
  * header file to apply here, so the file `paidia headers` renders for
@@ -191,11 +193,14 @@ export function allows(policy: string, directive: string, source: string): boole
   return list.includes("*") && /^https?:|^'self'$/.test(source);
 }
 
-/** The policies a page meets: its headers' and its meta elements'. */
+/**
+ * The enforced policies of the meta elements in `html`: `http-equiv` exactly
+ * `content-security-policy` (not `…-report-only`, which enforces nothing).
+ */
 function metaPolicies(html: string): string[] {
   const found: string[] = [];
   for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
-    if (!/http-equiv\s*=\s*["']?content-security-policy["']?/i.test(tag)) continue;
+    if (!/http-equiv\s*=\s*(["']?)content-security-policy\1(?=[\s/>])/i.test(tag)) continue;
     const content = /content\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
     const value = content?.[1] ?? content?.[2];
     if (value !== undefined)
@@ -209,6 +214,43 @@ function metaPolicies(html: string): string[] {
   }
   return found;
 }
+
+/**
+ * The meta policies a page enforces: those of its head, as a browser reads one (a meta policy
+ * in the body, a comment, `noscript` or `template` enforces nothing).
+ */
+function pageMetaPolicies(html: string): string[] {
+  const text = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(noscript|template)\b[\s\S]*?<\/\1\s*>/gi, "");
+  const start = /<head\b[^>]*>/i.exec(text);
+  const from = start ? start.index + start[0].length : 0;
+  const end = text.slice(from).search(/<\/head\s*>|<body\b/i);
+  return metaPolicies(end < 0 ? text.slice(from) : text.slice(from, from + end));
+}
+
+/** Each policy of a header's value: a comma separates two policies (CSP 3, §4.1). */
+const splitPolicies = (value: string): string[] =>
+  value
+    .split(",")
+    .map((policy) => policy.trim())
+    .filter((policy) => policy !== "");
+
+/** The `Content-Security-Policy` values of headers, whatever the case of their names. */
+const headerPolicies = (headers: Readonly<Record<string, string>>): string[] =>
+  Object.entries(headers)
+    .filter(([name]) => name.toLowerCase() === "content-security-policy")
+    .flatMap(([, value]) => splitPolicies(value));
+
+/**
+ * Whether a page holds a playground, as its HTML shows it: `<paidia-playground>`,
+ * `<paidia-items>`, or a code block that `upgrade()` makes one (`pre > code` with a
+ * `language-` class) on a page with a module script. An element a script makes is not seen.
+ */
+const holdsPlayground = (html: string): boolean =>
+  /<paidia-(?:playground|items)\b/i.test(html) ||
+  (/<pre\b[^>]*>\s*<code\b[^>]*\bclass\s*=\s*["']?[^"'>]*\blanguage-/i.test(html) &&
+    /<script\b[^>]*\btype\s*=\s*["']?module\b/i.test(html));
 
 // ---- the checks ---------------------------------------------------------------
 
@@ -464,7 +506,7 @@ const metaPagesCheck: Check = async ({ site, base, prefix, dir, host }) => {
   for (const file of await walk(site)) {
     if (!file.endsWith(".html") || (base !== "/" && join(site, file).startsWith(dir))) continue;
     const html = await readFile(join(site, file), "utf8");
-    if (!/<paidia-playground\b/i.test(html)) continue;
+    if (!holdsPlayground(html)) continue;
     pages++;
     const path = `${prefix}${file}`.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
     const csp = firstMetaPolicy(html);
@@ -598,27 +640,58 @@ const renderedFileCheck: Check = async ({ dir, base, host, data, options }) => {
 const FRAME_DIRECTIVES = FALLBACK["frame-src"] ?? [];
 
 /**
- * The pages that hold a playground allow what `headers.json` lists for pages. A page whose
- * policy limits no frame is a warning: the frames' own policies still hold.
+ * A source that lets a frame load from a host the site does not name: `*`, a scheme alone
+ * (`https:`; `data:` and `blob:` reach no host), or a host that is `*` (`https://*`, `*:443`).
+ */
+const anyHost = (source: string): boolean =>
+  source === "*" ||
+  (/^[a-z][a-z0-9+.-]*:$/.test(source) && source !== "data:" && source !== "blob:") ||
+  /^(?:[a-z][a-z0-9+.-]*:\/\/)?\*(?::(?:\d+|\*))?(?:\/.*)?$/.test(source);
+
+/**
+ * What a policy says of where a frame loads from: `none` for no `frame-src`, `child-src` or
+ * `default-src`, the directive and source that allow any host, or `limited`.
+ */
+function frameLimit(policy: string): "none" | "limited" | { directive: string; source: string } {
+  const directives = parsePolicy(policy);
+  const directive = FRAME_DIRECTIVES.find((name) => directives.has(name));
+  if (directive === undefined) return "none";
+  const open = directives.get(directive)?.find((source) => anyHost(source.toLowerCase()));
+  return open === undefined ? "limited" : { directive, source: open };
+}
+
+/** What a page without a limit on its frames loses (docs/hosts.md). */
+const UNLIMITED =
+  "nothing on the page limits where a frame loads from, which is the second guard behind each frame's own policy (a frame that navigates itself reaches that host; docs/hosts.md)";
+
+/**
+ * The pages that hold a playground allow what `headers.json` lists for pages, and limit where a
+ * frame loads from: one of the policies a page meets has `frame-src` (or `child-src`, or
+ * `default-src`) without a source that allows any host. Where the page's headers are the
+ * server's own (nginx, Caddy), only its meta policies are read, and a page that none of them
+ * limits is a warning.
  */
 const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
   const findings: Finding[] = [];
-  const warnings: Finding[] = [];
   const headerFile =
     host === "cloudflare" || host === "netlify"
       ? parseHeadersFile(await readFile(join(site, "_headers"), "utf8").catch(() => ""))
       : undefined;
+  // Where every policy the page meets is read here (not nginx's or Caddy's own for pages).
+  const known = headerFile !== undefined || host === "none";
   let pages = 0;
+  const unread: string[] = [];
   for (const file of await walk(site)) {
     if (!file.endsWith(".html") || (base !== "/" && join(site, file).startsWith(dir))) continue;
     const html = await readFile(join(site, file), "utf8");
-    if (!/<paidia-playground\b/i.test(html)) continue;
+    if (!holdsPlayground(html)) continue;
     pages++;
     const path = `${prefix}${file}`.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    // Each rule's value and each comma-separated policy in it is a policy of its own.
     const policies = [
-      ...(headerFile ? [headersAt(path, headerFile.blocks)["Content-Security-Policy"]] : []),
-      ...metaPolicies(html),
-    ].filter((p): p is string => p !== undefined);
+      ...(headerFile ? headerPolicies(headersAt(path, headerFile.blocks)) : []),
+      ...pageMetaPolicies(html),
+    ];
     for (const policy of policies)
       for (const [directive, sources] of Object.entries(data.page))
         for (const source of sources)
@@ -626,19 +699,22 @@ const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
             findings.push(
               fail(`page ${path}`, `its policy does not allow ${source} in ${directive}`),
             );
-    // Where every policy the page meets is read here (not nginx's or Caddy's own for pages).
-    const known = headerFile !== undefined || host === "none";
-    if (
-      known &&
-      !policies.some((policy) => FRAME_DIRECTIVES.some((d) => parsePolicy(policy).has(d)))
-    )
-      warnings.push({
-        check: `page ${path}`,
-        ok: true,
-        warning: true,
-        message:
-          "its policy has no frame-src, child-src or default-src: nothing on the page limits where a frame loads from (docs/hosts.md)",
-      });
+    // The browser enforces every policy, so one that limits frames is enough. A page with no
+    // policy on a host that sends no headers already fails for that (`metaPagesCheck`).
+    const limits = policies.map(frameLimit);
+    if (limits.includes("limited") || (host === "none" && policies.length === 0)) continue;
+    if (!known) unread.push(path);
+    else {
+      const open = limits.find((l) => typeof l === "object");
+      findings.push(
+        fail(
+          `page ${path}`,
+          open === undefined
+            ? `its policy has no frame-src, child-src or default-src: ${UNLIMITED}`
+            : `its ${open.directive} allows any host (${open.source}): ${UNLIMITED}`,
+        ),
+      );
+    }
   }
   if (findings.length === 0)
     findings.push(
@@ -646,10 +722,17 @@ const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
         "pages",
         pages === 0
           ? "no page holds a playground"
-          : `${pages} pages allow the playgrounds' sources`,
+          : `${pages} pages allow the playgrounds' sources and limit where a frame loads from`,
       ),
     );
-  return [...findings, ...warnings];
+  if (unread.length > 0)
+    findings.push({
+      check: "pages' headers",
+      ok: true,
+      warning: true,
+      message: `${host} sends the pages' headers from its own configuration, which verify does not read: the policy of ${unread.join(", ")} needs frame-src (or child-src, default-src) without a source that allows any host (docs/hosts.md)`,
+    });
+  return findings;
 };
 
 /** Each message catalogue the index lists is there, has its hash, and is sound (D81). */

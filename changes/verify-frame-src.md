@@ -1,6 +1,6 @@
 ---
 audience: sites
-kind: feature
+kind: breaking
 ---
 
-`paidia verify` and the Astro integration warn about a page with playgrounds whose policies have no `frame-src`, `child-src` or `default-src`: nothing on it limits where a frame loads from. A finding has `warning: true` for it, and passes.
+`paidia verify` and the Astro integration fail a page with playgrounds none of whose policies limits where a frame loads from: no `frame-src`, `child-src` or `default-src`, or one that allows any host (`*`, `https:`, `https://*`). The finding names the page; `frame-src 'self'` passes. For nginx and Caddy, whose page headers verify does not read, it is a warning (`warning: true`).

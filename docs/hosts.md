@@ -16,11 +16,19 @@ paidia verify dist --base /paidia/ --host cloudflare
 it and fails on a frame with no policy or two, a frame document that is not the framework's (not
 named by its content, another script or element, another kind's policy), a page policy that does
 not allow the page sources `headers.json` lists (`frame-src 'self'`, `connect-src 'self'`,
-`script-src 'self'`, `img-src blob:`), a missing blob, an `index.json` path that leaves its
-directory, and a rule the host would refuse (too many, too long, or the reserved header name). It
-warns about a page whose policies have no `frame-src`, `child-src` or `default-src` (read from
-`_headers` or the page's meta element: not for nginx or Caddy, whose page headers are the site's).
-The Astro integration and `checks.playgrounds-site` run it for you.
+`script-src 'self'`, `img-src blob:`) or that limits no frame, a missing blob, an `index.json`
+path that leaves its directory, and a rule the host would refuse (too many, too long, or the
+reserved header name). A page with a playground limits its frames when one of its policies (from
+`_headers` or its meta element) has `frame-src`, else `child-src`, else `default-src`, with no
+source that allows any host: not `*`, a scheme alone (`https:`) or a host `*` (`https://*`). Without
+that the page loses the second guard behind each frame's own policy (below), and `verify` names
+the page. For nginx and Caddy, whose page headers are the site's own configuration, it reads only
+the meta elements and warns instead. Each policy counts alone (two rules at a path are two
+policies), and a meta policy only in the head and not `Content-Security-Policy-Report-Only`. A
+page is one with a playground when its HTML shows `<paidia-playground>`, `<paidia-items>` or a
+code block `upgrade()` turns into one; a page whose elements only a script makes is not checked.
+`paidia --help` and [cli.md](cli.md) list every command and
+option. The Astro integration and `checks.playgrounds-site` run it for you.
 `verify` and `paidia serve` read a rule's path pattern with one matcher, as Cloudflare and
 Netlify do: `*` stands for any characters, `/` too, and `:name` for one path segment.
 

@@ -121,23 +121,131 @@ describe("verifySite", () => {
     ]);
   });
 
-  it("warns about a page whose policies limit no frame, and passes it", async () => {
-    const warned = async (root: string) =>
-      (await verifySite(root, { base: "/paidia/" })).filter((f) => f.warning);
-    expect(await warned(await site())).toEqual([]);
-    const none = await site((parts) => {
-      parts.headers = parts.headers.replace(/ {2}Content-Security-Policy: [^\n]*\n/, "");
-      parts.page = parts.page.replace(/<meta [^>]*>/, "");
-    });
-    expect(await failures(none)).toEqual([]);
-    const found = await warned(none);
-    expect(found.map((f) => [f.check, f.ok])).toEqual([["page /page/", true]]);
-    expect(found[0]?.message).toMatch(/no frame-src, child-src or default-src/);
-    const scriptsOnly = await site((parts) => {
-      parts.headers = parts.headers.replace(PAGE_POLICY, "script-src 'self'");
-      parts.page = parts.page.replace(/<meta [^>]*>/, "");
-    });
-    expect((await warned(scriptsOnly)).map((f) => f.check)).toEqual(["page /page/"]);
+  it("fails a page whose policies limit no frame, or let one load from any host", async () => {
+    /** The page's failures when its header and its meta element hold `policy` (none: removed). */
+    const verdict = async (policy: string | undefined, host?: "nginx") => {
+      const root = await site((parts) => {
+        parts.headers =
+          policy === undefined
+            ? parts.headers.replace(/ {2}Content-Security-Policy: [^\n]*\n/, "")
+            : parts.headers.replace(PAGE_POLICY, policy);
+        parts.page =
+          policy === undefined
+            ? parts.page.replace(/<meta [^>]*>/, "")
+            : parts.page.replace(
+                PAGE_POLICY.replaceAll("'", "&#39;"),
+                policy.replaceAll("'", "&#39;"),
+              );
+      });
+      const findings = await verifySite(root, { base: "/paidia/", ...(host ? { host } : {}) });
+      return {
+        failed: findings.filter((f) => !f.ok).map((f) => `${f.check}: ${f.message}`),
+        warned: findings.filter((f) => f.warning).map((f) => f.check),
+      };
+    };
+    expect(await verdict(PAGE_POLICY)).toEqual({ failed: [], warned: [] });
+    /** The page's sources other than frames. */
+    const OTHERS = "script-src 'self'; connect-src 'self'; img-src 'self' blob:";
+    // A strict list, and `child-src` or `default-src` in frame-src's place.
+    for (const strict of [
+      "frame-src 'self' https://frames.example",
+      "child-src 'self'",
+      "default-src 'self'",
+      "default-src 'none'; frame-src 'self' data: blob: https://*.example",
+    ])
+      expect(await verdict(`${OTHERS}; ${strict}`), strict).toEqual({
+        failed: [],
+        warned: [],
+      });
+    const none = await verdict(undefined);
+    expect(none.failed).toEqual([
+      expect.stringMatching(
+        /^page \/page\/: its policy has no frame-src, child-src or default-src: nothing on the page limits where a frame loads from/,
+      ),
+    ]);
+    expect((await verdict("script-src 'self'")).failed).toEqual(none.failed);
+    for (const [policy, words] of [
+      ["frame-src *", "its frame-src allows any host (*)"],
+      ["frame-src 'self' https:", "its frame-src allows any host (https:)"],
+      ["child-src 'self' https://*", "its child-src allows any host (https://*)"],
+      ["default-src 'self' http:", "its default-src allows any host (http:)"],
+    ] as const)
+      expect((await verdict(`${OTHERS}; ${policy}`)).failed, policy).toContainEqual(
+        expect.stringContaining(`page /page/: ${words}`),
+      );
+    // nginx sends the pages' headers from its own configuration: a warning, not a failure.
+    const nginx = await verdict(undefined, "nginx");
+    expect(nginx.failed.filter((f) => f.startsWith("page "))).toEqual([]);
+    expect(nginx.warned).toEqual(["pages' headers"]);
+  });
+
+  it("reads each enforced policy of a page alone: a report-only meta, two rules, a meta out of the head", async () => {
+    const OTHERS = "script-src 'self'; connect-src 'self'; img-src 'self' blob:";
+    /** The page's failures, with `headers` as its `/*` lines and `page` as its HTML. */
+    const pageFailures = async (headers: string, page: string) => {
+      const root = await site((parts) => {
+        parts.headers = parts.headers.replace(
+          `/*\n  Content-Security-Policy: ${PAGE_POLICY}\n`,
+          `/*\n${headers}`,
+        );
+        parts.page = page;
+      });
+      return (await failures(root))
+        .filter((f) => f.check.startsWith("page "))
+        .map((f) => f.message);
+    };
+    const playground = '<paidia-playground language="echo">x</paidia-playground>';
+    const meta = (equiv: string, policy: string) =>
+      `<meta http-equiv="${equiv}" content="${policy.replaceAll("'", "&#39;")}">`;
+    // A report-only policy enforces nothing.
+    expect(
+      await pageFailures(
+        `  Content-Security-Policy: ${OTHERS}\n`,
+        `<!doctype html>${meta("Content-Security-Policy-Report-Only", "frame-src 'self'")}${playground}`,
+      ),
+    ).toEqual([expect.stringMatching(/^its policy has no frame-src/)]);
+    // Two rules at one path are two policies, and the browser enforces each.
+    expect(
+      await pageFailures(
+        `  Content-Security-Policy: ${OTHERS}; frame-src 'self' https:\n/page/*\n  content-security-policy: ${OTHERS}\n`,
+        `<!doctype html>${playground}`,
+      ),
+    ).toEqual([expect.stringMatching(/^its frame-src allows any host \(https:\)/)]);
+    expect(
+      await pageFailures(
+        `  Content-Security-Policy: ${OTHERS}\n/page/*\n  CONTENT-SECURITY-POLICY: frame-src 'self'\n`,
+        `<!doctype html>${playground}`,
+      ),
+    ).toEqual([]);
+    // A meta policy counts only in the head, outside a comment, `noscript` and `template`.
+    for (const page of [
+      `<!doctype html><head><!-- ${meta("content-security-policy", "frame-src 'self'")} --></head><body>${playground}`,
+      `<!doctype html><head><noscript>${meta("content-security-policy", "frame-src 'self'")}</noscript></head>${playground}`,
+      `<!doctype html><head></head><body>${meta("content-security-policy", "frame-src 'self'")}${playground}`,
+    ])
+      expect(await pageFailures(`  Content-Security-Policy: ${OTHERS}\n`, page), page).toHaveLength(
+        1,
+      );
+    expect(
+      await pageFailures(
+        `  Content-Security-Policy: ${OTHERS}\n`,
+        `<!doctype html><head>${meta("content-security-policy", "frame-src 'self'")}</head><body>${playground}`,
+      ),
+    ).toEqual([]);
+    // `<paidia-items>`, and a code block that `upgrade()` turns into a playground, are playgrounds too.
+    for (const page of [
+      "<!doctype html><paidia-items></paidia-items>",
+      '<!doctype html><script type="module" src="/a.js"></script><pre><code class="language-echo">x</code></pre>',
+    ])
+      expect(await pageFailures(`  Content-Security-Policy: ${OTHERS}\n`, page), page).toHaveLength(
+        1,
+      );
+    expect(
+      await pageFailures(
+        `  Content-Security-Policy: ${OTHERS}\n`,
+        '<!doctype html><pre><code class="language-echo">x</code></pre>',
+      ),
+    ).toEqual([]);
   });
 
   it("fails a missing blob, a changed blob and an index that is not valid", async () => {
