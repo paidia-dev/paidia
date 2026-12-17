@@ -64,6 +64,14 @@ export const FAILURES_BEFORE_PAUSE = 3;
 /** The time in which `FAILURES_BEFORE_PAUSE` failures end the restarts, in ms (D147). */
 export const FAILURE_WINDOW_MS = 10_000;
 
+/**
+ * How long a worker in the browser has to say it started, in ms (D147): a backstop against a
+ * worker that never does, not a budget, so it is long enough for the slowest real start (a
+ * compiler of hundreds of MB on a slow phone). The page's limit, which no worker or manifest
+ * changes. A worker on a remote has the remote's (`REMOTE_START_MS`).
+ */
+export const WORKER_START_MS = 300_000;
+
 const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0;
 
 /** The workers: their launchers, the router over them, and what starts and restarts them again. */
@@ -338,12 +346,16 @@ async function startWorkers(
       : (me.workers.launcher as Launcher).start(w.id, v.entry, v.module ?? false, files[i] ?? {});
   }
   const launched = wanted.map((i) => mine.launched[i] as Launched);
-  const readies = await until(mine.signal, Promise.allSettled(launched.map((l) => l.ready))).catch(
-    (error: unknown) => {
-      for (const i of wanted) mine.drop(i);
-      throw error;
-    },
-  );
+  const ready = launched.map((l, k) => {
+    const i = wanted[k] as number;
+    return placement[i]
+      ? l.ready
+      : inTime(mine, l.ready, (me.engine.manifest.workers[i] as { id: string }).id);
+  });
+  const readies = await until(mine.signal, Promise.allSettled(ready)).catch((error: unknown) => {
+    for (const i of wanted) mine.drop(i);
+    throw error;
+  });
   const refused = wanted.filter((_, k) => readies[k]?.status === "rejected");
   if (refused.length > 0) {
     const errors = refused.map((i) => (readies[wanted.indexOf(i)] as PromiseRejectedResult).reason);
@@ -377,6 +389,33 @@ async function startWorkers(
     me.placement.refusals.delete(i);
   }
   me.workers.started = true;
+}
+
+/**
+ * `ready`, or a `worker-failed` once `WORKER_START_MS` passed without it: a worker that never says
+ * it started does not hold its role's start for good.
+ */
+function inTime(mine: Generation, ready: Promise<void>, id: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new PlaygroundError(
+            "worker-failed",
+            `the worker ${id} did not start within ${WORKER_START_MS / 1000} s`,
+            { ms: WORKER_START_MS },
+          ),
+        ),
+      WORKER_START_MS,
+    );
+  });
+  const stop = () => clearTimeout(timer);
+  mine.signal.addEventListener("abort", stop, { once: true });
+  return Promise.race([ready, late]).finally(() => {
+    stop();
+    mine.signal.removeEventListener("abort", stop);
+  });
 }
 
 /** A worker of the manifest as the router sees it. */

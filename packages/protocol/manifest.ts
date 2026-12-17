@@ -191,9 +191,11 @@ export const SERVES = ["lsp", "outputs"] as const;
 export const remoteDecl = object({
   build: string({ pattern: /^[0-9a-f]{64}$/ }),
   /**
-   * The patience, in ms, for a cold start of the engine behind this worker
-   * (what a host's `languageTimeoutMs` allows it to initialise; a prover's
-   * libraries). The queue's wait is before the start and never counts.
+   * How long, in ms, a host waits for the remote's `welcome`, in place of its
+   * default (30 s): an engine slow to start cold (a prover's libraries). The
+   * time runs from when the host opens the socket: the ticket and a wait in the
+   * remote's queue count. A variant in the browser has the host's own limit,
+   * which this does not change.
    */
   startMs: optional(number({ integer: true, minimum: 1000 })),
 });

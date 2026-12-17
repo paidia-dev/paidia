@@ -132,7 +132,8 @@ added without a new version.
   its own (§3.2). With it, `variants` may be empty. `build` is the sha256 (hex) of the worker's
   entry in `remote.json` (§8.2). `startMs` (at least 1000) is how long a host waits for the
   remote's `welcome` (§8.1) from the socket's open, the queue included, in place of its default
-  (30 s): an engine that is slow to start. A worker with no `remote` needs at least one variant.
+  (30 s): an engine that is slow to start. It does not change how long a variant in the browser
+  may take to start (§3.1). A worker with no `remote` needs at least one variant.
 - **A variant** has these fields:
   - `runtime`: `wasm` or `js`.
   - `entry`: the worker script.
@@ -181,7 +182,9 @@ The frame's origin is opaque, and its policy allows no request.
     `import()` a `blob:` URL). The kit's world has no `process`, as a browser worker has
     none.
   - `self.playground.starting(promise)`: your worker is not ready until every promise given
-    to it resolves, and is *unavailable* if one rejects. For a runtime that loads after your
+    to it resolves, and is *unavailable* if one rejects. A worker that is not ready 5 minutes
+    after the host started it is *unavailable* too: a backstop against one that never says so,
+    not a budget; nothing in a package changes that limit. For a runtime that loads after your
     entry returned (a WebAssembly module): without it the host would call the worker ready
     too soon, and a module that does not compile could not fall back to the next variant.
 

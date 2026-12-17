@@ -16,7 +16,7 @@ import { applyChanges } from "../protocol/text.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { open } from "./connection.ts";
 import { Engine, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
-import { FAILURES_BEFORE_PAUSE } from "./engine/workers.ts";
+import { FAILURES_BEFORE_PAUSE, WORKER_START_MS } from "./engine/workers.ts";
 import { readerToken } from "./node.ts";
 import { Client, Timeout } from "./rpc.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
@@ -724,6 +724,34 @@ describe("engine", () => {
     expect(engine.state).toEqual({ kind: "failed", reason: "no gc here" });
     await engine.activate();
     expect(engine.state.kind).toBe("ready");
+  });
+
+  it("fails a start whose worker never says it started, and starts again at the next activation", async () => {
+    vi.useFakeTimers();
+    try {
+      const { engine, starting, log } = spoken(() => {});
+      starting.ready = () => new Promise(() => {});
+      const activation = engine.activate();
+      activation.catch(() => {});
+      // Each variant's worker waits the page's limit once, then the engine is failed with the reason.
+      for (const started of [1, 2]) {
+        await vi.waitUntil(() => log.length === started);
+        await vi.advanceTimersByTimeAsync(WORKER_START_MS);
+      }
+      await expect(activation).rejects.toMatchObject({
+        code: "worker-failed",
+        ms: WORKER_START_MS,
+      });
+      expect(engine.state).toEqual({
+        kind: "failed",
+        reason: `the worker server did not start within ${WORKER_START_MS / 1000} s`,
+      });
+      starting.ready = () => Promise.resolve();
+      await engine.activate();
+      expect(engine.state.kind).toBe("ready");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("survives a worker that answers wrongly, and reports it", async () => {
