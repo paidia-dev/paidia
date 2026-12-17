@@ -40,7 +40,7 @@
 
   onMount(() => {
     // The elements' definition, in the browser only.
-    void import("paidia/element/define");
+    void import("@paidia/core/element/define");
   });
 
   // The views a site registered (itemView, controlView) mount with this component's contexts.

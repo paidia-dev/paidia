@@ -3,7 +3,7 @@
 // Do not edit: `node packages/adapters/gen/write.ts --write`.
 
 import type { HTMLAttributes } from "preact";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaItemsElement, PaidiaItemsAttributes } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaItemsElement, PaidiaItemsAttributes } from "@paidia/core/element";
 
 declare module "preact" {
   namespace JSX {

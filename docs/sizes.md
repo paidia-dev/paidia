@@ -106,7 +106,7 @@ What each module of [`modules.md`](modules.md#every-module) adds to the modules 
 | `sandbox-markup` | 273 |
 | `sandbox-autorun` | 484 |
 | `dagre` | 14684 |
-| `index` | 12743 |
+| `index` | 12747 |
 | `highlight` | 35700 |
 | `highlight-build` | 53755 |
 | `items-api` | 6905 |

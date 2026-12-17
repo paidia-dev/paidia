@@ -1,0 +1,16 @@
+LICENSE-APACHE
+LICENSE-MIT
+LICENSES/Apache-2.0.txt
+LICENSES/MIT.txt
+README.md
+REUSE.toml
+dist/generated/Playground.svelte
+dist/generated/PlaygroundControl.svelte
+dist/generated/PlaygroundItems.svelte
+dist/generated/PlaygroundOutput.svelte
+dist/host.js
+dist/index.js
+dist/portals.js
+dist/state.js
+dist/views.js
+package.json

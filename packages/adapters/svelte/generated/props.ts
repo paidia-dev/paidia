@@ -4,7 +4,7 @@
 
 import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
-import type { PaidiaPlaygroundElement, PaidiaControlElement, PaidiaOutputElement, PaidiaItemsElement, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaControlElement, PaidiaOutputElement, PaidiaItemsElement, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "@paidia/core/element";
 
 /** Props of `<Playground>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
 export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children" | "onchange"> {

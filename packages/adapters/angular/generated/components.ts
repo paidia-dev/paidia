@@ -16,7 +16,7 @@ import {
 } from "@angular/core";
 import type { FormValueControl } from "@angular/forms/signals";
 import { ownElement } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "../../../element/generated/elements.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, ExampleItem, Item, Live, Marker, MessageOverrides, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, RunInfo, RunOptions, StorageOption, TextChange } from "@paidia/core/element";
 
 let defined: Promise<unknown> | undefined;
 
@@ -27,7 +27,7 @@ let defined: Promise<unknown> | undefined;
  */
 export function defineElements(): Promise<void> {
   if (typeof customElements === "undefined") return Promise.resolve();
-  defined ??= import("paidia/element/define");
+  defined ??= import("@paidia/core/element/define");
   return defined.then(() => undefined);
 }
 

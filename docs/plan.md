@@ -160,3 +160,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D145](decisions/D145.md). Sessions and input during a run: the seams in the protocol, kernel and model (2026-12-16)
 - [D146](decisions/D146.md). The browser tests run as checks side by side, each on the files it reads (2026-12-16)
 - [D147](decisions/D147.md). A worker that keeps failing pauses its restarts; the stores keep the input (2026-12-16)
+- [D148](decisions/D148.md). Twelve npm packages: `@paidia/core`, one per framework, and the four scoped ones (2026-12-17)

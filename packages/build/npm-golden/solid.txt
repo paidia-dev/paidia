@@ -1,0 +1,12 @@
+LICENSE-APACHE
+LICENSE-MIT
+LICENSES/Apache-2.0.txt
+LICENSES/MIT.txt
+README.md
+REUSE.toml
+dist/generated/components.js
+dist/index.js
+dist/portals.js
+dist/state.js
+dist/views.js
+package.json

@@ -1,0 +1,10 @@
+LICENSE-APACHE
+LICENSE-MIT
+LICENSES/Apache-2.0.txt
+LICENSES/MIT.txt
+README.md
+REUSE.toml
+dist/Playground.astro
+dist/index.js
+dist/satteri.js
+package.json

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/web-types",
-  "name": "paidia",
+  "name": "@paidia/core",
   "version": "1.0.0-rc.0",
   "description-markup": "markdown",
   "contributions": {
