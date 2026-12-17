@@ -3,7 +3,7 @@
 The reference of the four custom elements, generated from `packages/element/api.ts` (do not
 edit it by hand: `node packages/adapters/gen/write.ts --write`). `paidia/element/define` defines
 them under these names; `paidia/element` exports the classes alone. How to use them is in
-the README; the look, with every custom property and how to add a stylesheet, is in
+[sites.md](sites.md); the look, with every custom property and how to add a stylesheet, is in
 [styling.md](styling.md); what the sandbox holds, and that the site's `run()` of a link's
 program waits for the reader, is in [sandbox.md](sandbox.md). A member that is not listed here is not
 part of the API.
@@ -17,7 +17,7 @@ wrappers an attribute is a camelCase prop (`storageKey`, `readOnly`, `htmlFor`),
 The Vue and Svelte wrappers keep the attributes' names, camelCased (`readonly`, `storageKey`, `for`): a Vue
 event is `@x` (`@change`, `v-model`) and a Svelte one the prop `onx` (`onchange`, `bind:value`). Angular's
 components (Angular 19 or later) take signal inputs and outputs (`[(value)]`, `[formField]`, `(edited)`), and
-`paidia/angular` reads the model as signals; only `[formField]` needs `@angular/forms` 21.1 or later. The README's "Frameworks" section has the rest.
+`paidia/angular` reads the model as signals; only `[formField]` needs `@angular/forms` 21.1 or later. [frameworks.md](frameworks.md) has the rest.
 
 `upgrade(selector?, options?)` (from `paidia/element`; or `data-upgrade="<selector>"` on the
 one script in `<head>` that loads `define.js`) wraps plain `<pre><code class="language-x">` blocks, the default
@@ -25,7 +25,7 @@ selector, in a `<paidia-playground>`. A block gives the element its text, its la
 `language-x`, `lang-x` or `highlight-x`, `data-lang` or `data-language`, or Pandoc's `sourceCode x`, on the
 `<code>`, the `<pre>` or the one or two `<div>`s around it: the output of Hugo, MkDocs, Sphinx, Jekyll,
 Zola, mdBook and Pandoc, docs/sites.md) and these `data-pg-*` attributes only: `id`, `depends-on`, `markers` (lines and plain text; a
-`/regex/` is dropped), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`), `readonly` (a flag). It never gives `src`, `integrity`,
+`/regex/` is dropped), `argv`, `title`, `label`, `tabs`, `editor` (`none`, `plain`, `basic`, `full`), `inputs`, `readonly` and `autorun` (flags). It never gives `src`, `integrity`,
 `remote`, `base`, `scope`, `storage`, `storage-key`, `share` or `load`, and only a language the
 base's index lists is upgraded. This wrap is the only change an element makes to the page's nodes.
 With `{ observe: true, signal }` it also upgrades blocks that arrive later, one pass per frame, until
