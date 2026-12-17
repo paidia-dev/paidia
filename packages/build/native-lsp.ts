@@ -14,9 +14,11 @@
  * Only these URI fields of LSP are rewritten: `uri`, `rootUri`, `targetUri`,
  * `scopeUri`, `oldUri`, `newUri`, and the keys of a workspace edit's `changes`;
  * never text that happens to contain the prefix. A name that would leave the
- * working directory is refused. A place outside it that the server names (a
- * library's source) reaches the host as one constant, `playground://outside/`,
- * so none of these fields holds a path of the remote.
+ * working directory is refused: a request that names one gets a JSON-RPC error
+ * for its id (`InvalidParams`), a notification is dropped, and the server goes
+ * on. A place outside it that the server names (a library's source) reaches the
+ * host as one constant, `playground://outside/`, so none of these fields holds a
+ * path of the remote.
  *
  * Everything else the server says passes as it is and can name such a path: its
  * free text; LSP's other URIs (`CodeDescription.href`, `DocumentLink.target`,
@@ -35,7 +37,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { applyChanges, encodeFrame, FrameDecoder } from "../protocol/index.ts";
+import { applyChanges, encodeFrame, ErrorCodes, FrameDecoder } from "../protocol/index.ts";
 
 const HOST_SCHEME = "playground:///";
 /**
@@ -48,8 +50,20 @@ const MAX_BYTES = 16 * 1024 * 1024;
 /** The members of an LSP message whose URI is rewritten. */
 const URI_FIELDS = new Set(["uri", "rootUri", "targetUri", "scopeUri", "oldUri", "newUri"]);
 
+/** A host's message that names a place outside the working directory; `id` is its request's. */
+export class OutsideName extends Error {
+  readonly id: string | number | undefined;
+  constructor(id: string | number | undefined) {
+    super("a document name that leaves the working directory");
+    this.id = id;
+  }
+}
+
 export interface Bridge {
-  /** The host's message, for the server (documents are saved first). */
+  /**
+   * The host's message, for the server (documents are saved first). Rejects with `OutsideName`
+   * for one that names a place outside the working directory.
+   */
   toServer(text: string): Promise<string>;
   /** The server's message, for the host. */
   toHost(text: string): string;
@@ -73,6 +87,9 @@ export function pathOf(uri: string, root: string): string | undefined {
   return path.startsWith(root + sep) ? path : undefined;
 }
 
+/** Thrown inside the bridge for a name that leaves the working directory. */
+class Leaves extends Error {}
+
 export function bridge(rootDir: string): Bridge {
   const root = resolve(rootDir);
   const base = fileBase(root);
@@ -82,7 +99,7 @@ export function bridge(rootDir: string): Bridge {
     // The host's root is the working directory itself.
     if (uri === HOST_SCHEME) return pathToFileURL(root).href;
     const path = pathOf(uri, root);
-    if (path === undefined) throw new Error("a document name that leaves the working directory");
+    if (path === undefined) throw new Leaves();
     return pathToFileURL(path).href;
   };
   const toHostUri = (uri: string): string => {
@@ -127,7 +144,7 @@ export function bridge(rootDir: string): Bridge {
     const uri = p?.textDocument?.uri;
     if (typeof uri !== "string") return;
     const path = pathOf(uri, root);
-    if (path === undefined) throw new Error("a document name that leaves the working directory");
+    if (path === undefined) throw new Leaves();
     if (message.method === "textDocument/didOpen") {
       const text = p?.textDocument?.text ?? "";
       open.set(uri, text);
@@ -146,11 +163,20 @@ export function bridge(rootDir: string): Bridge {
   return {
     async toServer(text) {
       const message = JSON.parse(text) as {
+        id?: unknown;
         method?: string;
         params?: Record<string, unknown>;
       };
-      if (message.method?.startsWith("textDocument/did")) await save(message);
-      const out = rewrite(message, toFile) as typeof message;
+      const id =
+        typeof message.id === "string" || typeof message.id === "number" ? message.id : undefined;
+      let out: typeof message;
+      try {
+        if (message.method?.startsWith("textDocument/did")) await save(message);
+        out = rewrite(message, toFile) as typeof message;
+      } catch (error) {
+        if (error instanceof Leaves) throw new OutsideName(id);
+        throw error;
+      }
       if (message.method === "initialize" && out.params) {
         // The server is in a process namespace of its own: the host's pid means nothing to it.
         out.params["processId"] = null;
@@ -198,7 +224,22 @@ export async function runLsp(server: LspCommand): Promise<number> {
     try {
       for (const text of fromHost.push(chunk))
         queue = queue.then(async () => {
-          child.stdin?.write(encodeFrame(await b.toServer(text)));
+          try {
+            child.stdin?.write(encodeFrame(await b.toServer(text)));
+          } catch (error) {
+            if (!(error instanceof OutsideName)) throw error;
+            // The host gets the error in the server's place; a notification gets nothing.
+            if (error.id !== undefined)
+              process.stdout.write(
+                encodeFrame(
+                  JSON.stringify({
+                    jsonrpc: "2.0",
+                    id: error.id,
+                    error: { code: ErrorCodes.InvalidParams, message: error.message },
+                  }),
+                ),
+              );
+          }
         });
       queue = queue.catch((error: unknown) => {
         console.error(error instanceof Error ? error.message : error);

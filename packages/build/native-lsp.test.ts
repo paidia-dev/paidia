@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { encodeFrame, FrameDecoder } from "../protocol/index.ts";
-import { bridge, pathOf } from "./native-lsp.ts";
+import { bridge, OutsideName, pathOf } from "./native-lsp.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: parsed JSON, read by path.
 type Json = any;
@@ -97,6 +97,16 @@ describe("bridge", () => {
       ).rejects.toThrow(/leaves the working directory/);
     expect(pathOf("playground:///%2e%2e/x", dir)).toBeUndefined();
     expect(pathOf("file:///etc/passwd", dir)).toBeUndefined();
+    // A request that names such a place is refused with its id, for the host's error.
+    await expect(
+      b.toServer(
+        JSON.stringify({
+          id: 3,
+          method: "codeAction/resolve",
+          params: { title: "t", data: { uri: "playground://outside/" } },
+        }),
+      ),
+    ).rejects.toEqual(expect.objectContaining({ constructor: OutsideName, id: 3 }));
   });
 
   it("sends the server no process id and the file root", async () => {
@@ -116,7 +126,7 @@ describe("bridge", () => {
 });
 
 describe("worker lsp", () => {
-  it("runs a server behind the bridge: a request in, a response with the host's names out", async () => {
+  it("runs a server behind the bridge: a request in, a response with the host's names out, an outside name refused", async () => {
     const dir = await mkdtemp(join(tmpdir(), "lsp-run-"));
     // A server that answers any request with the document URI it was given, and a diagnostic for it.
     await writeFile(
@@ -159,9 +169,11 @@ process.stdin.on("data", (c) => {
       { stdio: ["pipe", "pipe", "inherit"] },
     );
     const decoder = new FrameDecoder(1 << 20);
-    const answer = new Promise<Record<string, Json>>((resolve) =>
+    const replies: Record<string, Json>[] = [];
+    const answers = new Promise<Record<string, Json>[]>((resolve) =>
       child.stdout.on("data", (c: Uint8Array) => {
-        for (const text of decoder.push(c)) resolve(JSON.parse(text));
+        for (const text of decoder.push(c)) replies.push(JSON.parse(text));
+        if (replies.length === 2) resolve(replies);
       }),
     );
     const uri = "playground:///s/main.x";
@@ -171,6 +183,17 @@ process.stdin.on("data", (c) => {
           jsonrpc: "2.0",
           method: "textDocument/didOpen",
           params: { textDocument: { uri, languageId: "x", version: 1, text: "from the page" } },
+        }),
+      ),
+    );
+    // A request that names a place outside the working directory: an error, and the server lives.
+    child.stdin.write(
+      encodeFrame(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 5,
+          method: "codeAction/resolve",
+          params: { title: "t", data: { uri: "playground://outside/" } },
         }),
       ),
     );
@@ -184,8 +207,13 @@ process.stdin.on("data", (c) => {
         }),
       ),
     );
-    const reply = await answer;
+    const [refused, reply = {}] = await answers;
     child.kill();
+    expect(refused).toEqual({
+      jsonrpc: "2.0",
+      id: 5,
+      error: { code: -32602, message: "a document name that leaves the working directory" },
+    });
     expect(reply["id"]).toBe(7);
     // The server read the file the bridge wrote, and the host sees its own name again.
     expect(reply["result"]).toEqual({ contents: "from the page", uri });

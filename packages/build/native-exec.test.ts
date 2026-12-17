@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { cp, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -53,6 +55,41 @@ describe("parseExecArgs", () => {
     expect(() => parseExecArgs([...base, "--step", 'run=["y"]', "--file", "f"])).toThrow(
       /share a name/,
     );
+  });
+});
+
+describe("worker exec as a program", () => {
+  it("exits 0 with nothing on stderr when its standard input ends", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "exec-pkg-"));
+    await cp(echo, dir, { recursive: true });
+    await assemble(
+      dir,
+      JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource,
+    );
+    const child = spawn(
+      node,
+      [
+        join(import.meta.dirname, "cli.ts"),
+        "worker",
+        "exec",
+        dir,
+        "server",
+        "--file",
+        "main.txt",
+        "--step",
+        'run=["true"]',
+      ],
+      {
+        stdio: ["ignore", "ignore", "pipe"],
+        env: { ...process.env, PLAYGROUND_WORK: await mkdtemp(join(tmpdir(), "exec-work-")) },
+      },
+    );
+    let stderr = "";
+    child.stderr.on("data", (c: Uint8Array) => {
+      stderr += String(c);
+    });
+    const [code] = (await once(child, "exit")) as [number | null];
+    expect({ code, stderr }).toEqual({ code: 0, stderr: "" });
   });
 });
 

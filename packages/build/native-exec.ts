@@ -335,6 +335,10 @@ export async function runExec(
     console.error(error instanceof Error ? error.message : String(error));
     return 2;
   }
-  void input;
-  return new Promise<number>(() => {});
+  return new Promise<number>((done) => {
+    input.once("end", () => {
+      ended.abort();
+      done(0);
+    });
+  });
 }
