@@ -28,7 +28,7 @@ import {
   prefixSoon,
   trackText,
 } from "./document.ts";
-import { editorPartsChanged } from "./editor-attach.ts";
+import { editorPartsChanged, linesPartsChanged } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import {
   forwarded,
@@ -191,6 +191,9 @@ export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promis
  * still tries it. Resolves when those are in.
  */
 export async function loadWanted(me: Parts): Promise<void> {
+  // The options changed (`update()`): the parts' `lines` follow `disable` on a rung with no editor
+  // to make again (D152).
+  linesPartsChanged(me);
   if (me.disposed || me.hosts.rows.size === 0) return;
   const options = featureOptions(me);
   const conn = me.session.conn;

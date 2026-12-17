@@ -19,9 +19,15 @@
  * - **Edits** the reader types, pastes or drops are typed input; undo and redo are not (the
  *   same split as CodeMirror's `input.type` events). A site's calls (`applyLocal`, `insert`,
  *   `setText`) set the value directly: the browser may drop its undo steps then.
+ * - **Lines** (`lines`, D152): a layer over the field, one element per line of the code, that a
+ *   feature's `lines` part marks and numbers; made when a part first asks. A hidden line is not
+ *   in the field: the field holds the lines shown, `text()` and every offset the adapter gives
+ *   or takes are the whole code's. The reader's edit of a hidden line or the line breaks around
+ *   it is undone; a site's shows the line again.
  */
-import { checkChanges, diffText, type TextChange } from "../changes.ts";
+import { applyTextChanges, checkChanges, diffText, type TextChange } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
+import type { CodeLines } from "../model/feature.ts";
 import {
   createTranslator,
   onLocales,
@@ -29,20 +35,52 @@ import {
   type Translator,
   watchLanguage,
 } from "../i18n.ts";
-import { adoptStyles, sheetOf } from "../styles.ts";
+import { adoptStyles, keepSlot, sheetOf } from "../styles.ts";
+import type { HiddenLines } from "./lines.ts";
 import CSS from "./plain.css?raw";
 
 /** What the plain field needs of the options: CodeMirror's `highlighter` and `language` it does not. */
 export type PlainOptions = Omit<EditorOptions, "highlighter" | "language">;
 
+/** The module of the lines (`editor/lines.ts`, the chunk `editor-lines`), loaded only for a `lines` part. */
+export type LinesModule = typeof import("./lines.ts");
+
 export interface PlainEditor extends EditorAdapter {
   readonly field: HTMLTextAreaElement;
+  /**
+   * The field's lines, for the features' `lines` parts (D152): only this field gives them. The
+   * model calls it once it loaded the module of the lines; the same lines at each call.
+   */
+  linesWith(module: LinesModule): CodeLines;
 }
 
 const REQUIRED_CSS = `
-:host { display: block; }
+:host { display: block; position: relative; }
 :host([hidden]) { display: none; }
+.pg-lines { position: absolute; inset-block-start: 0; inset-inline: 0; box-sizing: border-box;
+  margin: 0; overflow: hidden; pointer-events: none; color: transparent; border: 0 solid transparent;
+  white-space: pre-wrap; overflow-wrap: normal; direction: ltr; unicode-bidi: isolate; }
 `;
+
+/** What the layer of lines takes from the field's computed style, to lie over its lines. */
+const GEOMETRY = [
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "line-height",
+  "letter-spacing",
+  "word-spacing",
+  "tab-size",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+];
 
 const PARTS = "editor-view editor-scroller editor-content";
 
@@ -88,6 +126,63 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   field.readOnly = options.readOnly ?? false;
   field.value = options.doc;
   root.append(description, field);
+  keepSlot(root);
+
+  /** The whole code: the lines the field shows and the hidden ones (D152). */
+  let full = options.doc;
+  /** The hidden lines: none until a part asks for the lines (`linesWith`). */
+  let hidden: HiddenLines | undefined;
+  const hiding = (): boolean => (hidden?.size ?? 0) > 0;
+  /** Where each line the field shows starts, in the code and in the field; none while all are shown. */
+  let shownAt: { code: number[]; field: number[] } | undefined;
+  /** The layer of lines over the field, made when a part first asks (`lines`). */
+  let layer: HTMLDivElement | undefined;
+  const lineListeners = new Set<() => void>();
+
+  /** The text the field shows: the code without its hidden lines. */
+  const shownText = (): string => {
+    const off = hidden?.lines(full);
+    if (!off || off.size === 0) {
+      shownAt = undefined;
+      return full;
+    }
+    const code: number[] = [];
+    const at: number[] = [];
+    const out: string[] = [];
+    let length = 0;
+    let start = 0;
+    full.split("\n").forEach((line, i) => {
+      const lineStart = start;
+      start += line.length + 1;
+      if (off.has(i)) return;
+      code.push(lineStart);
+      at.push(length);
+      out.push(line);
+      length += line.length + 1;
+    });
+    shownAt = { code, field: at };
+    return out.join("\n");
+  };
+  /** An offset of the field in the code. */
+  const toCode = (at: number): number => {
+    if (!shownAt) return at;
+    const { code, field: starts } = shownAt;
+    let i = starts.length - 1;
+    while (i > 0 && (starts[i] as number) > at) i--;
+    return i < 0 ? full.length : (code[i] as number) + at - (starts[i] as number);
+  };
+  /** An offset of the code in the field: a place in hidden lines is the start of the next line shown. */
+  const toField = (at: number): number => {
+    if (!shownAt) return at;
+    const { code, field: starts } = shownAt;
+    for (let i = 0; i < code.length; i++) {
+      const start = code[i] as number;
+      const end = start + ((starts[i + 1] ?? field.value.length + 1) - (starts[i] as number) - 1);
+      if (at < start) return starts[i] as number;
+      if (at <= end) return (starts[i] as number) + at - start;
+    }
+    return field.value.length;
+  };
 
   /** The text the listeners last heard, to tell what an `input` changed. */
   let last = field.value;
@@ -121,24 +216,89 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
           if (field.offsetWidth === width) return;
           width = field.offsetWidth;
           grow();
+          align();
         })
       : undefined;
   resized?.observe(field);
 
-  /** What a change of the text tells the listeners. */
-  const changed = (before: string, typed: boolean, local: boolean) => {
-    const text = field.value;
-    last = text;
+  /** The layer lies over the field: its geometry, its height and its scroll. */
+  const align = () => {
+    if (!layer) return;
+    const computed = getComputedStyle(field);
+    for (const name of GEOMETRY) layer.style.setProperty(name, computed.getPropertyValue(name));
+    layer.style.blockSize = `${field.offsetHeight}px`;
+    layer.scrollLeft = field.scrollLeft;
+  };
+  /** The lines again, new elements each: after a change of the code or of the hidden lines. */
+  const drawLines = () => {
+    if (!layer) return;
+    const off = hidden?.lines(full) ?? new Set<number>();
+    layer.replaceChildren(
+      ...full.split("\n").map((line, i) => {
+        const element = document.createElement("div");
+        // An empty line is a line's height too.
+        element.textContent = line || "\u200b";
+        element.hidden = off.has(i);
+        return element;
+      }),
+    );
+    align();
+    for (const listener of [...lineListeners]) listener();
+  };
+  /** The field shows the code as it is now, the selection kept (`code`: it in the code). */
+  const show = (code = { from: toCode(field.selectionStart), to: toCode(field.selectionEnd) }) => {
+    field.value = shownText();
+    field.setSelectionRange(toField(code.from), toField(code.to));
+    last = field.value;
     grow();
-    if (local) options.onLocalChange?.(diffText(before, text), text, typed);
-    options.onChange?.(text, !local);
+    drawLines();
+  };
+
+  /** What a change of the code (from `before`) tells the listeners. */
+  const changed = (
+    before: string,
+    typed: boolean,
+    local: boolean,
+    changes?: readonly TextChange[],
+  ) => {
+    last = field.value;
+    grow();
+    drawLines();
+    if (local)
+      options.onLocalChange?.(changes ? [...changes] : diffText(before, full), full, typed);
+    options.onChange?.(full, !local);
   };
 
   field.addEventListener("input", (event) => {
     const before = last;
     if (field.value === before) return;
     // Undo and redo are not the reader's typing; a paste, a drop, a deletion and a correction are.
-    changed(before, !(event as InputEvent).inputType?.startsWith("history"), true);
+    const typed = !(event as InputEvent).inputType?.startsWith("history");
+    const was = full;
+    if (!shownAt) {
+      full = field.value;
+      changed(was, typed, true);
+      return;
+    }
+    const changes = diffText(before, field.value).map((c) => ({
+      from: toCode(c.from),
+      to: toCode(c.to),
+      insert: c.insert,
+    }));
+    if (hidden?.reached(changes)) {
+      // Hidden lines and the breaks around them are not the reader's to edit (D152).
+      const at = changes[0]?.from ?? 0;
+      field.value = before;
+      field.setSelectionRange(toField(at), toField(at));
+      return;
+    }
+    full = applyTextChanges(full, changes);
+    hidden?.map(changes);
+    shownText();
+    changed(was, typed, true, changes);
+  });
+  field.addEventListener("scroll", () => {
+    if (layer) layer.scrollLeft = field.scrollLeft;
   });
   field.addEventListener("focus", () => options.onFocus?.());
   field.addEventListener("blur", () => {
@@ -209,7 +369,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
 
   /** Replaces the text with `changes` (against the current text), keeping the selection where it was. */
   const apply = (changes: readonly TextChange[]): void => {
-    checkChanges(changes, field.value.length);
+    checkChanges(changes, full.length);
     /** Where a position of the old text is in the new one. */
     const map = (at: number): number => {
       let shift = 0;
@@ -219,14 +379,59 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       }
       return at + shift;
     };
+    if (hidden && hiding()) {
+      // A change into hidden lines shows them again; the field shows the lines shown after it.
+      const code = { from: map(toCode(field.selectionStart)), to: map(toCode(field.selectionEnd)) };
+      full = applyTextChanges(full, changes);
+      hidden.map(changes);
+      show(code);
+      return;
+    }
     const from = map(field.selectionStart);
     const to = map(field.selectionEnd);
     for (const c of [...changes].reverse()) field.setRangeText(c.insert, c.from, c.to, "preserve");
     field.setSelectionRange(from, to);
+    full = field.value;
+  };
+
+  /** The layer of lines, made at a part's first call. */
+  const ensureLayer = (): HTMLDivElement => {
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.className = "pg-lines";
+      layer.setAttribute("aria-hidden", "true");
+      root.append(layer);
+      drawLines();
+    }
+    return layer;
+  };
+  let lines: CodeLines | undefined;
+  const linesWith = (module: LinesModule): CodeLines => {
+    if (lines) return lines;
+    const held = new module.HiddenLines();
+    hidden = held;
+    lines = {
+      elements: () => [...ensureLayer().children] as HTMLElement[],
+      hide: (from, to) => {
+        ensureLayer();
+        const showAgain = held.add(full, from, to);
+        show();
+        return () => {
+          if (showAgain()) show();
+        };
+      },
+      number: (line) => module.shownNumber(held.lines(full), module.lineStarts(full).length, line),
+      onChange: (listener) => {
+        lineListeners.add(listener);
+        return () => lineListeners.delete(listener);
+      },
+    };
+    return lines;
   };
 
   return {
     field,
+    linesWith,
     prefixLines: 0,
     setReadOnly: (readOnly) => {
       field.readOnly = readOnly;
@@ -234,32 +439,43 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     setKeymap: () => Promise.resolve(),
     applyRemote: (changes) => {
       if (changes.length === 0) return;
-      const before = field.value;
+      const before = full;
       apply(changes);
-      if (field.value !== before) changed(before, false, false);
+      if (full !== before) changed(before, false, false);
     },
     applyLocal: (changes) => {
       if (changes.length === 0) return;
-      const before = field.value;
+      const before = full;
       apply(changes);
-      if (field.value !== before) changed(before, true, true);
+      if (full !== before) changed(before, true, true, changes);
     },
-    selection: () => ({ from: field.selectionStart, to: field.selectionEnd }),
+    selection: () => ({ from: toCode(field.selectionStart), to: toCode(field.selectionEnd) }),
     setText: (text) => {
-      const before = field.value;
+      const before = full;
       if (text === before) return;
-      field.value = text;
+      if (hiding()) apply(diffText(before, text));
+      else {
+        field.value = text;
+        full = text;
+      }
       changed(before, false, true);
     },
     setPrefix: () => {},
-    text: () => field.value,
+    text: () => full,
     insert: (text, at) => {
       if (field.readOnly) return false;
-      const before = field.value;
+      const before = full;
       const end = at === "end";
-      const from = end ? before.length : field.selectionStart;
-      const to = end ? before.length : field.selectionEnd;
-      field.setRangeText(text, from, to, "end");
+      const from = end ? before.length : toCode(field.selectionStart);
+      const to = end ? before.length : toCode(field.selectionEnd);
+      if (hiding()) {
+        apply([{ from, to, insert: text }]);
+        const caret = toField(from + text.length);
+        field.setSelectionRange(caret, caret);
+      } else {
+        field.setRangeText(text, from, to, "end");
+        full = field.value;
+      }
       changed(before, true, true);
       return true;
     },
@@ -274,6 +490,8 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     destroy: () => {
       stopFollowing();
       resized?.disconnect();
+      lineListeners.clear();
+      layer?.remove();
       field.remove();
       description.remove();
     },

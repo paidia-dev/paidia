@@ -1,7 +1,8 @@
 /**
  * The model's editor (docs/plan.md D114, D120, D137, D138): `attach()` and `detach()`, the rung
  * the options ask for, the adapter made for it (each a dynamic import), read-only and `edit()`,
- * and the features' editor parts, extended into every editor that is mounted.
+ * and the features' editor parts, extended into every editor that is mounted, or called with the
+ * lines of the field or of the static code shown (D152).
  */
 
 import type { Extension } from "@codemirror/state";
@@ -11,10 +12,11 @@ import { own } from "../../protocol/freeze.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorFactory } from "../editor.ts";
 import type { ExtensionSlot } from "../editor/extend.ts";
+import type { LinesModule, PlainEditor } from "../editor/plain.ts";
 import type { MessageKey } from "../i18n.ts";
-import { codeChanged, editorPrefix, localChange } from "./document.ts";
+import { codeChanged, editorPrefix, localChange, trust } from "./document.ts";
 import { asError } from "./errors.ts";
-import type { EditorContext, EditorPart } from "./feature.ts";
+import type { CodeLines, Disposer, EditorContext, EditorPart, LinesContext } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import { followEdit } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
@@ -28,6 +30,12 @@ const EDITORS = {
   plain: { load: () => import("../editor/plain.ts").then((m) => m.createPlainEditor) },
   codemirror: { load: () => import("../editor.ts").then((m) => m.createEditor) },
 };
+
+/**
+ * The lines of the `plain` field and of the static code (D152): a chunk loaded only once a
+ * feature's `lines` part needs them.
+ */
+const LINES = { load: () => import("../editor/lines.ts") };
 
 /**
  * A control's key in the editor (D116, D138): what the editor gives each key press to. Its chunk
@@ -58,6 +66,16 @@ interface Held {
   context: EditorContext | undefined;
 }
 
+/** What a part's `lines` module gives: what it does to the lines shown now, and its undoing. */
+type LinesMaker = (lines: CodeLines, context: LinesContext) => Disposer;
+
+/** One part's call on the lines shown now (D152): the lines and context it was called for, its disposer. */
+interface LinesHeld {
+  readonly lines: CodeLines;
+  readonly context: LinesContext;
+  dispose: Disposer | undefined;
+}
+
 /** A model's editor: the host element and the adapter. */
 export class AttachState {
   host: HTMLElement | undefined;
@@ -70,6 +88,25 @@ export class AttachState {
   readonly held = new Map<EditorPart, Held>();
   /** The site's `editorExtensions` as a part, made at the first mount that has some (`sitePart`). */
   sitePart: EditorPart | undefined;
+  /**
+   * The static code's lines a page handed to `attach`; the `CodeLines` over them are made, in a
+   * chunk of their own, only once a feature's `lines` part needs them on `none` (D152).
+   */
+  staticLines:
+    | {
+        host: HTMLElement;
+        shown: StaticLines;
+        lines: (CodeLines & { destroy(): void }) | undefined;
+      }
+    | undefined;
+  /** The module of the lines, once a part needed it (`LINES`). */
+  linesModule: LinesModule | undefined;
+  /** What shows again each line a part hid, until it is shown: all at once when the document becomes foreign. */
+  readonly hidden = new Set<() => void>();
+  /** Each part's `lines` module, loaded once for the playground's life. */
+  readonly loadedLines = new WeakMap<EditorPart, Promise<LinesMaker | undefined>>();
+  /** Each part's call on the lines shown now; emptied when they go. */
+  readonly linesHeld = new Map<EditorPart, LinesHeld>();
   /** The site's own editor (`attach(host, { editor })`), else the built-in CodeMirror one. */
   adapter: EditorFactory | undefined;
   /** The editor made is the `plain` rung's field (D120), not CodeMirror: a change of rung between them makes it again. */
@@ -120,6 +157,11 @@ export function attach(
     if (me.attach.editor) me.model.detach();
     me.attach.host = host;
   }
+  if (options.lines) {
+    me.attach.staticLines?.lines?.destroy();
+    me.attach.staticLines = { host, shown: options.lines, lines: undefined };
+  }
+  linesPartsChanged(me);
   if (options.defer || editorRung(me) === "none") return Promise.resolve();
   const mode = me.model.load;
   if (mode === "eager" || me.attach.editor) return needEditor(me).then(() => undefined);
@@ -257,10 +299,11 @@ function sitePart(me: Parts): EditorPart | undefined {
  * the order they were added in whatever loads first; once its module is loaded it is called with
  * the editor's context and its extension fills the slot. When the context changes it is called
  * again and the slot replaced; a part taken away empties its slot. The site's extensions are the
- * first part (`sitePart`). On `plain` and `none`, and in an editor without `extend()`, no part is
- * loaded.
+ * first part (`sitePart`). On `plain` and `none`, and in an editor without `extend()`, no part's
+ * CodeMirror module is loaded; the parts' `lines` follow first (`linesPartsChanged`).
  */
 export function editorPartsChanged(me: Parts): void {
+  linesPartsChanged(me);
   const editor = me.attach.editor;
   const context = partContext(me);
   const site = context ? sitePart(me) : undefined;
@@ -294,6 +337,149 @@ export function editorPartsChanged(me: Parts): void {
   }
 }
 
+/**
+ * The lines shown now and what a `lines` part is called with: the built-in field's on `plain`
+ * (a site's own editor gives none), the static code's on `none`.
+ */
+function linesNow(me: Parts): { lines: CodeLines; context: LinesContext } | undefined {
+  const rung = editorRung(me);
+  const host = me.attach.host;
+  const module = me.attach.linesModule;
+  const shown = me.attach.staticLines;
+  if (module && rung === "none" && shown && shown.host === host && !shown.lines)
+    shown.lines = module.staticCodeLines(shown.shown, () => me.document.code);
+  const lines =
+    rung === "plain" && me.attach.editorPlain && module
+      ? (me.attach.editor as PlainEditor | undefined)?.linesWith(module)
+      : rung === "none" && host && shown?.host === host
+        ? shown.lines
+        : undefined;
+  if (!lines || !host || (rung !== "plain" && rung !== "none")) return undefined;
+  return {
+    lines: guarded(me, lines),
+    context: { rung, disabled: new Set(me.options.disable ?? []) },
+  };
+}
+
+/** Whether a `lines` part would have lines now, once the module of the lines is in. */
+function linesWanted(me: Parts): boolean {
+  const rung = editorRung(me);
+  const host = me.attach.host;
+  if (!host) return false;
+  if (rung === "plain") return me.attach.editorPlain && me.attach.editor !== undefined;
+  return rung === "none" && me.attach.staticLines?.host === host;
+}
+
+/** The lines a part is given, one object for each lines shown (see `guarded`). */
+const guards = new WeakMap<CodeLines, CodeLines>();
+
+/**
+ * The lines as a part gets them (D152): `hide()` does nothing while the document is foreign, and
+ * each line a part hid shows again when it becomes foreign (`linesTrustChanged`), so the reader
+ * never runs foreign text they cannot see.
+ */
+function guarded(me: Parts, lines: CodeLines): CodeLines {
+  let given = guards.get(lines);
+  if (!given) {
+    given = Object.freeze({
+      elements: () => lines.elements(),
+      hide: (from: number, to: number) => {
+        if (trust(me) === "foreign") return () => {};
+        const show = lines.hide(from, to);
+        const again = () => {
+          if (!me.attach.hidden.delete(again)) return;
+          show();
+        };
+        me.attach.hidden.add(again);
+        return again;
+      },
+      number: (line: number) => lines.number(line),
+      onChange: (listener: () => void) => lines.onChange(listener),
+    });
+    guards.set(lines, given);
+  }
+  return given;
+}
+
+/** The document's text or provenance changed: if it is foreign now, every line a part hid shows again (D152). */
+export function linesTrustChanged(me: Parts): void {
+  if (me.attach.hidden.size === 0 || trust(me) !== "foreign") return;
+  for (const again of [...me.attach.hidden]) again();
+}
+
+const sameLines = (a: LinesContext, b: LinesContext): boolean =>
+  a.rung === b.rung &&
+  a.disabled.size === b.disabled.size &&
+  [...a.disabled].every((f) => b.disabled.has(f));
+
+const linesOf = (part: EditorPart) => (Object.hasOwn(part, "lines") ? part.lines : undefined);
+
+/** A part's `lines` module, loaded once; one that fails to load is said once and left out. */
+function loadLines(me: Parts, part: EditorPart): Promise<LinesMaker | undefined> {
+  let loading = me.attach.loadedLines.get(part);
+  if (!loading) {
+    loading = Promise.resolve()
+      .then(() => linesOf(part)?.load())
+      .catch((error: unknown) => {
+        console.error(PART_FAILED, error);
+        return undefined;
+      });
+    me.attach.loadedLines.set(part, loading);
+  }
+  return loading;
+}
+
+/** Calls a part's disposer; one that throws is said, and the others still run. */
+function undo(held: LinesHeld): void {
+  try {
+    held.dispose?.();
+  } catch (error) {
+    console.error(PART_FAILED, error);
+  }
+}
+
+/**
+ * Brings the lines shown now in line with the features' `lines` parts (D152), as
+ * `editorPartsChanged` does the CodeMirror ones: at each mount, change of rung, of the context and
+ * of the parts, and when the lines go. A part is called once its module is loaded, with the lines
+ * and the context; when either changes, or the part is taken away, its disposer is called first.
+ */
+export function linesPartsChanged(me: Parts): void {
+  const now = linesNow(me);
+  const parts = [...me.hosts.editorParts].filter((part) => linesOf(part));
+  if (parts.length > 0 && !me.attach.linesModule && linesWanted(me))
+    void LINES.load().then((module) => {
+      if (me.attach.linesModule) return;
+      me.attach.linesModule = module;
+      linesPartsChanged(me);
+    });
+  for (const [part, held] of me.attach.linesHeld)
+    if (
+      !now ||
+      !parts.includes(part) ||
+      held.lines !== now.lines ||
+      !sameLines(held.context, now.context)
+    ) {
+      me.attach.linesHeld.delete(part);
+      undo(held);
+    }
+  if (!now) return;
+  for (const part of parts) {
+    if (me.attach.linesHeld.has(part)) continue;
+    const mine: LinesHeld = { lines: now.lines, context: now.context, dispose: undefined };
+    me.attach.linesHeld.set(part, mine);
+    void loadLines(me, part).then((make) => {
+      // The lines went, or the part was taken away, while the module loaded.
+      if (!make || me.attach.linesHeld.get(part) !== mine) return;
+      try {
+        mine.dispose = make(mine.lines, mine.context);
+      } catch (error) {
+        console.error(PART_FAILED, error);
+      }
+    });
+  }
+}
+
 /** The editor goes, its text stays: the page's own code shows again (`editor="none"`). */
 function dropEditor(me: Parts): void {
   const editor = me.attach.editor;
@@ -317,6 +503,7 @@ export function detach(me: Parts): void {
   me.attach.editorMaking = undefined;
   editor?.destroy();
   me.attach.host = undefined;
+  linesPartsChanged(me);
   if (me.session.headless || me.hosts.server?.open()) void syncHeadless(me).catch(() => {});
   editorIs(me, undefined);
   refresh(me);
@@ -442,6 +629,7 @@ export function editorIs(me: Parts, editor: EditorAdapter | undefined): void {
   // What was held was the slots of an editor that is gone.
   me.attach.held.clear();
   if (editor) editorPartsChanged(me);
+  else linesPartsChanged(me);
 }
 
 export function focus(me: Parts, given: FocusOptions & { at?: "start" | "end" } = {}): void {

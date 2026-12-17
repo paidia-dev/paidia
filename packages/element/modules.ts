@@ -328,6 +328,15 @@ export const MODULES = {
     entry: "core/editor/plain.ts",
     reach: "page",
   },
+  "editor-lines": {
+    holds:
+      "the lines a feature's `lines` part marks, numbers and hides on the `plain` field and the static code (D152)",
+    by: ["a site's feature with a `lines` part, on the `plain` and `none` rungs"],
+    loads: "mount",
+    needs: ["playground"],
+    entry: "core/editor/lines.ts",
+    reach: "page",
+  },
   "editor-basic": {
     holds:
       "CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place",

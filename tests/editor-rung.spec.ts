@@ -431,3 +431,58 @@ test("a site's control's key is not the reader's act: on a foreign document it r
       expect(await page.locator("iframe").count()).toBe(0);
     });
 });
+
+test("a feature's lines part marks and hides lines on plain and none, and again after each change of rung (D152)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // A site's feature whose part marks the first line and hides the second, at every drawing.
+  const script = `
+    import { configure } from "/element/define.js";
+    const feature = {
+      name: "acme.lines",
+      install(host) {
+        host.editor.part({
+          lines: {
+            load: async () => (lines) => {
+              const mark = () => lines.elements()[0]?.classList.add("acme-first");
+              const show = lines.hide(1, 1);
+              mark();
+              const off = lines.onChange(mark);
+              return () => { off(); show(); };
+            },
+          },
+        });
+        return {};
+      },
+    };
+    configure({ base: "/", features: { "acme.lines": { when: () => true, load: async () => ({ default: feature }) } } });
+    document.querySelector("main").innerHTML = ${JSON.stringify(
+      `<paidia-playground id="p" language="echo" base="/" editor="plain"><pre><code>${BODY}</code></pre></paidia-playground>`,
+    )};
+  `;
+  await page.route(`${FULL}/lines.js`, (route) =>
+    route.fulfill({ contentType: "text/javascript", body: script }),
+  );
+  await page.route(`${FULL}/lines.html`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><html lang="en"><title>lines</title><link rel="stylesheet" href="/element/static.css"><main></main><script type="module" src="/lines.js"></script></html>',
+    }),
+  );
+  await page.goto(`${FULL}/lines.html`);
+  const p = page.locator("#p");
+  const plain = async () => {
+    await expect(p.locator(".pg-lines > .acme-first")).toHaveText('echo "one"');
+    // The hidden line is not in the field; the code keeps it.
+    await expect(p.locator("textarea")).toHaveValue('echo "one"');
+    expect(await text(page)).toBe(BODY);
+  };
+  await plain();
+  await p.evaluate((el) => el.setAttribute("editor", "none"));
+  await expect(p.locator(".pg-static > .pg-line.acme-first")).toHaveText('echo "one"\n');
+  await expect(p.locator(".pg-static > .pg-line").nth(1)).toBeHidden();
+  await expect(p.locator(".pg-static > .pg-line").first()).toBeVisible();
+  await expect(p.locator(".pg-static")).not.toContainText("!wrong", { useInnerText: true });
+  await p.evaluate((el) => el.setAttribute("editor", "plain"));
+  await plain();
+});

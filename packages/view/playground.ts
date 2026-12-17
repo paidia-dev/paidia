@@ -28,7 +28,7 @@ import {
 import type { Token } from "../core/highlight.ts";
 import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
-import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
+import type { Playground, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import { settings } from "../kernel/index.ts";
 import { type DrawnControl, drawControl, type ExampleEntry } from "./controls.ts";
 import { type Entry, h, keyedList, set, setText } from "./dom.ts";
@@ -193,6 +193,15 @@ export function mountPlayground(
   // The code.
   const editor = h("div", { class: "pg-editor", part: "editor" });
   const staticCode = h("pre", { class: "pg-static" });
+  // Its lines, for the features' `lines` parts on `none` (D152): the core makes their `CodeLines`.
+  const linesDrawn = new Set<() => void>();
+  const staticLines: StaticLines = {
+    elements: () => [...staticCode.querySelectorAll<HTMLElement>(":scope > .pg-line")],
+    onDraw: (listener) => {
+      linesDrawn.add(listener);
+      return () => linesDrawn.delete(listener);
+    },
+  };
 
   // The lines below the code.
   const usesError = h("p", { class: "pg-status pg-status-failed", part: "status", role: "alert" });
@@ -420,18 +429,30 @@ export function mountPlayground(
     if (!staticCode.parentNode) editor.append(staticCode);
     set(staticCode, "class", slice.reserve ? "pg-static pg-reserve" : "pg-static");
     const { code, tokens } = slice;
-    const nodes: Node[] = [];
+    // One element per line, its line feed in it, so that a hidden line takes its feed with it.
+    const lines: Node[][] = [[]];
+    const add = (text: string, classes?: string) =>
+      text.split("\n").forEach((piece, i) => {
+        if (i > 0) lines.push([]);
+        if (piece)
+          (lines.at(-1) as Node[]).push(
+            classes ? h("span", { class: classes }, piece) : document.createTextNode(piece),
+          );
+      });
     let at = 0;
     for (const token of tokens) {
       if (token.from < at) continue;
-      if (token.from > at) nodes.push(document.createTextNode(code.slice(at, token.from)));
-      nodes.push(h("span", { class: token.classes }, code.slice(token.from, token.to)));
+      add(code.slice(at, token.from));
+      add(code.slice(token.from, token.to), token.classes);
       at = token.to;
     }
-    // A line feed after the code, which a `pre-wrap` box does not draw as a line: code ending in
-    // one keeps its last, empty line, as the editor shows it.
-    nodes.push(document.createTextNode(`${code.slice(at)}\n`));
-    staticCode.replaceChildren(...nodes);
+    add(code.slice(at));
+    // The last line's feed, which a `pre-wrap` box does not draw as a line: code ending in one
+    // keeps its last, empty line, as the editor shows it.
+    staticCode.replaceChildren(
+      ...lines.map((nodes) => h("span", { class: "pg-line" }, ...nodes, "\n")),
+    );
+    for (const listener of [...linesDrawn]) listener();
   }
 
   /** The live region, the indicator and the lines below the code. */
@@ -585,7 +606,7 @@ export function mountPlayground(
 
   // ---- the editor's host, and what wakes it
 
-  void pg.attach(editor, { defer: true });
+  void pg.attach(editor, { defer: true, lines: staticLines });
   const show = () => void pg.attach(editor).catch(() => {});
   let seen: IntersectionObserver | undefined;
   // The editor loads when first seen, focused or typed into.

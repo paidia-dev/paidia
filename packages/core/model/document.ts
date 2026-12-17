@@ -14,7 +14,7 @@ import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import type { Provenance } from "../storage.ts";
-import { needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
+import { linesTrustChanged, needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
 import type { StoredSource } from "./core-port.ts";
 import type {
   AfterPart,
@@ -128,6 +128,8 @@ export function trackText(me: Parts): { before: string; after: string } {
     me.document.textKey = key;
     me.document.composed = doc.text;
     me.document.since = performance.now();
+    // Foreign text hides nothing from the reader who runs it (D152).
+    if (doc.provenance === "foreign") linesTrustChanged(me);
   }
   return { before, after: me.document.composed };
 }

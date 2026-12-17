@@ -2,7 +2,9 @@
  * The features' editor parts (docs/plan.md D138), as a site's feature adds them: the model
  * extends each into every editor it mounts, after the site's `editorExtensions` and in the order
  * they were added, and makes each again when the editor's context changes. On an editor of the
- * site's own that offers `extend()`, over a state of `@codemirror/state` with no view.
+ * site's own that offers `extend()`, over a state of `@codemirror/state` with no view. A part's
+ * `lines` are called with the lines of the built-in field on `plain` (a stand-in here) and those
+ * the core makes of the static code a page hands to `attach()` on `none` (D152).
  */
 import { EditorState, type Extension, Facet, type TransactionSpec } from "@codemirror/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -11,12 +13,49 @@ import type { EngineState } from "../../kernel/engine.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
-import type { EditorContext, EditorPart, FeatureHost } from "../model/feature.ts";
+import type { CodeLines, EditorContext, EditorPart, FeatureHost } from "../model/feature.ts";
+import type { Playground } from "../facade.ts";
 import { createModel, type Model } from "../model/model.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 import { extender } from "./extend.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
+/** The built-in field, as the `plain` rung loads it: a stand-in whose lines say which field made them. */
+/** The lines of each plain field the mock made, in order. */
+const plainLines = vi.hoisted(() => [] as { hidden: number }[]);
+vi.mock("./plain.ts", () => {
+  let fields = 0;
+  return {
+    createPlainEditor: (options: { doc: string }) => {
+      const name = `field${++fields}`;
+      // The field's lines: their one element is the field's name; `hidden` counts the lines hidden.
+      const lines = {
+        hidden: 0,
+        elements: () => [name],
+        hide: () => {
+          lines.hidden++;
+          return () => lines.hidden--;
+        },
+        number: () => 1,
+        onChange: () => () => {},
+      };
+      plainLines.push(lines);
+      return {
+        linesWith: () => lines,
+        applyRemote: () => {},
+        applyLocal: () => {},
+        setText: () => {},
+        prefixLines: 0,
+        text: () => options.doc,
+        selection: () => ({ from: 0, to: 0 }),
+        setReadOnly: () => {},
+        setKeymap: async () => {},
+        setPrefix: () => {},
+        destroy: () => {},
+      };
+    },
+  };
+});
 vi.mock("../../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.get(scope),
 }));
@@ -199,5 +238,102 @@ describe("a feature's editor part (D138)", () => {
     const more = siteEditors();
     await fine.attach({} as HTMLElement, { editor: more.make });
     await vi.waitFor(() => expect(more.values()).toEqual(["own", "site", "part basic 0"]));
+  });
+});
+
+describe("a feature's lines part (D152)", () => {
+  it("is called with the field's lines on plain and the static code's on none, at each mount and change of rung, its disposer first", async () => {
+    const model = modelOf({ editor: "plain", code: "a\nb\nc" });
+    const calls: string[] = [];
+    let held: CodeLines | undefined;
+    addPart(model, "acme.lines", {
+      codemirror: { load: async () => named("cm") },
+      lines: {
+        load:
+          async () =>
+          (lines, { rung, disabled }) => {
+            const first: unknown = lines.elements()[0];
+            const name = typeof first === "string" ? first : "static";
+            held = lines;
+            calls.push(`on ${name} ${rung} ${[...disabled].join()}`);
+            return () => calls.push(`off ${name}`);
+          },
+      },
+    });
+    // The static code's lines, as a view hands them: one element per line, drawn again on a change.
+    const elements = [{ hidden: false }, { hidden: false }, { hidden: false }] as HTMLElement[];
+    let drew = () => {};
+    const shown = {
+      elements: () => elements,
+      onDraw: (listener: () => void) => {
+        drew = listener;
+        return () => {};
+      },
+    };
+    const host = {} as HTMLElement;
+    // `Playground.attach` types `lines`; `Model.attach` passes them on untyped.
+    await (model as unknown as Playground).attach(host, { lines: shown });
+    await vi.waitFor(() => expect(calls).toEqual(["on field1 plain "]));
+
+    // Down to none: the field's lines go, the core's of the static code come.
+    model.update({ editor: "none" });
+    await vi.waitFor(() => expect(calls.slice(1)).toEqual(["off field1", "on static none "]));
+    expect(held?.elements()).toBe(elements);
+    held?.hide(1, 1);
+    expect(elements.map((e) => e.hidden)).toEqual([false, true, false]);
+    expect([0, 1, 2].map((l) => held?.number(l))).toEqual([1, undefined, 2]);
+    // The hidden line follows a change of the code, at the next drawing.
+    model.code = "z\na\nb\nc";
+    drew();
+    expect(held?.number(2)).toBeUndefined();
+    // A change of context calls the part again.
+    model.update({ disable: ["hover"] });
+    await vi.waitFor(() => expect(calls.slice(3)).toEqual(["off static", "on static none hover"]));
+    // Up to plain: a new field and its lines.
+    model.update({ editor: "plain" });
+    await vi.waitFor(() => expect(calls.slice(5)).toEqual(["off static", "on field2 plain hover"]));
+    // A site's own editor gives no lines on plain.
+    const editors = siteEditors();
+    model.detach();
+    await model.attach(host, { editor: editors.make });
+    await vi.waitFor(() => expect(editors.made.length).toBeGreaterThan(0));
+    expect(calls.slice(7)).toEqual(["off field2"]);
+    // Back to none: the static code's lines stay with the host after the detach.
+    model.update({ editor: "none" });
+    await vi.waitFor(() => expect(calls.slice(8)).toEqual(["on static none hover"]));
+    model.detach();
+    expect(calls.slice(9)).toEqual(["off static"]);
+  });
+
+  it("hides nothing while the document is foreign, and shows every hidden line when it becomes foreign, on plain and none", async () => {
+    for (const rung of ["plain", "none"] as const) {
+      const model = modelOf({ editor: rung, code: "a\nb\nc" });
+      let held: CodeLines | undefined;
+      addPart(model, "acme.lines", {
+        lines: {
+          load: async () => (lines) => {
+            held = lines;
+            return () => {};
+          },
+        },
+      });
+      const elements = [{ hidden: false }, { hidden: false }, { hidden: false }] as HTMLElement[];
+      const shown = { elements: () => elements, onDraw: () => () => {} };
+      await (model as unknown as Playground).attach({} as HTMLElement, { lines: shown });
+      await vi.waitFor(() => expect(held).toBeDefined());
+      /** How many lines are hidden now, on this rung. */
+      const hiddenNow = () =>
+        rung === "plain"
+          ? (plainLines.at(-1)?.hidden ?? 0)
+          : elements.filter((e) => e.hidden).length;
+      held?.hide(1, 1);
+      expect(hiddenNow(), rung).toBe(1);
+      // A share link's text: what a part hid shows again, and it hides nothing more.
+      model.loadText("x\ny\nz", { provenance: "foreign" });
+      expect(hiddenNow(), rung).toBe(0);
+      held?.hide(0, 0);
+      expect(hiddenNow(), rung).toBe(0);
+      model.detach();
+    }
   });
 });
