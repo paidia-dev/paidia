@@ -25,7 +25,10 @@
  *   7. no request outside the package's files, ever;
  *   8. outputs alone (D113): a package with a worker that does not serve `outputs` starts only
  *      the workers that do, as the host does for Run with no language server, and its first
- *      example's outputs answer as with every worker.
+ *      example's outputs answer as with every worker;
+ *   9. stepping (D95): a package that declares `steps`, `checking`, `inspect` or `viewRange`
+ *      steps, says what it checks and gives a tag's detail as the protocol says
+ *      (`checks/steps.ts`).
  *
  * `Probes` the Node.js running it lacks skip that variant, with a note.
  * With `update`, the expected files are written instead of compared.
@@ -72,6 +75,7 @@ import { hasProbe, report } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { checkSession } from "./session.ts";
+import { checkSteps } from "./checks/steps.ts";
 import {
   describeClose,
   probeClose,
@@ -1237,6 +1241,7 @@ async function checkVariant(
   }
   if (named === undefined) return;
   await checkOutputsAlone(dir, manifest, chosen, label, options, note);
+  await checkSteps(dir, manifest, chosen, label, options, note);
   // The editor features again through the host's session (D85), while the editor's library
   // client remains: on workers of its own, started once the kit's have stopped (a remote may
   // run one jail at a time), which the session initializes as a page does (D84).
