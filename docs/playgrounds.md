@@ -119,8 +119,9 @@ fence's `inputs` flag does the same): an output whose package declares `takes` o
 shows fields below the code for its standard input, its arguments and its options, and sends them
 with every run. Without `inputs` a playground has none and keeps its height. `argv="--fast"` on
 the element is the arguments sent to an output that takes them, and the first text of the
-arguments' field; the reader's input is kept and shared with the code, the arguments never are
-(D91).
+arguments' field; a child `<template data-stdin>` (a `stdin` part fence, a script's `stdin`
+option) is likewise the standard input sent, and the first text of its field (D152). The reader's
+input is kept and shared with the code, the arguments never are (D91).
 
 A program that reads its input while it runs asks for each line, where its package declares the
 feature `input`: a line below the output shows its prompt, Enter sends the line, Ctrl+D or "End

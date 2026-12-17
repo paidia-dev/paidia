@@ -9,7 +9,8 @@
  * - `argv` starts as the site's `argv` option (the element's attribute, a fence's `argv`, a block's
  *   `data-pg-argv`) and is then the reader's; it is never stored and never in a share link, so
  *   no stored program or link can pass arguments the page did not write;
- * - `stdin` and the chosen options start empty and are kept with the code where `storage` and
+ * - `stdin` starts as the site's `stdin` option (a part fence's `<template data-stdin>`, D152), the
+ *   chosen options empty; both are then the reader's, kept with the code where `storage` and
  *   `share` are on, as the reader's input.
  *
  * The fields are the site's choice: the table loads it only for a playground with the `inputs`
@@ -96,7 +97,7 @@ export const input = coreFeature({
           o.id,
           {
             kinds: kinds(),
-            stdin: "",
+            stdin: o.takes?.includes("stdin") ? (host.options().stdin ?? "") : "",
             argv: host.options().argv ?? "",
             options: {},
           } satisfies InputValues,
@@ -148,7 +149,7 @@ export const input = coreFeature({
             options[id] = value;
         next[decl.id] = {
           ...into,
-          stdin: decl.takes?.includes("stdin") ? (ownValue(entry, "stdin") ?? "") : "",
+          stdin: decl.takes?.includes("stdin") ? (ownValue(entry, "stdin") ?? into.stdin) : "",
           options,
         };
       }
@@ -170,7 +171,7 @@ export const input = coreFeature({
         ...(Object.keys(options).length > 0 ? { options } : {}),
       };
     });
-    // The page's text again: the page's `argv`, nothing typed.
+    // The page's text again: the page's `argv` and `stdin`, nothing typed.
     host.onReset(() => slice.set({ input: initial() }));
 
     return { set, carried, take };

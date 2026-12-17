@@ -79,8 +79,9 @@ const asksInput = (manifest: Manifest) =>
 export const FEATURES: readonly AnyFeatureRow[] = [
   {
     name: "argv",
-    // The page's own `argv` reaches a run; with `inputs` the `input` feature holds it (D91).
-    when: { option: (o) => Boolean(o.argv) && !o.inputs },
+    // The page's own `argv` and `stdin` reach a run; with `inputs` the `input` feature
+    // holds them (D91, D152).
+    when: { option: (o) => Boolean(o.argv || o.stdin) && !o.inputs },
     load: () => import("./argv.ts").then((m) => m.argv),
   },
   {

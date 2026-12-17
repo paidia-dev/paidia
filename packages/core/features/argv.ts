@@ -1,15 +1,16 @@
 /**
- * The page's own `argv` (docs/plan.md D91): the element's `argv` attribute, a fence's `argv`, a
- * block's `data-pg-argv`. A run of an output that takes `argv` sends it split into arguments, as
- * the option is when the run starts. The table loads it for a playground that has `argv` and no
- * `inputs`: with `inputs` the `input` feature holds it as the arguments field's first text. Never
- * from a share link or the store.
+ * The page's own `argv` and `stdin` (docs/plan.md D91, D152): the element's `argv` attribute, a
+ * fence's `argv`, a block's `data-pg-argv`; a part fence's `<template data-stdin>`, a script's
+ * `stdin` option. A run of an output that takes `argv` sends it split into arguments, and one that
+ * takes `stdin` the text, as the options are when the run starts. The table loads it for a
+ * playground that has either and no `inputs`: with `inputs` the `input` feature holds them as the
+ * fields' first texts. Never from a share link or the store.
  */
 import { splitArgv } from "../argv.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 
-/** What `feature("argv")` gives: nothing, it only supplies the page's `argv` to each run. */
+/** What `feature("argv")` gives: nothing, it only supplies the page's `argv` and `stdin` to each run. */
 export type ArgvApi = Record<never, never>;
 
 declare module "../model/feature.ts" {
@@ -23,9 +24,13 @@ export const argv = coreFeature({
   install: (host: FeatureHost): ArgvApi => {
     host.run.inputs((_output, given) => {
       const options = host.options();
-      // The call's own arguments win, and with `inputs` the field holds the page's.
-      if (given.argv !== undefined || options.inputs) return given;
-      return { ...given, argv: splitArgv(options.argv ?? "") };
+      // The call's own values win, and with `inputs` the fields hold the page's.
+      if (options.inputs) return given;
+      return {
+        ...given,
+        ...(given.argv === undefined ? { argv: splitArgv(options.argv ?? "") } : {}),
+        ...(given.stdin === undefined && options.stdin ? { stdin: options.stdin } : {}),
+      };
     });
     return {};
   },

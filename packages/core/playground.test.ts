@@ -346,6 +346,26 @@ describe("the model: running", () => {
     expect(pg.outputs[0]).toMatchObject({ takes: ["stdin", "argv"] });
   });
 
+  it("sends the page's `stdin` to each run of an output that takes it, the option live (D152)", async () => {
+    const m = manifest({
+      outputs: [
+        { id: "run", title: "Output", triggers: ["run"], takes: ["stdin"] },
+        { id: "plain", title: "Plain", triggers: ["run"] },
+      ] as OutputDecl[],
+    });
+    const { pg, engine } = rig({ stdin: "page" }, m);
+    await pg.run();
+    expect(engine.produced[0]).toMatchObject({ output: "run", stdin: "page" });
+    expect(engine.produced[1]).not.toHaveProperty("stdin");
+    pg.update({ stdin: "later" });
+    await pg.run("run", { stdin: "call" });
+    await pg.run("run");
+    expect(engine.produced.slice(2).map((p) => (p as { stdin?: string }).stdin)).toEqual([
+      "call",
+      "later",
+    ]);
+  });
+
   it("gives the session the page's locale, and exposes the worker's features (D81, D84)", async () => {
     const initializes = (engine: FakeEngine) =>
       engine.sent

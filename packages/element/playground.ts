@@ -374,6 +374,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const setup = "setup" in parts ? parts.setup : templateText(host, "setup");
     const prelude = "prelude" in parts ? parts.prelude : templateText(host, "prelude");
     const tests = "tests" in parts ? parts.tests : templateText(host, "tests");
+    // A part fence's `stdin` (D152): the input's first text, the reader's from there.
+    const stdin = templateText(host, "stdin");
     const removed = this.#removed();
     return {
       ...(given as Pick<PlaygroundOptions, "language">),
@@ -384,6 +386,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       ...(setup ? { setup } : {}),
       ...(prelude ? { prelude } : {}),
       ...(tests ? { tests } : {}),
+      ...(stdin ? { stdin } : {}),
       ...(host.id ? { id: host.id } : {}),
       // The cells of this root: `id`s and `depends-on` look in the root the element is in (D92).
       cells: cellsOf(host.getRootNode()),
@@ -506,11 +509,17 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * The page's text is live (D118): after start, a change of the code in the light DOM (the
    * `<pre><code>`, the `<template>` parts, the attached `<pre>`) is the site's new text, as a write
    * of `value`. An observer on the element's own subtree, and on the attached `<pre>`; never the
-   * document.
+   * document. A changed `<template data-stdin>` is the page's new input (D152).
    */
   #watchLight(): void {
     this.#watcher?.disconnect();
+    let stdin = templateText(this.#host, "stdin");
     const watcher = new MutationObserver(() => {
+      const input = templateText(this.#host, "stdin");
+      if (input !== stdin) {
+        stdin = input;
+        this.#model?.update({ stdin: input });
+      }
       const text = this.#pageCode();
       if (text === this.#pageText) return;
       this.#pageText = text;

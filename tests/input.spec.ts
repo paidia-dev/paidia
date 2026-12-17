@@ -6,7 +6,8 @@
  * "Copied" for 2 s, in the button and once in the live region, moving nothing; a site's control
  * says its own the same way (D143). One page, one scenario, with a step for each behaviour. A
  * program that asks for a line while it runs gets it below the output (D97); in a package with
- * more than one output, the line names the output that asks (D147).
+ * more than one output, the line names the output that asks (D147). A `<template data-stdin>` is
+ * the input's first text, and without `inputs` the stdin each run sends, live (D152).
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,7 +34,8 @@ const PAGE = [
   '<paidia-control id="sv" for="p" name="acme.copied"></paidia-control>',
   '<div lang="en-XA"><paidia-playground id="xa" language="echo" base="/" toolbar="run copy"><pre><code>xa</code></pre></paidia-playground></div>',
   '<paidia-playground id="alien" language="echo" base="/chat/paidia/" toolbar="run copy download"><pre><code>alien</code></pre></paidia-playground>',
-  '<paidia-playground id="only" language="echo" base="/" inputs="stdin"><pre><code>only</code></pre></paidia-playground>',
+  '<paidia-playground id="only" language="echo" base="/" inputs="stdin"><pre><code>only</code></pre><template data-stdin>from the page</template></paidia-playground>',
+  '<paidia-playground id="piped" language="echo" base="/"><pre><code>piped</code></pre><template data-stdin>|one</template></paidia-playground>',
   "</main></body></html>",
 ].join("\n");
 
@@ -285,11 +287,25 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     expect(text).toContain("README.txt");
   });
 
-  await test.step("`inputs` with a list shows only those kinds", async () => {
+  await test.step("`inputs` with a list shows only those kinds; a `stdin` template is the input's first text", async () => {
     const only = page.locator("#only");
-    await expect(only.getByLabel("Input")).toBeVisible();
+    await expect(only.getByLabel("Input")).toHaveValue("from the page");
     await expect(only.getByLabel("Arguments")).toHaveCount(0);
     await expect(only.locator("[part=option]")).toHaveCount(0);
+  });
+
+  await test.step("without `inputs` a `stdin` template is what each run sends, and a new one is sent next", async () => {
+    const piped = page.locator("#piped");
+    await piped.locator(".pg-run").click();
+    await expect(piped.locator(".pg-output")).toContainText("piped|one");
+    await piped.evaluate((host) => {
+      const next = document.createElement("template");
+      next.dataset["stdin"] = "";
+      next.innerHTML = "|two";
+      host.querySelector(":scope > template[data-stdin]")?.replaceWith(next);
+    });
+    await piped.locator(".pg-run").click();
+    await expect(piped.locator(".pg-output")).toContainText("piped|two");
   });
 
   await test.step("a package from outside the site's sources has Copy and no Download", async () => {

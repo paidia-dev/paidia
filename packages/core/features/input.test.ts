@@ -110,6 +110,24 @@ describe("the input feature", () => {
     expect(printed(await model.run("run"))).toContain("ylater");
   }, 30000);
 
+  it("fills a run's stdin with the page's text: the field's first text with `inputs`, else each run's, as it is now (D152)", async () => {
+    const withFields = echoModel({ code: "x", stdin: "|page", inputs: true });
+    const api = withFields.use(input);
+    await withFields.ready;
+    expect((withFields.snapshot as unknown as InputKeys).input["run"]?.stdin).toBe("|page");
+    expect(printed(await withFields.run("run"))).toContain("x|page");
+    api.set("run", { stdin: "|typed" });
+    expect(printed(await withFields.run("run"))).toContain("x|typed");
+
+    const bare = echoModel({ code: "x", stdin: "|page" });
+    bare.use(argv);
+    await bare.ready;
+    expect(printed(await bare.run("run"))).toContain("x|page");
+    expect(printed(await bare.run("run", { stdin: "|call" }))).toContain("x|call");
+    bare.update({ stdin: "|later" });
+    expect(printed(await bare.run("run"))).toContain("x|later");
+  }, 30000);
+
   it("keeps stdin and the options with a program and never argv; a link is cut to what a run may take", async () => {
     const saved: Program[] = [];
     const store: Storage = {
