@@ -595,9 +595,16 @@ const renderedFileCheck: Check = async ({ dir, base, host, data, options }) => {
       ];
 };
 
-/** The pages that hold a playground allow what `headers.json` lists for pages. */
+/** The directives that limit where a page's frames load from, `frame-src` and its fallbacks. */
+const FRAME_DIRECTIVES = FALLBACK["frame-src"] ?? [];
+
+/**
+ * The pages that hold a playground allow what `headers.json` lists for pages. A page whose
+ * policy limits no frame is a warning: the frames' own policies still hold.
+ */
 const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
   const findings: Finding[] = [];
+  const warnings: Finding[] = [];
   const headerFile =
     host === "cloudflare" || host === "netlify"
       ? parseHeadersFile(await readFile(join(site, "_headers"), "utf8").catch(() => ""))
@@ -620,6 +627,19 @@ const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
             findings.push(
               fail(`page ${path}`, `its policy does not allow ${source} in ${directive}`),
             );
+    // Where every policy the page meets is read here (not nginx's or Caddy's own for pages).
+    const known = headerFile !== undefined || host === "none";
+    if (
+      known &&
+      !policies.some((policy) => FRAME_DIRECTIVES.some((d) => parsePolicy(policy).has(d)))
+    )
+      warnings.push({
+        check: `page ${path}`,
+        ok: true,
+        warning: true,
+        message:
+          "its policy has no frame-src, child-src or default-src: nothing on the page limits where a frame loads from (docs/hosts.md)",
+      });
   }
   if (findings.length === 0)
     findings.push(
@@ -630,7 +650,7 @@ const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
           : `${pages} pages allow the playgrounds' sources`,
       ),
     );
-  return findings;
+  return [...findings, ...warnings];
 };
 
 /** Each message catalogue the index lists is there, has its hash, and is sound (D81). */

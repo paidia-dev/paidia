@@ -121,6 +121,25 @@ describe("verifySite", () => {
     ]);
   });
 
+  it("warns about a page whose policies limit no frame, and passes it", async () => {
+    const warned = async (root: string) =>
+      (await verifySite(root, { base: "/paidia/" })).filter((f) => f.warning);
+    expect(await warned(await site())).toEqual([]);
+    const none = await site((parts) => {
+      parts.headers = parts.headers.replace(/ {2}Content-Security-Policy: [^\n]*\n/, "");
+      parts.page = parts.page.replace(/<meta [^>]*>/, "");
+    });
+    expect(await failures(none)).toEqual([]);
+    const found = await warned(none);
+    expect(found.map((f) => [f.check, f.ok])).toEqual([["page /page/", true]]);
+    expect(found[0]?.message).toMatch(/no frame-src, child-src or default-src/);
+    const scriptsOnly = await site((parts) => {
+      parts.headers = parts.headers.replace(PAGE_POLICY, "script-src 'self'");
+      parts.page = parts.page.replace(/<meta [^>]*>/, "");
+    });
+    expect((await warned(scriptsOnly)).map((f) => f.check)).toEqual(["page /page/"]);
+  });
+
   it("fails a missing blob, a changed blob and an index that is not valid", async () => {
     const missing = await site();
     const { readdir } = await import("node:fs/promises");

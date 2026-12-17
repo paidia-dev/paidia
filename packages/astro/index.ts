@@ -206,6 +206,8 @@ export default function paidia(options: Options) {
         if (options.verify === false) return;
         const findings = await verifySite(site, { ...render, host, directory: base });
         const failed = findings.filter((f) => !f.ok);
+        const warned = findings.filter((f) => f.ok && f.warning);
+        if (warned.length > 0) logger?.warn(formatFindings(warned));
         if (failed.length === 0) logger?.info(`verified for ${host}: ${findings.length} checks`);
         else if (options.verify === "warn") logger?.warn(formatFindings(failed));
         else

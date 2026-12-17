@@ -6,7 +6,7 @@
  *   assembleSite(options)       a playgrounds directory: blobs, index.json, headers.json
  *   verifySite(site, options)   a site that holds one, as its host serves it
  *   precomputeSite(site, …)     outputs computed at build time (D41)
- *   formatFindings(findings)    the failed checks of verifySite as text
+ *   formatFindings(findings)    findings of verifySite as text, failures and warnings first
  *   copyInto(from, site, base)  a playgrounds directory copied into a site's output at a base
  *   joinUrlPath(...parts)       URL paths joined with one slash at each end: `/a/b/`
  *   checkSandboxRecord          the sandbox a directory was built for, against the site's own

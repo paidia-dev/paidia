@@ -17,7 +17,10 @@ it and fails on a frame with no policy or two, a frame document that is not the 
 named by its content, another script or element, another kind's policy), a page policy that does
 not allow the page sources `headers.json` lists (`frame-src 'self'`, `connect-src 'self'`,
 `script-src 'self'`, `img-src blob:`), a missing blob, an `index.json` path that leaves its
-directory, and a rule the host would refuse (too many, too long, or the reserved header name). The Astro integration and `checks.playgrounds-site` run it for you.
+directory, and a rule the host would refuse (too many, too long, or the reserved header name). It
+warns about a page whose policies have no `frame-src`, `child-src` or `default-src` (read from
+`_headers` or the page's meta element: not for nginx or Caddy, whose page headers are the site's).
+The Astro integration and `checks.playgrounds-site` run it for you.
 `verify` and `paidia serve` read a rule's path pattern with one matcher, as Cloudflare and
 Netlify do: `*` stands for any characters, `/` too, and `:name` for one path segment.
 

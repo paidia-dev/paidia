@@ -7,4 +7,6 @@ export interface Finding {
   check: string;
   ok: boolean;
   message?: string;
+  /** Passed, with something the site's author should look at (`paidia verify`). */
+  warning?: boolean;
 }
