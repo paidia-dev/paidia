@@ -11,10 +11,12 @@
       "/headless/channel-*.js",
       "/headless/config-*.js",
       "/headless/error-*.js",
+      "/headless/freeze-*.js",
       "/headless/headless.js",
       "/headless/items-*.js",
       "/headless/outputs-*.js",
       "/headless/prefix-*.js",
+      "/headless/reader-*.js",
       "/headless/schema-*.js",
       "/index.json",
       "/packages/echo.*/manifest.json"
