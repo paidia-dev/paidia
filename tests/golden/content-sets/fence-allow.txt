@@ -1,4 +1,4 @@
-# a fence's `name=value`, with allow: toolbar, keymap, live, start, disable, session
+# a fence's `name=value`, with allow: toolbar, keymap, live, start, disable, session, notes
 argv
   kept: "a" "a b" "A-b_1" "1a" "a.b" "none" "plain" "basic" "full" "default" "vim" "run" "edit"
         "focus" "shown" "all" "local" "indexeddb" "split" "eager" "idle" "stdin"
@@ -76,6 +76,7 @@ toolbar
   bands → {bands=""}
   diff → {diff=""}
   inputs → {inputs=""}
+  notes → {notes=""}
   precompute → {precompute=""}
   readonly → {readonly=""}
 (the fence's own markers)

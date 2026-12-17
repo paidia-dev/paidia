@@ -75,9 +75,10 @@ describe("parseFence", () => {
 
   test("roles, flags and attributes", () => {
     const f = parseFence(
-      "setup tests twoslash readonly autorun diff bands extra extra lang=python",
+      "setup tests twoslash notes readonly autorun diff bands extra extra lang=python",
     );
     expect(f.role).toBe("setup");
+    expect(f.notes).toBe(true);
     expect(f.readonly).toBe(true);
     expect(f.autorun).toBe(true);
     expect(f.diff).toBe(true);
@@ -131,11 +132,11 @@ describe("parseFence", () => {
 
 describe("the fence's words and the attribute table (D139)", () => {
   const table = ATTRIBUTES as AttributeTable;
-  const flags = contentNames((c) => c.fence === "default").filter(
+  const flags = contentNames((c) => c.fence !== undefined).filter(
     (name) => table[name]?.type === "boolean",
   );
 
-  test("the bare words a fence takes are the table's flags a fence sets, and `inputs`", () => {
+  test("the bare words a fence takes are the table's flags a fence sets or may be allowed, and `inputs`", () => {
     // `parseFence` and the Markdown plugins name the flags; a row that gains or loses `fence` fails here.
     const taken = Object.keys(table).filter((name) => !parseFence(name).flags.includes(name));
     expect(taken.sort()).toEqual([...flags, "inputs"].sort());
@@ -345,11 +346,21 @@ type FenceRows<Level> = {
     : never;
 }[PlaygroundAttribute];
 
+/** The rows of the attribute table whose `content.fence` is `Level`, of any type. */
+type AnyRows<Level> = {
+  [K in PlaygroundAttribute]: (typeof ATTRIBUTES)[K] extends {
+    readonly content: { readonly fence: Level };
+  }
+    ? K
+    : never;
+}[PlaygroundAttribute];
+
 describe("the fence attribute names", () => {
   test("are the table's rows, spelled out in the types", () => {
     expectTypeOf<FenceAttribute>().toEqualTypeOf<
       keyof typeof GLOBAL_CONTENT | Exclude<FenceRows<"default">, "markers">
     >();
-    expectTypeOf<AllowableFenceAttribute>().toEqualTypeOf<FenceRows<"allow">>();
+    // What a site's build may allow: the `name=value` rows and the flags.
+    expectTypeOf<AllowableFenceAttribute>().toEqualTypeOf<AnyRows<"allow">>();
   });
 });

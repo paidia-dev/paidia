@@ -21,6 +21,14 @@
  * (`data/attributes.ts`, D139): its text values (cleaned as a fence's) and flags come from
  * `input`, which may carry text of a stranger (a Markdown fence); `options.attributes` is the
  * site's own and is written as given, its names checked.
+ *
+ * Notes (D96, docs/fences.md "Notes") are the site's option, never the input's: with
+ * `options.notes`, the code's notation is read in the language's line comment and left out of the
+ * code. The element gets the attribute `notes`, the code a reader sees (a hidden span kept in it,
+ * so that the element's code is the whole code and the notes' places line up), the setup a cut
+ * hides with the input's, and `<template data-after>`, `<template data-file="<path>">` and
+ * `<template data-notes>` (the notes' places, `Note`s, answered later by `paidia annotate`);
+ * a highlight is a word mark.
  */
 import { ATTRIBUTES, type AttributeTable, contentNames } from "../data/attributes.ts";
 import { splitDiff } from "../data/diff-fence.ts";
@@ -43,6 +51,7 @@ import {
   type ItemsHtmlOptions,
   itemsToHtml,
 } from "../data/items-html.ts";
+import { NotationError, type Notation, type Note, parseNotation } from "../data/notes.ts";
 import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 
 export { itemsToHtml } from "../data/items-html.ts";
@@ -95,6 +104,12 @@ export interface StaticOptions extends ItemsHtmlOptions {
   attributes?: Readonly<Record<string, string | boolean>>;
   /** A regular expression in a `markers` string is the page author's, never a Markdown fence's (default: refused). */
   regex?: boolean;
+  /**
+   * Read the code's notes (D96), written in `comment`, the language's line comment (its manifest's
+   * `editor.comments.line`). A directive the notation cannot follow is a `TypeError` naming its
+   * line of the block. Not with the attribute `diff`.
+   */
+  notes?: { readonly comment: string };
 }
 
 const NAME = /^[a-z][a-z0-9-]{0,63}$/;
@@ -195,19 +210,33 @@ function diffMarks(
 export function renderStatic(input: StaticInput, options: StaticOptions = {}): string {
   if (!LANGUAGE.test(input.language))
     throw new TypeError(`renderStatic: ${JSON.stringify(input.language)} is not a language id`);
-  const markers =
-    typeof input.markers === "string"
-      ? parseFence(input.markers, { regex: options.regex === true }).markers
-      : [...(input.markers ?? [])];
-  // Read by name: a name outside the type is no key of it, and gives nothing.
   const given: Readonly<Record<string, string | boolean | undefined>> = input.attributes ?? {};
   // A `diff` fence shows its `+` and `-` lines with their signs; its marks follow the lines.
   const diff = given["diff"] === true;
-  const marks = diff ? diffMarks(input.code, markers) : resolveMarkers(input.code, markers);
+  if (diff && options.notes)
+    throw new TypeError("renderStatic: a diff fence's code cannot carry notes");
+  const notation = options.notes ? readNotation(input.code, options.notes.comment) : undefined;
+  const code = notation ? notation.code : input.code;
+  const parsed =
+    typeof input.markers === "string"
+      ? parseFence(input.markers, { regex: options.regex === true }).markers
+      : [...(input.markers ?? [])];
+  // Marked lines count the code a reader sees; the element's code has the hidden spans in it.
+  const markers = notation ? shownMarkers(parsed, hiddenLines(code, notation.spans)) : parsed;
+  // Read by name: a name outside the type is no key of it, and gives nothing.
+  const marks = diff ? diffMarks(code, markers) : resolveMarkers(code, markers);
+  for (const note of notation?.notes ?? [])
+    if (note.kind === "highlight")
+      marks.words.push({
+        line: note.line + 1,
+        start: note.character,
+        end: note.character + (note.length ?? 0),
+        type: "mark",
+      });
   const tokens = options.highlight
     ? diff
-      ? diffTokens(input.code, input.language, options.highlight)
-      : options.highlight(input.language, input.code)
+      ? diffTokens(code, input.language, options.highlight)
+      : options.highlight(input.language, code)
     : undefined;
   // The site's own attributes: one of them wins over the content's of the same name.
   const site = Object.entries(options.attributes ?? {}).filter(
@@ -226,12 +255,26 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   }
   if (markers.length > 0 && !bySite.has("markers"))
     attrs += attribute("markers", printMarkers(markers));
+  if (notation && !bySite.has("notes")) attrs += attribute("notes", true);
   for (const [name, value] of site) attrs += attribute(name, value);
 
-  const templates = FENCE_ROLES.map((role) => {
-    const text = input.parts?.[role];
-    return text === undefined ? "" : `<template data-${role}>${escapeText(text)}</template>`;
-  }).join("");
+  const parts: Partial<Record<FenceRole | "after", string>> = { ...input.parts };
+  if (notation?.setup !== undefined)
+    parts.setup = parts.setup === undefined ? notation.setup : `${parts.setup}\n${notation.setup}`;
+  if (notation?.after !== undefined) parts.after = notation.after;
+  const templates =
+    [...FENCE_ROLES, "after" as const]
+      .map((role) => {
+        const text = parts[role];
+        return text === undefined ? "" : `<template data-${role}>${escapeText(text)}</template>`;
+      })
+      .join("") +
+    (notation?.files ?? [])
+      .map(
+        (f) => `<template data-file="${escapeAttribute(f.name)}">${escapeText(f.text)}</template>`,
+      )
+      .join("") +
+    (notation ? `<template data-notes>${templateJson(notesOf(notation))}</template>` : "");
 
   const snapshots: OutputSnapshot[] = [];
   for (const raw of input.outputs ?? []) {
@@ -251,9 +294,85 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
 
   return (
     `<paidia-playground${attrs}>` +
-    `<pre class="pg-static"><code>${codeHtml(`${input.code}\n`, { tokens, lines: marks.lines, words: marks.words })}</code></pre>` +
+    `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words })}</code></pre>` +
     templates +
     outputs +
     "</paidia-playground>"
   );
+}
+
+/** The notation of a block's code, read in `comment`; a refusal names the line of the block. */
+function readNotation(code: string, comment: string): Notation {
+  if (comment === "")
+    throw new TypeError("renderStatic: notes need the language's line comment, and it has none");
+  try {
+    return parseNotation(code, comment);
+  } catch (error) {
+    if (error instanceof NotationError)
+      throw new TypeError(`renderStatic: notes: line ${error.line} of the block: ${error.message}`);
+    throw error;
+  }
+}
+
+/** The lines (from 1) of `code` that the spans hide: each line a span covers. */
+function hiddenLines(code: string, spans: readonly { from: number; to: number }[]): Set<number> {
+  const hidden = new Set<number>();
+  for (const span of spans) {
+    const first = positionIn(code, span.from).line + 1;
+    const count =
+      code.slice(span.from, span.to).split("\n").length - (code[span.to - 1] === "\n" ? 1 : 0);
+    for (let n = 0; n < count; n++) hidden.add(first + n);
+  }
+  return hidden;
+}
+
+/**
+ * The markers with their line ranges moved from the lines a reader sees to the lines of the code.
+ * A range whose ends are not whole numbers from 1 is left out: it marks no line.
+ */
+function shownMarkers(markers: readonly Marker[], hidden: ReadonlySet<number>): Marker[] {
+  if (hidden.size === 0) return [...markers];
+  const full = (line: number) => {
+    let shown = 0;
+    for (let n = 1; ; n++) if (!hidden.has(n) && ++shown === line) return n;
+  };
+  const line = (n: number) => Number.isSafeInteger(n) && n >= 1;
+  return markers.flatMap((m): Marker[] =>
+    !("lines" in m)
+      ? [m]
+      : line(m.lines[0]) && line(m.lines[1])
+        ? [{ ...m, lines: [full(m.lines[0]), full(m.lines[1])] as [number, number] }]
+        : [],
+  );
+}
+
+/** Where `offset` is in `code`: a line (from 0) and a column. */
+function positionIn(code: string, offset: number): { line: number; character: number } {
+  const before = code.slice(0, offset);
+  const line = before.split("\n").length - 1;
+  return { line, character: offset - (before.lastIndexOf("\n") + 1) };
+}
+
+/** The notes as the page carries them: their places, answered later by the build (`paidia annotate`). */
+function notesOf(notation: Notation): Note[] {
+  const notes: Note[] = notation.notes.map((note) => ({
+    kind: note.kind,
+    range: {
+      start: { line: note.line, character: note.character },
+      end: { line: note.line, character: note.character + (note.length ?? 0) },
+    },
+  }));
+  for (const span of notation.spans)
+    notes.push({
+      kind: "hidden",
+      range: {
+        start: positionIn(notation.code, span.from),
+        end: positionIn(notation.code, span.to),
+      },
+    });
+  const zero = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+  // `@noErrors` allows any error, so it wins over `@errors`.
+  if (notation.noErrors) notes.push({ kind: "expect", range: zero });
+  else if (notation.errors) notes.push({ kind: "expect", range: zero, items: notation.errors });
+  return notes;
 }

@@ -23,7 +23,9 @@
  *
  * Text of a fence may be a stranger's: only `FENCE_ATTRIBUTES` (cleaned)
  * and the flags `readonly`, `autorun`, `diff`, `bands`, `inputs` (an attribute, empty) and `precompute` reach the element, and a
- * `/regex/` marker is never read (docs/plan.md D80, D86).
+ * `/regex/` marker is never read (docs/plan.md D80, D86). The names of `allow` and the flag
+ * `notes` (the code's notes, read in the language's line comment, D96) only where the site's build
+ * names them.
  *
  * `@paidia/core/fences` exports `Fences`, `fencesFor` and what they take, for `@paidia/astro`,
  * outside the semver guarantee (D150); the plugins' own entries (`remark.ts`, `rehype.ts`,
@@ -62,9 +64,10 @@ export interface MarkdownOptions {
   /**
    * The options a fence's content may use besides the default list (`id`, `depends-on`, `argv`,
    * `title`, `label`, `tabs`, `editor` and the flags `readonly`, `autorun`, `precompute`): any of
-   * `toolbar`, `keymap`, `live`, `start`, `disable`, `session` (docs/fences.md says what each lets a
-   * content author do). Each value is cleaned to a closed vocabulary or a name. `start`, `live` and
-   * `session` are out unless named here; a name outside the list is a `TypeError`.
+   * `toolbar`, `keymap`, `live`, `start`, `disable`, `session` and the flag `notes` (docs/fences.md
+   * says what each lets a content author do). Each value is cleaned to a closed vocabulary or a
+   * name. `start`, `live`, `session` and `notes` are out unless named here; a name outside the list
+   * is a `TypeError`.
    */
   allow?: readonly AllowableFenceAttribute[];
   /**
@@ -150,7 +153,16 @@ interface Entry {
   path: string;
 }
 
-export type Languages = Map<string, { id: string; highlighter: Highlighter; grammar: string }>;
+export type Languages = Map<
+  string,
+  {
+    id: string;
+    highlighter: Highlighter;
+    grammar: string;
+    /** The manifest's `editor.comments.line`: what a fence's notes are written in (D96). */
+    comment: string | undefined;
+  }
+>;
 
 /**
  * The languages a playgrounds directory has, loaded once, with one highlighter
@@ -161,11 +173,12 @@ export function load(dir: string): Languages {
   const entries = index.packages.map((entry) => {
     const manifest = JSON.parse(readFileSync(join(dir, entry.path, "manifest.json"), "utf8")) as {
       grammar: { path: string };
+      editor?: { comments?: { line?: string } };
     };
     const grammar = JSON.parse(
       readFileSync(join(dir, entry.path, manifest.grammar.path), "utf8"),
     ) as Grammar;
-    return { entry, grammar };
+    return { entry, grammar, comment: manifest.editor?.comments?.line };
   });
   // Build time, in Node: every grammar is translated, whatever compiled forms its package has (D121).
   const highlighter = new Highlighter(
@@ -173,8 +186,8 @@ export function load(dir: string): Languages {
     { translate: (p) => defaultJavaScriptRegexConstructor(p, { target: "auto" }) },
   );
   const languages: Languages = new Map();
-  for (const { entry, grammar } of entries) {
-    const language = { id: entry.id, highlighter, grammar: grammar.name };
+  for (const { entry, grammar, comment } of entries) {
+    const language = { id: entry.id, highlighter, grammar: grammar.name, comment };
     for (const name of [entry.id, ...entry.aliases]) languages.set(name, language);
   }
   return languages;
@@ -241,6 +254,12 @@ export class Document {
     const more = Object.fromEntries(Object.entries(merged).filter(([name]) => !known.has(name)));
     const parts = this.#pending.get(language.id);
     this.#pending.delete(language.id);
+    // The code's notes only where the build allows them: they hide code a run evaluates (D96).
+    const notes = fence.notes && allowed.includes("notes");
+    if (notes && !language.comment)
+      throw new Error(
+        `paidia: a ${lang} fence has notes, and its package names no line comment (editor.comments.line) to read them in`,
+      );
     const html = renderStatic(
       {
         language: language.id,
@@ -260,6 +279,7 @@ export class Document {
         base,
         highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
         attributes: more,
+        ...(notes && language.comment ? { notes: { comment: language.comment } } : {}),
       },
     );
     const script =

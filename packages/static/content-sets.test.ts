@@ -180,7 +180,8 @@ beforeAll(async () => {
   );
   await writeFile(
     join(dir, "packages", "echo.abc", "manifest.json"),
-    JSON.stringify({ grammar: { path: "g.json" } }),
+    // A line comment, as a package whose fences may carry notes has (D96).
+    JSON.stringify({ grammar: { path: "g.json" }, editor: { comments: { line: "//" } } }),
   );
   await writeFile(
     join(dir, "packages", "echo.abc", "g.json"),

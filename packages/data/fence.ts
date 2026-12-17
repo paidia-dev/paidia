@@ -48,6 +48,11 @@ export interface Fence {
   /** The word `bands`: the playground colours the source ranges its outputs map to (D90). */
   bands: boolean;
   precompute: boolean;
+  /**
+   * The word `notes`: the code carries notes in the language's line comment (D96); a pipeline
+   * reads them only where the site's build allows it (`allow`).
+   */
+  notes: boolean;
   /** `prelude`, `setup`, `tests` or `stdin`; the first one named. */
   role?: FenceRole;
   /** Every `name=value` that is not a marker (`id`, `title`, `lang`, …): names as written, last one wins. */
@@ -218,6 +223,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     diff: false,
     bands: false,
     precompute: false,
+    notes: false,
     attributes: {},
     markers: [],
     flags: [],
@@ -277,6 +283,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     else if (word === "diff") fence.diff = true;
     else if (word === "bands") fence.bands = true;
     else if (word === "precompute") fence.precompute = true;
+    else if (word === "notes") fence.notes = true;
     else if (word === "inputs") fence.attributes["inputs"] ??= "";
     else if ((FENCE_ROLES as readonly string[]).includes(word)) {
       fence.role ??= word as FenceRole;
@@ -314,6 +321,7 @@ export function printFence(fence: Fence): string {
   if (fence.diff) words.push("diff");
   if (fence.bands) words.push("bands");
   if (fence.precompute) words.push("precompute");
+  if (fence.notes) words.push("notes");
   if (fence.role) words.push(fence.role);
   words.push(...fence.flags);
   for (const [name, value] of Object.entries(fence.attributes))
@@ -420,11 +428,12 @@ export type FenceAttribute =
 
 /**
  * Options a fence may give only where the site's build names them (`allow` of the Markdown
- * plugins, docs/fences.md): the rows whose `content.fence` is `allow`. Each is a closed vocabulary,
- * none a setting, a `base`, a `remote`, a `scope` or a place to keep or send code. `start` and
- * `live` change when the reader's browser downloads an engine and runs the code, and `session`
- * joins the environment of the site's own cells of that name (D98), so they stay out unless named.
- * Spelled out: a test holds it to the table.
+ * plugins, docs/fences.md): the rows whose `content.fence` is `allow`, written `name=value` but
+ * `notes`, a flag. Each is a closed vocabulary, none a setting, a `base`, a `remote`, a `scope` or a
+ * place to keep or send code. `start` and `live` change when the reader's browser downloads an
+ * engine and runs the code, `session` joins the environment of the site's own cells of that name
+ * (D98), and `notes` hides spans of the code a run evaluates and adds text after it and files
+ * beside it (D96), so they stay out unless named. Spelled out: a test holds it to the table.
  */
 export type AllowableFenceAttribute =
   | "toolbar"
@@ -432,7 +441,8 @@ export type AllowableFenceAttribute =
   | "live"
   | "start"
   | "disable"
-  | "session";
+  | "session"
+  | "notes";
 
 /** The rows a fence sets at `level`, written `name=value`: not a flag, not `markers`. */
 const fenceNames = (level: "default" | "allow"): readonly string[] =>
@@ -446,9 +456,9 @@ const fenceNames = (level: "default" | "allow"): readonly string[] =>
  */
 export const FENCE_ATTRIBUTES = /* @__PURE__ */ fenceNames("default") as readonly FenceAttribute[];
 
-/** The names of `AllowableFenceAttribute`, in table order. */
-export const ALLOWABLE_FENCE_ATTRIBUTES = /* @__PURE__ */ fenceNames(
-  "allow",
+/** The names of `AllowableFenceAttribute`, in table order: its flags too. */
+export const ALLOWABLE_FENCE_ATTRIBUTES = /* @__PURE__ */ contentNames(
+  (c) => c.fence === "allow",
 ) as readonly AllowableFenceAttribute[];
 
 /** The words a row of the table takes (`values`). */

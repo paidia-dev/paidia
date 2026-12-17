@@ -21,7 +21,7 @@ async function playgroundsDir(): Promise<string> {
   );
   await writeFile(
     join(dir, "packages", "echo.abc", "manifest.json"),
-    JSON.stringify({ grammar: { path: "g.json" } }),
+    JSON.stringify({ grammar: { path: "g.json" }, editor: { comments: { line: "//" } } }),
   );
   await writeFile(
     join(dir, "packages", "echo.abc", "g.json"),
@@ -211,6 +211,32 @@ describe("allow and defaults", () => {
     expect(allowed).toContain('start="focus"');
     expect(allowed).toContain('disable="hover"');
     expect(allowed).not.toMatch(/ (live|toolbar)=/);
+  });
+
+  test("a fence's notes are read only where the site names them (D96)", async () => {
+    const markdown = [
+      "```echo playground notes",
+      "// @filename: lib.echo",
+      "lib",
+      "// @filename: main.echo",
+      "echo 1",
+      "//   ^?",
+      "// ---cut-after---",
+      "tail",
+      "```",
+    ].join("\n");
+    // Without `allow`, the directives are code like any other: no file, no hidden text, no notes.
+    const [plain] = await make({}, markdown);
+    expect(plain).not.toMatch(/ notes[ >]|data-file|data-after|data-notes/);
+    expect(plain).toContain("// ---cut-after---");
+    const [allowed] = await make({ allow: ["notes"] }, markdown);
+    expect(allowed).toMatch(/<paidia-playground [^>]* notes>/);
+    expect(allowed).toContain('<template data-file="lib.echo">lib\n</template>');
+    expect(allowed).toContain("<template data-after>tail</template>");
+    expect(allowed).toContain(
+      '<template data-notes>[{"kind":"hover","range":{"start":{"line":0,"character":5},"end":{"line":0,"character":5}}}]</template>',
+    );
+    expect(allowed).not.toContain("^?");
   });
 
   test("defaults reach every fence, and a fence overrides only where it may", async () => {

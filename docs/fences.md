@@ -37,6 +37,7 @@ closes skips to the next white space. Nothing throws.
 | `/regex/flags` | Every match. **Never read from Markdown** (below). Flags `gimsuy`; a pattern over 200 characters, or one that does not compile, is dropped. |
 | `diff` | A diff fence (` ```python playground diff `). A line led by `+` is inserted, `-` deleted, a space kept; the sign is not part of the code. The element runs the text without deleted lines (the **after** text); the editor draws inserted lines as `ins` marks and deleted lines as struck-through rows that are not part of the document. A line with any other first character is kept whole. |
 | `bands` | Colour each source range an output part links to, with the same number in the gutter and in the output (eight colours, then again). |
+| `notes` | The code carries notes ("Notes", below). Read only where the site's build allows it. |
 
 A mark in the editor is the same mark as in the static view, and moves with the text: a range
 follows an edit, and a word mark is dropped when its text is gone. A label follows the text of the
@@ -61,7 +62,7 @@ A fence may be written by a stranger, so the plugins pass on very little:
 - the flags `readonly`, `precompute`, `autorun`, `diff` and `bands`, and `markers` (the plain
   marks, printed back);
 - more only where the site's build names them (`allow`, below): `toolbar`, `keymap`, `disable`,
-  `start`, `live`, `session`;
+  `start`, `live`, `session`, and the flag `notes`;
 - never `remote`, `base`, `scope`, `storage`, `storage-key`, `share`, `load`,
   or any other name. `base` is the site's own, written by the plugin.
 
@@ -104,6 +105,14 @@ each a `NoteKind` (hover, completion, highlight, hidden, expect), a place in the
 build answered it, its text (`text`, or a completion's labels in `items`). An `expect` note with
 `items` allows exactly those error codes; one without allows any (`@noErrors`).
 
+A fence's flag `notes` has its code read so where the site's build allows it (`allow: ["notes"]`,
+below), and the language's manifest names its line comment; elsewhere the directives are code
+like any other. The element gets the attribute `notes`, the code a reader sees (a hidden span is
+kept in it), the setup a cut hides (after a `setup` part fence's), and child templates:
+`<template data-after>`, `<template data-file="<path>">` for each file beside the code, and
+`<template data-notes>`, the notes' places. A highlight is a word mark. `upgrade()` never reads
+notes.
+
 ## `allow` and `defaults`
 
 The remark, rehype and markdown-it plugins take two more options (docs/plan.md D124); the Astro
@@ -125,13 +134,14 @@ integration passes neither. Both are the site's build; no fence can set them.
 | `start` | Decide when the playground gets ready: `edit` makes the reader's browser download and start the engine on the first edit, `focus` when the editor is focused, `run` (the default) only on Run. |
 | `live` | Name the outputs that run again after every change the reader types. |
 | `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined (D98). |
+| `notes` | Write notes in the code (the flag `notes`, "Notes" above): hide lines of the code a run evaluates, add hidden text after it and files beside it, and have the build answer hovers and completions (D96). |
 
-- `allow` adds to the default list above; it holds only the six names of the table. `start` and
-  `live` change when a reader's browser downloads an engine and runs code, and `session` puts the
-  fence's code in the environment of the site's own cells, so they stay out unless `allow` names
-  them: name them for Markdown you write, not for Markdown strangers write. `upgrade()` never reads
-  a session.
-- `defaults` takes the names of the table but `session`, and `editor`, `tabs`, `readonly` and
+- `allow` adds to the default list above; it holds only the seven names of the table. `start` and
+  `live` change when a reader's browser downloads an engine and runs code, `session` puts the
+  fence's code in the environment of the site's own cells, and `notes` hides code a run evaluates,
+  so they stay out unless `allow` names them: name them for Markdown you write, not for Markdown
+  strangers write. `upgrade()` never reads a session or notes.
+- `defaults` takes the names of the table but `session` and `notes`, and `editor`, `tabs`, `readonly` and
   `autorun`, with the same cleaning as a fence's. A fence overrides a default only where it may
   give that option.
 - In a fence, a name outside both lists, or a value outside its vocabulary, is dropped. In `allow`
@@ -186,6 +196,11 @@ renderStatic(
   { base: "/paidia/", highlight: (language, code) => highlighter.tokenize(language, code) },
 );
 ```
+
+With `notes: { comment: "//" }` (the language's line comment) in the options, it reads the code's
+notes as a fence's flag `notes` does ("Notes", above); a directive it cannot follow, an empty
+comment, or a `diff` input is a `TypeError`. The option is the site's: nothing of `input` turns
+notes on.
 
 Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. The tests run it
 under Node only; Deno, Bun and edge runtimes are untested. `itemsToHtml(items)` draws

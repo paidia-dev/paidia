@@ -253,6 +253,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       }
       return undefined;
     },
+    // The static view draws what a build answered of the notes (D96); the model gets none of them.
+    notes: () => undefined,
     // The form submits under the attribute's name as it is: the platform reads it.
     name: () => {},
     language: (value) => value ?? languageClass(preOf(this.#host)) ?? "",

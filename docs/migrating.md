@@ -1,5 +1,12 @@
 # Migrating
 
+## Notes (D96)
+
+| Before | Now | `sed` |
+|---|---|---|
+| a fence's word `notes` was a flag in `Fence.flags` | it is `Fence.notes`, and only where the site's build allows it (`allow: ["notes"]`) the code's notes are read; `twoslash` stays a flag in `Fence.flags` and does nothing | none |
+| `./precompute`: `partsOf`, `precomputePage`, `Used.parts` and `Precomputer.compute` took `DocumentParts` | they take `ElementParts`, which adds `after` and `files` to it; code that passes `DocumentParts` still compiles | none |
+
 ## The paidia command as a table (D142)
 
 | Before | Now | `sed` |

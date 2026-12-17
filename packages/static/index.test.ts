@@ -127,6 +127,108 @@ describe("a diff fence", () => {
   });
 });
 
+describe("notes (D96)", () => {
+  const notes = { comment: "//" };
+  const code = [
+    "// setup",
+    "// ---cut---",
+    "alpha beta",
+    "//    ^^^^",
+    "// ---cut-start---",
+    "hidden",
+    "// ---cut-end---",
+    "gamma",
+    "// ^?",
+    "// @errors: E1",
+    "// ---cut-after---",
+    "tail",
+  ].join("\n");
+
+  test("write the code a reader is given, its parts in templates and the notes' places", () => {
+    const html = renderStatic({ language: "echo", code, markers: "{2}" }, { notes });
+    expect(html).toMatch(/^<paidia-playground language="echo" markers="\{3\}" notes>/);
+    // The hidden span stays in the code, so that the element's code is the whole code.
+    expect(html).toContain(
+      '<code>alpha <mark class="pg-word-mark">beta</mark>\nhidden\n<mark class="pg-line-mark">gamma\n</mark></code>',
+    );
+    expect(html).toContain("<template data-setup>// setup</template>");
+    expect(html).toContain("<template data-after>tail</template>");
+    const json = /<template data-notes>(.*?)<\/template>/.exec(html)?.[1] ?? "";
+    expect(JSON.parse(json)).toEqual([
+      {
+        kind: "highlight",
+        range: { start: { line: 0, character: 6 }, end: { line: 0, character: 10 } },
+      },
+      {
+        kind: "hover",
+        range: { start: { line: 2, character: 3 }, end: { line: 2, character: 3 } },
+      },
+      {
+        kind: "hidden",
+        range: { start: { line: 1, character: 0 }, end: { line: 2, character: 0 } },
+      },
+      {
+        kind: "expect",
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+        items: ["E1"],
+      },
+    ]);
+  });
+
+  test("@noErrors is an expect with no codes, and a marked range that is no line marks nothing", () => {
+    const html = renderStatic(
+      {
+        language: "echo",
+        code: "// @noErrors\n// @errors: E1\na\n// ---cut-start---\nh\n// ---cut-end---\nb",
+        markers: [{ lines: [0, 0] }, { lines: [1.5, 2] }, { lines: [2, 2] }],
+      },
+      { notes },
+    );
+    const json = /<template data-notes>(.*?)<\/template>/.exec(html)?.[1] ?? "";
+    expect(JSON.parse(json).filter((n: { kind: string }) => n.kind === "expect")).toEqual([
+      {
+        kind: "expect",
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+      },
+    ]);
+    // Only the whole line 2 a reader sees ("b", line 3 of the code) is marked.
+    expect(html.match(/pg-line-mark/g)).toHaveLength(1);
+    expect(html).toContain('<mark class="pg-line-mark">b\n</mark>');
+  });
+
+  test("are the site's option: the input cannot turn them on", () => {
+    const html = renderStatic({
+      language: "echo",
+      code: "a\n// ---cut-after---\nb",
+      attributes: { notes: true } as never,
+    });
+    expect(html).not.toMatch(/ notes[ >]|data-after|data-notes/);
+    expect(html).toContain("// ---cut-after---");
+  });
+
+  test("a file's path and text are escaped in their template", () => {
+    const html = renderStatic(
+      { language: "echo", code: '// @filename: a"b<c\n</template><b>\n// @filename: m\nx' },
+      { notes },
+    );
+    expect(html).toContain(
+      '<template data-file="a&quot;b&lt;c">&lt;/template&gt;&lt;b&gt;\n</template>',
+    );
+  });
+
+  test("a directive the notation cannot follow, a missing comment and a diff are TypeErrors", () => {
+    expect(() =>
+      renderStatic({ language: "echo", code: "x\n// ---cut-end---" }, { notes }),
+    ).toThrow(/notes: line 2 of the block: ---cut-end--- with no ---cut-start---/);
+    expect(() => renderStatic({ language: "echo", code: "x" }, { notes: { comment: "" } })).toThrow(
+      TypeError,
+    );
+    expect(() =>
+      renderStatic({ language: "echo", code: "+x", attributes: { diff: true } }, { notes }),
+    ).toThrow(/diff/);
+  });
+});
+
 describe("itemsToHtml", () => {
   test("a <pre> whose text starts with a line feed gets one more, which the parser drops", () => {
     const html = itemsToHtml([

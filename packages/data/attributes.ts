@@ -109,6 +109,7 @@ export type PlaygroundAttribute =
   | "start"
   | "disable"
   | "session"
+  | "notes"
   | "name"
   | "language"
   | "base"
@@ -158,6 +159,10 @@ export const ATTRIBUTES = {
   // A block that names the site's session joins its environment: only where the build allows it,
   // never from an upgraded `<pre>` (the author, 2026-12-16, D98).
   session: { type: "string", live: "update", content: ALLOW },
+  // A block's notes may hide spans of what runs, add files beside it and text after it (D96): as
+  // `session`, only where the build allows it, never from an upgraded `<pre>` or the static
+  // renderer's input.
+  notes: { type: "boolean", live: "update", content: ALLOW },
   name: { type: "string", live: "view" },
   language: { type: "string", live: "remake" },
   base: { type: "string", live: "remake" },

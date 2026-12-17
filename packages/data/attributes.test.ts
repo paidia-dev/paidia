@@ -91,6 +91,7 @@ describe("what content may set", () => {
         ],
       },
       session: { fence: "allow" },
+      notes: { fence: "allow" },
     });
     expect(GLOBAL_CONTENT).toEqual({ id: everywhere, title: everywhere });
   });
