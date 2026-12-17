@@ -118,6 +118,9 @@ import type {
 
 let nextId = 0;
 
+/** What `Model.snapshot`, `getSnapshot()` and `select()` give. */
+export type { CoreSnapshot };
+
 /** A `session` option (D145): the page's own name. The colon is the model's, for `:foreign`. */
 const SESSION = /^[A-Za-z0-9][\w.-]{0,63}$/;
 

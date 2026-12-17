@@ -7,6 +7,20 @@
  * (`PaidiaPlaygroundElement`, `PaidiaPlaygroundAttributes`, `PlaygroundModel`, …).
  */
 export { configure, diagnoseSandbox } from "../kernel/index.ts";
+export type {
+  ConfigureOptions,
+  Consent,
+  Defaults,
+  EditorExtensionsSource,
+  FeatureDeclarations,
+  FrameDocument,
+  FrameKind,
+  FramesOption,
+  RemoteConfig,
+  SandboxOptions,
+  SiteFeatureOptions,
+  Source,
+} from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 export { defineItemView } from "../view/define-item-view.ts";
 export type {

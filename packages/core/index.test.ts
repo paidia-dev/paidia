@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type * as define from "../element/define.ts";
+import type * as element from "../element/index.ts";
 import * as core from "./index.ts";
 
 /**
@@ -49,5 +51,67 @@ describe("@paidia/core's entry (D137)", () => {
     // @ts-expect-error: nor is what a feature of the core's own is.
     const made: core.CoreFeature | undefined = undefined;
     expect([port, made]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("the types a public function takes or a callback receives are exported by name", () => {
+  it("configure() takes `ConfigureOptions` from each entry that exports it, and the types it names", () => {
+    type Options = Parameters<typeof core.configure>[0];
+    expectTypeOf<Options>().toEqualTypeOf<core.ConfigureOptions>();
+    expectTypeOf<Parameters<typeof element.configure>[0]>().toEqualTypeOf<core.ConfigureOptions>();
+    expectTypeOf<Parameters<typeof define.configure>[0]>().toEqualTypeOf<core.ConfigureOptions>();
+    expectTypeOf<element.ConfigureOptions>().toEqualTypeOf<core.ConfigureOptions>();
+    expectTypeOf<define.ConfigureOptions>().toEqualTypeOf<core.ConfigureOptions>();
+    expectTypeOf<NonNullable<Options["sandbox"]>>().toEqualTypeOf<core.SandboxOptions>();
+    expectTypeOf<NonNullable<Options["defaults"]>>().toEqualTypeOf<core.Defaults>();
+    expectTypeOf<NonNullable<Options["remote"]>>().toEqualTypeOf<core.RemoteConfig>();
+    expectTypeOf<Exclude<Options["frames"], undefined>>().toEqualTypeOf<core.FramesOption>();
+    expectTypeOf<NonNullable<Options["frameDocument"]>>().toEqualTypeOf<core.FrameDocument>();
+    expectTypeOf<Parameters<core.FrameDocument>[0]>().toEqualTypeOf<core.FrameKind>();
+    expectTypeOf<Parameters<core.Handler<1, 2>>[1]>().toEqualTypeOf<core.HandlerContext>();
+    expectTypeOf<
+      NonNullable<Options["editorExtensions"]>
+    >().toEqualTypeOf<core.EditorExtensionsSource>();
+    expectTypeOf<
+      NonNullable<Options["features"]>[string]
+    >().toEqualTypeOf<core.SiteFeatureOptions>();
+    expectTypeOf<
+      Parameters<core.SiteFeatureOptions["when"]>[0]
+    >().toEqualTypeOf<core.FeatureDeclarations>();
+    expectTypeOf<core.Source>().toMatchTypeOf<{ base: string }>();
+  });
+
+  it("a feature's `serve` callback and the language-server and storage calls name their types", () => {
+    type Serve = core.FeatureHost["run"]["serve"];
+    expectTypeOf<Parameters<Serve>[0]>().toMatchTypeOf<core.RunRequest<unknown, unknown>>();
+    expectTypeOf<Parameters<Parameters<Serve>[1]>[1]>().toEqualTypeOf<core.RunServeContext>();
+    expectTypeOf<Parameters<core.LspApi["applyCodeAction"]>[0]>().toEqualTypeOf<core.CodeAction>();
+    expectTypeOf<Parameters<core.InputApi["set"]>[1]>().toEqualTypeOf<Partial<core.InputValues>>();
+    expectTypeOf<Parameters<core.EditorAdapter["applyLocal"]>[0]>().toEqualTypeOf<
+      readonly core.TextChange[]
+    >();
+    expectTypeOf<Parameters<typeof core.webStorage>[0]>().toEqualTypeOf<
+      core.WebStorageOptions | undefined
+    >();
+    expectTypeOf<Awaited<ReturnType<core.Storage["save"]>>>().toEqualTypeOf<core.StorageEntry>();
+    expectTypeOf<Parameters<core.SessionApi["ran"]>[0]>().toEqualTypeOf<core.Cell>();
+    expectTypeOf<ReturnType<core.DiffApi["diff"]>>().toEqualTypeOf<core.LineDiff>();
+    expectTypeOf<core.Model["snapshot"]>().toEqualTypeOf<core.CoreSnapshot>();
+    expectTypeOf<NonNullable<core.SandboxOptions["consent"]>>().toEqualTypeOf<core.Consent>();
+    expectTypeOf<element.Consent>().toEqualTypeOf<core.Consent>();
+  });
+
+  it("getSnapshot is a read-only function property, as subscribe is, on each type of a playground", () => {
+    // Whether the member is marked `readonly`: identical to its `Readonly` copy.
+    type Marked<T, K extends keyof T> =
+      (<V>() => V extends Pick<T, K> ? 1 : 2) extends <V>() => V extends Readonly<Pick<T, K>>
+        ? 1
+        : 2
+        ? true
+        : false;
+    expectTypeOf<Marked<core.Playground, "getSnapshot">>().toEqualTypeOf<true>();
+    expectTypeOf<Marked<core.PlaygroundCore, "getSnapshot">>().toEqualTypeOf<true>();
+    expectTypeOf<Marked<core.Model, "getSnapshot">>().toEqualTypeOf<true>();
+    expectTypeOf<Marked<core.PlaygroundCore, "subscribe">>().toEqualTypeOf<true>();
   });
 });

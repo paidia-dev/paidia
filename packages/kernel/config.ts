@@ -115,7 +115,7 @@ export interface Source {
 }
 
 /** What `configure` takes: each key has its row in `SECTIONS`. */
-interface ConfigureOptions {
+export interface ConfigureOptions {
   base?: string | URL;
   messages?: Record<string, Omit<Catalogue, "$lang">>;
   /** The sandbox's settings (D105, D109): the switches' values, and `consent`. */
@@ -178,7 +178,7 @@ export interface SandboxOptions extends SwitchOptions {
 
 /** The consents from the loosest to the strictest: the site consents, a notice, every press asks (D118, D119). */
 const CONSENTS = ["site", "notice", "ask"] as const;
-type Consent = (typeof CONSENTS)[number];
+export type Consent = (typeof CONSENTS)[number];
 
 /**
  * The sandbox as code outside the kernel gets it (`settings()`): how the reader consents, and no

@@ -17,12 +17,22 @@ export {
   type Grammar,
 } from "./catalog.ts";
 export {
+  type ConfigureOptions,
   configure,
+  type Defaults,
   defaultBase,
   type EditorExtensionsSource,
+  type FeatureDeclarations,
+  type FrameDocument,
+  type FrameKind,
+  type FramesOption,
+  type Consent,
   type RemoteConfig,
+  type SandboxOptions,
+  type SiteFeatureOptions,
   settings,
   siteSettings,
+  type Source,
 } from "./config.ts";
 export {
   type CallOptions,
@@ -39,6 +49,6 @@ export type { GrammarSource } from "./grammar.ts";
 export { isReaderCommand } from "./reader.ts";
 export { markupText } from "./switches.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
-export { type Disposer, type Handler, RpcError, serve } from "./peer.ts";
+export { type Disposer, type Handler, type HandlerContext, RpcError, serve } from "./peer.ts";
 export { htmlSink } from "./sink.ts";
 export { PlaygroundError } from "../protocol/error.ts";

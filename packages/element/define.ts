@@ -15,6 +15,20 @@
  * library on the same page shares it.
  */
 export { configure } from "../kernel/index.ts";
+export type {
+  ConfigureOptions,
+  Consent,
+  Defaults,
+  EditorExtensionsSource,
+  FeatureDeclarations,
+  FrameDocument,
+  FrameKind,
+  FramesOption,
+  RemoteConfig,
+  SandboxOptions,
+  SiteFeatureOptions,
+  Source,
+} from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 export type {
   PaidiaControlElement,

@@ -16,11 +16,24 @@ export {
   type CatalogEntry,
   catalog,
   configure,
+  type ConfigureOptions,
+  type Defaults,
   defaultBase,
   diagnoseSandbox,
+  type EditorExtensionsSource,
+  type FeatureDeclarations,
+  type FrameDocument,
+  type FrameKind,
+  type FramesOption,
   type Handler,
+  type Consent,
+  type HandlerContext,
   type RemoteConfig,
+  type SandboxOptions,
+  type SiteFeatureOptions,
+  type Source,
 } from "../kernel/index.ts";
+export type { Catalogue } from "../data/messages.ts";
 export type { RangeInput } from "../data/snapshot.ts";
 export type {
   EditorAdapter,
@@ -81,6 +94,8 @@ export type {
   FeatureParams,
   PackageInfo,
   RunInputs,
+  RunRequest,
+  RunServeContext,
   Slice,
   StartQuestion,
   Trigger,
@@ -105,14 +120,17 @@ export {
   type InputLiveApi,
   inputLive as inputLiveFeature,
 } from "./features/input-live.ts";
-export type { Asking } from "./model/types.ts";
+export type { Asking, CodeAction, InputKind, InputValues } from "./model/types.ts";
+export type { Cell, Cells } from "./cells.ts";
+export type { TextChange } from "./changes.ts";
+export type { DiffKind, DiffLine, LineDiff } from "./diff.ts";
 export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
 export { type MarksApi, marks as marksFeature } from "./features/marks.ts";
 export { type RemoteApi, remote as remoteFeature } from "./features/remote.ts";
 export { type SessionApi, session as sessionFeature } from "./features/session.ts";
 export { type ShareApi, share as shareFeature } from "./features/share.ts";
 export { type StorageApi, storage as storageFeature } from "./features/stored.ts";
-export { createModel, type Model } from "./model/model.ts";
+export { type CoreSnapshot, createModel, type Model } from "./model/model.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";
 export {
   browserStorage,
@@ -120,8 +138,10 @@ export {
   encodeProgram,
   httpStorage,
   noStorage,
+  type Entry as StorageEntry,
   type Program,
   type Provenance,
   type Storage,
+  type WebStorageOptions,
   webStorage,
 } from "./storage.ts";
