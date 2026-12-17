@@ -143,7 +143,11 @@ export interface Connection extends Calls, Handshake {
     readonly facts: RemoteFacts | undefined;
     /** The workers that would run there now. */
     readonly workers: readonly string[];
-    /** Whether the code may go there now (the site's `consent: "site"`, or an agreement below). */
+    /**
+     * Whether the code may go there now: the site's `consent: "site"`, or an agreement below.
+     * What an autorun sends there is no agreement (D109 row 4, D123): while it runs and after
+     * it, this is false, and the reader's press asks as it did before.
+     */
     readonly consented: boolean;
     /**
      * The reader pressed something that agrees to send code there: true (and the agreement kept)
@@ -341,6 +345,13 @@ const lines = new WeakMap<Connection, Line>();
 const consentKey = (d: WhyDocument | undefined, text = d?.text): string | undefined =>
   d?.provenance === "foreign" ? admissionKey(text ?? "", contextOf(d)) : undefined;
 
+/**
+ * The text each autorun admission was given at its run's admission (D123): the model weighs the
+ * autorun's rules in the same turn, so this is the text they allowed. An autorun sends that text
+ * to the site's remote and no other (D109 row 4).
+ */
+const autorunTexts = new WeakMap<object, string>();
+
 /** Foreign code runs in an engine of its own, at the default sandbox, on every page (D109 row 7, D115). */
 const ownEngine = (trust: Provenance | undefined) => trust === "foreign";
 
@@ -417,10 +428,56 @@ function connect(
     downloadOf: (roles: readonly Role[]) => Object.freeze({ ...l.engine.downloadOf(roles) }),
   });
 
+  /**
+   * The key a text toward the remote is weighed under: a foreign document's always; a page
+   * document's while an autorun's text alone may go there (`Language.weighs`); else none, and the
+   * reader's agreement for the engine decides.
+   */
+  const remoteKey = (d: WhyDocument | undefined, text = d?.text): string | undefined =>
+    d === undefined
+      ? undefined
+      : (consentKey(d, text) ?? (l.weighs() ? admissionKey(text ?? "", contextOf(d)) : undefined));
+
+  /** Whether `why` is an autorun of the page's text its run was admitted with (`autorunTexts`). */
+  const autorunOwn = (why: Why): boolean => {
+    if (foreignPackage || !isAutorun(why.by)) return false;
+    const d = why.document;
+    return d.provenance === "page" && autorunTexts.get(why.by) === d.text;
+  };
+
+  /** Whether a worker of `roles` runs on the site's remote, now or at the next start. */
+  const reachesRemote = (roles: readonly Role[]): boolean => {
+    const away = new Set(l.engine.remoteWorkers);
+    return l.manifest.workers.some(
+      (w) => away.has(w.id) && w.serves.some((r) => roles.includes(r)),
+    );
+  };
+
+  /**
+   * An autorun toward a worker of `roles` on the remote: its own text may go there from now on,
+   * and every other page text is weighed (D109 row 4, D123); a text that changed since its
+   * admission is refused. The reader's agreement is not recorded. Gives what takes the text's
+   * key back, for a start that fails.
+   */
+  const autorunToRemote = (why: Why, roles: readonly Role[]): Disposer | undefined => {
+    if (l.engine.remote === undefined || !isAutorun(why.by) || !reachesRemote(roles))
+      return undefined;
+    if (!autorunOwn(why))
+      throw new PlaygroundError(
+        "remote-consent",
+        `autorun was refused: only the text it was admitted with goes to ${l.engine.remote.host}`,
+      );
+    const d = why.document;
+    return l.autoran(admissionKey(d.text, contextOf(d)));
+  };
+
   const admitting: Connection["admission"] = Object.freeze({
     admit: (why: Why) => {
       noted(why);
       admit("run", why);
+      // The run's own admission: the text an autorun may send is the one admitted now.
+      if (isAutorun(why.by) && !autorunTexts.has(why.by))
+        autorunTexts.set(why.by, why.document.text);
     },
     reader: (by: By) => admission.reader(by),
     carry: (before: string, after: string) => admission.carry(before, after),
@@ -436,7 +493,9 @@ function connect(
       return Object.freeze([...l.engine.remoteWorkers]);
     },
     get consented() {
-      return l.remoteAllowed(consentKey(lastWhy?.document));
+      const key = consentKey(lastWhy?.document);
+      // Page code: the reader's or the site's agreement for all, which what an autorun sent is not.
+      return key === undefined ? !l.weighs() && l.remoteAllowed() : l.remoteAllowed(key);
     },
     allow: (by: By) => {
       const press = admission.press(by);
@@ -463,17 +522,21 @@ function connect(
   });
 
   /**
-   * Refuses a foreign text, kept under `key` (`consentKey`), toward a worker of `roles` on the
-   * site's remote unless the reader agreed to that text (D115): another text's yes on the same
-   * engine does not carry it.
+   * Refuses a text kept under `key` (`remoteKey`) toward a worker of `roles` on the site's
+   * remote unless it was agreed to: a foreign text by the reader (D115), whose yes to another
+   * text on the same engine does not carry it; a page text while an autorun's alone may go there
+   * (D123).
+   *
+   * `runs`: the reason of an act that runs the text (a produce, an item's action). A run carries
+   * more than the text (input, arguments, what the reader chose), and what an autorun sent is no
+   * agreement to that: while a page text is weighed, only the autorun's own reason runs it there.
+   * Any reason may sync, start, initialize and check a text an autorun sent.
    */
-  const toRemote = (key: string | undefined, roles: readonly Role[]): void => {
-    if (key === undefined || l.remoteAllowed(key)) return;
-    const away = new Set(l.engine.remoteWorkers);
-    const reached = l.manifest.workers.some(
-      (w) => away.has(w.id) && w.serves.some((r) => roles.includes(r)),
-    );
-    if (reached)
+  const toRemote = (key: string | undefined, roles: readonly Role[], runs?: Why): void => {
+    if (key === undefined) return;
+    const run = runs === undefined || !l.weighs() || autorunOwn(runs);
+    if (run && l.remoteAllowed(key)) return;
+    if (reachesRemote(roles))
       throw new PlaygroundError(
         "remote-consent",
         `this text goes to ${l.engine.remote?.host ?? "the site's remote"}: the reader has not agreed for it`,
@@ -586,7 +649,8 @@ function connect(
     }
     const sent = checked(row, given);
     if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why, sent);
-    toRemote(consentKey(why?.document), rolesOf(row));
+    if (why) autorunToRemote(why, rolesOf(row));
+    toRemote(remoteKey(why?.document), rolesOf(row), row.admits === "run" ? why : undefined);
     // What the workers hold may change before the request goes (a sync while they start): it is
     // judged again there, in the same turn, as the call judged it (D149).
     const judge =
@@ -630,7 +694,7 @@ function connect(
     ownEngineFor(why);
     noted(why);
     admit("check", why);
-    toRemote(consentKey(why.document), ROLES);
+    toRemote(remoteKey(why.document), ROLES);
     const named = naming(checked(METHOD.initialize, params), l.engine.hostFeatures());
     await startRoles(roles, named);
     return l.engine.initialize(named, timeoutMs);
@@ -666,8 +730,13 @@ function connect(
       noted(why);
       admit(role === "lsp" ? "check" : "run", why);
       const roles = own(options).roles ?? [role === "lsp" ? "lsp" : "outputs"];
-      toRemote(consentKey(why.document), roles);
-      await startRoles(roles);
+      const kept = autorunToRemote(why, roles);
+      toRemote(remoteKey(why.document), roles);
+      // A start that fails sent nothing an autorun's key should keep allowed.
+      await startRoles(roles).catch((error: unknown) => {
+        kept?.();
+        throw error;
+      });
     },
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
@@ -677,24 +746,26 @@ function connect(
       // A `didClose` sends no text: the page's engine may forget a document that became foreign.
       if (row !== METHOD.didClose) ownEngineFor(why);
       noted(why);
-      const admits = row !== METHOD.didClose && why.document.provenance === "foreign";
+      const isForeign = why.document.provenance === "foreign";
+      // A text the engine holds goes to the remote at its next start there: kept under its key.
+      const keeps = isForeign || l.engine.remote !== undefined;
       // Admission and the remote's consent judge the text the workers will hold, not the model's.
       l.engine.sync(
         row,
         checked(row, message.params),
-        admits
+        row !== METHOD.didClose && keeps
           ? (text) => {
-              admit("check", why, text);
-              toRemote(consentKey(why.document, text), ROLES);
+              if (isForeign) admit("check", why, text);
+              toRemote(remoteKey(why.document, text), ROLES);
             }
           : undefined,
       );
-      // What of a foreign text the engine holds, kept under its own key: it goes to the remote
-      // only once agreed to.
-      if (why.document.provenance !== "foreign") return;
+      // What of a text the engine holds, kept under its own key: it goes to the remote only once
+      // agreed to, by the reader, the site, or an autorun of that text.
+      if (!keeps) return;
       const held = row === METHOD.didClose ? undefined : l.engine.text(uri);
       holding = held !== undefined;
-      l.holds(uri, holding ? consentKey(why.document, held) : undefined);
+      l.holds(uri, held === undefined ? undefined : admissionKey(held, contextOf(why.document)));
     },
     shared: (key, make, close) => l.shared(`page:${key}`, make, close),
     unshare: (key, value) => l.unshare(`page:${key}`, value),

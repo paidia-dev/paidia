@@ -121,6 +121,8 @@ export function fakeLanguage(options: {
   // An engine made for a test says no more than the test needs; the kernel's own has it all.
   if (!("call" in options.engine)) Object.assign(options.engine, byRows(options.engine as Told));
   const agreed = new Set<string>();
+  /** The keys an autorun's text is kept under (D123). */
+  const autorun = new Set<string>();
   const shared = new Map<
     string,
     { value: unknown; close?: ((value: never) => void) | undefined }
@@ -155,6 +157,17 @@ export function fakeLanguage(options: {
     },
     remoteAllowed:
       options.remoteAllowed ?? ((hash?: string) => agreed.has(hash ?? "") || agreed.has("")),
+    // An autorun's text, kept as an agreement for that text alone (D123).
+    autoran: (key: string) => {
+      if (agreed.has(key)) return () => {};
+      autorun.add(key);
+      agreed.add(key);
+      return () => {
+        autorun.delete(key);
+        agreed.delete(key);
+      };
+    },
+    weighs: () => autorun.size > 0 && !agreed.has(""),
     holds: () => {},
     shared: <T>(key: string, make: () => T, close?: (value: T) => void): T => {
       const kept = shared.get(key);

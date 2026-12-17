@@ -464,6 +464,123 @@ describe("a foreign package and autorun (D109 row 4, D123)", () => {
   });
 });
 
+describe("an autorun on the site's remote (D109 row 4, D123)", () => {
+  /** A page connection whose engine's worker runs on the site's remote, and its engine's language. */
+  async function remoteConnection() {
+    const engine = new FakeEngine();
+    engine.remoteWorkers.push("w");
+    Object.assign(engine, { remote: { name: "default", host: "run.example" } });
+    const language = fakeLanguage({ manifest, engine }) as { weighs(): boolean };
+    const scope = `c-${++scopes}`;
+    fakes.set(
+      scope,
+      fakeRegistry(async () => language),
+    );
+    const conn = await open("toy", { scope, uri: "playground:///1/main.toy" });
+    return { conn, engine, language };
+  }
+  const opened = (text: string) => ({
+    method: "textDocument/didOpen" as const,
+    params: {
+      textDocument: { uri: "playground:///1/main.toy", languageId: "toy", version: 1, text },
+    },
+  });
+  const changed = (text: string) => ({
+    method: "textDocument/didChange" as const,
+    params: {
+      textDocument: { uri: "playground:///1/main.toy", version: 2 },
+      contentChanges: [{ text }],
+    },
+  });
+  const refused = { code: "remote-consent" };
+
+  it("sends the text its run was admitted with, without the reader's agreement, and no other", async () => {
+    const { conn, engine, language } = await remoteConnection();
+    expect([conn.remote.consented, language.weighs()]).toEqual([false, false]);
+    // A text that changed since its run's admission goes nowhere, by the first autorun too.
+    const changedSince = mintAutorun();
+    conn.admission.admit(why(changedSince, { text: "a()" }));
+    await expect(conn.start("run", why(changedSince, { text: "z()" }))).rejects.toMatchObject(
+      refused,
+    );
+    expect([engine.activations, language.weighs()]).toEqual([0, false]);
+    // A start that fails keeps nothing for its text.
+    const failed = why(mintAutorun(), { text: "a()" });
+    conn.admission.admit(failed);
+    const activate = vi.spyOn(engine, "activate").mockRejectedValueOnce(new Error("no room"));
+    await expect(conn.start("run", failed)).rejects.toThrow("no room");
+    expect(language.weighs()).toBe(false);
+    activate.mockRestore();
+    const auto = why(mintAutorun(), { text: "a()" });
+    conn.admission.admit(auto);
+    // It is never the reader's agreement: not while it asks, not after.
+    expect(conn.remote.consented).toBe(false);
+    await conn.start("run", auto);
+    await conn.call(METHOD.produce, produce, { why: auto });
+    // The same text may be told and checked by any path; the reader agreed to nothing.
+    conn.sync(opened("a()"), why("host", { text: "a()" }));
+    expect([engine.activations, engine.produced.length, language.weighs()]).toEqual([1, 1, true]);
+    expect(conn.remote.consented).toBe(false);
+    // A run carries more than the text (input, what the reader chose): only the autorun's own
+    // reason runs it there, never the site's call, an output that follows or an item's action.
+    const same = { why: why("host", { text: "a()" }) };
+    await expect(conn.call(METHOD.produce, produce, same)).rejects.toMatchObject(refused);
+    const press = { output: "run", textDocument: produce.textDocument, item: "i", action: "x" };
+    await expect(conn.call(METHOD.action, press, same)).rejects.toMatchObject(refused);
+    await conn.call(METHOD.produce, produce, { why: auto });
+    expect(engine.produced).toHaveLength(2);
+
+    // An edit goes nowhere until the reader agrees: no sync, start, call or initialize.
+    const edited = why(reader, { text: "b()" });
+    expect(() => conn.sync(changed("b()"), why("host", { text: "b()" }))).toThrow(
+      expect.objectContaining(refused),
+    );
+    expect(conn.remote.consented).toBe(false);
+    await expect(conn.start("run", edited)).rejects.toMatchObject(refused);
+    await expect(conn.call(METHOD.produce, produce, { why: edited })).rejects.toMatchObject(
+      refused,
+    );
+    await expect(
+      conn.initialize({ processId: null, capabilities: {} }, edited),
+    ).rejects.toMatchObject(refused);
+    expect(engine.sent.join()).not.toContain("b()");
+
+    // A second autorun admitted with the text it started from goes only with that text.
+    const late = mintAutorun();
+    conn.admission.admit(why(late, { text: "a()" }));
+    await expect(conn.start("run", why(late, { text: "c()" }))).rejects.toMatchObject(refused);
+    // An autorun never admitted as a run's is no autorun of its text.
+    const unbound = why(mintAutorun(), { text: "d()" });
+    await expect(conn.start("run", unbound)).rejects.toMatchObject(refused);
+    expect(engine.produced).toHaveLength(2);
+  });
+
+  it("gives the reader's own text to the remote only with their agreement, which covers every text", async () => {
+    const { conn, engine, language } = await remoteConnection();
+    const auto = why(mintAutorun(), { text: "a()" });
+    conn.admission.admit(auto);
+    await conn.start("run", auto);
+    const click = new Event("click");
+    const host = new Set(["run.example"]);
+    presses.set(click, {
+      event: click,
+      stamp: 10,
+      acts: new Set(["run"]),
+      chord: false,
+      hosts: host,
+      asked: host,
+    });
+    const edited = why(click, { text: "b()", since: 5 });
+    conn.admission.admit(edited);
+    expect(conn.remote.consented).toBe(false);
+    expect(conn.remote.allow(click)).toBe(true);
+    expect([conn.remote.consented, language.weighs()]).toEqual([true, false]);
+    conn.sync(changed("b()"), why("host", { text: "b()" }));
+    expect(engine.sent.join()).toContain("b()");
+    presses.delete(click);
+  });
+});
+
 describe("the methods a connection takes (D133)", () => {
   const foreign = { provenance: "foreign" as const, text: "evil()" };
   const at = { textDocument: produce.textDocument, position: { line: 0, character: 0 } };

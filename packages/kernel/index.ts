@@ -8,7 +8,7 @@
  * Under Node, `node.ts` adds the engine with an injected launcher, for the conformance kit
  * and `@paidia/core/testing/node`; no browser chunk holds it.
  */
-export type { By, Why, WhyDocument } from "./admit.ts";
+export { type By, isAutorun, type Why, type WhyDocument } from "./admit.ts";
 export {
   type Catalog,
   type CatalogEntry,

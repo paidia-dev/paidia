@@ -67,12 +67,26 @@ export interface Language extends CatalogEntry {
    */
   allowRemote(hash?: string): void;
   /**
-   * Whether code may go to the remote now: for foreign code, whether `hash` was agreed to; with
-   * no `hash`, whether every foreign text the engine holds was (`holds`), so that a start there
-   * replays no other.
+   * The site's autorun sends the page's text kept under `key` (`admissionKey`) to the remote
+   * (D109 row 4, D123): that text may go there without the reader's agreement, and until they
+   * agree every other page text is weighed by its key (`weighs`). Forgotten when the engine
+   * stops, and by the function returned, for a start that failed: it forgets a key this call
+   * added, never one kept before. Nothing in a registry of foreign code.
+   */
+  autoran(key: string): () => void;
+  /**
+   * Whether a page text must be weighed by its key before it goes toward the remote: an autorun
+   * sent one there, and neither the reader nor the site (`consent: "site"`) agreed for all.
+   */
+  weighs(): boolean;
+  /**
+   * Whether code may go to the remote now: whether `hash` was agreed to (for page code, the
+   * reader's or the site's agreement covers every text; an autorun's key lets its own text be
+   * told there, and the connection lets only the autorun's own reason run it); with no `hash`,
+   * whether every text the engine holds was (`holds`), so that a start there replays no other.
    */
   remoteAllowed(hash?: string): boolean;
-  /** The engine holds a foreign document's text, agreed to under `key`; undefined: no longer (D115). */
+  /** The engine holds a document's text, kept under `key`; undefined: no longer (D115). */
   holds(uri: string, key: string | undefined): void;
   /**
    * A value kept for the engine until it stops (the language-server clients, D85): made by
@@ -222,16 +236,19 @@ export class Registry {
     const root = new URL(".", entry.root);
     let engine: EngineHandle | undefined;
     let remoteAgreed = false;
+    /** The foreign texts the reader agreed to send; in the page's registry, the texts an autorun sent. */
     const agreedTo = new Set<string>();
-    /** The consent key of each foreign text the engine holds, by document. */
+    /** The key of each text the engine holds, by document. */
     const held = new Map<string, string>();
     const isForeign = this.#isForeign;
+    /** The reader or the site agreed for every page text (never for foreign code). */
+    const agreedForAll = (): boolean =>
+      !isForeign && (sandboxSettings().consent === "site" || remoteAgreed);
     const remoteAllowed = (hash?: string): boolean =>
-      isForeign
-        ? hash === undefined
-          ? agreedTo.size > 0 && [...held.values()].every((key) => agreedTo.has(key))
-          : agreedTo.has(hash)
-        : sandboxSettings().consent === "site" || remoteAgreed;
+      agreedForAll() ||
+      (hash === undefined
+        ? agreedTo.size > 0 && [...held.values()].every((key) => agreedTo.has(key))
+        : agreedTo.has(hash));
     const remote = this.#remote;
     const shared = new Map<
       string,
@@ -257,6 +274,8 @@ export class Registry {
         e.onState((state) => {
           if (state.kind !== "idle") return;
           held.clear();
+          // An autorun's text went to workers that stopped: the next start asks again.
+          if (!isForeign) agreedTo.clear();
           const kept = [...shared.values()];
           shared.clear();
           for (const { value, close } of kept) close?.(value as never);
@@ -326,6 +345,12 @@ export class Registry {
           if (hash !== undefined) agreedTo.add(hash);
         } else remoteAgreed = true;
       },
+      autoran: (key) => {
+        if (isForeign || agreedTo.has(key)) return () => {};
+        agreedTo.add(key);
+        return () => void agreedTo.delete(key);
+      },
+      weighs: () => !isForeign && agreedTo.size > 0 && !agreedForAll(),
       remoteAllowed,
       holds: (uri, key) => {
         if (key === undefined) held.delete(uri);
