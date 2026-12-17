@@ -17,6 +17,11 @@ var other;
 var stopped;
 var afterStop = [];
 
+var OUTPUTS = [
+  { id: "run", title: "Output", triggers: ["run"], timeoutMs: 10000, kinds: ["text/plain"] },
+  { id: "other", title: "Other", triggers: ["demand"], kinds: ["text/plain"] },
+];
+
 function send(message) {
   message.jsonrpc = "2.0";
   postMessage(JSON.stringify(message));
@@ -148,6 +153,38 @@ var WAYS = {
       }, 100);
     })();
   },
+  // Tags (D95) past the end of their text, crossing, an id twice, past the item's 5000, and on an
+  // item with no id; then the same faults in a goal's texts. Each item is refused whole.
+  "bad tags": function (id, print) {
+    var text = { id: "t", kind: "text/plain", data: "forged" };
+    var tagged = function (tags, extra) {
+      return Object.assign({}, text, { tags: tags }, extra || {});
+    };
+    var many = [];
+    for (var n = 0; n < 5001; n++) many.push({ id: "m" + n, from: 0, to: 1 });
+    var goal = function (type, conclusion) {
+      return {
+        id: "g",
+        kind: "application/vnd.playground.goals+json",
+        data: { goals: [{ hypotheses: [{ names: ["forged"], type: type }], conclusion: conclusion }] },
+      };
+    };
+    tell("playground/items", {
+      request: id,
+      items: [
+        tagged([{ id: "a", from: 0, to: 7 }]),
+        tagged([{ id: "a", from: 0, to: 3 }, { id: "b", from: 2, to: 5 }]),
+        tagged([{ id: "a", from: 0, to: 1 }, { id: "a", from: 2, to: 3 }]),
+        tagged(many),
+        { kind: "text/plain", data: "forged", tags: [{ id: "a", from: 0, to: 1 }] },
+        goal({ text: "forged", tags: [{ id: "a", from: 3, to: 9 }] }, { text: "x" }),
+        goal({ text: "forged", tags: [{ id: "a", from: 0, to: 3 }, { id: "b", from: 1, to: 4 }] }, { text: "x" }),
+        goal({ text: "forged", tags: [{ id: "a", from: 0, to: 1 }] }, { text: "forged", tags: [{ id: "a", from: 0, to: 1 }] }),
+        goal({ text: "forged".repeat(1000), tags: many }, { text: "x" }),
+      ],
+    });
+    print("done");
+  },
   // Longer than the 16 MiB a message may have.
   "a long message": function (id, print) {
     tell("playground/items", {
@@ -183,10 +220,21 @@ addEventListener("message", function (event) {
     });
     return send({
       id: m.id,
-      result: { capabilities: { textDocumentSync: 1 }, serverInfo: { name: "hostile-methods" } },
+      result: {
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["inspect"] } } },
+        serverInfo: { name: "hostile-methods" },
+      },
     });
   }
   if (m.method === "shutdown") return send({ id: m.id, result: null });
+  // A tag's detail (D95) with a link, a picture and HTML: a host shows foreign code's as words.
+  if (m.method === "playground/inspect")
+    return send({
+      id: m.id,
+      result: {
+        contents: "**forged** [a link](https://example.com/forged) ![a picture](https://example.com/forged.png) <img src=x id=hostile-inspect>",
+      },
+    });
   if (m.method !== "playground/produce")
     return send({ id: m.id, error: { code: -32601, message: m.method } });
   runs++;

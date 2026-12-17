@@ -2,7 +2,9 @@
  * What a worker cannot do by what it says (docs/plan.md D133): a package that breaks the protocol
  * in each way a worker can, on a site's page. Nothing of it is shown, the worker is not started
  * again for it, and the next Run works. Its requests for a line (D97) are held to the run that
- * asks, one at a time, a plain-text prompt of a bounded length, and the run's hold.
+ * asks, one at a time, a plain-text prompt of a bounded length, and the run's hold. Its items'
+ * tags are refused unless they lie inside their text, and a tag's detail about foreign code is
+ * words only (D95).
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -42,6 +44,10 @@ test.afterAll(async () => {
 
 interface Model {
   ready: Promise<void>;
+  loadText(text: string, options?: { provenance?: "foreign" }): void;
+  feature(name: "steps"): Promise<{
+    inspect(output: string, item: string, tag: string): Promise<{ html: string } | null>;
+  }>;
   output(id: string): { status: string; error?: { message: string }; items: { data: unknown }[] };
 }
 
@@ -63,6 +69,7 @@ const WAYS = {
   "before its session": "-32600",
   "a flood": "done",
   "a long message": "done",
+  "bad tags": "done",
 };
 
 /** A page with the playground `#a` on the hostile package, its model and package loaded. */
@@ -199,4 +206,30 @@ test("a worker that gives up its request and asks again does not hold its run pa
   await page.clock.fastForward(11_000);
   expect(await asked).toMatchObject({ status: "timeout" });
   await expect(a.locator(".pg-ask")).toHaveCount(0);
+});
+
+test("a tag's detail about foreign code is words only: no link, picture or HTML of the worker's", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await hostilePage(page);
+  const detail = () =>
+    page.evaluate(async () => {
+      const steps = await (document.getElementById("a") as El).playground.feature("steps");
+      return (await steps.inspect("run", "i", "t"))?.html ?? "";
+    });
+  // The page's own code: the worker's Markdown, made safe (its raw HTML dropped).
+  expect(await runOn(page, "fine")).toMatchObject({ status: "ok" });
+  const own = await detail();
+  expect(own).toContain("<strong>forged</strong>");
+  expect(own).toContain('href="https://example.com/forged"');
+  expect(own).not.toContain("hostile-inspect");
+  // Foreign code runs on the reader's press, on an engine of its own.
+  await page.evaluate(() =>
+    (document.getElementById("a") as El).playground.loadText("fine", { provenance: "foreign" }),
+  );
+  await page.locator("#a .pg-run").click();
+  await expect(page.locator("#a").getByText(/^run \d+$/)).toBeVisible();
+  const foreign = await detail();
+  expect(foreign).toContain("forged");
+  expect(foreign).not.toMatch(/<a|<img|href|src=/);
 });
