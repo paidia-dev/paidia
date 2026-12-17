@@ -5,10 +5,11 @@
  *
  *   document = [dependency documents, in dependency order, each once] + own document
  *
- * Each dependency's document is composed as its own (its setup, prelude and
- * code; the dependencies it has itself come before it in the order) and closed
- * by the manifest's terminator like a hidden part, so a dependency's last
- * phrase and the next text are never one phrase. `dependencyOrder` orders the
+ * Each dependency's document is composed as its own (its setup, prelude, code
+ * and hidden text after the code; the dependencies it has itself come before
+ * it in the order) and closed by the manifest's terminator like a hidden part,
+ * so a dependency's last phrase and the next text are never one phrase. A
+ * cell's `after` follows its own code (`suffixOf`), never a later cell's. `dependencyOrder` orders the
  * cells and `composeChain` joins their documents. Both are pure, so the
  * editor, the build-time step, the conformance kit and the exercises harness
  * agree.
@@ -21,12 +22,36 @@ import {
   prefixLayout,
 } from "./prefix.ts";
 
+/** One cell of a chain: its document's parts and the hidden text after its code (D152). */
+export interface ChainPart extends DocumentParts {
+  after?: string | undefined;
+}
+
 /** A chain's document: `composeDocument`'s, with where the dependencies' part ends. */
 export interface ChainDocument extends ComposedDocument {
   /** The offset where the dependencies' documents end and the cell's own start (0 without any). */
   usesEnd: number;
   /** The lines the dependencies' documents take, terminators included. */
   usesLines: number;
+  /** The offset where the cell's code ends and its `after` text starts (the text's length without one). */
+  codeEnd: number;
+}
+
+/**
+ * What follows a cell's code in the document (D152): a line break, the manifest's terminator on a
+ * line of its own if it has one, then the hidden `after` text and a line break; empty without one.
+ * A trailing line break of `after` is not significant.
+ */
+export function suffixOf(after: string | undefined, terminator?: string): string {
+  const text = after?.replace(/\n$/, "");
+  return text ? `\n${terminator ? `${terminator}\n` : ""}${text}\n` : "";
+}
+
+/** A cell's own document: `composeDocument`'s, then its `after` text. */
+function ownDocument(part: ChainPart, manifest?: DocumentRules): string {
+  return (
+    composeDocument(part, manifest).text + suffixOf(part.after, manifest?.document?.terminator)
+  );
 }
 
 /**
@@ -34,10 +59,10 @@ export interface ChainDocument extends ComposedDocument {
  * it is composed on its own and without its last line break; the ones with no
  * text left out. This is what the editor folds (`Prefix.uses`).
  */
-export function usedDocuments(parts: readonly DocumentParts[], manifest?: DocumentRules): string[] {
+export function usedDocuments(parts: readonly ChainPart[], manifest?: DocumentRules): string[] {
   return parts
     .slice(0, -1)
-    .map((p) => composeDocument(p, manifest).text.replace(/\n$/, ""))
+    .map((p) => ownDocument(p, manifest).replace(/\n$/, ""))
     .filter((text) => text !== "");
 }
 
@@ -46,19 +71,18 @@ export function usedDocuments(parts: readonly DocumentParts[], manifest?: Docume
  * are its dependencies, already in order. A dependency with no text is left
  * out. With one part it is `composeDocument`'s.
  */
-export function composeChain(
-  parts: readonly DocumentParts[],
-  manifest?: DocumentRules,
-): ChainDocument {
+export function composeChain(parts: readonly ChainPart[], manifest?: DocumentRules): ChainDocument {
   const own = parts[parts.length - 1] ?? { code: "" };
   const terminator = manifest?.document?.terminator;
   const uses = usedDocuments(parts, manifest);
   const layout = prefixLayout({ uses, ...(terminator ? { terminator } : {}) });
   const doc = composeDocument(own, manifest);
+  const codeEnd = layout.end + doc.text.length;
   return {
-    text: layout.text + doc.text,
+    text: layout.text + doc.text + suffixOf(own.after, terminator),
     firstLine: layout.usesLines + doc.firstLine,
     codeStart: layout.end + doc.codeStart,
+    codeEnd,
     usesEnd: layout.end,
     usesLines: layout.usesLines,
   };

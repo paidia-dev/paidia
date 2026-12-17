@@ -37,6 +37,25 @@ describe("composeChain (D92)", () => {
     expect(doc.text.slice(doc.codeStart)).toBe("b + 1");
   });
 
+  it("puts a cell's after text after its own code, never after a later cell's (D152)", () => {
+    const manifest = { document: { terminator: ";;" } };
+    const doc = composeChain(
+      [
+        { code: "let a = 1", after: "assert (a = 1)\n" },
+        { prelude: "p", code: "a + 1", after: "check ()" },
+      ],
+      manifest,
+    );
+    expect(doc.text).toBe("let a = 1\n;;\nassert (a = 1)\n;;\np\n;;\na + 1\n;;\ncheck ()\n");
+    expect(doc.text.slice(doc.codeStart, doc.codeEnd)).toBe("a + 1");
+    expect(doc.text.slice(0, doc.usesEnd)).toBe("let a = 1\n;;\nassert (a = 1)\n;;\n");
+    expect(doc.usesLines).toBe(4);
+    // Without one, the code ends the document.
+    const plain = composeChain([{ code: "x" }]);
+    expect(plain.codeEnd).toBe(plain.text.length);
+    expect(composeChain([{ code: "x", after: "y" }]).text).toBe("x\ny\n");
+  });
+
   it("leaves out a dependency with no text", () => {
     expect(
       composeChain([{ code: "" }, { code: "c" }], { document: { terminator: ";;" } }).text,

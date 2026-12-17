@@ -24,7 +24,7 @@ import {
 
 export type { ContentNotations, PlaygroundAttribute };
 
-export { type ChainDocument, composeChain } from "./chain.ts";
+export { type ChainDocument, type ChainPart, composeChain } from "./chain.ts";
 export { type RemovedLine, type SplitDiff, splitDiff } from "./diff-fence.ts";
 export {
   ALLOWABLE_FENCE_ATTRIBUTES,
