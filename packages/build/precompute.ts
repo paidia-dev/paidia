@@ -12,6 +12,13 @@
  * An element's `depends-on` names elements of the same page (by `id`) whose
  * documents come before its own, as in the editor (`composeChain`, D92).
  *
+ * Its `<template data-after>` is hidden text after the code, in the document as the editor
+ * composes it, and each `<template data-file="<path>">` a file beside the code (D96, D152). A
+ * worker that names the feature `files` is sent each file and the text after the code as context
+ * of the roles `file` and `after`, as the element sends them. An element with a file whose
+ * package's workers do not name `files`, or whose path is not relative, fails the build, naming
+ * the page and the playground.
+ *
  * Outputs that run on Run or on change are produced; demand outputs, which
  * need the reader's selection, are not. An output that fails, or one of whose
  * steps takes longer than `timeoutMs`, is left out (and its workers started
@@ -19,16 +26,22 @@
  *
  *   node packages/build/precompute.ts <site-dir> <playgrounds-dir>
  */
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { materialize } from "./blobs.ts";
 import { dedent } from "../core/dedent.ts";
-import { type PackageClient, startPackage } from "../conformance/index.ts";
-import { composeChain, dependencyOrder } from "../data/chain.ts";
+import type { PackageClient } from "../conformance/index.ts";
+import { type ChainPart, composeChain, dependencyOrder } from "../data/chain.ts";
 import { itemsToHtml } from "../data/items-html.ts";
-import type { DocumentParts } from "../data/prefix.ts";
-import { applyItems, type Item, type Manifest, PlaygroundError } from "../protocol/index.ts";
+import type { SiblingFile } from "../data/notes.ts";
+import {
+  applyItems,
+  type ContextFile,
+  type Item,
+  isFilePath,
+  PlaygroundError,
+  workerFeatures,
+} from "../protocol/index.ts";
+import { Packages } from "./packages.ts";
 
 export type Outputs = Record<string, Item[]>;
 
@@ -97,19 +110,45 @@ function templateText(inner: string, role: string): string | undefined {
   return found ? dedent(textOf(found[1] ?? "")) || undefined : undefined;
 }
 
+/** What an element's document is made of, and the files beside its code. */
+export interface ElementParts extends ChainPart {
+  /** Its `<template data-file="<path>">` children, in order (D96). */
+  files?: SiblingFile[];
+}
+
 /**
- * What an element's document is made of: its setup and prelude templates, and
- * its code. The package's manifest composes them (`composeDocument`, D49,
- * D67), as the element's editor does.
+ * What an element's document is made of: its setup and prelude templates, its
+ * code and the text after it, and the files beside it. The package's manifest
+ * composes the document (`composeChain`, D49, D67, D152), as the element's
+ * editor does.
  */
-export function partsOf(inner: string): DocumentParts {
+export function partsOf(inner: string): ElementParts {
   const setup = templateText(inner, "setup");
   const prelude = templateText(inner, "prelude");
+  const after = templateText(inner, "after");
+  const files = fileTemplates(inner);
   return {
     ...(setup ? { setup } : {}),
     ...(prelude ? { prelude } : {}),
     code: dedent(textOf(inner)),
+    ...(after ? { after } : {}),
+    ...(files.length > 0 ? { files } : {}),
   };
+}
+
+/** The `<template data-file="<path>">` children of an element: each a path and its text (D96). */
+function fileTemplates(inner: string): SiblingFile[] {
+  const found: SiblingFile[] = [];
+  for (const m of inner.matchAll(
+    /<template\s+data-file\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/template>/gi,
+  ))
+    found.push({ name: textOf(m[1] ?? ""), text: textOf(m[2] ?? "") });
+  return found;
+}
+
+/** A playground the build cannot run as the page wrote it: the build fails with it. */
+class PrecomputeError extends Error {
+  override name = "PrecomputeError";
 }
 const attr = (attrs: string, name: string) =>
   new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i")
@@ -120,7 +159,7 @@ const attr = (attrs: string, name: string) =>
 /** A cell the playground builds on (`depends-on`, D92): its language as written, and its parts. */
 export interface Used {
   language: string;
-  parts: DocumentParts;
+  parts: ElementParts;
 }
 
 /**
@@ -137,7 +176,7 @@ export async function precomputePage(
   html: string,
   compute: (
     language: string,
-    parts: DocumentParts,
+    parts: ElementParts,
     uses: readonly Used[],
   ) => Promise<Outputs | undefined>,
   problem: (message: string) => void = () => {},
@@ -146,7 +185,7 @@ export async function precomputePage(
     id: string | undefined;
     language: string | undefined;
     deps: string[];
-    parts: DocumentParts;
+    parts: ElementParts;
   }
   const cells = [...html.matchAll(ELEMENT)].map((match): [RegExpMatchArray, Cell] => {
     const [, attrs = "", inner = ""] = match;
@@ -184,7 +223,16 @@ export async function precomputePage(
       language: c.language ?? language,
       parts: c.parts,
     }));
-    const outputs = await compute(language, cell.parts, uses);
+    let outputs: Outputs | undefined;
+    try {
+      outputs = await compute(language, cell.parts, uses);
+    } catch (error) {
+      if (error instanceof PrecomputeError)
+        throw new PrecomputeError(
+          `playground ${cell.id ? `"${cell.id}"` : "(no id)"}: ${error.message}`,
+        );
+      throw error;
+    }
     if (!outputs || Object.keys(outputs).length === 0) continue;
     const start = match.index ?? 0;
     out +=
@@ -196,111 +244,66 @@ export async function precomputePage(
   return out + html.slice(at);
 }
 
-interface Entry {
-  id: string;
-  aliases: string[];
-  path: string;
-}
+let documents = 0;
 
-/** One package's workers under Node, kept for every block of that language. */
-class Session {
-  #next = 0;
-  readonly #pkg: PackageClient;
-
-  private constructor(pkg: PackageClient) {
-    this.#pkg = pkg;
-  }
-
-  get manifest(): Manifest {
-    return this.#pkg.manifest;
-  }
-
-  static async start(dir: string, timeoutMs: number): Promise<Session> {
-    return new Session(await startPackage(dir, { timeoutMs }));
-  }
-
-  /** Every Run and change output of `code`; throws if one timed out (the session is then spent). */
-  async outputs(
-    code: string,
-    timeoutMs: number,
-    warn: (m: string) => void,
-    firstLine = 0,
-  ): Promise<Outputs> {
-    const { manifest } = this;
-    const uri = this.#pkg.open(code, {
-      uri: `playground:///precompute/${++this.#next}${manifest.extensions[0] ?? ""}`,
-    });
-    const outputs: Outputs = {};
-    try {
-      for (const output of manifest.outputs) {
-        const trigger = output.triggers.includes("run")
-          ? "run"
-          : output.triggers.includes("change")
-            ? "change"
-            : undefined;
-        if (!trigger) continue;
-        let items: Item[];
-        try {
-          ({ items } = await this.#pkg.produce(
-            {
-              output: output.id,
-              textDocument: { uri },
-              trigger,
-              ...(firstLine > 0 ? { firstLine } : {}),
-            },
-            { timeoutMs },
-          ));
-        } catch (error) {
-          warn(`${manifest.id}: ${output.id}: ${String(error)}`);
-          if (error instanceof PlaygroundError && error.code === "timeout") throw error;
-          continue;
-        }
-        const shown = applyItems([], items);
-        if (shown.length > 0) outputs[output.id] = shown;
+/** Every Run and change output of `code` in `pkg`; throws if one timed out (the workers are then spent). */
+async function outputsOf(
+  pkg: PackageClient,
+  code: string,
+  timeoutMs: number,
+  warn: (m: string) => void,
+  firstLine: number,
+  context: readonly ContextFile[],
+): Promise<Outputs> {
+  const { manifest } = pkg;
+  const uri = pkg.open(code, {
+    uri: `playground:///precompute/${++documents}${manifest.extensions[0] ?? ""}`,
+  });
+  const outputs: Outputs = {};
+  try {
+    for (const output of manifest.outputs) {
+      const trigger = output.triggers.includes("run")
+        ? "run"
+        : output.triggers.includes("change")
+          ? "change"
+          : undefined;
+      if (!trigger) continue;
+      let items: Item[];
+      try {
+        ({ items } = await pkg.produce(
+          {
+            output: output.id,
+            textDocument: { uri },
+            trigger,
+            ...(firstLine > 0 ? { firstLine } : {}),
+            ...(context.length > 0 ? { context: [...context] } : {}),
+          },
+          { timeoutMs },
+        ));
+      } catch (error) {
+        warn(`${manifest.id}: ${output.id}: ${String(error)}`);
+        if (error instanceof PlaygroundError && error.code === "timeout") throw error;
+        continue;
       }
-    } finally {
-      this.#pkg.notify("textDocument/didClose", { textDocument: { uri } });
+      const shown = applyItems([], items);
+      if (shown.length > 0) outputs[output.id] = shown;
     }
-    return outputs;
+  } finally {
+    pkg.notify("textDocument/didClose", { textDocument: { uri } });
   }
-
-  close(): Promise<void> {
-    return this.#pkg.close();
-  }
+  return outputs;
 }
 
-/** Computes outputs by language, one session per package, sessions kept until `close`. */
+/** Computes outputs by language, one package's workers each, kept until `close`. */
 export class Precomputer {
   readonly #options: Required<PrecomputeOptions>;
-  #index: Promise<Entry[]> | undefined;
-  readonly #sessions = new Map<string, Promise<Session>>();
-  /** Packages unpacked from `blobs/` for the workers (D68), removed by `close`. */
-  readonly #unpacked: string[] = [];
+  readonly #packages: Packages;
   /** Results by language and code: a block twice on a site is run once. */
   readonly #done = new Map<string, Promise<Outputs | undefined>>();
 
   constructor(options: PrecomputeOptions) {
     this.#options = { timeoutMs: 60_000, warn: (m) => console.warn(m), ...options };
-  }
-
-  /** The package's directory with its worker files in place: the package's own, or unpacked from `blobs/`. */
-  async #directory(entry: Entry): Promise<string> {
-    const { playgrounds } = this.#options;
-    const index = JSON.parse(await readFile(join(playgrounds, "index.json"), "utf8")) as {
-      blobs?: string;
-    };
-    if (index.blobs === undefined) return join(playgrounds, entry.path);
-    const target = await mkdtemp(join(tmpdir(), "paidia-package-"));
-    this.#unpacked.push(target);
-    await materialize(playgrounds, entry.path, target);
-    return target;
-  }
-
-  async #entry(language: string): Promise<Entry | undefined> {
-    this.#index ??= readFile(join(this.#options.playgrounds, "index.json"), "utf8").then(
-      (text) => (JSON.parse(text) as { packages: Entry[] }).packages,
-    );
-    return (await this.#index).find((p) => p.id === language || p.aliases.includes(language));
+    this.#packages = new Packages(this.#options.playgrounds, this.#options.timeoutMs);
   }
 
   /**
@@ -309,7 +312,7 @@ export class Precomputer {
    */
   compute(
     language: string,
-    parts: DocumentParts,
+    parts: ElementParts,
     uses: readonly Used[] = [],
   ): Promise<Outputs | undefined> {
     const key = `${language}\0${JSON.stringify([parts, uses])}`;
@@ -323,49 +326,56 @@ export class Precomputer {
 
   async #compute(
     language: string,
-    parts: DocumentParts,
+    parts: ElementParts,
     uses: readonly Used[],
   ): Promise<Outputs | undefined> {
     const { timeoutMs, warn } = this.#options;
-    const entry = await this.#entry(language);
+    const entry = await this.#packages.entry(language);
     if (!entry) {
       warn(`precompute: no package for ${language}`);
       return undefined;
     }
     // A cell builds only on cells of its own package (D92): an alias is the package.
     for (const used of uses) {
-      const other = await this.#entry(used.language);
+      const other = await this.#packages.entry(used.language);
       if (other?.id !== entry.id) {
         warn(`precompute: a ${used.language} cell cannot be used by a ${language} cell`);
         return undefined;
       }
     }
-    let session = this.#sessions.get(entry.id);
-    if (!session) {
-      session = this.#directory(entry).then((dir) => Session.start(dir, timeoutMs));
-      this.#sessions.set(entry.id, session);
-    }
+    for (const file of parts.files ?? [])
+      if (!isFilePath(file.name))
+        throw new PrecomputeError(
+          `a file beside the code is named ${JSON.stringify(file.name)}, no relative path`,
+        );
     try {
-      const ready = await session;
-      const { text, firstLine } = composeChain(
-        [...uses.map((u) => u.parts), parts],
-        ready.manifest,
-      );
-      return await ready.outputs(text, timeoutMs, warn, firstLine);
+      const pkg = await this.#packages.start(entry);
+      const takes = workerFeatures(pkg.initialized).includes("files");
+      if (parts.files && !takes)
+        throw new PrecomputeError(
+          `it has files beside the code, and the workers of ${entry.id} do not name the feature "files"`,
+        );
+      const { text, firstLine } = composeChain([...uses.map((u) => u.parts), parts], pkg.manifest);
+      // As the element sends them (D152): each file, then the text after the code.
+      const context: ContextFile[] = takes
+        ? [
+            ...(parts.files ?? []).map((f) => ({ ...f, role: "file" as const })),
+            ...(parts.after
+              ? [{ name: "after", text: parts.after.replace(/\n$/, ""), role: "after" as const }]
+              : []),
+          ]
+        : [];
+      return await outputsOf(pkg, text, timeoutMs, warn, firstLine, context);
     } catch (error) {
+      if (error instanceof PrecomputeError) throw error;
       warn(`precompute: ${entry.id}: ${String(error)}`);
-      // A session that failed or timed out is not used again.
-      this.#sessions.delete(entry.id);
-      void session.then((s) => s.close()).catch(() => {});
+      this.#packages.drop(entry.id);
       return undefined;
     }
   }
 
   async close(): Promise<void> {
-    const sessions = [...this.#sessions.values()];
-    this.#sessions.clear();
-    await Promise.all(sessions.map((s) => s.then((x) => x.close()).catch(() => {})));
-    for (const dir of this.#unpacked.splice(0)) await rm(dir, { recursive: true, force: true });
+    await this.#packages.close();
   }
 }
 
@@ -393,7 +403,11 @@ export async function precomputeSite(
           return outputs;
         },
         options.warn ?? ((m) => console.warn(m)),
-      );
+      ).catch((error: unknown) => {
+        throw error instanceof PrecomputeError
+          ? new PrecomputeError(`${file}: ${error.message}`)
+          : error;
+      });
       if (filled > 0) {
         await writeFile(file, next);
         pages++;

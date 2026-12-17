@@ -8,12 +8,20 @@ import { composeDocument } from "../data/prefix.ts";
 import { outputsTemplate, partsOf, precomputePage, precomputeSite, textOf } from "./precompute.ts";
 
 /** A playgrounds directory with the echo fixture as its one package. */
-async function playgrounds(terminator?: string): Promise<string> {
+async function playgrounds(
+  terminator?: string,
+  server?: (text: string) => string,
+): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "precompute-"));
   const pkg = join(dir, "packages", "echo");
   await cp(join(import.meta.dirname, "..", "conformance", "fixtures", "echo"), pkg, {
     recursive: true,
   });
+  // Before `assemble`, which records the worker's hash.
+  if (server) {
+    const file = join(pkg, "server.js");
+    await writeFile(file, server(await readFile(file, "utf8")));
+  }
   const source = JSON.parse(await readFile(join(pkg, "source.json"), "utf8")) as ManifestSource;
   if (terminator) (source as { document?: unknown }).document = { terminator };
   await assemble(pkg, source);
@@ -160,4 +168,38 @@ describe("outputs computed at build time", () => {
     const html = await readFile(join(site, "index.html"), "utf8");
     expect(html).toContain("s\\n;;\\nc");
   }, 30_000);
+
+  it("send the files beside the code and the text after it to a worker that names files, and fail the build for one that does not (D96)", async () => {
+    const block =
+      '<paidia-playground id="f" language="echo" precompute>x<template data-file="lib.echo">lib\n</template><template data-after>tail</template></paidia-playground>';
+    const dir = await playgrounds(";;");
+    const site = await mkdtemp(join(tmpdir(), "site-"));
+    await writeFile(join(site, "index.html"), block);
+    await precomputeSite(site, { playgrounds: dir, timeoutMs: 20_000 });
+    // The echo package prints its document (the text after the code in it) and each context it was sent.
+    const html = await readFile(join(site, "index.html"), "utf8");
+    expect(html).toContain("x\\n;;\\ntail\\n\\n[file lib.echo: 4]\\n[after after: 4]");
+
+    // A path that climbs out, and a package whose workers name no feature: the build fails, the page stays.
+    for (const [page, edit, why] of [
+      [
+        block.replace('"lib.echo"', '"../lib.echo"'),
+        undefined,
+        /a file beside the code is named "\.\.\/lib\.echo"/,
+      ],
+      [
+        block,
+        (s: string) => s.replace('features: ["files"]', "features: []"),
+        /it has files beside the code, and the workers of echo do not name the feature "files"/,
+      ],
+    ] as const) {
+      const bare = await playgrounds(undefined, edit);
+      const other = await mkdtemp(join(tmpdir(), "site-"));
+      await writeFile(join(other, "index.html"), page);
+      await expect(precomputeSite(other, { playgrounds: bare, timeoutMs: 20_000 })).rejects.toThrow(
+        new RegExp(`index\\.html: playground "f": ${why.source}`),
+      );
+      expect(await readFile(join(other, "index.html"), "utf8")).toBe(page);
+    }
+  }, 60_000);
 });
