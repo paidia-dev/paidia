@@ -320,6 +320,23 @@ export const contextFile = object({
 export type ContextFile = Infer<typeof contextFile>;
 
 /**
+ * A file's path as a run sends it and the notes notation takes it (D96, D152): relative, at most
+ * 256 characters, with no leading `/`, NUL, backslash, drive letter or `..` segment, so that a
+ * worker that resolves it in its own directory stays there.
+ */
+export function isFilePath(name: string): boolean {
+  return (
+    name.length > 0 &&
+    name.length <= 256 &&
+    !name.startsWith("/") &&
+    !name.includes("\\") &&
+    !name.includes("\0") &&
+    !/^[A-Za-z]:/.test(name) &&
+    !name.split("/").includes("..")
+  );
+}
+
+/**
  * What an admission covers of a context file (D152): its text; for a `file`, its path and text, so
  * that a file renamed after the reader's press needs another.
  */

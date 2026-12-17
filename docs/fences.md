@@ -68,6 +68,42 @@ A fence may be written by a stranger, so the plugins pass on very little:
 `/regex/` markers are the page author's: `parseFence(meta, { regex: true })` keeps them, and no
 plugin passes that option. `upgrade()` and `data-upgrade` drop them too.
 
+## Notes
+
+Code can carry notes a build answers (D96): directives written in the language's own line comment
+(the manifest's `editor.comments.line`), here `//`. A directive line is not part of the code.
+
+```ts
+// @filename: lib.ts
+export const pi = 3.14;
+// @filename: main.ts
+import { pi } from "./lib";
+const area = pi * 2 ** 2;
+//    ^?
+```
+
+| Directive | Means |
+|---|---|
+| `^?`, `^\|` | under the line above: the hover, or the five completions, at the caret's column |
+| `^^^` | highlights that many columns of the line above |
+| `---cut---`, `---cut-before---` | what is above is the setup: run and checked, not shown |
+| `---cut-after---` | what is below is hidden text after the code, run and checked after it |
+| `---cut-start---`, `---cut-end---` | the lines between are part of the code, not shown (shown in the static view until `pg-line-cut`) |
+| `@filename: <path>` | starts another file; the last is the reader's, the earlier ones are files beside it. The path is relative: no leading `/`, drive letter, `..` segment, backslash or NUL |
+| `@noErrors`, `@errors: <codes>` | the build expects any error, or exactly these diagnostic codes |
+
+`parseNotation(text, comment)` of `@paidia/core/data` reads it into a `Notation`: the code without
+directive lines (hidden spans kept in it, as offsets), the setup, the text after, the
+`SiblingFile`s, the `NoteRequest`s (each a hover, completions or a highlight at a line and column
+of the code) and the
+expected errors. A directive it cannot follow throws a `NotationError` whose `line` is the line of
+the source: a note with no line above it, past its end or on a hidden line, a span never closed, a path that is not
+relative, a file named twice, text before the first `@filename`. One text holds at most 16 files,
+256 notes, 64 hidden spans and 64 expected codes. A page carries the notes as a list of `Note`s:
+each a `NoteKind` (hover, completion, highlight, hidden, expect), a place in the code and, once a
+build answered it, its text (`text`, or a completion's labels in `items`). An `expect` note with
+`items` allows exactly those error codes; one without allows any (`@noErrors`).
+
 ## `allow` and `defaults`
 
 The remark, rehype and markdown-it plugins take two more options (docs/plan.md D124); the Astro

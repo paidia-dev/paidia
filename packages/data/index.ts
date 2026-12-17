@@ -66,6 +66,15 @@ export {
   type Translation,
 } from "./messages.ts";
 export {
+  type Notation,
+  NotationError,
+  type Note,
+  type NoteKind,
+  type NoteRequest,
+  parseNotation,
+  type SiblingFile,
+} from "./notes.ts";
+export {
   type ComposedDocument,
   composeDocument,
   type DocumentParts,
