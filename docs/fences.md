@@ -89,7 +89,7 @@ const area = pi * 2 ** 2;
 | `^^^` | highlights that many columns of the line above |
 | `---cut---`, `---cut-before---` | what is above is the setup: run and checked, not shown |
 | `---cut-after---` | what is below is hidden text after the code, run and checked after it |
-| `---cut-start---`, `---cut-end---` | the lines between are part of the code, not shown (shown in the static view until `pg-line-cut`) |
+| `---cut-start---`, `---cut-end---` | the lines between are part of the code, not shown |
 | `@filename: <path>` | starts another file; the last is the reader's, the earlier ones are files beside it. The path is relative: no leading `/`, drive letter, `..` segment, backslash or NUL |
 | `@noErrors`, `@errors: <codes>` | the build expects any error, or exactly these diagnostic codes |
 

@@ -205,6 +205,13 @@ describe("codeHtml", () => {
     );
   });
 
+  test("a hidden line is wrapped outermost in pg-line-cut, its line feed inside (D96)", () => {
+    const marks = resolveMarkers(code, [{ lines: [2, 2] }]);
+    expect(codeHtml(code, { lines: marks.lines, hidden: [2] })).toBe(
+      'import math\n<span class="pg-line-cut"><mark class="pg-line-mark">r = 2\n</mark></span>',
+    );
+  });
+
   test("a marked line wraps its text and its line feed", () => {
     const marks = resolveMarkers(code, [
       { lines: [2, 2], label: 'A"' },

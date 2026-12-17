@@ -177,6 +177,10 @@
       text-decoration: line-through;
     }
   }
+  /* A line of a hidden span (docs/fences.md "Notes"): in the code's text, not shown. */
+  .pg-static .pg-line-cut {
+    display: none;
+  }
   /*
    * A box after a line whose note a build answered (docs/fences.md "Notes"): empty, its text drawn
    * from `data-text`, so that the code's text stays what it was.

@@ -147,9 +147,9 @@ describe("notes (D96)", () => {
   test("write the code a reader is given, its parts in templates and the notes' places", () => {
     const html = renderStatic({ language: "echo", code, markers: "{2}" }, { notes });
     expect(html).toMatch(/^<paidia-playground language="echo" markers="\{3\}" notes>/);
-    // The hidden span stays in the code, so that the element's code is the whole code.
+    // The hidden span stays in the code, so that the element's code is the whole code, in `pg-line-cut`.
     expect(html).toContain(
-      '<code>alpha <mark class="pg-word-mark">beta</mark>\nhidden\n<mark class="pg-line-mark">gamma\n</mark></code>',
+      '<code>alpha <mark class="pg-word-mark">beta</mark>\n<span class="pg-line-cut">hidden\n</span><mark class="pg-line-mark">gamma\n</mark></code>',
     );
     expect(html).toContain("<template data-setup>// setup</template>");
     expect(html).toContain("<template data-after>tail</template>");

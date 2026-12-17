@@ -58,7 +58,9 @@ const LINE_TAG = { mark: "mark", ins: "ins", del: "del" } as const;
  * class="pg-line-ins">`, `<del class="pg-line-del">`) with its line feed
  * inside, a marked word in `<mark class="pg-word-mark">` (`-ins`, `-del`)
  * inside the line. The wrapper of a range's first line carries its label
- * as `data-pg-label`. The text of the result is `code`, unchanged.
+ * as `data-pg-label`. A line of `hidden` (from 1; a notes' hidden span, D96)
+ * is wrapped outermost in `<span class="pg-line-cut">`, its line feed inside.
+ * The text of the result is `code`, unchanged.
  */
 export function codeHtml(
   code: string,
@@ -66,9 +68,11 @@ export function codeHtml(
     tokens?: readonly CodeToken[] | undefined;
     lines?: readonly LineMark[];
     words?: readonly WordMark[];
+    hidden?: readonly number[];
   } = {},
 ): string {
   const tokens = options.tokens ?? [];
+  const hidden = new Set(options.hidden);
   const lines = options.lines ?? [];
   const words = options.words ?? [];
   let html = "";
@@ -82,6 +86,8 @@ export function codeHtml(
     // The text after a final line feed is not a line.
     if (last && start === code.length && n > 1) break;
     const marks = lines.filter((m) => m.from <= n && n <= m.to);
+    const cut = hidden.has(n);
+    if (cut) html += '<span class="pg-line-cut">';
     for (const m of marks) {
       const label =
         m.from === n && m.label !== undefined ? ` data-pg-label="${escapeAttribute(m.label)}"` : "";
@@ -132,6 +138,7 @@ export function codeHtml(
     if (!last) html += "\n";
     for (let m = marks.length - 1; m >= 0; m--)
       html += `</${LINE_TAG[(marks[m] as LineMark).type]}>`;
+    if (cut) html += "</span>";
     if (last) break;
     start = end + 1;
   }

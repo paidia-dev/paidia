@@ -25,7 +25,8 @@
  * Notes (D96, docs/fences.md "Notes") are the site's option, never the input's: with
  * `options.notes`, the code's notation is read in the language's line comment and left out of the
  * code. The element gets the attribute `notes`, the code a reader sees (a hidden span kept in it,
- * so that the element's code is the whole code and the notes' places line up), the setup a cut
+ * each of its lines in `<span class="pg-line-cut">`, which the sheet hides, so that the element's
+ * code is the whole code and the notes' places line up), the setup a cut
  * hides with the input's, and `<template data-after>`, `<template data-file="<path>">` and
  * `<template data-notes>` (the notes' places, `Note`s, answered later by `paidia annotate`);
  * a highlight is a word mark.
@@ -222,7 +223,10 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
       ? parseFence(input.markers, { regex: options.regex === true }).markers
       : [...(input.markers ?? [])];
   // Marked lines count the code a reader sees; the element's code has the hidden spans in it.
-  const markers = notation ? shownMarkers(parsed, hiddenLines(code, notation.spans)) : parsed;
+  // A hidden span's lines stay in the code (the element's code is the whole code), in `pg-line-cut`.
+  const hidden = notation ? hiddenLines(code, notation.spans) : new Set<number>();
+  const cutLines = [...hidden];
+  const markers = notation ? shownMarkers(parsed, hidden) : parsed;
   // Read by name: a name outside the type is no key of it, and gives nothing.
   const marks = diff ? diffMarks(code, markers) : resolveMarkers(code, markers);
   for (const note of notation?.notes ?? [])
@@ -294,7 +298,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
 
   return (
     `<paidia-playground${attrs}>` +
-    `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words })}</code></pre>` +
+    `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words, hidden: cutLines })}</code></pre>` +
     templates +
     outputs +
     "</paidia-playground>"
