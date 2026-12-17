@@ -149,7 +149,8 @@ A button of your own is a `<paidia-control>`:
 Empty, it draws the toolbar's button (`::part(run)`, the same states); with an element inside, that
 element is the control and the element keeps its `disabled`, `aria-busy` and `aria-pressed`.
 `Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts the
-code on the clipboard and `Download` saves a ZIP of the
+code on the clipboard, or an output's text for `<paidia-control name="copy" output="…">`, and says
+"Copied" for about 2 s; `Download` saves a ZIP of the
 code and the package's project files, named after the element's `title`; name them in `toolbar`,
 or press them from any button with `command="--copy"` or `--download`: every control is a
 command, `command="--<name>"`, and a site's control is one if its definition says `command: true`. Download is not there for
@@ -157,7 +158,10 @@ a package from outside the site's sources.
 
 A site that draws its own buttons in script reads the toolbar's logic from `paidia/controls`: Run's
 label, its download size, when it is disabled or busy, and what a press does, each one
-definition the toolbar uses too (D116). A press passes the reader's event on:
+definition the toolbar uses too (D116). A press passes the reader's event on. A press
+may say a key back (`{ said: "copied" }`), one its definition lists in `says`: `state` reads it
+for about 2 s, and `acknowledgement(pg)` and `onAcknowledgement(pg, listener)` let a live region
+say it (D143):
 
 ```ts
 import { control, defineControl, loadControl } from "paidia/controls";
