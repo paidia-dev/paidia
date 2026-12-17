@@ -286,7 +286,10 @@ package's own checks decide that it runs hosted (`paidia check <dir> --engines`)
 - **Updates.** `paidia remote drain` first (above); `systemctl stop` then drains: no new
   sessions, then 4512 to the rest after a few seconds. A new build of an engine is a new directory; list both while pages that name the old
   build exist.
-- **The ticket secret** signs what the site's backend hands a page. Rotate it by changing the
+- **The ticket secret** signs what the site's backend hands a page. The file holds hex, at least
+  32 bytes (`openssl rand -hex 32`), and one newline at most; anything else (base64, a `0x`
+  prefix, a short key) stops the start, naming the file and quoting none of it, and the remote
+  refuses a secret under 16 bytes however it is given. Rotate it by changing the
   file and restarting; a ticket's `aud` is `publicUrl`, so one remote's tickets do not open another.
 - **Without tickets** any page whose origin is listed may use the remote, so anyone can, by
   sending that `Origin` from a script. Require tickets when the machine's CPU is worth taking.

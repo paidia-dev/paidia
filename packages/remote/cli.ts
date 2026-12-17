@@ -13,7 +13,8 @@
  *                          ticket secret made at start and printed once on
  *                          stdout (`secret <hex>`), a loopback `Host`
  *   --bwrap <path>  --cgroup <dir>   the program, the cgroup for jails
- *   --secret-file <file>   the ticket secret, hex; tickets are then required
+ *   --secret-file <file>   the ticket secret: at least 32 bytes as hex (one
+ *                          optional newline); tickets are then required
  *                          unless `--tickets optional`
  *   --trusted-proxy <cidr>…   whose `X-Forwarded-For` is believed
  *   --public-url <url>   where readers reach it (a ticket's audience)
@@ -23,10 +24,9 @@
  *                          status|drain|resume` talks to
  *   --maintenance   start refusing new sessions (4503 `maintenance`)
  */
-import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { listen } from "./listen.ts";
-import { readLimits, sandboxFromFlags } from "./sandboxes.ts";
+import { readLimits, readSecretFile, sandboxFromFlags } from "./sandboxes.ts";
 
 const USAGE =
   "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--origin <origin>]… [--listen <host:port>] [--secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--control <socket>] [--maintenance]";
@@ -62,9 +62,7 @@ if (
   process.exit(2);
 }
 try {
-  const secret = values["secret-file"]
-    ? new Uint8Array(Buffer.from((await readFile(values["secret-file"], "utf8")).trim(), "hex"))
-    : undefined;
+  const secret = values["secret-file"] ? await readSecretFile(values["secret-file"]) : undefined;
   if (values.tickets !== undefined && !secret) throw new Error("--tickets needs --secret-file");
   const listening = await listen({
     engines: positionals,

@@ -6,7 +6,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { type LimitSettings, readSettings } from "./limits.ts";
 import { CLOSE_WORDS } from "../protocol/remote.ts";
 import type { JailLimits, Limit } from "./sandbox.ts";
-import { readLimits } from "./sandboxes.ts";
+import { readLimits, readSecretFile } from "./sandboxes.ts";
 import { checkFloors, defaultLimits, type RemoteLimits } from "./server.ts";
 
 /** A limits file holding `value`, as `--limits-file` names it. */
@@ -137,5 +137,33 @@ describe("the words of a limit that ended a session (4507)", () => {
       ...[...text.matchAll(/\bhit = "([a-z-]+)"/g)].map((m) => m[1]),
     ]);
     expect([...new Set(sent)].sort()).toEqual([...CLOSE_WORDS[4507]].sort());
+  });
+});
+
+describe("the ticket secret file", () => {
+  const hex = "ab".repeat(32);
+  const secretFile = (text: string) => limitsFile(undefined, text);
+
+  it("is hex of at least 32 bytes, with one newline after it at most", async () => {
+    for (const text of [hex, `${hex}\n`])
+      expect([...(await readSecretFile(await secretFile(text)))]).toEqual(Array(32).fill(0xab));
+  });
+
+  it.each([
+    ["too short", "abcd"],
+    ["empty", ""],
+    ["a 0x prefix", `0x${hex}`],
+    ["base64", "3fA9q+Zk1v2Wm0aQxR7tYb8eLc5uN4oPpH6sJdKgI0E="],
+    ["an odd count of digits", `${hex}a`],
+    ["spaces around", ` ${hex}`],
+    ["two newlines", `${hex}\n\n`],
+  ])("is refused when %s, naming the file and quoting none of it", async (_, text) => {
+    const file = await secretFile(text);
+    const error = await readSecretFile(file).then(
+      () => undefined,
+      (e: Error) => e,
+    );
+    expect(error?.message).toContain(file);
+    if (text.length > 6) expect(error?.message).not.toContain(text.trim());
   });
 });

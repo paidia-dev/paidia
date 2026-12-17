@@ -214,6 +214,26 @@ describe("tickets", () => {
     expect(await check(`${v}.${payload}.!!!`)).toEqual({ ok: false, reason: "malformed" });
   });
 
+  it("is refused with a key under 16 bytes, even for a ticket made with that key", async () => {
+    const short = new Uint8Array(2);
+    const key = await crypto.subtle.importKey(
+      "raw",
+      short,
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const body = `v1.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 60, aud: audience })).replaceAll("=", "")}`;
+    const mac = new Uint8Array(
+      await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)),
+    );
+    const forged = `${body}.${btoa(String.fromCharCode(...mac))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replaceAll("=", "")}`;
+    expect((await verifyRemoteToken(short, forged, { audience })).ok).toBe(false);
+  });
+
   it("must not live longer than five minutes, signed or checked", async () => {
     await expect(
       signRemoteToken(secret, { ttlSeconds: MAX_TOKEN_SECONDS + 1, audience }),

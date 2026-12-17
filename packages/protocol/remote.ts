@@ -402,6 +402,8 @@ const claims = object(
 /** The longest a ticket may live, in seconds. */
 export const MAX_TOKEN_SECONDS = 300;
 const TOKEN_VERSION = "v1";
+/** The shortest ticket secret `signRemoteToken` and `verifyRemoteToken` take, in bytes. */
+export const MIN_SECRET_BYTES = 16;
 
 const toBase64Url = (bytes: Uint8Array): string =>
   btoa(String.fromCharCode(...bytes))
@@ -432,7 +434,8 @@ export async function signRemoteToken(
 ): Promise<string> {
   if (!(options.ttlSeconds > 0 && options.ttlSeconds <= MAX_TOKEN_SECONDS))
     throw new RangeError(`a ticket lives at most ${MAX_TOKEN_SECONDS} s`);
-  if (secret.byteLength < 16) throw new RangeError("the secret is shorter than 16 bytes");
+  if (secret.byteLength < MIN_SECRET_BYTES)
+    throw new RangeError(`the secret is shorter than ${MIN_SECRET_BYTES} bytes`);
   const payload: TokenClaims = {
     exp: Math.floor((options.now ?? Date.now()) / 1000) + Math.ceil(options.ttlSeconds),
     aud: options.audience,
@@ -457,6 +460,7 @@ export async function verifyRemoteToken(
   token: string,
   options: { audience: string; now?: number },
 ): Promise<TokenResult> {
+  if (secret.byteLength < MIN_SECRET_BYTES) return { ok: false, reason: "signature" };
   const parts = token.split(".");
   if (parts.length !== 3 || parts[0] !== TOKEN_VERSION) return { ok: false, reason: "malformed" };
   const [version, payload, mac] = parts as [string, string, string];

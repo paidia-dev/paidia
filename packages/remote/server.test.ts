@@ -622,6 +622,17 @@ describe("the sandbox that contains nothing", () => {
 });
 
 describe("setup", () => {
+  it("refuses a ticket secret under 16 bytes", async () => {
+    const token = { secret: new Uint8Array(2), required: true };
+    const audience = "ws://127.0.0.1/";
+    await expect(
+      serveEngines({ engines: [engines], origins: [], sandbox: unsafeProcess(), token, audience }),
+    ).rejects.toThrow(/16 bytes/);
+    await expect(
+      listen({ engines: [engines], origins: [], sandbox: unsafeProcess(), token }),
+    ).rejects.toThrow(/16 bytes/);
+  });
+
   it('refuses an origin of "*" and one that is not an origin', async () => {
     const sandbox = unsafeProcess();
     const token = { secret: new Uint8Array(32), required: true };

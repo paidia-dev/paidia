@@ -2,7 +2,7 @@
 /**
  * The command lines' view of a sandbox (`paidia serve --sandbox`, the
  * remote's own `cli.ts`): a name and a few paths in, a `Sandbox` out; and a
- * limits file in, `LimitSettings` out.
+ * limits file in, `LimitSettings` out; and a ticket secret file in, its bytes out.
  */
 import { readFile } from "node:fs/promises";
 import { bubblewrap } from "./bubblewrap.ts";
@@ -62,4 +62,23 @@ export async function readLimits(file: string): Promise<LimitSettings> {
     throw error;
   }
   return readSettings(value, file);
+}
+
+/** The fewest bytes a secret file holds once decoded. */
+export const SECRET_FILE_MIN_BYTES = 32;
+
+/**
+ * The ticket secret in a file: hex (an even count of `0-9a-f`, with at most one newline after it)
+ * that decodes to at least `SECRET_FILE_MIN_BYTES` bytes. Anything else throws naming the file and
+ * quoting none of it: base64, a `0x` prefix, spaces or a short key would otherwise decode to a
+ * key a forger can guess or to none.
+ */
+export async function readSecretFile(file: string): Promise<Uint8Array> {
+  const text = await readFile(file, "utf8");
+  const hex = /^([0-9a-fA-F]*)\n?$/.exec(text)?.[1];
+  if (hex === undefined || hex.length % 2 !== 0 || hex.length / 2 < SECRET_FILE_MIN_BYTES)
+    throw new Error(
+      `${file}: the secret is not hex of at least ${SECRET_FILE_MIN_BYTES} bytes (${SECRET_FILE_MIN_BYTES * 2} hex digits, one newline at most after them)`,
+    );
+  return new Uint8Array(Buffer.from(hex, "hex"));
 }

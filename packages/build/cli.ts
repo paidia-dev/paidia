@@ -231,6 +231,7 @@ interface RemoteModule {
     cgroup: string | undefined;
   }): unknown;
   readLimits(file: string): Promise<unknown>;
+  readSecretFile(file: string): Promise<Uint8Array>;
   isLoopbackHost(host: string): boolean;
 }
 
@@ -699,9 +700,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             `--sandbox unsafe-process listens on loopback only, not on ${host}: it contains nothing`,
           );
         const secret = values["secret-file"]
-          ? new Uint8Array(
-              Buffer.from((await readFile(values["secret-file"], "utf8")).trim(), "hex"),
-            )
+          ? await remote.readSecretFile(values["secret-file"])
           : undefined;
         const listening = await remote.listen({
           engines,

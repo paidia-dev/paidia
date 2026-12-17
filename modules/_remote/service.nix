@@ -240,7 +240,7 @@ in
       type = types.nullOr types.path;
       default = null;
       description = ''
-        A file holding the ticket secret, hex (`openssl rand -hex 32`). With it, a hello
+        A file holding the ticket secret: hex, at least 32 bytes (`openssl rand -hex 32`); the start fails otherwise. With it, a hello
         needs a ticket the site's backend signs; without, the remote is open to every
         page whose origin is listed. Loaded as a credential: the unit's user never sees the path.
       '';

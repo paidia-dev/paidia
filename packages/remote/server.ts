@@ -24,6 +24,7 @@ import {
   FrameDecoder,
   helloSchema,
   type Info,
+  MIN_SECRET_BYTES,
   REMOTE_PROTOCOL_2,
   REMOTE_SUBPROTOCOLS,
   remoteVersion,
@@ -243,6 +244,8 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
   const { sandbox, token } = options;
   if (sandbox.unsafe && !token?.required)
     throw new Error(`the ${sandbox.name} sandbox needs a ticket secret (token.required)`);
+  if (token && token.secret.byteLength < MIN_SECRET_BYTES)
+    throw new Error(`token.secret is shorter than ${MIN_SECRET_BYTES} bytes`);
   if (token && options.audience === undefined)
     throw new Error("token needs audience: the remote's own URL");
   const settings = readSettings(options.limits ?? {}, "limits");
@@ -377,7 +380,11 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
       const text = Array.isArray(data)
         ? Buffer.concat(data).toString("utf8")
         : Buffer.from(data as Buffer).toString("utf8");
-      if (this.#state === "hello") return void this.#onHello(text);
+      if (this.#state === "hello")
+        return void this.#onHello(text).catch(() => {
+          // A failure of the hello's own work ends this session, never the process.
+          this.#close(CloseCodes.processEnded, "start");
+        });
       if (this.#state !== "open" || !this.#jail)
         return this.#close(CloseCodes.badHello, "protocol");
       // Frames a second.
