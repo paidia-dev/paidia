@@ -81,7 +81,7 @@ A change adds no new case.
   `conformance`, `build`, `view`, `element`: all plain DOM and plain TypeScript). A site's framework
   (React, Preact, Vue, Svelte, Solid, Angular) lives only in `packages/adapters/<name>` (the Solid
   wrapper is `packages/adapters/solid`, `@paidia/solid`), and each adapter has a Biome
-  `noRestrictedImports` rule: it may import its framework, `@paidia/core/element/define`,
+  `noRestrictedImports` rule: it may import its framework, `@paidia/core/element`, `@paidia/core/element/define`,
   `@paidia/core/loader` and the generated types, nothing else (`docs/plan.md` D78, D127). A build fails a chunk that holds Solid or
   `axe-core` (`packages/element/no-framework.ts`; `npm-check.ts` for the npm packages).
   **No HTML sink in a wrapper:** no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html`
