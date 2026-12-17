@@ -54,7 +54,6 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "element/sandbox.js": "the page's script of a directory with a sandbox (packages/build/site.ts)",
   "element/playground.css": "the default sheet in a built directory (packages/element/build.ts)",
   "embed.js": "the one-script embed (packages/element/embed-build.ts)",
-  "embed.html": "the framed embed's page as D78 named it; built as embed/index.html (D101)",
   "embed-frame.js": "the framed embed's client (packages/element/embed-build.ts, D101)",
   "embed-page.js": "the framed embed's page script (packages/element/embed-build.ts, D101)",
   "embed/": "the framed embed's page in a built directory (packages/build/site.ts, D101)",

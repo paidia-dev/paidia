@@ -44,7 +44,7 @@ and not built:
   refusing a rule a host's own pattern limits break (D142);
 - deferred on 2026-12-11 until after the release candidate, or until someone needs it (D108):
   what draws stepping (the stepper, the gutter bar, the goals view with its tags, their controls)
-  and the cursor's follow (D95); the framed embed, `embed.html` (D78, D88, D101);
+  and the cursor's follow (D95);
 - deferred on 2026-12-11 until after 1.0.0 (D108): the rare item views (table, tree, verdicts)
   behind one shared chunk (D140); the catalogues in 19 languages (D103); the snapshot seam (D100).
 
@@ -137,7 +137,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
 | `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117; stepping, D95), the editor and its one extension point (`extend()`, D138; a part's `lines` also on the `plain` and `none` rungs, D152), the controls as data (`controls/`, D116), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
 | `packages/view/` | the views in plain DOM: parts that each watch their slice of the model, the regions and the item views as tables, the default sheets (D118, D126, D140) |
-| `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build (`cdn/element/` for a page's own origin; `pinned.ts`'s `writeMapped`, the same chunks as `cdn/mapped/`, importing each other through the page's import map), the loader and the embed for a CDN (D69, D108, D88, D135, D151); the notices of the code it bundles, as Markdown and JSON beside `element/` (`notices.ts`, D150) |
+| `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build (`cdn/element/` for a page's own origin; `pinned.ts`'s `writeMapped`, the same chunks as `cdn/mapped/`, importing each other through the page's import map), the loader and the embed for a CDN (D69, D108, D88, D135, D151), the framed embed's client, page script and message table (`embed-frame.ts`, `embed-page.ts`, `embed-messages.ts`, D101); the notices of the code it bundles, as Markdown and JSON beside `element/` (`notices.ts`, D150) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127, D154), and `gen/`, which prints every generated file and holds what checks all six together: the export lists against a table of reasons (`gen.test.ts`), every export that runs imported by a consumer page (`consumers.test.ts`), the model hooks' types (`model-hooks.check.ts`) |
 | `packages/astro/`, `packages/markdown/` | the Astro integration (`inlineScripts`, D139); the Markdown and Vite plugins (D86) over one fence transform, `fences.ts`, also `@paidia/core/fences`, outside semver (D150) |
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
@@ -180,7 +180,7 @@ own commands: `tests`, `lint`, `check`, `e2e`, `embed`, `configurations`, `mutat
 | `paidia <command>` | the framework's command: `check`, `exercises`, `site`, `annotate`, `headers`, `verify`, `serve`, `engines`, `remote`, `theme` and the rest. `paidia --help` lists them, `paidia <command> --help` describes one, and `docs/cli.md` is the same reference, printed from `COMMANDS` in `packages/build/cli.ts` (a command or an option is a row there, D142). The engine server of `serve --engines` is AGPL, `@paidia/remote`, and not in `@paidia/core` |
 | `node packages/remote/cli.ts <engines-dir> --sandbox unsafe-process` | the same remote on its own, for harnesses |
 | `e2e [file]` | Playwright: Chromium runs every test, Firefox and WebKit the ones tagged `@cross-browser`, in one go (`--project <browser>` or `--shard=<i>/<n>` narrows it, as the gate's checks do); builds the templates' packages, the consumer site and the wrappers' site first (`PLAYGROUND_PACKAGES`, `E2E_CONSUMER`, `E2E_FRAMEWORKS` skip that); serves on ten free ports unless `E2E_PORT` is set |
-| `embed [file]` | Playwright on the one-script embed from two local origins (`tests/embed*.spec.ts`), in three browsers |
+| `embed [file]` | Playwright on the one-script embed and the framed embed from local origins (`tests/embed*.spec.ts`), in three browsers |
 | `configurations [file]` | the tested configurations in three browsers (`tests/configurations.spec.ts`, `checks.configurations-<browser>`): files per phase against the golden lists; prints each page's bytes; `UPDATE_GOLDEN=1 configurations --project chromium` rewrites the lists |
 | `node packages/build/npm-check.ts <tarballs> <node_modules> --update`, `node packages/build/api-surface.ts <tarballs> --update` | after `nix build .#npm-tarballs`: rewrite the npm packages' golden lists and size budgets (D82, D148); move the API baseline `packages/build/api-golden/` after a meant change, then read its diff (D102) |
 | `nix run .#logos` | rewrite `docs/logo/*.svg` from `docs/logo/make.py` |
