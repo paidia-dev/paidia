@@ -11,6 +11,7 @@
  *                                grammar, renderers, examples (named by the manifest's hash)
  *   frame/<policy>/<hash>.html   from packages/frame/build.ts
  *   element/…                    from packages/element/build.ts
+ *   embed/index.html, page.js    the framed embed's page (D101), only with `embedPage`
  *   headers.json                 the rules as data (packages/headers)
  *   headers/_headers, nginx.conf, Caddyfile   only when a base is given
  *
@@ -46,11 +47,14 @@ import { promisify } from "node:util";
 import { brotliCompress, constants } from "node:zlib";
 import {
   headersData,
+  mergeCsp,
   normaliseBase,
+  pageAdditions,
   rulesFor,
   toCaddy,
   toHeadersFile,
   toNginx,
+  trustedTypesAdditions,
 } from "../headers/index.ts";
 import { buildSwitches, notesOn, recordOf } from "../sandbox/node.ts";
 import { checkSwitches, type SwitchOptions, type SwitchValues } from "../sandbox/rules.ts";
@@ -90,6 +94,13 @@ export interface DirectoryOptions {
    * elements to load when a page speaks that language. Each is checked.
    */
   messages?: string;
+  /**
+   * The framed embed's page script (`cdn/embed-page.js` of the framework's npm package, D101):
+   * also writes the page, `embed/index.html` and `embed/page.js`, and its header rule. It needs
+   * `element`, and the default sandbox: the page runs at the default, so a sandbox setting is a
+   * `TypeError`.
+   */
+  embedPage?: string;
 }
 
 /**
@@ -143,6 +154,42 @@ export async function precompress(dir: string): Promise<string[]> {
   };
   await Promise.all(Array.from({ length: 4 }, next));
   return written.sort();
+}
+
+/**
+ * The framed embed's page (D101), `embed/index.html` of a built directory, and its policy (not
+ * exported by `@paidia/core/build`: only this build writes the page) without
+ * `frame-ancestors`, which its header adds (`rulesFor` of `packages/headers`). The policy is the document's own, as a
+ * frame document's is: scripts, sheets and data from the page's origin, the frames on it,
+ * Trusted Types enforced (D122), no inline script or style, and no `connect-src` but `'self'`:
+ * the page opens no remote. The document holds it in a `<meta>` first in its head, then loads the
+ * elements and its own script, `page.js` (`packages/element/embed-page.ts`).
+ */
+export function embedPageDocument(): { html: string; policy: string } {
+  // What any page with playgrounds needs (`pageAdditions`), on nothing else: no remote listed.
+  const policy = mergeCsp(
+    "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'",
+    {
+      ...pageAdditions(),
+      ...trustedTypesAdditions(),
+    },
+  );
+  const html = [
+    "<!doctype html>",
+    "<html>",
+    "<head>",
+    '<meta charset="utf-8">',
+    `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<title>Paidia</title>",
+    '<script type="module" src="../element/define.js"></script>',
+    '<script type="module" src="page.js"></script>',
+    "</head>",
+    "<body></body>",
+    "</html>",
+    "",
+  ].join("\n");
+  return { html, policy };
 }
 
 /** Throws unless every id and alias names one package. */
@@ -314,6 +361,10 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
   await mkdir(join(out, "blobs"), { recursive: true });
   const frameEntries = await copyFrames(options.frames, out);
   const switches = await buildSwitches(sandbox, { out, frames: frameEntries, prefix: "frame/" });
+  if (options.embedPage !== undefined && (switches.record || !options.element))
+    throw new TypeError(
+      "embedPage: the framed embed's page needs the elements (element) and runs at the default sandbox (no sandbox setting)",
+    );
   if (options.element) {
     await cp(options.element, join(out, "element"), { recursive: true });
     if (switches.record) {
@@ -321,6 +372,12 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
       await chmod(join(out, "element"), 0o755);
       await writeFile(join(out, "element", "sandbox.js"), scriptFor(recordOf(sandbox)));
     }
+  }
+
+  if (options.embedPage !== undefined) {
+    await mkdir(join(out, "embed"), { recursive: true });
+    await writeFile(join(out, "embed", "index.html"), embedPageDocument().html);
+    await copyFile(options.embedPage, join(out, "embed", "page.js"));
   }
 
   const entries: IndexPackage[] = [];
@@ -399,6 +456,7 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
       ),
       ...switches.headers,
     },
+    ...(options.embedPage === undefined ? {} : { embed: { header: embedPageDocument().policy } }),
     ...(options.precompress ? { precompressed: true } : {}),
   });
   await writeFile(join(out, "headers.json"), `${JSON.stringify(data, null, 2)}\n`);

@@ -4,8 +4,17 @@ import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
+import { validateHeadersData } from "../headers/index.ts";
 import type { Manifest } from "../protocol/index.ts";
-import { checkNames, indexEntry, precompress, writeMessages } from "./site.ts";
+import { echoPackage, fakeFrames } from "./fixtures.ts";
+import {
+  assembleSite,
+  checkNames,
+  embedPageDocument,
+  indexEntry,
+  precompress,
+  writeMessages,
+} from "./site.ts";
 
 describe("a site's package names", () => {
   it("accept distinct ids and aliases, and a package's alias equal to its own id", () => {
@@ -165,5 +174,66 @@ describe("a package's index entry (D113)", () => {
       "packages/p/",
     );
     expect(checkOnly.variants[0]?.roles).toEqual({ lsp: 10 });
+  });
+});
+
+describe("the framed embed's page (D101)", () => {
+  /** A directory of echo, with the framed embed's page when `embed`. */
+  const build = async (
+    embed: boolean,
+    options: Partial<Parameters<typeof assembleSite>[0]> = {},
+  ) => {
+    const out = await mkdtemp(join(tmpdir(), "embed-site-"));
+    const element = await mkdtemp(join(tmpdir(), "embed-element-"));
+    await writeFile(join(element, "define.js"), "x\n");
+    const script = join(await mkdtemp(join(tmpdir(), "embed-cdn-")), "embed-page.js");
+    await writeFile(script, "page\n");
+    await assembleSite({
+      out,
+      frames: await fakeFrames(),
+      element,
+      packages: [await echoPackage()],
+      ...(embed ? { embedPage: script } : {}),
+      ...options,
+    });
+    return out;
+  };
+  const read = (dir: string, path: string) => readFile(join(dir, path), "utf8");
+  const rules = async (dir: string) =>
+    validateHeadersData(JSON.parse(await read(dir, "headers.json"))).rules;
+
+  it("is written only when asked: the page, its script, and one header rule more", async () => {
+    const plain = await build(false);
+    const embedded = await build(true);
+    expect(await readdir(plain)).not.toContain("embed");
+    expect((await readdir(join(embedded, "embed"))).sort()).toEqual(["index.html", "page.js"]);
+    expect(await read(embedded, "embed/index.html")).toBe(embedPageDocument().html);
+    expect(await read(embedded, "embed/page.js")).toBe("page\n");
+    expect(await read(embedded, "index.json")).toBe(await read(plain, "index.json"));
+    const after = await rules(embedded);
+    expect(after.slice(0, -1)).toEqual(await rules(plain));
+    expect(after.at(-1)).toMatchObject({ pattern: "embed/*", embed: true });
+  });
+
+  it("is refused with a sandbox setting, and without the elements", async () => {
+    await expect(build(true, { autorun: "off" })).rejects.toThrow(TypeError);
+    await expect(build(true, { element: "" })).rejects.toThrow(TypeError);
+  });
+
+  it("holds its policy first in its head, one a meta element can carry: no frame-ancestors, no inline code, Trusted Types", () => {
+    const { html, policy } = embedPageDocument();
+    expect(policy).not.toMatch(/frame-ancestors|unsafe|report-|sandbox|sha256|\*/);
+    expect(policy).toContain("require-trusted-types-for 'script'");
+    expect(policy).toMatch(/connect-src 'self';/);
+    expect(html).toMatch(
+      /^<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="([^"]+)">\n/,
+    );
+    expect(/content="([^"]+)"/.exec(html)?.[1]).toBe(policy);
+    // Scripts by URL alone, the elements first: nothing inline.
+    expect([...html.matchAll(/<script[^>]*>/g)].map(([tag]) => tag)).toEqual([
+      '<script type="module" src="../element/define.js">',
+      '<script type="module" src="page.js">',
+    ]);
+    expect(html).not.toMatch(/<style|style=/);
   });
 });

@@ -82,7 +82,8 @@ import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
 import { pieces } from "./site.ts";
 
-export interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions"> {
+export interface VerifyOptions
+  extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors"> {
   /** The URL path under which the site serves the playgrounds directory. */
   base: string;
   /**
@@ -610,6 +611,7 @@ const headersFileCheck: Check = async ({ site, base, host, index, data, options 
 const pick = (options: VerifyOptions): Omit<RenderOptions, "base"> => ({
   ...(options.frameAncestors === undefined ? {} : { frameAncestors: options.frameAncestors }),
   ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
+  ...(options.embedAncestors === undefined ? {} : { embedAncestors: options.embedAncestors }),
 });
 
 /** nginx and Caddy: the rendered file is the one `headers.json` makes for the base. */

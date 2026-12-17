@@ -197,20 +197,28 @@ const RENDER_OPTIONS = {
   "frame-ancestors": {
     type: "string",
     value: "<sources>",
-    description: "Who may embed a frame, as `frame-ancestors` sources (default `'self'`).",
+    description:
+      "Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given.",
   },
   "x-frame-options": {
     type: "string",
     value: "keep|detach",
     description:
-      "`keep` (default) leaves the site's own `X-Frame-Options` on the frames; `detach` removes it there, so `frame-ancestors` decides.",
+      "`keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides.",
+  },
+  "embed-ancestors": {
+    type: "string",
+    value: "<sources>",
+    description:
+      "Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too.",
   },
 } as const satisfies Options;
 
-/** `--frame-ancestors` and `--x-frame-options` as render options. */
+/** `--frame-ancestors`, `--x-frame-options` and `--embed-ancestors` as render options. */
 function renderOptions(values: {
   "frame-ancestors"?: string | undefined;
   "x-frame-options"?: string | undefined;
+  "embed-ancestors"?: string | undefined;
 }): Omit<RenderOptions, "base"> {
   const frameOptions = values["x-frame-options"];
   if (frameOptions !== undefined && frameOptions !== "keep" && frameOptions !== "detach")
@@ -220,6 +228,9 @@ function renderOptions(values: {
       ? {}
       : { frameAncestors: values["frame-ancestors"] }),
     ...(frameOptions === undefined ? {} : { xFrameOptions: frameOptions }),
+    ...(values["embed-ancestors"] === undefined
+      ? {}
+      : { embedAncestors: values["embed-ancestors"] }),
   };
 }
 
@@ -920,6 +931,11 @@ const SITE = command({
       value: "<dir>",
       description: "A directory of message catalogues, `<tag>.json` each (D81).",
     },
+    "embed-page": {
+      type: "boolean",
+      description:
+        "Also write the framed embed's page, `embed/`, for `embedFrame()` (D101); only at the default sandbox.",
+    },
     frames: {
       type: "string",
       value: "<dir>",
@@ -984,6 +1000,7 @@ const SITE = command({
       ...(values.base === undefined ? {} : { base: values.base as string }),
       ...(values.precompress ? { precompress: true } : {}),
       ...(values.messages === undefined ? {} : { messages: values.messages as string }),
+      ...(values["embed-page"] ? { embedPage: join(cdn, "embed-page.js") } : {}),
       ...sandbox,
       ...(root.version === undefined ? {} : { version: root.version }),
     });
