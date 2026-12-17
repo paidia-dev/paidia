@@ -84,7 +84,7 @@ export interface PlaygroundCore extends EventTarget {
   readonly load: LoadMode;
   readonly outputs: readonly OutputDecl[];
   /**
-   * The features the package's worker named at `initialize` (D84, `WORKER_FEATURES`);
+   * The features the package's worker named at `initialize` (D84);
    * none until the server has started, and none for a package that names none.
    */
   readonly workerFeatures: readonly string[];

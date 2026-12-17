@@ -5,6 +5,11 @@
  * TypeScript types and as validators of untrusted data. `docs/protocol.md`
  * is the same in prose, for implementers in other languages, and
  * `schemas/` the same as JSON Schema.
+ *
+ * Every name of the layer, for the repository's own code. `@paidia/protocol` is `public.ts`: the
+ * names a language package, a site or a worker reads, listed by hand; the framework's own
+ * packages import this file as `@paidia/protocol/internal`, which is outside the semver
+ * guarantee (D150).
  */
 export * from "./ansi.ts";
 export * from "./blobs.ts";

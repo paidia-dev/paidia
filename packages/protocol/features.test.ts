@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Negotiation and the first additions (docs/plan.md D84).
 import { describe, expect, it } from "vitest";
-import { isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
+import { HOST_FEATURES, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
 import { toyManifest } from "./fixtures.ts";
 import { manifestSchema } from "./manifest.ts";
 import {
@@ -19,6 +19,12 @@ import { formatIssues, is, validate } from "./schema.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: these tests build shapes no type allows, on purpose.
 type Loose = any;
+
+describe("the host's feature names (D150)", () => {
+  it("hold the features the host serves, not the names the protocol reserves", () => {
+    expect(HOST_FEATURES).toEqual(["input"]);
+  });
+});
 
 const why = (schema: Parameters<typeof validate>[0], value: unknown): string => {
   const r = validate(schema, value);

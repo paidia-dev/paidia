@@ -12,6 +12,14 @@
  *     produce: { run: async ({ document, emit }) => { emit([...]); return "ok"; } },
  *   });
  */
+import type {
+  ContextFile as WireContextFile,
+  Item,
+  OutputDecl,
+  Position,
+  Range,
+  Trigger,
+} from "../protocol/public.ts";
 import {
   applyChanges,
   checkRunInputs,
@@ -21,26 +29,20 @@ import {
   failure,
   formatIssues,
   hostNegotiation,
-  type ContextFile as WireContextFile,
   type Id,
   INPUT_PROMPT_MAX,
   isNotification,
   isRequest,
   isResponse,
-  type Item,
   METHOD,
   type Method,
   notification,
-  type OutputDecl,
   optionValues,
   PROTOCOL_VERSION,
   parseMessage,
-  type Position,
-  type Range,
   type ResponseMessage,
   request,
   success,
-  type Trigger,
   validate,
 } from "../protocol/index.ts";
 
@@ -166,7 +168,8 @@ export interface ActionContext
 }
 
 export type Status = "ok" | "error";
-type Produced = Status | { status: Status; items?: Item[] };
+/** What a produce or an action handler returns: a status, or a status with the items to show. */
+export type Produced = Status | { status: Status; items?: Item[] };
 
 export interface Server {
   name: string;
@@ -174,8 +177,8 @@ export interface Server {
   /** The outputs, exactly as in the manifest. */
   outputs?: OutputDecl[];
   /**
-   * Features to name (D84): the additions this worker understands, from
-   * `WORKER_FEATURES`. Left out of the capability when empty, so a worker that
+   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1
+   * reserves the names; version 1 defines none). Left out of the capability when empty, so a worker that
    * names none is as version 1 was.
    */
   features?: string[];

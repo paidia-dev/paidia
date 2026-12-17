@@ -18,20 +18,12 @@ export const featureList = (maxItems: number): Schema<string[]> =>
   );
 
 /**
- * The names the host may list (docs/protocol.md §4.1): `input` (the worker may
- * ask the reader for a line, `playground/input`) and `fileProgress` (the host
- * takes `playground/fileProgress`).
+ * The names the host may list (docs/protocol.md §4.1): `input` (the worker may ask the reader for
+ * a line, `playground/input`). A name is in this list once the host serves its method; the names
+ * `docs/protocol.md` reserves are not.
  */
-export const HOST_FEATURES = ["input", "fileProgress"] as const;
+export const HOST_FEATURES = ["input"] as const;
 export type HostFeature = (typeof HOST_FEATURES)[number];
-
-/**
- * The names the worker may list: `steps` (`playground/step`), `viewRange`
- * (`playground/viewRange`), `inspect` (`playground/inspect`), `files`
- * (sibling files in a run) and `snapshots` (memory snapshots).
- */
-export const WORKER_FEATURES = ["steps", "viewRange", "inspect", "files", "snapshots"] as const;
-export type WorkerFeature = (typeof WORKER_FEATURES)[number];
 
 /** The most features a list may name. */
 export const MAX_FEATURES = 64;

@@ -2,7 +2,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { diff, packageSurfaces, parse, render, report, type Surface } from "./api-surface.ts";
+import {
+  diff,
+  OUTSIDE,
+  packageSurfaces,
+  parse,
+  readGolden,
+  render,
+  report,
+  type Surface,
+} from "./api-surface.ts";
 
 const work = mkdtempSync(join(tmpdir(), "api-surface-test-"));
 afterEach(() => rmSync(work, { recursive: true, force: true }));
@@ -25,6 +34,7 @@ function surfaceWith(
       exports: {
         ".": { types: "./index.d.ts", default: "./index.js" },
         "./sheet.css": "./sheet.css",
+        "./internal": { types: "./internal.d.ts", default: "./internal.js" },
       },
     }),
   );
@@ -83,8 +93,62 @@ describe("the API surface", () => {
     expect(text).toContain("breaking: changed protocol.txt: internal Options.code");
   });
 
+  it("records the names of a subpath outside the semver guarantee, not its members (D150)", () => {
+    const s = surfaceWith("export interface Item { kind: string }\n", {
+      "internal.d.ts":
+        "export interface Engine { start(): void; stop(): void }\nexport declare function schema(x: Hidden): Engine;\ninterface Hidden { a: 1 }\nexport {};\n",
+    }).get("protocol.txt");
+    expect(s?.get("name ./internal Engine")).toBe(OUTSIDE);
+    expect(s?.get("name ./internal schema")).toBe(OUTSIDE);
+    expect([...(s?.keys() ?? [])].filter((k) => /Engine\.|Hidden/.test(k))).toEqual([]);
+    expect(s?.get("name . Item.kind")).toBe("kind: string;");
+  });
+
   it("reads back what it writes", () => {
     const s = surfaceWith("export type A = { a: 1 };\n").get("protocol.txt") ?? new Map();
     expect(parse(render(s))).toEqual(s);
+  });
+});
+
+describe("the baseline of the packages' surface (D150)", () => {
+  const golden = readGolden();
+  const lines = (file: string) => [...(golden.get(file)?.keys() ?? [])];
+
+  it("has the Markdown plugin's options and nothing else of the remark subpath", () => {
+    const names = new Set(
+      lines("core.txt")
+        .filter((k) => k.startsWith("name ./remark "))
+        .map((k) => k.split(" ")[2]?.split(".")[0]),
+    );
+    expect([...names].sort()).toEqual([
+      "FenceDefaults",
+      "MarkdownOptions",
+      "default",
+      "remarkPlaygrounds",
+    ]);
+  });
+
+  it("gives every type of the worker's entry", () => {
+    expect(lines("worker.txt").filter((k) => k.startsWith("internal "))).toEqual([]);
+  });
+
+  it("holds no implementation column of the attribute table", () => {
+    for (const file of ["data.txt", "core-data.txt"])
+      expect(lines(file).filter((k) => /ATTRIBUTES\S*\.(live|property|option)$/.test(k))).toEqual(
+        [],
+      );
+  });
+
+  it("holds no member of the conformance kit's classes, only the names", () => {
+    expect(
+      lines("core.txt").filter((k) => /^name \.\/(conformance|testing\/node) \S+\./.test(k)),
+    ).toEqual([]);
+  });
+
+  it("holds no limit as a literal type", () => {
+    for (const [file, surface] of golden)
+      for (const [key, line] of surface)
+        if (!file.startsWith("core-data") && /^(name|internal) .*(LIMITS|_MAX|MAX_)/.test(key))
+          expect(line, `${file}: ${key}`).not.toMatch(/: \d+;$|= \d+$/);
   });
 });

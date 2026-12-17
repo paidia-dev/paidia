@@ -9,7 +9,8 @@
  *
  *   node packages/build/npm-scoped.ts protocol|data|worker|remote <tsc-dir> <out-dir>
  *
- * `@paidia/protocol`, `/data` and `/worker` are MIT OR Apache-2.0; the data and
+ * Each package's exports are its row in `PACKAGES` (`npm-common.ts`), and the protocol's JSON
+ * Schemas. `@paidia/protocol`, `/data` and `/worker` are MIT OR Apache-2.0; the data and
  * the worker depend on the protocol alone,
  * the protocol on nothing. `@paidia/remote` is AGPL-3.0-or-later,
  * for operators; no site-facing package depends on it.
@@ -18,7 +19,6 @@ import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   licenses,
-  moduleExports,
   names,
   protocolRange,
   publishing,
@@ -26,6 +26,7 @@ import {
   rewriteTree,
   root,
   row,
+  schemaExports,
   versionOf,
   writeLicences,
 } from "./npm-common.ts";
@@ -47,10 +48,6 @@ await rm(out, { recursive: true, force: true });
 await cp(join(tscDir, id), out, { recursive: true });
 await rewriteTree(out);
 
-const modules = (await readdir(out))
-  .filter((f) => f.endsWith(".js"))
-  .map((f) => f.slice(0, -".js".length));
-
 const common = {
   name: names[id],
   version,
@@ -65,29 +62,20 @@ const manifests = {
     ...common,
     keywords: ["playground", "lsp", "json-rpc", "protocol", "paidia"],
     sideEffects: false,
-    exports: {
-      ...moduleExports(modules),
-      // Each JSON Schema by its name: no export of a package is a pattern (D148).
-      ...Object.fromEntries(
-        (await readdir(join(root, "schemas")))
-          .filter((name) => name.endsWith(".json"))
-          .sort()
-          .map((name) => [`./schemas/${name}`, `./schemas/${name}`]),
-      ),
-    },
+    exports: { ...row(id).exports, ...schemaExports(await readdir(join(root, "schemas"))) },
   },
   data: {
     ...common,
     keywords: ["playground", "markdown", "snapshot", "i18n", "paidia"],
     sideEffects: false,
-    exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
+    exports: row(id).exports,
     dependencies: { [names.protocol]: protocolRange(repo) },
   },
   worker: {
     ...common,
     keywords: ["playground", "worker", "lsp", "paidia"],
     sideEffects: false,
-    exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
+    exports: row(id).exports,
     dependencies: { [names.protocol]: protocolRange(repo) },
   },
   remote: {
@@ -95,7 +83,7 @@ const manifests = {
     keywords: ["playground", "sandbox", "websocket", "paidia"],
     sideEffects: false,
     bin: { "paidia-remote": "./cli.js" },
-    exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
+    exports: row(id).exports,
     dependencies: {
       [names.protocol]: protocolRange(repo),
       "@types/ws": `^${repo.devDependencies["@types/ws"]}`,
@@ -123,8 +111,9 @@ The package protocol of [Paidia](https://github.com/paidia-dev/paidia):
 the manifest, JSON-RPC, the \`playground/*\` methods and the items they give, as TypeScript types
 and as validators of untrusted data. It imports nothing and depends on nothing. A language
 package's own build installs it, and so does a program that reads a package or its items; output
-snapshots, the fence notation and items as Markdown are \`@paidia/data\`. Each module is a subpath
-(\`@paidia/protocol/text\`); \`schemas/*.json\` are the JSON Schemas.
+snapshots, the fence notation and items as Markdown are \`@paidia/data\`. \`schemas/*.json\` are the
+JSON Schemas, one subpath each. \`@paidia/protocol/internal\` is the framework's own packages' and
+outside the semver guarantee.
 
 MIT OR Apache-2.0 (\`LICENSES/\`).
 `,

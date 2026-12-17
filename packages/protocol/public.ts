@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+/**
+ * The protocol between a host and a language package (docs/plan.md D2–D4):
+ * the manifest, JSON-RPC, and the `playground/*` output methods, as
+ * TypeScript types and as validators of untrusted data. `docs/protocol.md`
+ * is the same in prose, for implementers in other languages, and
+ * `schemas/` the same as JSON Schema.
+ *
+ * This file is the package's root (`@paidia/protocol`), its names listed by hand (D150): what
+ * crosses the wire, the validators of it, the framing and the tickets. The schemas as values, the
+ * combinator library, byte accounting and the limits' arithmetic are in `index.ts`, which the
+ * framework's own packages import as `@paidia/protocol/internal`, outside the semver guarantee.
+ * A type that a public signature names is listed here, whichever module declares it.
+ */
+export { parseAnsi, type Run } from "./ansi.ts";
+export type { CompiledGrammar } from "./compiled-grammar.ts";
+export {
+  type DirectoryIndex,
+  type IndexPackage,
+  validateIndex,
+} from "./directory.ts";
+export {
+  PlaygroundError,
+  type PlaygroundErrorCode,
+  type PlaygroundErrorDetails,
+} from "./error.ts";
+export { HOST_FEATURES, type HostFeature } from "./features.ts";
+export { encodeFrame, FrameDecoder, FramingError } from "./framing.ts";
+export { type ItemIssue, type ItemsCheck, validateItems } from "./items.ts";
+export { itemsToText } from "./items-text.ts";
+export {
+  ErrorCodes,
+  failure,
+  type Id,
+  isNotification,
+  isRequest,
+  isResponse,
+  type Message,
+  type NotificationMessage,
+  notification,
+  parseMessage,
+  type RequestMessage,
+  request,
+  type ResponseError,
+  type ResponseMessage,
+  success,
+} from "./jsonrpc.ts";
+export {
+  downloadSize,
+  type Encoding,
+  type FileEntry,
+  type L10nFile,
+  type Manifest,
+  manifestSchema,
+  type PartEntry,
+  type Policy,
+  type Probe,
+  type ProjectDecl,
+  type RemoteDecl,
+  type Variant,
+  type WorkerDecl,
+} from "./manifest.ts";
+export {
+  type Admits,
+  type Deferred,
+  type KernelMethod,
+  type Limits,
+  METHOD,
+  METHODS,
+  type Method,
+  type PageNotification,
+  type PageRequest,
+  type WorkerMethod,
+} from "./methods.ts";
+export {
+  type ActionParams,
+  type ClientCapability,
+  type ContextFile,
+  checkItem,
+  type Diagnostic,
+  type InputResult,
+  type Item,
+  type ItemsParams,
+  KINDS,
+  type KindData,
+  type KnownKind,
+  type OutputDecl,
+  type OutputOption,
+  PROTOCOL_VERSION,
+  type ProduceParams,
+  type ProduceResult,
+  type ProgressParams,
+  type Range,
+  type ServerCapability,
+  type Takes,
+  type Tree,
+  type Trigger,
+} from "./outputs.ts";
+export {
+  CloseCodes,
+  type CloseWord,
+  checkRemoteSpec,
+  closeReason,
+  type Before,
+  type Hello,
+  type Info,
+  isRemoteCloseCode,
+  type LimitsDecl,
+  type PageLimits,
+  parseCloseReason,
+  type Queued,
+  REMOTE_PROTOCOL,
+  REMOTE_PROTOCOL_2,
+  REMOTE_SUBPROTOCOL,
+  REMOTE_SUBPROTOCOL_2,
+  REMOTE_SUBPROTOCOLS,
+  type RemoteSpec,
+  type RemoteWorker,
+  remoteVersion,
+  signRemoteToken,
+  type TokenClaims,
+  type TokenResult,
+  verifyRemoteToken,
+  type Welcome,
+} from "./remote.ts";
+export { applyChanges, offsetAt, type Position } from "./text.ts";
+export {
+  formatIssues,
+  type Infer,
+  type Issue,
+  is,
+  type Reader,
+  type Result,
+  type Schema,
+  validate,
+} from "./schema.ts";

@@ -471,8 +471,8 @@ export type ClientCapability = Infer<typeof clientCapability>;
 
 /**
  * `InitializeResult.capabilities.experimental.playground`, from the server.
- * `features` (D84) lists the additions the worker understands
- * (`WORKER_FEATURES`); absent means none.
+ * `features` (D84) lists the additions the worker understands (docs/protocol.md §4.1 reserves
+ * the names); absent means none.
  */
 export const serverCapability = object({
   version: literal(PROTOCOL_VERSION),

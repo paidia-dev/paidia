@@ -10,7 +10,9 @@
  *   for each subpath with types, every exported name with its declaration as the packed `.d.ts`
  *   files state it (`name <subpath> <name>`), resolved through the export map by the TypeScript
  *   compiler as a bundler resolves it; an interface, class, enum or object type gives a line
- *   without its members and one per member (`<name>.<member>`);
+ *   without its members and one per member (`<name>.<member>`); a subpath outside the semver
+ *   guarantee (`OUTSIDE_SEMVER`, D150) gives its names alone, with no declaration and none of the
+ *   types they name;
  * - every declaration those types name that no export gives (`internal <name>`, in the package
  *   that declares it), the same way, and what its own types name; a path inside a package
  *   (`import("../x.ts").T`) is printed as `T`, so moving a file changes no line;
@@ -18,7 +20,8 @@
  *   states, parts, slots and CSS properties (`custom-elements.json`, descriptions left out); from
  *   the sources it is built from, the theme tokens every preset sets (`packages/themes`), the
  *   English catalogue's keys (`locales/en.json`), and the attribute tables with their types, words
- *   and the notations of content that may set them (`packages/data/attributes.ts`).
+ *   and the notations of content that may set them (`packages/data/attributes.ts`; the columns
+ *   `type`, `values` and `content`, not the shells' own).
  *
  * Without `--update` it prints each added, removed and changed line, a removed or changed one as
  * breaking, and fails on any; `--update` rewrites the baseline. The version is not part of the
@@ -39,13 +42,21 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 import {
   ATTRIBUTES,
+  type AttributeRow,
   CONTROL_ATTRIBUTES,
   GLOBAL_CONTENT,
   ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
 } from "../data/attributes.ts";
 import { THEMED } from "../themes/theme.ts";
-import { names, type PackageId, PACKAGES, packageOfTarball, root } from "./npm-common.ts";
+import {
+  names,
+  OUTSIDE_SEMVER,
+  type PackageId,
+  PACKAGES,
+  packageOfTarball,
+  root,
+} from "./npm-common.ts";
 
 /** One file of the baseline: its lines by key. */
 export type Surface = Map<string, string>;
@@ -105,6 +116,9 @@ export function report(d: Difference): string {
   for (const k of d.added) out.push(`added ${k}`);
   return out.join("\n");
 }
+
+/** What the baseline says of a name of a subpath outside the semver guarantee (D150). */
+export const OUTSIDE = "outside the semver guarantee";
 
 const MODIFIERS = /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?/;
 const printer = ts.createPrinter({ removeComments: true });
@@ -481,7 +495,13 @@ export function packageSurfaces(
     if (exported.length === 0)
       for (const [path, text] of augmentations(file))
         surface.set(`name ${t.subpath} ${path}`, text);
+    const outside = OUTSIDE_SEMVER.some((o) => o.id === t.id && o.subpath === t.subpath);
     for (const s of exported) {
+      // A subpath outside the semver guarantee holds its names, not what they are (D150).
+      if (outside) {
+        surface.set(`name ${t.subpath} ${s.name}`, OUTSIDE);
+        continue;
+      }
       for (const [k, v] of symbolLines(checker, s, `name ${t.subpath} ${s.name}`))
         surface.set(k, v);
       const symbol = target(checker, s);
@@ -579,9 +599,12 @@ export function coreData(core: string): Surface {
   for (const token of THEMED) surface.set(`token --pg-${token}`, "themed");
   const english = JSON.parse(readFileSync(join(root, "locales", "en.json"), "utf8")) as object;
   for (const key of Object.keys(english)) surface.set(`catalogue ${key}`, "key");
+  // Each row by the columns a user relies on; `live`, `property` and `option` are the shells' (D150).
   for (const [table, rows] of Object.entries(TABLES))
-    for (const [name, row] of Object.entries(rows))
-      surface.set(`attribute ${table} ${name}`, JSON.stringify(row));
+    for (const [name, row] of Object.entries(rows)) {
+      const { type, values, content } = row as AttributeRow;
+      surface.set(`attribute ${table} ${name}`, JSON.stringify({ type, values, content }));
+    }
   return surface;
 }
 
