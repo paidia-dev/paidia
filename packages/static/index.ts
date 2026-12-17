@@ -22,14 +22,7 @@
  * `input`, which may carry text of a stranger (a Markdown fence); `options.attributes` is the
  * site's own and is written as given, its names checked.
  */
-import {
-  ATTRIBUTES,
-  type AttributeRow,
-  type AttributeTable,
-  contentNames,
-  type GLOBAL_CONTENT,
-  type PlaygroundAttribute,
-} from "../data/attributes.ts";
+import { ATTRIBUTES, type AttributeTable, contentNames } from "../data/attributes.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import {
   type FenceRole,

@@ -1,6 +1,10 @@
 import { describe, expect, expectTypeOf, test } from "vitest";
-import type { AttributeRow, GLOBAL_CONTENT, PlaygroundAttribute } from "../data/attributes.ts";
-import { ATTRIBUTES } from "../data/attributes.ts";
+import type {
+  ATTRIBUTES,
+  AttributeRow,
+  GLOBAL_CONTENT,
+  PlaygroundAttribute,
+} from "../data/attributes.ts";
 import { itemsToHtml, renderStatic, type StaticAttributes, type StaticInput } from "./index.ts";
 
 /** The rows of the attribute table of a type that the static renderer's input may set. */
