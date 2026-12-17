@@ -82,7 +82,7 @@ import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
-import { adoptStyles, sheetOf } from "./styles.ts";
+import { adoptStyles, keepSlot, sheetOf } from "./styles.ts";
 // The default look and what the editor needs whatever the page styles (D76).
 import CSS from "./editor.css?raw";
 import REQUIRED_CSS from "./editor-required.css?raw";
@@ -617,6 +617,7 @@ export function createEditor(options: EditorOptions): Editor {
   said.className = "pg-sr";
   said.setAttribute("aria-live", "polite");
   root.append(description, said, parent);
+  keepSlot(root);
 
   const access = new Compartment();
   // What a language switch changes: CodeMirror's phrases and the field's name.

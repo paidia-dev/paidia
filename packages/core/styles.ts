@@ -73,6 +73,15 @@ function apply(root: ShadowRoot): void {
 }
 
 /** Gives a shadow root its sheets and keeps them current as the page adds more. */
+/**
+ * A slot in an editor's shadow root, kept when the editor goes: what the page draws in the host
+ * on the `none` rung (the static code) shows through it then. While an editor is there the host
+ * holds nothing else, so the slot shows nothing.
+ */
+export function keepSlot(root: ShadowRoot): void {
+  if (!root.querySelector(":scope > slot")) root.prepend(document.createElement("slot"));
+}
+
 export function adoptStyles(root: ShadowRoot, sheets: RootSheets): void {
   const s = state();
   const known = s.plans.has(root);

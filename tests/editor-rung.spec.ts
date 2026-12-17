@@ -116,6 +116,8 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   await page.locator("#p").evaluate((el) => el.setAttribute("editor", "none"));
   await expect(page.locator("#p .cm-editor")).toHaveCount(0);
   await expect(page.locator("#p .pg-static")).toContainText("typed");
+  // Shown: through the slot the editor's shadow root keeps.
+  await expect(page.locator("#p .pg-static")).toBeVisible();
   expect(await text(page)).toBe(`${BODY} typed`);
 
   // And up again: an editor with the text.
