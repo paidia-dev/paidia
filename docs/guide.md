@@ -46,9 +46,10 @@ say) needs a variant without it to fall back to (protocol §3).
 - **One classic script per worker.** Chromium starts no module worker from the frame's
   `blob:` URL. Bundle to one file (Vite, esbuild) and load more with `importScripts` or
   `import()` of `self.playground.url(path)`.
-- **No blocking reads.** Nothing can block waiting for input. A server that reads stdin must
-  instead take messages from a function your glue calls, as Koka's does
-  (`docs/plan.md` D7).
+- **No blocking reads.** Nothing can block the worker's thread waiting for input. A server that
+  reads its messages from stdin must instead take them from a function your glue calls, as
+  Koka's does (`docs/plan.md` D7). A program that reads its own input waits through JSPI
+  instead ("Input during a run", §2).
 
 A ready-made package on the same route as yours, in `paidia-dev/languages`, is the best
 example after the templates (its guide lists them by route). Most put the language server and the runner in two workers, so a long run never holds the
@@ -71,34 +72,56 @@ Each message, both ways, is one JSON-RPC 2.0 message as a string, through `postM
 **Optional additions** change nothing for a package that ignores them (protocol §7.1 has the
 table). Declare what the language offers: `takes: ["stdin", "argv"]` on an output that reads
 input (`produce` then carries `stdin` and `argv`), `options` for a choice the reader makes
-(`produce.options`), `follow: "cursor"` for an output that tracks the cursor, `session: true` for an output that
-keeps its environment from one run to the next (`produce.session`, `reset { session? }`),
-`project` for the files a reader downloads, `l10n` for translated titles. A worker may ask the
-reader for input during a run with `playground/input` once the host names `input`. The `initialize` params may name the
-host's `features` and carry the page's `locale`; list your own in `features` of your capability
-once you implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`,
-`ctx.options` (defaults filled in), `ctx.session` with the run's text in it as the document,
-`reset(session?)` and `release(refs, sessions)`, `ctx.host.features` and `ctx.host.locale`, and
-`ctx.input(prompt?)`, the reader's next line or `null` at the end of input (from `produce.stdin`
-where the host names no `input`; D97). Declare the feature `input` on a variant that can pause
-the program while it waits (JSPI, a thread), and give a variant without it to browsers that
-cannot. Keep a session's environment in a `Map` by its name and run its runs
-one after another. A result that must not depend on what the reader ran before belongs in
+(`produce.options`), `follow: "cursor"` for an output that tracks the cursor, `session: true`
+for an output that keeps its environment between runs (below), `project` for the files a reader
+downloads, `l10n` for translated titles. The `initialize` params may name the host's `features`
+(`input` among them, below) and carry the page's `locale`; list your own in `features` of your
+capability once you implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`,
+`ctx.options` (defaults filled in), `ctx.host.features` and `ctx.host.locale`. The kit checks
+each addition you declare.
+
+**Sessions** (D98, protocol §5.2). An output with `session: true` keeps an environment from one
+run to the next, as a toplevel or a notebook does. A run that continues one carries
+`produce.session`, an opaque name (`[A-Za-z0-9][\w.:-]{0,79}`; one that ends in `:foreign`
+holds code from outside the page, apart from the page's own). It evaluates in that environment
+the context file of role `document` when there is one, else the whole document: the text the
+session has not run yet. Make the environment on its first run; a run without a name, and every
+`change` run, is fresh. `playground/reset { session? }` (answer `null`) forgets that session, or
+every one when none is named or the params are absent; `playground/release { refs, sessions? }`
+forgets the sessions no playground names any more. In TypeScript, `serve()` gives the run
+`ctx.session` and the `document` text as `ctx.document`, and calls `reset(session?)` and
+`release(refs, sessions)`. Keep the environments in a `Map` by name and run a session's runs one
+after another. A result that must not depend on what the reader ran before belongs in
 `depends-on` cells, which are deterministic, survive a restart and match the build; sessions are
-for exploration (D98). The kit checks each addition you declare.
+for exploration.
+
+**Input during a run** (D97, protocol §5.2). A program that reads its standard input while it
+runs can ask the reader for each line. Where the host named the feature `input` at
+`initialize`, send the request `playground/input { request, prompt? }` while the produce runs,
+one at a time: `request` is the produce's id, the prompt at most 1000 characters. The answer is
+`{ text }` (at most 65,536 characters) or `{ eof: true }`, the end of input. The host stops the
+run's clock while the reader types, for at most ten minutes in all per run. Where the host named
+none, read `produce.stdin` instead. In TypeScript, `ctx.input(prompt?)` does both: the reader's
+line without its line feed, or `null` at the end of input. A blocking read must not block the
+worker: wrap it with JSPI (`new WebAssembly.Suspending(() => ctx.input())`, the entry in
+`WebAssembly.promising`; Emscripten's `-sJSPI`). Declare `"features": ["input"]` and the probe
+`jspi` on that variant, and give a variant without them after it, which reads `produce.stdin`:
+the page then asks for the input before Run (for an output that `takes` `stdin`).
 
 **Items** are typed: `text/plain`, `text/x-ansi` (stdout and stderr), `code` (highlighted
-by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts`, `image/svg+xml`. The
-host draws them in the page's style. Prefer them to a renderer of your own.
+by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
+`application/vnd.playground.<name>+json`), `image/svg+xml`. The host draws them in the page's
+style. Prefer them to a renderer of your own.
 
 **In TypeScript**, `serve()` does all of this: you write the handlers
 (`templates/typescript/src/server.ts`). Import it from `@paidia/worker`, and the protocol's
-types from `@paidia/protocol`: npm packages, installed as the README's "In an npm
-build" says. In this repository they are `packages/worker` and `packages/protocol`, which the
+types from `@paidia/protocol`: npm packages, installed as
+[frameworks.md](frameworks.md#installing-from-the-nix-store) says. In this repository they are `packages/worker` and `packages/protocol`, which the
 templates import by path.
 
 - `diagnose`, `hover` and `completion` answer the editor; `produce` has one function per
-  output; `action`, `release` and `reset` serve items with `ref` and `actions`.
+  output; `action` and `release` serve items with `ref` and `actions`; `reset` and `release`
+  forget sessions (above).
 - Any other LSP request (inlay hints, signature help, semantic tokens) goes in `requests`, by
   method, with its capability in `capabilities`.
 - A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and
@@ -118,8 +141,11 @@ self.addEventListener("message", (e) => instance.handle(e.data));
 - Rust: `templates/rust`. `Worker::handle(&mut self, message: &str) -> Vec<String>`
   returns the messages to post, so the server has no I/O and `cargo test` drives it;
   `glue.js` posts them.
-- OCaml: `Js_of_ocaml.Js.export`, or the toplevel's own glue (`languages/ocaml` in `paidia-dev/languages`).
-- Haskell: `foreign export javascript "handle"` with GHC's JSFFI (`languages/haskell` there).
+- OCaml: js_of_ocaml's `Worker.set_onmessage` and `Worker.post_message`, so the OCaml code
+  handles the messages itself (`languages/ocaml/lsp/lsp.ml` in `paidia-dev/languages`), or
+  `Js.export` and a glue.
+- Haskell: `foreign export javascript "handleMessage"` with GHC's JSFFI; Koka's server, in
+  `paidia-dev/languages`, exports the same name.
 
 ## 3. Your files
 
@@ -149,8 +175,9 @@ tokenizes every example.
 
 **Compiled grammars.** A page translates each rule's Oniguruma pattern to JavaScript before it
 can colour anything, with a 17.8 kB translator. `assemble` does it once at build time and writes
-`<name>.compiled.json`: the grammar with its patterns translated, listed as `grammar.compiled`.
-A page fetches that file in place of the grammar, as data, and downloads no translator.
+`<name>.tmLanguage.compiled.json` beside `<name>.tmLanguage.json`: the grammar with its
+patterns translated, listed as `grammar.compiled`. A page fetches that file in place of the
+grammar, as data, and downloads no translator.
 `assemble` keeps the file only where the tokens of your examples and sample files equal the
 translated grammar's. When it cannot, it prints a line and ships the grammar alone, which still
 works:
@@ -213,7 +240,8 @@ To offer the package to other flakes as a module, see "From your project's flake
 and `paidia check <package-dir> --engines <dir>` run the same checks with every worker hosted
 by a remote (`docs/protocol.md` §8); `--remote <url>` does it against a remote that is running.
 It checks:
-- the manifest, the files and the grammar (a warning for each `markup.*` scope);
+- the manifest, the files, the `l10n` files and the grammar (a warning for each `markup.*`
+  scope);
 - `initialize`;
 - diagnostics, hover and completion, and with their options inlay hints, signature help,
   definition and word completion;
@@ -223,6 +251,9 @@ It checks:
 - every output on every example, once for each trigger it declares, with the example's hidden
   parts composed as a host does; the text of the outputs Run produces against the example's
   `expected` text, and each output's printed text against its `expectedOutputs` file;
+- each addition an output declares, on the first example: `takes` with a line of input and an
+  argument, each value of each option, `session` (two sessions, a reset, a release), `follow` at
+  two carets;
 - with `invalid`, that each `change` output answers a document it cannot be produced from with
   status `error` and its reason (protocol §5.2);
 - cancellation;
@@ -240,6 +271,7 @@ It checks:
 | `signatureHelp` | `text`, `line`, `character`, `contains` | a signature's label contains `contains` |
 | `definition` | `text`, `line`, `character`, `target?` | the server gives a place, starting at `target` (`{ line, character? }`) if given |
 | `wordCompletion` | `text`, `line`, `character`, `label` | the manifest has `editor.wordChars`, `label` has one of them, and completion offers `label` |
+| `input` | a list of lines | each `playground/input` names a running produce and fits the row; the kit names the host feature `input` and answers the lines in turn, then the end of input. Without it a worker reads `stdin`. |
 
 An example in the manifest takes `expected` (the text of what Run prints), `expectedOutputs`
 (`{ <output id>: path }`, the output's text in the form `itemsToText` prints, protocol §5.3; for
@@ -269,8 +301,8 @@ On a page:
 ```
 
 `paidia.languages.<name>` is one language of the directory: `package` (a package from
-`lib.mkLanguage` or another flake) or `engine` (a built-in engine, by default the name itself,
-with its arguments); `enable` is on when either is set. `packages.playgrounds` is the directory and
+`lib.mkLanguage` or another flake) or `engine` (an entry of `paidia.engines`, below; by default
+the name itself, with its arguments); `enable` is on when either is set. `packages.playgrounds` is the directory and
 `checks.playgrounds` checks it: it builds, its index lists a valid manifest for each
 package, every blob is there, and no id or alias names two. The directory holds each file as
 `blobs/<sha256>.<ext>` and no base; `paidia.site` (a built site) adds
@@ -375,8 +407,9 @@ workers there. The page's code, the wire and the outputs are the same; the worke
 a jail. `templates/native/` is the example: the λ-calculus as a command-line tool (`lambda check`, `lambda run`), the Rust template's crate built for the host. It stands for a compiler a site cannot port.
 
 A **native package** has no browser variant. Its worker declares `remote` and is started by a
-command the entry (`remote.json`, next to the built package) names; the package holds only the
-entry's hash, because an entry names store paths and a package may not (D74). `lib.mkLanguage`'s
+command its entry names: `passthru.native` of the package, a file beside it, which `paidia
+engines --native` writes into the engine's `remote.json`. The package holds only the entry's
+hash, because an entry names store paths and a package may not (D74). `lib.mkLanguage`'s
 `remote` writes both:
 
 ```nix
@@ -403,8 +436,9 @@ checks.my-language-remote = inputs.paidia.lib.checkLanguageRemote pkgs config.pa
 - **`exec`** is `paidia worker exec`: each step is a command (an argument vector, no shell) run in
   the working directory with the code saved as `file`. An output named for a step runs the steps up
   to it (a `build` output that shows the checker's messages), any other runs all of them (`run`).
-  A step's output is shown as it comes; a step with `diagnostics` also has its `file:line:column:
-  severity: message` lines drawn on the code; a step that fails stops the run. The last step gets
+  A step's output is shown as it comes; a step with `diagnostics` is shown when it ends, its
+  `file:line:column: severity: message` lines drawn on the code and the rest as text; a step
+  that fails stops the run. The last step gets
   the output's `argv` and the reader's `stdin` where the output `takes` them. Output past 256 KiB
   stops the step.
 - **`lsp = [ command… ]`** instead of `exec` is `paidia worker lsp`: a bridge to a native language
@@ -448,8 +482,8 @@ test("runs", async ({ page }) => {
 });
 ```
 
-`startTestServer({ dir, mode })` does the same from a test's own setup and returns the URL,
-and `requests()` is what the page fetched since the last call (for a test that the sandbox
+`startTestServer({ dir, mode })` does the same from a test's own setup and returns `{ url,
+requests(), close() }`: `requests()` is what the page fetched since the last call (for a test that the sandbox
 fetches nothing). The handle calls the element's public members only (docs/elements.md), so a
 test written with it survives changes inside the framework.
 
@@ -461,7 +495,7 @@ flake module a site imports (§6). The ready-made languages are the example, in
 `paidia-dev/languages`: its guide says what each one touches. The framework offers what a
 language's own checks need as `paidia/conformance` (the engine, its `Launcher` type, the
 client, router and node-worker helpers the kit uses), the `paidia` command, and
-`paidia/testing` for the browser (below).
+`paidia/testing` for the browser (above).
 
 ## Checking a site's cells and exercises
 
@@ -521,8 +555,9 @@ examples through a remote.
 - [ ] An output declares at least one trigger, and `needs` only with `demand`.
 - [ ] A language whose phrases end with a token (OCaml's `;;`) declares it as
       `document.terminator`, so a hidden setup is a closed phrase.
-- [ ] Each `run` starts fresh; a runaway program is the host's timeout, not a hang of the
-      editor (put the language server in a worker of its own if runs can be long).
+- [ ] Each `run` starts fresh unless it names a session; a runaway program is the host's
+      timeout, not a hang of the editor (put the language server in a worker of its own if runs
+      can be long).
 - [ ] A worker that runs a program in steps (a toplevel's phrases, a check's properties)
       announces each with `step(name)` (`playground/progress`): the time limit then applies to
       each step, and a timeout names it. One that reads `firstLine` counts its own line numbers
