@@ -27,11 +27,14 @@ import {
   type InputSignal,
   type Type,
 } from "@angular/core";
-import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
+import type {
+  BoundControl,
+  ControlViewContext,
+  SiteItem,
+  SiteItemCtx,
+  SiteItemViewHandle,
+} from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
-
-/** An item as the view gets it: frozen, its data as the schema says. */
-export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
 
 /** The inputs of an item view's component, as signal inputs. */
 export interface ItemViewInputs<Data = unknown, Ctx = SiteItemCtx> {
@@ -73,12 +76,8 @@ function mount<Component>(
 
 /** An Angular component as the view of an item kind: pass it to `defineItemView({ view })`. */
 export function itemView<Data, Ctx = SiteItemCtx>(
-  component: Type<{ item: InputSignal<SiteItem<Data>> } & { ctx: InputSignal<Ctx> }>,
-): (
-  host: HTMLElement,
-  item: SiteItem<Data>,
-  ctx: Ctx,
-) => { update(item: SiteItem<Data>): void; destroy(): void } {
+  component: Type<ItemViewInputs<Data, Ctx>>,
+): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => SiteItemViewHandle<Data> {
   return (host, item, ctx) => {
     const mounted = mount(host, component, { item, ctx });
     return { update: (next) => mounted.set({ item: next }), destroy: mounted.destroy };

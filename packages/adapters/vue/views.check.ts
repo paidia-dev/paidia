@@ -2,8 +2,8 @@
 // Type check only (`tsc`, in `lint`): Vue's view helpers infer their types from the component, as
 // the other frameworks' do (docs/plan.md D124, D127).
 import { defineComponent, type PropType } from "vue";
-import type { BoundControl, SiteItemCtx } from "@paidia/core/element";
-import { controlView, itemView, type SiteItem } from "./views.ts";
+import type { BoundControl, SiteItem, SiteItemCtx, SiteItemViewHandle } from "@paidia/core/element";
+import { controlView, itemView } from "./views.ts";
 
 const Chart = defineComponent({
   props: {
@@ -18,7 +18,7 @@ export const viewed: (
   host: HTMLElement,
   item: SiteItem<{ points: number[] }>,
   ctx: SiteItemCtx,
-) => unknown = itemView(Chart);
+) => SiteItemViewHandle<{ points: number[] }> = itemView(Chart);
 
 // @ts-expect-error: the component's `item` has `points`, not `other`
 export const refused: (

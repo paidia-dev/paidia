@@ -18,11 +18,14 @@
  */
 import { createComponent, createSignal, type Component } from "solid-js";
 import { render, type JSX } from "@solidjs/web";
-import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
+import type {
+  BoundControl,
+  ControlViewContext,
+  SiteItem,
+  SiteItemCtx,
+  SiteItemViewHandle,
+} from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
-
-/** An item as the view gets it: frozen, its data as the schema says. */
-export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
 
 /** The props of an item view's component. */
 export interface ItemViewProps<Data = unknown, Ctx = SiteItemCtx> {
@@ -67,11 +70,7 @@ function mount<Props extends object>(
 /** A Solid component as the view of an item kind: pass it to `defineItemView({ view })`. */
 export function itemView<Data, Ctx = SiteItemCtx>(
   component: Component<ItemViewProps<Data, Ctx>>,
-): (
-  host: HTMLElement,
-  item: SiteItem<Data>,
-  ctx: Ctx,
-) => { update(item: SiteItem<Data>): void; destroy(): void } {
+): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => SiteItemViewHandle<Data> {
   return (host, item, ctx) => {
     const mounted = mount<ItemViewProps<Data, Ctx>>(host, component, { item, ctx });
     return { update: (next) => mounted.set({ item: next, ctx }), destroy: mounted.destroy };

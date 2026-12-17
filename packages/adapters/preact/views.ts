@@ -17,14 +17,14 @@
  * destroyed. The item is frozen and checked by its schema before the component sees it.
  */
 import { type ComponentType, createElement, createPortal, Fragment, render } from "preact";
-import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
+import type {
+  BoundControl,
+  ControlViewContext,
+  SiteItem,
+  SiteItemCtx,
+  SiteItemViewHandle,
+} from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
-
-/** What a view gives back to the framework. */
-interface Handle<Item> {
-  update(item: Item): void;
-  destroy(): void;
-}
 
 let keys = 0;
 
@@ -57,9 +57,6 @@ function mount<Props extends object>(
   };
 }
 
-/** An item as the view gets it: frozen, its data as the schema says. */
-export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
-
 /** The props of an item view's component. */
 export interface ItemViewProps<Data = unknown, Ctx = SiteItemCtx> {
   /** The item, frozen: its data fits the schema the site gave. */
@@ -71,7 +68,7 @@ export interface ItemViewProps<Data = unknown, Ctx = SiteItemCtx> {
 /** A Preact component as the view of an item kind: pass it to `defineItemView({ view })`. */
 export function itemView<Data, Ctx = SiteItemCtx>(
   component: ComponentType<ItemViewProps<Data, Ctx>>,
-): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => Handle<SiteItem<Data>> {
+): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => SiteItemViewHandle<Data> {
   return (host, item, ctx) => {
     const mounted = mount<ItemViewProps<Data, Ctx>>(host, component);
     mounted.render({ item, ctx });

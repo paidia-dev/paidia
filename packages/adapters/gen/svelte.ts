@@ -86,9 +86,12 @@ export function svelteProps(): string {
   return `${HEADER("the Svelte components' props")}
 import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
-import type { ${[...all.map((e) => e.element), ...names].join(", ")} } from "@paidia/core/element";
+import type { ${[...all.flatMap((e) => [e.element, `${e.className}EventMap`]), ...names].join(", ")} } from "@paidia/core/element";
 
-${all.map(propsInterface).join("\n")}`;
+${all.map(propsInterface).join("\n")}
+// The elements' interfaces and the maps of their events, as every framework package exports them.
+export type { ${all.map((e) => `${e.element}, ${e.className}EventMap`).join(", ")} };
+`;
 }
 
 /** \`Name.svelte.d.ts\`: the component's type. */
@@ -210,7 +213,7 @@ ${replay}
 `
     : "";
   const imports = `  import { getAllContexts, onMount${withCode || replay ? ", untrack" : ""}${e.slots.length ? ", type Snippet" : ""} } from "svelte";
-  import { ${e.properties.length ? "assign, " : ""}listen } from "../host.js";
+  import { ${e.properties.length ? "assign, " : ""}defineElements, listen } from "../host.js";
   import { adopt } from "../portals.js";
   import type { ${typeName(e)} } from "./props.js";`;
   return `<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
@@ -227,7 +230,7 @@ ${first}  const attrs = $derived({ ${markup.join(", ")} });
 ${slotted}
   onMount(() => {
     // The elements' definition, in the browser only.
-    void import("@paidia/core/element/define");
+    void defineElements();
   });
 
   // The views a site registered (itemView, controlView) mount with this component's contexts.

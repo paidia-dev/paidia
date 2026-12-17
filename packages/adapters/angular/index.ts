@@ -34,12 +34,16 @@ export {
   controlView,
   type ItemViewInputs,
   itemView,
-  type SiteItem,
 } from "./views.ts";
 
 // The elements' interfaces and the maps of their events come with the components:
 // `event as PaidiaPlaygroundEventMap["playground-change"]` types a handler in a template.
-export type { PlaygroundModel, PlaygroundSnapshot } from "@paidia/core/element";
+export type {
+  PlaygroundModel,
+  PlaygroundSnapshot,
+  SiteItem,
+  SiteItemViewHandle,
+} from "@paidia/core/element";
 
 /**
  * What `playgroundSignal` reads of a model: `select()`, typed by the model's snapshot `S`. Every

@@ -19,11 +19,14 @@
  */
 import { type Component, mount, unmount } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
-import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
+import type {
+  BoundControl,
+  ControlViewContext,
+  SiteItem,
+  SiteItemCtx,
+  SiteItemViewHandle,
+} from "@paidia/core/element";
 import { contextsOf } from "./portals.ts";
-
-/** An item as the view gets it: frozen, its data as the schema says. */
-export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
 
 /** The props of an item view's component. */
 export interface ItemViewProps<Data = unknown, Ctx = SiteItemCtx> {
@@ -86,11 +89,7 @@ function mountInto<Props extends object>(
 /** A Svelte component as the view of an item kind: pass it to `defineItemView({ view })`. */
 export function itemView<Data, Ctx = SiteItemCtx>(
   component: Component<ItemViewProps<Data, Ctx>>,
-): (
-  host: HTMLElement,
-  item: SiteItem<Data>,
-  ctx: Ctx,
-) => { update(item: SiteItem<Data>): void; destroy(): void } {
+): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => SiteItemViewHandle<Data> {
   return (host, item, ctx) => {
     const mounted = mountInto<ItemViewProps<Data, Ctx>>(host, component, { item, ctx });
     return { update: (next) => mounted.set({ item: next, ctx }), destroy: mounted.destroy };

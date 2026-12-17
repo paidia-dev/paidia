@@ -1,8 +1,21 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * What the generated Svelte components share (docs/plan.md D127), so each is small: listening to
- * an element's events, and writing properties that are not text.
+ * What the generated Svelte components share (docs/plan.md D127), so each is small: loading the
+ * elements' definition, listening to an element's events, and writing properties that are not
+ * text.
  */
+
+let defined: Promise<unknown> | undefined;
+
+/**
+ * Loads the elements' definition, in the browser only; a component calls it when it mounts, so a
+ * page need not import `@paidia/core/element/define`. Resolves when they are defined.
+ */
+export function defineElements(): Promise<void> {
+  if (typeof customElements === "undefined") return Promise.resolve();
+  defined ??= import("@paidia/core/element/define");
+  return defined.then(() => undefined);
+}
 
 /** Equal by identity, or two plain objects or arrays of equal JSON: an inline `messages={{ … }}` is not a change. */
 const plain = (v: unknown): boolean =>

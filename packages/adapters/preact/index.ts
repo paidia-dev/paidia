@@ -19,6 +19,10 @@ export {
   controlView,
   type ItemViewProps,
   itemView,
-  type SiteItem,
 } from "./views.ts";
-export type { PlaygroundModel, PlaygroundSnapshot } from "@paidia/core/element";
+export type {
+  PlaygroundModel,
+  PlaygroundSnapshot,
+  SiteItem,
+  SiteItemViewHandle,
+} from "@paidia/core/element";

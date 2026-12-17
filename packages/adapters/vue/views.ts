@@ -18,11 +18,14 @@
  * when the view is destroyed. The item is frozen and checked by its schema first.
  */
 import { type Component, createApp, h, type ShallowRef, shallowRef, Teleport } from "vue";
-import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
+import type {
+  BoundControl,
+  ControlViewContext,
+  SiteItem,
+  SiteItemCtx,
+  SiteItemViewHandle,
+} from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
-
-/** An item as the view gets it: frozen, its data as the schema says. */
-export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
 
 /** The props of an item view's component. */
 export interface ItemViewProps<Data = unknown, Ctx = SiteItemCtx> {
@@ -79,6 +82,12 @@ type PropOf<C, K extends string, Fallback> =
       : Exclude<T, undefined>
     : Fallback;
 
+/** The data of the item a component's `item` prop takes, `unknown` when it takes none. */
+type DataOf<C> =
+  PropOf<C, "item", SiteItem<unknown>> extends { readonly data: Readonly<infer Data> }
+    ? Data
+    : unknown;
+
 /**
  * A Vue component as the view of an item kind: pass it to `defineItemView({ view })`. The types
  * are the component's own: `defineItemView` refuses a component whose `item` takes other data than
@@ -90,7 +99,7 @@ export function itemView<C extends Component>(
   host: HTMLElement,
   item: PropOf<C, "item", SiteItem<unknown>>,
   ctx: PropOf<C, "ctx", SiteItemCtx>,
-) => { update(item: PropOf<C, "item", SiteItem<unknown>>): void; destroy(): void } {
+) => SiteItemViewHandle<DataOf<C>> {
   return (host, item, ctx) => {
     const mounted = mount<ItemViewProps<unknown, unknown>>(host, component, {
       item: item as SiteItem<unknown>,

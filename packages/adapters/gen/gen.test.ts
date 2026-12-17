@@ -5,6 +5,7 @@ import { ATTRIBUTES, type AttributeRow } from "../../data/attributes.ts";
 import { readHeading } from "./decisions.ts";
 import { attributeType, liveSentence } from "../../element/api.ts";
 import { elements, newImports, tsType } from "./model.ts";
+import { FRAMEWORKS, type Framework, surface } from "./baseline.ts";
 import { generatedFiles } from "./index.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..");
@@ -99,4 +100,115 @@ test("a decision's file opens with its own number (docs/plan.md D144)", () => {
     "docs/decisions/D7.md",
   );
   expect(() => readHeading("D07.md", "# D7. A title (2026-12-11)\n")).toThrow("D07.md");
+});
+
+// What the six packages export: the same names for the same things, and a reason where they differ
+// (docs/plan.md D154). A row names a thing in each package that has it.
+const SAME = [
+  "controlView",
+  "defineElements",
+  "itemView",
+  "PaidiaControlElement",
+  "PaidiaControlEventMap",
+  "PaidiaItemsElement",
+  "PaidiaItemsEventMap",
+  "PaidiaOutputElement",
+  "PaidiaOutputEventMap",
+  "PaidiaPlaygroundElement",
+  "PaidiaPlaygroundEventMap",
+  "Playground",
+  "PlaygroundControl",
+  "PlaygroundItems",
+  "PlaygroundModel",
+  "PlaygroundOutput",
+  "PlaygroundSnapshot",
+  "Selectable",
+  "SiteItem",
+  "SiteItemViewHandle",
+];
+const ALL_BUT_ANGULAR = ["react", "preact", "vue", "svelte", "solid"] as const;
+const USE = ["react", "preact", "vue"] as const;
+const DIFFERENT: readonly { names: Partial<Record<Framework, string>>; why: string }[] = [
+  ...["ItemView", "ControlView"].map((view) => ({
+    names: {
+      ...Object.fromEntries(ALL_BUT_ANGULAR.map((f) => [f, `${view}Props`])),
+      angular: `${view}Inputs`,
+    },
+    why: "an Angular view component takes signal inputs, not props",
+  })),
+  ...["Playground", "PlaygroundOutput", "PlaygroundItems", "PlaygroundControl"].map((c) => ({
+    names: Object.fromEntries(["react", "preact", "svelte", "solid"].map((f) => [f, `${c}Props`])),
+    why: "a Vue component declares its props at run time (ComponentProps reads them); an Angular component has inputs",
+  })),
+  {
+    names: { react: "HostProps", preact: "HostProps", solid: "HostProps" },
+    why: "Svelte's props extend its own HTMLAttributes, Vue passes such attributes through as attrs, Angular as the host's",
+  },
+  {
+    names: {
+      ...Object.fromEntries(USE.map((f) => [f, "usePlaygroundState"])),
+      svelte: "playgroundState",
+      solid: "createPlaygroundState",
+      angular: "playgroundSignal",
+    },
+    why: "each framework's own word: a hook or composable is use…, a Solid primitive create…, an Angular one a signal, a Svelte helper has no prefix",
+  },
+  {
+    names: {
+      ...Object.fromEntries(USE.map((f) => [f, "useElementPlayground"])),
+      svelte: "elementPlayground",
+      solid: "createElementPlayground",
+      angular: "elementPlayground",
+    },
+    why: "as the model hook; Solid's returns the model and the ref to give the element",
+  },
+  {
+    names: { vue: "ElementSource", angular: "PlaygroundSource" },
+    why: "what the element hook takes where it is more than the element: Vue's template ref of a component, Angular's model, element or ElementRef",
+  },
+];
+const SUBPATHS: Record<Framework, string[]> = {
+  // `./server`: a React Server Component's StaticCode; `./signals`: Preact's signals, an optional
+  // peer; `./types`: the bare elements' types for a framework whose JSX or templates cannot import them.
+  react: [".", "./server"],
+  preact: [".", "./signals"],
+  vue: [".", "./types"],
+  svelte: [".", "./types"],
+  solid: [".", "./types"],
+  angular: ["."],
+};
+
+describe("the framework packages (docs/plan.md D154)", () => {
+  test.each(FRAMEWORKS)("%s exports the names the others do, but for the table's reasons", (f) => {
+    const { subpaths, names } = surface(f);
+    expect(subpaths).toEqual(SUBPATHS[f]);
+    const atRoot = [...names.keys()].filter((k) => k.startsWith(". ")).map((k) => k.slice(2));
+    const expected = [...SAME, ...DIFFERENT.flatMap((row) => row.names[f] ?? [])];
+    expect(atRoot.sort()).toEqual(expected.sort());
+  });
+
+  // A type every package exports is one type: the same declaration and members in all six.
+  test("a type in SAME is declared alike in every package", () => {
+    const declared = (f: Framework, name: string) => {
+      const { names, members } = surface(f);
+      const own = [...members].filter(([key]) => key.startsWith(`. ${name}.`));
+      return { declaration: names.get(`. ${name}`), members: own.sort() };
+    };
+    const types = SAME.filter((name) =>
+      /^(type|interface) /.test(declared("react", name).declaration ?? ""),
+    );
+    expect(types.length).toBeGreaterThan(0);
+    for (const name of types) {
+      for (const f of FRAMEWORKS)
+        expect(declared(f, name), `${f}: ${name}`).toEqual(declared("react", name));
+    }
+  });
+
+  // A thing every package has under one name belongs in SAME, not here with a reason.
+  test("every difference is one", () => {
+    for (const row of DIFFERENT) {
+      const spelt = FRAMEWORKS.map((f) => row.names[f]);
+      expect(spelt.every((n) => n === spelt[0])).toBe(false);
+    }
+  });
 });
