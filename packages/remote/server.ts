@@ -260,6 +260,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
     throw new Error(`token.secret is shorter than ${MIN_SECRET_BYTES} bytes`);
   if (token && options.audience === undefined)
     throw new Error("token needs audience: the remote's own URL");
+  await sandbox.prepare?.();
   const settings = readSettings(options.limits ?? {}, "limits");
   const limits = withSettings(
     defaultLimits(availableParallelism(), await memoryBudget()),

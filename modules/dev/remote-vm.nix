@@ -16,6 +16,10 @@
 # resource limit, and checks that nothing is left: no process, no cgroup, even
 # after the supervisor is killed.
 #
+# Each jail starts with the Landlock launcher on the machine's kernel (D156): the hostile worker
+# finds a write outside its scratch and a listing outside its mounts refused, which the mounts alone
+# allow, and the launcher run on the host refuses a host path outside its rules.
+#
 # A native engine (D99) joins them: `worker exec` runs the reader's code as a program, the
 # hostile worker's own probes in program mode, so everything the jail refuses a worker it
 # refuses a program the worker started; the limits end the session from there too.
@@ -26,9 +30,10 @@
 # engines' closures starts.
 #
 # A second unit, `paidia-remote-nofilter`, is the same remote whose seccomp
-# filter does not stop sockets. The network probes run against it too: they
-# show the empty network namespace and the unit's `IPAddressDeny=` hold without
-# the filter's help.
+# filter does not stop sockets, and whose launcher is a stand-in that answers
+# Landlock ABI 0, so its jails run without Landlock (and it says so once). The
+# network probes run against it too: they show the empty network namespace and
+# the unit's `IPAddressDeny=` hold without the filter's or Landlock's help.
 { lib, self, ... }:
 {
   perSystem =
@@ -164,6 +169,11 @@
             ./gen $out --allow-sockets
           '';
 
+      # A launcher for a kernel without Landlock: the remote then runs its jails without one.
+      noLandlock = pkgs.writeShellScript "no-landlock" ''
+        [ "$1" = --abi ] && echo 0 || exit 126
+      '';
+
       # A test value: the ticket secret of a machine that exists for minutes.
       secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -190,6 +200,8 @@
             "@kit@"
             "@remote@"
             "@engines@"
+            "@landlock@"
+            "@seccomp@"
           ]
           [
             "${config.packages.echo-kit-options}"
@@ -213,6 +225,8 @@
             "${config.packages.remote-kit}/bin/paidia"
             "${config.packages.remote}/bin/paidia-remote"
             (lib.concatMapStringsSep " " toString engines)
+            "${config.packages.remote-landlock}/bin/landlock-exec"
+            "${config.packages.remote-seccomp}"
           ]
           (builtins.readFile (vm + "/test.py"));
     in
@@ -267,6 +281,8 @@
                 extraArgs = [
                   "--seccomp"
                   "${noSocketFilter}"
+                  "--landlock"
+                  "${noLandlock}"
                 ];
               };
             };

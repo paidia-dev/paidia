@@ -2,10 +2,13 @@
 #
 #   packages.remote-seccomp   the jail's seccomp filter (classic BPF), made by
 #                             packages/remote/jail/seccomp-gen.c with libseccomp
+#   packages.remote-landlock  the jail's first program, which gives it a Landlock
+#                             ruleset and loads the filter (packages/remote/jail/landlock-exec.c),
+#                             linked static so that a jail needs nothing more to run it
 #   packages.remote           `bin/paidia-remote`: packages/remote on Node
 #                             with `ws` (its one dependency), bubblewrap,
-#                             prlimit and the filter on its PATH and in its
-#                             environment. AGPL-3.0-or-later (packages/remote/LICENSE).
+#                             prlimit, the filter and the Landlock launcher on its PATH
+#                             and in its environment. AGPL-3.0-or-later (packages/remote/LICENSE).
 #   packages.remote-world     the hosted world: `world-cli.ts` and what it
 #                             imports, without npm packages. A hosted worker's
 #                             command is `node <this>/…/world-cli.ts worker world …`,
@@ -75,6 +78,18 @@ in
               ./gen $out
             '';
 
+        remote-landlock =
+          pkgs.runCommandCC "paidia-landlock-exec"
+            {
+              buildInputs = [ pkgs.glibc.static ];
+              meta.license = lib.licenses.agpl3Plus;
+            }
+            ''
+              mkdir -p $out/bin
+              $CC -Wall -Wextra -Werror -O2 -static ${../packages/remote/jail/landlock-exec.c} \
+                -o $out/bin/landlock-exec
+            '';
+
         remote =
           pkgs.runCommand "paidia-remote"
             {
@@ -95,6 +110,7 @@ in
               makeWrapper ${config.nodejs}/bin/node $out/bin/paidia-remote \
                 --add-flags $out/lib/packages/remote/cli.ts \
                 --set PAIDIA_SECCOMP $out/share/seccomp.bpf \
+                --set PAIDIA_LANDLOCK ${config.packages.remote-landlock}/bin/landlock-exec \
                 --set PAIDIA_BWRAP ${pkgs.bubblewrap}/bin/bwrap \
                 --prefix PATH : ${
                   lib.makeBinPath [

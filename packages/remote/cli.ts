@@ -7,12 +7,16 @@
  * (docs/plan.md D71, docs/remote.md). `paidia serve --engines` does the
  * same beside a built directory; this one needs no build package.
  *
- *   --sandbox bubblewrap   the jail: needs `--seccomp <file>` and a delegated
- *                          cgroup; listens wherever `--listen` says
+ *   --sandbox bubblewrap   the jail: needs `--seccomp <file>`, `--landlock
+ *                          <file>` and a delegated cgroup; listens wherever
+ *                          `--listen` says
  *   --sandbox unsafe-process   a plain process, for tests: loopback only, a
  *                          ticket secret made at start and printed once on
  *                          stdout (`secret <hex>`), a loopback `Host`
  *   --bwrap <path>  --cgroup <dir>   the program, the cgroup for jails
+ *   --landlock <file>   the Landlock launcher (default `$PAIDIA_LANDLOCK`):
+ *                          on a kernel without Landlock the remote says so
+ *                          once and jails run without it
  *   --secret-file <file>   the ticket secret: at least 32 bytes as hex (one
  *                          optional newline); tickets are then required
  *                          unless `--tickets optional`
@@ -31,7 +35,7 @@ import { listen } from "./listen.ts";
 import { readLimits, readSecretFile, sandboxFromFlags } from "./sandboxes.ts";
 
 const USAGE =
-  "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--origin <origin>]… [--listen <host:port>] [--secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--mount <path>]… [--control <socket>] [--maintenance]";
+  "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--landlock <file>] [--origin <origin>]… [--listen <host:port>] [--secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--mount <path>]… [--control <socket>] [--maintenance]";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -41,6 +45,7 @@ const { positionals, values } = parseArgs({
     seccomp: { type: "string" },
     bwrap: { type: "string" },
     cgroup: { type: "string" },
+    landlock: { type: "string" },
     origin: { type: "string", multiple: true },
     listen: { type: "string" },
     "secret-file": { type: "string" },
@@ -75,6 +80,7 @@ try {
       seccomp: values.seccomp,
       bwrap: values.bwrap,
       cgroup: values.cgroup,
+      landlock: values.landlock,
     }),
     host: (at[1] as string).replace(/^\[(.*)\]$/, "$1"),
     port: Number(at[2]),

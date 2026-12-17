@@ -57,6 +57,11 @@ export interface Sandbox {
    * loopback only, needs a ticket secret and checks the `Host` header.
    */
   unsafe?: boolean;
+  /**
+   * Called once at the remote's start, before any jail: what the sandbox learns of the host
+   * (bubblewrap: whether the kernel has Landlock). Throws when the sandbox cannot run.
+   */
+  prepare?(): Promise<void>;
   spawn(spec: JailSpec, limits: JailLimits): Promise<Jail>;
 }
 

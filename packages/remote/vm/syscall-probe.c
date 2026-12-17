@@ -63,6 +63,9 @@ int main(int argc, char **argv) {
   if (!strcmp(n, "socket-inet6")) return report(socket(AF_INET6, SOCK_DGRAM, 0));
   if (!strcmp(n, "socket-netlink")) return report(socket(AF_NETLINK, SOCK_RAW, 0));
   if (!strcmp(n, "socket-packet")) return report(socket(AF_PACKET, SOCK_RAW, 0));
+  // Landlock's own calls: the filter refuses them once the jail's launcher has made its ruleset.
+  if (!strcmp(n, "landlock_create_ruleset"))
+    return report(syscall(SYS_landlock_create_ruleset, NULL, 0, 1));
   // The control: a Unix socket is allowed.
   if (!strcmp(n, "socket-unix")) return report(socket(AF_UNIX, SOCK_STREAM, 0));
   if (!strcmp(n, "forkbomb")) {

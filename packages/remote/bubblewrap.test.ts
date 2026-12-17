@@ -1,20 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The jail on a host that has what it needs: bubblewrap, user namespaces and
 // a delegated cgroup. Run them with
-//   PAIDIA_SECCOMP=<file> systemd-run --user --scope -p Delegate=yes \
-//     --setenv=PAIDIA_SECCOMP vitest run packages/remote/bubblewrap.test.ts
-// Elsewhere they are skipped; `checks.remote-vm` runs the same jail, and the
+//   PAIDIA_SECCOMP=<file> PAIDIA_LANDLOCK=<launcher> systemd-run --user --scope -p Delegate=yes \
+//     --setenv=PAIDIA_SECCOMP --setenv=PAIDIA_LANDLOCK vitest run packages/remote/bubblewrap.test.ts
+// (both required, as for the remote). Elsewhere they are skipped; `checks.remote-vm` runs the same jail, and the
 // escape list, on a NixOS machine in every `check`.
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  chmodSync,
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { encodeFrame, FrameDecoder } from "../protocol/index.ts";
-import { bubblewrap, bubblewrapArgs } from "./bubblewrap.ts";
+import { bubblewrap, bubblewrapArgs, jailCommand } from "./bubblewrap.ts";
+import { sandboxFromFlags } from "./sandboxes.ts";
 import type { Jail, JailLimits } from "./sandbox.ts";
 
 const seccomp = process.env["PAIDIA_SECCOMP"];
+const landlock = process.env["PAIDIA_LANDLOCK"];
 const limits: JailLimits = {
   memoryMiB: 128,
   cpuSeconds: 60,
@@ -64,13 +74,118 @@ describe("bubblewrapArgs", () => {
   });
 });
 
-describe.skipIf(!seccomp || !existsSync("/sys/fs/cgroup"))("the jail", () => {
+describe("Landlock", () => {
+  const spec = {
+    command: ["/s/node", "a.js"],
+    env: {},
+    closure: ["/s/node", "/s/lib"],
+    engine: "/s/e",
+  };
+
+  it("starts the launcher first, with a rule for each mount and the scratch, and the filter's descriptor", () => {
+    expect(jailCommand(spec, 3)).toEqual(spec.command);
+    expect(jailCommand(spec, 3, "/l/landlock-exec")).toEqual([
+      "/l/landlock-exec",
+      "--seccomp",
+      "3",
+      "--exec",
+      "/s/node",
+      "--exec",
+      "/s/lib",
+      "--exec",
+      "/s/e",
+      "--write",
+      "/work",
+      "--write",
+      "/tmp",
+      "--device",
+      "/dev",
+      "--read",
+      "/proc",
+      "--",
+      "/s/node",
+      "a.js",
+    ]);
+    // The launcher is mounted and loads the filter; bubblewrap does not.
+    const args = bubblewrapArgs(spec, {}, 3, "/l/landlock-exec");
+    expect(args.join(" ")).toContain("--ro-bind /l/landlock-exec /l/landlock-exec");
+    expect(args).not.toContain("--seccomp");
+  });
+
+  it("is required, says once at start when the kernel has none, and fails a launcher that does not run", async () => {
+    const saved = process.env["PAIDIA_LANDLOCK"];
+    delete process.env["PAIDIA_LANDLOCK"];
+    try {
+      expect(() => sandboxFromFlags({ sandbox: "bubblewrap", seccomp: "/f" })).toThrow(
+        "--sandbox bubblewrap needs the Landlock launcher: --landlock <file> (or PAIDIA_LANDLOCK)",
+      );
+    } finally {
+      if (saved !== undefined) process.env["PAIDIA_LANDLOCK"] = saved;
+    }
+    const dir = mkdtempSync(join(tmpdir(), "landlock-"));
+    const launcher = (name: string, body: string) => {
+      const file = join(dir, name);
+      writeFileSync(file, `#!/bin/sh\n${body}\n`);
+      chmodSync(file, 0o755);
+      return file;
+    };
+    const notices = async (landlock: string) => {
+      const warn = vi.fn();
+      const box = bubblewrap({ seccomp: "/f", landlock, warn });
+      await box.prepare?.();
+      await box.prepare?.();
+      return warn.mock.calls.map(([message]) => message as string);
+    };
+    expect(await notices(launcher("none", "echo 0"))).toEqual([
+      "Landlock is off: this kernel has none; jails run with namespaces, seccomp and cgroups alone",
+    ]);
+    expect(await notices(launcher("six", "echo 6"))).toEqual([]);
+    await expect(notices(join(dir, "missing"))).rejects.toThrow(/did not run/);
+    // The launcher's answer when a host's filter refuses Landlock's calls: the start stops.
+    await expect(
+      notices(
+        launcher(
+          "refused",
+          "echo 'landlock_create_ruleset: Operation not permitted' >&2; exit 126",
+        ),
+      ),
+    ).rejects.toThrow(/did not run: .*Operation not permitted/s);
+    await expect(notices(launcher("words", "echo yes"))).rejects.toThrow(/printed no ABI version/);
+  });
+});
+
+describe.skipIf(!seccomp || !landlock)("the launcher", () => {
+  it("reports a refused Landlock call instead of an ABI of 0", () => {
+    // Under the jail's own filter, which refuses the Landlock calls with EPERM.
+    const filter = openSync(seccomp as string, "r");
+    try {
+      const run = spawnSync(
+        landlock as string,
+        ["--seccomp", "3", "--exec", "/nix/store", "--", landlock as string, "--abi"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe", filter] },
+      );
+      expect(run.status).toBe(126);
+      expect(run.stdout).toBe("");
+      expect(run.stderr).toContain("landlock_create_ruleset: Operation not permitted");
+    } finally {
+      closeSync(filter);
+    }
+  });
+});
+
+describe.skipIf(!seccomp || !landlock || !existsSync("/sys/fs/cgroup"))("the jail", () => {
   const node = process.execPath;
   // The suite's body runs even when it is skipped: ask only where it will be used.
   const closure = seccomp
     ? execFileSync("nix-store", ["-qR", node], { encoding: "utf8" }).split("\n").filter(Boolean)
     : [];
-  const sandbox = bubblewrap({ seccomp: seccomp as string, pollMs: 100 });
+  const sandbox = bubblewrap({
+    seccomp: seccomp as string,
+    landlock: landlock as string,
+    pollMs: 100,
+  });
+  // The kernel's Landlock ABI, as the launcher reads it (0: none).
+  const abi = landlock ? Number(execFileSync(landlock, ["--abi"], { encoding: "utf8" })) : 0;
 
   const start = async (
     script: string,
@@ -109,7 +224,8 @@ describe.skipIf(!seccomp || !existsSync("/sys/fs/cgroup"))("the jail", () => {
   it("runs a worker on stdio, with nothing of the host in sight", async () => {
     const jail = await start(`
       const fs = require("fs");
-      const seen = { root: fs.readdirSync("/").sort(), passwd: fs.existsSync("/etc/passwd"),
+      const list = (dir) => { try { return fs.readdirSync(dir).sort(); } catch (e) { return e.code; } };
+      const seen = { root: list("/"), passwd: fs.existsSync("/etc/passwd"),
         cwd: process.cwd(), caps: /CapEff:\\s+0+$/m.test(fs.readFileSync("/proc/self/status", "utf8")) };
       process.stdout.write("Content-Length: " + Buffer.byteLength(JSON.stringify(seen)) + "\\r\\n\\r\\n" + JSON.stringify(seen));
       setInterval(() => {}, 1000);
@@ -118,9 +234,12 @@ describe.skipIf(!seccomp || !existsSync("/sys/fs/cgroup"))("the jail", () => {
     expect(seen.passwd).toBe(false);
     expect(seen.cwd).toBe("/work");
     expect(seen.caps).toBe(true);
-    expect(seen.root).toEqual(
-      ["dev", "nix", "proc", "tmp", "work"].filter((n) => seen.root.includes(n)),
-    );
+    // Landlock refuses to list the jail's root; on a kernel without it, the root holds the mounts alone.
+    if (abi > 0) expect(seen.root).toBe("EACCES");
+    else
+      expect(seen.root).toEqual(
+        ["dev", "nix", "proc", "tmp", "work"].filter((n) => seen.root.includes(n)),
+      );
     await jail.kill();
     expect(cgroups()).toEqual([]);
   });
@@ -142,7 +261,12 @@ describe.skipIf(!seccomp || !existsSync("/sys/fs/cgroup"))("the jail", () => {
       setInterval(() => {}, 1000);
     `,
       {},
-      bubblewrap({ seccomp: seccomp as string, pollMs: 100, pids: 8 }),
+      bubblewrap({
+        seccomp: seccomp as string,
+        landlock: landlock as string,
+        pollMs: 100,
+        pids: 8,
+      }),
     );
     expect((await jail.exited).limit).toBe("processes");
     expect(cgroups()).toEqual([]);

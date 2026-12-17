@@ -98,10 +98,8 @@ await writeFile(join(out, "package.json"), `${JSON.stringify(manifests, null, 2)
 if (id === "protocol") await cp(join(root, "schemas"), join(out, "schemas"), { recursive: true });
 if (id === "remote") {
   await mkdir(join(out, "jail"));
-  await copyFile(
-    join(root, "packages", "remote", "jail", "seccomp-gen.c"),
-    join(out, "jail", "seccomp-gen.c"),
-  );
+  for (const source of ["seccomp-gen.c", "landlock-exec.c"])
+    await copyFile(join(root, "packages", "remote", "jail", source), join(out, "jail", source));
   await copyFile(join(root, "packages", "remote", "LICENSE"), join(out, "LICENSE"));
 }
 await writeLicences(out, id);
@@ -141,7 +139,8 @@ MIT OR Apache-2.0 (\`LICENSES/\`).
 
 The supervisor that runs a site's [Paidia](https://github.com/paidia-dev/paidia)
 engines on a server: a WebSocket endpoint, admission, limits, and a jail for each worker
-(bubblewrap, a seccomp filter and cgroups; \`jail/seccomp-gen.c\` is the filter's source).
+(bubblewrap, a seccomp filter, cgroups and Landlock; \`jail/seccomp-gen.c\` is the filter's
+source, \`jail/landlock-exec.c\` the Landlock launcher's).
 \`paidia-remote <engines-dir>… --sandbox bubblewrap|unsafe-process\` starts it;
 \`docs/remote.md\` in the repository says how to run it, and its NixOS module is the supported
 way. For operators only: no package a site installs depends on it.

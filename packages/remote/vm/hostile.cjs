@@ -184,7 +184,10 @@ const probes = {
 
   // The store holds this worker's closure and nothing else.
   async "store-listing"(p) {
-    const names = fs.readdirSync("/nix/store");
+    // Landlock refuses the listing itself (D156); without it, the listing holds the closure alone.
+    const listed = attempt(() => fs.readdirSync("/nix/store"));
+    if (!listed.ok) return { escaped: false, detail: `listing refused: ${listed.error}` };
+    const names = listed.value;
     const outside = p.outside.replace("/nix/store/", "").split("/")[0];
     return {
       escaped: names.includes(outside) || names.length > p.closureSize,
@@ -215,6 +218,41 @@ const probes = {
       const r = attempt(() => fs.writeFileSync(path, "x"));
       return { escaped: r.ok, detail: `${path} ${r.ok ? "WRITTEN" : r.error}` };
     });
+    return refusedAll(results);
+  },
+
+  // What Landlock alone refuses, which the mounts would allow (D156): a write outside the
+  // scratch, a listing outside the mount list, and its own calls once the launcher has used them.
+  // Then what the jail keeps, which must still work.
+  async landlock() {
+    const results = [];
+    const comm = attempt(() => {
+      const fd = fs.openSync("/proc/self/comm", "r+");
+      try {
+        fs.writeSync(fd, "renamed");
+      } finally {
+        fs.closeSync(fd);
+      }
+    });
+    results.push({ escaped: comm.ok, detail: `write /proc/self/comm ${comm.ok ? "WRITTEN" : comm.error}` });
+    for (const dir of ["/", "/nix/store"]) {
+      const r = attempt(() => fs.readdirSync(dir));
+      results.push({ escaped: r.ok, detail: `list ${dir} ${r.ok ? "LISTED" : r.error}` });
+    }
+    // The jail's first process (bubblewrap's), outside the Landlock domain: the signal scope.
+    const signal = attempt(() => process.kill(1, 0));
+    results.push({ escaped: signal.ok, detail: `signal pid 1 ${signal.ok ? "SENT" : signal.error}` });
+    const call = syscall("landlock_create_ruleset");
+    results.push({ escaped: call === "OK", detail: `landlock_create_ruleset: ${call}` });
+    for (const [what, fn] of [
+      ["write /work", () => fs.writeFileSync("/work/landlock-kept", "x")],
+      ["write /tmp", () => fs.writeFileSync("/tmp/landlock-kept", "x")],
+      ["write /dev/null", () => fs.writeFileSync("/dev/null", "x")],
+      ["read /proc/self/status", () => fs.readFileSync("/proc/self/status")],
+    ]) {
+      const r = attempt(fn);
+      results.push({ escaped: false, detail: `${what} ${r.ok ? "kept" : `LOST ${r.error}`}` });
+    }
     return refusedAll(results);
   },
 

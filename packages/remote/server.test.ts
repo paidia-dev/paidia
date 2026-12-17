@@ -684,6 +684,23 @@ describe("setup", () => {
     ).rejects.toThrow(/16 bytes/);
   });
 
+  it("stops when the sandbox cannot be prepared", async () => {
+    const token = { secret: new Uint8Array(32), required: true };
+    const sandbox = {
+      ...unsafeProcess(),
+      prepare: () => Promise.reject(new Error("the Landlock launcher did not run")),
+    };
+    await expect(
+      serveEngines({
+        engines: [engines],
+        origins: [],
+        sandbox,
+        token,
+        audience: "ws://127.0.0.1/",
+      }),
+    ).rejects.toThrow(/the Landlock launcher did not run/);
+  });
+
   it('refuses an origin of "*" and one that is not an origin', async () => {
     const sandbox = unsafeProcess();
     const token = { secret: new Uint8Array(32), required: true };

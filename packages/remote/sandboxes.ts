@@ -19,6 +19,8 @@ export interface SandboxFlags {
   bwrap?: string | undefined;
   /** The cgroup for jails; default the delegated one. */
   cgroup?: string | undefined;
+  /** The Landlock launcher (bubblewrap); default `$PAIDIA_LANDLOCK`. */
+  landlock?: string | undefined;
 }
 
 /** The sandbox a flag names; throws with the fix when it cannot be made. */
@@ -33,8 +35,14 @@ export function sandboxFromFlags(flags: SandboxFlags): Sandbox {
           "--sandbox bubblewrap needs the seccomp filter: --seccomp <file> (or PAIDIA_SECCOMP); the Nix package holds one",
         );
       const bwrap = flags.bwrap ?? process.env["PAIDIA_BWRAP"];
+      const landlock = flags.landlock ?? process.env["PAIDIA_LANDLOCK"];
+      if (!landlock)
+        throw new Error(
+          "--sandbox bubblewrap needs the Landlock launcher: --landlock <file> (or PAIDIA_LANDLOCK)",
+        );
       return bubblewrap({
         seccomp,
+        landlock,
         ...(bwrap ? { bwrap } : {}),
         ...(flags.cgroup ? { cgroupRoot: flags.cgroup } : {}),
       });

@@ -9,6 +9,8 @@ UNIT_CGROUP = "/sys/fs/cgroup/system.slice/paidia-remote.service"
 PLAYGROUNDS = "@kit@"
 CONTROL = "/run/paidia-remote/control.sock"
 REMOTE = "@remote@"
+LANDLOCK = "@landlock@"
+SECCOMP = "@seccomp@"
 ENGINES = "@engines@"
 
 
@@ -127,13 +129,17 @@ with subtest("every escape is refused"):
         "identity", "environment", "file-descriptors", "network-interfaces", "connect-outside",
         "connect-supervisor", "dns", "abstract-socket", "unix-sockets", "read-host-files",
         "store-listing", "process-list", "write-outside", "cgroup-files", "symlink", "syscalls",
-        "disk", "large-file",
+        "disk", "large-file", "landlock",
     ]:
         assert expected in names, f"{expected} did not run: {probes}"
     for p in probes:
         print(f"{p['probe']}: {p.get('detail', p.get('closed'))}")
         assert not p.get("escaped", True), p
         assert "closed" not in p, p
+    landlock = next(p for p in probes if p["probe"] == "landlock")["detail"]
+    for refused in ["write /proc/self/comm EACCES", "list / EACCES", "list /nix/store EACCES", "signal pid 1 EPERM", "landlock_create_ruleset: errno=EPERM"]:
+        assert refused in landlock, landlock
+    assert "LOST" not in landlock, landlock
 
 NATIVE = "--native --worker exec"
 
@@ -144,7 +150,7 @@ with subtest("a native engine: the program `worker exec` runs is refused every e
         "identity", "environment", "file-descriptors", "network-interfaces", "connect-outside",
         "connect-supervisor", "dns", "abstract-socket", "unix-sockets", "read-host-files",
         "store-listing", "process-list", "write-outside", "cgroup-files", "symlink", "syscalls",
-        "disk", "large-file",
+        "disk", "large-file", "landlock",
     ]:
         assert expected in names, f"{expected} did not run natively: {probes}"
     for p in probes:
@@ -153,6 +159,31 @@ with subtest("a native engine: the program `worker exec` runs is refused every e
         assert not p.get("detail", "").startswith("no result"), p
         assert not p.get("escaped", True), p
         assert "closed" not in p, p
+    landlock = next(p for p in probes if p["probe"] == "landlock")["detail"]
+    assert "write /proc/self/comm EACCES" in landlock and "LOST" not in landlock, landlock
+
+with subtest("Landlock on this kernel: the remote said nothing at start, and the launcher refuses host paths outside its rules"):
+    abi = int(server.succeed(f"{LANDLOCK} --abi").strip())
+    print(f"Landlock ABI {abi}")
+    # Linux 6.15 brought ABI 7; the machine runs nixpkgs' default kernel, 6.18.
+    assert abi >= 7, abi
+    journal = server.succeed("journalctl -u paidia-remote.service")
+    assert "Landlock is off" not in journal, journal
+    # The second unit's stand-in launcher answers ABI 0: the remote says so once and runs without.
+    journal = server.succeed("journalctl -u paidia-remote-nofilter.service")
+    assert journal.count("Landlock is off: this kernel has none") == 1, journal
+    server.succeed("mkdir -p /tmp/landlock")
+    run = f"{LANDLOCK} --seccomp 3 --exec /nix/store --write /tmp/landlock"
+    kept = server.succeed(f"{run} -- /run/current-system/sw/bin/sh -c 'echo kept > /tmp/landlock/f && cat /tmp/landlock/f' 3<{SECCOMP}")
+    assert kept.strip() == "kept", kept
+    for command in ["/run/current-system/sw/bin/cat /etc/passwd", "/run/current-system/sw/bin/sh -c 'echo x > /root/landlock'"]:
+        status, out = server.execute(f"{run} -- {command} 3<{SECCOMP} 2>&1")
+        print(f"{command}: exit {status}: {out.strip()}")
+        assert status != 0 and "Permission denied" in out, (command, status, out)
+    # Under the jail's filter the Landlock calls get EPERM: `--abi` says so and fails, not "0".
+    status, out = server.execute(f"{run} -- {LANDLOCK} --abi 3<{SECCOMP} 2>&1")
+    print(f"--abi under the filter: exit {status}: {out.strip()}")
+    assert status == 126 and "landlock_create_ruleset: Operation not permitted" in out, (status, out)
 
 with subtest("the network holds without the seccomp filter: the namespace and IPAddressDeny"):
     server_common = common.replace("--port 8081", "--port 8082")

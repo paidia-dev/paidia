@@ -37,6 +37,9 @@ So:
   and nothing needs root.
 - systemd, to delegate a cgroup to the service (`Delegate=`). Without it the remote can run
   as a plain command with `--cgroup <dir>` naming a directory it owns.
+- Landlock (Linux 5.13 or later, `landlock` in the kernel's `lsm=` list), which NixOS and most
+  distributions enable. Without it the remote says so once at start and the jails run without
+  that fence (below).
 - `vm.panic_on_oom` left at 0 (the default). A jail that runs out of memory is killed by its
   own cgroup; a machine set to panic on any out-of-memory kill goes down with it.
 - Swap does not matter: each jail's cgroup has `memory.swap.max` at 0.
@@ -103,7 +106,10 @@ paidia-remote engines/ --sandbox bubblewrap --seccomp seccomp.bpf \
 ```
 
 It needs `bwrap` (bubblewrap 0.13 or later) and the seccomp filter (`packages.remote-seccomp`,
-built from `packages/remote/jail/seccomp-gen.c` with libseccomp). Run it as an unprivileged
+built from `packages/remote/jail/seccomp-gen.c` with libseccomp), and the Landlock launcher
+(`--landlock <file>` or `PAIDIA_LANDLOCK`; `packages.remote-landlock`, or
+`cc -O2 -static packages/remote/jail/landlock-exec.c -o landlock-exec`); without either it does not
+start. On a kernel without Landlock it says so once at start and the jails run without it. Run it as an unprivileged
 user whose cgroup it may divide: under systemd, a unit with `Delegate=memory pids cpu`,
 `DelegateSubgroup=supervisor`, and no hardening that blocks namespaces (the list in
 `modules/_remote/service.nix`). The command works out which cgroup is its own, moves itself
@@ -176,11 +182,28 @@ holds no NUL, is not `/`, and is no symlink nor passes through one: a link plant
 points (say to `/`) stops the start. A jail still mounts only its own closure from the list,
 never the whole of it, and the build's directory, which you name in `engines`.
 
+Then, where the kernel has Landlock, the jail's first program (`landlock-exec`, run by
+bubblewrap once the mounts are made, since a Landlock domain may not change them) gives the jail a
+ruleset before it becomes the worker's command: read and execute under each path it mounts from
+the mount list and the build's directory, read, write, create and execute in `/work` and `/tmp`,
+read, write and device ioctls in `/dev`, read in `/proc`, and nothing anywhere else. It handles
+every file-system right the kernel's Landlock ABI knows (1 to 9) and leaves out what an older
+kernel lacks; it also refuses TCP (ABI 4) and UDP (ABI 10), and signals and abstract Unix sockets
+outside the jail (ABI 6). Landlock holds where the mounts would not: the jail cannot write its own `/proc`
+files (`/proc/self/comm`, `/proc/self/attr`), list its root and store directory, or signal its
+first process, and should a bug undo a mount, the ruleset still names the same paths. On a kernel
+without Landlock (the call fails with `ENOSYS` or `EOPNOTSUPP`) the remote says so once at start
+(`Landlock is off: this kernel has none; …`) and everything else in this section holds as written.
+A host that refuses Landlock's calls some other way (a systemd unit with
+`SystemCallFilter=~@sandbox`, say) stops the start: the launcher prints the error.
+
 Then a seccomp filter (`seccomp-gen.c`) that allows what Node, WebAssembly and native
 compilers use and refuses the rest: namespaces (`unshare`, `setns`, `clone` with namespace
 flags, `clone3`), `mount` and its relatives, `ptrace`, `bpf`, `perf_event_open`,
-`io_uring`, `keyctl`, `reboot`, module and kexec calls, and every socket family except
-`AF_UNIX`. Then a cgroup per jail that the supervisor owns (the jail cannot write it).
+`io_uring`, `keyctl`, `reboot`, module and kexec calls, Landlock's own calls, and every socket
+family except `AF_UNIX`. bubblewrap loads it last; with Landlock, the launcher loads the same
+filter right after its ruleset, so the worker's command starts under both. Then a cgroup per jail
+that the supervisor owns (the jail cannot write it).
 
 ## Limits
 
@@ -282,8 +305,15 @@ The attempts: gaining capabilities or privileges; reading the host's files, `/pr
 the supervisor's process, the store beyond the closure, the supervisor's environment and open
 file descriptors, the cgroup files; seeing another process; writing outside `/work` and
 `/tmp`; following a symlink out; a socket to the outside, to the supervisor's port, to an
-abstract Unix socket, or to DNS; seeing a network interface; and 23 system
-calls the filter refuses. It also ends each limit (memory, a fork bomb, output, busy), checks
+abstract Unix socket, or to DNS; seeing a network interface; 23 system
+calls the filter refuses; and what Landlock alone refuses on the machine's kernel (writing
+`/proc/self/comm`, listing `/` and the store, signalling the jail's first process, Landlock's
+calls), while `/work`, `/tmp`, `/dev/null`
+and `/proc` still work. The launcher run on the machine itself refuses a host file outside its
+rules and, under the jail's filter, reports Landlock's refused call instead of "no Landlock"; the
+second instance, with sockets let through and a launcher that answers ABI 0, says once that
+Landlock is off and still keeps the network out. The start refuses a mount list entry that is a planted symlink to `/`, a list that
+lacks an engine's closure, and a limits file with an unknown key, a negative number or a string. It also ends each limit (memory, a fork bomb, output, busy), checks
 that two sessions share nothing, that the queue admits in order, that nothing outlives a
 session, and that killing the supervisor leaves no process and no cgroup. It also checks that a
 page lowers its limits and cannot raise them or go below the floor, and that a drain refuses a

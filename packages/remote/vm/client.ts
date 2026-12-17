@@ -324,6 +324,7 @@ switch (command) {
           "syscalls",
           "disk",
           "large-file",
+          "landlock",
         ];
     for (const name of names) {
       const { session, refused } = await open(values.worker ?? "attack");

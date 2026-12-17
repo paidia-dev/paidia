@@ -15,17 +15,24 @@
  *   file size and open files, and the tmpfs sizes. A jail that hits the
  *   memory or process limit is ended and says so (`JailExit.limit`).
  * - seccomp: a filter file made by `./jail/seccomp-gen.c`.
+ * - Landlock: the launcher (`./jail/landlock-exec.c`, D156), required like the
+ *   filter, is the jail's first program. It gives itself a ruleset (read and
+ *   execute under what the jail mounts, read and write only in `/work` and
+ *   `/tmp`, no network, no signals or abstract sockets outside the jail), then
+ *   loads the filter and becomes the command. On a kernel without Landlock the
+ *   remote says so once at start, and bubblewrap loads the filter.
  *
  * A supervisor needs a delegated cgroup (`./cgroup.ts`) and unprivileged user
  * namespaces; `docs/remote.md` has the host's side.
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
+import { promisify } from "node:util";
 import { JailCgroup, prepareCgroupRoot } from "./cgroup.ts";
 import type { Jail, JailExit, JailLimits, JailSpec, Limit, Sandbox } from "./sandbox.ts";
 
@@ -34,6 +41,14 @@ const MiB = 1024 * 1024;
 export interface BubblewrapOptions {
   /** The seccomp filter, as bubblewrap's `--seccomp` reads it. */
   seccomp: string;
+  /**
+   * The Landlock launcher (`./jail/landlock-exec.c`, built static so that it needs nothing in a
+   * jail). On a kernel without Landlock, jails run with namespaces, seccomp and cgroups alone,
+   * and `prepare` says so once through `warn`.
+   */
+  landlock: string;
+  /** Where the start's one notice goes (default `console.warn`). */
+  warn?: (message: string) => void;
   /** Programs, by name or path: found on PATH when not absolute. */
   bwrap?: string;
   prlimit?: string;
@@ -55,20 +70,24 @@ export interface BubblewrapOptions {
   pollMs?: number;
 }
 
+/** What a jail mounts read-only from the host: its closure and the build's directory. */
+const mounted = (spec: JailSpec): string[] => [...new Set([...spec.closure, spec.engine])];
+
 /**
  * bubblewrap's options, as `--args FD` reads them (NUL-separated). The command
- * is not among them: bubblewrap takes it from its own command line.
+ * is not among them: bubblewrap takes it from its own command line. With a
+ * Landlock launcher, the launcher is mounted too and loads the filter itself
+ * (`jailCommand`); without, bubblewrap loads it.
  */
 export function bubblewrapArgs(
   spec: JailSpec,
   options: Pick<BubblewrapOptions, "workMiB" | "tmpMiB">,
   seccompFd: number,
+  launcher?: string,
 ): string[] {
-  const binds = [...new Set([...spec.closure, spec.engine])].flatMap((path) => [
-    "--ro-bind",
-    path,
-    path,
-  ]);
+  const binds = [...mounted(spec), ...(launcher === undefined ? [] : [launcher])].flatMap(
+    (path) => ["--ro-bind", path, path],
+  );
   const env = Object.entries({
     HOME: "/work",
     TMPDIR: "/tmp",
@@ -106,12 +125,63 @@ export function bubblewrapArgs(
     "/",
     "--chdir",
     "/work",
-    "--seccomp",
-    String(seccompFd),
+    ...(launcher === undefined ? ["--seccomp", String(seccompFd)] : []),
   ];
   // The arguments travel NUL-separated: one with a NUL would end an option and begin another.
   if (args.some((a) => a.includes("\0"))) throw new Error("a jail argument holds a NUL");
   return args;
+}
+
+/**
+ * The command bubblewrap runs: the worker's own, or with a Landlock launcher the launcher first,
+ * with its rules (read and execute under each mount, read and write in the scratch, the devices,
+ * `/proc` to read) and the filter's descriptor.
+ */
+export function jailCommand(spec: JailSpec, seccompFd: number, launcher?: string): string[] {
+  if (launcher === undefined) return spec.command;
+  return [
+    launcher,
+    "--seccomp",
+    String(seccompFd),
+    ...mounted(spec).flatMap((path) => ["--exec", path]),
+    "--write",
+    "/work",
+    "--write",
+    "/tmp",
+    "--device",
+    "/dev",
+    "--read",
+    "/proc",
+    "--",
+    ...spec.command,
+  ];
+}
+
+/**
+ * The launcher a jail starts with, or none on a kernel without Landlock: asks the launcher for
+ * the kernel's ABI, and says once, through `warn`, when a jail runs without it. Throws when the
+ * launcher does not run or fails (a host's own filter refusing Landlock's calls, say).
+ */
+async function landlockLauncher(options: BubblewrapOptions): Promise<string | undefined> {
+  const warn = options.warn ?? ((message: string) => console.warn(message));
+  let out: string;
+  try {
+    ({ stdout: out } = await promisify(execFile)(options.landlock, ["--abi"], { timeout: 5000 }));
+  } catch (error) {
+    throw new Error(
+      `the Landlock launcher ${options.landlock} did not run: ${(error as Error).message}`,
+    );
+  }
+  const abi = /^(\d+)\n?$/.exec(out)?.[1];
+  if (abi === undefined)
+    throw new Error(`the Landlock launcher ${options.landlock} printed no ABI version`);
+  if (Number(abi) < 1) {
+    warn(
+      "Landlock is off: this kernel has none; jails run with namespaces, seccomp and cgroups alone",
+    );
+    return undefined;
+  }
+  return options.landlock;
 }
 
 export function bubblewrap(options: BubblewrapOptions): Sandbox {
@@ -121,9 +191,18 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
     root ??= prepareCgroupRoot(options.cgroupRoot);
     return root;
   };
+  let launcher: Promise<string | undefined> | undefined;
+  const prepare = () => {
+    launcher ??= landlockLauncher(options);
+    return launcher;
+  };
   return {
     name: "bubblewrap",
+    async prepare() {
+      await prepare();
+    },
     async spawn(spec: JailSpec, limits: JailLimits): Promise<Jail> {
+      const landlock = await prepare();
       const id = randomBytes(8).toString("hex");
       const cgroup = await JailCgroup.create(await cgroupRoot(), id, {
         memoryBytes: limits.memoryMiB * MiB,
@@ -137,7 +216,7 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
       let child: ChildProcess;
       try {
         const argsPath = join(scratch, "args");
-        await writeFile(argsPath, `${bubblewrapArgs(spec, options, 3).join("\0")}\0`);
+        await writeFile(argsPath, `${bubblewrapArgs(spec, options, 3, landlock).join("\0")}\0`);
         argsFd = openSync(argsPath, "r");
         seccompFd = openSync(options.seccomp, "r");
         // The shell puts itself in the cgroup, then becomes prlimit, then bubblewrap:
@@ -157,10 +236,10 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
             "--args",
             "4",
             "--",
-            ...spec.command,
+            ...jailCommand(spec, 3, landlock),
           ],
           {
-            // fd 3 is the filter, fd 4 the arguments (with `--seccomp 3`).
+            // fd 3 is the filter (bubblewrap's `--seccomp 3`, or the launcher's), fd 4 the arguments.
             stdio: ["pipe", "pipe", "pipe", seccompFd, argsFd],
             env: { PATH: process.env["PATH"] ?? "" },
           },
