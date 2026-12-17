@@ -81,7 +81,7 @@
 | a file of the package by its path: `node_modules/paidia/testing/serve.js`, `node_modules/paidia/conformance/exercises.js`, `node_modules/paidia/build/cli.js` | below `dist/`: `node_modules/paidia/dist/testing/serve.js`; use an export or the command `paidia` where there is one | `s#node_modules/paidia/(testing\|conformance\|build\|core)/#node_modules/paidia/dist/\1/#` (with `-E`) |
 | the default playgrounds directory of elements in a site's bundle was the directory above the bundle's chunk | `/paidia/`, as for `paidia` | none: if yours is elsewhere, `configure({ base: "/…/" })` before any Run |
 | two copies of Paidia on a page (a script tag for `define.js`, and a bundle that imports `paidia`) each had settings of their own | the second one's `configure()` and playgrounds fail with `PlaygroundError` code `two-copies`; a wrapper from npm beside the script tag works | none: load one of them. With a script tag, import `configure` from the script's own address |
-| an export of the elements as the address of a file that a page loads as it is (`import.meta.resolve("paidia/element")`) | `paidia/cdn/element/index.js`, by the export `./cdn/*` | none |
+| an export of the elements as the address of a file that a page loads as it is (`import.meta.resolve("paidia/element")`) | `paidia/cdn/element/index.js`, by the export `./cdn/*`; since D148 no export (below) | none |
 
 ## Wrappers native to their frameworks (D127)
 
@@ -258,7 +258,7 @@ Removed without a replacement of the same name:
 | `playgrounds/core/*` imports | `paidia/core`, `paidia/element`, `paidia/highlight`, `paidia/items` |
 | imports from `playgrounds/*` (the npm package's former name) | `paidia/*` |
 | graph SVG in item events | `graphSvg(item)` from `paidia/items` |
-| `remarkPlaygrounds`, `satteriPlaygrounds`, `copyInto`, `joinBase` from `paidia/astro` | `remarkPlaygrounds` from `paidia/remark` (the integration adds it itself); `copyInto` and `joinBase` are in `paidia/build`'s source (`build/copy-site.ts`), not exported; Sätteri's plugin is the integration's alone |
+| `remarkPlaygrounds`, `satteriPlaygrounds`, `copyInto`, `joinBase` from `paidia/astro` | `remarkPlaygrounds` from `paidia/remark` (the integration adds it itself); `copyInto` and `joinBase` are in `paidia/build`'s source (`build/copy-site.ts`), not exported (since D148 exported, below); Sätteri's plugin is the integration's alone |
 | `RemarkOptions`, `playgroundHtml`, `partOf`, `PartsByLanguage` of the Astro plugin | `MarkdownOptions` (`paidia/remark`); `renderStatic` from `paidia/static` writes the element |
 | a fence's `label="…"` with its spaces and a trailing space kept | the value is trimmed and cleaned like every fence attribute (docs/fences.md) |
 
@@ -372,3 +372,28 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `schema.json()` of a schema of `@paidia/protocol/schema`; `document(id, schema, defs)` of that module | `json(schema)` and `document(id, schema, defs)` of `@paidia/protocol/schema-json`, which print from the schema's `kind` and `args` (D133) | none: write `json(s)` for `s.json()`, and import `json` and `document` from `@paidia/protocol/schema-json` |
 | `named(name, schema, description)` of `@paidia/protocol/schema`, a schema printed with a `title` | gone: put the schema in `document()`'s `defs` under its name and refer to it with `lazy(name, () => schema)`, or add `title` to what `json()` prints (D133) | none |
 | a schema of `@paidia/protocol/schema` was `{ kind, check, json }` | `{ kind, check, args }`, frozen with its arguments; `make(kind, check, ...args)` makes a schema of a kind of your own, which `schema-json` prints only if it knows the kind (D133) | none |
+| the types of the bare elements: `paidia/types/vue` | `@paidia/vue/types` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/types/vue#\1@paidia/vue/types#g'` |
+| `paidia/types/svelte` | `@paidia/svelte/types` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/types/svelte#\1@paidia/svelte/types#g'` |
+| `paidia/types/solid` | `@paidia/solid/types` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/types/solid#\1@paidia/solid/types#g'` |
+| `Engine` and `readerToken()` of `paidia/testing` under Node | `@paidia/core/testing/node`, which resolves under Node and for types only, never in a browser build; `@paidia/core/testing` keeps `playground()` and the test server (D148) | `sed -i -E 's#\{ (Engine\|readerToken)(, (Engine\|readerToken))? \} from "paidia/testing"#{ \1\2 } from "@paidia/core/testing/node"#'` (a mixed import by hand) |
+| `paidia/react/server` | `@paidia/react/server` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/react/server#\1@paidia/react/server#g'` |
+| `paidia/react` | `@paidia/react`, a package of its own (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/react#\1@paidia/react#g'` |
+| `paidia/preact/signals` | `@paidia/preact/signals` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/preact/signals#\1@paidia/preact/signals#g'` |
+| `paidia/preact` | `@paidia/preact` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/preact#\1@paidia/preact#g'` |
+| `paidia/vue` | `@paidia/vue` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/vue#\1@paidia/vue#g'` |
+| `paidia/svelte` | `@paidia/svelte` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/svelte#\1@paidia/svelte#g'` |
+| `paidia/solid` | `@paidia/solid` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/solid#\1@paidia/solid#g'` |
+| `paidia/angular` | `@paidia/angular` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/angular#\1@paidia/angular#g'` |
+| `paidia/astro/Playground.astro` | `@paidia/astro/Playground.astro` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/astro/Playground\.astro#\1@paidia/astro/Playground.astro#g'` |
+| `paidia/astro`, the integration | `@paidia/astro` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/astro#\1@paidia/astro#g'` |
+| `paidia/core`, the model | `@paidia/core` (D148) | `sed -i -E 's#(^\|[^-./@[:alnum:]_])paidia/core#\1@paidia/core#g'` |
+| `paidia/cdn/…` as a module, by the export `./cdn/*` (`import.meta.resolve("paidia/cdn/element/index.js")`) | no export: the files stay in the package's `cdn/` and load by their address, from the site's own copy or `https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/…` (D148). The next row's `sed` leaves such a line alone | none: `rg 'paidia/cdn/'` finds them; give each file's address |
+| `copyInto` and `joinBase`, in the source of `paidia/build` and not exported | `copyInto` and `joinUrlPath` of `@paidia/core/build`, beside `checkSandboxRecord`, `formatFindings` (the failed checks of `verifySite` as text) and `inlineScriptHashes`: what the Astro integration builds on (D148) | `sed -i -E 's#\bjoinBase\b#joinUrlPath#g'` |
+| every other subpath of `paidia`: `paidia/element`, `/element/define`, `/highlight`, `/i18n`, `/locales/<tag>`, `/themes/<name>.css`, `/static.css`, `/build`, `/testing`, `/conformance`, … | the same subpath of `@paidia/core` (D148) | `sed -i -E '/paidia\/cdn\//!s#(^\|[^-./@[:alnum:]_])paidia/#\1@paidia/core/#g'` |
+| the specifier `paidia`, the model (`import … from "paidia"`) | `@paidia/core` (D148) | `sed -i -E "s#(from \|import\(? ?)([\"'])paidia([\"'])#\1\2@paidia/core\3#g"` |
+| a path into the package, `node_modules/paidia/dist/…` | `node_modules/@paidia/core/dist/…` (D148) | `sed -i -E 's#node_modules/paidia([/"])#node_modules/@paidia/core\1#g'` |
+| a CDN address, `https://cdn.jsdelivr.net/npm/paidia@VERSION/cdn/…` | `https://cdn.jsdelivr.net/npm/@paidia/core@VERSION/cdn/…` (D148) | `sed -i 's#/npm/paidia@#/npm/@paidia/core@#g'` |
+| `packages.npm`, `nix build paidia#npm` | `packages.npm-core`; each framework's package is `packages.npm-<framework>` (`npm-react`, …, `npm-astro`) (D148) | `sed -i -E 's,(packages\.\|paidia#)npm([^-[:alnum:]_]\|$),\1npm-core\2,g'` |
+| the link `.paidia` and `"paidia": "file:.paidia"` in a site's `package.json` | `.paidia-core` and `"@paidia/core": "file:.paidia-core"`; a framework's package is linked as `.paidia-<framework>` too (`nix build paidia#npm-react --out-link .paidia-react`, `"@paidia/react": "file:.paidia-react"`), then the lock is refreshed as [frameworks.md](frameworks.md#installing-from-the-nix-store) says (D148) | `sed -i -E 's,file:\.paidia",file:.paidia-core",g; s,--out-link \.paidia$,--out-link .paidia-core,'` |
+| the dependency `"paidia"` in a site's `package.json` | `"@paidia/core"`, and the framework's package beside it: `npm install @paidia/core @paidia/react` (D148) | `sed -i 's#"paidia": "#"@paidia/core": "#' package.json` |
+| a framework (`react`, `vue`, …) as an optional peer of `paidia` | a peer of its own package alone (`react` and `react-dom` of `@paidia/react`); `@paidia/core` has no framework among its peers, and each framework package has `@paidia/core` as a peer, so a page holds one copy of it (D148) | none: install `@paidia/<framework>` beside `@paidia/core` |
