@@ -53,7 +53,13 @@ const NAME = /^([a-z][a-z0-9-]{0,63})\.([0-9a-f]{64})$/;
 /** Every engine under `dirs`, by `<id>.<build>`; the first directory that has one wins. Throws on one that is wrong. */
 export async function loadEngines(
   dirs: readonly string[],
-  options: { storeRoot?: string } = {},
+  options: {
+    /**
+     * The operator's store directory, where each closure entry must resolve (default: Nix's own
+     * store directory; resolved itself, so a store behind a symlink holds).
+     */
+    storeRoot?: string;
+  } = {},
 ): Promise<Map<string, Engine>> {
   const engines = new Map<string, Engine>();
   for (const root of dirs) {
