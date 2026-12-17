@@ -1828,6 +1828,8 @@ name . splitArgv	function splitArgv(line: string): string[];
 name . stepsFeature	const steps: Feature<StepsApi>
 name . storageFeature	const storage: Feature<StorageApi>
 name . webStorage	function webStorage(options?: WebStorageOptions): Storage;
+name ./build AnnotateOptions	interface AnnotateOptions extends PrecomputeOptions { }
+name ./build AnnotateOptions.diagnosticsMs	diagnosticsMs?: number;
 name ./build Check	type Check = (loaded: Loaded) => Promise<Finding[]> | Finding[];
 name ./build ImportMap	interface ImportMap { }
 name ./build ImportMap.element	element: string;
@@ -1852,6 +1854,7 @@ name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "
 name ./build VerifyOptions.base	base: string;
 name ./build VerifyOptions.directory	directory?: string;
 name ./build VerifyOptions.host	host?: Host;
+name ./build annotateSite	function annotateSite(site: string, options: AnnotateOptions): Promise<{ pages: number; playgrounds: number; }>;
 name ./build assemble	function assemble(dir: string, source: ManifestSource, options?: { partBytes?: number; compile?: boolean; native?: Record<string, RemoteWorker>; }): Promise<Manifest>;
 name ./build assembleSite	function assembleSite(options: SiteOptions): Promise<void>;
 name ./build checkSandboxRecord	function checkSandboxRecord(dir: string, expected: SandboxBuild | undefined, rules?: AnyRules): void;
@@ -2037,7 +2040,7 @@ name ./controls runningStatus	function runningStatus(pg: Playground, output: str
 name ./custom-elements.json *	no types
 name ./data ALLOWABLE_FENCE_ATTRIBUTES	const ALLOWABLE_FENCE_ATTRIBUTES: readonly AllowableFenceAttribute[]
 name ./data ATTRIBUTES	const ATTRIBUTES: Attributes
-name ./data AllowableFenceAttribute	type AllowableFenceAttribute = "toolbar" | "keymap" | "live" | "start" | "disable" | "session";
+name ./data AllowableFenceAttribute	type AllowableFenceAttribute = "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes";
 name ./data AttributeColumns	interface AttributeColumns { }
 name ./data AttributeColumns.content	readonly content?: ContentNotations;
 name ./data AttributeColumns.type	readonly type: "string" | "boolean" | "number" | "words" | "duration-ms";
@@ -2083,6 +2086,7 @@ name ./data Fence.bands	bands: boolean;
 name ./data Fence.diff	diff: boolean;
 name ./data Fence.flags	flags: string[];
 name ./data Fence.markers	markers: Marker[];
+name ./data Fence.notes	notes: boolean;
 name ./data Fence.playground	playground: boolean;
 name ./data Fence.precompute	precompute: boolean;
 name ./data Fence.readonly	readonly: boolean;
@@ -2225,6 +2229,31 @@ name ./data Messages.timedOutStep	timedOutStep: string;
 name ./data Messages.timedOutStepOver	timedOutStepOver: string;
 name ./data Messages.uses	uses: string;
 name ./data Messages.vimKeys	vimKeys: string;
+name ./data Notation	interface Notation { }
+name ./data Notation.after	after?: string;
+name ./data Notation.code	code: string;
+name ./data Notation.errors	errors?: string[];
+name ./data Notation.files	files: SiblingFile[];
+name ./data Notation.noErrors	noErrors: boolean;
+name ./data Notation.notes	notes: NoteRequest[];
+name ./data Notation.setup	setup?: string;
+name ./data Notation.spans	spans: {}[];
+name ./data Notation.spans.from	from: number;
+name ./data Notation.spans.to	to: number;
+name ./data NotationError	class NotationError extends Error { }
+name ./data NotationError.line	readonly line: number;
+name ./data NotationError.new()	constructor(message: string, line: number);
+name ./data Note	interface Note { }
+name ./data Note.items	items?: string[] | undefined;
+name ./data Note.kind	kind: NoteKind;
+name ./data Note.range	range: Range;
+name ./data Note.text	text?: string | undefined;
+name ./data NoteKind	type NoteKind = "hover" | "completion" | "highlight" | "hidden" | "expect";
+name ./data NoteRequest	interface NoteRequest { }
+name ./data NoteRequest.character	character: number;
+name ./data NoteRequest.kind	kind: "hover" | "completion" | "highlight";
+name ./data NoteRequest.length	length?: number;
+name ./data NoteRequest.line	line: number;
 name ./data OutputSnapshot	interface OutputSnapshot { }
 name ./data OutputSnapshot.code	code?: string;
 name ./data OutputSnapshot.documentHash	documentHash?: string;
@@ -2240,7 +2269,7 @@ name ./data OutputSnapshot.output	output: string;
 name ./data OutputSnapshot.snapshot	snapshot: 1;
 name ./data OutputSnapshot.status	status: OutputStatus;
 name ./data OutputStatus	type OutputStatus = (typeof OUTPUT_STATUSES)[number];
-name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "name" | "language" | "base" | "scope" | "remote" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "attach" | "unstyled" | "load";
+name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "attach" | "unstyled" | "load";
 name ./data PluralKey	type PluralKey = PluralBase<keyof Messages>;
 name ./data RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name ./data RemovedLine	interface RemovedLine { }
@@ -2259,6 +2288,9 @@ name ./data RunInfo.trigger	trigger: "run" | "change" | "demand";
 name ./data RunResult	interface RunResult { }
 name ./data RunResult.outputs	outputs: Record<string, OutputSnapshot>;
 name ./data RunResult.run	run: RunInfo;
+name ./data SiblingFile	interface SiblingFile { }
+name ./data SiblingFile.name	name: string;
+name ./data SiblingFile.text	text: string;
 name ./data SnapshotCheck	type SnapshotCheck = { ok: true; snapshot: OutputSnapshot; errors: [ ]; } | { ok: false; snapshot?: OutputSnapshot; errors: ItemIssue[]; };
 name ./data SplitDiff	interface SplitDiff { }
 name ./data SplitDiff.code	code: string;
@@ -2282,6 +2314,7 @@ name ./data fenceInfo	function fenceInfo(info: string): { lang: string; meta: st
 name ./data itemsToHtml	function itemsToHtml(items: readonly unknown[], options?: ItemsHtmlOptions): string;
 name ./data itemsToMarkdown	function itemsToMarkdown(items: readonly Item[]): string;
 name ./data parseFence	function parseFence(meta: string, options?: { regex?: boolean; }): Fence;
+name ./data parseNotation	function parseNotation(text: string, comment: string): Notation;
 name ./data pluralCategories	const pluralCategories: readonly [ "zero", "one", "two", "few", "many", "other" ]
 name ./data printFence	function printFence(fence: Fence): string;
 name ./data printMarkers	const printMarkers: (markers: readonly Marker[]) => string
@@ -2473,6 +2506,7 @@ name ./element PaidiaPlaygroundAttributes."live"	"live"?: string;
 name ./element PaidiaPlaygroundAttributes."load"	"load"?: string;
 name ./element PaidiaPlaygroundAttributes."markers"	"markers"?: string;
 name ./element PaidiaPlaygroundAttributes."name"	"name"?: string;
+name ./element PaidiaPlaygroundAttributes."notes"	"notes"?: boolean;
 name ./element PaidiaPlaygroundAttributes."precompute"	"precompute"?: boolean;
 name ./element PaidiaPlaygroundAttributes."readonly"	"readonly"?: boolean;
 name ./element PaidiaPlaygroundAttributes."remote"	"remote"?: string;
@@ -2512,6 +2546,7 @@ name ./element PaidiaPlaygroundElement.load	load: string;
 name ./element PaidiaPlaygroundElement.markers	markers: string | readonly Marker[];
 name ./element PaidiaPlaygroundElement.messages	messages: MessageOverrides | undefined;
 name ./element PaidiaPlaygroundElement.name	name: string;
+name ./element PaidiaPlaygroundElement.notes	notes: boolean;
 name ./element PaidiaPlaygroundElement.playground	readonly playground: PlaygroundModel | undefined;
 name ./element PaidiaPlaygroundElement.precompute	precompute: boolean;
 name ./element PaidiaPlaygroundElement.prelude	prelude: string | undefined;
@@ -2548,7 +2583,7 @@ name ./element PaidiaPlaygroundEventMap."playground-link"	"playground-link": Cus
 name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
-name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
+name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
 name ./element Placement	interface Placement { }
 name ./element Placement.lacks	readonly lacks: readonly string[];
 name ./element Placement.remote	readonly remote: boolean;
@@ -2728,6 +2763,7 @@ name ./element/define PaidiaPlaygroundElement.load	load: string;
 name ./element/define PaidiaPlaygroundElement.markers	markers: string | readonly Marker[];
 name ./element/define PaidiaPlaygroundElement.messages	messages: MessageOverrides | undefined;
 name ./element/define PaidiaPlaygroundElement.name	name: string;
+name ./element/define PaidiaPlaygroundElement.notes	notes: boolean;
 name ./element/define PaidiaPlaygroundElement.playground	readonly playground: PlaygroundModel | undefined;
 name ./element/define PaidiaPlaygroundElement.precompute	precompute: boolean;
 name ./element/define PaidiaPlaygroundElement.prelude	prelude: string | undefined;
@@ -3120,6 +3156,8 @@ name ./markdown-it MarkdownOptions.precomputeAll	precomputeAll?: boolean;
 name ./markdown-it MarkdownOptions.script	script?: boolean;
 name ./markdown-it default	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./markdown-it playgroundsPlugin	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
+name ./precompute ElementParts	interface ElementParts extends ChainPart { }
+name ./precompute ElementParts.files	files?: SiblingFile[];
 name ./precompute Outputs	type Outputs = Record<string, Item[]>;
 name ./precompute PrecomputeOptions	interface PrecomputeOptions { }
 name ./precompute PrecomputeOptions.playgrounds	playgrounds: string;
@@ -3128,14 +3166,14 @@ name ./precompute PrecomputeOptions.warn	warn?: (message: string) => void;
 name ./precompute Precomputer	class Precomputer { }
 name ./precompute Precomputer.#private	#private;
 name ./precompute Precomputer.close	close(): Promise<void>;
-name ./precompute Precomputer.compute	compute(language: string, parts: DocumentParts, uses?: readonly Used[]): Promise<Outputs | undefined>;
+name ./precompute Precomputer.compute	compute(language: string, parts: ElementParts, uses?: readonly Used[]): Promise<Outputs | undefined>;
 name ./precompute Precomputer.new()	constructor(options: PrecomputeOptions);
 name ./precompute Used	interface Used { }
 name ./precompute Used.language	language: string;
-name ./precompute Used.parts	parts: DocumentParts;
+name ./precompute Used.parts	parts: ElementParts;
 name ./precompute outputsTemplate	function outputsTemplate(outputs: Outputs): string;
-name ./precompute partsOf	function partsOf(inner: string): DocumentParts;
-name ./precompute precomputePage	function precomputePage(html: string, compute: (language: string, parts: DocumentParts, uses: readonly Used[]) => Promise<Outputs | undefined>, problem?: (message: string) => void): Promise<string>;
+name ./precompute partsOf	function partsOf(inner: string): ElementParts;
+name ./precompute precomputePage	function precomputePage(html: string, compute: (language: string, parts: ElementParts, uses: readonly Used[]) => Promise<Outputs | undefined>, problem?: (message: string) => void): Promise<string>;
 name ./precompute precomputeSite	function precomputeSite(site: string, options: PrecomputeOptions): Promise<{ pages: number; playgrounds: number; }>;
 name ./precompute textOf	function textOf(html: string): string;
 name ./rehype FenceDefaults	interface FenceDefaults { }
@@ -3213,6 +3251,8 @@ name ./static StaticOptions	interface StaticOptions extends ItemsHtmlOptions { }
 name ./static StaticOptions.attributes	attributes?: Readonly<Record<string, string | boolean>>;
 name ./static StaticOptions.base	base?: string;
 name ./static StaticOptions.highlight	highlight?: (language: string, code: string) => readonly CodeToken[] | undefined;
+name ./static StaticOptions.notes	notes?: {};
+name ./static StaticOptions.notes.comment	readonly comment: string;
 name ./static StaticOptions.regex	regex?: boolean;
 name ./static itemsToHtml	function itemsToHtml(items: readonly unknown[], options?: ItemsHtmlOptions): string;
 name ./static renderStatic	function renderStatic(input: StaticInput, options?: StaticOptions): string;

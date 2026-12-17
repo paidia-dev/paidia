@@ -8,7 +8,7 @@ internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${
 internal Texts	type Texts = Readonly<Record<string, string | undefined>>;
 name . ALLOWABLE_FENCE_ATTRIBUTES	const ALLOWABLE_FENCE_ATTRIBUTES: readonly AllowableFenceAttribute[]
 name . ATTRIBUTES	const ATTRIBUTES: Attributes
-name . AllowableFenceAttribute	type AllowableFenceAttribute = "toolbar" | "keymap" | "live" | "start" | "disable" | "session";
+name . AllowableFenceAttribute	type AllowableFenceAttribute = "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes";
 name . AttributeColumns	interface AttributeColumns { }
 name . AttributeColumns.content	readonly content?: ContentNotations;
 name . AttributeColumns.type	readonly type: "string" | "boolean" | "number" | "words" | "duration-ms";
@@ -54,6 +54,7 @@ name . Fence.bands	bands: boolean;
 name . Fence.diff	diff: boolean;
 name . Fence.flags	flags: string[];
 name . Fence.markers	markers: Marker[];
+name . Fence.notes	notes: boolean;
 name . Fence.playground	playground: boolean;
 name . Fence.precompute	precompute: boolean;
 name . Fence.readonly	readonly: boolean;
@@ -196,6 +197,31 @@ name . Messages.timedOutStep	timedOutStep: string;
 name . Messages.timedOutStepOver	timedOutStepOver: string;
 name . Messages.uses	uses: string;
 name . Messages.vimKeys	vimKeys: string;
+name . Notation	interface Notation { }
+name . Notation.after	after?: string;
+name . Notation.code	code: string;
+name . Notation.errors	errors?: string[];
+name . Notation.files	files: SiblingFile[];
+name . Notation.noErrors	noErrors: boolean;
+name . Notation.notes	notes: NoteRequest[];
+name . Notation.setup	setup?: string;
+name . Notation.spans	spans: {}[];
+name . Notation.spans.from	from: number;
+name . Notation.spans.to	to: number;
+name . NotationError	class NotationError extends Error { }
+name . NotationError.line	readonly line: number;
+name . NotationError.new()	constructor(message: string, line: number);
+name . Note	interface Note { }
+name . Note.items	items?: string[] | undefined;
+name . Note.kind	kind: NoteKind;
+name . Note.range	range: Range;
+name . Note.text	text?: string | undefined;
+name . NoteKind	type NoteKind = "hover" | "completion" | "highlight" | "hidden" | "expect";
+name . NoteRequest	interface NoteRequest { }
+name . NoteRequest.character	character: number;
+name . NoteRequest.kind	kind: "hover" | "completion" | "highlight";
+name . NoteRequest.length	length?: number;
+name . NoteRequest.line	line: number;
 name . OutputSnapshot	interface OutputSnapshot { }
 name . OutputSnapshot.code	code?: string;
 name . OutputSnapshot.documentHash	documentHash?: string;
@@ -211,7 +237,7 @@ name . OutputSnapshot.output	output: string;
 name . OutputSnapshot.snapshot	snapshot: 1;
 name . OutputSnapshot.status	status: OutputStatus;
 name . OutputStatus	type OutputStatus = (typeof OUTPUT_STATUSES)[number];
-name . PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "name" | "language" | "base" | "scope" | "remote" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "attach" | "unstyled" | "load";
+name . PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "attach" | "unstyled" | "load";
 name . PluralKey	type PluralKey = PluralBase<keyof Messages>;
 name . RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name . RemovedLine	interface RemovedLine { }
@@ -230,6 +256,9 @@ name . RunInfo.trigger	trigger: "run" | "change" | "demand";
 name . RunResult	interface RunResult { }
 name . RunResult.outputs	outputs: Record<string, OutputSnapshot>;
 name . RunResult.run	run: RunInfo;
+name . SiblingFile	interface SiblingFile { }
+name . SiblingFile.name	name: string;
+name . SiblingFile.text	text: string;
 name . SnapshotCheck	type SnapshotCheck = { ok: true; snapshot: OutputSnapshot; errors: [ ]; } | { ok: false; snapshot?: OutputSnapshot; errors: ItemIssue[]; };
 name . SplitDiff	interface SplitDiff { }
 name . SplitDiff.code	code: string;
@@ -253,6 +282,7 @@ name . fenceInfo	function fenceInfo(info: string): { lang: string; meta: string;
 name . itemsToHtml	function itemsToHtml(items: readonly unknown[], options?: ItemsHtmlOptions): string;
 name . itemsToMarkdown	function itemsToMarkdown(items: readonly Item[]): string;
 name . parseFence	function parseFence(meta: string, options?: { regex?: boolean; }): Fence;
+name . parseNotation	function parseNotation(text: string, comment: string): Notation;
 name . pluralCategories	const pluralCategories: readonly [ "zero", "one", "two", "few", "many", "other" ]
 name . printFence	function printFence(fence: Fence): string;
 name . printMarkers	const printMarkers: (markers: readonly Marker[]) => string

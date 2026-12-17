@@ -251,6 +251,13 @@
           }
         },
         {
+          "name": "notes",
+          "description": {
+            "kind": "markdown",
+            "value": "The code carries notes (docs/fences.md \"Notes\", D96), which the static view shows: the answers a build wrote (`paidia annotate`) as boxes under their lines, the code's hidden spans hidden, and the text after the code and the files beside it in `<template data-after>` and `<template data-file>`. A fence sets it only where the site's build allows it (`allow: [\"notes\"]`), `upgrade()` never."
+          }
+        },
+        {
           "name": "share",
           "description": {
             "kind": "markdown",

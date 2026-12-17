@@ -16,6 +16,7 @@ attribute ATTRIBUTES live	{"type":"words","content":{"fence":"allow"}}
 attribute ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
 attribute ATTRIBUTES markers	{"type":"string","content":{"fence":"default","upgrade":true,"static":true}}
 attribute ATTRIBUTES name	{"type":"string"}
+attribute ATTRIBUTES notes	{"type":"boolean","content":{"fence":"allow"}}
 attribute ATTRIBUTES precompute	{"type":"boolean","content":{"fence":"default","static":true}}
 attribute ATTRIBUTES readonly	{"type":"boolean","content":{"fence":"default","upgrade":true,"static":true}}
 attribute ATTRIBUTES remote	{"type":"string"}
@@ -666,6 +667,7 @@ element paidia-playground attribute live	string
 element paidia-playground attribute load	string
 element paidia-playground attribute markers	string
 element paidia-playground attribute name	string
+element paidia-playground attribute notes	boolean
 element paidia-playground attribute precompute	boolean
 element paidia-playground attribute readonly	boolean
 element paidia-playground attribute remote	string
@@ -816,6 +818,7 @@ element paidia-playground member load	field string
 element paidia-playground member markers	field string | readonly Marker[]
 element paidia-playground member messages	field MessageOverrides | undefined
 element paidia-playground member name	field string
+element paidia-playground member notes	field boolean
 element paidia-playground member playground	field Playground | undefined
 element paidia-playground member precompute	field boolean
 element paidia-playground member prelude	field string | undefined

@@ -12,6 +12,7 @@ An unknown option, or a command line the command cannot take, prints the command
 
 | Command | Does |
 |---|---|
+| [`paidia annotate`](#paidia-annotate) | Answers the notes of each `<paidia-playground notes>` of a built site, from its package's workers. |
 | [`paidia check`](#paidia-check) | Checks a built language package with the conformance kit. |
 | [`paidia compose`](#paidia-compose) | Prints the document a host sends the package for some code. |
 | [`paidia engines`](#paidia-engines) | Writes a package as an engine: what a remote serves. |
@@ -29,6 +30,16 @@ An unknown option, or a command line the command cannot take, prints the command
 | [`paidia worker exec`](#paidia-worker-exec) | Runs the reader's code as native programs, on a remote. |
 | [`paidia worker lsp`](#paidia-worker-lsp) | Runs a native language server behind the wire, on a remote. |
 | [`paidia worker world`](#paidia-worker-world) | Runs a package's browser worker under Node, on stdin and stdout. |
+
+## paidia annotate
+
+```sh
+paidia annotate <site-dir> <playgrounds-dir>
+```
+
+Answers the notes of each `<paidia-playground notes>` of a built site, from its package's workers.
+
+Run it before `precompute`. It fails, naming the page, the playground and the line, for an error the notes do not expect, a note with no answer, or files beside the code with a package whose workers do not name `files` (docs/fences.md, "Notes").
 
 ## paidia check
 

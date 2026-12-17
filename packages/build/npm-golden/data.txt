@@ -12,6 +12,7 @@ items-html.js
 markdown.js
 messages-base.js
 messages.js
+notes.js
 package.json
 prefix.js
 snapshot.js

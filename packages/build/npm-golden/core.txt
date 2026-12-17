@@ -227,6 +227,7 @@ cdn/mapped/view.items.links-HASH.js
 cdn/mapped/view.site-views-HASH.js
 cdn/mapped/view.tokens-HASH.js
 cdn/mapped/w3c-keyname-HASH.js
+dist/build/annotate.js
 dist/build/assemble.js
 dist/build/blobs.js
 dist/build/cli-table.js
@@ -239,12 +240,14 @@ dist/build/inline-scripts.js
 dist/build/module-report.js
 dist/build/native-exec.js
 dist/build/native-lsp.js
+dist/build/packages.js
 dist/build/precompute.js
 dist/build/remote-control.js
 dist/build/sandbox-record.js
 dist/build/site.js
 dist/build/verify.js
 dist/build/worker-commands.js
+dist/conformance/checks/files.js
 dist/conformance/checks/steps.js
 dist/conformance/exercises.js
 dist/conformance/findings.js
@@ -363,6 +366,7 @@ dist/data/items-html.js
 dist/data/markdown.js
 dist/data/messages-base.js
 dist/data/messages.js
+dist/data/notes.js
 dist/data/prefix.js
 dist/data/snapshot.js
 dist/data/svg.js

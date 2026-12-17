@@ -22,6 +22,7 @@ internal SetupContext.config.security	security?: {};
 internal SetupContext.config.security.csp	csp?: unknown;
 internal SetupContext.updateConfig	updateConfig(config: never): unknown;
 name . Options	interface Options { }
+name . Options.annotate	annotate?: boolean;
 name . Options.base	base?: string;
 name . Options.dir	dir: string;
 name . Options.frameAncestors	frameAncestors?: string;
