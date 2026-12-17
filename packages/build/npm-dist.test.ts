@@ -1,10 +1,14 @@
-/** The npm package's `dist/` (docs/plan.md D135), built once into a temporary directory. */
+/**
+ * The npm packages' `dist/` (docs/plan.md D135, D148), built once into a temporary directory: the
+ * core's tree with the framework packages' directories still in it (`adapters/<name>/`).
+ */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { listFiles } from "./npm-check.ts";
 import { buildDist } from "./npm-dist.ts";
+import { PACKAGES } from "./npm-common.ts";
 import { EXPORTS, targets } from "./npm-exports.ts";
 
 const pkg = mkdtempSync(join(tmpdir(), "npm-dist-"));
@@ -33,7 +37,7 @@ function reached(entries: string[], ...kinds: RegExp[]) {
   return { files: [...files], packages: [...packages] };
 }
 
-/** The exports a page's script may import. */
+/** The core's exports a page's script may import. */
 const PAGE = [
   ".",
   "./data",
@@ -45,21 +49,31 @@ const PAGE = [
   "./controls",
   "./loader",
   "./static",
-  "./react",
-  "./preact",
-  "./vue",
-  "./svelte",
-  "./solid",
 ] as const;
 
+/** The framework packages a page's script may import (Angular's is the compiler's, not this build's). */
+const FRAMEWORKS = ["react", "preact", "vue", "svelte", "solid"] as const;
+
 test("a page's entries reach no module of Node's", () => {
-  const entries = PAGE.flatMap((key) => targets(EXPORTS[key])).flatMap(
-    (path) => /^\.\/dist\/(.+\.js)$/.exec(path)?.[1] ?? [],
-  );
+  const entries = [
+    ...PAGE.flatMap((key) => targets(EXPORTS[key])),
+    ...PACKAGES.filter((p) => FRAMEWORKS.includes(p.id as never)).flatMap((p) =>
+      Object.values(p.exports ?? {})
+        .flatMap(targets)
+        .map((path) => path.replace("./dist/", `./dist/${p.holds}/`)),
+    ),
+  ].flatMap((path) => /^\.\/dist\/(.+\.js)$/.exec(path)?.[1] ?? []);
+  expect(entries).toContain("adapters/react/server.js");
   const { files, packages } = reached(entries, STATIC, LAZY);
   expect(files).toContain("kernel/engine.js");
   expect(packages).toContain("@codemirror/view");
   expect(packages.filter((name) => name.startsWith("node:"))).toEqual([]);
+});
+
+test("a framework package imports the core by its exports, and no file of it by its path", () => {
+  const { files, packages } = reached(["adapters/vue/index.js"], STATIC, LAZY);
+  expect(files.filter((file) => !file.startsWith("adapters/vue/"))).toEqual([]);
+  expect(packages).toContain("@paidia/core/element/define");
 });
 
 test("`createModel` alone starts with no element, no view and no editor", () => {

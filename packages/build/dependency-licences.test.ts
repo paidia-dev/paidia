@@ -43,7 +43,9 @@ describe("passes", () => {
 
 describe("check", () => {
   const main: Manifest = {
-    name: "paidia",
+    name: "@paidia/core",
+    version: "1.0.0",
+    license: "MIT OR Apache-2.0",
     dependencies: { a: "^1.0.0", "@paidia/protocol": "^1.0.0" },
     optionalDependencies: { e: "^1.0.0" },
     peerDependencies: { b: "^1.0.0", site: "*" },
@@ -55,6 +57,11 @@ describe("check", () => {
     license: "MIT OR Apache-2.0",
   };
   const remote: Manifest = { name: "@paidia/remote", dependencies: { site: "*" } };
+  // Its framework is the site's choice: in no lock here, and not followed. Its core is.
+  const react: Manifest = {
+    name: "@paidia/react",
+    peerDependencies: { react: ">=19", "react-dom": ">=19", "@paidia/core": "^1.0.0" },
+  };
   const lock: Lock = {
     packages: {
       "": {},
@@ -67,8 +74,11 @@ describe("check", () => {
   };
 
   it("walks dependencies and required peers, through the lock and the published packages", () => {
-    // `site` is an optional peer of the main package, and the remote's list takes MPL-2.0.
-    expect(check([main, protocol, remote], lock)).toEqual([]);
+    // `site` is an optional peer of the core, and the remote's list takes MPL-2.0.
+    expect(check([main, protocol, remote, react], lock)).toEqual([]);
+    expect(check([{ ...react, peerDependencies: { preact: ">=11" } }], lock)).toEqual([
+      "@paidia/react: preact (needed by @paidia/react) is not in the lock",
+    ]);
   });
 
   it("names each package of the closure whose licence fails, or that the lock lacks", () => {
@@ -89,13 +99,13 @@ describe("check", () => {
     bad.packages["node_modules/d"] = { version: "1.0.0", license: "MIT" };
     bad.packages["node_modules/e"] = { version: "1.0.0", license: "GPL-3.0-only" };
     expect(check([main, { ...protocol, license: "GPL-3.0-only" }], bad)).toEqual([
-      "paidia: gone (needed by a) is not in the lock",
-      "paidia: c@2.0.0: licence MPL-2.0",
-      "paidia: d@2.0.0: licence missing",
-      "paidia: site@1.0.0: licence MPL-2.0",
-      "paidia: @paidia/protocol@1.0.0: licence GPL-3.0-only",
-      "paidia: e@1.0.0: licence GPL-3.0-only",
-      "paidia: b@1.0.0: licence LGPL-3.0-only",
+      "@paidia/core: gone (needed by a) is not in the lock",
+      "@paidia/core: c@2.0.0: licence MPL-2.0",
+      "@paidia/core: d@2.0.0: licence missing",
+      "@paidia/core: site@1.0.0: licence MPL-2.0",
+      "@paidia/core: @paidia/protocol@1.0.0: licence GPL-3.0-only",
+      "@paidia/core: e@1.0.0: licence GPL-3.0-only",
+      "@paidia/core: b@1.0.0: licence LGPL-3.0-only",
     ]);
   });
 });
@@ -103,15 +113,15 @@ describe("check", () => {
 describe("undeclaredImports", () => {
   it("names a package the code imports that the manifest does not declare", () => {
     const manifest: Manifest = {
-      name: "paidia",
+      name: "@paidia/core",
       dependencies: { a: "^1.0.0" },
       peerDependencies: { "@scope/b": "*" },
     };
-    const code = `import "node:fs"; import "fs"; import x from "./x.js"; export * from "paidia/y";
+    const code = `import "node:fs"; import "fs"; import x from "./x.js"; export * from "@paidia/core/y";
       import { a } from "a/sub"; export { b } from "@scope/b/c";
       const lazy = () => import("dev-only"); const url = new URL("https://a.example/");`;
     expect(undeclaredImports(manifest, [{ path: "dist/m.js", code }])).toEqual([
-      "paidia: dist/m.js imports dev-only, which it does not declare",
+      "@paidia/core: dist/m.js imports dev-only, which it does not declare",
     ]);
   });
 });

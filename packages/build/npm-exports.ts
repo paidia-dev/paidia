@@ -1,18 +1,21 @@
 /**
- * What the npm package `paidia` exports (docs/plan.md D35, D82, D135), as data: `npm.ts` writes it
- * into package.json, and `npm-dist.ts` takes from it which sources the package holds. A package
- * that lands later adds one line here.
+ * What the npm package `@paidia/core` exports (docs/plan.md D35, D82, D135, D148), as data:
+ * `npm.ts` writes it into package.json, and `npm-dist.ts` takes from it which sources the package
+ * holds. A subpath added later is one line here. The framework packages' exports are their rows of
+ * `PACKAGES` (`npm-common.ts`).
  *
  * Every script is in `dist/`, one file for each source with its declarations beside it, for a
- * site's bundler. `./cdn/*` is the built elements, which a page loads as they are. No path leads
- * into `dist/kernel/`: the kernel is reached through the entries that hand out a part of it (D111).
+ * site's bundler. `./embed` is the one file of `cdn/` that an export names: a page loads `cdn/` by
+ * its URL, never through a resolver (D148). No export is a pattern: a resolver that takes `..` in
+ * a pattern's match (esbuild does) reached any file through one, `dist/kernel/` too. The
+ * catalogues and the theme presets are named one by one (`coreExports`). No path leads into
+ * `dist/kernel/`: the kernel is reached through the entries that hand out a part of it (D111).
  */
 export const EXPORTS = {
   ".": "./dist/core/index.js",
-  "./core": "./dist/core/index.js",
+  // The same names as `@paidia/data`, from the core's own copy of the modules its model uses.
   "./data": "./dist/data/index.js",
   "./i18n": "./dist/core/i18n.js",
-  "./locales/*": { types: "./locales/*.d.ts", default: "./locales/*.js" },
   "./element": "./dist/element/index.js",
   "./element/define": "./dist/element/define.js",
   "./highlight": "./dist/element/highlight-build.js",
@@ -21,14 +24,10 @@ export const EXPORTS = {
   "./loader": "./dist/element/loader.js",
   // The one script of a page with no build holds the hashes of `cdn/`, so it is there (D88).
   "./embed": "./cdn/embed.js",
-  "./cdn/*": "./cdn/*",
   "./static.css": "./dist/element/static.css",
-  "./themes/*.css": "./themes/*.css",
   "./headers": "./dist/headers/index.js",
   "./serve": "./dist/serve/index.js",
   "./build": "./dist/build/index.js",
-  "./astro": "./dist/astro/index.js",
-  "./astro/Playground.astro": "./dist/astro/Playground.astro",
   "./static": "./dist/static/index.js",
   "./remark": "./dist/markdown/remark.js",
   "./rehype": "./dist/markdown/rehype.js",
@@ -36,38 +35,45 @@ export const EXPORTS = {
   "./vite": "./dist/markdown/vite.js",
   "./precompute": "./dist/build/precompute.js",
   "./exercises": "./dist/conformance/exercises.js",
-  "./conformance": "./dist/conformance/index.js",
-  // The kernel's Node entry (an engine with an injected launcher, the reader token) only under
-  // Node (D111): a browser build of `paidia/testing` never resolves it.
-  "./testing": { node: "./dist/testing/node.js", default: "./dist/testing/index.js" },
+  // The kernel's Node entry (an engine with an injected launcher; in `./testing/node`, also the
+  // reader token) under Node alone (D111, D148): no `default`, so a browser build cannot resolve
+  // it, and `types` first, so a type checker finds them under `moduleResolution: bundler` as
+  // under `nodenext`. The conformance kit drives workers under Node.js and nowhere else.
+  "./conformance": {
+    types: "./dist/conformance/index.d.ts",
+    node: "./dist/conformance/index.js",
+  },
+  // The browser tests' helpers; no kernel.
+  "./testing": "./dist/testing/index.js",
+  "./testing/node": { types: "./dist/testing/node.d.ts", node: "./dist/testing/node.js" },
   "./custom-elements.json": "./dist/element/custom-elements.json",
   "./html-custom-data.json": "./dist/element/html-custom-data.json",
   "./web-types.json": "./dist/element/web-types.json",
-  // The wrappers (D87): a framework is an optional peer. `./react/server` is the same file
-  // for a server component, under the condition React's bundlers set for one.
-  "./react": "./dist/adapters/react/index.js",
-  "./react/server": {
-    "react-server": "./dist/adapters/react/server.js",
-    default: "./dist/adapters/react/server.js",
-  },
-  "./preact": "./dist/adapters/preact/index.js",
-  "./preact/signals": "./dist/adapters/preact/signals.js",
-  "./vue": "./dist/adapters/vue/index.js",
-  // Svelte libraries ship components as source: the site's build compiles them.
-  "./svelte": {
-    types: "./dist/adapters/svelte/index.d.ts",
-    svelte: "./dist/adapters/svelte/index.js",
-    default: "./dist/adapters/svelte/index.js",
-  },
-  // Solid 2 components, plain JavaScript (written with `Dynamic`, no JSX) (D127).
-  "./solid": "./dist/adapters/solid/index.js",
-  // Partially compiled by ngc (D127): the site's Angular build links it.
-  "./angular": "./dist/adapters/angular/index.js",
-  // JSX and template types of the bare elements, for a site that uses no wrapper.
-  "./types/solid": { types: "./dist/element/generated/solid.d.ts" },
-  "./types/vue": { types: "./dist/element/generated/vue.d.ts" },
-  "./types/svelte": { types: "./dist/element/generated/svelte.d.ts" },
-};
+} as const;
+
+/**
+ * Every export of the core: `EXPORTS`, with a subpath for each message catalogue
+ * (`./locales/<tag>`, `locales/<tag>.json` of the repository) after `./i18n`, and for each theme
+ * preset (`./themes/<name>.css`, `packages/themes/css/`) after `./static.css`.
+ */
+export function coreExports(
+  tags: readonly string[],
+  themes: readonly string[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(EXPORTS)) {
+    out[key] = value;
+    if (key === "./i18n")
+      for (const tag of [...tags].sort())
+        out[`./locales/${tag}`] = {
+          types: `./locales/${tag}.d.ts`,
+          default: `./locales/${tag}.js`,
+        };
+    if (key === "./static.css")
+      for (const name of [...themes].sort()) out[`./themes/${name}`] = `./themes/${name}`;
+  }
+  return out;
+}
 
 /** The files an `exports` value names. */
 export function targets(value: unknown): string[] {

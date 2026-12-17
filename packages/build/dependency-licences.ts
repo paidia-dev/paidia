@@ -20,8 +20,10 @@
  * itself, or one of its dependencies or peers. A development dependency that the code imports, or that a chunk bundles from a lazy
  * import, fails.
  *
- * Not counted: optional peers (the frameworks, `astro`, `markdown-it`, `vite`), which are the
- * site's choice and come under the site's own rules, and what only builds or tests the
+ * Not counted: optional peers (`markdown-it` and `vite` of the core, `@preact/signals-core` and
+ * `@angular/forms`) and a framework package's framework (React, Preact, Vue, Svelte, Solid,
+ * Angular, Astro: its `frameworks`, required peers), which are the site's choice and come under
+ * the site's own rules, and what only builds or tests the
  * packages (`devDependencies`), which never ships. The list holds code licences: fonts and data
  * (OFL-1.1, the W3C Document licence) are allowed by rule 7 but judged by hand.
  *
@@ -33,7 +35,7 @@ import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseAst } from "vite";
-import { names } from "./npm-common.ts";
+import { names, PACKAGES } from "./npm-common.ts";
 
 /** What ships: the permissive licences of rule 7. */
 export const SHIPPED: ReadonlySet<string> = new Set([
@@ -144,10 +146,15 @@ export interface Dependency {
   license: unknown;
 }
 
-/** The names npm installs for a package: its dependencies, optional ones too, and its required peers. */
+/**
+ * The names npm installs for a package: its dependencies, optional ones too, and its required
+ * peers, but a framework package's framework (`frameworks` of its row of `PACKAGES`), which is the
+ * site's choice.
+ */
 function edges(manifest: Manifest): string[] {
+  const framework = PACKAGES.find((p) => names[p.id] === manifest.name)?.frameworks ?? {};
   const peers = Object.keys(manifest.peerDependencies ?? {}).filter(
-    (name) => manifest.peerDependenciesMeta?.[name]?.optional !== true,
+    (name) => manifest.peerDependenciesMeta?.[name]?.optional !== true && !(name in framework),
   );
   return [
     ...Object.keys(manifest.dependencies ?? {}),

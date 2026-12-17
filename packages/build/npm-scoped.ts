@@ -17,14 +17,16 @@
 import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  type PackageId,
   licenses,
   moduleExports,
   names,
   protocolRange,
+  publishing,
   readRepo,
   rewriteTree,
   root,
+  row,
+  versionOf,
   writeLicences,
 } from "./npm-common.ts";
 
@@ -37,10 +39,9 @@ if (
   console.error("usage: npm-scoped.ts protocol|data|worker|remote <tsc-dir> <out-dir>");
   process.exit(2);
 }
-const id: Exclude<PackageId, "main"> = which;
+const id = which;
 const repo = await readRepo();
-const version =
-  id === "data" || id === "remote" ? repo.paidia.version : repo.paidia.protocolVersion;
+const version = versionOf(repo, id);
 
 await rm(out, { recursive: true, force: true });
 await cp(join(tscDir, id), out, { recursive: true });
@@ -53,7 +54,8 @@ const modules = (await readdir(out))
 const common = {
   name: names[id],
   version,
-  repository: repo.repository,
+  description: row(id).description,
+  ...publishing(id),
   license: licenses[id].expression,
   type: "module",
   engines: { node: id === "remote" ? ">=24" : ">=22.12" },
@@ -61,19 +63,21 @@ const common = {
 const manifests = {
   protocol: {
     ...common,
-    description:
-      "The Paidia package protocol: the manifest, JSON-RPC, the playground/* methods and the items they give, as types and validators",
     keywords: ["playground", "lsp", "json-rpc", "protocol", "paidia"],
     sideEffects: false,
     exports: {
       ...moduleExports(modules),
-      "./schemas/*": "./schemas/*",
+      // Each JSON Schema by its name: no export of a package is a pattern (D148).
+      ...Object.fromEntries(
+        (await readdir(join(root, "schemas")))
+          .filter((name) => name.endsWith(".json"))
+          .sort()
+          .map((name) => [`./schemas/${name}`, `./schemas/${name}`]),
+      ),
     },
   },
   data: {
     ...common,
-    description:
-      "Paidia's pure data, with no DOM and no engine: the fence notation, output snapshots, items as Markdown and HTML, and the message catalogue with its checks",
     keywords: ["playground", "markdown", "snapshot", "i18n", "paidia"],
     sideEffects: false,
     exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
@@ -81,8 +85,6 @@ const manifests = {
   },
   worker: {
     ...common,
-    description:
-      "serve() and stdioEndpoint() for a Paidia language package's worker written in TypeScript",
     keywords: ["playground", "worker", "lsp", "paidia"],
     sideEffects: false,
     exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
@@ -90,8 +92,6 @@ const manifests = {
   },
   remote: {
     ...common,
-    description:
-      "The supervisor that runs a site's Paidia engines on a server: admission, limits and a jail for each worker",
     keywords: ["playground", "sandbox", "websocket", "paidia"],
     sideEffects: false,
     bin: { "paidia-remote": "./cli.js" },
@@ -134,7 +134,7 @@ Pure data of [Paidia](https://github.com/paidia-dev/paidia), with no DOM, no edi
 the fence notation, the snapshot of an output, items as Markdown and as HTML, the document composed
 of hidden parts and earlier cells, and the message catalogue with its checks. For a program that
 reads a stored snapshot or checks a catalogue, and needs no more of the framework. A site that
-installs \`paidia\` has the same names as \`paidia/data\`. Depends on \`@paidia/protocol\`.
+installs \`@paidia/core\` has the same names as \`@paidia/core/data\`. Depends on \`@paidia/protocol\`.
 
 MIT OR Apache-2.0 (\`LICENSES/\`).
 `,

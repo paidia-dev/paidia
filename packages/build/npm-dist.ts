@@ -1,12 +1,15 @@
 /**
- * The scripts of the npm package's `dist/` (docs/plan.md D135): the tree for a site's bundler.
- * `packages/a/b.ts` becomes `dist/a/b.js`, not minified, its comments kept.
+ * The scripts of the npm packages' `dist/` (docs/plan.md D135, D148): the tree for a site's
+ * bundler. `packages/a/b.ts` becomes `dist/a/b.js`, not minified, its comments kept.
  *
  *   node packages/build/npm-dist.ts <package-dir>
  *
- * One run of the bundler makes the model, the elements, the wrappers and the Node tools, so the
- * package holds each module once: `configure()` from `paidia` is the elements' own. It starts at
- * the package's exports and at the files that another file names by its path.
+ * One run of the bundler makes the model, the elements, the Node tools, the wrappers and the Astro
+ * integration, so `@paidia/core` holds each module once: `configure()` from `@paidia/core` is the
+ * elements' own. It starts at the exports of the core and of the framework packages, and at the
+ * files that another file names by its path. `npm-framework.ts` then moves each framework
+ * package's directory (`dist/adapters/<name>/`, `dist/astro/`) into its own package; those import
+ * the core by its name, `@paidia/core/…`, which stays an import here.
  *
  * - Every import of an npm package stays as it is written, and the site's bundler resolves it: the
  *   editor is built on the site's one copy of CodeMirror. The protocol and the worker library are
@@ -26,7 +29,7 @@ import { noFramework } from "../element/no-framework.ts";
 import { nodeEntryForNode } from "../element/no-node-entry.ts";
 import { minifyRawCss } from "../element/sheets.ts";
 import { hasSideEffects } from "../element/side-effects.ts";
-import { scopedName } from "./npm-common.ts";
+import { PACKAGES as ROWS, scopedName } from "./npm-common.ts";
 import { EXPORTS, targets } from "./npm-exports.ts";
 
 const PACKAGES = join(import.meta.dirname, "..");
@@ -39,10 +42,16 @@ const BY_PATH = [
   "adapters/svelte/portals.ts",
 ];
 
-/** The source of each script that the package exports, the Angular compiler's aside. */
-const EXPORTED = targets(EXPORTS)
-  .flatMap((path) => /^\.\/dist\/(?!adapters\/angular\/)(.+)\.js$/.exec(path)?.[1] ?? [])
-  .map((path) => `${path}.ts`);
+/** The source of each script that the packages export, the Angular compiler's aside. */
+const EXPORTED = [
+  ...targets(EXPORTS).flatMap((path) => /^\.\/dist\/(.+)\.js$/.exec(path)?.[1] ?? []),
+  ...ROWS.filter((p) => p.builder === "framework" && p.id !== "angular").flatMap((p) =>
+    targets(p.exports).flatMap((path) => {
+      const file = /^\.\/dist\/(.+)\.js$/.exec(path)?.[1];
+      return file === undefined ? [] : [`${p.holds}/${file}`];
+    }),
+  ),
+].map((path) => `${path}.ts`);
 
 /** An import of the protocol or of the worker library is one of its package. */
 const scoped: Plugin = {

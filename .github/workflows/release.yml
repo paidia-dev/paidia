@@ -4,8 +4,10 @@
 # "require two-factor authentication and disallow tokens".
 #
 # Starts on a tag the author pushes:
-#   v<version>        the framework train: paidia, @paidia/data, @paidia/remote
+#   v<version>        the framework train: @paidia/core, the framework packages (@paidia/react,
+#                     /preact, /vue, /svelte, /solid, /angular, /astro), @paidia/data, @paidia/remote
 #   protocol-v<version>   the protocol train: @paidia/protocol, /worker
+# The table of packages, and so each train's list, is PACKAGES in packages/build/npm-common.ts.
 # A version with a prerelease part (1.0.0-rc.1) goes under the `next` dist-tag,
 # a plain one under `latest`. Each package is staged (`npm stage publish`): the
 # version waits until a maintainer approves it on npmjs.com with two-factor
@@ -75,11 +77,8 @@ jobs:
           TRAIN: ${{ steps.train.outputs.train }}
           DIST_TAG: ${{ steps.train.outputs.dist_tag }}
         run: |
-          if [ "$TRAIN" = protocol ]; then
-            files="tarballs/paidia-protocol-*.tgz tarballs/paidia-worker-*.tgz"
-          else
-            files="tarballs/paidia-[0-9]*.tgz tarballs/paidia-data-*.tgz tarballs/paidia-remote-*.tgz"
-          fi
+          # The train's packages are their rows of PACKAGES (packages/build/npm-common.ts).
+          files=$(node packages/build/npm-common.ts train "$TRAIN" tarballs)
           for f in $files; do
             npm stage publish "$f" --tag "$DIST_TAG" --access public
           done

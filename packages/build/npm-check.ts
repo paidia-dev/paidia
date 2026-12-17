@@ -1,22 +1,34 @@
 /**
- * The npm packages' check (docs/plan.md D82): every tarball of
- * `packages.npm-tarballs` is unpacked and held to
+ * The npm packages' check (docs/plan.md D82, D148): every tarball of `packages.npm-tarballs` is
+ * unpacked and held to
  *
+ * - the table (`PACKAGES`, `npm-common.ts`): one tarball for each row, and none it lacks,
  * - its golden file list (`npm-golden/<id>.txt`; declaration files are left
  *   out and chunk hashes are `HASH`), so a file that appears or goes is a
  *   change someone made on purpose,
  * - its `package.json` (name, `license`, `engines`, the dependencies it may
- *   have, every export's files present, and none of them the kernel's, D111),
+ *   have, every export's files present, none of them the kernel's (D111), no export a pattern
+ *   (D148), and `publishConfig` and `repository` as `publishing()` gives them),
+ * - its boundaries: no relative import of a `.js`, `.d.ts`, `.svelte` or `.astro` file leaves the
+ *   tarball, and every bare import names the package itself, a dependency or peer it declares, or
+ *   a module of Node's (`boundaryProblems`), so the core imports no framework and a framework
+ *   package only its framework, its own files and `@paidia/core/…`,
  * - its licences: no file of another part (the SPDX identifiers it holds),
  *   `reuse lint` on the unpacked directory,
  * - no `/nix/store` string in any file,
- * - no import of Solid outside `dist/adapters/solid/` and `dist/astro/index.js`, and none of the tests' `axe-core`,
+ * - no import of Solid outside `@paidia/solid`, and none of the tests' `axe-core`,
  * - its size budget (`npm-budget.json`, bytes),
  * - `sideEffects`: a module of `dist/` that does something to another one when it loads is in the
- *   list (`packages/element/side-effects.ts`), or a site's bundler would leave it out,
+ *   core's list (`packages/element/side-effects.ts`), or a site's bundler would leave it out; a
+ *   framework package has none,
  * - a consumer: the packages installed into one `node_modules`, and every
- *   export resolved, and imported where Node can (the elements and the Solid
- *   components need a browser or a JSX plugin),
+ *   export resolved, and imported where Node can (the elements and the Svelte and Angular
+ *   components need a browser or a framework's own build),
+ * - no path of `@paidia/core` that its exports do not name: `..` after an export's name resolves
+ *   neither under Node nor under esbuild (`escapes`),
+ * - `@paidia/core/testing/node` and `/conformance`, the kernel's Node entry: typed under
+ *   `moduleResolution: bundler` and `nodenext` (their `Engine` and `readerToken` are not `any`),
+ *   and a browser build with Vite resolves neither,
  * - a program that depends on `@paidia/data` alone: npm installs it and
  *   `@paidia/protocol`, and nothing else,
  * - "use client" at the head of each React module that is written with it,
@@ -40,38 +52,43 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import ts from "typescript";
 import { type ESTree, parseAst } from "vite";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
-import { licenses, names, type PackageId } from "./npm-common.ts";
+import {
+  licenses,
+  names,
+  type PackageId,
+  PACKAGES,
+  packageOfTarball,
+  publishing,
+  row,
+} from "./npm-common.ts";
 import { targets } from "./npm-exports.ts";
 
-const ids = Object.keys(names) as PackageId[];
+const ids = PACKAGES.map((p) => p.id);
 const here = import.meta.dirname;
 
 /** Exports that need a browser or a framework's own build (Svelte's compiler, Angular's linker): resolved, not imported, under Node. */
 export const browserOnly: Partial<Record<PackageId, string[]>> = {
-  main: [
-    "./element",
-    "./element/define",
-    "./loader",
-    "./embed",
-    "./svelte",
-    "./angular",
-    "./astro/Playground.astro",
-  ],
+  core: ["./element", "./element/define", "./loader", "./embed"],
+  svelte: ["."],
+  angular: ["."],
+  astro: ["./Playground.astro"],
 };
 
-/** The dependencies each package may have (the protocol has none). */
-const allowedDependencies: Record<PackageId, (name: string) => boolean> = {
-  protocol: () => false,
-  data: (n) => n === names.protocol,
-  worker: (n) => n === names.protocol,
-  remote: (n) => n === names.protocol || n === "ws" || n === "@types/ws",
-  main: (n) => n !== names.remote,
-};
+/** The dependencies each package may have: a framework package has none, only peers. */
+function allowedDependency(id: PackageId, name: string): boolean {
+  if (id === "core")
+    return !name.startsWith("@paidia/") || [names.protocol, names.worker].includes(name as never);
+  if (id === "data" || id === "worker") return name === names.protocol;
+  if (id === "remote") return name === names.protocol || name === "ws" || name === "@types/ws";
+  return false;
+}
 
 /** A file's path as the golden list names it: the hash of a chunk of `cdn/` is `HASH`. */
 export function normalize(path: string): string {
@@ -98,16 +115,14 @@ export function identifiers(text: string): string[] {
 }
 
 /**
- * What a built file of the npm package must not name (docs/plan.md D127): Solid, outside the
- * Solid wrapper's own folder, and the tests' accessibility checker, anywhere. Bundled chunks
- * are held by the build's own plugin (`packages/element/no-framework.ts`); this reads the
- * specifiers of the compiled files.
+ * What a built file must not name (docs/plan.md D127): Solid, outside `@paidia/solid`, and the
+ * tests' accessibility checker, anywhere. Bundled chunks are held by the build's own plugin
+ * (`packages/element/no-framework.ts`); this reads the text of the compiled files.
  */
-export function forbiddenImports(file: string, text: string): string[] {
-  const names =
+export function forbiddenImports(solidAllowed: boolean, text: string): string[] {
+  const found =
     /(?:from|import)\s*\(?\s*["'](solid-js|@solidjs\/[^"']*|axe-core|@axe-core\/[^"']*)/g;
-  const solidAllowed = file.startsWith("dist/adapters/solid/");
-  return [...text.matchAll(names)]
+  return [...text.matchAll(found)]
     .map((m) => m[1] ?? "")
     .filter((name) => !(solidAllowed && /^(solid-js|@solidjs\/)/.test(name)));
 }
@@ -162,15 +177,116 @@ export function listFiles(dir: string, base = dir): string[] {
   );
 }
 
-const isText = (file: string) => !/\.(png|jpg|jpeg|gif|ico|woff2?|wasm|bpf)$/.test(file);
+/** The script text of a file: a component's `<script>` blocks, and an Astro component's frontmatter. */
+function scriptOf(file: string, text: string): string {
+  if (!/\.(svelte|astro)$/.test(file)) return text;
+  const blocks = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const front = file.endsWith(".astro") ? /^---\n([\s\S]*?)\n---/.exec(text)?.[1] : undefined;
+  return [front ?? "", ...blocks].join("\n");
+}
+
+/** The modules a file names: its imports, re-exports, `import()`s, type imports and type references. */
+export function specifiersOf(file: string, text: string): string[] {
+  const info = ts.preProcessFile(scriptOf(file, text), true, true);
+  return [
+    ...info.importedFiles.map((f) => f.fileName),
+    ...info.typeReferenceDirectives.map((f) => f.fileName),
+  ];
+}
+
+/** The package a bare specifier names (`@scope/name/sub` is `@scope/name`). */
+const packageOf = (specifier: string) =>
+  specifier
+    .split("/")
+    .slice(0, specifier.startsWith("@") ? 2 : 1)
+    .join("/");
 
 interface Manifest {
   name: string;
   license: string;
   engines?: { node?: string };
+  repository?: unknown;
+  publishConfig?: unknown;
+  sideEffects?: unknown;
   dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
   exports?: Record<string, unknown>;
 }
+
+/**
+ * Where the files of an unpacked package leave it (row 5 of D148's checks): a relative import that
+ * resolves outside the package, a bare import that is neither the package, a declared dependency
+ * or peer, nor a module of Node's (`node` of a type reference too), and any other scheme but the
+ * bundler's `virtual:` modules, which the package's own plugin serves.
+ */
+export function boundaryProblems(dir: string, manifest: Manifest): string[] {
+  const declared = new Set([
+    manifest.name,
+    ...Object.keys(manifest.dependencies ?? {}),
+    ...Object.keys(manifest.peerDependencies ?? {}),
+  ]);
+  const problems: string[] = [];
+  for (const file of listFiles(dir).filter((f) => /\.(m?js|d\.ts|svelte|astro)$/.test(f))) {
+    for (const spec of specifiersOf(file, readFileSync(join(dir, file), "utf8"))) {
+      if (spec.startsWith(".")) {
+        const to = relative(dir, resolve(dir, dirname(file), spec));
+        if (to.startsWith("..") || isAbsolute(to))
+          problems.push(`${file}: ${spec} leaves the package`);
+      } else if (spec.startsWith("virtual:")) continue;
+      else if (spec.startsWith("/") || /^[a-z][a-z0-9+.-]*:/.test(spec)) {
+        if (!isBuiltin(spec)) problems.push(`${file}: ${spec} is not a package`);
+      } else if (!isBuiltin(spec) && spec !== "node" && !declared.has(packageOf(spec)))
+        problems.push(`${file}: imports ${packageOf(spec)}, which the package does not declare`);
+    }
+  }
+  return problems;
+}
+
+/** Paths that would reach `dist/kernel/` of the core through `..` after an export's name. */
+export const ESCAPES = [
+  `${names.core}/locales/../dist/kernel/config`,
+  `${names.core}/cdn/../dist/kernel/index.js`,
+  `${names.core}/themes/../dist/kernel/x.css`,
+] as const;
+
+/**
+ * The specifiers of `specs` that resolve from `dir` (a directory with `node_modules`), under Node
+ * and under esbuild, each by its resolver. A pattern export (`./locales/*`) let esbuild take `..`
+ * in the part `*` matched; Node refuses it.
+ */
+export async function escapes(dir: string, specs: readonly string[]) {
+  const probe = join(dir, "probe-escapes.mjs");
+  writeFileSync(
+    probe,
+    `const found = [];
+for (const spec of ${JSON.stringify(specs)}) {
+  try { import.meta.resolve(spec); found.push(spec); } catch {}
+}
+console.log(JSON.stringify(found));
+`,
+  );
+  const ran = spawnSync("node", [probe], { cwd: dir, encoding: "utf8" });
+  const node = JSON.parse(ran.stdout || "[]") as string[];
+  const { build } = await import("esbuild");
+  const esbuild: string[] = [];
+  for (const spec of specs) {
+    const done = await build({
+      stdin: { contents: `import ${JSON.stringify(spec)};`, resolveDir: dir, loader: "js" },
+      bundle: true,
+      write: false,
+      platform: "neutral",
+      logLevel: "silent",
+      loader: { ".css": "empty" },
+    }).then(
+      () => true,
+      () => false,
+    );
+    if (done) esbuild.push(spec);
+  }
+  return { node, esbuild };
+}
+
+const isText = (file: string) => !/\.(png|jpg|jpeg|gif|ico|woff2?|wasm|bpf)$/.test(file);
 
 function run(command: string, args: string[], cwd: string) {
   const r = spawnSync(command, args, { cwd, encoding: "utf8" });
@@ -200,17 +316,19 @@ if (import.meta.main) {
   const consumer = join(work, "consumer");
   const installed = join(consumer, "node_modules");
   mkdirSync(join(installed, "@paidia"), { recursive: true });
+  writeFileSync(
+    join(consumer, "package.json"),
+    JSON.stringify({ name: "consumer", private: true, type: "module" }),
+  );
   for (const entry of readdirSync(modules)) {
-    if (entry === ".bin" || entry === names.main || entry === "@paidia") continue;
+    if (entry === ".bin" || entry === "@paidia") continue;
     symlinkSync(join(modules, entry), join(installed, entry));
   }
 
-  const tarballOf = (id: PackageId) =>
-    readdirSync(tarballs).find(
-      (f) =>
-        f.endsWith(".tgz") &&
-        f.replace(/-\d.*$/, "") === names[id].replace("@", "").replace("/", "-"),
-    );
+  const tarballFiles = readdirSync(tarballs).filter((f) => f.endsWith(".tgz"));
+  for (const f of tarballFiles)
+    if (packageOfTarball(f) === undefined) fail("table", `${f} is no package of PACKAGES`);
+  const tarballOf = (id: PackageId) => tarballFiles.find((f) => packageOfTarball(f) === id);
   const manifests: Partial<Record<PackageId, Manifest>> = {};
   for (const id of ids) {
     const file = tarballOf(id);
@@ -249,26 +367,37 @@ if (import.meta.main) {
     if (manifest.name !== names[id]) fail(id, `name ${manifest.name}`);
     if (manifest.license !== licenses[id].expression) fail(id, `license ${manifest.license}`);
     if (!manifest.engines?.node) fail(id, "no engines.node");
+    const publish = publishing(id);
+    if (JSON.stringify(manifest.repository) !== JSON.stringify(publish.repository))
+      fail(id, `repository ${JSON.stringify(manifest.repository)}`);
+    if (JSON.stringify(manifest.publishConfig) !== JSON.stringify(publish.publishConfig))
+      fail(id, `publishConfig ${JSON.stringify(manifest.publishConfig)}`);
     for (const dep of Object.keys(manifest.dependencies ?? {}))
-      if (!allowedDependencies[id](dep)) fail(id, `dependency ${dep}`);
-    for (const [key, value] of Object.entries(manifest.exports ?? {}))
+      if (!allowedDependency(id, dep)) fail(id, `dependency ${dep}`);
+    if (row(id).builder === "framework" && manifest.peerDependencies?.[names.core] === undefined)
+      fail(id, `${names.core} is not a peer`);
+    for (const [key, value] of Object.entries(manifest.exports ?? {})) {
+      if (key.includes("*")) fail(id, `export ${key} is a pattern`);
       for (const t of targets(value))
-        if (!t.includes("*") && !existsSync(join(dir, t))) fail(id, `export ${key}: no file ${t}`);
+        if (!existsSync(join(dir, t))) fail(id, `export ${key}: no file ${t}`);
+    }
     for (const key of kernelExports(manifest.exports ?? {}))
       fail(id, `export ${key} names a file of the kernel`);
+    for (const problem of boundaryProblems(dir, manifest)) fail(id, problem);
     const texts = readdirSync(join(dir, "LICENSES"))
       .map((f) => f.replace(/\.txt$/, ""))
       .sort();
     if (texts.join() !== [...licenses[id].texts].sort().join()) fail(id, `LICENSES holds ${texts}`);
 
     // The licences of the files, and the store.
-    const allowed = new Set(id === "remote" ? ["AGPL-3.0-or-later"] : ["MIT OR Apache-2.0"]);
+    const allowed = new Set([licenses[id].expression]);
     for (const f of files) {
       if (!isText(f)) continue;
       const text = readFileSync(join(dir, f), "utf8");
       if (text.includes("/nix/store")) fail(id, `${f}: a /nix/store path`);
       if (/\.(js|jsx)$/.test(f))
-        for (const name of forbiddenImports(f, text)) fail(id, `${f}: imports ${name}`);
+        for (const name of forbiddenImports(id === "solid", text))
+          fail(id, `${f}: imports ${name}`);
       if (f.startsWith("LICENSES/") || /^LICENSE(-MIT|-APACHE)?$/.test(f)) continue;
       for (const found of identifiers(text))
         if (!allowed.has(found)) fail(id, `${f}: licence ${found}`);
@@ -280,6 +409,21 @@ if (import.meta.main) {
       packed: statSync(join(tarballs, file)).size,
       unpacked: files.reduce((n, f) => n + statSync(join(dir, f)).size, 0),
     };
+
+    // Each module of `dist/` that does something when it loads is in `sideEffects`, and no other is.
+    const effects = id === "core" ? [...SIDE_EFFECTS, ...OWN_EFFECTS] : [];
+    if (id !== "core" && manifest.sideEffects !== false && existsSync(join(dir, "dist")))
+      fail(id, "sideEffects is not false");
+    if (existsSync(join(dir, "dist")))
+      for (const f of listFiles(join(dir, "dist")).filter((name) => name.endsWith(".js"))) {
+        const path = `./dist/${f}`;
+        const [effect] = moduleEffects(readFileSync(join(dir, path), "utf8"));
+        const listed = effects.some((entry) => entry === path);
+        if (effect !== undefined && !listed)
+          fail(id, `${path} does something when it loads, and sideEffects lacks it: ${effect}`);
+        if (effect === undefined && listed)
+          fail(id, `${path} is in sideEffects and does nothing when it loads`);
+      }
   }
 
   // The size budgets.
@@ -308,25 +452,12 @@ if (import.meta.main) {
     if (!manifest) continue;
     for (const [key, value] of Object.entries(manifest.exports ?? {})) {
       const spec = key === "." ? manifest.name : `${manifest.name}/${key.slice(2)}`;
-      if (key.includes("*")) {
-        // The subpaths a pattern export has: one per file its default target matches.
-        const target = targets(value).at(-1) ?? "";
-        const [before = "", after = ""] = target.slice(2).split("*");
-        const dir = join(installed, manifest.name, before);
-        for (const f of listFiles(dir).filter((name) => name.endsWith(after))) {
-          const step = key.startsWith("./cdn/") || /\.(css|json)$/.test(f) ? "resolve" : "load";
-          steps.push(
-            `${step}(${JSON.stringify(spec.replace("*", f.slice(0, f.length - after.length)))})`,
-          );
-        }
-      } else if (
-        browserOnly[id]?.includes(key) ||
-        targets(value).every((f) => /\.(css|json)$/.test(f))
-      )
+      const files = targets(value);
+      // Types only (the JSX and template types of the bare elements): nothing to load.
+      if (files.every((f) => f.endsWith(".d.ts"))) continue;
+      if (browserOnly[id]?.includes(key) || files.every((f) => /\.(css|json)$/.test(f)))
         steps.push(`resolve(${JSON.stringify(spec)})`);
-      // Types only (the JSX types of the bare elements): nothing to load.
-      else if (!targets(value).every((f) => f.endsWith(".d.ts")))
-        steps.push(`load(${JSON.stringify(spec)})`);
+      else steps.push(`load(${JSON.stringify(spec)})`);
     }
   }
   writeFileSync(
@@ -363,6 +494,66 @@ console.log(steps.length + " exports resolve");
   if (!imports.ok) fail("consumer", imports.output);
   else console.log(`consumer: ${imports.output.trim()}`);
 
+  // No path of the core but its exports: `..` after an export's name reaches nothing (D111).
+  const escaped = await escapes(consumer, ESCAPES);
+  for (const spec of escaped.node) fail("core", `Node resolves ${spec}`);
+  for (const spec of escaped.esbuild) fail("core", `esbuild resolves ${spec}`);
+
+  // The kernel's Node entry is typed under both resolutions, and no browser build resolves it.
+  const nodeOnly = [`${names.core}/testing/node`, `${names.core}/conformance`];
+  writeFileSync(
+    join(consumer, "node-test.ts"),
+    `import { Engine, type EngineOptions, readerToken } from "${names.core}/testing/node";
+import { Engine as KitEngine, startNodeWorker } from "${names.core}/conformance";
+import { startTestServer } from "${names.core}/testing";
+type IsAny<T> = 0 extends 1 & T ? true : false;
+export const typed: [IsAny<typeof Engine>, IsAny<typeof readerToken>, IsAny<EngineOptions>, IsAny<typeof startTestServer>, IsAny<typeof KitEngine>, IsAny<typeof startNodeWorker>] = [false, false, false, false, false, false];
+`,
+  );
+  const tsc = join(modules, "typescript", "bin", "tsc");
+  for (const resolution of [
+    ["--module", "preserve", "--moduleResolution", "bundler"],
+    ["--module", "nodenext", "--moduleResolution", "nodenext"],
+  ]) {
+    const typed = run(
+      "node",
+      [
+        tsc,
+        "--noEmit",
+        "--strict",
+        "--skipLibCheck",
+        "--types",
+        "node",
+        ...resolution,
+        "node-test.ts",
+      ],
+      consumer,
+    );
+    if (!typed.ok) fail("core", `the Node entries under ${resolution[3]}:\n${typed.output}`);
+  }
+  for (const spec of nodeOnly) {
+    writeFileSync(join(consumer, "page.js"), `import "${spec}";\n`);
+    const browser = run(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        `import { build } from "vite";
+try {
+  await build({ root: ${JSON.stringify(consumer)}, logLevel: "silent", configFile: false,
+    build: { write: false, rollupOptions: { input: ${JSON.stringify(join(consumer, "page.js"))} } } });
+  console.log("resolved");
+} catch (e) { console.log(String(e && e.message)); }`,
+      ],
+      consumer,
+    );
+    if (
+      !browser.output.includes(spec.slice(names.core.length)) ||
+      /^resolved/m.test(browser.output)
+    )
+      fail("core", `a browser build resolves ${spec}:\n${browser.output}`);
+  }
+
   // A program that reads the pure data alone installs no editor. npm takes both packages from
   // their tarballs, so it needs no registry.
   const program = join(work, "program");
@@ -398,32 +589,21 @@ if (checkCatalogue({ $lang: "en", none: "x" }).length !== 1 || typeof validateSn
   );
   if (!reads.ok) fail("data", `a program of ${names.data}:\n${reads.output}`);
 
-  // Each module of `dist/` that does something when it loads is in `sideEffects`, and no other is.
-  const main = join(installed, names.main);
-  for (const f of listFiles(join(main, "dist")).filter((name) => name.endsWith(".js"))) {
-    const path = `./dist/${f}`;
-    const [effect] = moduleEffects(readFileSync(join(main, path), "utf8"));
-    const listed = [...SIDE_EFFECTS, ...OWN_EFFECTS].some((entry) => entry === path);
-    if (effect !== undefined && !listed)
-      fail("main", `${path} does something when it loads, and sideEffects lacks it: ${effect}`);
-    if (effect === undefined && listed)
-      fail("main", `${path} is in sideEffects and does nothing when it loads`);
-  }
-
   // React's bundlers read "use client" at the head of a file: each file that is written with it.
-  const wrapper = "adapters/react";
+  const wrapper = row("react").holds;
+  const react = join(installed, names.react);
   for (const f of listFiles(join(here, "..", wrapper)).filter((name) => /\.ts$/.test(name))) {
     const first = (path: string) => readFileSync(path, "utf8").split("\n", 1)[0];
-    const built = join(main, "dist", wrapper, f.replace(/ts$/, "js"));
+    const built = join(react, "dist", f.replace(/ts$/, "js"));
     if (first(join(here, "..", wrapper, f)) === '"use client";' && first(built) !== '"use client";')
-      fail("main", `dist/${wrapper}/${f.replace(/ts$/, "js")} does not start with "use client"`);
+      fail("react", `dist/${f.replace(/ts$/, "js")} does not start with "use client"`);
   }
 
   // The installed command and every module it ships under `dist/build/`: each import must resolve
   // inside the package (or its dependencies), not in the source tree.
-  const tools = join(main, "dist", "build");
+  const tools = join(installed, names.core, "dist", "build");
   const help = run("node", [join(tools, "cli.js"), "--help"], consumer);
-  if (!help.ok) fail("main", `paidia --help:\n${help.output}`);
+  if (!help.ok) fail("core", `paidia --help:\n${help.output}`);
   for (const f of readdirSync(tools).filter((name) => name.endsWith(".js"))) {
     const load = run(
       "node",
@@ -436,7 +616,7 @@ if (checkCatalogue({ $lang: "en", none: "x" }).length !== 1 || typeof validateSn
     );
     if (!load.ok)
       fail(
-        "main",
+        "core",
         `dist/build/${f} does not import:\n${load.output.split("\n").slice(0, 6).join("\n")}`,
       );
   }

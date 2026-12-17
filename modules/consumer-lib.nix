@@ -12,11 +12,12 @@
 #       there and not on a site.
 #   lib.npmOverrides pkgs
 #       `{ packageSourceOverrides; env; }' for nixpkgs' `importNpmLock':
-#       the npm package `paidia' from `packages.npm', installed as a
-#       copy (`npm_config_install_links'), which a store link would break:
-#       its imports would find no node_modules. A site's lock names the
-#       package `file:.paidia', and the scoped ones it depends on
-#       `file:.paidia-protocol' and `file:.paidia-worker' (docs/guide.md).
+#       each npm package `@paidia/<name>' from `packages.npm-<name>' (D148:
+#       `core', the framework packages, `protocol', `worker', `data',
+#       `remote'), installed as a copy (`npm_config_install_links'), which a
+#       store link would break: its imports would find no node_modules. A
+#       site's lock names each package it installs `file:.paidia-<name>'
+#       (docs/guide.md); an entry the lock lacks is ignored.
 #   lib.npmWorkerOverrides pkgs
 #       The scoped packages alone (D82): `@paidia/protocol' and
 #       `/worker' from `packages.npm-protocol' and `npm-worker', the node_modules
@@ -24,7 +25,7 @@
 #       a wrapper or the stylesheet leaves the language package as it
 #       was (and its place in a binary cache). Anything else that imports the
 #       framework (the conformance kit, a site) uses `npmOverrides', which
-#       installs them too, for the full package's own imports.
+#       installs them too, for the core's own imports.
 #   lib.mkNodeModules pkgs { npmRoot; }
 #       node_modules for a site, built with those: `npmRoot' holds the
 #       site's package.json and package-lock.json.
@@ -42,17 +43,33 @@ let
     "node_modules/@paidia/worker" = config.packages.npm-worker;
   };
 
+  # The npm packages by name, as PACKAGES lists them (packages/build/npm-common.ts).
+  packageNames = [
+    "core"
+    "react"
+    "preact"
+    "vue"
+    "svelte"
+    "solid"
+    "angular"
+    "astro"
+    "protocol"
+    "worker"
+    "data"
+    "remote"
+  ];
+
   npmOverrides =
     pkgs:
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
       {
-        packageSourceOverrides = {
-          "node_modules/paidia" = config.packages.npm;
-        }
-        # The scoped packages the full one imports by name (D82), taken from the
-        # store like it; an entry the site's lock lacks is ignored.
-        // scopedOverrides config;
+        packageSourceOverrides = lib.listToAttrs (
+          map (name: {
+            name = "node_modules/@paidia/${name}";
+            value = config.packages."npm-${name}";
+          }) packageNames
+        );
         env.npm_config_install_links = "true";
       }
     );

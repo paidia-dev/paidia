@@ -1,14 +1,24 @@
 /**
- * What the npm packages' builders share (docs/plan.md D35, D82): the
- * repository's versions and metadata, the licence of each package, the
- * rewrite of relative imports of the protocol layer into the scoped packages'
- * names, and the `REUSE.toml` and licence texts each package carries.
+ * What the npm packages' builders and checks share (docs/plan.md D35, D82, D148): the table of the
+ * twelve packages, the repository's versions and metadata, the rewrite of relative imports of the
+ * protocol layer into the scoped packages' names, and the `REUSE.toml` and licence texts each
+ * package carries.
  *
- * Two version trains (D82): `paidia`, `@paidia/data` and `@paidia/remote`
- * share `paidia.version` of the root `package.json` (its own `version` is
- * internal); `@paidia/protocol` and `@paidia/worker` share
- * `paidia.protocolVersion`
- * (its major is the protocol's version).
+ * `PACKAGES` is the one table: each package's name, version train, licence, Nix output, builder,
+ * what it holds, its exports where they are fixed, and its peers. The builders (`npm.ts`,
+ * `npm-framework.ts`, `npm-scoped.ts`), `npm-check.ts`, `dependency-licences.ts` and the release
+ * workflow (`node packages/build/npm-common.ts train <train> <tarballs-dir>`) read it; a package
+ * added later is one row here and its output in `modules/npm.nix` (`npm-check.ts` fails for a
+ * tarball the table lacks, and for a row with no tarball).
+ *
+ * Two version trains (D82): the framework train (`@paidia/core`, the framework packages,
+ * `@paidia/data`, `@paidia/remote`) is `paidia.version` of the root `package.json` (its own
+ * `version` is internal); the protocol train (`@paidia/protocol`, `@paidia/worker`) is
+ * `paidia.protocolVersion` (its major is the protocol's version).
+ *
+ * The protocol and worker packages read this file (`npm-scoped.ts`), so every language package's
+ * workers do (D77): it imports nothing but Node's modules. The core's exports are
+ * `npm-exports.ts`, which this file does not import.
  */
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,33 +39,285 @@ export async function readRepo(): Promise<Repo> {
   return JSON.parse(await readFile(join(root, "package.json"), "utf8")) as Repo;
 }
 
+/**
+ * The core package's registry name. npm refused the unscoped `paidia` (2026-12-17, D148); if it is
+ * granted later, it is this line.
+ */
+const CORE = "@paidia/core";
+
 /** The registry names of the packages this repository publishes. */
 export const names = {
-  main: "paidia",
+  core: CORE,
+  react: "@paidia/react",
+  preact: "@paidia/preact",
+  vue: "@paidia/vue",
+  svelte: "@paidia/svelte",
+  solid: "@paidia/solid",
+  angular: "@paidia/angular",
+  astro: "@paidia/astro",
   protocol: "@paidia/protocol",
-  data: "@paidia/data",
   worker: "@paidia/worker",
+  data: "@paidia/data",
   remote: "@paidia/remote",
 } as const;
 
 export type PackageId = keyof typeof names;
 
-const permissive = "MIT OR Apache-2.0";
+/** `framework`: `paidia.version`; `protocol`: `paidia.protocolVersion` (D82). */
+export type Train = "framework" | "protocol";
 
-/** The `license` field of each package (what the check compares), and the texts it holds. */
-export const licenses: Record<PackageId, { expression: string; texts: string[] }> = {
-  main: {
-    expression: permissive,
-    texts: ["MIT", "Apache-2.0"],
+/** An `exports` value: a file, or the files by condition. */
+export type ExportTarget = string | { readonly [condition: string]: string };
+
+export interface PackageRow {
+  readonly id: PackageId;
+  readonly train: Train;
+  /** The `license` field, and the texts `LICENSES/` holds. */
+  readonly license: { readonly expression: string; readonly texts: readonly string[] };
+  /** The flake's output that builds it (`modules/npm.nix`). */
+  readonly output: `npm-${string}`;
+  /** Its builder: `npm.ts` (core), `npm-framework.ts` (framework) or `npm-scoped.ts` (scoped). */
+  readonly builder: "core" | "framework" | "scoped";
+  /** What it holds: for a framework or scoped package, the directory below `packages/`. */
+  readonly holds: string;
+  readonly description: string;
+  /**
+   * The exports of a framework package, into its own `dist/`. The core's are `npm-exports.ts`; a
+   * scoped package's are written by `npm-scoped.ts` from its modules.
+   */
+  readonly exports?: { readonly [subpath: string]: ExportTarget };
+  /**
+   * A framework package's framework: required peers that are the site's choice, under the site's
+   * own rules, so `dependency-licences.ts` does not count them (like the core's optional peers).
+   */
+  readonly frameworks?: { readonly [name: string]: string };
+  /** Optional peers: a framework package's parts that only some sites use. */
+  readonly optionalPeers?: { readonly [name: string]: string };
+}
+
+const permissive = { expression: "MIT OR Apache-2.0", texts: ["MIT", "Apache-2.0"] } as const;
+
+/** The packages, in the order the checks read them. */
+export const PACKAGES: readonly PackageRow[] = [
+  {
+    id: "core",
+    train: "framework",
+    license: permissive,
+    output: "npm-core",
+    builder: "core",
+    holds:
+      "the model, the elements, the controls, the static view, the highlighter, the themes, the loader, the catalogues, the Markdown plugins, the test helpers and the Node tools: `dist/` and `cdn/` (D135)",
+    description:
+      "In-browser code playgrounds: the custom elements, the framework-free model and the build tools of Paidia, for a site's own build",
   },
-  protocol: { expression: permissive, texts: ["MIT", "Apache-2.0"] },
-  data: { expression: permissive, texts: ["MIT", "Apache-2.0"] },
-  worker: { expression: permissive, texts: ["MIT", "Apache-2.0"] },
-  remote: { expression: "AGPL-3.0-or-later", texts: ["AGPL-3.0-or-later"] },
-};
+  {
+    id: "react",
+    train: "framework",
+    license: permissive,
+    output: "npm-react",
+    builder: "framework",
+    holds: "adapters/react",
+    description: "Paidia's playgrounds as React components, with hooks over the model",
+    exports: {
+      ".": "./dist/index.js",
+      // The same file for a server component, under the condition React's bundlers set for one.
+      "./server": { "react-server": "./dist/server.js", default: "./dist/server.js" },
+    },
+    frameworks: {
+      // A function component takes `ref` as a prop (19).
+      react: ">=19",
+      // `itemView` and `controlView` draw through `createPortal` and `createRoot` (D124).
+      "react-dom": ">=19",
+    },
+  },
+  {
+    id: "preact",
+    train: "framework",
+    license: permissive,
+    output: "npm-preact",
+    builder: "framework",
+    holds: "adapters/preact",
+    description: "Paidia's playgrounds as Preact components, with hooks and signals over the model",
+    exports: { ".": "./dist/index.js", "./signals": "./dist/signals.js" },
+    frameworks: { preact: ">=11" },
+    optionalPeers: { "@preact/signals-core": ">=1.9" },
+  },
+  {
+    id: "vue",
+    train: "framework",
+    license: permissive,
+    output: "npm-vue",
+    builder: "framework",
+    holds: "adapters/vue",
+    description: "Paidia's playgrounds as Vue components, with composables over the model",
+    exports: {
+      ".": "./dist/index.js",
+      // Template types of the bare elements, for a site that uses no wrapper.
+      "./types": { types: "./dist/generated/elements.d.ts" },
+    },
+    frameworks: { vue: ">=3.5" },
+  },
+  {
+    id: "svelte",
+    train: "framework",
+    license: permissive,
+    output: "npm-svelte",
+    builder: "framework",
+    holds: "adapters/svelte",
+    description: "Paidia's playgrounds as Svelte 5 components, with runes over the model",
+    exports: {
+      // Svelte libraries ship components as source: the site's build compiles them.
+      ".": {
+        types: "./dist/index.d.ts",
+        svelte: "./dist/index.js",
+        default: "./dist/index.js",
+      },
+      "./types": { types: "./dist/generated/elements.d.ts" },
+    },
+    frameworks: { svelte: ">=5" },
+  },
+  {
+    id: "solid",
+    train: "framework",
+    license: permissive,
+    output: "npm-solid",
+    builder: "framework",
+    holds: "adapters/solid",
+    description: "Paidia's playgrounds as Solid 2 components, with signals over the model",
+    // Solid 2 components, plain JavaScript (written with `Dynamic`, no JSX) (D127).
+    exports: { ".": "./dist/index.js", "./types": { types: "./dist/generated/elements.d.ts" } },
+    frameworks: { "solid-js": ">=2", "@solidjs/web": ">=2" },
+  },
+  {
+    id: "angular",
+    train: "framework",
+    license: permissive,
+    output: "npm-angular",
+    builder: "framework",
+    holds: "adapters/angular",
+    description:
+      "Paidia's playgrounds as Angular standalone components, with signals over the model",
+    // Partially compiled by ngc (D127): the site's Angular build links it.
+    exports: { ".": "./dist/index.js" },
+    // `afterRenderEffect` (19), signal `input()`, `model()` and `output()` (17.1 to 17.3) and the
+    // components' `ɵɵngDeclare*` minimum (17.1.0): the floor is 19 (D127).
+    frameworks: { "@angular/core": ">=19" },
+    // Only for `[formField]` of a signal form (21.1: `FormValueControl` is a type-only import).
+    optionalPeers: { "@angular/forms": ">=21.1" },
+  },
+  {
+    id: "astro",
+    train: "framework",
+    license: permissive,
+    output: "npm-astro",
+    builder: "framework",
+    holds: "astro",
+    description:
+      "The Astro integration of Paidia: playground fences, the playgrounds directory copied with its headers, and the built site verified",
+    exports: { ".": "./dist/index.js", "./Playground.astro": "./dist/Playground.astro" },
+    frameworks: { astro: ">=5" },
+  },
+  {
+    id: "protocol",
+    train: "protocol",
+    license: permissive,
+    output: "npm-protocol",
+    builder: "scoped",
+    holds: "protocol",
+    description:
+      "The Paidia package protocol: the manifest, JSON-RPC, the playground/* methods and the items they give, as types and validators",
+  },
+  {
+    id: "worker",
+    train: "protocol",
+    license: permissive,
+    output: "npm-worker",
+    builder: "scoped",
+    holds: "worker",
+    description:
+      "serve() and stdioEndpoint() for a Paidia language package's worker written in TypeScript",
+  },
+  {
+    id: "data",
+    train: "framework",
+    license: permissive,
+    output: "npm-data",
+    builder: "scoped",
+    holds: "data",
+    description:
+      "Paidia's pure data, with no DOM and no engine: the fence notation, output snapshots, items as Markdown and HTML, and the message catalogue with its checks",
+  },
+  {
+    id: "remote",
+    train: "framework",
+    license: { expression: "AGPL-3.0-or-later", texts: ["AGPL-3.0-or-later"] },
+    output: "npm-remote",
+    builder: "scoped",
+    holds: "remote",
+    description:
+      "The supervisor that runs a site's Paidia engines on a server: admission, limits and a jail for each worker",
+  },
+];
+
+/** The row of a package. */
+export function row(id: PackageId): PackageRow {
+  const found = PACKAGES.find((p) => p.id === id);
+  if (found === undefined) throw new Error(`no package ${id}`);
+  return found;
+}
+
+/** The version of a package: its train's. */
+export function versionOf(repo: Repo, id: PackageId): string {
+  return row(id).train === "framework" ? repo.paidia.version : repo.paidia.protocolVersion;
+}
+
+/** The repository, in the form npm's provenance check reads. */
+export const REPOSITORY = "git+https://github.com/paidia-dev/paidia.git";
+
+/**
+ * The fields npm reads to publish a package: public access (npm makes a scoped package restricted
+ * unless told), and the repository with the package's directory, against which npm checks its
+ * provenance. The core's directory is that of its model.
+ */
+export function publishing(id: PackageId) {
+  const p = row(id);
+  return {
+    repository: {
+      type: "git",
+      url: REPOSITORY,
+      directory: `packages/${p.builder === "core" ? "core" : p.holds}`,
+    },
+    publishConfig: { access: "public" },
+  };
+}
+
+/** The licence of each package: the `license` field (what the check compares), and its texts. */
+export const licenses = Object.fromEntries(PACKAGES.map((p) => [p.id, p.license])) as Record<
+  PackageId,
+  PackageRow["license"]
+>;
+
+/**
+ * The name `npm pack` gives a package's tarball before its version and `.tgz`:
+ * `@paidia/core` is `paidia-core`.
+ */
+export const tarballStem = (id: PackageId) => names[id].replace("@", "").replace("/", "-");
+
+/** The package a tarball's file name is, or `undefined` for one the table lacks. */
+export function packageOfTarball(file: string): PackageId | undefined {
+  if (!file.endsWith(".tgz")) return undefined;
+  const stem = file.replace(/-\d+\.\d+\.\d+[^/]*\.tgz$/, "");
+  return PACKAGES.find((p) => tarballStem(p.id) === stem)?.id;
+}
 
 /** The version range a dependent package gives the protocol layer. */
 export const protocolRange = (repo: Repo) => `^${repo.paidia.protocolVersion}`;
+
+/**
+ * The version range a framework package gives the core, its peer: one copy of the kernel on a page
+ * (D135), the site's own, of the same train.
+ */
+export const coreRange = (repo: Repo) => `^${repo.paidia.version}`;
 
 /**
  * What the module at `path`, below `packages/`, is imported as when a scoped package holds it:
@@ -133,4 +395,38 @@ export function moduleExports(modules: string[]) {
     ".": entry("index"),
     ...Object.fromEntries(modules.filter((m) => m !== "index").map((m) => [`./${m}`, entry(m)])),
   };
+}
+
+/** The tarballs in `files` (names in one directory) of the packages of `train`, or the first missing. */
+export function trainTarballs(
+  train: Train,
+  files: readonly string[],
+): { ok: true; files: string[] } | { ok: false; missing: string } {
+  const found: string[] = [];
+  for (const p of PACKAGES.filter((p) => p.train === train)) {
+    const file = files.find((f) => packageOfTarball(f) === p.id);
+    if (file === undefined) return { ok: false, missing: names[p.id] };
+    found.push(file);
+  }
+  return { ok: true, files: found };
+}
+
+/**
+ * The tarballs in a directory of the packages of a train, one path per line, for the release
+ * workflow; it fails for a package of the train with no tarball:
+ *
+ *   node packages/build/npm-common.ts train framework|protocol <tarballs-dir>
+ */
+if (import.meta.main) {
+  const [command, train, dir] = process.argv.slice(2);
+  if (command !== "train" || (train !== "framework" && train !== "protocol") || !dir) {
+    console.error("usage: npm-common.ts train framework|protocol <tarballs-dir>");
+    process.exit(2);
+  }
+  const found = trainTarballs(train, await readdir(dir));
+  if (!found.ok) {
+    console.error(`npm-common: no tarball of ${found.missing} in ${dir}`);
+    process.exit(1);
+  }
+  console.log(found.files.map((f) => join(dir, f)).join("\n"));
 }
