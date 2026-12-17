@@ -232,19 +232,25 @@ test("a narrow toolbar holds the rows it had without a session", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   await page.goto(`${FULL}/sessions.html`);
+  // Both toolbars drawn in full: the language, Run's download and, in #a, the chip.
   await expect(page.locator("#a .pg-session")).toContainText("Session nb");
-  // 240 px wide, through CSSOM (the page's policy has no inline styles).
-  await page.evaluate(() => {
+  for (const id of ["#a", "#c"]) {
+    await expect(page.locator(`${id} .pg-language`)).toHaveText("Echo");
+    await expect(page.locator(`${id} .pg-run .pg-size`)).not.toBeEmpty();
+  }
+  // 240 px wide, through CSSOM (the page's policy has no inline styles); measured after two frames.
+  // Its height says how many rows the toolbar has: counting children's tops does not, since a
+  // `display: contents` child has no box and a centred item's top is not its row's.
+  const heights = await page.evaluate(async () => {
     for (const id of ["a", "c"]) (document.getElementById(id) as HTMLElement).style.width = "240px";
+    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+    return ["a", "c"].map((id) => {
+      const bar = document.getElementById(id)?.shadowRoot?.querySelector(".pg-toolbar");
+      return Math.round(bar?.getBoundingClientRect().height ?? 0);
+    });
   });
-  const rows = (id: string) =>
-    page.evaluate((host) => {
-      const bar = document.getElementById(host)?.shadowRoot?.querySelector(".pg-toolbar");
-      return new Set(
-        [...(bar?.children ?? [])].map((c) => Math.round(c.getBoundingClientRect().top)),
-      ).size;
-    }, id);
-  expect(await rows("a")).toBe(await rows("c"));
+  expect(heights[0]).toBeGreaterThan(0);
+  expect(heights[0]).toBe(heights[1]);
   const overflow = await page.evaluate(() => {
     const bar = document
       .getElementById("a")
