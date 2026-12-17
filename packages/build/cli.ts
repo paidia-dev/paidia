@@ -93,7 +93,8 @@
  *       required.
  *       `--control` makes the control socket (mode 0600) that `paidia remote` talks
  *       to; `--maintenance` starts the remote refusing new sessions.
- *       packages/remote is AGPL-3.0-or-later and not in the npm package.
+ *       packages/remote is AGPL-3.0-or-later and not in `@paidia/core`: from the npm
+ *       packages, run `paidia-remote` of `@paidia/remote` and check with `--remote <url>`.
  *   paidia remote status|drain|resume [--socket <path>]
  *       Asks a running remote, over its control socket, whether it takes new
  *       sessions, or turns maintenance on (`drain`: new sessions are refused with
@@ -188,7 +189,8 @@ const USAGE = `usage: paidia <command> …
   compose <package-dir> (--code <file> [--setup <file>] [--prelude <file>] | --exercise <dir> [--part template|solution]) [--json]
 
 --engines of serve runs the engine server of packages/remote beside <dir> (or alone, with no <dir>). It
-is AGPL-3.0-or-later and not in the npm package: from the npm package, --engines fails.`;
+is AGPL-3.0-or-later and not in @paidia/core: from the npm packages, --engines fails; run paidia-remote
+of @paidia/remote instead, and check a package with --remote <url>.`;
 
 /** What `check --engines` and `serve --engines` need of the remote package. */
 interface EngineServer {
@@ -234,7 +236,7 @@ interface RemoteModule {
 
 /**
  * `packages/remote`, which is AGPL-3.0-or-later while the rest is MIT OR Apache-2.0, and so is
- * not in the npm package. The specifier is computed so that the npm build, which
+ * not in `@paidia/core` (it is `@paidia/remote`). The specifier is computed so that the npm build, which
  * leaves it out, does not pull it in.
  */
 async function loadRemote(flag: string): Promise<RemoteModule> {
@@ -244,7 +246,7 @@ async function loadRemote(flag: string): Promise<RemoteModule> {
     return (await import(specifier)) as RemoteModule;
   } catch {
     throw new Error(
-      `${flag} needs packages/remote, which the npm package does not include (it is AGPL-3.0-or-later): run it from the repository${flag === "--engines" ? ", or start a remote and use --remote" : ""}`,
+      `${flag} needs packages/remote, which @paidia/core does not include (it is AGPL-3.0-or-later): run it from the repository, or run paidia-remote of @paidia/remote${flag === "--engines" ? " and use --remote" : ""}`,
     );
   }
 }

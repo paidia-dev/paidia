@@ -999,4 +999,5 @@ port: the upgrade and `GET /info` are the remote's, every other request is the b
 (none without `<dir>`). `bubblewrap` is the jail (`docs/remote.md`); `unsafe-process` contains
 nothing, so a `--listen` beyond loopback is refused for it alone. The remote's code (`packages/remote`) is
 AGPL-3.0-or-later and not in `@paidia/core`: `--engines` works from this
-repository only.
+repository. With the npm packages, `paidia-remote` of `@paidia/remote` is the same remote, and
+`paidia check --remote <url>` checks a package against it.
