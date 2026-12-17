@@ -4,7 +4,7 @@
 
 import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
-import type { PaidiaPlaygroundElement, PaidiaControlElement, PaidiaOutputElement, PaidiaItemsElement, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
 
 /** Props of `<Playground>`. `class`, `id`, `hidden`, `title`, `lang`, `dir`, `slot`, `data-*` and `aria-*` pass to the element; `style` is left out: the page's policy refuses a `style` attribute. */
 export interface PlaygroundProps extends Omit<HTMLAttributes<PaidiaPlaygroundElement>, "style" | "children" | "onchange"> {
@@ -261,3 +261,6 @@ export interface PlaygroundItemsProps extends Omit<HTMLAttributes<PaidiaItemsEle
   children?: Snippet;
   [data: `data-${string}`]: unknown;
 }
+
+// The elements' interfaces and the maps of their events, as every framework package exports them.
+export type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap };

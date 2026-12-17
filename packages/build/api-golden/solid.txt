@@ -263,12 +263,16 @@ name . PlaygroundProps.toolbarSlot	toolbarSlot?: JSX.Element;
 name . PlaygroundProps.unstyled	unstyled?: boolean;
 name . PlaygroundProps.value	value?: string;
 name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys;
-name . SiteItem	type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data>; };
+name . Selectable	interface Selectable<S> { }
+name . Selectable.select	select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void; };
+name . SiteItem	type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T>; };
+name . SiteItemViewHandle	interface SiteItemViewHandle<T> extends Omit<ItemView, "update"> { }
+name . SiteItemViewHandle.update	update(item: SiteItem<T>): void;
 name . controlView	function controlView<Control = BoundControl, Context = ControlViewContext>(component: Component<ControlViewProps<Control, Context>>): (host: HTMLElement, control: Control, context: Context) => { update(): void; destroy(): void; };
 name . createElementPlayground	function createElementPlayground(): [ model: Accessor<PlaygroundModel | undefined>, ref: (element: PaidiaPlaygroundElement) => void ];
-name . createPlaygroundState	function createPlaygroundState(playground: PlaygroundModel | Accessor<PlaygroundModel | null | undefined>): Accessor<PlaygroundSnapshot | undefined>; ; function createPlaygroundState<T>(playground: PlaygroundModel | Accessor<PlaygroundModel | null | undefined>, pick: (snapshot: PlaygroundSnapshot) => T): Accessor<T | undefined>;
+name . createPlaygroundState	function createPlaygroundState<S = PlaygroundSnapshot>(playground: Selectable<S> | Accessor<Selectable<S> | null | undefined>): Accessor<S | undefined>; ; function createPlaygroundState<T, S = PlaygroundSnapshot>(playground: Selectable<S> | Accessor<Selectable<S> | null | undefined>, pick: (snapshot: S) => T): Accessor<T | undefined>;
 name . defineElements	function defineElements(): Promise<void>;
-name . itemView	function itemView<Data, Ctx = SiteItemCtx>(component: Component<ItemViewProps<Data, Ctx>>): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => { update(item: SiteItem<Data>): void; destroy(): void; };
+name . itemView	function itemView<Data, Ctx = SiteItemCtx>(component: Component<ItemViewProps<Data, Ctx>>): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => SiteItemViewHandle<Data>;
 name ./types @solidjs/web.JSX.IntrinsicElements."paidia-control"	"paidia-control": JSX.HTMLAttributes<PaidiaControlElement> & PaidiaControlAttributes;
 name ./types @solidjs/web.JSX.IntrinsicElements."paidia-items"	"paidia-items": JSX.HTMLAttributes<PaidiaItemsElement> & PaidiaItemsAttributes;
 name ./types @solidjs/web.JSX.IntrinsicElements."paidia-output"	"paidia-output": JSX.HTMLAttributes<PaidiaOutputElement> & PaidiaOutputAttributes;

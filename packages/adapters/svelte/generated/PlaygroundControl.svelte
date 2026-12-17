@@ -3,7 +3,7 @@
 <!-- Do not edit: `node packages/adapters/gen/write.ts --write`. -->
 <script lang="ts">
   import { getAllContexts, onMount, type Snippet } from "svelte";
-  import { assign, listen } from "../host.js";
+  import { assign, defineElements, listen } from "../host.js";
   import { adopt } from "../portals.js";
   import type { PlaygroundControlProps } from "./props.js";
 
@@ -32,7 +32,7 @@
 
   onMount(() => {
     // The elements' definition, in the browser only.
-    void import("@paidia/core/element/define");
+    void defineElements();
   });
 
   // The views a site registered (itemView, controlView) mount with this component's contexts.

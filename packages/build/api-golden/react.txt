@@ -1,8 +1,5 @@
 export .	"./dist/index.js"
 export ./server	{"react-server":"./dist/server.js","default":"./dist/server.js"}
-internal Handle	interface Handle<Item> { }
-internal Handle.destroy	destroy(): void;
-internal Handle.update	update(item: Item): void;
 name . ControlViewProps	interface ControlViewProps<Control = BoundControl, Context = ControlViewContext> { }
 name . ControlViewProps.context	context: Context;
 name . ControlViewProps.control	control: Control;
@@ -262,12 +259,16 @@ name . PlaygroundProps.toolbarSlot	toolbarSlot?: ReactNode;
 name . PlaygroundProps.unstyled	unstyled?: boolean;
 name . PlaygroundProps.value	value?: string;
 name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys;
-name . SiteItem	type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data>; };
+name . Selectable	interface Selectable<S> { }
+name . Selectable.select	select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void; };
+name . SiteItem	type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T>; };
+name . SiteItemViewHandle	interface SiteItemViewHandle<T> extends Omit<ItemView, "update"> { }
+name . SiteItemViewHandle.update	update(item: SiteItem<T>): void;
 name . controlView	function controlView<Control = BoundControl, Context = ControlViewContext>(component: ComponentType<ControlViewProps<Control, Context>>): (host: HTMLElement, control: Control, context: Context) => { update(): void; destroy(): void; };
 name . defineElements	function defineElements(): Promise<void>;
-name . itemView	function itemView<Data, Ctx = SiteItemCtx>(component: ComponentType<ItemViewProps<Data, Ctx>>): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => Handle<SiteItem<Data>>;
+name . itemView	function itemView<Data, Ctx = SiteItemCtx>(component: ComponentType<ItemViewProps<Data, Ctx>>): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => SiteItemViewHandle<Data>;
 name . useElementPlayground	function useElementPlayground(ref: RefObject<PaidiaPlaygroundElement | null>): PlaygroundModel | undefined;
-name . usePlaygroundState	function usePlaygroundState(playground: PlaygroundModel | null | undefined): PlaygroundSnapshot | undefined; ; function usePlaygroundState<T>(playground: PlaygroundModel | null | undefined, pick: (snapshot: PlaygroundSnapshot) => T): T | undefined;
+name . usePlaygroundState	function usePlaygroundState<S = PlaygroundSnapshot>(playground: Selectable<S> | null | undefined): S | undefined; ; function usePlaygroundState<T, S = PlaygroundSnapshot>(playground: Selectable<S> | null | undefined, pick: (snapshot: S) => T): T | undefined;
 name ./server StaticCode	function StaticCode(props: StaticCodeProps): ReactElement;
 name ./server StaticCodeProps	interface StaticCodeProps { }
 name ./server StaticCodeProps.className	className?: string;
