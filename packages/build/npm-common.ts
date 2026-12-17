@@ -377,6 +377,17 @@ export function packageOfTarball(file: string): PackageId | undefined {
 export const protocolRange = (repo: Repo) => `^${repo.paidia.protocolVersion}`;
 
 /**
+ * The range a package gives a sibling whose subpath outside the semver guarantee it imports
+ * (`OUTSIDE_SEMVER`): that sibling's exact version, as Angular's and Vue's packages pin theirs.
+ * Such a subpath may change in any release, so only the version built with it is known to work
+ * (D150). `npm-check.ts` fails a tarball that imports one under another range.
+ */
+export const exactRange = (repo: Repo, id: PackageId) => versionOf(repo, id);
+
+/** Whether `range` names one version, as `exactRange` gives it. */
+export const isExact = (range: string) => /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(range);
+
+/**
  * The version range a framework package gives the core, its peer: one copy of the kernel on a page
  * (D135), the site's own, of the same train.
  */

@@ -3,7 +3,8 @@
  * own tests of its workers: an `Engine` with a `Launcher` the test injects, and `readerToken()`,
  * which stands for the reader's action and is refused wherever `document` exists. Its export has
  * the `node` condition and no `default`, so a browser build cannot resolve it, and no browser
- * chunk holds it. The browser tests' helpers are `@paidia/core/testing` (./index.ts).
+ * chunk holds it. The browser tests' helpers are `@paidia/core/testing` (./index.ts). Outside
+ * the semver guarantee (D150): the names are held, their members are the kernel's.
  */
 export {
   Engine,

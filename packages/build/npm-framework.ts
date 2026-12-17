@@ -17,6 +17,7 @@ import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   coreRange,
+  exactRange,
   licenses,
   names,
   type PackageId,
@@ -36,6 +37,14 @@ export function asSource(path: string): boolean {
 }
 
 /** The package.json of a framework package. */
+/**
+ * The core's range for a framework package: its exact version for a package that imports a subpath
+ * of the core outside the semver guarantee (`@paidia/astro` imports `@paidia/core/fences`, D150),
+ * the train's caret range for any other. `npm-check.ts` holds the list to what the files import.
+ */
+const coreOf = (repo: Repo, id: PackageId) =>
+  id === "astro" ? exactRange(repo, "core") : coreRange(repo);
+
 export function frameworkManifest(repo: Repo, id: PackageId) {
   const p = row(id);
   if (p.builder !== "framework") throw new Error(`${id} is not a framework package`);
@@ -48,13 +57,13 @@ export function frameworkManifest(repo: Repo, id: PackageId) {
     license: licenses[id].expression,
     ...publishing(id),
     type: "module",
-    engines: { node: ">=22.12" },
+    engines: { node: ">=22.18" },
     sideEffects: false,
     exports: p.exports,
     peerDependencies: {
       ...p.frameworks,
       ...p.optionalPeers,
-      [names.core]: coreRange(repo),
+      [names.core]: coreOf(repo, id),
     },
     ...(optional.length > 0
       ? {
@@ -83,7 +92,7 @@ ${p.description}, for [Paidia](https://github.com/paidia-dev/paidia).
 
     npm install ${names.core} ${names[id]}
 
-\`${names.core}\` (${coreRange(repo)}) is a peer: the site installs it once, so a page holds one copy of
+\`${names.core}\` (${coreOf(repo, id)}) is a peer: the site installs it once, so a page holds one copy of
 the elements and of their settings. So is the framework: ${peers}.
 
 Exports: ${subpaths}. How to use it is in the repository's docs/frameworks.md.

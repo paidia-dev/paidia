@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * A static server for browser tests of a built playgrounds directory
  * (docs/plan.md D68, D69): it serves with `@paidia/core/serve`, applies the
@@ -16,9 +17,9 @@
  * `chat/paidia/` (a nested base, precompressed) is served too when there.
  * `GET /__requests` returns the log and clears it.
  *
- * As a command (a Playwright `webServer`):
+ * As a command (a Playwright `webServer`), the bin `paidia-test-server` of `@paidia/core`:
  *
- *   node serve.ts <dir> <port> <full|none|site> [base]
+ *   paidia-test-server <dir> <port> <full|none|site> [base]
  *
  * It reads nothing but the directory it serves.
  */

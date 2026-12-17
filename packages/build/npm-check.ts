@@ -12,7 +12,8 @@
  * - its boundaries: no relative import of a `.js`, `.d.ts`, `.svelte` or `.astro` file leaves the
  *   tarball, and every bare import names the package itself, a dependency or peer it declares, or
  *   a module of Node's (`boundaryProblems`), so the core imports no framework and a framework
- *   package only its framework, its own files and `@paidia/core/…`,
+ *   package only its framework, its own files and `@paidia/core/…`; a sibling's subpath outside
+ *   the semver guarantee only under that sibling's exact version (`outsideSemverProblems`, D150),
  * - its licences: no file of another part (the SPDX identifiers it holds),
  *   `reuse lint` on the unpacked directory,
  * - no `/nix/store` string in any file,
@@ -62,8 +63,10 @@ import ts from "typescript";
 import { type ESTree, parseAst } from "vite";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
 import {
+  isExact,
   licenses,
   names,
+  OUTSIDE_SEMVER,
   type PackageId,
   PACKAGES,
   packageOfTarball,
@@ -447,6 +450,28 @@ export function boundaryProblems(dir: string, manifest: Manifest): string[] {
   return problems;
 }
 
+/**
+ * The imports of a sibling's subpath outside the semver guarantee (`OUTSIDE_SEMVER`) under a range
+ * that is not that sibling's exact version (D150): such a subpath may change in any release.
+ */
+export function outsideSemverProblems(dir: string, manifest: Manifest): string[] {
+  const ranges = { ...manifest.peerDependencies, ...manifest.dependencies };
+  const problems = new Set<string>();
+  for (const file of listFiles(dir).filter((f) => /\.(m?js|d\.ts|svelte|astro)$/.test(f)))
+    for (const spec of specifiersOf(file, readFileSync(join(dir, file), "utf8")))
+      for (const { id, subpath } of OUTSIDE_SEMVER) {
+        const name = names[id];
+        const at = `${name}${subpath.slice(1)}`;
+        if (name === manifest.name || (spec !== at && !spec.startsWith(`${at}/`))) continue;
+        const range = ranges[name];
+        if (range === undefined || !isExact(range))
+          problems.add(
+            `imports ${at} under ${range ?? "no range"}: give ${name} its exact version`,
+          );
+      }
+  return [...problems];
+}
+
 /** Paths that would reach `dist/kernel/` of the core through `..` after an export's name. */
 export const ESCAPES = [
   `${names.core}/locales/../dist/kernel/config`,
@@ -640,6 +665,7 @@ if (import.meta.main) {
     ))
       fail(id, problem);
     for (const problem of boundaryProblems(dir, manifest)) fail(id, problem);
+    for (const problem of outsideSemverProblems(dir, manifest)) fail(id, problem);
     const texts = readdirSync(join(dir, "LICENSES"))
       .map((f) => f.replace(/\.txt$/, ""))
       .sort();

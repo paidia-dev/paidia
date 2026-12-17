@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,6 +8,15 @@ import { echoDirectory } from "../build/fixtures.ts";
 import paidia from "./vite.ts";
 
 describe("the Vite plugin", () => {
+  it("has each of its options in docs/building.md", () => {
+    const source = readFileSync(join(import.meta.dirname, "vite.ts"), "utf8");
+    const body = /interface ViteOptions \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? "";
+    const options = [...body.matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]);
+    expect(options.length).toBeGreaterThan(5);
+    const doc = readFileSync(join(import.meta.dirname, "..", "..", "docs", "building.md"), "utf8");
+    for (const option of options) expect(doc, option).toContain(`| \`${option}\` |`);
+  });
+
   it("copies the directory into the output at its base, with the header rules for Vite's base", async () => {
     const dir = await echoDirectory();
     const root = await mkdtemp(join(tmpdir(), "pg-vite-"));

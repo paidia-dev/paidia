@@ -21,7 +21,10 @@ describe("the framework packages (docs/plan.md D148)", () => {
     for (const p of frameworks) {
       const manifest = frameworkManifest(repo, p.id);
       expect(manifest.name).toBe(names[p.id]);
-      expect(manifest.peerDependencies[names.core]).toBe(coreRange(repo));
+      // Astro imports `@paidia/core/fences`, outside the semver guarantee: the exact version (D150).
+      expect(manifest.peerDependencies[names.core]).toBe(
+        p.id === "astro" ? repo.paidia.version : coreRange(repo),
+      );
       expect(Object.keys(manifest.peerDependencies)).toEqual(
         expect.arrayContaining(Object.keys(p.frameworks ?? {})),
       );

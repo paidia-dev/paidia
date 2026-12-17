@@ -17,11 +17,14 @@
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
+import type { Notice } from "../element/notices.ts";
 import { minifyCss } from "../element/sheets.ts";
 import { SIDE_EFFECTS } from "../element/side-effects.ts";
 import {
+  bundledLicences,
   licenses,
   names,
+  exactRange,
   protocolRange,
   publishing,
   readRepo,
@@ -70,10 +73,10 @@ const manifest = {
   license: licenses.core.expression,
   ...publishing("core"),
   type: "module",
-  engines: { node: ">=22.12" },
+  engines: { node: ">=22.18" },
   customElements: "./dist/element/custom-elements.json",
   sideEffects: SIDE_EFFECTS,
-  bin: { paidia: "./dist/build/cli.js" },
+  bin: { paidia: "./dist/build/cli.js", "paidia-test-server": "./dist/testing/serve.js" },
   exports: coreExports(Object.keys(catalogues), themes),
   peerDependencies: {
     ...pick(shared),
@@ -85,7 +88,8 @@ const manifest = {
   },
   peerDependenciesMeta: Object.fromEntries(optional.map((name) => [name, { optional: true }])),
   dependencies: {
-    [names.protocol]: protocolRange(repo),
+    // The core imports `@paidia/protocol/internal`, outside the semver guarantee (D150).
+    [names.protocol]: exactRange(repo, "protocol"),
     [names.worker]: protocolRange(repo),
     ...pick((name) => !shared(name)),
   },
@@ -132,7 +136,10 @@ for (const [tag, catalogue] of Object.entries(catalogues)) {
 }
 await copyFile(join(root, "LICENSE-MIT"), join(dir, "LICENSE-MIT"));
 await copyFile(join(root, "LICENSE-APACHE"), join(dir, "LICENSE-APACHE"));
-await writeLicences(dir, "core");
+// The scripts of `cdn/element/` hold third-party code, each under its own licence (D150): the
+// build wrote which package is in which file (`element/notices.ts`).
+const bundled = JSON.parse(await readFile(join(dir, "cdn", "licenses.json"), "utf8")) as Notice[];
+await writeLicences(dir, "core", bundledLicences(bundled));
 
 const tags = Object.keys(catalogues).sort();
 await writeFile(
@@ -180,7 +187,8 @@ minified; every export but \`/embed\` points into it. \`cdn/\` is for a page tha
 as they are, from its own site or a CDN, by their URL: \`cdn/element/\` (the built elements) with
 \`chunks.json\`, the hash of each file, \`cdn/embed.js\` and \`cdn/frames/\` (the frame documents).
 A page uses one of the two. The \`paidia\` command (\`check\`, \`exercises\`, \`precompute\`,
-\`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin.
+\`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin, and
+\`paidia-test-server\` serves a built directory to a browser test.
 
 The protocol layer and the worker library are \`${names.protocol}\` and \`${names.worker}\`. How to
 use the package is in the repository's docs/sites.md, its exports and install in

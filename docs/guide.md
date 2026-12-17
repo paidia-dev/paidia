@@ -470,7 +470,7 @@ builds (or `assemble` and `site`, docs/hosts.md) plus a page with the element.
 
 ```ts
 // playwright.config.ts: serve the built directory, with the strict headers (or `none`, `site`)
-webServer: { command: "node node_modules/@paidia/core/dist/testing/serve.js dist 4310 full", url: "http://127.0.0.1:4310/index.json" },
+webServer: { command: "node_modules/.bin/paidia-test-server dist 4310 full", url: "http://127.0.0.1:4310/index.json" },
 ```
 
 ```ts
@@ -498,7 +498,8 @@ that builds the package with `lib.mkLanguage` and checks it with `lib.checkLangu
 flake module a site imports (§6). The ready-made languages are the example, in
 `paidia-dev/languages`: its guide says what each one touches. The framework offers what a
 language's own checks need as `@paidia/core/conformance` (the engine, its `Launcher` type, the
-client, router and node-worker helpers the kit uses), the `paidia` command, and
+client, router and node-worker helpers the kit uses; outside the semver guarantee, see
+[building.md](building.md#subpaths-outside-the-semver-guarantee)), the `paidia` command, and
 `@paidia/core/testing` for the browser (above).
 
 ## Checking a site's cells and exercises

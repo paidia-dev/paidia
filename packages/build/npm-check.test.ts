@@ -28,6 +28,7 @@ import {
   nodeImports,
   noticeProblems,
   normalize,
+  outsideSemverProblems,
   peerFloorProblems,
   scripts,
   thirdPartyImports,
@@ -123,6 +124,30 @@ describe("boundaryProblems (D148)", () => {
       "dist/index.d.ts: ../../element/generated/elements.js leaves the package",
       "dist/index.js: ../../element/define.js leaves the package",
     ]);
+  });
+
+  it("fails a sibling's subpath outside the semver guarantee under a range that is not exact (D150)", () => {
+    const files = {
+      "dist/index.js": 'import "@paidia/protocol/internal";',
+      "dist/index.d.ts": 'export type { X } from "@paidia/core/fences";',
+    };
+    const dir = fixture("outside", files);
+    const caret = {
+      name: "@paidia/astro",
+      license: "",
+      dependencies: { "@paidia/protocol": "^1.0.0" },
+      peerDependencies: { "@paidia/core": "^1.0.0" },
+    };
+    expect(outsideSemverProblems(dir, caret)).toEqual([
+      "imports @paidia/core/fences under ^1.0.0: give @paidia/core its exact version",
+      "imports @paidia/protocol/internal under ^1.0.0: give @paidia/protocol its exact version",
+    ]);
+    const exact = {
+      ...caret,
+      dependencies: { "@paidia/protocol": "1.0.0-rc.0" },
+      peerDependencies: { "@paidia/core": "1.0.0" },
+    };
+    expect(outsideSemverProblems(dir, exact)).toEqual([]);
   });
 
   it("fails a bare import the package does not declare, a framework in the core too", () => {

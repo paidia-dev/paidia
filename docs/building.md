@@ -69,3 +69,47 @@ elements to fetch, and `--network`, `--renderers`, `--autorun` and `--markup` bu
 sandbox ([sandbox.md](sandbox.md#the-sandbox-setting)). `--modules` prints, for each package, the
 modules of the elements a playground loads and their sizes. `paidia precompute <site> <playgrounds>`
 fills a built site's `<paidia-playground precompute>` elements with their outputs.
+
+## In a Vite site
+
+`@paidia/core/vite` serves the built directory from Vite's dev server at `base` with its headers,
+and a build copies it into the output (writable) and renders the header rules for the site, as
+the Astro integration does ([frameworks.md](frameworks.md)):
+
+```ts
+// vite.config.ts
+import paidia from "@paidia/core/vite";
+export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
+```
+
+| Option | What | Default |
+|---|---|---|
+| `dir` | the built playgrounds directory | required |
+| `sandbox` | the sandbox the site expects: `network`, `renderers`, `autorun` and `markup`, the values the directory was built for (`mkPlaygrounds { sandbox }`, or the flags of `paidia site`); a difference or any other key fails the build ([sandbox.md](sandbox.md#the-sandbox-setting)) | none |
+| `base` | where the site serves the directory, below Vite's own `base` | `/paidia/` |
+| `headers` | render the header rules for the site: `_headers`, or nginx's and Caddy's file | `true` |
+| `host` | the host that serves the site: `cloudflare`, `netlify`, `nginx`, `caddy` or `none` ([hosts.md](hosts.md)) | `cloudflare` |
+| `frameAncestors` | who may frame the frame documents, as a CSP `frame-ancestors` source list | `'self'` |
+| `xFrameOptions` | `detach` removes `X-Frame-Options` from the frame documents, for a page on another origin; `keep` leaves it | `keep` |
+
+## Subpaths outside the semver guarantee
+
+Every export of the npm packages follows semver, except these (D150). Any release may change
+them, a patch too; the API baseline records each as a subpath, with none of its names. Each is a
+tool for a package's own tests, or a name the framework's own packages import. A package of the
+framework that imports one depends on that sibling's exact version (`@paidia/core` and
+`@paidia/worker` on `@paidia/protocol`, `@paidia/astro` on `@paidia/core`), as Angular's and Vue's
+packages pin theirs, and `npm-check.ts` fails any other range.
+
+| Subpath | What | Use it for |
+|---|---|---|
+| `@paidia/core/conformance` | the conformance kit, with the engine, router and client it drives | a language package's own checks under Node.js |
+| `@paidia/core/testing/node` | an engine with an injected launcher, and the reader's token | a package's own tests under Node.js |
+| `@paidia/core/fences` | the one transform from a fenced code block to an element | nothing: `@paidia/astro` is built on it; a site uses `/remark`, `/rehype`, `/markdown-it` or `/vite` |
+| `@paidia/protocol/internal` | every module of the protocol layer whole | nothing: the framework's own packages import it; a language package imports `@paidia/protocol` |
+| `@paidia/remote/testing` | a remote on a loopback port with the unsafe sandbox | a package's own tests, never a public listener |
+
+A language package's own checks that import `@paidia/core/conformance` pin the exact version of
+`@paidia/core` they were written with, or accept a failure after an upgrade. A stable facade for a
+language's checks (start a worker from a package directory, a client, the printed text of an item)
+comes after 1.0.0.

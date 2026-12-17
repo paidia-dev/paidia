@@ -20,7 +20,7 @@ import { join } from "node:path";
 import {
   licenses,
   names,
-  protocolRange,
+  exactRange,
   publishing,
   readRepo,
   rewriteTree,
@@ -55,7 +55,7 @@ const common = {
   ...publishing(id),
   license: licenses[id].expression,
   type: "module",
-  engines: { node: id === "remote" ? ">=24" : ">=22.12" },
+  engines: { node: id === "remote" ? ">=24" : ">=22.18" },
 };
 const manifests = {
   protocol: {
@@ -69,14 +69,16 @@ const manifests = {
     keywords: ["playground", "markdown", "snapshot", "i18n", "paidia"],
     sideEffects: false,
     exports: row(id).exports,
-    dependencies: { [names.protocol]: protocolRange(repo) },
+    // It imports `@paidia/protocol/internal`, outside the semver guarantee (D150).
+    dependencies: { [names.protocol]: exactRange(repo, "protocol") },
   },
   worker: {
     ...common,
     keywords: ["playground", "worker", "lsp", "paidia"],
     sideEffects: false,
     exports: row(id).exports,
-    dependencies: { [names.protocol]: protocolRange(repo) },
+    // It imports `@paidia/protocol/internal`, outside the semver guarantee (D150).
+    dependencies: { [names.protocol]: exactRange(repo, "protocol") },
   },
   remote: {
     ...common,
@@ -85,7 +87,7 @@ const manifests = {
     bin: { "paidia-remote": "./cli.js" },
     exports: row(id).exports,
     dependencies: {
-      [names.protocol]: protocolRange(repo),
+      [names.protocol]: exactRange(repo, "protocol"),
       "@types/ws": `^${repo.devDependencies["@types/ws"]}`,
       ws: `^${repo.devDependencies["ws"]}`,
     },

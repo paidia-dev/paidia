@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { OUTSIDE_SEMVER } from "./npm-common.ts";
 import {
   diff,
   OUTSIDE,
@@ -93,14 +94,17 @@ describe("the API surface", () => {
     expect(text).toContain("breaking: changed protocol.txt: internal Options.code");
   });
 
-  it("records the names of a subpath outside the semver guarantee, not its members (D150)", () => {
+  it("records a subpath outside the semver guarantee as one line, none of its names (D150)", () => {
     const s = surfaceWith("export interface Item { kind: string }\n", {
       "internal.d.ts":
         "export interface Engine { start(): void; stop(): void }\nexport declare function schema(x: Hidden): Engine;\ninterface Hidden { a: 1 }\nexport {};\n",
     }).get("protocol.txt");
-    expect(s?.get("name ./internal Engine")).toBe(OUTSIDE);
-    expect(s?.get("name ./internal schema")).toBe(OUTSIDE);
-    expect([...(s?.keys() ?? [])].filter((k) => /Engine\.|Hidden/.test(k))).toEqual([]);
+    expect(s?.get("subpath ./internal")).toBe(OUTSIDE);
+    // Its export line, and the line that says it is outside the guarantee.
+    expect([...(s?.keys() ?? [])].filter((k) => /\.\/internal|Engine|Hidden/.test(k))).toEqual([
+      "export ./internal",
+      "subpath ./internal",
+    ]);
     expect(s?.get("name . Item.kind")).toBe("kind: string;");
   });
 
@@ -139,10 +143,12 @@ describe("the baseline of the packages' surface (D150)", () => {
       );
   });
 
-  it("holds no member of the conformance kit's classes, only the names", () => {
-    expect(
-      lines("core.txt").filter((k) => /^name \.\/(conformance|testing\/node) \S+\./.test(k)),
-    ).toEqual([]);
+  it("holds each subpath outside the semver guarantee as one line, none of its names", () => {
+    for (const { id, subpath } of OUTSIDE_SEMVER) {
+      const file = lines(`${id}.txt`);
+      expect(file, `${id} ${subpath}`).toContain(`subpath ${subpath}`);
+      expect(file.filter((k) => k.startsWith(`name ${subpath} `))).toEqual([]);
+    }
   });
 
   it("holds no limit as a literal type", () => {

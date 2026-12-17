@@ -11,8 +11,7 @@
  *   files state it (`name <subpath> <name>`), resolved through the export map by the TypeScript
  *   compiler as a bundler resolves it; an interface, class, enum or object type gives a line
  *   without its members and one per member (`<name>.<member>`); a subpath outside the semver
- *   guarantee (`OUTSIDE_SEMVER`, D150) gives its names alone, with no declaration and none of the
- *   types they name;
+ *   guarantee (`OUTSIDE_SEMVER`, D150) is one line, `subpath <subpath>`, with none of its names;
  * - every declaration those types name that no export gives (`internal <name>`, in the package
  *   that declares it), the same way, and what its own types name; a path inside a package
  *   (`import("../x.ts").T`) is printed as `T`, so moving a file changes no line;
@@ -495,13 +494,13 @@ export function packageSurfaces(
     if (exported.length === 0)
       for (const [path, text] of augmentations(file))
         surface.set(`name ${t.subpath} ${path}`, text);
-    const outside = OUTSIDE_SEMVER.some((o) => o.id === t.id && o.subpath === t.subpath);
+    // A subpath outside the semver guarantee is one line, with none of its names (D150): a
+    // change there is no change of the guarantee.
+    if (OUTSIDE_SEMVER.some((o) => o.id === t.id && o.subpath === t.subpath)) {
+      surface.set(`subpath ${t.subpath}`, OUTSIDE);
+      continue;
+    }
     for (const s of exported) {
-      // A subpath outside the semver guarantee holds its names, not what they are (D150).
-      if (outside) {
-        surface.set(`name ${t.subpath} ${s.name}`, OUTSIDE);
-        continue;
-      }
       for (const [k, v] of symbolLines(checker, s, `name ${t.subpath} ${s.name}`))
         surface.set(k, v);
       const symbol = target(checker, s);

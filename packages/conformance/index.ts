@@ -5,7 +5,8 @@
  * engine over it (with a `Launcher` of its own), and read what it printed.
  *
  * The kit itself is `paidia check`; this is for a check of a language's
- * own behaviour beyond it.
+ * own behaviour beyond it. Outside the semver guarantee (D150): the names are held, their members
+ * are the kernel's and may change in a minor release.
  */
 export {
   Client,
