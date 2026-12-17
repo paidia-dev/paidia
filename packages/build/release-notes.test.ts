@@ -72,7 +72,10 @@ describe("the release text", () => {
       join(import.meta.dirname, "../../.github/workflows/release.yml"),
       "utf8",
     );
-    expect(workflow).toContain('node packages/build/release-notes.ts "$VERSION" --section');
+    expect(workflow).toContain(
+      `node packages/build/release-notes.ts "$VERSION" --section "\${integrity[@]}"`,
+    );
+    expect(workflow).toContain("integrity=(--integrity release)");
     expect(workflow).toContain('--links "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/"');
   });
 });

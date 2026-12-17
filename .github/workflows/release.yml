@@ -138,7 +138,10 @@ jobs:
             cp "$f" release/
           done
           (cd release && LC_ALL=C sha512sum -- *.tgz > SHA512SUMS)
-          nix develop -c node packages/build/release-notes.ts "$VERSION" --section \
+          # The framework train's text lists the SHA-384 of each file a page pins (D88).
+          integrity=()
+          if [ "$TRAIN" = framework ]; then integrity=(--integrity release); fi
+          nix develop -c node packages/build/release-notes.ts "$VERSION" --section "${integrity[@]}" \
             --links "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/" > release/release-notes.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
