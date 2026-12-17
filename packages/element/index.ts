@@ -3,7 +3,8 @@
  * wants its own tag names, or to extend one, imports these; `define.js`
  * registers them under the standard names. Also `configure({ base })`,
  * `diagnoseSandbox()`, and `addStyleSheet()` and `setDefaultStyles()`, which
- * style every playground (docs/styling.md).
+ * style every playground (docs/styling.md), and the elements' interfaces as types
+ * (`PaidiaPlaygroundElement`, …).
  */
 export { configure, diagnoseSandbox } from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
@@ -15,6 +16,16 @@ export type {
   SiteItemViewHandle,
 } from "../view/define-item-view.ts";
 export { PaidiaControl, PaidiaItems, PaidiaOutput, PaidiaPlayground } from "./shells.ts";
+export type {
+  PaidiaControlElement,
+  PaidiaControlEventMap,
+  PaidiaItemsElement,
+  PaidiaItemsEventMap,
+  PaidiaOutputElement,
+  PaidiaOutputEventMap,
+  PaidiaPlaygroundElement,
+  PaidiaPlaygroundEventMap,
+} from "./generated/elements.ts";
 export type { UpgradeOptions } from "./upgrade.ts";
 
 /** `upgrade.ts`, a chunk of its own. */

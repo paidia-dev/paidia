@@ -116,7 +116,7 @@ package's `cdn/` alone, to self-host.
 
 The exports: `paidia` (the framework-free model, an alias of `/core`); `paidia/solid`
 (the wrapper) and `/preact/signals`; `paidia/themes/<name>.css` (theme presets);
-`paidia/astro` (the integration) and `/astro/Playground.astro`; `paidia/static` (`renderStatic`, `itemsToHtml`: a playground as HTML, no DOM); `paidia/remark`, `/rehype`, `/markdown-it` and `/vite` (Markdown and Vite plugins, [fences.md](fences.md)); `paidia/element` and `/element/define`;
+`paidia/astro` (the integration) and `/astro/Playground.astro`; `paidia/static` (`renderStatic`, `itemsToHtml`: a playground as HTML, no DOM); `paidia/remark`, `/rehype`, `/markdown-it` and `/vite` (Markdown and Vite plugins, [fences.md](fences.md)); `paidia/element` and `/element/define` (also the elements' interfaces as types: `PaidiaPlaygroundElement`, …);
 `paidia/loader` (`defineFrom()`: the elements from a CDN, each file checked by hash) and
 `/embed` (the one script for a page with no build);
 `paidia/highlight`; `paidia/items` (also the `schema` builders for `defineItemView`); `paidia/controls`; `paidia/core`;

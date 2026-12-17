@@ -6,7 +6,8 @@
  *   <script type="module" src="/paidia/element/define.js"></script>
  *
  * Also exports `configure()`, `addStyleSheet()` and `setDefaultStyles()`, so a
- * page without a bundler has them from the file it already loads:
+ * page without a bundler has them from the file it already loads, and the
+ * elements' interfaces as types (`PaidiaPlaygroundElement`, …):
  *
  *   import { addStyleSheet } from "/paidia/element/define.js";
  *
@@ -15,6 +16,16 @@
  */
 export { configure } from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
+export type {
+  PaidiaControlElement,
+  PaidiaControlEventMap,
+  PaidiaItemsElement,
+  PaidiaItemsEventMap,
+  PaidiaOutputElement,
+  PaidiaOutputEventMap,
+  PaidiaPlaygroundElement,
+  PaidiaPlaygroundEventMap,
+} from "./generated/elements.ts";
 import { defineOnce } from "./shell.ts";
 import { PaidiaControl, PaidiaItems, PaidiaOutput, PaidiaPlayground } from "./shells.ts";
 

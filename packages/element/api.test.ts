@@ -4,7 +4,9 @@ import { describe, expect, expectTypeOf, test } from "vitest";
 import { EDITOR_PART_NAMES } from "../core/editor.ts";
 import type { PlaygroundEventMap } from "../core/model/events.ts";
 import { API, attributesOf, implemented, manifest, markdown } from "./api.ts";
-import type { PaidiaPlaygroundEventMap } from "./generated/elements.ts";
+import type * as Define from "./define.ts";
+import type * as Entry from "./index.ts";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap } from "./generated/elements.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const sorted = (names: string[]) => [...names].sort();
@@ -36,6 +38,18 @@ describe("the elements' documented API", () => {
     >();
     // The change is the form control's: its detail names `value` (D118).
     expectTypeOf<PaidiaPlaygroundEventMap["playground-change"]["detail"]>().toHaveProperty("value");
+  });
+
+  test("both entries give the elements' interfaces as types, which name the tags", () => {
+    expectTypeOf<Entry.PaidiaPlaygroundElement>().toEqualTypeOf<PaidiaPlaygroundElement>();
+    expectTypeOf<Define.PaidiaPlaygroundElement>().toEqualTypeOf<PaidiaPlaygroundElement>();
+    expectTypeOf<Entry.PaidiaOutputElement>().toEqualTypeOf<
+      HTMLElementTagNameMap["paidia-output"]
+    >();
+    expectTypeOf<Define.PaidiaItemsEventMap>().toEqualTypeOf<Entry.PaidiaItemsEventMap>();
+    expectTypeOf<Define.PaidiaControlElement>().toEqualTypeOf<
+      HTMLElementTagNameMap["paidia-control"]
+    >();
   });
 
   for (const element of API) {
