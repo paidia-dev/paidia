@@ -7,7 +7,9 @@
  * toolbar, a `<paidia-control name="copy">` or a `commandfor` button with `--copy` first needs it;
  * a page that names none pays for the name only.
  */
+import { applyItems } from "../../protocol/items.ts";
 import { itemsToText } from "../../protocol/items-text.ts";
+import type { Item } from "../../protocol/outputs.ts";
 import type { Control, ControlSnapshot } from "./control.ts";
 import { isPress } from "./press.ts";
 
@@ -27,14 +29,40 @@ const clean = (text: string) => [...text.replace(/\r\n?/g, "\n")].filter(kept).j
 const outputText = (s: ControlSnapshot): string | undefined =>
   s.output === undefined ? undefined : clean(itemsToText(s.outputs[s.output]?.items ?? []));
 
+/** Whether an item prints any text, by item: each is printed once, however often it is asked. */
+const itemHasText = new WeakMap<Item, boolean>();
+/** Whether an output's items print any text, by the snapshot's array. */
+const outputHasText = new WeakMap<readonly Item[], boolean>();
+
+/**
+ * Whether the output the control stands for has text, without printing it: `state` runs at every
+ * notification of the model, many a second while a program prints, and the whole text is built at
+ * the press alone. It stops at the first item with text, and remembers each answer.
+ */
+function hasText(items: readonly Item[]): boolean {
+  let known = outputHasText.get(items);
+  if (known === undefined) {
+    known = applyItems([], items).some((item) => {
+      let has = itemHasText.get(item);
+      if (has === undefined) {
+        has = clean(itemsToText([item])) !== "";
+        itemHasText.set(item, has);
+      }
+      return has;
+    });
+    outputHasText.set(items, known);
+  }
+  return known;
+}
+
 export const copy: Control = {
   name: "copy",
   messages: ["copy", "copyOutput", "copied"],
   says: ["copied"],
   state(s, t) {
-    const text = outputText(s);
     const label = t(s.acknowledged ?? (s.output === undefined ? "copy" : "copyOutput"));
-    return text === "" ? { label, disabled: true } : { label };
+    const empty = s.output !== undefined && !hasText(s.outputs[s.output]?.items ?? []);
+    return empty ? { label, disabled: true } : { label };
   },
   async press(pg, event, s) {
     // Only a press of the reader's copies; the clipboard refuses a call with no gesture anyway.

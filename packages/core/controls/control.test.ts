@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import { english } from "../../data/messages.ts";
+import type * as ItemsText from "../../protocol/items-text.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import { CONTROLS } from "./builtin.ts";
 import { createModel } from "../model/model.ts";
@@ -22,6 +23,19 @@ import {
   onAcknowledgement,
   onKeyed,
 } from "./index.ts";
+
+/** The length of each list of items printed as text: Copy's state prints none whole (D143). */
+const printed = vi.hoisted(() => [] as number[]);
+vi.mock("../../protocol/items-text.ts", async (real) => {
+  const module = await real<typeof ItemsText>();
+  return {
+    ...module,
+    itemsToText: (items: Parameters<typeof module.itemsToText>[0]) => {
+      printed.push(items.length);
+      return module.itemsToText(items);
+    },
+  };
+});
 
 const t = createTranslator("en");
 /** The built-in controls that load on demand, but Copy and Download, whose own tests load them (D91, D94, D130). */
@@ -628,6 +642,21 @@ describe("Copy and Download, which load on demand", () => {
       label: "Copy output",
     });
     expect(copy?.state(snap({ acknowledged: "copied" }), t)).toEqual({ label: "Copied" });
+  });
+
+  test("Copy asks whether an output has text without printing it, once for the same items", async () => {
+    const copy = await loadControl("copy");
+    const items = Array.from({ length: 20_000 }, (_, i) => ({
+      kind: "text/x-ansi" as const,
+      data: { text: `\u001b[31mline ${i}\u001b[0m\n` },
+    }));
+    const run = { snapshot: 1, output: "run", language: "echo", status: "running", items } as const;
+    const s = snap({ output: "run", outputs: { run } });
+    printed.length = 0;
+    expect(copy?.state(s, t)).toEqual({ label: "Copy output" });
+    expect(copy?.state(s, t)).toEqual({ label: "Copy output" });
+    // One item printed, once: not the 20,000 lines at each notification.
+    expect(printed).toEqual([1]);
   });
 
   test("Copy of an output writes its text form, plain text only, and says the key, not the text", async () => {
