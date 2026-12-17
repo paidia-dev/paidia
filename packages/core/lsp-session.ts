@@ -16,7 +16,9 @@
  *   server applies to it, and the queries (`hover`, `completion`, `signatureHelp`, `definition`,
  *   `references`, `highlights`, `foldingRanges`, `inlayHints`, `codeActions`,
  *   `format`, `rename`, `semanticTokens`), each asking only what the server
- *   offers, each timed.
+ *   offers, each timed. The text may end with hidden text after the reader's code (D152,
+ *   `hidden`): what the server says of it is not the editor's, so an answer there is left out
+ *   and an edit that reaches it refused.
  *
  * No CodeMirror and no DOM: it runs under Node, in a worker and on a page. It speaks by the rows
  * of the protocol's table (D133) through an `LspLink`: on a page the document's own connection
@@ -279,6 +281,9 @@ export class LspConnection {
     // Edits apply to this host's documents only, and only while the server holds a document's
     // current text: it edits nothing it never saw. Anything else is refused whole.
     if (uris.length === 0 || sessions.some((s) => !s?.applier || !s.synced)) return notHeld;
+    // Nor the hidden text after a reader's code (D152).
+    if (sessions.some((s, i) => !s?.showsAll(edit.changes[uris[i] as string] ?? [])))
+      return { applied: false, failureReason: "the edit reaches hidden text" };
     for (const [i, uri] of uris.entries())
       if (!(sessions[i] as LspSession).applier?.(edit.changes[uri] as shape.TextEdit[]))
         return { applied: false };
@@ -335,6 +340,38 @@ export class LspSession {
   #opened = false;
   /** Whether the server's Markdown is text: a foreign package, or a foreign document (D115). The model sets it. */
   foreignMarkup: () => boolean = () => false;
+  /**
+   * How many characters at the end of the text as last given the editor does not show: the hidden
+   * text after the reader's code (D152), given with that text (`update`).
+   */
+  #hidden = 0;
+
+  /** Where the text the editor shows ends, in the text as last given; none when it shows all. */
+  #shownEnd(): Position | undefined {
+    const hidden = this.#hidden;
+    return hidden > 0 ? positionOf(this.#text, this.#text.length - hidden) : undefined;
+  }
+
+  /** Whether a place lies in the text the editor shows (its end included). */
+  #shows(at: Position, end: Position | undefined = this.#shownEnd()): boolean {
+    return (
+      end === undefined ||
+      at.line < end.line ||
+      (at.line === end.line && at.character <= end.character)
+    );
+  }
+
+  /** Whether every edit stays in the text the editor shows: none reaches the hidden text after it. */
+  showsAll(edits: readonly shape.TextEdit[]): boolean {
+    const end = this.#shownEnd();
+    return edits.every((e) => this.#shows(e.range.end, end));
+  }
+
+  /** The answer's ranges that start in the text the editor shows; none of the hidden text after it. */
+  #shown<T>(items: readonly T[], at: (item: T) => Position): T[] {
+    const end = this.#shownEnd();
+    return items.filter((item) => this.#shows(at(item), end));
+  }
 
   /** @internal Made by `LspConnection.open`. */
   constructor(
@@ -417,9 +454,14 @@ export class LspSession {
     return () => this.#sentListeners.delete(listener);
   }
 
-  /** The document is `text` now; the server hears it soon, or at once with the next query. */
-  update(text: string): void {
-    if (this.#closed || text === this.#text) return;
+  /**
+   * The document is `text` now, its last `hidden` characters the hidden text after the reader's
+   * code (D152); the server hears it soon, or at once with the next query.
+   */
+  update(text: string, hidden = 0): void {
+    if (this.#closed) return;
+    this.#hidden = Math.min(Math.max(0, hidden), text.length);
+    if (text === this.#text) return;
     this.#text = text;
     if (this.#timer === undefined) this.#timer = setTimeout(() => this.flush(), FLUSH_MS);
   }
@@ -464,7 +506,14 @@ export class LspSession {
 
   #received(items: shape.DiagnosticAnswer[], version: number | undefined): void {
     if (this.#closed || (version !== undefined && version > this.#version)) return;
-    this.#diagnostics = { items, version };
+    // One in the hidden text after the code is not the reader's; one that reaches it ends with the code.
+    const end = this.#shownEnd();
+    const shown = this.#shown(items, (d) => d.range.start).map((d) =>
+      end === undefined || this.#shows(d.range.end, end)
+        ? d
+        : { ...d, range: { start: d.range.start, end } },
+    );
+    this.#diagnostics = { items: shown, version };
     for (const listener of [...this.#diagnosticListeners]) listener(this.#diagnostics);
   }
 
@@ -592,30 +641,47 @@ export class LspSession {
     return shape.signatureHelp(raw);
   }
 
+  /** Places in this document past the text the editor shows are left out; another document's stay. */
+  #ownShown(locations: shape.Location[]): shape.Location[] {
+    const end = this.#shownEnd();
+    return locations.filter((l) => l.uri !== this.uri || this.#shows(l.range.start, end));
+  }
+
   async definition(at: Position): Promise<shape.Location[]> {
-    return shape.locations(
-      await this.#ask(METHOD.definition, { position: at }, this.capabilities.definition),
+    return this.#ownShown(
+      shape.locations(
+        await this.#ask(METHOD.definition, { position: at }, this.capabilities.definition),
+      ),
     );
   }
 
   async references(at: Position, includeDeclaration = true): Promise<shape.Location[]> {
-    return shape.locations(
-      await this.#ask(
-        METHOD.references,
-        { position: at, context: { includeDeclaration } },
-        this.capabilities.references,
+    return this.#ownShown(
+      shape.locations(
+        await this.#ask(
+          METHOD.references,
+          { position: at, context: { includeDeclaration } },
+          this.capabilities.references,
+        ),
       ),
     );
   }
 
   async highlights(at: Position): Promise<shape.Highlight[]> {
-    return shape.highlights(
-      await this.#ask(METHOD.documentHighlight, { position: at }, this.capabilities.highlight),
+    return this.#shown(
+      shape.highlights(
+        await this.#ask(METHOD.documentHighlight, { position: at }, this.capabilities.highlight),
+      ),
+      (h) => h.range.start,
     );
   }
 
   async foldingRanges(): Promise<shape.FoldingRange[]> {
-    return shape.foldingRanges(await this.#ask(METHOD.foldingRange, {}, this.capabilities.folding));
+    const ranges = shape.foldingRanges(
+      await this.#ask(METHOD.foldingRange, {}, this.capabilities.folding),
+    );
+    const last = this.#shownEnd()?.line ?? Number.POSITIVE_INFINITY;
+    return ranges.filter((f) => f.endLine <= last);
   }
 
   /** The hints over `range` (all the document by default), and the version they are for. */
@@ -630,7 +696,7 @@ export class LspSession {
       { range: range ?? whole },
       this.capabilities.inlayHints,
     );
-    return { hints: shape.inlayHints(raw), version: this.#version };
+    return { hints: this.#shown(shape.inlayHints(raw), (h) => h.position), version: this.#version };
   }
 
   async codeActions(
@@ -676,7 +742,8 @@ export class LspSession {
       ? await this.#ask(METHOD.rangeFormatting, { range, options }, caps.rangeFormat)
       : await this.#ask(METHOD.formatting, { options }, caps.format);
     if (raw === undefined || raw === null) return null;
-    return { edits: shape.textEdits(raw), version };
+    const edits = shape.textEdits(raw);
+    return this.showsAll(edits) ? { edits, version } : null;
   }
 
   /**
@@ -712,7 +779,10 @@ export class LspSession {
     if (!Array.isArray(legend)) return null;
     const raw = await this.#ask(METHOD.semanticTokens, {}, this.capabilities.semanticTokens);
     if (raw === undefined || raw === null) return null;
-    return { tokens: shape.semanticTokens(raw, legend.map(String)), version };
+    return {
+      tokens: this.#shown(shape.semanticTokens(raw, legend.map(String)), (t) => t),
+      version,
+    };
   }
 
   /** The edits of a workspace edit that fall in this document; null if it touches any other or is not text only. */
@@ -720,7 +790,8 @@ export class LspSession {
     if (edit.unsupported) return null;
     const uris = Object.keys(edit.changes);
     if (uris.length === 0 || uris.some((u) => u !== this.uri)) return null;
-    return edit.changes[this.uri] ?? null;
+    const edits = edit.changes[this.uri];
+    return edits && this.showsAll(edits) ? edits : null;
   }
 
   /** The offsets of an LSP range in the text the server last heard. */

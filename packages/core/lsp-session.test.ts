@@ -240,6 +240,73 @@ describe("the session's queries, with a server written for the test", () => {
     return (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", text);
   }
 
+  it("reads the hidden text after the code, and gives the editor nothing of it (D152)", async () => {
+    // The reader's code, then a line break, the terminator and the hidden text.
+    const code = "let x = 1";
+    const suffix = "\n;;\nassert x\n";
+    const at = (line: number, a: number, b: number) => ({
+      start: { line, character: a },
+      end: { line, character: b },
+    });
+    const server = fake(caps, {
+      "textDocument/documentHighlight": () => [{ range: at(0, 4, 5) }, { range: at(2, 7, 8) }],
+      "textDocument/references": () => [
+        { uri: URI, range: at(0, 4, 5) },
+        { uri: URI, range: at(2, 7, 8) },
+        { uri: "playground:///t/other.toy", range: at(2, 0, 1) },
+      ],
+      "textDocument/foldingRange": () => [
+        { startLine: 0, endLine: 0 },
+        { startLine: 0, endLine: 2 },
+      ],
+      "textDocument/formatting": () => [{ range: at(2, 0, 6), newText: "assert" }],
+    });
+    const session = (await LspConnection.start(linkOver(server.channel))).open(
+      URI,
+      "toy",
+      code + suffix,
+    );
+    session.update(code + suffix, suffix.length);
+    expect(await session.highlights({ line: 0, character: 4 })).toEqual([
+      { range: at(0, 4, 5), kind: "text" },
+    ]);
+    // The server reads the whole program.
+    expect(server.seen.map((m) => m.method)).toContain("textDocument/didOpen");
+    const opened = server.seen.find((m) => m.method === "textDocument/didOpen");
+    expect(opened?.params).toMatchObject({ textDocument: { text: code + suffix } });
+    expect((await session.references({ line: 0, character: 4 })).map((l) => l.uri)).toEqual([
+      URI,
+      "playground:///t/other.toy",
+    ]);
+    expect(await session.foldingRanges()).toEqual([{ startLine: 0, endLine: 0 }]);
+    // An edit of the hidden text is refused, whoever asks.
+    expect(await session.format()).toBeNull();
+    expect(
+      session.editsFor({
+        changes: { [URI]: [{ range: at(2, 0, 1), newText: "" }] },
+        unsupported: false,
+      }),
+    ).toBeNull();
+    // A diagnostic in the hidden text is left out; one that reaches it ends with the code.
+    server.push({
+      jsonrpc: "2.0",
+      method: "textDocument/publishDiagnostics",
+      params: {
+        uri: URI,
+        version: 1,
+        diagnostics: [
+          { range: at(2, 0, 6), message: "hidden" },
+          {
+            range: { start: { line: 0, character: 8 }, end: { line: 2, character: 3 } },
+            message: "spans",
+          },
+        ],
+      },
+    });
+    await settle();
+    expect(session.diagnostics.items).toEqual([{ range: at(0, 8, 9), message: "spans" }]);
+  });
+
   it("reduces and validates what the server says", async () => {
     const session = await open({
       "textDocument/documentHighlight": () => [
@@ -397,6 +464,21 @@ describe("the session's queries, with a server written for the test", () => {
       { applied: false },
     ]);
     expect(applied).toHaveLength(1);
+    // The last 4 characters are the hidden text after the reader's code (D152): an edit there is
+    // refused whole, one in the code is not.
+    session.update("let x = 1", 4);
+    ask("srv-6", "workspace/applyEdit", {
+      edit: { changes: { [URI]: [{ range: range(6, 9), newText: "2" }] } },
+    });
+    ask("srv-7", "workspace/applyEdit", {
+      edit: { changes: { [URI]: [{ range: range(0, 3), newText: "LET" }] } },
+    });
+    await settle();
+    expect(server.responses.slice(5).map((r) => r.result)).toEqual([
+      { applied: false, failureReason: "the edit reaches hidden text" },
+      { applied: true },
+    ]);
+    expect(applied).toHaveLength(2);
   });
 
   it("answers the server's own requests whether a document is open or not, while a playground that spoke to it is there (D133)", async () => {

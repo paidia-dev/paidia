@@ -137,6 +137,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
         session = opened;
         opened.applier = (edits) => applyServerEdits(edits);
         opened.foreignMarkup = () => link.foreign();
+        give(opened);
         offSession = opened.onDiagnostics(() => sessionDiagnostics());
         link.state("ready");
         showSession(opened);
@@ -209,6 +210,16 @@ export const lsp = /* @__PURE__ */ coreFeature({
       host.emit("playground-diagnostics", { diagnostics: [...next] });
     }
 
+    /**
+     * Gives the session `text` (the composed document unless said), with the length of the hidden
+     * text after the reader's code at its end: the server's to read, not the editor's (D152).
+     */
+    function give(current: LspSession, text = host.document.composed().text): void {
+      const doc = host.document.composed();
+      const suffix = doc.text.slice(doc.codeEnd);
+      current.update(text, suffix && text.endsWith(suffix) ? suffix.length : 0);
+    }
+
     /** A server's `workspace/applyEdit` for this document: the reader's edit, if it lies in the code. */
     function applyServerEdits(edits: readonly { range: Range; newText: string }[]): boolean {
       const current = session;
@@ -233,7 +244,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
       },
       sync: (text) => {
         if (!session) return false;
-        session.update(text);
+        give(session, text);
         session.flush();
         return true;
       },
@@ -284,7 +295,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
       const current = session;
       if (!current || model.state.server !== "ready" || current.closed)
         return Promise.resolve(fallback);
-      current.update(host.document.composed().text);
+      give(current);
       return query(current).catch(() => fallback);
     }
 
@@ -303,7 +314,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
     async function diagnosticsSettled(): Promise<readonly Diagnostic[]> {
       const current = session;
       if (!current || model.state.server !== "ready") return diagnostics();
-      current.update(host.document.composed().text);
+      give(current);
       await current.diagnosticsSettled().catch(() => undefined);
       // An editor places the diagnostics itself; give it the turn it needs.
       await Promise.resolve();

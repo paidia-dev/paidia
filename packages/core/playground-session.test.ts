@@ -10,6 +10,7 @@ import type { EngineState } from "../kernel/engine.ts";
 import { readerToken } from "../kernel/node.ts";
 import { echoServer, fake, type Handler } from "./lsp-fake.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
+import type { Model } from "./model/model.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
 // The kernel's connection runs for real, over each rig's registry (by scope): the session
@@ -154,6 +155,26 @@ describe("the model on the session, over the echo package", () => {
     expect(settled.map((d) => [d.message, d.range.start.line])).toEqual([["a bang", 1]]);
     expect(pg.snapshot.diagnostics).toEqual(settled);
     expect(events.at(-1)).toBe(1);
+  }, 10_000);
+
+  it("reads the hidden text after the code, and shows none of its diagnostics (D152)", async () => {
+    const echo = await echoServer();
+    cleanups.push(() => echo.terminate());
+    const { pg } = rig(echo.channel, echo.manifest, { code: "fine" });
+    (pg as unknown as Model).use({
+      name: "acme.after",
+      install: (host) => {
+        host.document.contribute(() => ({
+          after: [{ name: "check", code: "!hidden", provenance: "page" }],
+        }));
+      },
+    });
+    await pg.activate();
+    pg.code = "fine\n!wrong";
+    const settled = await (await pg.feature("lsp")).diagnosticsSettled();
+    // The bang of the hidden text is the server's, not the reader's: only the code's is shown.
+    expect(settled.map((d) => [d.message, d.range.start.line])).toEqual([["a bang", 1]]);
+    expect(pg.snapshot.diagnostics).toEqual(settled);
   }, 10_000);
 
   it("tells the package the new text before a run", async () => {
