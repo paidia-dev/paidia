@@ -193,8 +193,8 @@ for a bundler: one file for each source, not minified; the exports of the model,
 its own site or a CDN: \`cdn/element/\` (the built elements) with \`chunks.json\`, the hash of each
 file, \`cdn/embed.js\` and \`cdn/frames/\` (the frame documents); \`paidia/cdn/*\` names them. A page uses one of the two. The \`paidia\` command
 (\`check\`, \`exercises\`, \`precompute\`, \`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin.
-Built from https://github.com/paidia-dev/paidia, whose README says how to use it
-("In an npm build").
+Built from https://github.com/paidia-dev/paidia: how to use it is in its docs/sites.md,
+and this package's exports and its install in docs/frameworks.md.
 
 ## Licence
 
