@@ -41,8 +41,9 @@ and not built:
   `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
   refusing a rule a host's own pattern limits break (D142);
 - deferred on 2026-12-11 until after the release candidate, or until someone needs it (D108):
-  stepping, following, progress, tags and proof goals (D95); notes on code (D96); the framed
-  embed, `embed.html` (D78, D88, D101);
+  what draws stepping (the stepper, the gutter bar, the goals view with its tags, their controls)
+  and the cursor's follow (D95); notes on code (D96); the framed embed, `embed.html` (D78, D88,
+  D101);
 - deferred on 2026-12-11 until after 1.0.0 (D108): the rare item views (table, tree, verdicts)
   behind one shared chunk (D140); the catalogues in 19 languages (D103); the snapshot seam (D100).
 
@@ -128,12 +129,12 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 |---|---|
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
-| `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items and their kinds; `schema.ts`, the one validator library; what a language package depends on (D77, D133); the root `@paidia/protocol` is `public.ts`, its names listed by hand, and `internal.ts` the rest, `@paidia/protocol/internal`, outside semver (D150) |
+| `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items, their kinds and tags (D95); `schema.ts`, the one validator library; what a language package depends on (D77, D133); the root `@paidia/protocol` is `public.ts`, its names listed by hand, and `internal.ts` the rest, `@paidia/protocol/internal`, outside semver (D150) |
 | `packages/data/` | pure data over the protocol: the fence notation, the elements' attributes and what content may set (`attributes.ts`, D139; also the twelve `disable` words and the session name's pattern, D150), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines (until the first admitted start an engine's handle, `engine/handle.ts`, whose code is one lazy chunk, `engine/start.ts`, named by `engine/load.ts`, which also gives `prepareEngine`, D141), the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
-| `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117), the editor and its one extension point (`extend()`, D138; a part's `lines` also on the `plain` and `none` rungs, D152), the controls as data (`controls/`, D116), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
+| `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117; stepping, D95), the editor and its one extension point (`extend()`, D138; a part's `lines` also on the `plain` and `none` rungs, D152), the controls as data (`controls/`, D116), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
 | `packages/view/` | the views in plain DOM: parts that each watch their slice of the model, the regions and the item views as tables, the default sheets (D118, D126, D140) |
 | `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build (`cdn/element/` for a page's own origin; `pinned.ts`'s `writeMapped`, the same chunks as `cdn/mapped/`, importing each other through the page's import map), the loader and the embed for a CDN (D69, D108, D88, D135, D151); the notices of the code it bundles, as Markdown and JSON beside `element/` (`notices.ts`, D150) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127, D154), and `gen/`, which prints every generated file and holds what checks all six together: the export lists against a table of reasons (`gen.test.ts`), every export that runs imported by a consumer page (`consumers.test.ts`), the model hooks' types (`model-hooks.check.ts`) |
@@ -141,11 +142,11 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/static/` | a playground as HTML, with no DOM (D86) |
 | `packages/themes/` | the theme presets and the builder page (D83) |
 | `packages/testing/` | helpers for browser tests, for any project (`@paidia/core/testing`, D69); the kernel's Node entry for a package's own tests (`@paidia/core/testing/node`, D148); `serve-cli.ts`, the bin `paidia-test-server` (D150) |
-| `packages/worker/` | the library for a worker written in TypeScript, `serve()` (D77, D133) |
+| `packages/worker/` | the library for a worker written in TypeScript, `serve()` and the `Serving` it gives back (D77, D95, D133) |
 | `packages/remote/` | the server that runs a site's engines in jails (D71, D142, D156): `server.ts` the remote, `session.ts` one connection, `bubblewrap.ts` the jail, `jail/` its seccomp filter's and Landlock launcher's C sources; `public.ts`, the root's names by hand, and `testing.ts`, `@paidia/remote/testing`, outside semver (D150). AGPL-3.0-or-later |
 | `packages/build/` | the `paidia` command (`cli.ts`: `COMMANDS`, a row per command, read by `cli-table.ts`; `worker-commands.ts`, the `worker` rows the remote's jail programs share, D142) and what it runs: packages, playgrounds directories, engines; the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders (`npm-mapped.ts` writes the core's `cdn/mapped/`, D151) and `npm-check.ts`; `api-surface.ts`, the public API against `api-golden/`; `release-notes.ts` (D67, D68, D82, D102, D135, D148) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
-| `packages/conformance/` | the conformance kit (D20); its echo fixture is 0BSD |
+| `packages/conformance/` | the conformance kit (D20; stepping is its section 9, D95); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
 | `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`: the configurations, the sandbox's default, what content may set, D108, D109, D139), and the sites that install the npm packages (`consumer/`, `consumers/`) |
