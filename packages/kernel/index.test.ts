@@ -27,6 +27,20 @@ describe("the kernel's browser entry (D111)", () => {
     expect(Object.keys(kernel).sort()).toEqual(KERNEL_EXPORTS);
   });
 
+  it("freezes each object it exports, and the lists the site's settings read", () => {
+    const objects = Object.entries(kernel).filter(
+      ([, value]) => typeof value === "object" && value !== null,
+    );
+    expect(objects.map(([name]) => name)).toContain("siteSettings");
+    for (const [name, value] of objects)
+      expect([name, Object.isFrozen(value)]).toEqual([name, true]);
+    expect(() => {
+      (kernel.siteSettings as { features: unknown }).features = [];
+    }).toThrow(TypeError);
+    expect(Object.isFrozen(kernel.siteSettings.features)).toBe(true);
+    expect(Object.isFrozen(kernel.siteSettings.editorExtensions)).toBe(true);
+  });
+
   it("hands out the settings as a frozen snapshot, never the live values", () => {
     const s = kernel.settings();
     expect(Object.isFrozen(s)).toBe(true);

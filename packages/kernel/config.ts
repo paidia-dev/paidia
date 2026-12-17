@@ -85,14 +85,15 @@ export interface SiteSettings {
   /** Each `configure({ editorExtensions })` value, in order. What a list holds is CodeMirror's to check. */
   readonly editorExtensions: readonly EditorExtensionsSource[];
 }
-export const siteSettings: SiteSettings = {
+/** What the kernel's entry exports is frozen: the getters stay, nothing can be added or replaced. */
+export const siteSettings: SiteSettings = Object.freeze({
   get features() {
     return now.features;
   },
   get editorExtensions() {
     return now.editorExtensions;
   },
-};
+});
 
 /** The frame documents a page may ask for: the worker policies, and the renderer frame (D13). */
 export type { FrameKind };
