@@ -75,14 +75,15 @@ A change adds no new case.
   `biome-plugins/imports.test.ts` is the list of what passes and what fails; a new package goes into
   the list of names in `biome.json`.
 - `data` takes no DOM node (D132, D140). Import a name from its module
-  (`packages/data/chain.ts`), not from `packages/data/index.ts`, the entry of the npm package.
+  (`packages/data/chain.ts`), not from `packages/data/index.ts`, the entry of the npm package
+  `@paidia/data`.
 - **No framework in the framework** (`packages/protocol`, `data`, `kernel`, `core`, `frame`, `worker`,
   `conformance`, `build`, `view`, `element`: all plain DOM and plain TypeScript). A site's framework
   (React, Preact, Vue, Svelte, Solid, Angular) lives only in `packages/adapters/<name>` (the Solid
-  wrapper is `packages/adapters/solid`, `paidia/solid`), and each adapter has a Biome
-  `noRestrictedImports` rule: it may import its framework, `paidia/element/define`,
-  `paidia/loader` and the generated types, nothing else (`docs/plan.md` D78, D127). A build fails a chunk that holds Solid or
-  `axe-core` (`packages/element/no-framework.ts`; `npm-check.ts` for the npm package).
+  wrapper is `packages/adapters/solid`, `@paidia/solid`), and each adapter has a Biome
+  `noRestrictedImports` rule: it may import its framework, `@paidia/core/element/define`,
+  `@paidia/core/loader` and the generated types, nothing else (`docs/plan.md` D78, D127). A build fails a chunk that holds Solid or
+  `axe-core` (`packages/element/no-framework.ts`; `npm-check.ts` for the npm packages).
   **No HTML sink in a wrapper:** no `dangerouslySetInnerHTML`, `{@html}`, `innerHTML`, `v-html`
   or `createStaticVNode`; it builds nodes, and `StaticCode` takes tokens.
 - **Solid 2, not 1** (`docs/plan.md` D55), in the Solid wrapper only. Check an API against

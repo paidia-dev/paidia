@@ -69,7 +69,10 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 
 1. Add `lib.mkLanguage` and `lib.checkLanguage` to the project's flake (`docs/guide.md` §5).
 2. Run the check until it passes: `nix build .#checks.<system>.<name>`. On a built package,
-   `paidia check <dir>` runs the same kit and names each failure.
+   `paidia check <dir>` runs the same kit and names each failure. `paidia` is the command of the
+   npm package `@paidia/core`: in a project that has not installed it, run
+   `npx --package=@paidia/core paidia check <dir>`, never `npx paidia`, which asks the registry
+   for a name this project does not hold.
 3. Fix what it reports; never weaken the check.
 
 ## 5. Try it in a page
@@ -79,7 +82,7 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
    `packages.playgrounds`, the site, the e2e packages and a spec, the docs.
 2. Open a page with `<paidia-playground language="<id>">`. Run, hover, and introduce an
    error. Try Chromium, Firefox and WebKit. A language's own project tests it in a browser with
-   `paidia/testing` (docs/guide.md, "Browser tests of your package").
+   `@paidia/core/testing` (docs/guide.md, "Browser tests of your package").
 
 ## 6. Report
 

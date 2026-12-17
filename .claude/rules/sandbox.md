@@ -63,7 +63,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 - **The reader's action is an event.** `by` is a trusted, recent (5 s), unused `click`, Enter,
   Space or Mod+Enter, or a `command` from such a click, read through the platform's getters; never
   a string, a flag or an object that only looks like one (D115). A test that needs a press uses
-  `paidia/testing` or the browser's own input, never a synthetic event.
+  `@paidia/core/testing` (`/testing/node` under Node) or the browser's own input, never a
+  synthetic event.
 - **A remote's words are a worker's.** Checked the same way; text, never markup.
 - **A remote worker has no network** and sees only its own closure and its session's directory.
 - **No page, element or manifest names a remote** (`docs/plan.md` D78). `remote` is `"off"` or

@@ -45,11 +45,11 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | The element's or the Solid API | `docs/sites.md` and its topic pages (`playgrounds.md`, `model.md`, `frameworks.md`), its decision (`docs/decisions/`) |
 | A decision, added or amended | its own file (AGENTS.md rule 4, D144), each document that states what it changed, the printed `docs/plan.md` |
 | The protocol | `docs/protocol.md`, `docs/guide.md`, `packages/protocol`, `schemas/`, the templates, the `new-language` skill |
-| The npm package's exports | `docs/frameworks.md` ("The npm package"), `docs/decisions/D35.md`, the README that `packages/build/npm.ts` writes |
+| An npm package or its exports | the table of packages in `packages/build/npm-common.ts`, the README each package's builder writes, `docs/frameworks.md` ("The npm packages"), README's install table, `docs/decisions/D148.md` |
 | What `paidia-dev/languages` depends on (D72's list) | its `flake.lock` (moved after the push), `docs/decisions/D72.md`, `docs/migrating.md` |
 | A flake input, or where one is declared | `flake.nix` or `nix/inputs/flake.nix` (the header comments), `CONTRIBUTING.md` ("The dev shell"), AGENTS.md (layout), `.claude/rules/nix.md` |
 | A part's licence, or a part added | README ("Licence"), AGENTS.md rule 7 and layout, `REUSE.toml`, `LICENSES/`, `docs/decisions/D73.md`, `packages/build/npm.ts`, the `license` of `package.json` and each `source.json` |
-| A framework wrapper added, or the element's API (`packages/element/api.ts`) | the printed files (below), the per-framework install tables of `docs/sites.md` and `docs/frameworks.md`, `docs/migrating.md` |
+| A framework wrapper added, or the element's API (`packages/element/api.ts`) | the printed files (below), the per-framework install tables of README, `docs/sites.md` and `docs/frameworks.md`, `docs/migrating.md` |
 | A theme preset added, or a token | `packages/themes`, `docs/styling.md` (tokens, presets), every preset (a test checks it), the builder |
 | A message key, or a message catalogue | the `Messages` type and the note above the key (`@max N` is its limit), every catalogue (a check compares keys), the printed files (below) |
 | A protocol addition | the table of additions in `docs/protocol.md` and in `docs/decisions/D78.md`, plus the row for "The protocol" above |
