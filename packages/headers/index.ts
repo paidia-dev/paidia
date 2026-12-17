@@ -106,7 +106,6 @@ export interface RenderOptions {
 export const DENY_ALL_FEATURES = [
   "accelerometer",
   "autoplay",
-  "browsing-topics",
   "camera",
   "clipboard-read",
   "clipboard-write",
@@ -121,7 +120,6 @@ export const DENY_ALL_FEATURES = [
   "hid",
   "identity-credentials-get",
   "idle-detection",
-  "interest-cohort",
   "keyboard-map",
   "local-fonts",
   "magnetometer",
