@@ -18,20 +18,20 @@
  */
 import { createComponent, createSignal, type Component } from "solid-js";
 import { render, type JSX } from "@solidjs/web";
-import type { Item } from "@paidia/core/element";
+import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** An item as the view gets it: frozen, its data as the schema says. */
 export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
 
 /** The props of an item view's component. */
-export interface ItemViewProps<Data = unknown, Ctx = unknown> {
+export interface ItemViewProps<Data = unknown, Ctx = SiteItemCtx> {
   item: SiteItem<Data>;
   ctx: Ctx;
 }
 
 /** The props of a control view's component. */
-export interface ControlViewProps<Control = unknown, Context = unknown> {
+export interface ControlViewProps<Control = BoundControl, Context = ControlViewContext> {
   /** The control bound to its playground: `state(t)`, `press(event)`, `subscribe`. */
   control: Control;
   context: Context;
@@ -65,7 +65,7 @@ function mount<Props extends object>(
 }
 
 /** A Solid component as the view of an item kind: pass it to `defineItemView({ view })`. */
-export function itemView<Data, Ctx = unknown>(
+export function itemView<Data, Ctx = SiteItemCtx>(
   component: Component<ItemViewProps<Data, Ctx>>,
 ): (
   host: HTMLElement,
@@ -79,7 +79,7 @@ export function itemView<Data, Ctx = unknown>(
 }
 
 /** A Solid component as the `view` of a control (`defineControl({ view })`). */
-export function controlView<Control, Context>(
+export function controlView<Control = BoundControl, Context = ControlViewContext>(
   component: Component<ControlViewProps<Control, Context>>,
 ): (host: HTMLElement, control: Control, context: Context) => { update(): void; destroy(): void } {
   return (host, control, context) => {

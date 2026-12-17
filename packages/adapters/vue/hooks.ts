@@ -45,7 +45,7 @@ export function usePlaygroundState<T>(
 }
 
 /** What a template ref holds: the element, or a wrapper component's instance, which exposes it as `element`. */
-type ElementSource =
+export type ElementSource =
   | PaidiaPlaygroundElement
   | { element?: PaidiaPlaygroundElement | null; $el?: unknown }
   | null

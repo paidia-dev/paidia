@@ -17,7 +17,7 @@
  * destroyed. The item is frozen and checked by its schema before the component sees it.
  */
 import { type ComponentType, createElement, createPortal, Fragment, render } from "preact";
-import type { Item } from "@paidia/core/element";
+import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** What a view gives back to the framework. */
@@ -61,7 +61,7 @@ function mount<Props extends object>(
 export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
 
 /** The props of an item view's component. */
-export interface ItemViewProps<Data = unknown, Ctx = unknown> {
+export interface ItemViewProps<Data = unknown, Ctx = SiteItemCtx> {
   /** The item, frozen: its data fits the schema the site gave. */
   item: SiteItem<Data>;
   /** The words, the links to the document and the item's actions (`SiteItemCtx`). */
@@ -69,7 +69,7 @@ export interface ItemViewProps<Data = unknown, Ctx = unknown> {
 }
 
 /** A Preact component as the view of an item kind: pass it to `defineItemView({ view })`. */
-export function itemView<Data, Ctx = unknown>(
+export function itemView<Data, Ctx = SiteItemCtx>(
   component: ComponentType<ItemViewProps<Data, Ctx>>,
 ): (host: HTMLElement, item: SiteItem<Data>, ctx: Ctx) => Handle<SiteItem<Data>> {
   return (host, item, ctx) => {
@@ -83,7 +83,7 @@ export function itemView<Data, Ctx = unknown>(
 }
 
 /** The props of a control view's component. */
-export interface ControlViewProps<Control = unknown, Context = unknown> {
+export interface ControlViewProps<Control = BoundControl, Context = ControlViewContext> {
   /** The control bound to its playground: `state(t)`, `press(event)`, `subscribe`. */
   control: Control;
   /** The playground and the translator now. */
@@ -93,7 +93,7 @@ export interface ControlViewProps<Control = unknown, Context = unknown> {
 }
 
 /** A Preact component as the `view` of a control (`defineControl({ view })`). */
-export function controlView<Control, Context>(
+export function controlView<Control = BoundControl, Context = ControlViewContext>(
   component: ComponentType<ControlViewProps<Control, Context>>,
 ): (host: HTMLElement, control: Control, context: Context) => { update(): void; destroy(): void } {
   return (host, control, context) => {

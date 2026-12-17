@@ -17,21 +17,21 @@
  * its own, without the page's app context. Props are updated in place; the component unmounts
  * when the view is destroyed. The item is frozen and checked by its schema first.
  */
-import { type Component, createApp, h, type Raw, type ShallowRef, shallowRef, Teleport } from "vue";
-import type { Item } from "@paidia/core/element";
+import { type Component, createApp, h, type ShallowRef, shallowRef, Teleport } from "vue";
+import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** An item as the view gets it: frozen, its data as the schema says. */
 export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
 
 /** The props of an item view's component. */
-export interface ItemViewProps<Data = unknown, Ctx = unknown> {
+export interface ItemViewProps<Data = unknown, Ctx = SiteItemCtx> {
   item: SiteItem<Data>;
   ctx: Ctx;
 }
 
 /** The props of a control view's component. */
-export interface ControlViewProps<Control = unknown, Context = unknown> {
+export interface ControlViewProps<Control = BoundControl, Context = ControlViewContext> {
   /** The control bound to its playground: `state(t)`, `press(event)`, `subscribe`. */
   control: Control;
   context: Context;
@@ -62,19 +62,43 @@ function mount<Props extends object>(
   return { props, unmount: () => app.unmount() };
 }
 
-/** A Vue component as the view of an item kind: pass it to `defineItemView({ view })`. */
-export function itemView<Data, Ctx = unknown>(
-  component: Raw<Component>,
+/** The props a Vue component takes: its instance's `$props`, or a function component's argument. */
+type PropsOf<C> = C extends abstract new (
+  ...args: never
+) => { $props: infer P }
+  ? P
+  : C extends (props: infer P, ...rest: never) => unknown
+    ? P
+    : never;
+
+/** The type of the prop `K` of a component, `Fallback` when it takes none. */
+type PropOf<C, K extends string, Fallback> =
+  PropsOf<C> extends { [P in K]?: infer T }
+    ? [T] extends [undefined]
+      ? Fallback
+      : Exclude<T, undefined>
+    : Fallback;
+
+/**
+ * A Vue component as the view of an item kind: pass it to `defineItemView({ view })`. The types
+ * are the component's own: `defineItemView` refuses a component whose `item` takes other data than
+ * the schema's.
+ */
+export function itemView<C extends Component>(
+  component: C,
 ): (
   host: HTMLElement,
-  item: SiteItem<Data>,
-  ctx: Ctx,
-) => { update(item: SiteItem<Data>): void; destroy(): void } {
+  item: PropOf<C, "item", SiteItem<unknown>>,
+  ctx: PropOf<C, "ctx", SiteItemCtx>,
+) => { update(item: PropOf<C, "item", SiteItem<unknown>>): void; destroy(): void } {
   return (host, item, ctx) => {
-    const mounted = mount<ItemViewProps<Data, Ctx>>(host, component, { item, ctx });
+    const mounted = mount<ItemViewProps<unknown, unknown>>(host, component, {
+      item: item as SiteItem<unknown>,
+      ctx,
+    });
     return {
       update: (next) => {
-        mounted.props.value = { item: next, ctx };
+        mounted.props.value = { item: next as SiteItem<unknown>, ctx };
       },
       destroy: () => mounted.unmount(),
     };
@@ -82,12 +106,16 @@ export function itemView<Data, Ctx = unknown>(
 }
 
 /** A Vue component as the `view` of a control (`defineControl({ view })`). */
-export function controlView<Control, Context>(
-  component: Raw<Component>,
-): (host: HTMLElement, control: Control, context: Context) => { update(): void; destroy(): void } {
+export function controlView<C extends Component>(
+  component: C,
+): (
+  host: HTMLElement,
+  control: PropOf<C, "control", BoundControl>,
+  context: PropOf<C, "context", ControlViewContext>,
+) => { update(): void; destroy(): void } {
   return (host, control, context) => {
     let version = 0;
-    const mounted = mount<ControlViewProps<Control, Context>>(host, component, {
+    const mounted = mount<ControlViewProps<unknown, unknown>>(host, component, {
       control,
       context,
       version,

@@ -27,20 +27,20 @@ import {
   type InputSignal,
   type Type,
 } from "@angular/core";
-import type { Item } from "@paidia/core/element";
+import type { BoundControl, ControlViewContext, Item, SiteItemCtx } from "@paidia/core/element";
 import { ownerOf } from "./portals.ts";
 
 /** An item as the view gets it: frozen, its data as the schema says. */
 export type SiteItem<Data> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<Data> };
 
 /** The inputs of an item view's component, as signal inputs. */
-export interface ItemViewInputs<Data = unknown, Ctx = unknown> {
+export interface ItemViewInputs<Data = unknown, Ctx = SiteItemCtx> {
   readonly item: InputSignal<SiteItem<Data>>;
   readonly ctx: InputSignal<Ctx>;
 }
 
 /** The inputs of a control view's component. */
-export interface ControlViewInputs<Control = unknown, Context = unknown> {
+export interface ControlViewInputs<Control = BoundControl, Context = ControlViewContext> {
   /** The control bound to its playground: `state(t)`, `press(event)`, `subscribe`. */
   readonly control: InputSignal<Control>;
   readonly context: InputSignal<Context>;
@@ -72,7 +72,7 @@ function mount<Component>(
 }
 
 /** An Angular component as the view of an item kind: pass it to `defineItemView({ view })`. */
-export function itemView<Data, Ctx = unknown>(
+export function itemView<Data, Ctx = SiteItemCtx>(
   component: Type<{ item: InputSignal<SiteItem<Data>> } & { ctx: InputSignal<Ctx> }>,
 ): (
   host: HTMLElement,
@@ -86,7 +86,7 @@ export function itemView<Data, Ctx = unknown>(
 }
 
 /** An Angular component as the `view` of a control (`defineControl({ view })`). */
-export function controlView<Control, Context>(
+export function controlView<Control = BoundControl, Context = ControlViewContext>(
   component: Type<ControlViewInputs<Control, Context>>,
 ): (host: HTMLElement, control: Control, context: Context) => { update(): void; destroy(): void } {
   return (host, control, context) => {
