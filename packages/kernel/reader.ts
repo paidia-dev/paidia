@@ -91,6 +91,8 @@ const accessor = (target: object | undefined, name: string): Slot | undefined =>
 
 /** The presses the capture listener recorded, by event. */
 const presses = new WeakMap<object, Press>();
+/** The `command` events that were the reader's when they were dispatched (`isReaderCommand`). */
+const commands = new WeakSet<object>();
 /** The most recent trusted click, until the task ends: a `command`'s `source` is looked up in it. */
 let recentClick: { event: object; press: Press; path: readonly Element[] } | undefined;
 
@@ -177,6 +179,14 @@ function onDispatch(event: Event): void {
 }
 
 /**
+ * A command is judged as it is dispatched, while its click is this task's: a control that loads
+ * before it acts (Copy, Download) asks later.
+ */
+function onCommand(event: Event): void {
+  if (typeof inspect(event) !== "string") commands.add(event);
+}
+
+/**
  * Installs the capture listener and takes the platform's getters, once. Called by `configure`
  * and `open`, before a page's own scripts can have changed the prototypes in a way that outlives
  * the first use (a site that does so first is the site's own script, D109 row 6). Throws
@@ -213,12 +223,30 @@ export function startReader(): void {
   };
   for (const type of ["click", "keydown"] as const)
     document.addEventListener(type, onDispatch, own({ capture: true }));
+  document.addEventListener("command", onCommand, own({ capture: true }));
   Object.defineProperty(
     globalThis,
     KERNEL,
     own({ value: mine, writable: false, enumerable: false, configurable: false }),
   );
   started = true;
+}
+
+/**
+ * Whether a `command` event is the reader's: trusted, younger than 5 s when it was dispatched or
+ * now, and its `source` took a trusted click in the same task, as `inspect` asks of a command
+ * that runs (D115). A script's `click()` on a `commandfor` button makes the browser send a
+ * trusted `command` from an untrusted click: it is refused. For the controls that act on the page
+ * alone (Copy, Download), which need no admission; their callers judge the age again.
+ */
+export function isReaderCommand(event: Event): boolean {
+  const g = getters;
+  try {
+    if (!g || Reflect.apply(g.type, event, []) !== "command") return false;
+  } catch {
+    return false;
+  }
+  return commands.has(event) || typeof inspect(event) !== "string";
 }
 
 /** `by` as an event: a framework's synthetic event is read through its `nativeEvent`. */

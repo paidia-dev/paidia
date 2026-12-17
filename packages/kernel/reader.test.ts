@@ -52,7 +52,12 @@ describe("one kernel for a page (D135)", () => {
 
     startReader();
     startReader();
-    expect(addEventListener).toHaveBeenCalledTimes(2);
+    // One start's listeners, each once: a command is judged as it is dispatched too.
+    expect(addEventListener.mock.calls.map(([type]) => type)).toEqual([
+      "click",
+      "keydown",
+      "command",
+    ]);
 
     const marker = Object.getOwnPropertyDescriptor(globalThis, key);
     expect(marker).toEqual({
@@ -74,7 +79,8 @@ describe("one kernel for a page (D135)", () => {
           ),
         }),
       );
-    expect(addEventListener).toHaveBeenCalledTimes(2);
+    // The second copy added none.
+    expect(addEventListener).toHaveBeenCalledTimes(3);
     expect(second.inspect(new Event("click"))).toBe("the reader's action is not started");
   });
 });

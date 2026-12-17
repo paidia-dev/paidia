@@ -28,6 +28,7 @@ const PAGE = [
   "<body><main>",
   '<paidia-playground id="p" language="echo" base="/" title="My demo" argv="--page" inputs toolbar="run copy download"><pre><code>hello</code></pre></paidia-playground>',
   '<button id="cmd" type="button" commandfor="p" command="--copy">Copy by command</button>',
+  '<button id="dl" type="button" commandfor="p" command="--download">Download by command</button>',
   '<paidia-control id="co" for="p" name="copy" output="run"></paidia-control>',
   '<paidia-control id="sv" for="p" name="acme.copied"></paidia-control>',
   '<div lang="en-XA"><paidia-playground id="xa" language="echo" base="/" toolbar="run copy"><pre><code>xa</code></pre></paidia-playground></div>',
@@ -199,6 +200,38 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     await page.evaluate(() => navigator.clipboard.writeText("old"));
     await page.locator("#cmd").click();
     await expect.poll(clipboard).toBe("hello");
+  });
+
+  await test.step("a script's click() on a commandfor button copies and downloads nothing, and says nothing; a real click copies", async () => {
+    const cmd = page.locator("#cmd");
+    const downloads: string[] = [];
+    const downloaded = (download: { suggestedFilename(): string }) =>
+      downloads.push(download.suggestedFilename());
+    page.on("download", downloaded);
+    const copy = own.locator("[part=copy]");
+    await expect(live).toHaveText("", { timeout: 4000 });
+    await expect(shown(copy)).toHaveText("Copy");
+    if (browserName === "chromium") await page.evaluate(() => navigator.clipboard.writeText("old"));
+    // The browser sends a trusted `command` for it; its click is the script's (D143).
+    await cmd.evaluate(async (button: HTMLButtonElement) => {
+      button.click();
+      await new Promise((done) => setTimeout(done, 500));
+    });
+    // Download needs no gesture of the browser's: only the reader's rule keeps it from a script.
+    await page.locator("#dl").evaluate(async (button: HTMLButtonElement) => {
+      button.click();
+      await new Promise((done) => setTimeout(done, 1000));
+    });
+    page.off("download", downloaded);
+    expect(downloads).toEqual([]);
+    await expect(live).toHaveText("");
+    await expect(shown(copy)).toHaveText("Copy");
+    if (browserName === "chromium") expect(await clipboard()).toBe("old");
+    const commands = await cmd.evaluate((button) => "command" in button);
+    if (!commands) return;
+    await cmd.click();
+    await expect(live).toHaveText("Copied");
+    if (browserName === "chromium") await expect.poll(clipboard).toBe("hello");
   });
 
   await test.step("Copy of an output copies its text, and a site's control says Copied the same way", async () => {
