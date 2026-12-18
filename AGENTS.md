@@ -45,6 +45,9 @@ directory and the npm package's `locales/`; the module `@paidia/core/locales/<ta
 translated and checked by two different agents; a language `Intl` lacks (Latin) is formatted as
 English (D103).
 
+The files beside the code show on every rung: on `editor="plain"` and `"none"` as a row of
+buttons above the code (D164).
+
 Next: 1.0.0. The fix-ups of security (D149, D158) and of the public API (D150, D159) are built.
 The release candidate is checked (D102: `checks.api-diff`, the publish dry run in `checks.npm`);
 publishing is the author's. The npm packages are `@paidia/core`, one per framework and the four
@@ -134,7 +137,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6); the frame compiles its package's WebAssembly once for every worker it starts (D161) |
 | `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117; stepping and what follows the cursor, D95), the editor and its one extension point (`extend()`, D138; a part's `lines` also on the `plain` and `none` rungs, D152), the controls as data (`controls/`, D116; the outputs Run produces, `runs.ts`, D56), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
-| `packages/view/` | the views in plain DOM: parts that each watch their slice of the model, the regions and the item views as tables (the rare ones, table, tree and verdicts, in one chunk, `items/rare.ts`), the default sheets (D118, D126, D140, D157) |
+| `packages/view/` | the views in plain DOM: parts that each watch their slice of the model, the regions and the item views as tables (the rare ones, table, tree and verdicts, in one chunk, `items/rare.ts`; the files beside the code on `plain` and `none`, `files-region.ts`, D164), the default sheets (D118, D126, D140, D157) |
 | `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build (`cdn/element/` for a page's own origin; `pinned.ts`'s `writeMapped`, the same chunks as `cdn/mapped/`, importing each other through the page's import map), the loader and the embed for a CDN (D69, D108, D88, D135, D151), the framed embed's client, page script and message table (`embed-frame.ts`, `embed-page.ts`, `embed-messages.ts`, D101); the notices of the code it bundles, as Markdown and JSON beside `element/` (`notices.ts`, D150) |
 | `packages/adapters/` | a wrapper per framework (D87, D89, D127, D154), and `gen/`, which prints every generated file and holds what checks all six together: the export lists against a table of reasons (`gen.test.ts`), every export that runs imported by a consumer page (`consumers.test.ts`), the model hooks' types (`model-hooks.check.ts`) |
 | `packages/astro/`, `packages/markdown/` | the Astro integration (`inlineScripts`, D139); the Markdown and Vite plugins (D86) over one fence transform, `fences.ts`, also `@paidia/core/fences`, outside semver (D150) |
