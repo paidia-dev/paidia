@@ -119,6 +119,12 @@ export interface PlaygroundCore extends EventTarget {
   /** Whether the reader cannot edit: `readOnly`, or the `none` rung, which implies it (D114). */
   readonly readOnly: boolean;
   /**
+   * How much editor the playground has (D114): the `editor` option, `full` when it names no rung;
+   * also the snapshot's `editorRung`. A view draws the code before the editor as that editor will,
+   * wrapping lines only on `none` and `plain` (D106).
+   */
+  readonly editorRung: EditorRung;
+  /**
    * Makes the code editable (D118): clears `readOnly` and, from the `none` rung, raises it to
    * `options.editor`, else `configure({ defaults: { editor } })`, else `full`, loading the editor
    * only then. The Edit control's press; a site may call it too.

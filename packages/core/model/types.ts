@@ -244,6 +244,8 @@ export interface ModelSnapshot {
   readonly language: LanguageInfo | undefined;
   /** The editor refuses edits: `readOnly`, or the `none` rung. */
   readonly readOnly: boolean;
+  /** How much editor the playground has (D114): the `editor` option, `full` when it names no rung. */
+  readonly editorRung: EditorRung;
   /** The editor's key bindings, when the site named them. */
   readonly keymap: Keymap | undefined;
   /** The words `disable` names: the editor features and server requests turned off. */

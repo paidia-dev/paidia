@@ -552,6 +552,24 @@ describe("the model: the editor ladder (D114)", () => {
     expect(full.pg.readOnly).toBe(false);
   });
 
+  it("says its rung in the snapshot: select() hears basic become plain, and no rung reads full (D114)", async () => {
+    const { pg } = rig({ editor: "basic" });
+    await pg.ready;
+    const rung = pg.select((s) => s.editorRung);
+    const heard: string[] = [];
+    rung.subscribe(() => heard.push(rung.get()));
+    pg.update({ editor: "plain" });
+    await settle();
+    expect([heard, pg.editorRung]).toEqual([["plain"], "plain"]);
+    pg.update({ editor: "Plain" as never });
+    await settle();
+    expect([heard, pg.snapshot.editorRung, pg.editorRung]).toEqual([
+      ["plain", "full"],
+      "full",
+      "full",
+    ]);
+  });
+
   it("lowers the rung live: the session closes, the document goes on as the page's own", async () => {
     const { pg, engine } = rig();
     await pg.activate();

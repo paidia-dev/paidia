@@ -126,9 +126,13 @@ export function remakeEditor(me: Parts): void {
   }
 }
 
-/** The `full` rung (D114): the editor has the language server, and so does a model without one. */
+/**
+ * The rung of D114: the `editor` option, and `full` (the editor with the language server) when it
+ * names none or no rung.
+ */
 export function editorRung(me: Parts): EditorRung {
-  return me.options.editor ?? "full";
+  const rung = me.options.editor;
+  return rung === "none" || rung === "plain" || rung === "basic" ? rung : "full";
 }
 
 /** Read-only, or with no editor to type in (the `none` rung implies it, D114). */

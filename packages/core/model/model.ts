@@ -66,6 +66,7 @@ import {
   detach,
   edit,
   editorIs,
+  editorRung,
   focus,
   readOnly,
   rungChanged,
@@ -491,6 +492,11 @@ export class Model extends EventTarget {
   /** The editor refuses edits: `readOnly`, or the `none` rung. */
   get readOnly(): boolean {
     return readOnly(this.#m);
+  }
+
+  /** How much editor the playground has (D114), as the snapshot's `editorRung`. */
+  get editorRung(): EditorRung {
+    return editorRung(this.#m);
   }
 
   /**

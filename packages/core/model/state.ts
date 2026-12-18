@@ -13,7 +13,7 @@ import type { OutputSnapshot } from "../../data/snapshot.ts";
 import type { PlaygroundError } from "../../protocol/index.ts";
 import { createStore, type Store, share } from "../store.ts";
 import { trackText } from "./document.ts";
-import { readOnly } from "./editor-attach.ts";
+import { editorRung, readOnly } from "./editor-attach.ts";
 import type { Slice } from "./feature.ts";
 import { dispatch, featureStates } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
@@ -196,6 +196,7 @@ function coreSlices(me: Parts): CoreSlices {
     outputs: slice(() => outputKeys(me)),
     editor: slice(() => ({
       readOnly: readOnly(me),
+      editorRung: editorRung(me),
       keymap: me.options.keymap,
       disable: me.options.disable ?? [],
       language: me.model.language,
