@@ -24,6 +24,9 @@ One or two plain sentences: what changed for the reader of the notes, and what t
 - **Slug:** lowercase words and hyphens, unique, naming the change (`model-snapshot`).
 - **Text:** the writing rules of `.claude/rules/writing.md`. State the effect, not the story.
   Name no private project, person or path: this repository is public.
+- **Links** are relative to the repository's root (`docs/migrating.md`, not `../docs/migrating.md`):
+  the fold puts the text in `CHANGES.md` and the release text. `checks.unit` parses every fragment
+  and checks that each relative link names a file from the root.
 - **A breaking change** also adds its `sed` line or table row to `docs/migrating.md`.
 - **One fragment per change**, not per commit. A change with two audiences adds two files.
 - A change with no visible effect (a refactor, a test) adds none.

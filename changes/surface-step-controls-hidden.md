@@ -1,5 +1,5 @@
 ---
-audience: everyone
+audience: sites
 kind: fix
 ---
 

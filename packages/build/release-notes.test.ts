@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -37,6 +44,36 @@ describe("parseFragment", () => {
     expect(() => fragment("a", "everyone", "fix", "x")).toThrow("audience");
     expect(() => fragment("a", "sites", "chore", "x")).toThrow("kind");
     expect(() => parseFragment("a", "---\naudience: sites\nkind: fix\n---\n\n")).toThrow("no text");
+  });
+});
+
+describe("the fragments in changes/", () => {
+  const root = join(import.meta.dirname, "../..");
+  const base = "https://example.invalid/blob/v1.0.0/";
+
+  it("each parses, and each relative link names a file from the root, where the fold puts it", () => {
+    const faults: string[] = [];
+    for (const file of readdirSync(join(root, "changes"))) {
+      if (!file.endsWith(".md") || file === "README.md") continue;
+      let text: string;
+      try {
+        ({ text } = parseFragment(
+          file.slice(0, -3),
+          readFileSync(join(root, "changes", file), "utf8"),
+        ));
+      } catch (e) {
+        faults.push(String(e));
+        continue;
+      }
+      // The links the release text makes absolute (`--links`) are those relative to the root.
+      for (const [, link = ""] of absoluteLinks(text, base).matchAll(/\]\(([^)\s]+)\)/g)) {
+        if (!link.startsWith(base)) continue;
+        const target = link.slice(base.length).replace(/#.*$/, "");
+        if (target.startsWith("../") || !existsSync(join(root, target)))
+          faults.push(`${file}: the link ${target} names no file from the repository's root`);
+      }
+    }
+    expect(faults).toEqual([]);
   });
 });
 

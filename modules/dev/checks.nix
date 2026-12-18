@@ -111,6 +111,8 @@ in
         # option (D150).
         ../../docs
         ../../tests
+        # The change fragments, which a test parses with the release notes' parser (D102).
+        ../../changes
         # The templates' grammars, which the highlighter's token-equality test reads (D112).
         (lib.fileset.fileFilter (f: lib.hasSuffix ".tmLanguage.json" f.name) ../../templates)
         # A package that runs on a remote only, for the exercise harness's test (D99).
