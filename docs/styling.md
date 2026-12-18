@@ -95,6 +95,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
 | `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
 | `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
+| `--pg-checked` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)` |  | The code before the step position, checked by a language that checks in steps (D95). |
 | `--pg-highlight-read` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)` |  | Other places that read the name at the cursor (the server's document highlights). |
 | `--pg-highlight-write` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%, transparent)` |  | Places that write the name at the cursor (the server's document highlights). |
 | `--pg-space-1` | `4px` |  | Spacing scale: 4px. |

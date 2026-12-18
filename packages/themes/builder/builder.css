@@ -76,3 +76,6 @@ h2 {
   font-weight: 700;
   text-decoration: underline;
 }
+#preview .pg-checked {
+  background: var(--pg-checked, var(--pgd-checked));
+}

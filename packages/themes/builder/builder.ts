@@ -188,8 +188,9 @@ function fill() {
   toolbar.append(el("span", "pg-language", "lambda"), run);
   const code = el("pre", "pg-code pg-static");
   const body = el("code", "");
-  body.append(
-    span("pg-t-comment", "-- a fixture, not a language\n"),
+  // The checked code of a language that checks in steps (D95): the tokens on its tint.
+  const checked = el("span", "pg-checked");
+  checked.append(
     span("pg-t-keyword", "let "),
     span("pg-t-function", "apply"),
     span("pg-t-punctuation", " = "),
@@ -201,6 +202,10 @@ function fill() {
     span("pg-t-string", '"text"'),
     span("pg-t-punctuation", " "),
     span("pg-t-constant", "42\n"),
+  );
+  body.append(
+    span("pg-t-comment", "-- a fixture, not a language\n"),
+    checked,
     span("pg-t-inserted", "+ added\n"),
     span("pg-t-deleted", "- removed\n"),
     span("pg-t-changed", "~ changed"),

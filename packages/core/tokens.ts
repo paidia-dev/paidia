@@ -27,6 +27,9 @@ export interface Token {
   doc: string;
 }
 
+/** How much of the green the checked code's tint is (the token `checked`, D95). */
+export const CHECKED_SHARE = 0.07;
+
 /** The hues every other colour is derived from: calm, of one perceived lightness (OKLCH). */
 export const HUES: Token[] = [
   { name: "red", light: "#97423e", dark: "#eea099", doc: "Red: errors, deletions." },
@@ -145,6 +148,11 @@ export const TOKENS: Token[] = [
     name: "marked",
     light: `color-mix(in oklab, ${ACCENT} 22%, transparent)`,
     doc: "Code marked by `mark()`.",
+  },
+  {
+    name: "checked",
+    light: `color-mix(in oklab, ${use("green", "light-dark(#23723b, #8bc997)")} ${Math.round(CHECKED_SHARE * 100)}%, transparent)`,
+    doc: "The code before the step position, checked by a language that checks in steps (D95).",
   },
   {
     name: "highlight-read",

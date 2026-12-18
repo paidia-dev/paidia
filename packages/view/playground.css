@@ -85,6 +85,14 @@
         transparent
       )
     );
+    --pgd-checked: var(
+      --pgt-checked,
+      color-mix(
+        in oklab,
+        var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%,
+        transparent
+      )
+    );
     --pgd-highlight-read: var(
       --pgt-highlight-read,
       color-mix(
