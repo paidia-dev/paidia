@@ -99,6 +99,12 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   { name: "diff", when: {}, load: () => import("./diff.ts").then((m) => m.diff) },
   { name: "examples", when: {}, load: () => import("./examples.ts").then((m) => m.examples) },
   {
+    name: "follow",
+    // An output follows the cursor: produced again where it rests (D95).
+    when: { manifest: (m) => m.outputs.some((o) => o.follow === "cursor") },
+    load: () => import("./follow.ts").then((m) => m.follow),
+  },
+  {
     name: "input",
     // An output that asks the reader for input up front gets its fields (D91).
     when: { manifest: (m, o) => Boolean(o.inputs) && asksInput(m) },

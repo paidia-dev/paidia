@@ -514,6 +514,25 @@ export const MODULES = {
     entry: "view/compare.ts",
     reach: "page",
   },
+  follow: {
+    holds:
+      "the `follow` feature (D95): an output that follows the cursor produced again where it rests, or at the step position",
+    by: ['a package with an output that declares `follow: "cursor"`, once its connection is made'],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/follow.ts",
+    reach: "page",
+  },
+  "follow-editor": {
+    holds: "the `follow` feature's part of the editor (D95): each move of the cursor told to it",
+    by: [
+      "the `follow` feature, once an output that follows the cursor ran, with an editor above `plain`",
+    ],
+    loads: "active",
+    needs: ["follow", "editor-basic"],
+    entry: "core/features/follow.editor.ts",
+    reach: "page",
+  },
   cells: {
     holds: "the `cells` feature (D92, D117): the cells a playground builds on",
     by: ["a playground with a `depends-on` (one with only an `id` is found without it)"],
