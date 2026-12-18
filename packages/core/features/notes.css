@@ -1,0 +1,69 @@
+/*
+ * The notes in the editor (docs/plan.md D96): a box after a line, a highlight, a file beside the
+ * code, on every rung. `notes.editor.ts` (CodeMirror) and `notes.lines.ts` (the `plain`
+ * field's layer and the static code) add it to every root, in the default look's cascade layer.
+ * The boxes of the static code are the static view's (`static.css`): empty, their text drawn from
+ * `data-text`, so that the code's text stays the code. On `plain` nothing may change a line's
+ * height: a box is the first line of its text after the line's end.
+ */
+@layer paidia {
+  .cm-editor .pg-note,
+  .pg-static .pg-note {
+    display: block;
+    border-inline-start: 3px solid var(--pg-info, var(--pgd-info, currentColor));
+    color: var(--pg-muted, var(--pgd-muted, currentColor));
+    white-space: pre-wrap;
+  }
+  .cm-editor .pg-note {
+    padding-inline: 6px;
+    font-size: 0.9em;
+  }
+  .pg-static .pg-note::after {
+    content: attr(data-text);
+  }
+  .pg-lines .pg-noted {
+    position: relative;
+  }
+  .pg-lines .pg-noted::after {
+    content: attr(data-pg-note);
+    position: absolute;
+    margin-inline-start: 2ch;
+    white-space: pre;
+    color: var(--pg-muted, var(--pgd-muted, currentColor));
+  }
+  .cm-editor .pg-note-hl {
+    background: var(--pg-mark, var(--pgd-mark, color-mix(in oklab, currentColor 14%, transparent)));
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small, 2px));
+  }
+  ::highlight(pg-note) {
+    background-color: var(
+      --pg-mark,
+      var(--pgd-mark, color-mix(in oklab, currentColor 14%, transparent))
+    );
+  }
+  .cm-editor .pg-note-file {
+    color: var(--pg-muted, var(--pgd-muted, currentColor));
+  }
+  .cm-editor .pg-note-file summary {
+    cursor: pointer;
+  }
+  .cm-editor .pg-note-file pre {
+    margin: 0;
+    font: inherit;
+    white-space: pre-wrap;
+  }
+  @media (forced-colors: active) {
+    .cm-editor .pg-note,
+    .pg-static .pg-note {
+      border-inline-start-color: CanvasText;
+    }
+    .cm-editor .pg-note-hl {
+      background: transparent;
+      outline: 1px solid Highlight;
+    }
+    ::highlight(pg-note) {
+      background-color: Highlight;
+      color: HighlightText;
+    }
+  }
+}

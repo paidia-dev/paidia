@@ -22,10 +22,11 @@ export function lineStarts(text: string): number[] {
 }
 
 /**
- * Whether `c` reaches `span` or the line breaks around it: a deletion of one of their characters
- * (the break before is at `from - 1`, the one after at `to`), an insertion inside the lines.
+ * Whether a change of `c.from` to `c.to` (in the text before it) reaches `span` or the line breaks
+ * around it: a deletion of one of their characters (the break before is at `from - 1`, the one
+ * after at `to`), an insertion inside the lines. The `notes` feature asks it too (D96).
  */
-const reaches = (c: TextChange, span: Span): boolean =>
+export const reaches = (c: Pick<TextChange, "from" | "to">, span: Span): boolean =>
   c.to > c.from ? c.from <= span.to && c.to >= span.from : c.from >= span.from && c.from <= span.to;
 
 /** Where `at` is after `changes`, for a place no change reaches. */

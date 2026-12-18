@@ -122,6 +122,15 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     load: () => import("./marks.ts").then((m) => m.marks),
   },
   {
+    name: "notes",
+    // The page's notes, the files beside its code and the text after it, drawn from the first
+    // frame (D96); a playground with none of the three never loads it.
+    when: {
+      option: (o) => o.notes !== undefined || o.after !== undefined || o.files !== undefined,
+    },
+    load: () => import("./notes.ts").then((m) => m.notes),
+  },
+  {
     name: "remote",
     // A remote the page names, or a worker on the site's remote: asked for the reader first (D93).
     when: {

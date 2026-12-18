@@ -552,16 +552,21 @@ export interface PlaygroundOptions {
   features?: readonly string[];
   /**
    * The notes the page's build answered beside the code (D96, D152): hover, completions,
-   * highlights, hidden spans, as the build wrote them; the `notes` feature checks each with its
-   * schema. The page's own text, like `argv`. Its type narrows to the feature's `Note` before 1.0.0.
+   * highlights, hidden spans, as the build wrote them; the `notes` feature checks the list with its
+   * schema, and a list it refuses is no notes. Loads the `notes` feature, as `after` and `files`
+   * do. The page's own text, like `argv`. Its type narrows to the feature's `Note` before 1.0.0.
    */
   notes?: readonly unknown[];
   /**
    * Hidden text after the code (D152), which a run and the language server read and the editor does
-   * not show. The page's own text, like `argv`.
+   * not show. Loads the `notes` feature. The page's own text, like `argv`.
    */
   after?: string;
-  /** Files beside the code (D152), earlier first, by their paths. The page's own text, like `argv`. */
+  /**
+   * Files beside the code (D152), earlier first, by their paths, checked by their schema (a list it
+   * refuses is none): a relative path each, the first of a name. Loads the `notes` feature. The
+   * page's own text, like `argv`.
+   */
   files?: readonly { readonly name: string; readonly text: string }[];
   /** How long the cursor rests before what follows it (a checked step, D95) moves there, in ms. */
   followDelay?: number;

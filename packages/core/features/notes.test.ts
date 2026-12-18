@@ -1,0 +1,243 @@
+/**
+ * The `notes` feature (docs/plan.md D96) as a page drives it, over the echo fixture's worker under
+ * Node (`node-rig.ts`): what it adds to the document a run and the language server read, which
+ * notes it keeps for which code, and the hover asked again.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyTextChanges } from "../changes.ts";
+import type { EditorAdapter, EditorOptions } from "../editor.ts";
+import { fakeRegistry } from "../kernel-fake.ts";
+import { createModel, type Model } from "../model/model.ts";
+import type { PlaygroundOptions } from "../model/types.ts";
+import { lsp } from "./lsp.ts";
+import { echoLanguage } from "./node-rig.ts";
+import { notes, SETTLE_MS } from "./notes.ts";
+import { FEATURES } from "./table.ts";
+
+const fakes = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("../../kernel/registry.ts", () => ({
+  registry: (_base: unknown, scope: string) => fakes.get(scope),
+}));
+
+const models: Model[] = [];
+afterEach(() => {
+  for (const m of models.splice(0)) m.dispose();
+});
+
+let scopes = 0;
+function echoModel(options: Omit<PlaygroundOptions, "language">): Model {
+  const scope = `notes-${++scopes}`;
+  const language = echoLanguage();
+  fakes.set(
+    scope,
+    fakeRegistry(() => language),
+  );
+  const model = createModel({ ...options, language: "echo", scope });
+  models.push(model);
+  return model;
+}
+
+/** An editor of the site's own: it holds the text, takes the model's, and `type` is the reader's typing. */
+function siteEditor() {
+  let text = "";
+  let options: EditorOptions | undefined;
+  const nothing = () => {};
+  const editor: EditorAdapter = {
+    setReadOnly: nothing,
+    setKeymap: async () => {},
+    applyRemote: (changes) => {
+      text = applyTextChanges(text, changes);
+      options?.onChange?.(text, true);
+    },
+    applyLocal: nothing,
+    selection: () => ({ from: 0, to: 0 }),
+    setText: (next) => {
+      text = next;
+    },
+    prefixLines: 0,
+    setPrefix: nothing,
+    text: () => text,
+    insert: () => false,
+    focus: nothing,
+    setTranslator: nothing,
+    destroy: nothing,
+  };
+  return {
+    make(given: EditorOptions): EditorAdapter {
+      options = given;
+      text = given.doc;
+      return editor;
+    },
+    /** The reader replaces `from` to `to` with `insert`. */
+    type(from: number, insert: string, to = from): void {
+      text = text.slice(0, from) + insert + text.slice(to);
+      options?.onLocalChange?.([{ from, to, insert }], text, true);
+      options?.onChange?.(text, false);
+    },
+  };
+}
+
+const at = (line: number, character: number) => ({ line, character });
+const hover = (line: number, character: number, text?: string) => ({
+  kind: "hover",
+  range: { start: at(line, character), end: at(line, character) },
+  ...(text === undefined ? {} : { text }),
+});
+const hidden = (from: number, to: number) => ({
+  kind: "hidden",
+  range: { start: at(from, 0), end: at(to, 0) },
+});
+
+describe("the notes feature (D96)", () => {
+  it("is loaded for a playground with notes, an empty list too, text after the code or files", () => {
+    const when = FEATURES.find((row) => row.name === "notes")?.when.option;
+    const options = (more: Partial<PlaygroundOptions>) =>
+      Object.freeze({ language: "toy", ...more });
+    expect(when?.(options({ notes: [] }))).toBe(true);
+    expect(when?.(options({ after: "tail" }))).toBe(true);
+    expect(when?.(options({ files: [{ name: "a", text: "" }] }))).toBe(true);
+    expect(when?.(options({}))).toBe(false);
+  });
+
+  it("sends a worker that names files each file and the text after the code, with the page's provenance", async () => {
+    const model = echoModel({
+      code: "abc",
+      after: "tail",
+      files: [
+        { name: "lib.echo", text: "lib\n" },
+        // Not a relative path, or a name given twice: left out.
+        { name: "../up.echo", text: "x" },
+        { name: "/abs.echo", text: "x" },
+        { name: "lib.echo", text: "again" },
+      ],
+    });
+    model.use(notes);
+    const done = await model.run("run");
+    const text = JSON.stringify(done.outputs["run"]?.items);
+    expect(text).toContain("abc\\ntail");
+    expect(text).toContain("[file lib.echo: 4]");
+    expect(text).toContain("[after after: 4]");
+    expect(text).not.toContain("up.echo");
+    expect(text).not.toContain("abs.echo");
+    // The page's own text: the document is not foreign, as a part that says nothing would make it.
+    expect(model.foreign).toBe(false);
+    model.use({
+      name: "acme.file",
+      install: (host) =>
+        void host.document.contribute(() => ({ files: [{ name: "x", text: "" }] })),
+    });
+    expect(model.foreign).toBe(true);
+  }, 30000);
+
+  it("follows the options, and sends no files from a list their schema refuses", async () => {
+    const model = echoModel({ code: "abc", after: "tail" });
+    model.use(notes);
+    const run = async () => JSON.stringify((await model.run("run")).outputs["run"]?.items);
+    expect(model.code).toBe("abc");
+    expect(await run()).toContain("abc\\ntail");
+    model.update({ after: "other", files: [{ name: "lib.echo", text: "lib" }] });
+    expect(await run()).toContain("abc\\nother");
+    expect(await run()).toContain("[file lib.echo: 3]");
+    // A list with one file that is not one (a name that is no text) is no files.
+    model.update({
+      files: [{ name: "lib.echo", text: "lib" }, { name: 1 }] as unknown as {
+        name: string;
+        text: string;
+      }[],
+    });
+    expect(await run()).not.toContain("[file");
+    model.update({ after: undefined, files: undefined });
+    expect(await run()).not.toContain("other");
+  }, 30000);
+
+  it("keeps the suffix in the text the language server has", async () => {
+    const model = echoModel({ code: "abc", notes: [], after: "tail" });
+    model.use(notes);
+    const server = model.use(lsp);
+    await model.activate();
+    await vi.waitFor(() => expect(model.snapshot.state.server).toBe("ready"), { timeout: 10000 });
+    // The echo package says how long its document is: "abc", a line break, "tail", a line break.
+    expect((await server.hover(1))?.text).toContain("9 characters");
+    model.loadText("abcd");
+    expect((await server.hover(1))?.text).toContain("10 characters");
+  }, 30000);
+
+  it("keeps the page's notes where the reader's edits move them, none for another program, back on reset", async () => {
+    const page = siteEditor();
+    const model = echoModel({
+      code: "one\ntwo\nh\nend",
+      notes: [hover(1, 1, "built"), hidden(2, 3), { kind: "expect", range: hidden(0, 0).range }],
+    });
+    const api = model.use(notes);
+    await model.attach({} as HTMLElement, { editor: page.make });
+    expect(api.list()).toEqual([
+      { kind: "hover", range: { start: at(1, 1), end: at(1, 1) }, text: "built" },
+      { kind: "hidden", range: { start: at(2, 0), end: at(2, 1) } },
+    ]);
+    page.type(0, "zero\n");
+    expect(api.list().map((n) => n.range.start)).toEqual([at(2, 1), at(3, 0)]);
+    // Another program: the notes are the page's code's.
+    model.loadText("theirs", { provenance: "foreign" });
+    expect(api.list()).toEqual([]);
+    await model.reset();
+    expect(api.list().map((n) => n.range.start)).toEqual([at(1, 1), at(2, 0)]);
+    // Notes the schema refuses are none.
+    model.update({ notes: [{ kind: "hover", range: "nowhere" }] });
+    expect(api.list()).toEqual([]);
+  }, 30000);
+
+  it("shows a hidden span again once the reader's edit reaches it, its line breaks too", async () => {
+    // "one\n" is 0 to 4, the hidden "h" 4 to 5, "end" 6 to 9.
+    const spans = async (edit: (page: ReturnType<typeof siteEditor>) => void) => {
+      const page = siteEditor();
+      const model = echoModel({ code: "one\nh\nend", notes: [hidden(1, 2), hover(2, 1, "e")] });
+      const api = model.use(notes);
+      await model.attach({} as HTMLElement, { editor: page.make });
+      edit(page);
+      return api.list().map((n) => `${n.kind}@${n.range.start.line}`);
+    };
+    // Away from it, or before the line break above it: the span stays, moved with its line.
+    expect(await spans((p) => p.type(7, "x"))).toEqual(["hidden@1", "hover@2"]);
+    expect(await spans((p) => p.type(0, "zero\n"))).toEqual(["hidden@2", "hover@3"]);
+    expect(await spans((p) => p.type(3, "s"))).toEqual(["hidden@1", "hover@2"]);
+    // A line break typed before the one above it, as the editor made the change: a diff of the
+    // two texts would place it at the span's start.
+    expect(await spans((p) => p.type(3, "\n"))).toEqual(["hidden@2", "hover@3"]);
+    // In it, at its end, over its line break, or over it from above: shown.
+    expect(await spans((p) => p.type(4, "x"))).toEqual(["hover@2"]);
+    expect(await spans((p) => p.type(5, "x"))).toEqual(["hover@2"]);
+    expect(await spans((p) => p.type(5, "", 6))).toEqual(["hover@1"]);
+    expect(await spans((p) => p.type(2, "", 4))).toEqual(["hover@1"]);
+    expect(await spans((p) => p.type(7, "", 8))).toEqual(["hidden@1", "hover@2"]);
+  });
+
+  it("keeps no hidden span that is not whole lines of its own", () => {
+    const model = echoModel({
+      code: "abc\ndef",
+      notes: [
+        { kind: "hidden", range: { start: at(0, 1), end: at(1, 0) } },
+        { kind: "hidden", range: { start: at(1, 0), end: at(1, 2) } },
+      ],
+    });
+    expect(model.use(notes).list()).toEqual([]);
+  });
+
+  it("asks the server again for a hover note when it turns ready and once the reader stops typing", async () => {
+    const page = siteEditor();
+    const model = echoModel({ code: "abc", notes: [hover(0, 1, "built")] });
+    const api = model.use(notes);
+    model.use(lsp);
+    await model.attach({} as HTMLElement, { editor: page.make });
+    await model.activate();
+    await vi.waitFor(() => expect(api.list()[0]?.text).toBe("echo: 3 characters"), {
+      timeout: 10000,
+    });
+    page.type(3, "de");
+    // Not while the reader types.
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS / 2));
+    expect(api.list()[0]?.text).toBe("echo: 3 characters");
+    await vi.waitFor(() => expect(api.list()[0]?.text).toBe("echo: 5 characters"), {
+      timeout: 10000,
+    });
+  }, 30000);
+});

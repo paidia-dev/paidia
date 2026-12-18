@@ -303,7 +303,7 @@ export interface FeatureHost {
   /**
    * The playground's options as they are now: its own keys, frozen. `update()` changes some, so
    * a feature reads them when it needs them, not once. Used by `argv`, `autorun`, `cells`,
-   * `input`, `lsp`, `marks`, `session`, `share` and `storage`.
+   * `input`, `lsp`, `marks`, `notes`, `session`, `share` and `storage`.
    */
   options(): Readonly<PlaygroundOptions>;
   /**
@@ -326,11 +326,11 @@ export interface FeatureHost {
     /**
      * Parts of the document before the reader's: each run and each admission sees the composed
      * text, and the most foreign part decides the engine (D109, D115). `get` is asked whenever
-     * the document is composed; `invalidate()` says that what it gives changed. Used by `cells`
-     * and a site's feature that adds a part (`tests/consumers/vite/src/ext/count.ts`).
+     * the document is composed; `invalidate()` says that what it gives changed. Used by `cells`,
+     * `notes` and a site's feature that adds a part (`tests/consumers/vite/src/ext/count.ts`).
      */
     contribute(get: () => DocumentContribution | undefined): Contribution;
-    /** Called with each change of the code. Used by `storage`. */
+    /** Called with each change of the code. Used by `notes` and `storage`. */
     onCode(listener: (change: CodeChange) => void): Disposer;
     /** The document as it is now. Used by `cells`, `lsp` and `session`. */
     composed(): ComposedDocument;
@@ -387,7 +387,7 @@ export interface FeatureHost {
   readonly editor: {
     /**
      * Adds a part to every editor of this playground, now and after a remake or a change of rung.
-     * Used by `lsp` and `marks`.
+     * Used by `lsp`, `marks` and `notes`.
      */
     part(part: EditorPart): Disposer;
   };
@@ -444,9 +444,9 @@ export interface FeatureHost {
    * already, or a call after `dispose()` is an error. Used by `input-live` and a site's feature.
    */
   state(name: string, holds: () => boolean): Disposer;
-  /** Called when the playground is reset (`reset()`): the code is the page's again. `reset()` waits for what it returns. Used by `input`, `session` and `storage`. */
+  /** Called when the playground is reset (`reset()`): the code is the page's again. `reset()` waits for what it returns. Used by `input`, `notes`, `session` and `storage`. */
   onReset(hook: () => void | Promise<void>): Disposer;
-  /** Runs once when the model is disposed, before its connection closes. Used by `autorun`, `cells`, `lsp`, `marks`, `session` and `storage`. */
+  /** Runs once when the model is disposed, before its connection closes. Used by `autorun`, `cells`, `lsp`, `marks`, `notes`, `session` and `storage`. */
   onDispose(run: () => void): void;
 }
 
