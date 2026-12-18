@@ -12,6 +12,7 @@
  *   first, and each wrong shape: nothing happens, on either side;
  * - the page takes no remote, base or other key from its fragment;
  * - its header names A in `frame-ancestors`: C cannot frame it;
+ * - a framing page with an opaque origin (a `data:` frame) gets one warning, and no error;
  * - the escape package's attempts, from a frame of the embed page, come to the default's table.
  */
 import { readFileSync } from "node:fs";
@@ -73,8 +74,12 @@ function framingServer(client: string): Server {
   };
   return createServer((req, res) => {
     const file = files[new URL(req.url ?? "/", "http://x").pathname];
+    // A `data:` frame's module requests are cross-origin: an opaque origin is no `A`.
     if (file === undefined) res.writeHead(404).end();
-    else res.writeHead(200, { "content-type": file[0] }).end(file[1]);
+    else
+      res
+        .writeHead(200, { "content-type": file[0], "access-control-allow-origin": "*" })
+        .end(file[1]);
   });
 }
 
@@ -87,6 +92,9 @@ test.beforeAll(async () => {
   const handle = toNodeHandler(
     serveDirectory(join(dir, "site"), { base: "/play/", embedAncestors: A }),
   );
+  // The same directory with no headers: a policy's `frame-ancestors` matches no opaque ancestor,
+  // so only a page without one can be framed by a `data:` frame.
+  const bare = toNodeHandler(serveDirectory(join(dir, "site"), { base: "/bare/", headers: false }));
   const b = createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
     playHits.push(path);
@@ -97,7 +105,8 @@ test.beforeAll(async () => {
       res.end();
       return;
     }
-    handle(req, res);
+    if (path.startsWith("/bare/")) bare(req, res);
+    else handle(req, res);
   });
   B = await listen(b);
   PAGE = `${B}/play/embed/`;
@@ -391,6 +400,52 @@ test("a message of a wrong shape gets no answer and changes nothing @cross-brows
       "embed page: dropped a message of type run of the wrong shape",
     ].sort(),
   );
+});
+
+test("a framing page with an opaque origin gets one warning and no error; the page stays usable @cross-browser", async ({
+  page,
+}) => {
+  const messages = logged(page);
+  // In every frame: what nothing handled.
+  await page.addInitScript(() =>
+    addEventListener("unhandledrejection", (e) =>
+      console.log(`unhandled rejection: ${String(e.reason)}`),
+    ),
+  );
+  await page.goto(`${A}/`);
+  const bare = `${B}/bare/embed/`;
+  // A `data:` frame: the opaque origin a sandboxed frame has too, but the frames in it are not
+  // sandboxed with it, so the embed page loads.
+  const framing = [
+    '<!doctype html><html lang="en"><body><script type="module">',
+    `import { embedFrame } from "${A}/client.js";`,
+    `embedFrame(document.body, { page: "${bare}", language: "echo", code: 'echo "opaque"' });`,
+    "</script></body></html>",
+  ].join("");
+  await page.evaluate(
+    (src) => {
+      const opaque = document.createElement("iframe");
+      opaque.src = src;
+      document.body.append(opaque);
+    },
+    `data:text/html,${encodeURIComponent(framing)}`,
+  );
+  await expect.poll(() => page.frames().some((f) => f.url().startsWith(bare))).toBe(true);
+  const frame = page.frames().find((f) => f.url().startsWith(bare)) as Frame;
+  // The handshake's call from the opaque parent is dropped, and the page says why, once.
+  await expect
+    .poll(() => messages.filter((m) => /opaque origin/.test(m)))
+    .toEqual([expect.stringMatching(/^embed page: .*opaque origin/)]);
+  // The reader edits and runs: the events the page would tell go nowhere, and throw nothing.
+  const element = frame.locator("paidia-playground");
+  await element.locator(".cm-content").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await element.locator(".pg-run").click();
+  await expect(element.locator(".pg-output")).toContainText('hello, echo "opaque"!');
+  expect(messages.filter((m) => /opaque origin|unhandled|Error/.test(m))).toEqual([
+    expect.stringMatching(/opaque origin/),
+  ]);
 });
 
 test("the page configures nothing from its fragment @cross-browser", async ({ page }) => {

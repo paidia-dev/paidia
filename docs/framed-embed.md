@@ -73,6 +73,11 @@ await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on tha
 - Events: `input` (`{ value }`, the reader's edits, as the element's `input`; `setCode` is not
   told back) and `output` (`{ output, status }`, a run ended).
 - `destroy()` removes the frame and fails the calls not yet answered.
+- The framing page needs an origin of its own. One with an opaque origin (a `data:` page, a
+  sandboxed frame without `allow-same-origin`) cannot use the client: the page answers only an
+  origin it can name, never `*`, since its events carry the reader's edits. It drops such a call
+  with one console warning, and the reader can still edit and run in the frame. A sandboxed frame
+  also sandboxes the embed page inside it, which then cannot load its scripts.
 
 ## Headers
 

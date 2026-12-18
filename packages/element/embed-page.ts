@@ -13,7 +13,9 @@
  *   runs at the default, whatever its fragment or a message says.
  * - It reads a message only when its `source` is `window.parent`, and after the first that reads
  *   as a call, only from that call's origin, to which it sends every answer and event. Before
- *   that it says nothing but `ready`, which holds only the table's version.
+ *   that it says nothing but `ready`, which holds only the table's version. A call from an opaque
+ *   origin (`"null"`: a sandboxed frame, a `data:` page) is dropped with one warning: `postMessage`
+ *   cannot name such an origin, and the events carry the reader's edits, so never `"*"`.
  * - The toolbar is Run and Stop: Reset would go back to the page's own text, which is empty.
  */
 import type { RunResult } from "../data/snapshot.ts";
@@ -43,9 +45,78 @@ function summary(result: RunResult): EmbedRunResult {
   };
 }
 
+/** What the page does for each call of the parent. */
+export type PageCalls = {
+  [K in CallType]: (message: EmbedMessage<K>) => Promise<CallResult<K>>;
+};
+
+/** What `channel` reads of a message event. */
+export type ParentEvent = Pick<MessageEvent, "source" | "origin" | "data">;
+
+/**
+ * The channel to the parent window: `receive` takes each message event of the page's window,
+ * `tell` sends an event once a call pinned the parent's origin. Calls are answered after `before`.
+ */
+export function channel(
+  parent: Pick<Window, "postMessage">,
+  calls: PageCalls,
+  before: Promise<unknown>,
+): {
+  receive(event: ParentEvent): void;
+  tell<N extends EmbedEventName>(name: N, detail: EmbedEventDetail<N>): void;
+} {
+  const warn = dropper("embed page");
+  let origin: string | undefined;
+  let next = 1;
+  const send = (message: EmbedMessage<"result" | "error" | "event">) => {
+    if (origin !== undefined) parent.postMessage(message, origin);
+  };
+  return {
+    receive(event) {
+      // Another window's message (the sandboxed frames') is not for this script.
+      if (event.source !== parent) return;
+      if (origin !== undefined && event.origin !== origin) {
+        warn("a message from another origin than the parent's first");
+        return;
+      }
+      const message = readMessage("parent", event.data);
+      if (!message.ok) {
+        warn(message.reason);
+        return;
+      }
+      if (event.origin === "null") {
+        warn(
+          "a call from an opaque origin (a sandboxed frame, a data: page): the page answers only an origin it can name, so such a framing page cannot use embedFrame()",
+        );
+        return;
+      }
+      origin ??= event.origin;
+      const { type, id } = message.message;
+      const call = calls[type] as (message: EmbedMessage) => Promise<unknown>;
+      before
+        .then(() => call(message.message))
+        .then(
+          (value) => send({ type: "result", id, value }),
+          (error: unknown) =>
+            send({
+              type: "error",
+              id,
+              code:
+                typeof (error as { code?: unknown })?.code === "string"
+                  ? (error as { code: string }).code.slice(0, 64)
+                  : "error",
+              message: String((error as { message?: unknown })?.message ?? error).slice(0, 4000),
+            }),
+        );
+    },
+    tell(name, detail) {
+      send({ type: "event", id: next++, name, detail } as EmbedMessage<"event">);
+    },
+  };
+}
+
 /** The page's code, a playground and a channel to the parent. */
 function start(): void {
-  const warn = dropper("embed page");
   const read = readFragment(location.hash);
   if (!read.ok) {
     console.error(`embed page: the URL's fragment is refused (${read.reason}); nothing is shown`);
@@ -72,15 +143,7 @@ function start(): void {
 
   const parent = window.parent;
   if (parent === window) return;
-  let origin: string | undefined;
-  let next = 1;
-  const send = (message: EmbedMessage<"result" | "error" | "event">) => {
-    if (origin !== undefined) parent.postMessage(message, origin);
-  };
-  const tell = <N extends EmbedEventName>(name: N, detail: EmbedEventDetail<N>) =>
-    send({ type: "event", id: next++, name, detail } as EmbedMessage<"event">);
-
-  const calls: { [K in CallType]: (message: EmbedMessage<K>) => Promise<CallResult<K>> } = {
+  const calls: PageCalls = {
     run: async ({ output }) => summary(await element.run(output)),
     setCode: async ({ code: text }) => {
       (await model).loadText(text, { provenance: "foreign" });
@@ -89,37 +152,8 @@ function start(): void {
     getCode: async () => element.value,
   };
 
-  addEventListener("message", (event) => {
-    // Another window's message (the sandboxed frames') is not for this script.
-    if (event.source !== parent) return;
-    if (origin !== undefined && event.origin !== origin) {
-      warn("a message from another origin than the parent's first");
-      return;
-    }
-    const message = readMessage("parent", event.data);
-    if (!message.ok) {
-      warn(message.reason);
-      return;
-    }
-    origin ??= event.origin;
-    const { type, id } = message.message;
-    const call = calls[type] as (message: EmbedMessage) => Promise<unknown>;
-    loaded
-      .then(() => call(message.message))
-      .then(
-        (value) => send({ type: "result", id, value }),
-        (error: unknown) =>
-          send({
-            type: "error",
-            id,
-            code:
-              typeof (error as { code?: unknown })?.code === "string"
-                ? (error as { code: string }).code.slice(0, 64)
-                : "error",
-            message: String((error as { message?: unknown })?.message ?? error).slice(0, 4000),
-          }),
-      );
-  });
+  const { receive, tell } = channel(parent, calls, loaded);
+  addEventListener("message", receive);
   // The reader's edits, as the element's `input`; the parent's own `setCode` is not told back.
   element.addEventListener("playground-change", ({ detail }) => {
     if (detail.by === "reader") tell("input", { value: detail.value });
@@ -133,5 +167,5 @@ function start(): void {
   );
 }
 
-// On the page (a test imports nothing of it).
+// On the page; a test imports `channel` alone.
 if (typeof document !== "undefined") start();
