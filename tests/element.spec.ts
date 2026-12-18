@@ -952,7 +952,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
 
 test("<paidia-control> draws or wraps a control, names its states, and an empty one keeps its box (D118)", {
   tag: "@cross-browser",
-}, async ({ page }) => {
+}, async ({ page, browserName }) => {
   await page.goto(`${SITE}/element.html`);
   await page.evaluate(() => {
     const main = document.querySelector("main") as HTMLElement;
@@ -1031,6 +1031,79 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
     expect(await early.evaluate(() => (window as unknown as { starts: number }).starts)).toBe(1);
     await early.close();
   });
+
+  // A kept click's age is the page's arithmetic: one browser tells.
+  const waits =
+    browserName === "chromium"
+      ? ([
+          ["runs once it is", 0],
+          ["does nothing 5 s later, and the next press runs", 5100],
+        ] as const)
+      : ([["runs once it is", 0]] as const);
+  for (const [what, wait] of waits)
+    await test.step(`a press on the site's own button before its playground is there ${what} (D61)`, async () => {
+      const late = await page.context().newPage();
+      await late.goto(`${SITE}/element.html`);
+      await late.evaluate(() => {
+        const main = document.querySelector("main") as HTMLElement;
+        main.insertAdjacentHTML(
+          "beforeend",
+          '<paidia-control id="late" for="l" name="run" load="eager"><button id="go-late" type="button">Go</button></paidia-control>',
+        );
+      });
+      // The control's chunk has run: the control is there, bound to nothing yet.
+      const chunk = await late.waitForFunction(() =>
+        performance
+          .getEntriesByType("resource")
+          .map((entry) => entry.name)
+          .find((name) => /\/element\/control-[^/]*\.js$/.test(name)),
+      );
+      await late.evaluate(
+        (url) => import(url).then(() => new Promise((resolve) => setTimeout(resolve, 0))),
+        String(await chunk.jsonValue()),
+      );
+      await late.locator("#go-late").click();
+      await late.waitForTimeout(wait);
+      await late.evaluate(() => {
+        (document.getElementById("late") as HTMLElement).insertAdjacentHTML(
+          "beforebegin",
+          '<paidia-playground id="l" language="echo" base="/" chrome="none"><pre><code>echo "l"</code></pre></paidia-playground>',
+        );
+        const el = document.getElementById("l") as HTMLElement;
+        const w = window as unknown as { starts: number };
+        w.starts = 0;
+        let was = false;
+        el.addEventListener("playground-state", () => {
+          const now = el.matches(":state(running)");
+          if (now && !was) w.starts++;
+          was = now;
+        });
+      });
+      if (wait) {
+        // The control is bound, and has not pressed.
+        await expect(late.locator("#late")).toHaveAttribute("data-pg-act", "run");
+        await late.waitForTimeout(500);
+        expect(await late.evaluate(() => (window as unknown as { starts: number }).starts)).toBe(0);
+        await late.locator("#go-late").click();
+      }
+      await expect
+        .poll(
+          () =>
+            late
+              .locator("#l")
+              .evaluate(
+                (e) =>
+                  (
+                    e as never as { playground?: { output(id: string): { status: string } } }
+                  ).playground?.output("run").status,
+              ),
+          { timeout: 15000 },
+        )
+        .toBe("ok");
+      await late.waitForTimeout(1000);
+      expect(await late.evaluate(() => (window as unknown as { starts: number }).starts)).toBe(1);
+      await late.close();
+    });
 });
 
 test.describe("disable", () => {

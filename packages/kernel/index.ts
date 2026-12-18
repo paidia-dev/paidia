@@ -49,7 +49,7 @@ export { diagnoseSandbox } from "./diagnosis.ts";
 export type { EngineState } from "./engine.ts";
 export { prepareEngine } from "./engine/load.ts";
 export type { GrammarSource } from "./grammar.ts";
-export { isReaderPress } from "./reader.ts";
+export { isReaderPress, PRESS_MS } from "./reader.ts";
 export { markupText } from "./switches.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
 export {

@@ -26,7 +26,7 @@ import {
 } from "../core/controls/index.ts";
 import type { Playground as Model } from "../core/facade.ts";
 import { refreshStyles } from "../core/styles.ts";
-import { settings } from "../kernel/index.ts";
+import { PRESS_MS, settings } from "../kernel/index.ts";
 import { type DrawnControl, drawControl } from "../view/controls.ts";
 import { h } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
@@ -50,13 +50,17 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
   #control: BoundControl | undefined;
   /** The attributes this element set on the site's own button, to take back. */
   #set = new Map<Element, string[]>();
-  /** A click the shell kept from before this was there, until the control is bound. */
+  /**
+   * The last click from before the control was bound, kept until it is (D61): one the shell kept
+   * before this was there, or one on the site's own button before its playground was.
+   */
   #early: Event | undefined;
   #onClick = (event: Event): void => {
     // The site's own element is wrapped: its press is the control's, with the reader's event.
-    if (!this.#control || this.#drawn || this.#custom) return;
+    if (this.#drawn || this.#custom) return;
     if (this.host.hasAttribute("data-pg-disabled")) return;
-    void this.#control.press(event);
+    if (this.#control) void this.#control.press(event);
+    else this.#early = event;
   };
 
   constructor(host: HTMLElement, states: Set<string> | undefined) {
@@ -65,10 +69,18 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
     this.#messages.subscribe(() => this.#sync());
   }
 
-  /** The shell's kept click (D61): pressed once bound; admission refuses it if old, used or untrusted. */
+  /** The shell's kept click (D61): pressed once bound. */
   press(event: Event): void {
-    if (this.#control) this.#onClick(event);
-    else this.#early = event;
+    this.#kept(event);
+  }
+
+  /**
+   * Presses with a kept click (D61), unless it is older than a press may be (D115): the reader
+   * has waited that long and presses again, and nothing starts that late by itself. Admission
+   * judges the rest (trusted, unused).
+   */
+  #kept(event: Event): void {
+    if (performance.now() - event.timeStamp < PRESS_MS) this.#onClick(event);
   }
 
   #attr(name: string): string | null {
@@ -168,7 +180,7 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
     this.#sync();
     const early = this.#early;
     this.#early = undefined;
-    if (early) this.#onClick(early);
+    if (early) this.#kept(early);
     this.announce(wanted);
   }
 

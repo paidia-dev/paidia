@@ -6,6 +6,7 @@ import * as kernel from "./index.ts";
  * frame, launcher, engine, registry or writable setting may join it.
  */
 const KERNEL_EXPORTS = [
+  "PRESS_MS",
   "PlaygroundError",
   "RpcError",
   "catalog",
