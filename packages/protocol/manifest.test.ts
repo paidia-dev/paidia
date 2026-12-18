@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
 import { toyManifest } from "./fixtures.ts";
-import { downloadSize, manifestSchema } from "./manifest.ts";
+import { downloadSize, MAX_LICENSE_LENGTH, manifestSchema } from "./manifest.ts";
 import { formatIssues, validate } from "./schema.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: these tests break manifests on purpose, into shapes no type allows.
@@ -20,6 +20,14 @@ describe("manifest", () => {
     expect(check({ ...toyManifest(), editor: { wordChars: "-'?" } })).toBe("ok");
     expect(check({ ...toyManifest(), id: "toy-two", languageId: "toy" })).toBe("ok");
     expect(check({ ...toyManifest(), license: "NOASSERTION" })).toBe("ok");
+  });
+
+  it("takes a license of up to MAX_LICENSE_LENGTH characters (D163)", () => {
+    const license = (n: number) => `MIT AND ${"A".repeat(n - 8)}`;
+    expect(check({ ...toyManifest(), license: license(MAX_LICENSE_LENGTH) })).toBe("ok");
+    expect(check({ ...toyManifest(), license: license(MAX_LICENSE_LENGTH + 1) })).toBe(
+      `license: longer than ${MAX_LICENSE_LENGTH}`,
+    );
   });
 
   it("accepts what version 1 gained in D67", () => {

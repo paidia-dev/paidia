@@ -25,6 +25,12 @@ import {
 import { featureList, isLocaleTag } from "./features.ts";
 import { outputDecl, ownKind } from "./outputs.ts";
 
+/**
+ * The longest `license` of a manifest, in UTF-16 code units: room for the full SPDX expression of
+ * a package that bundles many libraries.
+ */
+export const MAX_LICENSE_LENGTH: number = 1024;
+
 /** A package's id, and every alias: what a code fence names. */
 export const identifier = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 
@@ -388,7 +394,7 @@ export const manifestSchema = refine(
      */
     l10n: optional(record(object({ path: packagePath, hash: optional(sha256Field) }))),
     /** SPDX expression for the package's contents; the frame credits it. */
-    license: string({ minLength: 1, maxLength: 200 }),
+    license: string({ minLength: 1, maxLength: MAX_LICENSE_LENGTH }),
   }),
   (m) => {
     const ids = m.workers.map((w) => w.id);

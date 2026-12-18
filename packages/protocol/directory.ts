@@ -47,7 +47,9 @@ export const indexPackage = object({
   path: directoryPath,
   /** The sha256 (hex) of the package's `manifest.json`: a page that has the index checked can check the manifest. */
   hash: optional(string({ minLength: 64, maxLength: 64 })),
-  license: string({ minLength: 1 }),
+  // The manifest's `MAX_LICENSE_LENGTH`, written out: this module imports only `schema.ts`, so the
+  // index's chunk holds no manifest code. A test holds the two equal.
+  license: string({ minLength: 1, maxLength: 1024 }),
   outputs: array(
     object({
       id: string({ minLength: 1 }),

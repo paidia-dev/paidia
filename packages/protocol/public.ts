@@ -73,6 +73,7 @@ export {
   type FileEntry,
   type L10nFile,
   type Manifest,
+  MAX_LICENSE_LENGTH,
   manifestSchema,
   type PartEntry,
   type Policy,

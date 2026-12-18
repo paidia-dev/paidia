@@ -95,7 +95,7 @@ added without a new version.
 |---|---|
 | `manifest` | `1` |
 | `id` | `[a-z][a-z0-9-]*`, at most 64 characters: the package's name, and what code fences say |
-| `name`, `version`, `description?`, `license` | for people; `license` is an SPDX expression, or `NOASSERTION` for a package that states none |
+| `name`, `version`, `description?`, `license` | for people; `license` is an SPDX expression of at most 1024 characters (`MAX_LICENSE_LENGTH`), or `NOASSERTION` for a package that states none |
 | `languageId?` | what `textDocument/didOpen` says as `languageId`, and what the package's own `code` items may name; default `id`. A package published under another id stays the same language to its server. |
 | `aliases` | more code-fence labels (`ml` for OCaml) |
 | `extensions` | file extensions, with the dot |
