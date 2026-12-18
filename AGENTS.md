@@ -34,11 +34,9 @@ and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
 - lazy files: a worker's file fetched when it is first read (D69);
-- what reads D152's options (`notes`, `after` and `files` as attributes, `followDelay`), and
-  `notes` narrowed to the notes feature's `Note` type before 1.0.0 (D152; `features` is read
-  since D153);
-- the editor's half of notes on code: the element reading its templates, the model's feature,
-  the boxes in the editor (D96);
+- what reads D152's option `followDelay`, and `notes` narrowed to the notes feature's `Note`
+  type before 1.0.0 (D152; `features` is read since D153; `notes`, `after` and `files` since D96's
+  editor half);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
   `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
   refusing a rule a host's own pattern limits break (D142);
