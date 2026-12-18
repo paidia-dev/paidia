@@ -592,6 +592,61 @@ await writeFile(
   ].join("\n"),
 );
 
+// Notes in the editors (D96): one block on each rung (the language server runs on `full`), answered as `paidia annotate` answers, here
+// by a stand-in, so that the language server's own answer is seen to replace the build's; and a
+// block with a file beside its code.
+const notedCode = [
+  "alpha",
+  "// ^?",
+  "beta e",
+  "//    ^|",
+  "// ^^^",
+  "// ---cut-start---",
+  "hidden",
+  "// ---cut-end---",
+  "gamma",
+  "// ---cut-after---",
+  "tail",
+].join("\n");
+const notedBlock = (id: string, code: string, editor?: string) =>
+  annotatePage(
+    renderStatic(
+      { language: "echo", code, attributes: { id, ...(editor ? { editor } : {}) } },
+      { base: "/", notes: { comment: "//" } },
+    ),
+    async (_, __, notes) =>
+      notes.map((n) =>
+        n.kind === "hover"
+          ? { ...n, text: "built answer" }
+          : n.kind === "completion"
+            ? { ...n, items: ["echo-back", "echo-twice"] }
+            : n,
+      ),
+  );
+await writeFile(
+  join(out, "notes.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds notes test</title>',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    await notedBlock("noted-basic", notedCode, "basic"),
+    await notedBlock("noted-plain", notedCode, "plain"),
+    await notedBlock("noted-none", notedCode, "none"),
+    await notedBlock("noted-full", notedCode),
+    await notedBlock(
+      "noted-files",
+      ["// @filename: lib.echo", "lib line", "// @filename: main.echo", "main line"].join("\n"),
+      "basic",
+    ),
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
 // Heights with scripts off against heights once mounted (D80, D106): a code line wider than the
 // box, an item that is only a line feed, two precomputed outputs, and a toolbar in a narrow column.
 const outputRun = (items: unknown[]) => ({
