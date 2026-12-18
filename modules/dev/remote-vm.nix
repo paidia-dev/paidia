@@ -20,14 +20,17 @@
 # finds a write outside its scratch and a listing outside its mounts refused, which the mounts alone
 # allow, and the launcher run on the host refuses a host path outside its rules.
 #
+# A jail holds the processes and threads its engine states, up to the operator's cap: the hostile
+# engine states 200, above the remote's default cap of 128 and under the unit's `caps.pids`.
+#
 # A native engine (D99) joins them: `worker exec` runs the reader's code as a program, the
 # hostile worker's own probes in program mode, so everything the jail refuses a worker it
 # refuses a program the worker started; the limits end the session from there too.
 #
 # The start refuses what the operator got wrong before it opens a socket: a mount list entry that
 # is a planted symlink to `/` or not written plainly, a list that lacks an engine's closure, and a
-# limits file with an unknown key, a negative number or a string; a list narrowed to exactly the
-# engines' closures starts.
+# limits file with an unknown key, a negative number or a string, and more jails at their cap of
+# processes than its unit's `TasksMax=` holds; a list narrowed to exactly the engines' closures starts.
 #
 # A second unit, `paidia-remote-nofilter`, is the same remote whose seccomp
 # filter does not stop sockets, and whose launcher is a stand-in that answers
@@ -67,7 +70,7 @@
 
       syscallProbe = pkgs.runCommandCC "syscall-probe" { } ''
         mkdir -p $out/bin
-        $CC -Wall -Werror -O2 ${vm + "/syscall-probe.c"} -o $out/bin/syscall-probe
+        $CC -Wall -Werror -O2 -pthread ${vm + "/syscall-probe.c"} -o $out/bin/syscall-probe
       '';
       hostile = pkgs.runCommand "hostile-worker" { } ''
         mkdir $out
@@ -96,7 +99,13 @@
                 ]
               }' \
               --env '${builtins.toJSON { SYSCALL_PROBE = "${syscallProbe}/bin/syscall-probe"; }}' \
-              --limits '{"busyMs": 5000}' \
+              --limits '${
+                builtins.toJSON {
+                  busyMs = 5000;
+                  # Above the remote's default cap, under the unit's (`caps.pids` below).
+                  pids = 200;
+                }
+              }' \
               --closure ${closure}/store-paths
           '';
 
@@ -271,6 +280,7 @@
                   perMinute = 1000;
                   defaults.memoryMiB = 1024;
                   floors.memoryMiB = 64;
+                  caps.pids = 256;
                 };
               };
 

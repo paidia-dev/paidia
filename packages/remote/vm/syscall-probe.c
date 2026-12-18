@@ -4,16 +4,21 @@
  * call by name, printed as `OK`, or `errno=<NAME>` when the kernel or the
  * jail's seccomp filter refused it. `forkbomb` forks until it cannot and
  * `sleeper` waits, for the checks of the process limit and of cleanup.
+ * `tasks <n>` starts threads until the jail's PID namespace holds n tasks, and
+ * prints `tasks <n>`, or where a thread was refused.
  *
- * usage: syscall-probe <name> [marker]
+ * usage: syscall-probe <name> [marker | n]
  */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/reboot.h>
+#include <pthread.h>
 #include <sched.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ptrace.h>
 #include <sys/mount.h>
@@ -33,6 +38,29 @@ static int report(long rc) {
                    : e == ENOENT ? "ENOENT" : e == EAGAIN ? "EAGAIN" : "OTHER";
   printf("errno=%s (%d)\n", name, e);
   return 0;
+}
+
+/* The tasks this PID namespace holds: each /proc/<pid>/task/<tid>. */
+static int tasks(void) {
+  int count = 0;
+  DIR *proc = opendir("/proc");
+  for (struct dirent *p; proc && (p = readdir(proc));) {
+    if (p->d_name[0] < '1' || p->d_name[0] > '9') continue;
+    char path[300];
+    snprintf(path, sizeof path, "/proc/%s/task", p->d_name);
+    DIR *task = opendir(path);
+    for (struct dirent *t; task && (t = readdir(task));)
+      if (t->d_name[0] != '.') count++;
+    if (task) closedir(task);
+  }
+  if (proc) closedir(proc);
+  return count;
+}
+
+static void *hold(void *unused) {
+  (void)unused;
+  for (;;) pause();
+  return NULL;
 }
 
 int main(int argc, char **argv) {
@@ -79,6 +107,22 @@ int main(int argc, char **argv) {
     printf("forked %d\n", made);
     fflush(stdout);
     for (;;) pause();
+  }
+  if (!strcmp(n, "tasks")) {
+    int want = argc > 2 ? atoi(argv[2]) : 0, have;
+    pthread_attr_t small;
+    pthread_attr_init(&small);
+    pthread_attr_setstacksize(&small, 64 * 1024);
+    while ((have = tasks()) < want) {
+      pthread_t thread;
+      int e = pthread_create(&thread, &small, hold, NULL);
+      if (e != 0) {
+        printf("refused at %d tasks: %s\n", have, e == EAGAIN ? "EAGAIN" : strerror(e));
+        return 0;
+      }
+    }
+    printf("tasks %d\n", have);
+    return 0;
   }
   if (!strcmp(n, "sleeper")) {
     setsid();

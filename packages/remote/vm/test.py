@@ -63,7 +63,7 @@ with subtest("a jail starts first: the unit's hardening leaves bubblewrap workin
     for option in ["CapabilityBoundingSet=", "IPAddressDeny=any", "DynamicUser=true", "DelegateSubgroup=supervisor"]:
         assert option in unit, f"the unit lacks {option}"
 
-with subtest("the start refuses a wrong mount list or limits file; a narrowed list starts"):
+with subtest("the start refuses a wrong mount list or limits file, or jails its unit cannot hold; a narrowed list starts"):
     start = f"{REMOTE} {ENGINES} --sandbox bubblewrap --listen 127.0.0.1:0 --origin https://example.org"
     server.succeed("ln -sfn / /run/planted")
     for name, text in [("unknown", '{"perCleint": 4}'), ("negative", '{"jails": -1}'), ("string", '{"caps": {"memoryMiB": "512"}}')]:
@@ -87,6 +87,11 @@ with subtest("the start refuses a wrong mount list or limits file; a narrowed li
         status, out = server.execute(f"{start} {args} 2>&1")
         print(f"{args}: exit {status}: {out.strip()}")
         assert status == 1 and says in out and "listening" not in out, (args, status, out)
+    # Under a unit whose TasksMax= is below 8 jails at the cap of 128 and the supervisor's 64.
+    server.succeed("""printf '%s' '{"jails": 8}' > /tmp/limits-tasks.json""")
+    status, out = server.execute(f"systemd-run --wait --pipe --quiet -p TasksMax=500 {start} --limits-file /tmp/limits-tasks.json 2>&1")
+    print(f"TasksMax=500: exit {status}: {out.strip()}")
+    assert status != 0 and "are more than the service's pids.max (500)" in out and "listening" not in out, (status, out)
     narrowed = " ".join(f"--mount {path}" for path in closures)
     server.succeed(f"systemd-run --unit=narrowed --property=StandardOutput=file:/tmp/narrowed.log --property=StandardError=file:/tmp/narrowed.log {start} {narrowed}")
     try:
@@ -212,6 +217,18 @@ with subtest("each resource limit ends the session with its word (4507)"):
         print(f"{probe}: {ended[0]['closed']}")
         assert ended[0]["closed"] == {"code": 4507, "reason": word}, ended
     nothing_left("after the limits")
+
+with subtest("a jail holds the processes its engine states, above the default cap and under the unit's"):
+    # The attack engine states 200, which the unit's caps.pids of 256 lets through (the default cap,
+    # 128, would refuse it): bubblewrap's monitor, outside the jail's PID namespace, is one; the
+    # namespace holds the other 199, and one more is refused.
+    held = results(client, f"{CLIENT} probes {URL} attack {builds['attack']} {common} {SECRET} --only tasks --tasks 199")[0]
+    print(f"199 tasks: {held}")
+    assert held.get("detail") == "tasks 199", held
+    ended = results(client, f"{CLIENT} ends {URL} attack {builds['attack']} tasks {common} {SECRET} --tasks 200", timeout=300)
+    print(f"200 tasks: {ended[0]['closed']}")
+    assert ended[0]["closed"] == {"code": 4507, "reason": "processes"}, ended
+    nothing_left("after the process count")
 
 with subtest("a native program's limits end the session with the same words, and its output is cut by the worker"):
     for probe, word in [("memory", "memory"), ("forkbomb", "processes"), ("busy", "time")]:

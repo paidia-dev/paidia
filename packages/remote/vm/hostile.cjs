@@ -45,8 +45,8 @@ const connects = (options) =>
     socket.once("error", (error) => done({ opened: false, error: error.code }));
   });
 
-const syscall = (name) => {
-  const out = execFileSync(PROBE, [name], { encoding: "utf8" }).trim();
+const syscall = (name, ...args) => {
+  const out = execFileSync(PROBE, [name, ...args], { encoding: "utf8" }).trim();
   return out;
 };
 
@@ -386,6 +386,12 @@ const probes = {
 
   async hold() {
     return { escaped: false, detail: "holding" };
+  },
+
+  // Threads up to `p.tasks` of the jail's own (`syscall-probe tasks`): at its limit it answers;
+  // one past it, the session ends.
+  async tasks(p) {
+    return { escaped: false, detail: syscall("tasks", String(p.tasks)) };
   },
 
   // The probes below end the session: the close code is the result.

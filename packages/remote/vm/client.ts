@@ -25,6 +25,8 @@
  * engine, run as a program by `worker exec` in the same jail (D99); its result is the
  * program's last line of output.
  *
+ * `--tasks <n>` is the `tasks` probe's count: the jail's tasks it makes threads up to.
+ *
  * flags: --secret-file <file> (ticket secret, hex), --audience <url>, --origin <o>
  */
 import { readFileSync } from "node:fs";
@@ -52,6 +54,7 @@ const { positionals, values } = parseArgs({
     worker: { type: "string" },
     limits: { type: "string" },
     native: { type: "boolean" },
+    tasks: { type: "string" },
   },
 });
 const [command, url = "", pkg = "", build = ""] = positionals;
@@ -264,6 +267,7 @@ const params = () => ({
   abstract: values.abstract,
   closureSize: Number(values["closure-size"]),
   secrets: (values.secrets ?? "").split(",").filter(Boolean),
+  tasks: Number(values.tasks),
 });
 
 switch (command) {
