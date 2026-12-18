@@ -14,10 +14,10 @@
  * speak for the frame.
  *
  * Where the frame compiles WebAssembly (`compiles`, docs/plan.md D161), the
- * world asks it for the Module of bytes that may be one of the package's
- * files, on the same port: `module` with a number, the bytes (transferred)
- * and the compile options. The frame answers `module` with the number, its
- * Module or `null`, and the bytes given back.
+ * world asks it for the Module of one of the package's files, on the same
+ * port: `module` with a number, the compile options, and either the file's
+ * path or bytes that may be one (transferred). The frame answers `module`
+ * with the number, its Module or `null`, and the bytes given back.
  */
 import type { installWorld as InstallWorld } from "./world.ts";
 
@@ -72,14 +72,14 @@ export function bootstrap(install: typeof InstallWorld): void {
         });
       };
     const compiled = (
-      bytes: ArrayBuffer,
+      of: { file: string } | { bytes: ArrayBuffer },
       options: WebAssembly.WebAssemblyCompileOptions | undefined,
     ) => {
       const id = ++asked;
       const answer = new Promise<Answer>((resolve) => answers.set(id, resolve));
       control.postMessage(
-        { type: "module", id, bytes, ...(options === undefined ? {} : { options }) },
-        [bytes],
+        { type: "module", id, ...of, ...(options === undefined ? {} : { options }) },
+        "bytes" in of ? [of.bytes] : [],
       );
       return answer;
     };

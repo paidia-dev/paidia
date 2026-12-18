@@ -115,49 +115,69 @@ function wasmWorld(frame: WebAssembly.Module | undefined) {
     compileStreaming: vi.fn(WebAssembly.compileStreaming),
     instantiateStreaming: WebAssembly.instantiateStreaming,
   };
-  const asked: { bytes: number[]; options: unknown }[] = [];
+  const asked: ({ bytes: number[] } | { file: string })[] = [];
+  // The world changes its scope's Response: a class of the test's own keeps Node's as it is.
+  class Scoped extends Response {}
   const scope = {
     addEventListener: () => {},
     removeEventListener: () => {},
     onmessage: null,
     WebAssembly: { ...platform },
-  } as unknown as WorldScope & { WebAssembly: typeof platform };
+    Response: Scoped,
+  } as unknown as WorldScope & { WebAssembly: typeof platform; Response: typeof Response };
   installWorld(scope, {
     files: new Map([["answer.wasm", new Blob([answerWasm(42)])]]),
     url: (path) => `blob:test/${path}`,
     refused: () => {},
-    compiled: async (bytes, options) => {
-      asked.push({ bytes: [...new Uint8Array(bytes)], options });
-      return frame === undefined ? { bytes } : { module: frame, bytes };
+    compiled: async (of, options) => {
+      const module = frame === undefined ? {} : { module: frame };
+      if ("file" in of) {
+        asked.push({ file: of.file, ...(options ? { options } : {}) });
+        return module;
+      }
+      // Read after the call returned: the world sends a copy of its own.
+      await Promise.resolve();
+      asked.push({ bytes: [...new Uint8Array(of.bytes)], ...(options ? { options } : {}) });
+      return { ...module, bytes: of.bytes };
     },
   });
   return { scope, platform, asked };
 }
 
+const wasmType = { headers: { "Content-Type": "application/wasm" } };
+
 describe("the world's WebAssembly (D161)", () => {
-  it("takes the frame's Module for a package file's bytes and compiles none of them itself", async () => {
+  it("takes the frame's Module for a package file and compiles none itself", async () => {
     const frame = await WebAssembly.compile(answerWasm(42));
     const { scope, platform, asked } = wasmWorld(frame);
     const wasm = scope.WebAssembly;
     const bytes = answerWasm(42);
-    const compiled = wasm.compile(bytes);
+    const compiled = wasm.compile(bytes, null as unknown as undefined);
     // The bytes as they were at the call, as the platform takes them.
     bytes[37] = 7;
     expect(await compiled).toBe(frame);
-    const streamed = await wasm.instantiateStreaming(
-      scope.fetch("answer.wasm"),
-      {},
-      {
-        builtins: ["js-string"],
-      },
-    );
+    // A file `fetch` gave, with options: asked for by its path, and never read.
+    const fetched = await scope.fetch("answer.wasm");
+    const options = { builtins: ["js-string"], importedStringConstants: "str" };
+    const streamed = await wasm.instantiateStreaming(fetched, {}, options);
     expect(streamed.module).toBe(frame);
     expect(answerOf(streamed.instance)).toBe(42);
+    expect(fetched.bodyUsed).toBe(true);
+    // Its Blob, in a Response of the worker's, and a clone: the same file.
+    const blob = await (await scope.fetch("answer.wasm")).blob();
+    expect(await wasm.compileStreaming?.(new scope.Response(blob, wasmType))).toBe(frame);
+    const clone = (await scope.fetch("answer.wasm")).clone();
+    expect(await wasm.compileStreaming?.(clone)).toBe(frame);
+    // A Response of bytes the worker made: asked for by its bytes.
+    expect(await wasm.compileStreaming?.(new scope.Response(answerWasm(42), wasmType))).toBe(frame);
     expect(platform.compile).not.toHaveBeenCalled();
     expect(platform.compileStreaming).not.toHaveBeenCalled();
     expect(asked).toEqual([
-      { bytes: [...answerWasm(42)], options: undefined },
-      { bytes: [...answerWasm(42)], options: { builtins: ["js-string"] } },
+      { bytes: [...answerWasm(42)] },
+      { file: "answer.wasm", options },
+      { file: "answer.wasm" },
+      { file: "answer.wasm" },
+      { bytes: [...answerWasm(42)] },
     ]);
   });
 
@@ -167,17 +187,30 @@ describe("the world's WebAssembly (D161)", () => {
     const own = await wasm.instantiate(answerWasm(7));
     expect(answerOf((own as WebAssembly.WebAssemblyInstantiatedSource).instance)).toBe(7);
     expect(platform.compile).toHaveBeenCalledTimes(1);
-    expect(asked).toHaveLength(1);
+    // A file the frame does not give streams, unread, into the platform's compiler.
+    expect(await wasm.compileStreaming?.(scope.fetch("answer.wasm"))).toBeInstanceOf(
+      WebAssembly.Module,
+    );
+    expect(platform.compileStreaming).toHaveBeenCalledTimes(1);
+    expect(asked).toEqual([{ bytes: [...answerWasm(7)] }, { file: "answer.wasm" }]);
+    // A package file in a Response the platform refuses: its own error, nothing asked.
+    const file = await (await scope.fetch("answer.wasm")).blob();
+    const used = await scope.fetch("answer.wasm");
+    await used.arrayBuffer();
+    for (const refused of [
+      new scope.Response(file, { headers: { "Content-Type": "text/plain" } }),
+      new scope.Response(file, { ...wasmType, status: 404 }),
+      used,
+    ])
+      await expect(wasm.compileStreaming?.(refused)).rejects.toThrow(TypeError);
+    expect(asked).toHaveLength(2);
     const longer = new Uint8Array([...answerWasm(42), 0, 0]);
     await expect(wasm.compile(longer)).rejects.toThrow(WebAssembly.CompileError);
-    expect(asked).toHaveLength(1);
     // A Response from the network streams into the platform's compiler.
-    const remote = new Response(answerWasm(42), {
-      headers: { "Content-Type": "application/wasm" },
-    });
+    const remote = new scope.Response(answerWasm(42), wasmType);
     Object.defineProperty(remote, "url", { value: "https://example.org/a.wasm" });
     await wasm.compileStreaming?.(remote);
-    expect(platform.compileStreaming).toHaveBeenCalledTimes(1);
-    expect(asked).toHaveLength(1);
+    expect(platform.compileStreaming).toHaveBeenCalledTimes(5);
+    expect(asked).toHaveLength(2);
   });
 });

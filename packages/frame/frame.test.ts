@@ -135,20 +135,24 @@ function connectedFrame(policy: string) {
       await vi.waitFor(() => expect(boots).toHaveLength(count + 1));
       return boots[count] as (typeof boots)[number];
     },
-    /** The frame's answer to a request for `bytes`' Module: the Module, or `null`. */
-    ask(control: MessagePort, bytes: Uint8Array<ArrayBuffer>, extra: object = {}) {
+    /** The frame's answer to a request for a file's Module, by path or bytes: it, or `null`. */
+    ask(control: MessagePort, of: string | Uint8Array<ArrayBuffer>, extra: object = {}) {
       const id = ++asked;
       const answered = new Promise<unknown>((resolve) => {
         control.addEventListener("message", (event: MessageEvent) => {
           if (event.data.id !== id) return;
           // The bytes come back whatever the answer.
-          expect([...new Uint8Array(event.data.bytes)]).toEqual([...bytes]);
+          if (typeof of !== "string")
+            expect([...new Uint8Array(event.data.bytes)]).toEqual([...of]);
           resolve(event.data.module);
         });
         control.start();
       });
-      const copy = bytes.slice().buffer;
-      control.postMessage({ type: "module", id, bytes: copy, ...extra }, [copy]);
+      if (typeof of === "string") control.postMessage({ type: "module", id, file: of, ...extra });
+      else {
+        const copy = of.slice().buffer;
+        control.postMessage({ type: "module", id, bytes: copy, ...extra }, [copy]);
+      }
       return answered;
     },
   };
@@ -162,19 +166,22 @@ describe("the frame's compiled WebAssembly (D161)", () => {
     expect(first.compiles).toBe(true);
     expect(answerOf(await frame.ask(first.control, answerWasm(42)))).toBe(42);
     expect(compile).toHaveBeenCalledTimes(1);
-    // The same worker started again, and another worker of the frame: nothing compiles again.
+    // The same worker started again, and another worker of the frame, by path or by bytes:
+    // nothing compiles again.
     const again = await frame.start("one", { "answer.wasm": answerWasm(42) });
+    expect(answerOf(await frame.ask(again.control, "answer.wasm"))).toBe(42);
     expect(answerOf(await frame.ask(again.control, answerWasm(42)))).toBe(42);
     const other = await frame.start("two", { "lib.wasm": answerWasm(42) });
-    expect(answerOf(await frame.ask(other.control, answerWasm(42)))).toBe(42);
+    expect(answerOf(await frame.ask(other.control, "lib.wasm"))).toBe(42);
     expect(compile).toHaveBeenCalledTimes(1);
-    // Other bytes of the same size are no file of the worker's: no Module.
+    // A path it was not given, and other bytes of the same size, are no file of the worker's.
+    expect(await frame.ask(other.control, "answer.wasm")).toBeNull();
     expect(await frame.ask(other.control, answerWasm(7))).toBeNull();
 
     // A new frame (the engine closed, or another policy) starts with nothing.
     const next = connectedFrame(WASM_POLICY);
     const fresh = await next.start("one", { "answer.wasm": answerWasm(42) });
-    expect(answerOf(await next.ask(fresh.control, answerWasm(42)))).toBe(42);
+    expect(answerOf(await next.ask(fresh.control, "answer.wasm"))).toBe(42);
     expect(compile).toHaveBeenCalledTimes(2);
   });
 
@@ -200,6 +207,7 @@ describe("the frame's compiled WebAssembly (D161)", () => {
     const boot = await frame.start("one", { "answer.wasm": answerWasm(42) });
     expect(boot.compiles).toBe(false);
     expect(await frame.ask(boot.control, answerWasm(42))).toBeNull();
+    expect(await frame.ask(boot.control, "answer.wasm")).toBeNull();
     expect(compile).not.toHaveBeenCalled();
   });
 });

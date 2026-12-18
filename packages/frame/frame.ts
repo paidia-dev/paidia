@@ -42,28 +42,43 @@ const askId = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEG
 /** Any request for a Module: each is answered, with `null` when the frame cannot serve it. */
 const moduleAsk = object({ type: literal("module"), id: askId });
 
-/**
- * A request for the frame's compilation of the worker's `bytes` (transferred, and given back with
- * the answer) with these `WebAssemblyCompileOptions`. The frame hashes the bytes itself: a worker
- * of a sandboxed frame is no secure context in every browser, so it may have no `crypto.subtle`.
- */
-const moduleRequest = object(
-  {
-    type: literal("module"),
-    id: askId,
-    bytes: instance(ArrayBuffer, "ArrayBuffer"),
-    options: optional(
-      object(
-        {
-          builtins: optional(array(string({ maxLength: 64 }), { maxItems: 16 })),
-          importedStringConstants: optional(union([string({ maxLength: 1024 }), literal(null)])),
-        },
-        { strict: true },
-      ),
-    ),
-  },
-  { strict: true },
+/** `WebAssemblyCompileOptions`, as far as a request may carry them. */
+const compileOptions = optional(
+  object(
+    {
+      builtins: optional(array(string({ maxLength: 64 }), { maxItems: 16 })),
+      importedStringConstants: optional(union([string({ maxLength: 1024 }), literal(null)])),
+    },
+    { strict: true },
+  ),
 );
+
+/**
+ * A request for the frame's compilation, with these options, of one of the worker's files: named
+ * by its path, or by the worker's `bytes` (transferred, and given back with the answer). The frame
+ * hashes the bytes itself: a worker of a sandboxed frame is no secure context in every browser, so
+ * it may have no `crypto.subtle`.
+ */
+const moduleRequest = union([
+  object(
+    {
+      type: literal("module"),
+      id: askId,
+      file: string({ maxLength: 4096 }),
+      options: compileOptions,
+    },
+    { strict: true },
+  ),
+  object(
+    {
+      type: literal("module"),
+      id: askId,
+      bytes: instance(ArrayBuffer, "ArrayBuffer"),
+      options: compileOptions,
+    },
+    { strict: true },
+  ),
+]);
 type ModuleRequest = Infer<typeof moduleRequest>;
 type CompileOptions = ModuleRequest["options"];
 
@@ -81,14 +96,25 @@ interface Compiled {
   module: WebAssembly.Module;
 }
 
+interface Compiling {
+  key: string;
+  module: Promise<WebAssembly.Module | undefined>;
+  filed: Promise<void>;
+}
+
 interface Running {
   worker: Worker;
   ready: boolean;
   url: string;
-  /** The files the worker got, each once: the only bytes the frame compiles for it. */
+  /** The files the worker got, by path: the only bytes the frame compiles for it. */
+  paths: Map<string, Blob>;
+  /** The same, each once. */
   files: Blob[];
-  /** The files the frame compiled for it, with the options' key: each once per options. */
-  tried: Map<Blob, string>;
+  /**
+   * The files the frame compiles or compiled for it, each once per options: the options' key,
+   * the Module (undefined when it did not compile), and when it is filed.
+   */
+  tried: Map<Blob, Compiling>;
   /** The sha256 of each file the frame hashed for it. */
   hashes: Map<Blob, Promise<string>>;
   /** Its requests the frame serves now. */
@@ -132,8 +158,8 @@ export function serve(frame: Window): void {
   /**
    * Compiles the worker's files of `size` that the frame has not compiled for it with these
    * options, each filed under the sha256 of its bytes; one that does not compile files nothing.
-   * With `wanted`, only a file whose bytes hash to it, after hashing; without, the hash and the
-   * compilation run side by side.
+   * With `wanted`, only a file whose bytes hash to it, after hashing; without, each compiles
+   * first and is hashed after.
    */
   const compileHeld = async (
     running: Running,
@@ -142,26 +168,66 @@ export function serve(frame: Window): void {
     key: string,
     wanted?: string,
   ) => {
-    const todo = running.files.filter((b) => b.size === size && running.tried.get(b) !== key);
+    const todo = running.files.filter((b) => b.size === size && running.tried.get(b)?.key !== key);
     await Promise.all(
       todo.map(async (blob) => {
-        try {
-          if (wanted !== undefined && (await hashOf(running, blob)) !== wanted) return;
-          if (running.tried.get(blob) === key) return;
-          running.tried.set(blob, key);
-          const [sha256, module] = await Promise.all([
-            hashOf(running, blob),
-            WebAssembly.compileStreaming(
-              new Response(blob, { headers: { "Content-Type": "application/wasm" } }),
-              options,
-            ),
-          ]);
-          compiled.set(sha256, { size, options: key, module });
-        } catch {
-          // Not WebAssembly, or not with these options: the worker compiles its bytes itself.
-        }
+        if (wanted !== undefined && (await hashOf(running, blob).catch(() => "")) !== wanted)
+          return;
+        await compileOne(running, blob, options, key).filed;
       }),
     );
+  };
+
+  /**
+   * Compiles one held file with these options, once per worker, and files it under its sha256,
+   * hashed once it compiled: the Module is there before it is filed, and a first start's
+   * compilation shares the processor with no hash.
+   */
+  const compileOne = (
+    running: Running,
+    blob: Blob,
+    options: CompileOptions,
+    key: string,
+  ): Compiling => {
+    const tried = running.tried.get(blob);
+    if (tried?.key === key) return tried;
+    const module = WebAssembly.compileStreaming(
+      new Response(blob, { headers: { "Content-Type": "application/wasm" } }),
+      options,
+    ).then(
+      (made) => made,
+      // Not WebAssembly, or not with these options: the worker compiles it itself.
+      () => undefined,
+    );
+    const filed = module.then(async (made) => {
+      if (made === undefined) return;
+      const sha256 = await hashOf(running, blob).catch(() => undefined);
+      if (sha256 !== undefined)
+        compiled.set(sha256, { size: blob.size, options: key, module: made });
+    });
+    const compiling = { key, module, filed };
+    running.tried.set(blob, compiling);
+    return compiling;
+  };
+
+  /** The Module filed under `sha256` for bytes of `size` and these options, if any. */
+  const found = (sha256: string, size: number, key: string) => {
+    const c = compiled.get(sha256);
+    return c !== undefined && c.size === size && c.options === key ? c.module : undefined;
+  };
+
+  /**
+   * The Module for one of the worker's files, by its path: the one filed under the file's sha256,
+   * else compiled now. A first start waits for no hash.
+   */
+  const moduleOfFile = async (running: Running, blob: Blob, options: CompileOptions) => {
+    const key = optionsKey(options);
+    const filed = [...compiled.values()].some((c) => c.size === blob.size && c.options === key);
+    if (filed) {
+      const known = found(await hashOf(running, blob), blob.size, key);
+      if (known !== undefined) return known;
+    }
+    return compileOne(running, blob, options, key).module;
   };
 
   /**
@@ -169,14 +235,9 @@ export function serve(frame: Window): void {
    * own files if need be. Meanwhile, unless one of that size is filed already (a worker started
    * again), the frame compiles what it holds of that size: a first start waits for no hash.
    */
-  const moduleFor = async (running: Running, request: ModuleRequest) => {
-    const { bytes, options } = request;
+  const moduleOfBytes = async (running: Running, bytes: ArrayBuffer, options: CompileOptions) => {
     const size = bytes.byteLength;
     const key = optionsKey(options);
-    const found = (sha256: string) => {
-      const c = compiled.get(sha256);
-      return c !== undefined && c.size === size && c.options === key ? c.module : undefined;
-    };
     const under = `${size} ${key}`;
     const filed = [...compiled.values()].some((c) => c.size === size && c.options === key);
     let begun = filed ? undefined : compiling.get(under);
@@ -190,8 +251,15 @@ export function serve(frame: Window): void {
     }
     const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
     await begun;
-    if (found(sha256) === undefined) await compileHeld(running, size, options, key, sha256);
-    return found(sha256);
+    if (found(sha256, size, key) === undefined)
+      await compileHeld(running, size, options, key, sha256);
+    return found(sha256, size, key);
+  };
+
+  const moduleFor = (running: Running, request: ModuleRequest) => {
+    if ("bytes" in request) return moduleOfBytes(running, request.bytes, request.options);
+    const blob = running.paths.get(request.file);
+    return blob === undefined ? undefined : moduleOfFile(running, blob, request.options);
   };
 
   /** A worker's request for a Module, from its bootstrap (./bootstrap.ts): always answered. */
@@ -238,12 +306,27 @@ export function serve(frame: Window): void {
       worker,
       ready: false,
       url,
+      paths: new Map(Object.entries(files)),
       files: [...new Set(Object.values(files))],
       tried: new Map(),
       hashes: new Map(),
       asking: 0,
     };
     workers.set(id, running);
+    // A worker started again: its files of a size the frame compiled are hashed now, one after
+    // another, while it boots, so that its requests find their Modules without waiting.
+    if (compiles) {
+      const sizes = new Set([...compiled.values()].map((c) => c.size));
+      let next = Promise.resolve();
+      for (const blob of running.files)
+        if (sizes.has(blob.size))
+          next = next.then(() =>
+            hashOf(running, blob).then(
+              () => undefined,
+              () => undefined,
+            ),
+          );
+    }
     const control = new MessageChannel();
     control.port1.onmessage = (event: MessageEvent) => {
       if (workers.get(id) !== running) return;

@@ -1,11 +1,11 @@
 /**
  * A worker started again in the same frame compiles none of its WebAssembly again (docs/plan.md
- * D161). The `wasm-restart` test package compiles two files before it is ready, one streamed and
- * one from its bytes, and dies on Run of `die`; the host starts it again in the same frame. The
- * frame compiles both files for the first start and none for the second, and hands the worker
- * its Modules each time; the worker gives the same answers. The counts are taken in the frame's
- * own realm (Playwright runs the script below in every frame before its own scripts), around the
- * platform's functions the frame calls.
+ * D161). The `wasm-restart` test package compiles two files before it is ready, one streamed
+ * from a Response of its own (asked for by path) and one from its bytes, and dies on Run of `die`;
+ * the host starts it again in the same frame. The frame compiles both files for the first start
+ * and none for the second, and hands the worker its Modules each time; the worker gives the same
+ * answers. The counts are taken in the frame's own realm (Playwright runs the script below in
+ * every frame before its own scripts), around the platform's functions the frame calls.
  */
 import { expect, type Frame, type Page, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
@@ -16,6 +16,8 @@ const dying = "playground:///wasm-restart/die.wasmrestart";
 interface Counts {
   compiled: number;
   posted: number;
+  /** Answers that gave bytes back: requests by bytes, not by path. */
+  bytes: number;
 }
 
 /** The sandbox frame that runs the package's worker. */
@@ -39,7 +41,7 @@ test("a worker started again in its frame compiles none of its WebAssembly again
   await page.addInitScript(() => {
     // In the sandbox frame only: what it compiles, and the Modules it posts to its workers.
     if (self.origin !== "null") return;
-    const counts: Counts = { compiled: 0, posted: 0 };
+    const counts: Counts = { compiled: 0, posted: 0, bytes: 0 };
     (self as unknown as { counts: Counts }).counts = counts;
     const wasm = WebAssembly as unknown as Record<string, (...args: unknown[]) => unknown>;
     for (const name of ["compile", "compileStreaming", "instantiate", "instantiateStreaming"]) {
@@ -51,8 +53,9 @@ test("a worker started again in its frame compiles none of its WebAssembly again
     }
     const post = MessagePort.prototype.postMessage;
     MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...rest) {
-      const said = message as { type?: unknown; module?: unknown } | null;
+      const said = message as { type?: unknown; module?: unknown; bytes?: unknown } | null;
       if (said?.type === "module" && said.module instanceof WebAssembly.Module) counts.posted++;
+      if (said?.type === "module" && said.bytes instanceof ArrayBuffer) counts.bytes++;
       return (post as (...args: unknown[]) => void).call(this, message, ...rest);
     } as typeof post;
   });
@@ -70,7 +73,7 @@ test("a worker started again in its frame compiles none of its WebAssembly again
   expect(await run(page, main)).toContain("sum 49");
   const frame = await frameOf(page);
   // The first start: the frame compiled both files and posted both Modules.
-  expect(await counts(frame)).toEqual({ compiled: 2, posted: 2 });
+  expect(await counts(frame)).toEqual({ compiled: 2, posted: 2, bytes: 1 });
 
   expect(await run(page, dying)).toContain("dying");
   // The worker dies and starts again in the same frame: both Modules posted again, none compiled.
@@ -79,6 +82,6 @@ test("a worker started again in its frame compiles none of its WebAssembly again
     .poll(() => page.evaluate(() => window.harness.state("wasm-restart").kind))
     .toBe("ready");
   expect(await run(page, main)).toContain("sum 49");
-  expect(await counts(frame)).toEqual({ compiled: 2, posted: 4 });
+  expect(await counts(frame)).toEqual({ compiled: 2, posted: 4, bytes: 2 });
   expect(page.frames().filter((f) => f.url().includes("/frame/"))).toHaveLength(1);
 });

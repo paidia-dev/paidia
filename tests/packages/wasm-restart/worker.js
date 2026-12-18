@@ -1,13 +1,22 @@
 // A worker that compiles two WebAssembly files before it says it is ready (D161): `answer.wasm`
-// streamed from `fetch`, `seven.wasm` from its bytes, the two ways a package compiles. Each
+// streamed from a Response of its own made of the Blob `fetch` gave, `seven.wasm` from its bytes,
+// the two ways a package compiles that the world tells apart (by path, by sha256). Each
 // exports `answer`; Run prints their sum. Run of a document that says `die` answers, then fails
 // with an error it does not catch, so the host starts the worker again. Written without this
 // repo's libraries.
 var documents = {};
 var modules = Promise.all([
-  WebAssembly.instantiateStreaming(fetch("answer.wasm")).then(function (r) {
-    return r.instance;
-  }),
+  fetch("answer.wasm")
+    .then(function (r) {
+      return r.blob();
+    })
+    .then(function (blob) {
+      var response = new Response(blob, { headers: { "Content-Type": "application/wasm" } });
+      return WebAssembly.instantiateStreaming(response);
+    })
+    .then(function (r) {
+      return r.instance;
+    }),
   fetch("seven.wasm")
     .then(function (r) {
       return r.arrayBuffer();

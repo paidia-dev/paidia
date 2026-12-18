@@ -3,9 +3,10 @@
  * before its entry: `fetch` of its own files and nothing else, `importScripts`
  * of its own scripts, `self.playground.{files,url,starting}`, its first
  * messages kept until it listens, and, in the sandbox frame, the frame's
- * compiled WebAssembly for the package's files (docs/plan.md D161). Shared by the sandbox frame's bootstrap (a blob:
- * worker in the browser) and the conformance kit (a Node worker thread), so
- * that the kit checks a package in the world it will have.
+ * compiled WebAssembly for the package's files (docs/plan.md D161). Shared by
+ * the sandbox frame's bootstrap (a blob: worker in the browser) and the
+ * conformance kit (a Node worker thread), so that the kit checks a package in
+ * the world it will have.
  *
  * This file is put into the worker as source (`installWorld.toString()`), so
  * it uses nothing from outside its own body.
@@ -36,6 +37,7 @@ type CompileOptions = WebAssembly.WebAssemblyCompileOptions;
 export interface WorldScope {
   fetch: (input: unknown, init?: unknown) => Promise<Response>;
   WebAssembly?: WorldWasm;
+  Response?: typeof Response;
   importScripts?: (...urls: string[]) => void;
   addEventListener(type: string, listener: unknown, options?: unknown): void;
   removeEventListener(type: string, listener: unknown, options?: unknown): void;
@@ -67,12 +69,13 @@ export interface WorldOptions {
    */
   network?: readonly string[];
   /**
-   * The frame's compilation of bytes that may be one of the package's files (D161): the bytes go
-   * to the frame (transferred) with the compile options, and come back with its Module for them,
-   * if it has one. Absent where the frame compiles nothing: the `plain` policy, the conformance kit.
+   * The frame's compilation of one of the package's files (D161), named by its path or by bytes
+   * that may be one (transferred to the frame, and given back), with the compile options: its
+   * Module, if it has one. Absent where the frame compiles nothing: the `plain` policy, the
+   * conformance kit.
    */
   compiled?: (
-    bytes: ArrayBuffer,
+    of: { file: string } | { bytes: ArrayBuffer },
     options: CompileOptions | undefined,
   ) => Promise<{ module?: WebAssembly.Module; bytes?: ArrayBuffer }>;
 }
@@ -120,6 +123,14 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     json: "application/json",
   };
 
+  /**
+   * The package file a Response or Blob holds as it is: a Response `fetch` made for one, and,
+   * where the frame compiles (below), what `blob()` and `clone()` make of such a Response and a
+   * Response made of such a Blob. A Blob does not change, so neither does what it holds.
+   */
+  const held = new WeakMap<object, string>();
+  const Made = scope.Response ?? Response;
+
   const listed = new Set(options.network ?? []);
   const platformFetch = scope.fetch?.bind(scope);
   /** The request for a listed origin, or undefined for any other. */
@@ -161,7 +172,9 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
       return Promise.reject(new TypeError("a playground's worker fetches only its own files"));
     }
     const type = types[path.slice(path.lastIndexOf(".") + 1)] ?? "application/octet-stream";
-    return Promise.resolve(new Response(blob, { headers: { "Content-Type": type } }));
+    const response = new Made(blob, { headers: { "Content-Type": type } });
+    held.set(response, path);
+    return Promise.resolve(response);
   };
 
   const platformImport = options.importScripts;
@@ -190,11 +203,11 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     ...(options.node ? { node: options.node } : {}),
   });
 
-  // WebAssembly (D161): bytes that are one of the package's files come compiled from the frame,
-  // which compiled them from the file it holds and keeps the Module for as long as it lives, so a
-  // worker started again compiles nothing twice. Other bytes compile here, as does
-  // `new WebAssembly.Module`, which cannot wait for the frame. The frame tells them apart by
-  // their sha256.
+  // WebAssembly (D161): one of the package's files comes compiled from the frame, which compiled
+  // it from the file it holds and keeps the Module for as long as it lives, so a worker started
+  // again compiles nothing twice. A Response that holds a package file asks for it by its path and
+  // is never read; other bytes the size of a file go to the frame, which tells them apart by their
+  // sha256. Anything else compiles here, as does `new WebAssembly.Module`, which cannot wait.
   const wasm = scope.WebAssembly;
   const ask = options.compiled;
   if (wasm !== undefined && ask !== undefined) {
@@ -203,7 +216,36 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
       compile: wasm.compile,
       instantiate: wasm.instantiate,
       compileStreaming: wasm.compileStreaming,
+      Response: scope.Response,
+      /** Every Response's class, `clone()`'s too: a subclass's instances are its instances. */
+      AnyResponse: Response,
     };
+    if (platform.Response !== undefined) {
+      // A WeakMap holds no primitive: `get` of one is undefined.
+      const kept = (from: unknown, made: object) => {
+        const path = held.get(from as object);
+        if (path !== undefined) held.set(made, path);
+      };
+      const { blob, clone } = platform.Response.prototype;
+      platform.Response.prototype.blob = function (this: Response) {
+        return blob.call(this).then((made) => {
+          kept(this, made);
+          return made;
+        });
+      };
+      platform.Response.prototype.clone = function (this: Response) {
+        const made = clone.call(this);
+        kept(this, made);
+        return made;
+      };
+      scope.Response = new Proxy(platform.Response, {
+        construct(target, args, newTarget) {
+          const made = Reflect.construct(target, args, newTarget) as Response;
+          kept(args[0], made);
+          return made;
+        },
+      });
+    }
     const sizes = new Set([...files.values()].map((blob) => blob.size));
     /** The options as the platform reads them (a WebIDL dictionary); throws where it would. */
     const read = (given: unknown): CompileOptions | undefined => {
@@ -230,7 +272,7 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
      */
     const moduleOf = async (bytes: Uint8Array<ArrayBuffer>, opts: CompileOptions | undefined) => {
       if (!sizes.has(bytes.byteLength)) return platform.compile(bytes, opts);
-      const answer = await ask(bytes.buffer, opts);
+      const answer = await ask({ bytes: bytes.buffer }, opts);
       if (answer.module !== undefined) return answer.module;
       if (answer.bytes === undefined) throw new TypeError("the frame did not give the bytes back");
       return platform.compile(answer.bytes, opts);
@@ -257,27 +299,38 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
         ? platform.instantiate(source, imports)
         : compile(source, given).then((module) => instantiated(module, imports));
     const streamed = platform.compileStreaming;
-    if (streamed !== undefined) {
+    const Platform = platform.Response === undefined ? undefined : platform.AnyResponse;
+    if (streamed !== undefined && Platform !== undefined) {
       const fromResponse = async (
         source: Response | PromiseLike<Response>,
         given?: CompileOptions,
       ) => {
         const response = await source;
-        const type = response instanceof Response ? response.headers.get("Content-Type") : null;
         let opts: CompileOptions | undefined;
         try {
           opts = read(given);
         } catch {
           return streamed(response, given);
         }
-        // Bytes in memory (a Response the worker made, or `fetch` of a package file) can be one of
-        // the package's files; one from the network streams into the platform's own compiler, as
-        // does one the platform refuses, for its own error.
-        return response instanceof Response &&
-          response.url === "" &&
-          response.ok &&
-          !response.bodyUsed &&
-          /^application\/wasm\s*(;|$)/i.test(type ?? "")
+        // Only a Response the platform would compile; any other streams into it, for its error.
+        if (
+          !(response instanceof Platform) ||
+          !response.ok ||
+          response.bodyUsed ||
+          !/^application\/wasm\s*(;|$)/i.test(response.headers.get("Content-Type") ?? "")
+        )
+          return streamed(response, given);
+        const file = held.get(response);
+        if (file !== undefined) {
+          const answer = await ask({ file }, opts);
+          if (answer.module === undefined) return streamed(response, given);
+          // Used, as the platform leaves it, but never read.
+          void response.body?.cancel().catch(() => {});
+          return answer.module;
+        }
+        // Bytes in memory (a Response the worker made) can be one of the package's files; one
+        // from the network streams into the platform's own compiler.
+        return response.url === ""
           ? moduleOf(new Uint8Array(await response.arrayBuffer()), opts)
           : streamed(response, given);
       };
