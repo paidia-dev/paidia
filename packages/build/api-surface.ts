@@ -12,6 +12,11 @@
  *   compiler as a bundler resolves it; an interface, class, enum or object type gives a line
  *   without its members and one per member (`<name>.<member>`); a subpath outside the semver
  *   guarantee (`OUTSIDE_SEMVER`, D150) is one line, `subpath <subpath>`, with none of its names;
+ * - a type computed from a value's type, one that names a `typeof` (`const METHOD:
+ *   Published<typeof ROWS>`, `type Item = Infer<typeof item>`, not generic), is the type the
+ *   compiler computes, its unions sorted: its
+ *   members are the computed type's, and the value is not recorded, only what its types name; so
+ *   a change of the value that leaves the computed type equal is no change;
  * - every declaration those types name that no export gives (`internal <name>`, in the package
  *   that declares it), the same way, and what its own types name; a path inside a package
  *   (`import("../x.ts").T`) is printed as `T`, so moving a file changes no line;
@@ -123,12 +128,107 @@ const MODIFIERS = /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?/;
 const printer = ts.createPrinter({ removeComments: true });
 /** A path inside a package (`import("../model/core-port.ts").X`): moving a file is no change. */
 const RELATIVE_IMPORT = /import\("\.{1,2}\/[^"]*"\)\./g;
+/** The file a node the compiler built is printed in: it has no text of its own. */
+const BUILT = ts.createSourceFile("built.d.ts", "", ts.ScriptTarget.ESNext);
 
 function print(node: ts.Node, file: ts.SourceFile): string {
   return oneLine(printer.printNode(ts.EmitHint.Unspecified, node, file)).replace(
     RELATIVE_IMPORT,
     "",
   );
+}
+
+/** Whether a type names a value's type (`typeof x`) anywhere inside it. */
+const namesValue = (node: ts.Node): boolean =>
+  ts.isTypeQueryNode(node) || (ts.forEachChild(node, namesValue) ?? false);
+
+/**
+ * The declared type of a variable, property or type alias that is computed from a value's type:
+ * one that names a `typeof` (`Published<typeof ROWS>`, `Infer<typeof item>`, `(typeof
+ * STATUSES)[number]`). What a user
+ * gets is the type the compiler computes, so that is what the baseline records (D102): a change
+ * of the value that leaves the computed type equal changes no line.
+ */
+function computedType(node: ts.Node): ts.TypeNode | undefined {
+  const type =
+    ts.isVariableDeclaration(node) ||
+    ts.isPropertySignature(node) ||
+    ts.isPropertyDeclaration(node) ||
+    ts.isTypeAliasDeclaration(node)
+      ? node.type
+      : undefined;
+  // A generic over it, an index into it or its keys; a bare `typeof f` stays as written.
+  const computes =
+    type !== undefined &&
+    (ts.isTypeReferenceNode(type)
+      ? (type.typeArguments?.some(namesValue) ?? false)
+      : (ts.isIndexedAccessTypeNode(type) || ts.isTypeOperatorNode(type)) && namesValue(type));
+  return computes && !generic(node) ? type : undefined;
+}
+
+/** Whether a declaration or one it is in takes type parameters: its type is not one type. */
+function generic(node: ts.Node | undefined): boolean {
+  for (let n = node; n !== undefined; n = n.parent)
+    if (
+      (ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isClassDeclaration(n)) &&
+      (n.typeParameters?.length ?? 0) > 0
+    )
+      return true;
+  return false;
+}
+
+/**
+ * The type the compiler computes for a type node, as a node it built (printed in `BUILT`). The
+ * compiler orders a union's members as it first met each, which an unrelated change can move:
+ * they are sorted by their text.
+ */
+function computedNode(checker: ts.TypeChecker, type: ts.TypeNode): ts.TypeNode | undefined {
+  const built = checker.typeToTypeNode(
+    checker.getTypeFromTypeNode(type),
+    type,
+    ts.NodeBuilderFlags.NoTruncation |
+      ts.NodeBuilderFlags.InTypeAlias |
+      ts.NodeBuilderFlags.IgnoreErrors,
+  );
+  if (built === undefined) return undefined;
+  const f = ts.factory;
+  const text = (n: ts.Node) => print(n, BUILT);
+  const [sorted] = ts.transform<ts.TypeNode>(built, [
+    (context) => {
+      const visit = (n: ts.Node): ts.Node => {
+        const v = ts.visitEachChild(n, visit, context);
+        if (!ts.isUnionTypeNode(v)) return v;
+        const types = [...v.types].sort((a, b) => {
+          const [x, y] = [text(a), text(b)];
+          return x < y ? -1 : x > y ? 1 : 0;
+        });
+        return f.updateUnionTypeNode(v, f.createNodeArray(types));
+      };
+      return (root) => visit(root) as ts.TypeNode;
+    },
+  ]).transformed;
+  return sorted;
+}
+
+/** A declaration with its type replaced. */
+function withType(node: ts.Node, type: ts.TypeNode): ts.Node {
+  const f = ts.factory;
+  if (ts.isVariableDeclaration(node))
+    return f.updateVariableDeclaration(node, node.name, node.exclamationToken, type, undefined);
+  if (ts.isPropertySignature(node))
+    return f.updatePropertySignature(node, node.modifiers, node.name, node.questionToken, type);
+  if (ts.isPropertyDeclaration(node))
+    return f.updatePropertyDeclaration(
+      node,
+      node.modifiers,
+      node.name,
+      node.questionToken ?? node.exclamationToken,
+      type,
+      undefined,
+    );
+  if (ts.isTypeAliasDeclaration(node))
+    return f.updateTypeAliasDeclaration(node, node.modifiers, node.name, node.typeParameters, type);
+  return node;
 }
 
 /** `const`, `let` or `var`, for a variable's declaration. */
@@ -162,16 +262,27 @@ function objectIn(
       members: o.members,
     };
   }
-  if (!ts.isTypeReferenceNode(type) || type.typeArguments === undefined) return undefined;
+  // `Schema<{ … }>`, or as the compiler prints a name out of scope, `import("…").Schema<{ … }>`.
+  if (!(ts.isTypeReferenceNode(type) || ts.isImportTypeNode(type)) || !type.typeArguments)
+    return undefined;
   const inner = type.typeArguments.map((a) => objectIn(a));
   const found = inner.filter((x) => x !== undefined);
   if (found.length !== 1) return undefined;
   const at = inner.findIndex((x) => x !== undefined);
   const [only] = found;
   if (only === undefined) return undefined;
-  const args = type.typeArguments.map((a, k) => (k === at ? only.emptied : a));
+  const args = f.createNodeArray(type.typeArguments.map((a, k) => (k === at ? only.emptied : a)));
   return {
-    emptied: f.updateTypeReferenceNode(type, type.typeName, f.createNodeArray(args)),
+    emptied: ts.isTypeReferenceNode(type)
+      ? f.updateTypeReferenceNode(type, type.typeName, args)
+      : f.updateImportTypeNode(
+          type,
+          type.argument,
+          type.attributes,
+          type.qualifier,
+          args,
+          type.isTypeOf,
+        ),
     members: only.members,
   };
 }
@@ -279,7 +390,8 @@ function memberKey(m: Member, file: ts.SourceFile): string {
   if (ts.isIndexSignatureDeclaration(m)) return "[]";
   const name = m.name;
   if (name === undefined) return "?";
-  return ts.isPrivateIdentifier(name) ? name.text : name.getText(file);
+  if (ts.isPrivateIdentifier(name)) return name.text;
+  return file === BUILT ? print(name, file) : name.getText(file);
 }
 
 /**
@@ -287,23 +399,40 @@ function memberKey(m: Member, file: ts.SourceFile): string {
  * line for the declaration without its members and one for each member, nested object types
  * split again (`Name.member.inner`).
  */
-function declarationLines(decl: ts.Node, key: string, top: boolean): [string, string][] {
-  const file = decl.getSourceFile();
+function declarationLines(
+  checker: ts.TypeChecker,
+  decl: ts.Node,
+  key: string,
+  top: boolean,
+  file: ts.SourceFile = decl.getSourceFile(),
+): [string, string][] {
   const prefix = top && ts.isVariableDeclaration(decl) ? `${keywordOf(decl)} ` : "";
   const text = (n: ts.Node) => `${prefix}${print(n, file).replace(top ? MODIFIERS : /^/, "")}`;
-  const parts = split(decl);
+  let parts = split(decl);
+  let members = file;
+  if (parts === undefined && file !== BUILT) {
+    // A type computed from a value's type: the computed type, its members as an object's.
+    const written = computedType(decl);
+    const built = written && computedNode(checker, written);
+    if (built !== undefined) {
+      const o = objectIn(built);
+      if (o === undefined) return [[key, text(withType(decl, built))]];
+      parts = { header: decl, members: o.members };
+      members = BUILT;
+    }
+  }
   if (parts === undefined) return [[key, text(decl)]];
   const out: [string, string][] = [[key, text(parts.header)]];
   const byKey = new Map<string, Member[]>();
   for (const m of parts.members) {
-    const k = memberKey(m, file);
+    const k = memberKey(m, members);
     byKey.set(k, [...(byKey.get(k) ?? []), m]);
   }
   for (const [k, ms] of byKey) {
     const [only] = ms;
     if (ms.length === 1 && only !== undefined)
-      out.push(...declarationLines(only, `${key}.${k}`, false));
-    else out.push([`${key}.${k}`, ms.map((m) => print(m, file)).join(" ; ")]);
+      out.push(...declarationLines(checker, only, `${key}.${k}`, false, members));
+    else out.push([`${key}.${k}`, ms.map((m) => print(m, members)).join(" ; ")]);
   }
   return out;
 }
@@ -348,15 +477,22 @@ function symbolLines(
     ];
   const merged = new Map<string, string[]>();
   for (const d of decls)
-    for (const [k, v] of declarationLines(d, key, true))
+    for (const [k, v] of declarationLines(checker, d, key, true))
       merged.set(k, [...(merged.get(k) ?? []), v]);
   return [...merged].map(([k, vs]) => [k, vs.join(" ; ")]);
 }
 
-/** The symbols a declaration's types name: references, `extends`, `typeof`, `import("…").X`. */
-function referenced(checker: ts.TypeChecker, decls: readonly ts.Node[]): ts.Symbol[] {
-  const out: ts.Symbol[] = [];
-  const visit = (n: ts.Node) => {
+/**
+ * The symbols a declaration's types name: references, `extends`, `typeof`, `import("…").X`. A
+ * value named inside a computed type (`computedType`) is `through`: the computed type is
+ * recorded in its place, and only what the value's own types name is followed.
+ */
+function referenced(
+  checker: ts.TypeChecker,
+  decls: readonly ts.Node[],
+): { symbol: ts.Symbol; through: boolean }[] {
+  const out: { symbol: ts.Symbol; through: boolean }[] = [];
+  const visit = (n: ts.Node, through: boolean) => {
     let at: ts.Node | undefined;
     if (ts.isTypeReferenceNode(n)) at = n.typeName;
     else if (ts.isExpressionWithTypeArguments(n)) at = n.expression;
@@ -369,11 +505,13 @@ function referenced(checker: ts.TypeChecker, decls: readonly ts.Node[]): ts.Symb
           ? at.name
           : at;
       const s = checker.getSymbolAtLocation(name);
-      if (s !== undefined) out.push(target(checker, s));
+      if (s !== undefined)
+        out.push({ symbol: target(checker, s), through: through && ts.isTypeQueryNode(n) });
     }
-    ts.forEachChild(n, visit);
+    const computed = computedType(n);
+    ts.forEachChild(n, (child) => visit(child, through || child === computed));
   };
-  for (const d of decls) visit(d);
+  for (const d of decls) visit(d, false);
   return out;
 }
 
@@ -485,6 +623,8 @@ export function packageSurfaces(
   };
   const queue: { symbol: ts.Symbol; via: string }[] = [];
   const seen = new Set<ts.Symbol>();
+  // The values named only inside a computed type: followed, not recorded.
+  const passed = new Set<ts.Symbol>();
   for (const t of typed) {
     const surface = surfaces.get(`${t.id}.txt`);
     const file = program.getSourceFile(t.file);
@@ -514,12 +654,16 @@ export function packageSurfaces(
   const internal = new Map<PackageId, Map<string, { symbol: ts.Symbol; via: string }[]>>();
   for (let i = 0; i < queue.length; i++) {
     const { symbol, via } = queue[i] as { symbol: ts.Symbol; via: string };
-    for (const r of referenced(checker, symbol.declarations ?? [])) {
+    for (const { symbol: r, through } of referenced(checker, symbol.declarations ?? [])) {
       if (seen.has(r) || !(r.flags & DECLARED)) continue;
       const id = owner(r);
       if (id === undefined) continue;
+      if (!passed.has(r)) queue.push({ symbol: r, via });
+      if (through) {
+        passed.add(r);
+        continue;
+      }
       seen.add(r);
-      queue.push({ symbol: r, via });
       const byName = internal.get(id) ?? new Map<string, { symbol: ts.Symbol; via: string }[]>();
       internal.set(id, byName);
       byName.set(r.name, [...(byName.get(r.name) ?? []), { symbol: r, via }]);

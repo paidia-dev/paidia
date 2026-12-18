@@ -108,6 +108,26 @@ describe("the API surface", () => {
     expect(s?.get("name . Item.kind")).toBe("kind: string;");
   });
 
+  it("records a type computed from a value's type as computed: a move of policy it hides is no change (D159)", () => {
+    // `Published` widens `none` and `check` and keeps `run`, as `protocol/methods.ts` does.
+    const at = (admits: string) =>
+      surfaceWith(
+        'import { type Published, ROWS } from "./methods";\nexport declare const METHOD: Published<typeof ROWS>;\n',
+        {
+          "methods.d.ts": `export type Published<T> = { readonly [N in keyof T]: { readonly [K in keyof T[N]]: K extends "admits" ? (T[N][K] extends "run" ? "run" : "none" | "check") : T[N][K] } };\nexport declare const ROWS: { readonly step: { readonly admits: ${admits}; readonly timeoutMs: number } };\n`,
+        },
+      );
+    const before = at('"none"');
+    const s = before.get("protocol.txt");
+    expect(s?.get("name . METHOD")).toBe("const METHOD: Published<typeof ROWS>");
+    expect(s?.get("name . METHOD.step.admits")).toBe('readonly admits: "check" | "none";');
+    expect([...(s?.keys() ?? [])].filter((k) => k.startsWith("internal ROWS"))).toEqual([]);
+    expect(report(diff(before, at('"check"')))).toBe("");
+    expect(report(diff(before, at('"run"')))).toContain(
+      'breaking: changed protocol.txt: name . METHOD.step.admits\n  was: readonly admits: "check" | "none";\n  now: readonly admits: "run";',
+    );
+  });
+
   it("reads back what it writes", () => {
     const s = surfaceWith("export type A = { a: 1 };\n").get("protocol.txt") ?? new Map();
     expect(parse(render(s))).toEqual(s);
