@@ -185,6 +185,8 @@ export interface LazyControl {
   readonly name: string;
   /** The key that presses it (`Control.key`): known before its chunk is, so a keymap loads none. */
   readonly key?: string;
+  /** Whether its key presses it in this playground; absent: in every one. Else the key is the editor's. */
+  readonly keyWhen?: (pg: PlaygroundCore) => boolean;
   readonly load: () => Promise<Control>;
 }
 

@@ -263,11 +263,17 @@ export interface KeyedControl {
   readonly name: string;
   /** In CodeMirror's notation: `Mod-Enter`. */
   readonly key: string;
+  /** Whether the key presses it in this playground (`LazyControl.keyWhen`); absent: in every one. */
+  readonly when?: (pg: PlaygroundCore) => boolean;
 }
 
 /** Every control with a key: the table's rows, then the site's in the order they were defined. */
 let keys: readonly KeyedControl[] = freeze(
-  CONTROLS.flatMap((row) => (row.key === undefined ? [] : [{ name: row.name, key: row.key }])),
+  CONTROLS.flatMap((row) =>
+    row.key === undefined
+      ? []
+      : [{ name: row.name, key: row.key, ...("keyWhen" in row && { when: row.keyWhen }) }],
+  ),
 );
 const keyListeners = new Set<() => void>();
 

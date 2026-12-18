@@ -5,7 +5,7 @@ import { english } from "../../data/messages.ts";
 import type * as ItemsText from "../../protocol/items-text.ts";
 import type * as Reader from "../../kernel/reader.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
-import { CONTROLS } from "./builtin.ts";
+import { CONTROLS, type LazyControl } from "./builtin.ts";
 import { createModel } from "../model/model.ts";
 import { pressControl, strokeOf } from "./control.ts";
 import {
@@ -19,6 +19,7 @@ import {
   controlSnapshot,
   defineControl,
   isBuiltIn,
+  type KeyedControl,
   keyed,
   keyOf,
   loadControl,
@@ -581,7 +582,13 @@ describe("keys", () => {
     expect(keyOf("nothing")).toBeUndefined();
     const before = keyed();
     for (const row of CONTROLS)
-      if (row.key !== undefined) expect(before).toContainEqual({ name: row.name, key: row.key });
+      if (row.key !== undefined)
+        expect(before).toContainEqual(expect.objectContaining({ name: row.name, key: row.key }));
+    // A row may say where its key presses it (`keyWhen`); `keyed()` carries it as `when`.
+    expectTypeOf<LazyControl["keyWhen"]>().toEqualTypeOf<
+      ((pg: PlaygroundCore) => boolean) | undefined
+    >();
+    expectTypeOf<KeyedControl["when"]>().toEqualTypeOf<LazyControl["keyWhen"]>();
     const heard = vi.fn();
     const off = onKeyed(heard);
     defineControl({ name: "acme.keyless", state });

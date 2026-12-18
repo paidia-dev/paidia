@@ -10,7 +10,8 @@
  *   character, Enter, Tab, Escape, the arrows) is the editor's: no control takes it, and
  *   `defineControl` refuses it. Typing stays typing, and Escape then Tab still leaves the editor.
  * - Any other key is the control's before the editor's own binding (Format's `Shift-Alt-f`,
- *   Rename's `F2`, select-all's `Mod-a`), as Run's `Mod-Enter` always was.
+ *   Rename's `F2`, select-all's `Mod-a`), as Run's `Mod-Enter` always was, unless its row says
+ *   the key applies only in some playgrounds (`keyWhen`).
  *
  * A chunk of its own, loaded with the editor; no CodeMirror, only its key tables (`w3c-keyname`).
  */
@@ -128,7 +129,14 @@ export const keyPresser =
   (pg: PlaygroundCore) =>
   (event: KeyboardEvent): boolean => {
     const name = controlOf(event);
-    if (name === undefined) return false;
+    // A key whose control does not apply here is the editor's.
+    if (
+      name === undefined ||
+      keyed()
+        .find((k) => k.name === name)
+        ?.when?.(pg) === false
+    )
+      return false;
     void pressControl(pg, name, event);
     return true;
   };
