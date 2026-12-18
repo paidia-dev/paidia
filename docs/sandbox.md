@@ -71,11 +71,25 @@ younger than 5 s, and no other playground used it. `click()`, `dispatchEvent`, a
 looks like an event, a `Proxy` of one and an event from another frame's realm do not count.
 Only a press on a control that names the act admits a foreign document: the toolbar's Run and
 Activate, the notice's buttons, a site's button with `command="--run"` or `--activate` (or
-`data-pg-act`), and the chord Mod+Enter in the editor. A control the site defined
-(`defineControl`) names no act: `control()` drops `act` from its state. A click in the editor
-admits nothing. A site's feature is never handed a press: its `beforeRun` and `hold` are told
-the kind of the start (`"reader"`, `"host"`, `"auto"`), not the event. A site's own Run button
-passes its handler's event:
+`data-pg-act`), and the chord Mod+Enter in the editor. The control pressed names the act: the
+first button or `<paidia-control>` on the event's path, before any field, editor or playground; an
+element around it, or around a playground, names nothing. A click the browser gives a button for
+the reader's press of something else names no act and no remote's host: a click on the button's
+`<label>`, the label's access key, Enter in a field of the form the button submits. The kernel
+tells it by what came before: no pointer went down on the button, and no Enter or Space on it,
+since the last click. Any other click with nothing before it is the reader's press of the button:
+its own `accesskey`, an assistive tool's activation. So such a click counts on a button that
+submits a form unless the key before it was in another field of that form, and never on a button
+with a `<label>`. Enter and Space name nothing either on a button that has the focus from such a
+click, or from a link to its `id` (the page's address too), until a pointer goes down on it or
+the reader's own key brings the focus back: Tab away and back. Give a Run button of your own
+`type="button"`, its own text and no `<label>`: a label is also the name an assistive tool reads
+for the button, and a reader who presses a labelled Run with such a tool is refused a document
+from a link. A control
+the site defined (`defineControl`) names no act: `control()` drops `act` from its state. A click
+in the editor admits nothing. A site's feature is never handed a press: its `beforeRun` and `hold`
+are told the kind of the start (`"reader"`, `"host"`, `"auto"`), not the event. A site's own Run
+button passes its handler's event:
 
 ```ts
 button.addEventListener("click", (event) => pg.run(undefined, { by: event }));
@@ -442,8 +456,14 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   alternative instead (see "Renderers"). A page that lets packages' renderers draw and cannot
   accept the leak uses no third-party language package, or pins the ones it uses (`integrity`).
 - **A site's control that markup may press.** A control defined with `command: true` is pressed
-  by any button of the page with `command="--<name>"`, and the press is the reader's act when an
-  element on the click's path carries `data-pg-act` (the kernel reads the path). A site that puts
-  markup from strangers on its pages (comments, a wiki) lets their buttons press it, and lets them
-  name the act. Such a site strips `data-pg-act`, `command` and `commandfor` from that markup, and
-  gives `command: true` only to a control whose press may come from anyone.
+  by any button of the page with `command="--<name>"`, and the press is the reader's act when the
+  button pressed carries `data-pg-act`. A site that puts markup from strangers on its pages
+  (comments, a wiki) lets their buttons press it, and lets them name the act. Their `<label for>`
+  (a click on its text, or its `accesskey`) and their `<input form>` (Enter in it, when the site's
+  button submits that form) press the site's own button too: the browser clicks the button, and
+  that click names no act (so it runs no foreign document) but runs the page's own code as the
+  button would. Such a site strips `data-pg-act`, `command`, `commandfor`, `for`, `form` and
+  `accesskey` from that markup, and gives `command: true` only to a control whose press may come
+  from anyone. `commandfor` also opens the site's `<dialog>`, which gives its first button the
+  focus: Enter or Space there is the reader's press, as after the site's own script moved the
+  focus.

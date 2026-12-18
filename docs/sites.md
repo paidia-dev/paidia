@@ -186,6 +186,9 @@ A button of your own is a `<paidia-control>`:
 
 Empty, it draws the toolbar's button (`::part(run)`, the same states); with an element inside, that
 element is the control and the element keeps its `disabled`, `aria-busy` and `aria-pressed`.
+Give a Run button of your own `type="button"`, its own text and no `<label>`: a press that reaches
+a button through its label, or through Enter in a field of the form it submits, runs no code that
+came from a link ([sandbox.md](sandbox.md#programs-from-elsewhere)).
 `Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts the
 code on the clipboard, or an output's text for `<paidia-control name="copy" output="…">`, and says
 "Copied" for about 2 s; `Download` saves a ZIP of the

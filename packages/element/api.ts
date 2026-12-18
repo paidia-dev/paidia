@@ -152,7 +152,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   format: "Formats the code with the language server (D94).",
   keymap: "Turns the Vim keys on or off.",
   refresh:
-    "Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless `data-pg-act` is on the click's path.",
+    "Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless the button pressed carries `data-pg-act`.",
   rename: "Opens the box for the new name of the name at the cursor.",
   "rerun-session":
     "Once the session's environment ended, runs the playgrounds that had run in it again, in order.",

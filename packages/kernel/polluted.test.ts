@@ -216,6 +216,9 @@ describe("a polluted Object.prototype (D109, D134)", () => {
     const second = await import("./reader.ts");
     named.mockRestore();
     vi.stubGlobal("document", new EventTarget());
+    // The window's own listener takes its options the same way.
+    const page = new EventTarget();
+    vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
     await polluted(() => startReader(), { [key]: value });
 
     expect(Reflect.deleteProperty(globalThis, marker)).toBe(false);

@@ -12,9 +12,12 @@
  * - it has not been used by another line of connections (`admit.ts` keeps that).
  *
  * A capture listener on the document records each trusted press's path as it is dispatched,
- * when the elements are as the reader saw them: which control names an act (`data-pg-act`) and
- * which registered element names the remote's host, connected, visible, with the host in its text
- * (`names()`).
+ * when the elements are as the reader saw them: which control names an act (`data-pg-act`, the
+ * control pressed only, `actOf`) and which registered element names the remote's host, connected,
+ * visible, with the host in its text (`names()`). A click the browser gives a control for the
+ * reader's press of something else (a `<label>` or its access key, Enter in a field of the
+ * control's form) names neither (`ownClick`, `pressedElsewhere`), and neither does Enter or Space
+ * on a control that has the focus from such a press (`lends`).
  *
  * Nothing here runs when the module is imported (the build drops modules without side
  * effects): `startReader()` installs the listener and takes the getters. It refuses to start a
@@ -93,8 +96,94 @@ const accessor = (target: object | undefined, name: string): Slot | undefined =>
 const presses = new WeakMap<object, Press>();
 /** The `command` events that were the reader's when they were dispatched (`isReaderPress`). */
 const commands = new WeakSet<object>();
-/** The most recent trusted click, until the task ends: a `command`'s `source` is looked up in it. */
-let recentClick: { event: object; press: Press; path: readonly Element[] } | undefined;
+/**
+ * The most recent trusted click, until the task ends: a `command`'s `source` is looked up in it.
+ * `forwarded`: the browser gave it to the control for a press elsewhere (`pressedElsewhere`).
+ */
+let recentClick:
+  | { event: object; press: Press; path: readonly Element[]; forwarded: boolean }
+  | undefined;
+
+/**
+ * The reader's own input behind what the browser does next (D157): the last trusted `pointerdown`
+ * or `keydown`, with its path. A click takes it: the click the browser dispatches next, on a
+ * `<label>`'s control say, has none. A key's goes when the focus moves, and all of it when the
+ * window loses the focus. A click the browser makes by itself sends mouse events at most, never
+ * a `pointerdown`.
+ */
+export interface Behind {
+  /** A pointer went down; else a key. */
+  readonly pointer: boolean;
+  /** The key was Enter or Space, on a control whose focus is the reader's (`lent`). */
+  readonly press: boolean;
+  /** The event's path, its target first. */
+  readonly path: readonly unknown[];
+}
+
+let behind: Behind | undefined;
+
+/**
+ * The element whose focus is not the reader's (D157): the browser put it there for the reader's
+ * press of something else, or for the page's address (`lends`). Enter and Space on it are no
+ * press, and a click with no press of its own names nothing there, until a pointer goes down on
+ * it or the reader's own key brings the focus.
+ */
+let lent: Element | undefined;
+
+/** Enter and Space press the control that has the focus. */
+const isPressKey = (key: unknown): boolean => key === "Enter" || key === " " || key === "Spacebar";
+
+/**
+ * Whether a trusted click has the reader's press of its target behind it: a pointer went down on
+ * it, or Enter or Space, since the last click.
+ */
+export const ownClick = (before: Behind | undefined, target: unknown): boolean =>
+  before !== undefined && (before.pointer || before.press) && before.path.includes(target);
+
+/**
+ * Whether the browser clicks `target` for the reader's press of something else: a `<label>` labels
+ * it (a click on the label, the label's access key), it submits its form and the key before was
+ * in another field of that form (the browser clicks a form's button inside the handling of Enter
+ * in a field, and at no other time), or it is no control at all. The label, the field and their
+ * `for` and `form` may be content's, and the browser makes the click trusted, so a click with no
+ * press of its own (`ownClick`) on such a target names no act and no host. A control's own
+ * `accesskey` and an assistive tool's activation also come with no press: they count on a control
+ * that nothing else presses. A labelled button stays refused for them: the label, which may be
+ * content's, is the name an assistive tool reads for it.
+ */
+export function pressedElsewhere(target: Element | undefined, before: Behind | undefined): boolean {
+  if (target?.localName === "paidia-control") return false;
+  if (target?.localName !== "button") return true;
+  const { labels, form, type } = target as HTMLButtonElement;
+  if (labels?.length !== 0) return true;
+  const field = before?.pointer === false ? before.path[0] : undefined;
+  return (
+    form != null &&
+    type === "submit" &&
+    field !== target &&
+    (field as { form?: unknown } | undefined)?.form === form
+  );
+}
+
+/**
+ * Whether the focus that `target` gets is not the reader's (`lent`). It is theirs when a pointer
+ * went down on the target or a key came before (Tab, an arrow, an access key, whose click is
+ * judged by itself). Else it is lent when the target had a lent focus already (the window coming
+ * back), when it is the page's `:target` (a link to its id, the page's address), and when the
+ * browser gave it a click in this task (`forwarded`: a `<label>`, where the click comes first).
+ * Any other focus with no input before it is a script's or an assistive tool's, and counts.
+ * `startReader` lends a focus that was there before it by the same two signs.
+ */
+export function lends(
+  target: unknown,
+  before: Behind | undefined,
+  forwarded: boolean,
+  isTarget: boolean,
+  had: boolean,
+): boolean {
+  if (before !== undefined && (!before.pointer || before.path.includes(target))) return false;
+  return had || isTarget || forwarded;
+}
 
 /** Elements that name the remote's host, with the host each names (`names()`) and whether it is the question's button. */
 const naming = new Map<Element, { host: string; question: boolean }>();
@@ -123,16 +212,50 @@ function trusted(event: Event): boolean {
 const isElement = (node: unknown): node is Element =>
   typeof Element !== "undefined" && node instanceof Element;
 
-/** The acts the path names and the hosts it passed through, as the elements are now. */
+/** A control a press can be of: a button, or a `<paidia-control>`, which names its act itself. */
+const isControl = (el: Element): boolean =>
+  el.localName === "button" || el.localName === "paidia-control";
+
+/**
+ * What a press inside it belongs to, not to a control around it: a field, a link, the editor, a
+ * playground or an output.
+ */
+const isBoundary = (el: Element): boolean =>
+  /^(?:a|input|select|textarea|summary|paidia-playground|paidia-output|paidia-items)$/.test(
+    el.localName,
+  ) || el.hasAttribute("contenteditable");
+
+/**
+ * The act of the control pressed (D115, D157): the first button or `<paidia-control>` on the
+ * path, when no field, editor or playground comes before it; a button's own `data-pg-act`, else
+ * that of the `<paidia-control>` it is drawn in, when that is the next control on the path. An
+ * element around the control, or around a playground, names nothing: content that wraps a
+ * playground in `data-pg-act` makes no key or click inside it the reader's act.
+ */
+export function actOf(path: readonly Element[]): Act | undefined {
+  const named = (el: Element): Act | undefined => {
+    const act = el.getAttribute("data-pg-act");
+    return act === "run" || act === "activate" ? act : undefined;
+  };
+  const at = path.findIndex((el) => isControl(el) || isBoundary(el));
+  const pressed = path[at];
+  if (pressed === undefined || !isControl(pressed)) return undefined;
+  const own = named(pressed);
+  if (own !== undefined || pressed.localName === "paidia-control") return own;
+  const next = path.slice(at + 1).find((el) => isControl(el) || isBoundary(el));
+  return next?.localName === "paidia-control" ? named(next) : undefined;
+}
+
+/** The act the path names and the hosts it passed through, as the elements are now. */
 function record(event: Event, type: string, path: readonly Element[]): Press | undefined {
   const g = getters;
   if (!g) return undefined;
   const acts = new Set<Act>();
+  const act = actOf(path);
+  if (act !== undefined) acts.add(act);
   const hosts = new Set<string>();
   const asked = new Set<string>();
   for (const el of path) {
-    const act = el.getAttribute("data-pg-act");
-    if (act === "run" || act === "activate") acts.add(act);
     const named = naming.get(el);
     if (
       named !== undefined &&
@@ -163,12 +286,47 @@ function onDispatch(event: Event): void {
   try {
     const type = Reflect.apply(g.type, event, []) as string;
     if (!trusted(event)) return;
+    // A click takes the input behind it and a key replaces it, whatever fails below.
+    const before = behind;
+    if (type !== "focusin") behind = undefined;
     const path = event.composedPath().filter(isElement);
-    const press = record(event, type, path);
-    if (!press) return;
+    const target = path[0];
+    if (type === "pointerdown") {
+      behind = { pointer: true, press: false, path };
+      if (lent !== undefined && path.includes(lent)) lent = undefined;
+      return;
+    }
+    if (type === "focusin") {
+      // The key that brought the focus is behind no click on what has it now.
+      if (before?.pointer === false) behind = undefined;
+      const given = recentClick?.forwarded === true && recentClick.path[0] === target;
+      lent =
+        target !== undefined &&
+        lends(target, before, given, target.matches(":target"), target === lent)
+          ? target
+          : undefined;
+      return;
+    }
+    const recorded = record(event, type, path);
+    if (!recorded) return;
+    const onLent = lent !== undefined && path.includes(lent);
+    if (type === "keydown") {
+      const key = g.key ? Reflect.apply(g.key, event, []) : "";
+      behind = { pointer: false, press: isPressKey(key) && !onLent, path };
+    }
+    // What the browser gave the target names nothing, and neither does a key on a lent focus.
+    const forwarded =
+      type === "click" &&
+      !ownClick(before, target) &&
+      (pressedElsewhere(target, before) || target === lent);
+    if (forwarded && target?.matches(":focus")) lent = target;
+    const press: Press =
+      forwarded || (type === "keydown" && onLent)
+        ? { ...recorded, acts: new Set(), hosts: new Set(), asked: new Set() }
+        : recorded;
     presses.set(event, press);
     if (type === "click") {
-      recentClick = { event, press, path };
+      recentClick = { event, press, path, forwarded };
       setTimeout(() => {
         if (recentClick?.event === event) recentClick = undefined;
       }, 0);
@@ -176,6 +334,11 @@ function onDispatch(event: Event): void {
   } catch {
     // Not a real event: nothing is recorded.
   }
+}
+
+/** The window lost the focus: its own `blur`, not an element's passing through it. */
+function onBlur(event: Event): void {
+  if (event.target === globalThis) behind = undefined;
 }
 
 /**
@@ -221,8 +384,21 @@ export function startReader(): void {
     source: accessor(command, "source"),
     command: accessor(command, "command"),
   };
-  for (const type of ["click", "keydown"] as const)
+  // A focus from before these listeners is lent if it can be: the page's address or a click on
+  // a `<label>` may have given it.
+  const active = accessor(
+    typeof Document === "undefined" ? undefined : Document.prototype,
+    "activeElement",
+  );
+  const focused = active && Reflect.apply(active, document, []);
+  if (
+    isElement(focused) &&
+    (focused.matches(":target") || (focused as Partial<HTMLButtonElement>).labels?.length)
+  )
+    lent = focused;
+  for (const type of ["click", "keydown", "pointerdown", "focusin"] as const)
     document.addEventListener(type, onDispatch, own({ capture: true }));
+  addEventListener("blur", onBlur, own({ capture: true }));
   document.addEventListener("command", onCommand, own({ capture: true }));
   Object.defineProperty(
     globalThis,
@@ -291,9 +467,11 @@ export function inspect(by: unknown, now = performance.now()): Press | string {
       const name = g.command ? Reflect.apply(g.command, event, []) : undefined;
       const act: Act | undefined =
         name === "--run" ? "run" : name === "--activate" ? "activate" : undefined;
-      press = act
-        ? { ...click.press, event, acts: new Set([...click.press.acts, act]) }
-        : click.press;
+      // A click a label forwarded names no act, through a command neither.
+      press =
+        act && !click.forwarded
+          ? { ...click.press, event, acts: new Set([...click.press.acts, act]) }
+          : click.press;
     } else if (type === "click") {
       if (!press) return "a click the page's listener did not see";
     } else if (type === "keydown") {
@@ -301,8 +479,7 @@ export function inspect(by: unknown, now = performance.now()): Press | string {
       if (g.repeat && Reflect.apply(g.repeat, event, [])) return "a repeating key";
       if (g.composing && Reflect.apply(g.composing, event, [])) return "a key during composition";
       const key = type === "keydown" && g.key ? (Reflect.apply(g.key, event, []) as string) : "";
-      if (!(key === "Enter" || key === " " || key === "Spacebar"))
-        return "a key that does not press";
+      if (!isPressKey(key)) return "a key that does not press";
       if (key !== "Enter" && !press.acts.size) return "a key on no control";
     } else return `a ${type} event does not press`;
     return press;

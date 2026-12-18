@@ -126,6 +126,274 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
+  /** Opens the page with a link's document in playground `id`. */
+  async function openWith(page: Page, id: string): Promise<void> {
+    await page.goto(`${SITE}/reader.html`);
+    const fragment = await link(page, id, `echo from ${id}`);
+    await page.goto("about:blank");
+    await page.goto(`${SITE}/reader.html#${fragment}`);
+    // It loads near the viewport (D110).
+    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+    await expect(page.locator(`#${id} .cm-content`)).toContainText(`echo from ${id}`);
+  }
+
+  /** Each click and Enter on `wrapper` asks `id` to run with it; the outcomes are kept. */
+  async function runOnPress(page: Page, wrapper: string, id: string): Promise<void> {
+    await page.evaluate(
+      ([wrapper, id]) => {
+        const w = window as unknown as { outcomes: string[] };
+        w.outcomes ??= [];
+        const run = (event: Event) =>
+          void (document.getElementById(id as string) as El).run("run", { by: event }).then(
+            () => w.outcomes.push("ran"),
+            (e: { code?: string }) => w.outcomes.push(e.code ?? "error"),
+          );
+        const at = document.getElementById(wrapper as string) as HTMLElement;
+        at.addEventListener("click", run);
+        at.addEventListener("keydown", (event) => {
+          if ((event as KeyboardEvent).key === "Enter") run(event);
+        });
+      },
+      [wrapper, id],
+    );
+  }
+
+  const outcomes = (page: Page) =>
+    page.evaluate(() => (window as unknown as { outcomes: string[] }).outcomes);
+
+  for (const [wrapper, id, what] of [
+    ["wrap", "w", "a <div data-pg-act>"],
+    ["bwrap", "x", "a <button data-pg-act>"],
+    ["lwrap", "y", "a <label>"],
+  ] as const)
+    test(`is not run by a click or a key inside content that wraps it in ${what}`, {
+      tag: "@cross-browser",
+    }, async ({ page }) => {
+      await openWith(page, id);
+      await runOnPress(page, wrapper, id);
+      // The press is in the playground's editor, no control of it.
+      await page.locator(`#${id} .cm-content`).click();
+      await page.keyboard.press("Enter");
+      // The click and the key; a label also gives its playground the click (Firefox).
+      await expect.poll(async () => (await outcomes(page)).length).toBeGreaterThanOrEqual(2);
+      expect(new Set(await outcomes(page))).toEqual(new Set(["foreign-code"]));
+      expect(await page.locator("iframe").count()).toBe(0);
+    });
+
+  test("is not run by a click on content's <label> for the site's own Run button", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await open(page);
+    // The site's button names the act; content's label forwards its click there.
+    await runOnPress(page, "site-act", "a");
+    await page.locator("#for-act").click();
+    await expect.poll(() => outcomes(page)).toEqual(["foreign-code"]);
+    // A site's button in a <paidia-control>, and one with a command: the label's click is seen,
+    // and nothing runs.
+    const clicks = await page.evaluate(() => {
+      const w = window as unknown as { clicks: string[] };
+      w.clicks = [];
+      for (const id of ["site-ctl-button", "site-run"])
+        document.getElementById(id)?.addEventListener("click", (e) => {
+          if (e.isTrusted) w.clicks.push(id);
+        });
+      return "CommandEvent" in window;
+    });
+    await expect(page.locator("#site-ctl")).toHaveAttribute("data-pg-act", "run");
+    await page.locator("#for-ctl").click();
+    if (clicks) await page.locator("#for-run").click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { clicks: string[] }).clicks))
+      .toEqual(clicks ? ["site-ctl-button", "site-run"] : ["site-ctl-button"]);
+    // The control's run was refused, and no engine started.
+    await expect(page.locator("#a .pg-output")).toHaveAttribute("data-status", "failed");
+    expect(await page.locator("iframe").count()).toBe(0);
+    // The site's button itself, pressed, runs it.
+    await page.locator("#site-ctl-button").click();
+    await expect(page.locator("#a .pg-output")).toHaveAttribute("data-status", "ok");
+    await expect(page.locator("#a .pg-output")).toContainText("from a");
+  });
+
+  /**
+   * Presses an access key, with the chords of Linux and Windows. Chromium presses one only for a
+   * system key from its protocol; Playwright's WebKit presses none, so its rows are the others.
+   */
+  async function accessKey(page: Page, browserName: string, key: string): Promise<void> {
+    if (browserName !== "chromium") return page.keyboard.press(`Alt+Shift+${key}`);
+    const cdp = await page.context().newCDPSession(page);
+    const system = (type: string, name: string, code: number, modifiers = 1) =>
+      cdp.send("Input.dispatchKeyEvent", {
+        type: type as "rawKeyDown",
+        modifiers,
+        key: name,
+        windowsVirtualKeyCode: code,
+        nativeVirtualKeyCode: code,
+        isSystemKey: modifiers === 1,
+        ...(type === "char" ? { text: name, unmodifiedText: name } : {}),
+      });
+    const code = key.toUpperCase().charCodeAt(0);
+    await system("rawKeyDown", "Alt", 18);
+    for (const type of ["rawKeyDown", "char", "keyUp"]) await system(type, key, code);
+    await system("keyUp", "Alt", 18, 0);
+    await cdp.detach();
+  }
+
+  test("is not run by a click the browser gives the site's Run button for a press elsewhere", {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    await open(page);
+    await page.evaluate(() => {
+      // The page's policy refuses the submission itself; the site handles it.
+      document.getElementById("site-form")?.addEventListener("submit", (e) => e.preventDefault());
+    });
+    const expected: string[] = [];
+
+    // Enter in content's field of the site's form: the browser clicks the form's button.
+    await runOnPress(page, "site-submit", "b");
+    await page.locator("#for-form").focus();
+    await page.keyboard.press("Enter");
+    expected.push("foreign-code");
+    await expect.poll(() => outcomes(page)).toEqual(expected);
+
+    await runOnPress(page, "site-act", "a");
+    if (browserName !== "webkit") {
+      // The access key of content's label for the site's button.
+      await accessKey(page, browserName, "j");
+      expected.push("foreign-code");
+      await expect.poll(() => outcomes(page)).toEqual(expected);
+    }
+    expect(await page.locator("iframe").count()).toBe(0);
+
+    // A press of the button right after a click on its label is the reader's, also when the
+    // page handles both without a task between them: Chromium takes the input queued.
+    const centre = async (selector: string): Promise<{ x: number; y: number }> => {
+      const box = await page.locator(selector).boundingBox();
+      if (!box) throw new Error(`${selector} is not drawn`);
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    await page.locator("#site-act").scrollIntoViewIfNeeded();
+    if (browserName === "chromium") {
+      const cdp = await page.context().newCDPSession(page);
+      const sent: Promise<unknown>[] = [];
+      for (const point of [await centre("#for-act"), await centre("#site-act")])
+        for (const type of ["mouseMoved", "mousePressed", "mouseReleased"] as const)
+          sent.push(
+            cdp.send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 }),
+          );
+      await Promise.all(sent);
+    } else {
+      await page.locator("#for-act").click();
+      await page.locator("#site-act").click();
+    }
+    expected.push("foreign-code", "ran");
+    await expect.poll(() => outcomes(page)).toEqual(expected);
+
+    // The submit button's own access key is the site's, and comes with no pointer and no key on
+    // the button, as an assistive tool's press does: the reader's press of it, once the last key
+    // was not in a field of its form.
+    if (browserName !== "webkit") {
+      await page.locator("#neutral").click();
+      await accessKey(page, browserName, "q");
+      expected.push("ran");
+      await expect.poll(() => outcomes(page)).toEqual(expected);
+    }
+  });
+
+  /** Holds the page's script until `release()`. */
+  async function holdScript(page: Page): Promise<{ release(): void }> {
+    let release = (): void => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(`${SITE}/element/define.js`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    return { release: () => release() };
+  }
+
+  test("is not run by Enter or Space on a Run button whose focus a press elsewhere gave it", {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    await open(page);
+    await runOnPress(page, "site-act", "a");
+    const expected: string[] = [];
+    const refused = async (count: number): Promise<void> => {
+      for (let n = 0; n < count; n++) expected.push("foreign-code");
+      await expect.poll(() => outcomes(page)).toEqual(expected);
+    };
+    // A click on content's label is refused, and leaves the focus on the site's button.
+    await page.locator("#for-act").click();
+    await refused(1);
+    await expect(page.locator("#site-act")).toBeFocused();
+    // Space clicks the button; Enter is a press by itself and clicks it too.
+    await page.keyboard.press("Space");
+    await refused(1);
+    await page.keyboard.press("Enter");
+    await refused(2);
+    // Content's link to the button's id gives it the focus too.
+    await page.locator("#neutral").click();
+    await page.locator("#to-act").click();
+    await expect(page.locator("#site-act")).toBeFocused();
+    await page.keyboard.press("Space");
+    await refused(1);
+    if (browserName !== "webkit") {
+      // And so does the label's access key.
+      await page.locator("#neutral").click();
+      await accessKey(page, browserName, "j");
+      await refused(1);
+      await expect(page.locator("#site-act")).toBeFocused();
+      await page.keyboard.press("Space");
+      await refused(1);
+    }
+    expect(await page.locator("iframe").count()).toBe(0);
+    // A pointer on the button is the reader's press of it.
+    await page.locator("#site-act").click();
+    expected.push("ran");
+    await expect.poll(() => outcomes(page)).toEqual(expected);
+
+    // A click on the label before the page's script has loaded lends the focus too.
+    const fragment = await link(page, "a", "echo from a again");
+    await page.goto("about:blank");
+    const script = await holdScript(page);
+    await page.goto(`${SITE}/reader.html#${fragment}`, { waitUntil: "commit" });
+    await page.locator("#for-act").click();
+    await expect(page.locator("#site-act")).toBeFocused();
+    script.release();
+    await expect(page.locator("#a .cm-content")).toContainText("echo from a again");
+    await runOnPress(page, "site-act", "a");
+    await page.keyboard.press("Space");
+    await expect.poll(() => outcomes(page)).toEqual(["foreign-code"]);
+  });
+
+  test("is not run by Space on a Run button that the page's address gave the focus", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    // The focus comes before the kernel's listeners or after them, as the browser has it.
+    await page.goto(`${SITE}/reader.html#site-act`);
+    await expect(page.locator("#site-act")).toBeFocused();
+    // It loads near the viewport (D110); a text that is not the page's, as a stored one is.
+    await page.locator("#a").scrollIntoViewIfNeeded();
+    await expect(page.locator("#a .cm-content")).toBeVisible();
+    await page.evaluate(() =>
+      (
+        document.getElementById("a") as El & {
+          playground?: { loadText(text: string, options: object): void };
+        }
+      ).playground?.loadText("echo stored", { provenance: "foreign" }),
+    );
+    await expect(page.locator("#a .cm-content")).toContainText("echo stored");
+    await runOnPress(page, "site-act", "a");
+    await page.keyboard.press("Space");
+    await expect.poll(() => outcomes(page)).toEqual(["foreign-code"]);
+    // Tab away and back: the focus is the reader's, and Space presses.
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#site-act")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect.poll(() => outcomes(page)).toEqual(["foreign-code", "ran"]);
+  });
+
   test("is not run for an event older than 5 s", { tag: "@cross-browser" }, async ({ page }) => {
     await open(page);
     const commands = await page.evaluate(() => "CommandEvent" in window);
