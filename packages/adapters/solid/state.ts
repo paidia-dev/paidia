@@ -16,7 +16,7 @@ import type {
 /**
  * What `createPlaygroundState` reads of a model: `select()`, typed by the model's snapshot `S`.
  * Every model has it: an element's and `createPlayground()`'s give a `PlaygroundSnapshot`,
- * `createModel()`'s the core's keys and those of the features it took.
+ * `createModel()`'s the core's keys, and each feature's as optional (D117).
  */
 export interface Selectable<S> {
   select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void };

@@ -54,7 +54,8 @@ the element, not a prop: listen on `element`. A named slot (`run-icon`) is a pro
 `configure({ base: "/…/" })` from `@paidia/core/element/define` before any Run: the frame documents
 come from that directory, never from an element's `base`, which names packages only.
 `usePlaygroundState(model, pick?)` reads any model, an element's, `createPlayground()`'s or
-`createModel()`'s, and types the slice by that model's snapshot; `useElementPlayground(ref)` gives
+`createModel()`'s, and types the slice by that model's snapshot (a bare model's has each
+feature's keys as optional: present once `use()` installed it); `useElementPlayground(ref)` gives
 an element's model. A component that reads one slice renders when the slice changes. In a React Server Component, pass
 `<StaticCode language code tokens? />` from `@paidia/react/server` as the children of `<Playground>`:
 the code reaches the page as spans, none of it as JavaScript (rendered where it hydrates, it is in

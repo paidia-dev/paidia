@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Type check only (`tsc`, in `lint`): each framework's model hook takes any model, a bare one from
 // `createModel()`, any `PlaygroundCore`, `createPlayground()`'s and an element's, and types the
-// slice by that model's snapshot (docs/plan.md D154). Here, not beside each hook: a framework
+// slice by that model's snapshot (docs/plan.md D154): a bare model's has each feature's keys as
+// optional, the same type before and after `use()` (D117). Here, not beside each hook: a framework
 // package may not import `@paidia/core`, which a site's bare model comes from.
 import type { createModel, createPlayground, PlaygroundCore } from "../../core/index.ts";
 import type { PaidiaPlaygroundElement } from "../../element/index.ts";
@@ -34,11 +35,14 @@ declare const angular: typeof angularSignal;
 
 /** The slice of each, read through every framework's hook. */
 export function slices(): void {
-  // A bare model: its own snapshot, the core's keys; a feature's key is refused.
+  // A bare model: its own snapshot, the core's keys, and each feature's as optional.
   expectTypeOf(react(bare, (s) => s.phase)).toEqualTypeOf<SnapshotOf<Bare>["phase"] | undefined>();
   expectTypeOf(react(bare)).toEqualTypeOf<SnapshotOf<Bare> | undefined>();
-  // @ts-expect-error: `diagnostics` is the `lsp` feature's, which a bare model has not taken
-  react(bare, (s) => s.diagnostics);
+  expectTypeOf(react(bare, (s) => s.diagnostics)).toEqualTypeOf<
+    SnapshotOf<PlaygroundCore>["diagnostics"] | undefined
+  >();
+  // @ts-expect-error: no feature has this key
+  react(bare, (s) => s.nothing);
   expectTypeOf(preact(bare, (s) => s.code)).toEqualTypeOf<string | undefined>();
   expectTypeOf(signal(bare, (s) => s.code).value).toEqualTypeOf<string | undefined>();
   expectTypeOf(vue(bare, (s) => s.code).value).toEqualTypeOf<string | undefined>();
@@ -62,8 +66,11 @@ export function slices(): void {
     )(),
   ).toEqualTypeOf<string | undefined>();
   expectTypeOf(angular(bare, (s) => s.code)()).toEqualTypeOf<string | undefined>();
-  // @ts-expect-error: `diagnostics` is the `lsp` feature's
-  angular(bare, (s) => s.diagnostics);
+  expectTypeOf(angular(bare, (s) => s.checked)()).toEqualTypeOf<
+    SnapshotOf<PlaygroundCore>["checked"] | undefined
+  >();
+  // @ts-expect-error: no feature has this key
+  angular(bare, (s) => s.nothing);
 
   // Any `PlaygroundCore`: a feature's key is there once that feature is in, so it may be absent.
   expectTypeOf(react(core, (s) => s.diagnostics)).toEqualTypeOf<

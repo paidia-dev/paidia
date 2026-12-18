@@ -37,6 +37,22 @@ describe("dependsOn", () => {
   });
 });
 
+describe("a bare model's snapshot (D117)", () => {
+  it("has a built-in feature's keys as optional, with or without use()", () => {
+    expectTypeOf<Model["snapshot"]["diagnostics"]>().toEqualTypeOf<
+      PlaygroundSnapshot["diagnostics"] | undefined
+    >();
+    const read = (model: Model) => model.select((s) => s.checked).get();
+    expectTypeOf<ReturnType<typeof read>>().toEqualTypeOf<
+      PlaygroundSnapshot["checked"] | undefined
+    >();
+    // The core's keys are always there.
+    expectTypeOf<ReturnType<Model["getSnapshot"]>["code"]>().toEqualTypeOf<string>();
+    // A playground's has them from the start, and is a bare model's.
+    expectTypeOf<PlaygroundSnapshot>().toExtend<ReturnType<Model["getSnapshot"]>>();
+  });
+});
+
 describe("a script's playground (D152)", () => {
   it("names the site's features, its input text, its notes and how long the cursor rests", () => {
     const make = (create: typeof createPlayground) =>

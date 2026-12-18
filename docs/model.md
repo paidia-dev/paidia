@@ -52,7 +52,10 @@ The features `@paidia/core` exports, each as `<name>Feature` with its API type (
 They are all of `FeatureApis`, so `await pg.feature("diff")` and `await pg.feature("session")`
 type-check. A bare model reads an option only once the feature that reads it is in: `notes`,
 `after` and `files` take `notesFeature`, `followDelay` takes `followFeature`; `features` (the
-site's, by name) is `createPlayground()`'s alone. Each is a `Feature<Api>`:
+site's, by name) is `createPlayground()`'s alone. A bare model's snapshot type has every
+built-in feature's keys as optional (`CoreSnapshot`, the same as `PlaygroundCoreSnapshot`):
+`pg.snapshot.diagnostics` is there once `use(lspFeature)` installed `lsp`, `undefined` before.
+Each is a `Feature<Api>`:
 `use()` takes a feature with `install(host)` alone, and the core's own gets what only it may have
 from the model, never from a type of this package.
 

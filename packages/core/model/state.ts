@@ -19,7 +19,8 @@ import { dispatch, featureStates } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer, remoteNow, remoteUnknown } from "./session.ts";
-import type { ModelSnapshot, Phase, PlaygroundEventMap, PlaygroundState } from "./types.ts";
+import type { PlaygroundCoreSnapshot } from "../facade.ts";
+import type { Phase, PlaygroundEventMap, PlaygroundState } from "./types.ts";
 
 /** A model's observable state: the store, the last state computed, the slices. */
 export class SnapshotState {
@@ -45,8 +46,11 @@ export class SnapshotState {
   }
 }
 
-/** What the core builds into the snapshot while cells and marks are still its own (D117). */
-export type CoreSnapshot = ModelSnapshot;
+/**
+ * A model's snapshot (D117): the core's keys, and each built-in feature's once `use()` installed
+ * it, so optional, as a site feature's are under `ext`. `PlaygroundCore`'s, by another name.
+ */
+export type CoreSnapshot = PlaygroundCoreSnapshot;
 
 /** The keys of the snapshot one concern owns. */
 interface SnapshotSlice {
