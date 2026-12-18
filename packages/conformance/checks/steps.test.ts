@@ -1,7 +1,7 @@
 /**
  * The kit's stepping section (docs/plan.md D95) on the steps test package: it passes as written,
  * and fails a worker that steps past the document, says what it checks in a wrong shape, or names
- * a feature the manifest does not declare.
+ * a feature the manifest does not declare, in a variant or for the remote.
  */
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -94,5 +94,17 @@ describe.concurrent("the kit's stepping section", () => {
     const features = (await checks(dir)).find((f) => f.check.endsWith("steps: features"));
     expect(features).toMatchObject({ ok: false });
     expect(features?.message).toMatch(/names inspect/);
+  });
+
+  it("takes a feature declared for the remote as declared (D160)", async () => {
+    const dir = await steps((w, source) => {
+      const worker = source.workers[0] as (typeof source.workers)[number];
+      const variant = worker.variants[0] as { features?: string[] };
+      variant.features = ["checking"];
+      worker.remote = { build: "a".repeat(64), features: ["inspect", "steps", "viewRange"] };
+      return w;
+    });
+    const features = (await checks(dir)).find((f) => f.check.endsWith("steps: features"));
+    expect(features).toMatchObject({ ok: true });
   });
 });

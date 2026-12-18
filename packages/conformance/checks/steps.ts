@@ -1,6 +1,7 @@
 /**
  * The kit's checks of stepping (docs/plan.md D95, docs/protocol.md §5.2.1), for a package whose
- * manifest declares `steps`, `checking`, `inspect` or `viewRange` in a variant. On workers of its
+ * manifest declares `steps`, `checking`, `inspect` or `viewRange`, in a variant or for the remote
+ * (`declaredFeatures`). On workers of its
  * own, initialized as a host that serves `checking` and renders every kind (the protocol's and the
  * package's), on the first example (the tag search alone tries the others, then puts the first back):
  *
@@ -24,6 +25,7 @@ import { Client, Router } from "../../kernel/node.ts";
 import {
   checkItem,
   checkingParams,
+  declaredFeatures,
   formatIssues,
   type Item,
   inspectResult,
@@ -85,9 +87,8 @@ export async function checkSteps(
   options: { patienceMs?: number | undefined },
   note: (check: string, ok: boolean, message?: string) => void,
 ): Promise<void> {
-  const declared = new Set(
-    manifest.workers.flatMap((w) => w.variants.flatMap((v) => v.features ?? [])),
-  );
+  // What a worker declares wherever it runs: a variant's list, or its remote's (D160).
+  const declared = new Set(manifest.workers.flatMap(declaredFeatures));
   if (![...declared].some((f) => DECLARED.has(f))) return;
   const example = manifest.examples[0];
   const at = (check: string) => `${label}: steps: ${check}`;

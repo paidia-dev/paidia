@@ -28,6 +28,7 @@ import {
   formatIssues,
   type Manifest,
   manifestSchema,
+  type RemoteDecl,
   type RemoteWorker,
   remoteWorkerSchema,
   sha256Hex,
@@ -88,7 +89,7 @@ function gzipped(path: string, bytes: Uint8Array): Uint8Array | undefined {
  */
 type SourceWorker = Omit<Manifest["workers"][number], "variants" | "remote"> & {
   variants: SourceVariant[];
-  remote?: { build?: string; startMs?: number };
+  remote?: Omit<RemoteDecl, "build"> & { build?: string };
 };
 
 export type ManifestSource = Omit<Manifest, "manifest" | "workers"> & {

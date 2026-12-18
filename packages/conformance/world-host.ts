@@ -3,7 +3,9 @@
  * worker, hosted under Node on stdin and stdout, for a remote (docs/plan.md
  * D71, docs/protocol.md §3.2). It is the kit's world (./node-host.ts,
  * ../frame/world.ts) behind LSP framing: the worker's first variant whose
- * probes this Node passes, with the package's files read from disk, no
+ * requirements hold under Node.js (every word of the vocabulary; one it does not
+ * know does not, D160) and whose probes this Node passes, with the package's files
+ * read from disk, no
  * network and no `process`. Every existing package runs on a remote this way,
  * unchanged.
  *
@@ -16,10 +18,12 @@ import {
   encodeFrame,
   formatIssues,
   FrameDecoder,
+  hostManifestSchema,
   type Manifest,
-  manifestSchema,
+  REQUIREMENTS,
   validate,
   type Variant,
+  type WorkerDecl,
 } from "../protocol/index.ts";
 import { hasProbe } from "./findings.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
@@ -35,13 +39,26 @@ export interface WorldIo {
   stderr: Writable;
 }
 
+/**
+ * The variants of `worker` that can run under this Node.js, in order: each requirement a word of
+ * `REQUIREMENTS`, which all hold here as the kernel's `NODE_REQUIREMENTS` says (a word this host
+ * does not know rules out only its variant, D160), and each probe passed. The world reads the
+ * vocabulary, not the kernel, so that a jail holds no kernel; a test holds the two equal.
+ */
+export function runnableVariants(worker: Pick<WorkerDecl, "variants">): Variant[] {
+  const holds = (need: string) => (REQUIREMENTS as readonly string[]).includes(need);
+  return worker.variants.filter(
+    (v) => (v.requires ?? []).every(holds) && (v.probes ?? []).every(hasProbe),
+  );
+}
+
 /** The exit status when the worker ends. */
 export async function runWorld(dir: string, workerId: string, io: WorldIo): Promise<number> {
   const say = (text: string) => io.stderr.write(`${text}\n`);
   let manifest: Manifest;
   try {
     const result = validate(
-      manifestSchema,
+      hostManifestSchema,
       JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")),
     );
     if (!result.ok) {
@@ -58,7 +75,7 @@ export async function runWorld(dir: string, workerId: string, io: WorldIo): Prom
     say(`the package has no worker ${workerId}`);
     return 2;
   }
-  const runnable = worker.variants.filter((v) => (v.probes ?? []).every(hasProbe));
+  const runnable = runnableVariants(worker);
   if (runnable.length === 0) {
     say(`no variant of worker ${workerId} can run in this Node.js`);
     return EXIT_NO_RUNTIME;
