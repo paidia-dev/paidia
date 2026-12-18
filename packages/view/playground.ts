@@ -299,9 +299,10 @@ export function mountPlayground(
   /** What a screen reader hears of the playground's state: loading, running, how a run ended (D61). */
   function said(): string {
     const tr = t();
-    const name = pg.language?.name ?? "";
-    if (loading()) return tr("loadingLanguage", { name });
-    if (pg.state.engine === "restarting") return tr("restarting", { name });
+    const name = pg.language?.name;
+    if (loading()) return name ? tr("loadingLanguage", { name }) : tr("loadingLanguageUnnamed");
+    if (pg.state.engine === "restarting")
+      return name ? tr("restarting", { name }) : tr("restartingUnnamed");
     const failed = playgroundFailure(pg, tr);
     if (failed) return failed;
     if (pg.state.engine === "ready" && pg.state.server === "starting") return tr("serverStarting");

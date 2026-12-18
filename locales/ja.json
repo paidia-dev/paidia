@@ -36,7 +36,6 @@
   "degraded": "このブラウザーでは {name} は {features} なしで動作します。",
   "outputsLabel": "出力",
   "exampleN": "サンプル {n}",
-  "theLanguage": "この言語",
   "packageNotLoaded": "パッケージを読み込めませんでした。",
   "downloading": "{name} をダウンロード中…",
   "downloadingPercent": "{name} をダウンロード中… {percent}",

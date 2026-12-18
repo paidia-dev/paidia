@@ -36,7 +36,6 @@
   "degraded": "В этом браузере {name} работает без функций: {features}.",
   "outputsLabel": "Вкладки вывода",
   "exampleN": "Пример {n}",
-  "theLanguage": "язык",
   "packageNotLoaded": "Пакет не загрузился.",
   "downloading": "Скачивается {name}…",
   "downloadingPercent": "Скачивается {name}… {percent}",

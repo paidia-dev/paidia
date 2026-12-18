@@ -36,7 +36,6 @@
   "degraded": "W tej przeglądarce {name} działa bez: {features}.",
   "outputsLabel": "Wyniki",
   "exampleN": "Przykład {n}",
-  "theLanguage": "język",
   "packageNotLoaded": "Nie udało się załadować pakietu.",
   "downloading": "Pobieranie: {name}…",
   "downloadingPercent": "Pobieranie: {name}… {percent}",

@@ -36,7 +36,6 @@
   "degraded": "In deze browser draait {name} zonder {features}.",
   "outputsLabel": "Uitvoer",
   "exampleN": "Voorbeeld {n}",
-  "theLanguage": "de taal",
   "packageNotLoaded": "Het pakket is niet geladen.",
   "downloading": "{name} downloaden…",
   "downloadingPercent": "{name} downloaden… {percent}",

@@ -97,6 +97,9 @@ describe("the toolbar's activity", () => {
     expect(playgroundActivity(fake({ state: { engine: "restarting" } }), 0, t).text).toBe(
       "Restarting Echo…",
     );
+    // Before the package names its language: a whole sentence, no noun filled in (D103).
+    const unnamed = { ...fake({ state: { engine: "starting" } }), language: undefined };
+    expect(playgroundActivity(unnamed, 0, t).text).toBe("Starting the language…");
     const server = playgroundActivity(fake({ state: { server: "starting" } }), 0, t);
     expect(server.kind).toBe("busy");
   });

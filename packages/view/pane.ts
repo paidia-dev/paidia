@@ -141,8 +141,10 @@ export function createPane(options: PaneOptions): Pane {
     // This browser runs a variant that lacks features the package declares: said here, with the
     // output the run fills, and below the code (D94).
     const lacks = pg.snapshot.degraded;
-    if (lacks.length > 0 && triggers.includes("run")) {
-      setText(degraded, t("degraded", { name: pg.language?.name ?? "", features: t.list(lacks) }));
+    // Only a loaded package has variants, so its language has a name.
+    const language = pg.language;
+    if (lacks.length > 0 && triggers.includes("run") && language) {
+      setText(degraded, t("degraded", { name: language.name, features: t.list(lacks) }));
       if (!degraded.parentNode) root.insertBefore(degraded, slot);
     } else degraded.remove();
     slot.hidden = !empty;

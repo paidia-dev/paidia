@@ -36,7 +36,6 @@
   "degraded": "في هذا المتصفح، تعمل {name} دون {features}.",
   "outputsLabel": "المخرجات",
   "exampleN": "مثال {n}",
-  "theLanguage": "اللغة",
   "packageNotLoaded": "تعذّر تحميل الحزمة.",
   "downloading": "جارٍ تنزيل {name}…",
   "downloadingPercent": "جارٍ تنزيل {name}… {percent}",

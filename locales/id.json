@@ -36,7 +36,6 @@
   "degraded": "Di browser ini {name} berjalan tanpa {features}.",
   "outputsLabel": "Tab output",
   "exampleN": "Contoh {n}",
-  "theLanguage": "bahasa ini",
   "packageNotLoaded": "Paket tidak dapat dimuat.",
   "downloading": "Mengunduh {name}…",
   "downloadingPercent": "Mengunduh {name}… {percent}",

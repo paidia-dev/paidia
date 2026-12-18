@@ -38,6 +38,8 @@ export interface Messages {
   downloadWords: string;
   /** What a screen reader hears while the language downloads and starts: {name} is the language. */
   loadingLanguage: string;
+  /** What a screen reader hears while the language downloads and starts, before its name is known. */
+  loadingLanguageUnnamed: string;
   /** Button that stops a running program. @max 14 */
   stop: string;
   /** Button that puts the original code back. @max 16 */
@@ -96,18 +98,24 @@ export interface Messages {
   exampleN: string;
 
   // ---- The status line
-  /** {name} in a sentence when the language's name is not known yet. */
-  theLanguage: string;
   /** The language package could not be fetched or is not valid. */
   packageNotLoaded: string;
   /** The language downloads: {name} is the language. */
   downloading: string;
+  /** The language downloads, before its name is known. */
+  downloadingUnnamed: string;
   /** The same with progress: {percent} is a percentage ("42%"). */
   downloadingPercent: string;
+  /** The language downloads, before its name is known: {percent} is a percentage ("42%"). */
+  downloadingPercentUnnamed: string;
   /** The engine starts: {name} is the language. */
   starting: string;
+  /** The engine starts, before the language's name is known. */
+  startingUnnamed: string;
   /** The engine starts again after a stop: {name} is the language. */
   restarting: string;
+  /** The engine starts again after a stop, before the language's name is known. */
+  restartingUnnamed: string;
   /** The engine did not start. */
   engineFailed: string;
   /** The language server (the part that gives hints and errors) starts. */

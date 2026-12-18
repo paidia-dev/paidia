@@ -36,7 +36,6 @@
   "degraded": "इस ब्राउज़र में {name} {features} के बिना चलता है।",
   "outputsLabel": "आउटपुट",
   "exampleN": "उदाहरण {n}",
-  "theLanguage": "भाषा पैकेज",
   "packageNotLoaded": "पैकेज लोड नहीं हुआ।",
   "downloading": "{name} डाउनलोड हो रहा है…",
   "downloadingPercent": "{name} डाउनलोड हो रहा है… {percent}",

@@ -36,7 +36,6 @@
   "degraded": "In questo browser {name} funziona senza {features}.",
   "outputsLabel": "Schede di output",
   "exampleN": "Esempio {n}",
-  "theLanguage": "questo linguaggio",
   "packageNotLoaded": "Il pacchetto non è stato caricato.",
   "downloading": "Download di {name}…",
   "downloadingPercent": "Download di {name}… {percent}",

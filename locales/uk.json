@@ -36,7 +36,6 @@
   "degraded": "У цьому браузері {name} працює без функцій: {features}.",
   "outputsLabel": "Вкладки виведення",
   "exampleN": "Приклад {n}",
-  "theLanguage": "мова",
   "packageNotLoaded": "Пакет не завантажився.",
   "downloading": "Завантажується {name}…",
   "downloadingPercent": "Завантажується {name}… {percent}",

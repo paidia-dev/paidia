@@ -36,7 +36,6 @@
   "degraded": "Trên trình duyệt này, {name} chạy mà không có {features}.",
   "outputsLabel": "Đầu ra",
   "exampleN": "Ví dụ {n}",
-  "theLanguage": "ngôn ngữ này",
   "packageNotLoaded": "Không tải được gói ngôn ngữ.",
   "downloading": "Đang tải xuống {name}…",
   "downloadingPercent": "Đang tải xuống {name}… {percent}",

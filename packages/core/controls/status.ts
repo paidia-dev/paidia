@@ -27,7 +27,8 @@ export function formatSeconds(ms: number, t: Translator = pageLanguage()): strin
  */
 export function playgroundStatus(pg: Playground, t: Translator = pageLanguage()): string {
   const state = pg.state;
-  const name = pg.language?.name ?? t("theLanguage");
+  // Before the package names its language, whole sentences of their own (D103).
+  const name = pg.language?.name;
   if (state.package === "failed") return state.error?.message ?? t("packageNotLoaded");
   const remote = state.remote;
   if (remote?.status === "queued")
@@ -37,20 +38,22 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
   if (failed && remote?.status === "refused" && remote.retrySeconds !== undefined)
     return t("remoteMaintenance", { host: remote.host, seconds: t.number(remote.retrySeconds) });
   switch (state.engine) {
-    case "loading":
-      return state.progress && state.progress.total > 0
-        ? t("downloadingPercent", {
-            name,
-            percent: t.number(
-              Math.min(1, Math.round((100 * state.progress.loaded) / state.progress.total) / 100),
-              { style: "percent" },
-            ),
-          })
-        : t("downloading", { name });
+    case "loading": {
+      const { progress } = state;
+      if (!progress || progress.total <= 0)
+        return name ? t("downloading", { name }) : t("downloadingUnnamed");
+      const percent = t.number(
+        Math.min(1, Math.round((100 * progress.loaded) / progress.total) / 100),
+        { style: "percent" },
+      );
+      return name
+        ? t("downloadingPercent", { name, percent })
+        : t("downloadingPercentUnnamed", { percent });
+    }
     case "starting":
-      return t("starting", { name });
+      return name ? t("starting", { name }) : t("startingUnnamed");
     case "restarting":
-      return t("restarting", { name });
+      return name ? t("restarting", { name }) : t("restartingUnnamed");
     case "failed":
       return state.error?.message ?? t("engineFailed");
   }

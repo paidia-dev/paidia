@@ -36,7 +36,6 @@
   "degraded": "{name} bu tarayıcıda şunlar olmadan çalışıyor: {features}.",
   "outputsLabel": "Çıktılar",
   "exampleN": "Örnek {n}",
-  "theLanguage": "Dil",
   "packageNotLoaded": "Paket yüklenemedi.",
   "downloading": "{name} indiriliyor…",
   "downloadingPercent": "{name} indiriliyor… {percent}",
