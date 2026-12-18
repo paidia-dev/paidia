@@ -130,6 +130,12 @@ export interface Connection extends Calls, Handshake {
   readonly admission: {
     /** A run's admission, alone: refused with `foreign-code`; the reader's press is recorded as consent. */
     admit(why: Why): void;
+    /**
+     * A check's admission, alone, before the document is told for one (a step, D95): refused with
+     * `foreign-code` unless the reader admitted the text, or `why`'s press does now; the press is
+     * recorded for a check, never for a run.
+     */
+    check(why: Why): void;
     /** Whether `by` is the reader's press: a trusted, recent event nothing else used; kept for this document's line. */
     reader(by: By): boolean;
     /** The reader typed in the editor, from `before` to `after`: after their first press on a foreign document the new text carries the admission. */
@@ -478,6 +484,10 @@ function connect(
       // The run's own admission: the text an autorun may send is the one admitted now.
       if (isAutorun(why.by) && !autorunTexts.has(why.by))
         autorunTexts.set(why.by, why.document.text);
+    },
+    check: (why: Why) => {
+      noted(why);
+      admit("check", why);
     },
     reader: (by: By) => admission.reader(by),
     carry: (before: string, after: string) => admission.carry(before, after),

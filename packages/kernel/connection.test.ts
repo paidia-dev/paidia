@@ -199,7 +199,7 @@ describe("a connection (D111)", () => {
       "unshare",
       "uri",
     ]);
-    expect(names(conn.admission)).toEqual(["admit", "carry", "dropCarry", "reader"]);
+    expect(names(conn.admission)).toEqual(["admit", "carry", "check", "dropCarry", "reader"]);
     expect(names(conn.remote)).toEqual(["allow", "consented", "facts", "names", "workers"]);
     expect(names(conn.package)).toEqual([
       "base",
@@ -251,6 +251,26 @@ describe("a connection (D111)", () => {
     await expect(
       conn.call(METHOD.produce, produce, asks("host", { ...foreign, text: "other()" })),
     ).rejects.toMatchObject({ code: "foreign-code" });
+  });
+
+  it("admits a check alone: a sync of that text passes, a run of it does not (D95)", async () => {
+    const { conn, engine } = await connection("foreign");
+    const foreign = { provenance: "foreign" as const, text: "evil()" };
+    const open = {
+      method: "textDocument/didOpen" as const,
+      params: { textDocument: { uri: conn.uri, languageId: "toy", version: 1, text: "evil()" } },
+    };
+    expect(() => conn.admission.check(why("host", foreign))).toThrow(/share link/);
+    expect(() => conn.sync(open, why("host", foreign))).toThrow(/share link/);
+    conn.admission.check(why(reader, foreign));
+    conn.sync(open, why("host", foreign));
+    expect(JSON.parse(engine.sent.at(-1) as string)).toMatchObject({
+      method: "textDocument/didOpen",
+    });
+    await expect(conn.call(METHOD.produce, produce, asks("host", foreign))).rejects.toMatchObject({
+      code: "foreign-code",
+    });
+    expect(engine.produced).toEqual([]);
   });
 
   it("acts and produces for its own document only", async () => {
