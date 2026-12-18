@@ -160,6 +160,10 @@ describe("goals and tags (D95)", () => {
     expect(
       checkItem({ kind: "text/plain", data: "ab", tags: [{ id: "a", from: 0, to: 1 }] }),
     ).toMatch(/needs an id/);
+    // An empty id names nothing inspect could ask for.
+    expect(
+      checkItem({ kind: "text/plain", id: "", data: "ab", tags: [{ id: "a", from: 0, to: 1 }] }),
+    ).toMatch(/needs an id, not empty/);
     expect(goalsItem(goals, null)).toMatch(/needs an id/);
     // A goals item without tags needs none.
     expect(typeof goalsItem({ goals: [{ hypotheses: [], conclusion: { text: "x" } }] }, null)).toBe(

@@ -299,8 +299,8 @@ export function checkItem(value: unknown): Item | string {
       const wrong = checkTags(texts);
       if (wrong !== undefined) return wrong;
     }
-    if (it.id === undefined && texts.some((t) => (t.tags?.length ?? 0) > 0))
-      return "tags: the item needs an id, which inspect names it by";
+    if ((it.id === undefined || it.id === "") && texts.some((t) => (t.tags?.length ?? 0) > 0))
+      return "tags: the item needs an id, not empty, which inspect names it by";
   } catch (error) {
     // A tree nested thousands deep overflows the validator's stack.
     if (error instanceof RangeError) return "data: nested too deeply";

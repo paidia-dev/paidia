@@ -812,7 +812,7 @@ not a colour. Colours are the host's.
 of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):
 `{ id, from, to }`, UTF-16 offsets into the text, `to` past `from`, `id` at most 256 characters.
 Tags nest or stand apart, never cross; an `id` is used once in its item; an item holds at most
-5000; an item with tags has an `id`. The host checks them with the item, at once: an item
+5000; an item with tags has an `id`, not empty. The host checks them with the item, at once: an item
 whose tags break a rule is refused whole, as one that does not fit its kind is.
 
 **How items print.** `itemsToText(items)` (`packages/protocol`, no DOM) is the one text form:
