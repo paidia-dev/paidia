@@ -288,6 +288,26 @@ export function readNotes(json: string): Note[] {
   } catch {
     return [];
   }
+  return checkNotes(value);
+}
+
+/** The notes a page carries, checked: a value that is not a list of notes is none. */
+export function checkNotes(value: unknown): Note[] {
   const found = validate(array(noteSchema, { maxItems: MAX_NOTES }), value);
+  return found.ok ? found.value : [];
+}
+
+/** A file beside the code, as a page gives it: a name of at most 256 characters, its text. */
+const fileSchema = object(
+  { name: string({ minLength: 1, maxLength: 256 }), text: string() },
+  { strict: true },
+);
+
+/**
+ * The files beside the code a page carries, checked: a value that is not a list of files is none.
+ * Whether a name is a relative path is `isFilePath`'s to say, for each file.
+ */
+export function checkFiles(value: unknown): { name: string; text: string }[] {
+  const found = validate(array(fileSchema, { maxItems: NOTES_LIMITS.files }), value);
   return found.ok ? found.value : [];
 }
