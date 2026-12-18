@@ -21,7 +21,7 @@
  * The English catalogue is in `messages-base.ts`, so that a page's first paint loads it without
  * the checks below (D130).
  */
-import { english, isMetaKey, type Texts, textOf } from "./messages-base.ts";
+import { english, intlLocale, isMetaKey, type Texts, textOf } from "./messages-base.ts";
 
 /** The English catalogue's shape. Each key's comment is the note for translators. */
 export interface Messages {
@@ -349,10 +349,13 @@ export const pluralKeys: readonly PluralKey[] = /* @__PURE__ */ familiesOf(engli
 /** The plural categories `Intl.PluralRules` can return. */
 export const pluralCategories = ["zero", "one", "two", "few", "many", "other"] as const;
 
-/** The plural categories a language uses (`one`, `other`; Arabic has all six). */
+/**
+ * The plural categories a language uses (`one`, `other`; Arabic has all six; English's where the
+ * runtime lacks the language).
+ */
 export function categoriesOf(tag: string): string[] {
   try {
-    return new Intl.PluralRules(tag).resolvedOptions().pluralCategories;
+    return new Intl.PluralRules(intlLocale(tag)).resolvedOptions().pluralCategories;
   } catch {
     return ["one", "other"];
   }
@@ -368,7 +371,8 @@ const MARKUP = /<[A-Za-z/!]|&(?:#\d+|#x[0-9a-f]+|[A-Za-z][A-Za-z0-9]*);/i;
 /**
  * What is wrong with a catalogue, as sentences (empty when it is sound): a key that
  * does not exist, a text that is not a string or has markup, placeholders that differ
- * from English's, a plural family that lacks a category its language uses, a text
+ * from English's, a plural family that lacks a category its language uses (English's where the
+ * runtime lacks the language, as the translator does), a text
  * longer than `maxLength` allows (a key's limit, from `locales/en.notes.json`), a
  * `$lang` that is no tag, a `@dir` that is neither `ltr` nor `rtl`. A missing key is
  * not wrong (it falls back to English); `catalogueWarnings` reports it.
@@ -389,7 +393,8 @@ export function checkCatalogue(
     problems.push("$lang is missing");
   else {
     try {
-      categories = new Intl.PluralRules(catalogue.$lang).resolvedOptions().pluralCategories;
+      categories = new Intl.PluralRules(intlLocale(catalogue.$lang)).resolvedOptions()
+        .pluralCategories;
     } catch {
       problems.push(`$lang: "${catalogue.$lang}" is not a language tag`);
     }

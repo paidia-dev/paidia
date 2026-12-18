@@ -578,7 +578,9 @@ itself, for a language switcher) and `@dir` (`ltr` or `rtl`, else what CLDR says
 Every `Intl` formatter takes the language's tag: numbers through `Intl.NumberFormat`, lists
 through `Intl.ListFormat`, durations through `Intl.DurationFormat` where the browser has it and
 the catalogue has no text of its own, else as "12 s". When no catalogue speaks the language, the
-texts are English and so are the formats. A key a catalogue lacks is English.
+texts are English and so are the formats. A language `Intl` has no data for (Latin) is formatted
+as English too, never in the reader's system locale, and its lists are joined with commas alone.
+A key a catalogue lacks is English.
 
 **`lang` and `dir` of the view.** When the language of the texts differs from the page's (a
 `lang` prop for a language the page does not speak, or a language with no catalogue, so English),
@@ -605,14 +607,14 @@ as a pull request. A locale ships once someone other than its translator, a pers
 checked it (docs/plan.md D103). A translation is contributed under MIT OR Apache-2.0, the licence of
 `locales/`. Check one with `checkCatalogue()` and `catalogueWarnings()` from `@paidia/core/data`: the
 first names an unknown key, placeholders that differ from English's, markup, a text over its limit,
-and a plural family without every category its language uses
-(`new Intl.PluralRules(tag).resolvedOptions().pluralCategories`; Arabic has six); a missing key and
+and a plural family without every category its language uses (those `Intl.PluralRules` gives its
+tag, Arabic six; English's where the runtime lacks the language); a missing key and
 a text equal to English's are warnings, never a reason to refuse a partial translation.
 The types are `Catalogue` (the file's shape: a `Translation` of each `MessageKey`, plural families as
 `PluralKey`s), `Messages` (every key with its English text; a minor release adds keys, so a type
 that implements it whole breaks then: use `MessageOverrides`, a partial of it, as the elements do)
-and `english`, the English texts; `pluralCategories(tag)` are the categories a language's plural
-family needs.
+and `english`, the English texts; `pluralCategories`, the six category names a plural key may end
+in (`zero` to `other`); `checkCatalogue` names those a language needs.
 `node packages/core/locales-gen.ts --write` regenerates the three English files after a key
 changes.
 

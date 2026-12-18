@@ -218,6 +218,56 @@ describe("right to left", () => {
   });
 });
 
+describe("a language the runtime lacks (D103)", () => {
+  /** `Intl` on a system whose default locale is Arabic: a tag the runtime lacks resolves to `ar-EG`. */
+  function arabicSystem() {
+    const fallback = (Real: { supportedLocalesOf(l: string | string[]): string[] }) =>
+      class extends (Real as unknown as new (l?: string | string[], o?: object) => object) {
+        constructor(locales?: string | string[], options?: object) {
+          super(Real.supportedLocalesOf(locales ?? []).length > 0 ? locales : "ar-EG", options);
+        }
+      };
+    vi.stubGlobal(
+      "Intl",
+      Object.create(Intl, {
+        PluralRules: { value: fallback(Intl.PluralRules) },
+        NumberFormat: { value: fallback(Intl.NumberFormat) },
+        ListFormat: { value: fallback(Intl.ListFormat) },
+        DurationFormat: {
+          value: class {
+            format = () => "Arabic units";
+          },
+        },
+      }),
+    );
+  }
+
+  test("formats as English, never as the system's default locale", () => {
+    const latin = {
+      $lang: "la",
+      graphLabel_one: "Graphus nodi unius",
+      graphLabel_other: "Graphus {count} nodorum",
+      run: "Exsequere",
+    };
+    arabicSystem();
+    try {
+      expect(new Intl.PluralRules("la").resolvedOptions().pluralCategories).toHaveLength(6);
+      expect(checkCatalogue(latin)).toEqual([]);
+      registerLocale(latin);
+      const t = createTranslator("la");
+      expect([t.lang, t.locale]).toEqual(["la", "en"]);
+      expect(t("graphLabel", { count: 1 })).toBe("Graphus nodi unius");
+      expect(t("graphLabel", { count: 0 })).toBe("Graphus 0 nodorum");
+      expect(t("graphLabel", { count: 1234 })).toBe("Graphus 1,234 nodorum");
+      // No English word joins Latin ones.
+      expect(t.list(["a", "b", "c"])).toBe("a, b, c");
+      expect(t.duration(65_000)).toBe("1 min 5 s");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("durations", () => {
   test("English uses its own texts, whatever the browser has", () => {
     const t = createTranslator("en");

@@ -10,6 +10,17 @@ import type { Messages } from "./messages.ts";
 /** Whether a catalogue's key is metadata (`$lang`, `@name`, `@dir`), not a text. */
 export const isMetaKey = (key: string): boolean => key.startsWith("$") || key.startsWith("@");
 
+/**
+ * The tag `Intl`'s formatters take for a language (D103): the tag itself where the runtime has
+ * that language, else English. Left to itself, `Intl` takes the runtime's default locale, which
+ * follows the reader's system: Latin, which no runtime has, would get Arabic's six plural
+ * categories on an Arabic system. Support is asked of `Intl.PluralRules` alone, for every
+ * formatter: V8, SpiderMonkey and JavaScriptCore give them one set of ICU locales. Throws a
+ * `RangeError` for a string that is no language tag.
+ */
+export const intlLocale = (tag: string): string =>
+  Intl.PluralRules.supportedLocalesOf(tag).length > 0 ? tag : "en";
+
 /** The English catalogue: the one that is always there. Frozen: a text is added here, not at run time. */
 export const english: Readonly<Messages> = Object.freeze({
   run: "Run",

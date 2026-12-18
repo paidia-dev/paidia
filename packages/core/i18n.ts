@@ -15,7 +15,7 @@
  * A site's own feature says its words through the same translator (D136): `registerMessages`
  * takes them under a namespace, and a key of them has a dot, which no built-in key has.
  */
-import { english, type Texts, textOf } from "../data/messages-base.ts";
+import { english, intlLocale, type Texts, textOf } from "../data/messages-base.ts";
 import {
   type Catalogue,
   checkCatalogue,
@@ -46,7 +46,10 @@ export type RegisteredKey<N extends string = string, K extends string = string> 
 /** Turns a key into text in one language. */
 export interface Translator {
   (key: MessageKey | RegisteredKey, params?: Params): string;
-  /** The tag every `Intl` formatter takes: the language asked for, or the text's when no catalogue has it. */
+  /**
+   * The tag every `Intl` formatter takes: the language asked for, or the text's when no catalogue
+   * has it; English where the runtime lacks that language (Latin).
+   */
   readonly locale: string;
   /** The language the texts are in: the closest catalogue's `$lang`, else `en`. */
   readonly lang: string;
@@ -443,7 +446,7 @@ export function formatMessage(
     if (value === undefined) return whole;
     let said: string;
     if (typeof value === "number") {
-      numbers ??= new Intl.NumberFormat(locale);
+      numbers ??= new Intl.NumberFormat(intlLocale(locale));
       said = numbers.format(value);
     } else said = value;
     return isolate(said, dir);
@@ -482,7 +485,7 @@ function voiceOf(
   const chain = chainOf(registered, tag);
   const lang = chain[0]?.$lang ?? "en";
   const asked = intlTag(tag);
-  const locale = sameLanguage(asked, lang) ? asked : intlTag(lang);
+  const locale = intlLocale(sameLanguage(asked, lang) ? asked : intlTag(lang));
   const plural = new Intl.PluralRules(locale);
   /** English only for an English language: another one asks for its own plural categories first. */
   const first = [overrides, ...chain, ...(partsOf(tag)?.language === "en" ? [source] : [])];
@@ -517,12 +520,17 @@ function voiceOf(
  * Every `Intl` formatter takes `locale`: the tag asked for when a catalogue speaks that
  * language (script included, region free), else the language of the texts, so English words
  * are not set with another language's numbers. A site's registered words have a language of
- * their own: they can speak one that no catalogue does.
+ * their own: they can speak one that no catalogue does. Where the runtime lacks the texts'
+ * language (Latin), `locale` is English: plurals and numbers follow English's rules, never the
+ * runtime's default locale, a list is joined with commas and no English word, and a duration
+ * is the catalogue's text.
  */
 export function createTranslator(tag: string, overrides?: MessageOverrides): Translator {
   const { catalogues } = state();
   const voice = voiceOf(tag, catalogues, english, overrides);
   const { lang, locale, own } = voice;
+  /** Whether `Intl` speaks the texts' language, so that its words (a list's "and") join them. */
+  const spoken = sameLanguage(locale, lang);
   const dir =
     chainOf(catalogues, tag)
       .map((c) => c["@dir"])
@@ -563,7 +571,7 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
       // Each item isolated, so that the list's own words set its direction (D103).
       value: (items: readonly string[]) => {
         const isolated = items.map((item) => isolate(item, dir));
-        return typeof Intl.ListFormat === "function"
+        return spoken && typeof Intl.ListFormat === "function"
           ? new Intl.ListFormat(locale, { type: "conjunction" }).format(isolated)
           : isolated.join(", ");
       },
@@ -583,12 +591,13 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
         const total = Math.max(0, Math.round(ms / 1000));
         const m = Math.floor(total / 60);
         const s = total % 60;
-        // The language's own texts first; else `Intl.DurationFormat` where the browser has it;
-        // else English's. The texts (`durationSeconds`, `durationMinutes`) stay until the
-        // browser floor includes `Intl.DurationFormat` (docs/plan.md D103).
+        // The language's own texts first; else `Intl.DurationFormat` where the browser has it
+        // and speaks the language; else English's. The texts (`durationSeconds`,
+        // `durationMinutes`) stay until the browser floor includes `Intl.DurationFormat`
+        // (docs/plan.md D103).
         const own_ = own(m > 0 ? "durationMinutes" : "durationSeconds");
         const Format = (Intl as unknown as { DurationFormat?: DurationFormatCtor }).DurationFormat;
-        if (own_ === undefined && typeof Format === "function") {
+        if (own_ === undefined && spoken && typeof Format === "function") {
           try {
             return new Format(locale, { style: "short" }).format(
               m > 0 ? { minutes: m, seconds: s } : { seconds: s },
