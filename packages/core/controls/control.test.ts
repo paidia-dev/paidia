@@ -206,6 +206,15 @@ describe("the built-in definitions", () => {
     expect(stateOf("activate", snap()).hidden).toBe(true);
   });
 
+  test("a package whose outputs are all on demand has Run, which runs them (D157)", async () => {
+    const demand = snap({ declared: [{ id: "goals", triggers: ["demand"] }] });
+    expect(stateOf("run", demand)).toMatchObject({ label: "Run", act: "run" });
+    expect(stateOf("activate", demand).hidden).toBe(true);
+    const { pg, calls } = fakePlayground();
+    await controlNamed("run")?.press?.(pg, PRESS, demand);
+    expect(calls).toEqual([["run", undefined, { by: PRESS }]]);
+  });
+
   test("until the package's outputs are known Run says Run and runs, and Activate is not there (D106)", async () => {
     const loading = snap({ declared: [], state: { package: "loading" } });
     expect(stateOf("run", loading).label).toBe("Run");

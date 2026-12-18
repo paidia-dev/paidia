@@ -8,6 +8,7 @@
  */
 import { freeze } from "../../protocol/freeze.ts";
 import type { PlaygroundCore } from "../facade.ts";
+import { runOutputs as playgroundRuns } from "../runs.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
 
 const LOADING = ["loading", "starting"];
@@ -19,11 +20,14 @@ const loading = (s: ControlSnapshot) => LOADING.includes(s.state.engine);
 const running = (s: ControlSnapshot) =>
   s.output === undefined ? s.state.running.length > 0 : s.state.running.includes(s.output);
 
-/** The outputs a Run produces (D56); one output when the control stands for one. */
+/**
+ * The outputs a Run produces (D56): the `run` ones, or the `demand` ones where none runs (D157);
+ * one output when the control stands for one.
+ */
 const runOutputs = (s: ControlSnapshot) =>
-  (s.language?.outputs ?? []).filter(
-    (o) => o.triggers.includes("run") && (s.output === undefined || o.id === s.output),
-  );
+  s.output === undefined
+    ? playgroundRuns(s.language?.outputs ?? [])
+    : (s.language?.outputs ?? []).filter((o) => o.triggers.includes("run") && o.id === s.output);
 
 /** The declaration of the output a control stands for. */
 const decl = (s: ControlSnapshot) => (s.language?.outputs ?? []).find((o) => o.id === s.output);
@@ -42,9 +46,10 @@ const runPress = (pg: PlaygroundCore, event: Event | undefined, s: ControlSnapsh
   pg.run(s.output, { by: event ?? "host" });
 
 /**
- * Whether the playground's own Run runs: it has outputs to run, or the package's outputs are not
- * known yet (a press then waits for them and runs; Run does not turn into Activate and back,
- * D106). A check-only package's button activates once its outputs say it has nothing to run.
+ * Whether the playground's own Run runs: it has outputs to run (`run`, else `demand`, D157), or the
+ * package's outputs are not known yet (a press then waits for them and runs; Run does not turn into
+ * Activate and back, D106). A check-only package's button activates once its outputs say it has
+ * nothing to run.
  */
 const runsAnything = (s: ControlSnapshot) =>
   s.output !== undefined || s.state.package !== "loaded" || runOutputs(s).length > 0;

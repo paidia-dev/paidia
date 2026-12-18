@@ -13,6 +13,7 @@ import {
   validateSnapshot,
 } from "../../data/snapshot.ts";
 import { type By, type Connection, isAutorun, serve } from "../../kernel/index.ts";
+import { runOutputs } from "../runs.ts";
 import {
   applyItems,
   type Item,
@@ -462,7 +463,7 @@ async function runMany(
   const manifest = (me.session.conn as Connection).package.manifest;
   const ids =
     wanted === undefined
-      ? manifest.outputs.filter((o) => o.triggers.includes("run")).map((o) => o.id)
+      ? runOutputs(manifest.outputs).map((o) => o.id)
       : typeof wanted === "string"
         ? [wanted]
         : [...wanted];
@@ -471,7 +472,7 @@ async function runMany(
       throw new RangeError(`the package has no output "${id}"`);
   const result: RunResult = { run, outputs: {} };
   if (wanted === undefined && ids.length === 0) {
-    // A package that only checks: Run starts its language server.
+    // A package that only checks (no `run` or `demand` output): Run starts its language server.
     await me.model.activate();
     return result;
   }
@@ -523,9 +524,10 @@ function refused(
   if (!conn.admission.reader(by)) return;
   run.by = "reader";
   const named = typeof wanted === "string" ? [wanted] : wanted;
+  const runs = runOutputs(conn.package.manifest.outputs);
   for (const o of conn.package.manifest.outputs) {
     const id = o.id;
-    if (!(named ? named.includes(id) : o.triggers.includes("run"))) continue;
+    if (!(named ? named.includes(id) : runs.includes(o))) continue;
     // A run in progress keeps its own status.
     if (me.outputs.running.has(id)) continue;
     const state: OutState = me.outputs.outs.get(id) ?? { items: [], status: "idle", seeded: false };

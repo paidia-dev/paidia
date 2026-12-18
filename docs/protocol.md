@@ -527,7 +527,7 @@ it.
 |---|---|
 | `run` | on Run (the button, Ctrl/⌘+Enter, a command, `run()`): all such outputs, in the manifest's order. Never produced before: "Press Run". |
 | `change` | while live: 500 ms after the reader's edit (not the host's write), and once when it becomes live or the engine becomes ready while it is empty or stale. |
-| `demand` | once when it becomes live or the engine becomes ready while it is empty or stale; on its Refresh button; on `run(id)`. After an edit it turns stale and waits: it may be costly. |
+| `demand` | once when it becomes live or the engine becomes ready while it is empty or stale; on its Refresh button; on `run(id)`; on Run when no output of the package has `run`. After an edit it turns stale and waits: it may be costly. |
 | `run` with `change` or `demand` | both rows. |
 
 Items from older code stay shown, marked stale, until replaced.

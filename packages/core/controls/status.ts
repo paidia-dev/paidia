@@ -6,6 +6,7 @@
  */
 import { createTranslator, resolveLanguage, type Translator } from "../i18n.ts";
 import type { Playground } from "../facade.ts";
+import { runOutputs } from "../runs.ts";
 
 const pageLanguage = () => createTranslator(resolveLanguage());
 
@@ -150,7 +151,7 @@ export function playgroundActivity(
       ? { kind: "busy", text, fraction: Math.min(1, Math.max(0, progress.loaded / progress.total)) }
       : { kind: "busy", text };
   }
-  const runs = pg.outputs.filter((o) => o.triggers.includes("run")).map((o) => o.id);
+  const runs = runOutputs(pg.outputs).map((o) => o.id);
   const running = state.running.find((id) => runs.includes(id));
   if (running !== undefined) return { kind: "busy", text: runningStatus(pg, running, now, t) };
   for (const id of runs) {

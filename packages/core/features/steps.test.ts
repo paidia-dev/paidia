@@ -4,6 +4,8 @@
  * the snapshot. A model of its own has no language-server session: a step tells the worker the
  * document itself.
  */
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readerToken } from "../../kernel/node.ts";
@@ -193,6 +195,35 @@ describe("the steps feature", () => {
     await vi.waitFor(() => expect(handed.calls).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 300));
     expect(keys(model).checking).toEqual([]);
+  }, 30000);
+
+  it("runs a package whose outputs are all on demand on the reader's Run, on foreign text too (D157)", async () => {
+    // The steps package with its goals on demand alone, as a prover's often are.
+    const dir = await mkdtemp(join(tmpdir(), "demand-only-"));
+    await cp(prover, dir, { recursive: true });
+    for (const [file, from, to] of [
+      ["source.json", '"triggers": ["run", "demand"]', '"triggers": ["demand"]'],
+      ["worker.js", 'triggers: ["run", "demand"]', 'triggers: ["demand"]'],
+    ] as const) {
+      const text = await readFile(join(dir, file), "utf8");
+      expect(text).toContain(from);
+      await writeFile(join(dir, file), text.replace(from, to));
+    }
+    const scope = `steps-${++scopes}`;
+    const language = languageFrom(dir);
+    fakes.set(
+      scope,
+      fakeRegistry(() => language),
+    );
+    const model = createModel({ language: "steps", scope, code: "" });
+    models.push(model);
+    model.loadText(CODE, { provenance: "foreign" });
+    await model.ready;
+    // The site's own call is refused; the reader's press runs the goals.
+    await expect(model.run()).rejects.toMatchObject({ code: "foreign-code" });
+    const { outputs } = await model.run(undefined, { by: readerToken() });
+    expect(Object.keys(outputs)).toEqual(["goals"]);
+    expect(JSON.stringify(model.output("goals").items)).toContain('"sum 0"');
   }, 30000);
 
   it("keeps the newest of a flood of checking notifications, so the last word arrives", async () => {
