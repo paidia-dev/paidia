@@ -156,7 +156,12 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     if (framework === "angular")
       await test.step("[formField] binds a signal form's field to the component", async () => {
         const field = page.locator("paidia-playground#field");
-        await expect(field.locator(".cm-content")).toContainText('echo "field"');
+        // It loads near the viewport (D110), and its editor's chunk may come late under load: the
+        // step waits for the editor, as long as a test may, not the default 5 s.
+        await field.scrollIntoViewIfNeeded();
+        await expect(field.locator(".cm-content")).toContainText('echo "field"', {
+          timeout: 30000,
+        });
         await field.locator(".cm-content").click();
         await page.keyboard.press("End");
         await page.keyboard.type(" # form");
