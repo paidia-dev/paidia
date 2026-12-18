@@ -3,39 +3,88 @@ import { channel, type PageCalls } from "./embed-page.ts";
 
 afterEach(() => vi.restoreAllMocks());
 
+/** A parent window that records what it is sent, and throws for `"null"` as the browsers do. */
+function rig() {
+  const warnings: string[] = [];
+  vi.spyOn(console, "warn").mockImplementation((text: string) => warnings.push(text));
+  const posted: [unknown, string][] = [];
+  const parent = {
+    postMessage(message: unknown, origin: string) {
+      if (origin === "null") throw new SyntaxError(`${origin} is no origin`);
+      posted.push([message, origin]);
+    },
+  } as Pick<Window, "postMessage">;
+  const calls: PageCalls = {
+    run: async () => ({ outputs: {} }),
+    setCode: async () => {
+      throw Object.assign(new Error("no"), { code: "busy" });
+    },
+    getCode: async () => "code",
+  };
+  return { warnings, posted, parent, ...channel(parent, calls, Promise.resolve()) };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe("the framed embed's page, toward its parent (D101)", () => {
   it("answers no opaque origin: one warning, nothing thrown, and a parent it can name still pinned", async () => {
-    const warnings: string[] = [];
-    vi.spyOn(console, "warn").mockImplementation((text: string) => warnings.push(text));
-    const posted: [unknown, string][] = [];
-    // As the browsers do: `postMessage(message, "null")` throws a SyntaxError.
-    const parent = {
-      postMessage(message: unknown, origin: string) {
-        if (origin === "null") throw new SyntaxError(`${origin} is no origin`);
-        posted.push([message, origin]);
-      },
-    } as Pick<Window, "postMessage">;
-    const calls: PageCalls = {
-      run: async () => ({ outputs: {} }),
-      setCode: async () => null,
-      getCode: async () => "code",
-    };
-    const { receive, tell } = channel(parent, calls, Promise.resolve());
-    for (const id of [1, 2])
-      receive({ source: parent as Window, origin: "null", data: { type: "getCode", id } });
+    const { warnings, posted, parent, receive, tell } = rig();
+    const from = (origin: string, id: number) =>
+      receive({ source: parent as Window, origin, data: { type: "getCode", id } });
+    from("null", 1);
+    from("null", 2);
     tell("input", { value: "the reader's edit" });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settle();
     expect(posted).toEqual([]);
     expect(warnings).toEqual([
       expect.stringMatching(/^embed page: dropped a call from an opaque origin/),
     ]);
     // A parent the page can name is answered as before.
+    from("https://a.example", 3);
+    await settle();
+    expect(posted).toEqual([[{ type: "result", id: 3, value: "code" }, "https://a.example"]]);
+  });
+
+  it("answers only its parent, at the first origin, and tells events there alone", async () => {
+    const { warnings, posted, parent, receive, tell } = rig();
+    // Before any call the page has no origin to tell.
+    tell("input", { value: "early" });
+    // Another window's message, and a message that is not a call, are not answered.
+    receive({
+      source: {} as Window,
+      origin: "https://a.example",
+      data: { type: "getCode", id: 1 },
+    });
+    receive({ source: parent as Window, origin: "https://a.example", data: { type: "nope" } });
+    await settle();
+    expect(posted).toEqual([]);
+    expect(warnings).toHaveLength(1);
+    // The first call pins its origin; a call from another one is dropped.
     receive({
       source: parent as Window,
       origin: "https://a.example",
+      data: { type: "getCode", id: 2 },
+    });
+    receive({
+      source: parent as Window,
+      origin: "https://b.example",
       data: { type: "getCode", id: 3 },
     });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(posted).toEqual([[{ type: "result", id: 3, value: "code" }, "https://a.example"]]);
+    receive({
+      source: parent as Window,
+      origin: "https://a.example",
+      data: { type: "setCode", id: 4, code: "x" },
+    });
+    tell("input", { value: "late" });
+    await settle();
+    expect(posted).toEqual([
+      [{ type: "event", id: 2, name: "input", detail: { value: "late" } }, "https://a.example"],
+      [{ type: "result", id: 2, value: "code" }, "https://a.example"],
+      [{ type: "error", id: 4, code: "busy", message: "no" }, "https://a.example"],
+    ]);
+    expect(warnings).toEqual([
+      expect.any(String),
+      "embed page: dropped a message from another origin than the parent's first",
+    ]);
   });
 });
