@@ -2,7 +2,8 @@
  * Stepping (docs/plan.md D95) on the steps test package, which checks a sentence at a time: the
  * step controls and their keys on the `basic` and `plain` rungs, the checked code, the checking
  * bar that moves nothing (D106), the goals view with its tags and their detail, what follows the
- * cursor, and a foreign document that a key does not step but the reader's press does (D115).
+ * cursor, a foreign document that a key does not step but the reader's press does (D115), and no
+ * step control on a package that does not step.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -233,7 +234,8 @@ test("a foreign document steps on the reader's press of Step, never on a key; it
 }, async ({ page }) => {
   await open(
     page,
-    '<paidia-playground id="f" language="steps" base="/" toolbar="run step"><pre><code>x</code></pre></paidia-playground>',
+    '<paidia-playground id="f" language="steps" base="/" toolbar="run step"><pre><code>x</code></pre></paidia-playground>' +
+      '<paidia-playground id="e" language="echo" base="/" toolbar="run step-back step step-to"><pre><code>x</code></pre></paidia-playground>',
   );
   const f = page.locator("#f");
   await f.evaluate(async (e, code) => {
@@ -257,4 +259,9 @@ test("a foreign document steps on the reader's press of Step, never on a key; it
   await expect(f.locator(".pg-item-goals")).toHaveCount(0);
   await f.locator(".pg-run").click();
   await expect(f.locator(".pg-item-goals")).toContainText("n : nat");
+  // The step controls' chunk is in (#f's Step): a package that declares no steps has none once it
+  // is loaded, as Format without a server.
+  const echo = page.locator("#e");
+  await expect(echo.locator(".pg-run")).toBeEnabled();
+  await expect(echo.getByRole("button", { name: /^Step/ })).toHaveCount(0);
 });

@@ -71,6 +71,18 @@ export function variantCount(manifest: Pick<Manifest, "workers">): number {
 }
 
 /**
+ * The package steps: a variant of its workers steps, says what it checks or gives a tag's detail
+ * (D95). The `steps` feature loads for it, and the step controls are there.
+ */
+export function stepsIn(manifest: Pick<Manifest, "workers">): boolean {
+  return manifest.workers.some((w) =>
+    w.variants.some((v) =>
+      v.features?.some((f) => f === "steps" || f === "checking" || f === "inspect"),
+    ),
+  );
+}
+
+/**
  * The variant at `index` of each worker, or its last: the i-th way to run (the engine's choice
  * when a worker has fewer variants). `undefined` for a worker with none (it runs on a remote).
  */

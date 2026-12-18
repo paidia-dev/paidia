@@ -64,6 +64,15 @@ describe("the step controls", () => {
       expect(step.state(snap(state), t).disabled).toBe(true);
   });
 
+  it("are not there once the package is loaded and does not step, as Format without a server", () => {
+    const none = { ...snap(), steps: false };
+    for (const control of [step, stepBack, stepTo])
+      expect(control.state(none, t)).toEqual({ label: "", hidden: true });
+    // While the package loads it may still step: each is there and cannot be pressed.
+    expect(step.state({ ...snap({ package: "loading" }), steps: false }, t).disabled).toBe(true);
+    expect(step.state({ ...snap(), steps: true }, t).hidden).toBeUndefined();
+  });
+
   it("step on, back and to the cursor with the press's event, and never reject", async () => {
     const { pg, steps } = playground();
     const event = new Event("click");

@@ -20,6 +20,7 @@ import {
   PlaygroundError,
   PROTOCOL_VERSION,
   type Role,
+  stepsIn,
   workersFor,
 } from "../../protocol/index.ts";
 import { own } from "../../protocol/freeze.ts";
@@ -292,6 +293,7 @@ export function language(me: Parts): LanguageInfo | undefined {
     download: conn.package.downloadOf(roles(me)).bytes,
     license: manifest.license,
     foreign: conn.packageProvenance === "foreign",
+    steps: stepsIn(manifest),
   };
 }
 

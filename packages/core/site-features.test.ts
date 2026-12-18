@@ -220,6 +220,25 @@ describe("the site's features (D124, D137)", () => {
     ).toEqual([true, true, true, true]);
   });
 
+  it("leave the package loaded while one the manifest asks for is still loading", async () => {
+    // Settled only at the end: the site's table outlives this test.
+    let fail!: (error: Error) => void;
+    const stuck = new Promise<never>((_, reject) => (fail = reject));
+    configure({
+      features: {
+        "acme.stuck": {
+          when: { manifest: (manifest) => manifest.id === "toy" },
+          load: () => stuck,
+        },
+      },
+    });
+    const pg = playground("toy");
+    await vi.waitFor(() => expect(pg.state.package).toBe("loaded"));
+    expect(pg.installed("acme.stuck" as never)).toBeUndefined();
+    fail(new Error("the test is over"));
+    await pg.ready.catch(() => {});
+  });
+
   it("load for a playground made in script that names them, and a name the site did not register is a TypeError", async () => {
     configure({
       features: {

@@ -74,6 +74,8 @@ export type ControlSnapshot = Pick<
   readonly language: ControlLanguage | undefined;
   /** The outputs a reader pinned (D90). */
   readonly pinned?: readonly string[] | undefined;
+  /** The package steps, as its manifest says (`LanguageInfo.steps`, D95); unknown while it loads. */
+  readonly steps?: boolean | undefined;
   /** The session the playground is in, and why its environment ended (D98). */
   readonly session?: PlaygroundSnapshot["session"];
   readonly output?: string | undefined;
@@ -614,6 +616,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     },
     // A feature's keys are there once it is in: a model from `createModel()` has no `pinned`.
     pinned: Object.keys(pg.snapshot.pinned ?? {}),
+    steps: language?.steps,
     session: pg.snapshot.session,
     readOnly: view.readOnly ?? readOnly,
     keymap: view.keymap ?? keymap,

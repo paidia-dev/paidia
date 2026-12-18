@@ -10,7 +10,7 @@
 import { type FeatureDeclarations, type Placement, siteSettings } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
 import type { Manifest } from "../../protocol/index.ts";
-import { variantsAt } from "../../protocol/roles.ts";
+import { stepsIn, variantsAt } from "../../protocol/roles.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 
@@ -158,16 +158,8 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   },
   {
     name: "steps",
-    // A variant of the package's workers steps, says what it checks or gives a tag's detail (D95).
     // In before the first start, so the host names `checking` at `initialize`.
-    when: {
-      manifest: (m) =>
-        m.workers.some((w) =>
-          w.variants.some((v) =>
-            v.features?.some((f) => f === "steps" || f === "checking" || f === "inspect"),
-          ),
-        ),
-    },
+    when: { manifest: stepsIn },
     load: () => import("./steps.ts").then((m) => m.steps),
   },
   {

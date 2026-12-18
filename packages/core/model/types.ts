@@ -146,6 +146,8 @@ export interface LanguageInfo {
   license: string;
   /** The package comes from outside the site's own sources (D109 row 9): it has no download. */
   foreign: boolean;
+  /** The package steps: a variant of its workers steps, checks or inspects (D95). */
+  steps: boolean;
 }
 
 export interface PlaygroundState {
