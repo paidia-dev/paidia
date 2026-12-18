@@ -2,9 +2,11 @@
 // checks them in steps. `playground/step` moves the checked text a sentence on or back, or to the
 // last sentence before a place; `playground/checking` says which part it is still checking, then
 // that nothing is left (a document with the word `flood` says it 200 times in a row first; one
-// with the word `slow` answers a step after 300 ms). The output `goals` shows a goal for the
-// checked text: a hypothesis `X : nat` for each sentence `intro X.`, its type tagged, and the
-// lines last in view. `playground/inspect` gives the detail of a type's tag, with a link and a
+// with the word `slow` answers a step after 300 ms; one with `hold` says nothing is left after
+// 800 ms). The output `goals` (Run runs it too, so foreign text has a Run) shows a goal for the
+// checked text: a hypothesis `X : nat` for each sentence `intro X.`, its type tagged, the
+// lines last in view, and the place it was asked at (it follows the cursor; its word `line` is a
+// tag with a detail of its own, except on line 1). `playground/inspect` gives the detail of a type's tag, with a link and a
 // picture a host must not let through for foreign code. Written without this repo's libraries.
 var documents = {};
 var checked = {};
@@ -13,7 +15,7 @@ var named = [];
 function send(message) {
   postMessage(JSON.stringify(message));
 }
-var OUTPUTS = [{ id: "goals", title: "Goals", triggers: ["demand"], kinds: ["application/vnd.playground.goals+json", "text/plain"] }];
+var OUTPUTS = [{ id: "goals", title: "Goals", triggers: ["run", "demand"], needs: "position", follow: "cursor", kinds: ["application/vnd.playground.goals+json", "text/plain"] }];
 function offsetOf(text, position) {
   var lines = text.split("\n");
   var offset = 0;
@@ -100,7 +102,7 @@ addEventListener("message", function (event) {
     else if (to > from) checking(uri, [range(text, from, to)]);
     setTimeout(function () {
       checking(uri, []);
-    }, 10);
+    }, text.indexOf("hold") >= 0 ? 800 : 10);
     var answer = { jsonrpc: "2.0", id: m.id, result: { position: positionOf(text, to) } };
     if (text.indexOf("slow") >= 0)
       return setTimeout(function () {
@@ -117,10 +119,12 @@ addEventListener("message", function (event) {
       { id: "goal", kind: "application/vnd.playground.goals+json", data: { goals: [{ hypotheses: hypotheses, conclusion: { text: "sum " + hypotheses.length, tags: [{ id: "sum", from: 0, to: 3 }] } }] } },
     ];
     if (seen) items.push({ id: "view", kind: "text/plain", data: "in view: lines " + seen.start.line + " to " + seen.end.line });
+    if (m.params.range) items.push({ id: "at", kind: "text/plain", data: "asked at line " + m.params.range.start.line + ", character " + m.params.range.start.character, tags: m.params.range.start.line === 1 ? [] : [{ id: "line", from: 9, to: 13 }] });
     return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: items } });
   }
   if (m.method === "playground/inspect") {
     var tag = m.params.tag;
+    if (tag === "line") return send({ jsonrpc: "2.0", id: m.id, result: { contents: "a **line**, counted from 0" } });
     var intro = intros(uri).filter(function (h) {
       return "t-" + h.name === tag;
     })[0];

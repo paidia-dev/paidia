@@ -70,6 +70,7 @@ const packages: Record<string, string> = {
   links: join(root, "tests", "packages", "links"),
   roles: join(root, "tests", "packages", "roles"),
   degrade: join(root, "tests", "packages", "degrade"),
+  steps: join(root, "tests", "packages", "steps"),
 };
 const dirs: string[] = [];
 for (const [id, dir] of Object.entries(packages)) {

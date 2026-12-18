@@ -1,0 +1,262 @@
+/**
+ * Stepping (docs/plan.md D95) on the steps test package, which checks a sentence at a time: the
+ * step controls and their keys on the `basic` and `plain` rungs, the checked code, the checking
+ * bar that moves nothing (D106), the goals view with its tags and their detail, what follows the
+ * cursor, and a foreign document that a key does not step but the reader's press does (D115).
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { FULL } from "./sites.ts";
+
+test.use({ actionTimeout: 15_000 });
+
+const CODE = "intro n.\nintro m.\nsimpl.\n";
+
+/** A page of the test server: the playgrounds a test needs, with the default's own scripts. */
+async function open(page: Page, body: string): Promise<void> {
+  const html = [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8"><title>Steps</title>',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    `<body><main>${body}</main></body></html>`,
+  ].join("\n");
+  await page.route(`${FULL}/steps.html`, (route) =>
+    route.fulfill({ contentType: "text/html", body: html }),
+  );
+  await page.goto(`${FULL}/steps.html`);
+}
+
+/** The end of the checked code, an offset of the reader's code; null while nobody steps. */
+const checkedEnd = (el: Locator) =>
+  el.evaluate(async (e) => {
+    type Pg = { snapshot: { checked?: { to: number } } };
+    const pg = await (e as unknown as { ready: Promise<Pg> }).ready;
+    return pg.snapshot.checked?.to ?? null;
+  });
+
+test("the step controls and keys move the checked code on basic; the bar moves nothing; goals, tags and follow", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.addInitScript(() => {
+    // Where the code's first line starts, in every frame while a checking bar is drawn.
+    const seen = { armed: false, bars: 0, lefts: new Set<number>() };
+    (window as unknown as { seen: typeof seen }).seen = seen;
+    const deep = (root: ParentNode, selector: string): Element | null => {
+      const found = root.querySelector(selector);
+      if (found) return found;
+      const hosts =
+        root instanceof Element
+          ? [root, ...root.querySelectorAll("*")]
+          : [...root.querySelectorAll("*")];
+      for (const el of hosts)
+        if (el.shadowRoot) {
+          const inner = deep(el.shadowRoot, selector);
+          if (inner) return inner;
+        }
+      return null;
+    };
+    const tick = () => {
+      const host = document.getElementById("s");
+      const line = host && deep(host, ".cm-line");
+      if (line && seen.armed) {
+        seen.lefts.add(Math.round(line.getBoundingClientRect().left));
+        if (host && deep(host, ".pg-checking-bar")) seen.bars++;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await open(
+    page,
+    `<paidia-playground id="s" language="steps" base="/" toolbar="step-back step step-to" follow-delay="100"><pre><code>${CODE}hold.\n</code></pre></paidia-playground>`,
+  );
+  const s = page.locator("#s");
+  const content = s.locator(".cm-content");
+  await expect(content).toBeVisible();
+
+  await test.step("Step checks a sentence; the checking bar comes and goes and the code does not move", async () => {
+    await page.evaluate(() => {
+      (window as unknown as { seen: { armed: boolean } }).seen.armed = true;
+    });
+    await s.getByRole("button", { name: "Step", exact: true }).click();
+    await expect.poll(() => checkedEnd(s)).toBe(8);
+    await expect(s.locator(".cm-line .pg-checked")).toHaveText("intro n.");
+    // Not the tint alone: a solid bar beside the checked line.
+    await expect(s.locator(".pg-checked-bar")).toHaveCount(1);
+    await s.getByRole("button", { name: "Step", exact: true }).click();
+    await expect.poll(() => checkedEnd(s)).toBe(17);
+    const seen = await page.evaluate(() => {
+      const s = (window as unknown as { seen: { bars: number; lefts: Set<number> } }).seen;
+      return { bars: s.bars, lefts: [...s.lefts] };
+    });
+    expect(seen.bars).toBeGreaterThan(0);
+    expect(seen.lefts).toHaveLength(1);
+    // The bar's column has no width of its own.
+    await expect
+      .poll(() => s.locator(".pg-checking-gutter").evaluate((g) => getComputedStyle(g).width))
+      .toBe("0px");
+  });
+
+  await test.step("the keys step back, on and to the cursor; Escape leaves", async () => {
+    await content.click();
+    await page.keyboard.press("Alt+p");
+    await expect.poll(() => checkedEnd(s)).toBe(8);
+    await page.keyboard.press("Alt+n");
+    await expect.poll(() => checkedEnd(s)).toBe(17);
+    await s.locator(".cm-line", { hasText: "simpl." }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Alt+Enter");
+    await expect.poll(() => checkedEnd(s)).toBe(24);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => checkedEnd(s)).toBe(null);
+    await expect(s.locator(".pg-checked")).toHaveCount(0);
+  });
+
+  await test.step("the goals follow the step position, then the cursor once it rests", async () => {
+    await s.getByRole("button", { name: "Step", exact: true }).click();
+    await expect(s.locator(".pg-item-goals")).toContainText("n : nat");
+    const at = s.locator(".pg-item-text", { hasText: "asked at" });
+    await expect(at).toHaveText("asked at line 0, character 8");
+    await expect(at.locator(".pg-tag")).toHaveText("line");
+    // Leaving, the goals follow the cursor again once it rests.
+    await s.locator(".cm-line", { hasText: "intro m." }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Escape");
+    await expect(at).toHaveText("asked at line 1, character 8");
+    // On line 1 the text has no tags: the base draws it again, with no group.
+    await expect(at.locator(".pg-tag")).toHaveCount(0);
+    await expect(at).not.toHaveAttribute("role", "group");
+  });
+
+  await test.step("a tag's detail: after a rest, on a click, by key, axe, Go to definition, Escape", async () => {
+    await s.getByRole("button", { name: "Step", exact: true }).click();
+    await expect(s.locator(".pg-item-goals")).toContainText("n : nat");
+    // Each tag is a button in a labelled group; the detail is a live region that stays.
+    const group = s.getByRole("group", { name: "Terms with details" }).first();
+    const nat = group.getByRole("button", { name: "nat", exact: true });
+    // The goals' detail, found again if a new run draws the goals anew.
+    const detail = s.locator(".pg-item-goals + .pg-tag-detail");
+    await expect(detail).toBeAttached();
+    await expect(detail).toBeEmpty();
+    await expect
+      .poll(
+        async () => (await nat.getAttribute("aria-controls")) === (await detail.getAttribute("id")),
+      )
+      .toBe(true);
+    await nat.hover();
+    await expect(detail).toContainText("natural numbers");
+    await expect(detail.locator("strong")).toHaveText("nat");
+    await expect(nat).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(detail).toBeEmpty();
+    await expect(nat).toHaveAttribute("aria-expanded", "false");
+    await page.mouse.move(0, 0);
+    // A click, and a screen reader's Enter, which is a click: at once.
+    await nat.click();
+    await expect(detail).toContainText("natural numbers");
+    await page.keyboard.press("Escape");
+    await page.mouse.move(0, 0);
+    await nat.dispatchEvent("click");
+    await expect(detail).toContainText("natural numbers");
+    await page.keyboard.press("Escape");
+    // The tags are one tab stop; the arrows move between them; Enter asks at once.
+    await nat.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(group.getByRole("button", { name: "sum", exact: true })).toBeFocused();
+    await expect(group.locator('.pg-tag[tabindex="0"]')).toHaveCount(1);
+    await page.keyboard.press("Home");
+    await expect(nat).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(detail).toContainText("natural numbers");
+    // WCAG 2.2 A and AA (axe-core, a test tool): the controls, the checked code, the goals, a
+    // tag's detail. Before Go to definition: a linked range is a hover's, gone with the pointer.
+    const { violations } = await new AxeBuilder({ page })
+      .include("#s")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`)).toEqual(
+      [],
+    );
+    await detail.getByRole("button", { name: "Go to definition" }).click();
+    await expect(s.locator(".cm-line .pg-linked")).toHaveText("intro n.");
+  });
+
+  await test.step("in another page language the tags' groups are named again, an open detail closed", async () => {
+    // The goals, and the tagged text that says where they were asked.
+    const groups = s.locator('.pg-item[role="group"]');
+    const english = s.getByRole("group", { name: "Terms with details", exact: true });
+    await expect(english).toHaveCount(2);
+    // The text's detail is in the old language's words: it closes.
+    const said = s.locator(".pg-item-text + .pg-tag-detail");
+    await s.locator(".pg-item-text").getByRole("button", { name: "line", exact: true }).click();
+    await expect(said).toContainText("counted from 0");
+    await s.evaluate((el) => el.setAttribute("lang", "en-XA"));
+    await expect(english).toHaveCount(0);
+    await expect(said).toBeEmpty();
+    await expect(groups).toHaveCount(2);
+    await expect(groups.first()).not.toHaveAttribute("aria-label", "Terms with details");
+    await s.evaluate((el) => el.removeAttribute("lang"));
+    await expect(english).toHaveCount(2);
+  });
+});
+
+test("on plain the controls' keys step and the lines part draws the checked lines", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(
+    page,
+    `<paidia-playground id="p" language="steps" base="/" editor="plain" toolbar="step"><pre><code>${CODE}</code></pre></paidia-playground>`,
+  );
+  const p = page.locator("#p");
+  const field = p.locator("textarea");
+  await expect(field).toBeVisible();
+  await field.focus();
+  await page.keyboard.press("Alt+n");
+  await expect.poll(() => checkedEnd(p)).toBe(8);
+  await expect(p.locator(".pg-lines > .pg-checked")).toHaveCount(1);
+  await p.getByRole("button", { name: "Step", exact: true }).click();
+  await expect.poll(() => checkedEnd(p)).toBe(17);
+  await expect(p.locator(".pg-lines > .pg-checked")).toHaveCount(2);
+  // The field's text is as it was: Alt+N typed nothing.
+  await expect(field).toHaveValue(CODE.trimEnd());
+  // Escape stays the field's (D120); Step back, twice, checks none of the code again.
+  await field.focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Alt+p");
+  await expect.poll(() => checkedEnd(p)).toBe(8);
+  await page.keyboard.press("Alt+p");
+  await expect.poll(() => checkedEnd(p)).toBe(0);
+  await expect(p.locator(".pg-lines > .pg-checked")).toHaveCount(0);
+});
+
+test("a foreign document steps on the reader's press of Step, never on a key; its goals on Run (D115)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await open(
+    page,
+    '<paidia-playground id="f" language="steps" base="/" toolbar="run step"><pre><code>x</code></pre></paidia-playground>',
+  );
+  const f = page.locator("#f");
+  await f.evaluate(async (e, code) => {
+    type Pg = { ready: Promise<void>; loadText(t: string, o: { provenance: "foreign" }): void };
+    const pg = await (e as unknown as { ready: Promise<Pg> }).ready;
+    await pg.ready;
+    pg.loadText(code, { provenance: "foreign" });
+  }, CODE);
+  await expect(f.locator(".cm-content")).toContainText("intro m.");
+  await f.locator(".cm-content").click();
+  // Alt+N, and Alt+Enter at the end of the code: keys in the editor, on no control.
+  await page.keyboard.press("Alt+n");
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Alt+Enter");
+  await page.waitForTimeout(500);
+  expect(await checkedEnd(f)).toBe(null);
+  await f.getByRole("button", { name: "Step", exact: true }).click();
+  await expect.poll(() => checkedEnd(f)).toBe(8);
+  // A step admits a check, not a run: the goals that follow it wait for the reader's Run.
+  await page.waitForTimeout(500);
+  await expect(f.locator(".pg-item-goals")).toHaveCount(0);
+  await f.locator(".pg-run").click();
+  await expect(f.locator(".pg-item-goals")).toContainText("n : nat");
+});

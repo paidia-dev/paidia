@@ -10,7 +10,7 @@
  * (D143).
  * The pages are the default build served with the policy added to its header: the elements
  * with a server's diagnostics, hover, a graph (dagre), Vim's keymap and a Markdown hover
- * (`marked`).
+ * (`marked`), and the goals view with a tag's Markdown detail (D95).
  */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -157,7 +157,7 @@ function pageOf(title: string, body: string[]): string {
   ].join("\n");
 }
 
-test("a page that enforces Trusted Types runs marks, compare, the input fields, copy, download, rename and code actions with no violation", {
+test("a page that enforces Trusted Types runs marks, compare, the input fields, copy, download, rename, code actions and the goals view with no violation", {
   tag: "@cross-browser",
 }, async ({ page, context, browserName }) => {
   const found = await watch(page);
@@ -174,6 +174,9 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     ]),
     "/tt-requests.html": pageOf("requests", [
       '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="format rename code-actions"><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>',
+    ]),
+    "/tt-steps.html": pageOf("steps", [
+      '<paidia-playground id="st" language="steps" base="/" toolbar="step"><pre><code>intro n.\nsimpl.</code></pre></paidia-playground>',
     ]),
   };
   // Each page keeps the server's headers, its policy with Trusted Types among them.
@@ -253,6 +256,15 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     await expect(r.locator(".pg-list li")).toHaveText(["Replace TODO with DONE"]);
     await page.keyboard.press("Enter");
     await r.locator("button[part='format']").click();
+  });
+
+  await test.step("the goals view and a tag's Markdown detail (D95)", async () => {
+    await page.goto(`${server.url}/tt-steps.html`);
+    const st = page.locator("#st");
+    await st.getByRole("button", { name: "Step", exact: true }).click();
+    await expect(st.locator(".pg-item-goals")).toContainText("n : nat");
+    await st.locator(".pg-tag", { hasText: "nat" }).first().hover();
+    await expect(st.locator(".pg-tag-detail strong")).toHaveText("nat");
   });
 
   expect(await reported(page), "violations").toEqual([]);
