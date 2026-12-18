@@ -36,7 +36,7 @@ export const WORKER_FEATURES = ["files", "inspect", "steps", "viewRange"] as con
 export type WorkerFeature = (typeof WORKER_FEATURES)[number];
 
 /** The most features a list may name. */
-export const MAX_FEATURES = 64;
+export const MAX_FEATURES: number = 64;
 
 /** An IETF language tag as LSP's `initialize.locale` and a manifest's `l10n` keys write it. */
 export const LOCALE_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4}$/;

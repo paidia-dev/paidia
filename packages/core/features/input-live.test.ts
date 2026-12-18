@@ -6,6 +6,7 @@
  */
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_INPUT_TEXT_LENGTH } from "../../protocol/index.ts";
 import { mintAutorun } from "../../kernel/admit.ts";
 import { readerToken } from "../../kernel/node.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
@@ -75,9 +76,11 @@ describe("the input-live feature", () => {
     });
     expect(model.snapshot.states).toContain("asking");
     expect(events).toEqual([{ output: "run", prompt: "Name?", run: run.id }]);
-    // Another run's id is not this request's; a wrong shape or a long text is the caller's error.
+    // Another run's id is not this request's; a wrong shape or a long text is the caller's error,
+    // the length counted as `MAX_INPUT_TEXT_LENGTH` counts it, in UTF-16 code units.
     expect(api.answer({ text: "x" }, "another")).toBe(false);
-    expect(() => api.answer({ text: "é".repeat(32_769) })).toThrow(RangeError);
+    expect(api.answer({ text: "é".repeat(MAX_INPUT_TEXT_LENGTH) }, "another")).toBe(false);
+    expect(() => api.answer({ text: "x".repeat(MAX_INPUT_TEXT_LENGTH + 1) })).toThrow(RangeError);
     expect(() => api.answer({ line: "x" } as never)).toThrow(TypeError);
     expect(() => api.answer({ eof: false } as never)).toThrow(TypeError);
     expect(api.answer({ text: "Ada" }, run.id)).toBe(true);

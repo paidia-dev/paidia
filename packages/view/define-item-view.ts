@@ -31,7 +31,7 @@
  *   not the catalogue, a renderer, a port or a setting, and no way to lower a sandbox switch.
  */
 import type { Item, Schema } from "../protocol/index.ts";
-import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, VENDOR_KIND_MAX } from "../protocol/kinds.ts";
+import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, MAX_VENDOR_KIND_LENGTH } from "../protocol/kinds.ts";
 import { freeze, own } from "../protocol/freeze.ts";
 import { formatIssues, type Issue, object, refine, string, unknown } from "../protocol/schema.ts";
 import type { ItemView, SiteItemCtx } from "./items/types.ts";
@@ -64,7 +64,7 @@ const specSchema = object(
     kind: refine(string(), (kind) =>
       kind.startsWith(FRAMEWORK_KIND_PREFIX)
         ? `${JSON.stringify(kind)} is drawn by the framework: a site's view draws a kind of its own, like application/vnd.acme.chart+json`
-        : !VENDOR_KIND.test(kind) || kind.length > VENDOR_KIND_MAX
+        : !VENDOR_KIND.test(kind) || kind.length > MAX_VENDOR_KIND_LENGTH
           ? `${JSON.stringify(kind)} is not a kind of your own: it looks like application/vnd.acme.chart+json`
           : views.has(kind)
             ? `${JSON.stringify(kind)} has a view already`

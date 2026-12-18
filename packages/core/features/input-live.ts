@@ -22,7 +22,7 @@
  * answered with the end of input at once, with no event and no line, as a program run with nobody
  * at its terminal reads it. Their own Run asks to send, then runs it with the line.
  */
-import { INPUT_TEXT_MAX, type InputResult, METHOD, validate } from "../../protocol/index.ts";
+import { MAX_INPUT_TEXT_LENGTH, type InputResult, METHOD, validate } from "../../protocol/index.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { Asking, AskingKeys } from "../model/types.ts";
@@ -33,7 +33,7 @@ export interface InputLiveApi {
    * Answers the request a run waits on: `{ text }`, a line without its line feed, or
    * `{ eof: true }`, the end of input. With `run`, only that run's request (`Run.id`). True if one
    * was waiting; false if none was, and nothing is sent. Another shape is a `TypeError`; a text
-   * over 64 KiB in UTF-8 a `RangeError`.
+   * longer than `MAX_INPUT_TEXT_LENGTH` UTF-16 code units (JavaScript's `length`) a `RangeError`.
    */
   answer(answer: InputResult, run?: string): boolean;
 }
@@ -143,8 +143,10 @@ export const inputLive = coreFeature({
           typeof answer === "object" && answer !== null && "text" in answer
             ? answer.text
             : undefined;
-        if (typeof text === "string" && new TextEncoder().encode(text).length > INPUT_TEXT_MAX)
-          throw new RangeError("answer: a text for the program is at most 64 KiB in UTF-8");
+        if (typeof text === "string" && text.length > MAX_INPUT_TEXT_LENGTH)
+          throw new RangeError(
+            `answer: a text for the program is longer than ${MAX_INPUT_TEXT_LENGTH} characters`,
+          );
         const given = validate(METHOD.input.result, answer);
         if (!given.ok) throw new TypeError("answer: expected { text: string } or { eof: true }");
         if (!pending || (run !== undefined && run !== pending.run)) return false;

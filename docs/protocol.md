@@ -338,20 +338,19 @@ The conformance kit checks that these equal the manifest's.
 "experimental": { "playground": { "version": 1, "outputs": [ … ], "features": ["steps"] } }
 ```
 
-A name is a letter, then letters and digits, at most 32 (`viewRange`); a list holds each
-name once and at most 64. A side sends nothing whose feature the other did not name: an old
-host names none and gets version 1 as it was, and an old worker names none and is asked
+A name is a letter, then letters and digits, at most 32 (`viewRange`); a list holds each name
+once and at most 64 (`MAX_FEATURES`). A side sends nothing whose feature the other did not name:
+an old host names none and gets version 1 as it was, and an old worker names none and is asked
 nothing new. A name a side does not know is ignored, and a list that is not valid counts as
-none. The host names a feature only while it serves the method that needs it: `input` while
-the page answers `playground/input` (§5.2), `checking` while it takes `playground/checking`
-(§5.2.1). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it
-serves. A worker that names `files` is sent the files beside the reader's code and the hidden
-text after it as context (§5.2). `snapshots` (a worker's) is reserved for an addition no method
-of version 1 carries yet. A feature is
-named only once the side implements it. The
-capabilities of both sides have the schema `schemas/capabilities.v1.json`. The additions of §7.1
-that a package or an output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature: the
-declaration is the offer.
+none. The host names a feature only while it serves the method that needs it: `input` while the
+page answers `playground/input` (§5.2), `checking` while it takes `playground/checking`
+(§5.2.1). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it serves.
+A worker that names `files` is sent the files beside the reader's code and the hidden text after
+it as context (§5.2). `snapshots` (a worker's) is reserved for an addition no method of version
+1 carries yet. A feature is named only once the side implements it. The capabilities of both
+sides have the schema `schemas/capabilities.v1.json`. The additions of §7.1 that a package or an
+output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature:
+the declaration is the offer.
 
 **The page's language.** The params also carry LSP's own `locale` (an IETF tag such as `de`
 or `pt-BR`): the language the page shows its interface in, as its element resolves it (the
@@ -491,9 +490,13 @@ and judges each message a worker sends before it uses it.
 | more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input` | answers `InvalidRequest` (-32600) |
 | an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
 | an item that does not fit its kind (§5.3) | leaves out that item and keeps the others |
-| a message longer than 16 MiB (16,777,216 characters of JSON), or that is no JSON-RPC message (an `id` is a string of at most 256 characters, or an integer from −(2^53 − 1) to 2^53 − 1) | drops it |
+| a message longer than 16,777,216 characters of JSON (`MAX_MESSAGE_LENGTH`), or that is no JSON-RPC message (an `id` is a string of at most 256 characters, or an integer from −(2^53 − 1) to 2^53 − 1) | drops it |
 
 A request gets one answer. Members the schemas do not name are ignored, as everywhere in version 1.
+
+**The limits by name.** `@paidia/protocol` exports each bound a worker keeps, as a number named
+`MAX_*`: a count (`MAX_GOALS`), or with `_LENGTH` a string's length in UTF-16 code units, as
+JavaScript's `length` counts it (`MAX_INSPECT_CONTENTS_LENGTH`). `schemas/` holds the same bounds.
 
 A language server's own requests get the answers of a client that has nothing to give, whether a
 document is open or not, until the last playground that spoke to the server closes; then
@@ -647,8 +650,8 @@ result: { status: "ok" | "error"; items?: Item[] }
 **`playground/input`** (request, worker → host, during a produce; host feature `input`)
 
 ```ts
-params: { request: number | string; prompt?: string }   // request: the produce's id; prompt: at most 1000 characters
-result: { text: string } | { eof: true }                // text: at most 65,536 characters
+params: { request: number | string; prompt?: string }   // request: the produce's id; prompt: at most 1000 characters, `MAX_INPUT_PROMPT_LENGTH`
+result: { text: string } | { eof: true }                // text: at most 65,536 characters, `MAX_INPUT_TEXT_LENGTH`
 ```
 
 The program reads its standard input while it runs, and the host asks the reader. Send it only
@@ -763,7 +766,7 @@ The lines the reader sees, 200 ms after a scroll comes to rest: a worker may che
 
 ```ts
 params: { output: string; textDocument: { uri: string }; item: string; tag: string }
-result: { contents: string; definition?: Range }   // contents: Markdown, at most 64 KiB
+result: { contents: string; definition?: Range }   // contents: Markdown, at most 65,536 characters, `MAX_INSPECT_CONTENTS_LENGTH`
 ```
 
 The detail of one tag (§5.3) of an item the worker gave (the item's `id`, the tag's `id`).
@@ -811,7 +814,7 @@ The host validates every item, and treats every string as text, never as markup.
 | `application/vnd.playground.goals+json` | `{ goals: { hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below). At most 200 goals, 1000 hypotheses each, 64 names each (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAMES` and `MAX_HYPOTHESIS_NAME_LENGTH` in `@paidia/protocol`). |
 | `image/svg+xml` | `string` | an image; its scripts never run. `var(--pg-<name>)` (with an optional fallback) and `currentColor` take the page's values, so `fill="var(--pg-fg)"` follows the site's theme. Tokens: `fg`, `bg`, `muted`, `border`, `code-bg`, `accent`, `error`, `warning`, `ok`, `info`, `token-*`, `ansi-0`–`ansi-15`. |
 | `text/html` | `string` | only through a renderer you declare (§5.4) |
-| `application/vnd.<package>.<name>+json` | anything | only through a renderer you declare (§5.4) |
+| `application/vnd.<package>.<name>+json` (at most 128 characters, `MAX_VENDOR_KIND_LENGTH`) | anything | only through a renderer you declare (§5.4) |
 
 A `kind` attribute such as a node's `kind` is a class hook for styling (`pg-kind-<kind>`),
 not a colour. Colours are the host's.

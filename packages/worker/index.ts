@@ -33,7 +33,7 @@ import {
   hostKinds,
   hostNegotiation,
   type Id,
-  INPUT_PROMPT_MAX,
+  MAX_INPUT_PROMPT_LENGTH,
   isNotification,
   isRequest,
   isResponse,
@@ -405,7 +405,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
           request(id, METHOD.input.name, {
             request: produce,
             // The end of a longer prompt: what the program printed last, next to where it asks.
-            ...(prompt === undefined ? {} : { prompt: prompt.slice(-INPUT_PROMPT_MAX) }),
+            ...(prompt === undefined ? {} : { prompt: prompt.slice(-MAX_INPUT_PROMPT_LENGTH) }),
           }),
         );
       });

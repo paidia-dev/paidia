@@ -24,7 +24,7 @@
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
 import { member } from "./freeze.ts";
 import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
-import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, VENDOR_KIND_MAX } from "./kinds.ts";
+import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, MAX_VENDOR_KIND_LENGTH } from "./kinds.ts";
 import {
   array,
   boolean,
@@ -76,7 +76,7 @@ export const sessionName = string({ pattern: /^[A-Za-z0-9][\w.:-]{0,79}$/ });
  * A vendor's kind: `application/vnd.<vendor>.<name>+json`. An item or an output may name one in
  * the framework's namespace too, a kind a newer host draws.
  */
-export const customKind = string({ pattern: VENDOR_KIND, maxLength: VENDOR_KIND_MAX });
+export const customKind = string({ pattern: VENDOR_KIND, maxLength: MAX_VENDOR_KIND_LENGTH });
 
 /** A kind that a package's renderer draws: a vendor's own, never one in the framework's namespace. */
 export const ownKind = refine(customKind, (kind) =>
@@ -487,11 +487,14 @@ export const releaseParams = object({
 /** Forget one session (D145); without `session`, every one. */
 export const resetParams = object({ session: optional(sessionName) });
 
-/** The most a reader's answer to `playground/input` holds, in characters. */
-export const INPUT_TEXT_MAX = 65_536;
+/** The longest text of a reader's answer to `playground/input`, in UTF-16 code units. */
+export const MAX_INPUT_TEXT_LENGTH: number = 65_536;
 
-/** The most a prompt of `playground/input` holds, in characters. */
-export const INPUT_PROMPT_MAX = 1000;
+/**
+ * The longest prompt of `playground/input`, in UTF-16 code units; `serve()` sends the end of a
+ * longer one.
+ */
+export const MAX_INPUT_PROMPT_LENGTH: number = 1000;
 
 /**
  * A running produce asks the reader for text (D145): `request` is that produce's id, `prompt`
@@ -499,12 +502,12 @@ export const INPUT_PROMPT_MAX = 1000;
  */
 export const inputParams = object({
   request: union([number({ integer: true }), string({ maxLength: 256 })]),
-  prompt: optional(string({ maxLength: INPUT_PROMPT_MAX })),
+  prompt: optional(string({ maxLength: MAX_INPUT_PROMPT_LENGTH })),
 });
 
 /** The reader's answer: a line of text, or the end of their input. */
 export const inputResult = union([
-  object({ text: string({ maxLength: INPUT_TEXT_MAX }) }),
+  object({ text: string({ maxLength: MAX_INPUT_TEXT_LENGTH }) }),
   object({ eof: literal(true) }),
 ]);
 export type InputResult = Infer<typeof inputResult>;

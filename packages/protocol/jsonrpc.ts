@@ -112,8 +112,8 @@ export const isResponse = (m: unknown): m is ResponseMessage =>
   // Exactly one of result and error (JSON-RPC 2.0 §5).
   Object.hasOwn(m as object, "result") !== Object.hasOwn(m as object, "error");
 
-/** The longest message accepted: 16 MiB of JSON, far above any real one. */
-export const MAX_MESSAGE_LENGTH = 16 * 1024 * 1024;
+/** The longest message accepted: 16,777,216 UTF-16 code units of JSON, far above any real one. */
+export const MAX_MESSAGE_LENGTH: number = 16 * 1024 * 1024;
 
 /**
  * A message from its JSON text, or the reason it is none. Batches (arrays)

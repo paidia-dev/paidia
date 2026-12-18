@@ -8,6 +8,8 @@
 /** The framework's namespace: a kind under it is the framework's to draw. */
 export const FRAMEWORK_KIND_PREFIX = "application/vnd.playground.";
 
-/** A vendor's kind, `application/vnd.<vendor>.<name>+json`, of at most `VENDOR_KIND_MAX` characters. */
+/** A vendor's kind, `application/vnd.<vendor>.<name>+json`, of at most `MAX_VENDOR_KIND_LENGTH` characters. */
 export const VENDOR_KIND = /^application\/vnd\.[a-z][a-z0-9-]*\.[a-z][a-z0-9.-]*\+json$/;
-export const VENDOR_KIND_MAX = 128;
+
+/** The longest name of a vendor's kind, in UTF-16 code units. */
+export const MAX_VENDOR_KIND_LENGTH: number = 128;

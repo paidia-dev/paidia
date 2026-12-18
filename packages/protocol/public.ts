@@ -27,6 +27,7 @@ export {
 export {
   HOST_FEATURES,
   type HostFeature,
+  MAX_FEATURES,
   WORKER_FEATURES,
   type WorkerFeature,
 } from "./features.ts";
@@ -53,6 +54,7 @@ export {
   isNotification,
   isRequest,
   isResponse,
+  MAX_MESSAGE_LENGTH,
   type Message,
   type NotificationMessage,
   notification,
@@ -63,6 +65,7 @@ export {
   type ResponseMessage,
   success,
 } from "./jsonrpc.ts";
+export { MAX_VENDOR_KIND_LENGTH } from "./kinds.ts";
 export {
   downloadSize,
   type Encoding,
@@ -103,6 +106,8 @@ export {
   KINDS,
   type KindData,
   type KnownKind,
+  MAX_INPUT_PROMPT_LENGTH,
+  MAX_INPUT_TEXT_LENGTH,
   type OutputDecl,
   type OutputOption,
   PROTOCOL_VERSION,
@@ -147,6 +152,7 @@ export {
   type InspectParams,
   type InspectResult,
   MAX_CHECKING_RANGES,
+  MAX_INSPECT_CONTENTS_LENGTH,
   type StepParams,
   type StepResult,
   type ViewRangeParams,

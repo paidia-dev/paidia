@@ -249,6 +249,16 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   'sed -i \'s#"paidia": "#"@paidia/core": "#\' package.json': [
     ['"paidia": "file:.paidia-core",', '"@paidia/core": "file:.paidia-core",'],
   ],
+  "sed -i 's/\\bINPUT_TEXT_MAX\\b/MAX_INPUT_TEXT_LENGTH/g'": [
+    ["text.length > INPUT_TEXT_MAX", "text.length > MAX_INPUT_TEXT_LENGTH"],
+    ["MY_INPUT_TEXT_MAX", "MY_INPUT_TEXT_MAX"],
+  ],
+  "sed -i 's/\\bINPUT_PROMPT_MAX\\b/MAX_INPUT_PROMPT_LENGTH/g'": [
+    ["prompt.slice(-INPUT_PROMPT_MAX)", "prompt.slice(-MAX_INPUT_PROMPT_LENGTH)"],
+  ],
+  "sed -i 's/\\bVENDOR_KIND_MAX\\b/MAX_VENDOR_KIND_LENGTH/g'": [
+    ["import { VENDOR_KIND, VENDOR_KIND_MAX }", "import { VENDOR_KIND, MAX_VENDOR_KIND_LENGTH }"],
+  ],
 };
 
 /** The two rewrites in code blocks, by their first line. */

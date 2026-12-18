@@ -19,7 +19,7 @@ import { MAX_MESSAGE_LENGTH, requestId } from "./jsonrpc.ts";
 import {
   actionParams,
   checkItem,
-  INPUT_TEXT_MAX,
+  MAX_INPUT_TEXT_LENGTH,
   type Item,
   initializeParams,
   inputParams,
@@ -438,7 +438,7 @@ export const METHOD = Object.freeze({
     role: "outputs",
     during: ["playground/produce"],
     feature: { side: "host", name: "input" },
-    limits: limit({ pending: 1, holdMs: 600_000, answerBytes: INPUT_TEXT_MAX + 16_384 }),
+    limits: limit({ pending: 1, holdMs: 600_000, answerBytes: MAX_INPUT_TEXT_LENGTH + 16_384 }),
     params: inputParams,
     result: inputResult,
   }),

@@ -37,12 +37,16 @@ export const inspectParams = object({
 });
 export type InspectParams = Infer<typeof inspectParams>;
 
+/** The longest Markdown of a tag's detail (`playground/inspect`), in UTF-16 code units. */
+export const MAX_INSPECT_CONTENTS_LENGTH: number = 65_536;
+
 /**
- * The detail: Markdown of at most 64 KiB, which the host shows as it shows a hover's (as text where
- * the page or the code asks for text), and the range of the document the tag stands for.
+ * The detail: Markdown of at most `MAX_INSPECT_CONTENTS_LENGTH`, which the host shows as it shows a
+ * hover's (as text where the page or the code asks for text), and the range of the document the tag
+ * stands for.
  */
 export const inspectResult = object({
-  contents: string({ maxLength: 65_536 }),
+  contents: string({ maxLength: MAX_INSPECT_CONTENTS_LENGTH }),
   definition: optional(range),
 });
 export type InspectResult = Infer<typeof inspectResult>;
