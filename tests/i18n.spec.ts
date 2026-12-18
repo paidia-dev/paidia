@@ -180,8 +180,8 @@ for (const [id, pattern] of [
   }
 
 // Every shipped catalogue at the narrow width (D103). In three browsers: Arabic (right to left)
-// and the widest Latin texts of each row, counted in characters: German (Run's row), European
-// Portuguese (stepping), Spanish (the language server).
+// and the widest Latin-script texts of each row, counted in characters: German (Run's row),
+// European Portuguese (stepping), Spanish (the language server).
 const locales = join(import.meta.dirname, "..", "locales");
 const shipped = readdirSync(locales)
   .filter((f) => f.endsWith(".json") && !f.includes(".notes.") && f !== "en.json")

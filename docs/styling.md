@@ -531,10 +531,10 @@ Angola, Mozambique and the other non-Brazilian regions to `pt-PT`, `zh-HK` and `
 `zh-Hant`, `no` to `nb`, `iw` to `he`. Ship `zh-Hans`, `zh-Hant`, `pt-BR` and `pt-PT` as files of
 their own.
 
-`@paidia/core` ships `@paidia/core/locales/<tag>` for `en` and for 19 translations, each translated
-and checked by two different agents (docs/plan.md D103): `ar`, `de`, `es`, `fr`, `hi`, `id`, `it`,
-`ja`, `ko`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ru`, `tr`, `uk`, `vi`, `zh-Hans` and `zh-Hant`; register
-any other catalogue as an object.
+`@paidia/core` ships `@paidia/core/locales/<tag>` for `en` and for 27 translations, each translated
+and checked by two different agents (docs/plan.md D103): `af`, `ar`, `de`, `el`, `es`, `fa`, `fr`,
+`hi`, `id`, `is`, `it`, `ja`, `ko`, `la`, `mn`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ru`, `sv`, `th`,
+`tr`, `uk`, `vi`, `zh-Hans` and `zh-Hant`; register any other catalogue as an object.
 
 ```js
 import { registerLocale } from "@paidia/core/i18n";
@@ -623,7 +623,7 @@ changes.
 `packages/core/testing-locales.ts` and never kept as files. A browser test shows a playground in
 each and fails when a toolbar text is cut off or sticks out, at a wide and a narrow width; it shows
 every shipped catalogue the same at the narrow width, with the stepping and language-server
-buttons, in Chromium, and Arabic and the widest Latin catalogue of each row in three browsers.
+buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each row in three browsers.
 
 The keys:
 
