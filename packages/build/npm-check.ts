@@ -521,6 +521,11 @@ const isText = (file: string) => !/\.(png|jpg|jpeg|gif|ico|woff2?|wasm|bpf)$/.te
 
 function run(command: string, args: string[], cwd: string) {
   const r = spawnSync(command, args, { cwd, encoding: "utf8" });
+  if (r.error)
+    return {
+      ok: false,
+      output: `${command} did not run (${r.error.message}): run this inside the dev shell, which has it`,
+    };
   return { ok: r.status === 0, output: `${r.stdout}${r.stderr}` };
 }
 

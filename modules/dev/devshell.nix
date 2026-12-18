@@ -2,7 +2,8 @@
 # .envrc, or by hand with `nix develop'. `menu' lists the commands.
 #
 # Every tool comes from here: jj, Node.js (node-modules.nix's `nodejs'),
-# Biome and the TypeScript language server for Claude Code; treefmt comes
+# Biome, `reuse' (npm-check.ts lints the npm packages with it) and the
+# TypeScript language server for Claude Code; treefmt comes
 # from treefmt.nix, Playwright's browsers from playwright.nix. The npm
 # packages' own binaries (vitest, tsc, playwright) come through
 # node_modules/.bin.
@@ -47,6 +48,7 @@
           pkgs.jujutsu
           config.nodejs
           pkgs.biome
+          pkgs.reuse
           pkgs.typescript-language-server
         ];
 
