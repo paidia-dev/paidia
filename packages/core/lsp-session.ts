@@ -30,8 +30,8 @@ import {
   type Deferred,
   ErrorCodes,
   isLocaleTag,
-  KINDS,
   METHOD,
+  PAGE_KINDS,
   type PageRequest,
   type Position,
   PROTOCOL_VERSION,
@@ -146,7 +146,7 @@ function clientCapabilities(): Obj {
     workspace: { applyEdit: true, workspaceEdit: { documentChanges: true } },
     window: { workDoneProgress: false },
     experimental: {
-      playground: { version: PROTOCOL_VERSION, kinds: Object.keys(KINDS) },
+      playground: { version: PROTOCOL_VERSION, kinds: [...PAGE_KINDS] },
     },
   };
 }

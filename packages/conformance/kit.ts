@@ -60,6 +60,7 @@ import {
   METHOD,
   METHODS,
   type OutputDecl,
+  PAGE_KINDS,
   type ProduceResult,
   REMOTE_PROTOCOL,
   remoteSpecSchema,
@@ -624,7 +625,11 @@ async function checkVariant(
           locale: "en",
           capabilities: {
             experimental: {
-              playground: { version: 1, kinds: [], features: options.input ? ["input"] : [] },
+              playground: {
+                version: 1,
+                kinds: [...PAGE_KINDS],
+                features: options.input ? ["input"] : [],
+              },
             },
           },
         },
@@ -1338,7 +1343,9 @@ async function checkOutputsAlone(
           processId: null,
           rootUri: null,
           locale: "en",
-          capabilities: { experimental: { playground: { version: 1, kinds: [], features: [] } } },
+          capabilities: {
+            experimental: { playground: { version: 1, kinds: [...PAGE_KINDS], features: [] } },
+          },
         },
         { timeoutMs: patience },
       ).result;

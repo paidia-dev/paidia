@@ -75,16 +75,33 @@ describe.concurrent("the conformance kit", () => {
   });
 
   it("fails a package that names other features to the session than to the kit's client", async () => {
-    // The session's initialize lists the host's item kinds; the kit's client lists none.
+    // The kit's client names its host features, an empty list included; the session names none.
     const dir = await echo((s) =>
       s.replace(
         'outputs: OUTPUTS, features: ["files"]',
-        'outputs: OUTPUTS, features: m.params.capabilities.experimental.playground.kinds.length > 0 ? ["steps"] : []',
+        'outputs: OUTPUTS, features: m.params.capabilities.experimental.playground.features ? [] : ["steps"]',
       ),
     );
     expect(report(await checkPackage(dir, options))).toMatch(
       /FAIL server:js: session initialize: names steps to the session but none to the kit's client/,
     );
+  });
+
+  it("lists the page's item kinds, so a worker sends what a page would get", async () => {
+    // A worker that runs only for a host that draws goals, as one that sends them would.
+    const dir = await echo((s) =>
+      s
+        .replace(
+          'if (m.method === "initialize")',
+          'if (m.method === "initialize" && (listed = m.params.capabilities.experimental.playground.kinds))',
+        )
+        .replace(
+          'result: { status: "ok", items: [{ kind: "text/x-ansi"',
+          'result: { status: listed.indexOf("application/vnd.playground.goals+json") >= 0 ? "ok" : "error", items: [{ kind: "text/x-ansi"',
+        )
+        .replace(/^/, "var listed = [];\n"),
+    );
+    expect(report(await checkPackage(dir, options))).not.toContain("FAIL");
   });
 
   it("checks a change output on a document it cannot be produced from", async () => {

@@ -44,6 +44,7 @@ import {
   manifestSchema,
   METHODS,
   type OutputDecl,
+  PAGE_KINDS,
   type ProduceResult,
   sha256Hex,
   validate,
@@ -283,7 +284,7 @@ class Session {
         {
           processId: null,
           rootUri: null,
-          capabilities: { experimental: { playground: { version: 1, kinds: [] } } },
+          capabilities: { experimental: { playground: { version: 1, kinds: [...PAGE_KINDS] } } },
         },
         { timeoutMs: patience },
       ).result;

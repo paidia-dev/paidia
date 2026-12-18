@@ -16,7 +16,7 @@ import {
 } from "../../kernel/index.ts";
 import {
   isLocaleTag,
-  KINDS,
+  PAGE_KINDS,
   PlaygroundError,
   PROTOCOL_VERSION,
   type Role,
@@ -510,7 +510,7 @@ function initialized(me: Parts, l: Connection): Promise<void> {
           capabilities: {
             experimental: {
               // The host features are the kernel's to name, by what something serves (D141).
-              playground: { version: PROTOCOL_VERSION, kinds: Object.keys(KINDS) },
+              playground: { version: PROTOCOL_VERSION, kinds: [...PAGE_KINDS] },
             },
           },
         },

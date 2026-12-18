@@ -27,10 +27,10 @@ import {
   formatIssues,
   type Item,
   inspectResult,
-  KINDS,
   type Manifest,
   METHOD,
   METHODS,
+  PAGE_KINDS,
   type Position,
   type ProduceResult,
   stepResult,
@@ -128,13 +128,7 @@ export async function checkSteps(
             experimental: {
               playground: {
                 version: 1,
-                kinds: [
-                  ...new Set([
-                    ...Object.keys(KINDS),
-                    ...manifest.outputs.flatMap((o) => o.kinds),
-                    ...(manifest.renderers ?? []).map((r) => r.kind),
-                  ]),
-                ],
+                kinds: [...PAGE_KINDS],
                 features: ["checking"],
               },
             },

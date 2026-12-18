@@ -26,11 +26,11 @@ import {
   formatIssues,
   type Infer,
   type Item,
-  KINDS,
   localeTag,
   type Manifest,
   METHOD,
   manifestSchema,
+  PAGE_KINDS,
   PlaygroundError,
   type ProduceParams,
   type ProduceResult,
@@ -208,7 +208,7 @@ export async function startPackage(
       rootUri: null,
       locale,
       capabilities: {
-        experimental: { playground: { version: PROTOCOL_VERSION, kinds: Object.keys(KINDS) } },
+        experimental: { playground: { version: PROTOCOL_VERSION, kinds: [...PAGE_KINDS] } },
       },
     };
     initialized = await engine.initialize(params, timeoutMs);
