@@ -1,7 +1,7 @@
 /**
  * The style sheets the build ships (docs/plan.md D130): written readable, with their comments, and
- * minified here with esbuild's CSS transform (MIT). The sheets the elements embed as text
- * (`import css from "./x.css?raw"`) go through `minifyRawCss`; the files (`playground.css`,
+ * minified here with esbuild's CSS transform (MIT; D157 measured Lightning CSS against it). The
+ * sheets the elements embed as text (`import css from "./x.css?raw"`) go through `minifyRawCss`; the files (`playground.css`,
  * `static.css`, the theme builder's sheets) through `minifyCss`. Comments go but for the ones that start `/*!`:
  * the markers of the block `unstyled` keeps (`element/common.ts`) are written that way. Rules, their
  * order, `@layer` and selectors such as `:state()` and `:has()` are the source's.

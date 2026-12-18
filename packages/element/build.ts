@@ -150,7 +150,7 @@ async function bundle(output?: Output): Promise<Graph> {
       ...(output ? { outDir: output.dir, emptyOutDir: false } : { write: false }),
       // The licence text and copyright of each package the files bundle (D150).
       license: { fileName: BUNDLED },
-      // Vite's default CSS minifier is Lightning CSS (MPL-2.0); the repository uses esbuild (D130).
+      // esbuild minifies the sheets, not Vite's default Lightning CSS: it keeps the `/*!` markers (D130).
       cssMinify: "esbuild",
       minify,
       target: "es2022",
