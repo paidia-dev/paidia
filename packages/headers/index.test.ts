@@ -574,6 +574,7 @@ describe("cdnAdditions", () => {
       "https://a.example/;x",
       "'self'",
       "/cdn/",
+      "data:https://cdn.example/",
     ])
       expect(() => cdnAdditions({ cdn: [cdn] }), cdn).toThrow(TypeError);
     for (const connect of ["wss://a.example b", "a;b", "a,b", "a\nb", ""])
