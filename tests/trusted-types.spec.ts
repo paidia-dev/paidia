@@ -176,9 +176,14 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
       '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="format rename code-actions"><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>',
     ]),
   };
+  // Each page keeps the server's headers, its policy with Trusted Types among them.
   for (const [path, body] of Object.entries(pages))
-    await page.route(`${server.url}${path}`, (route) =>
-      route.fulfill({ contentType: "text/html", body }),
+    await page.route(`${server.url}${path}`, async (route) =>
+      route.fulfill({
+        response: await route.fetch({ url: `${server.url}/element.html` }),
+        contentType: "text/html",
+        body,
+      }),
     );
 
   await page.goto(`${server.url}/tt-marks.html`);
