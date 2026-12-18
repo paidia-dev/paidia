@@ -303,7 +303,7 @@ export interface FeatureHost {
   /**
    * The playground's options as they are now: its own keys, frozen. `update()` changes some, so
    * a feature reads them when it needs them, not once. Used by `argv`, `autorun`, `cells`,
-   * `input`, `lsp`, `marks`, `notes`, `session`, `share` and `storage`.
+   * `follow`, `input`, `lsp`, `marks`, `notes`, `session`, `share` and `storage`.
    */
   options(): Readonly<PlaygroundOptions>;
   /**
@@ -318,7 +318,7 @@ export interface FeatureHost {
    * code, the state, an output, an option, what a feature keeps), and not when nothing did. It
    * reads another feature through that feature's API, never through `model.snapshot`: it may run
    * before what the other one `set` is in the snapshot. Used by `cells`, `degradations`, `diff`,
-   * `input`, `input-live`, `lsp`, `marks` and `session`.
+   * `input`, `input-live`, `lsp`, `marks`, `session` and `steps`.
    */
   slice<T extends object>(initial: T, derive?: () => Partial<T>): Slice<T>;
   /** The document a run, the admission and the language server read. */
@@ -330,9 +330,9 @@ export interface FeatureHost {
      * `notes` and a site's feature that adds a part (`tests/consumers/vite/src/ext/count.ts`).
      */
     contribute(get: () => DocumentContribution | undefined): Contribution;
-    /** Called with each change of the code. Used by `notes` and `storage`. */
+    /** Called with each change of the code. Used by `notes`, `steps` and `storage`. */
     onCode(listener: (change: CodeChange) => void): Disposer;
-    /** The document as it is now. Used by `cells`, `lsp` and `session`. */
+    /** The document as it is now. Used by `cells`, `lsp`, `session` and `steps`. */
     composed(): ComposedDocument;
   };
   /** What a run starts with. */
@@ -387,7 +387,7 @@ export interface FeatureHost {
   readonly editor: {
     /**
      * Adds a part to every editor of this playground, now and after a remake or a change of rung.
-     * Used by `lsp`, `marks` and `notes`.
+     * Used by `follow`, `lsp`, `marks`, `notes` and `steps`.
      */
     part(part: EditorPart): Disposer;
   };
@@ -397,21 +397,22 @@ export interface FeatureHost {
      * Sends a request about this playground's document and resolves with the answer. The host
      * names the document and says why it asks (D115). A row that runs the document
      * (`admits: "run"`) is a `TypeError`: an output is produced with `model.run()`. Used by
-     * `session` and a site's feature (`tests/consumers/vite/src/ext/count.ts`).
+     * `session`, `steps` and a site's feature (`tests/consumers/vite/src/ext/count.ts`).
      */
     call<P, R>(
       row: PageRequest<P, R, "none" | "check">,
       params: FeatureParams<NoInfer<P>>,
       options?: EngineCallOptions,
     ): Promise<R>;
-    /** Sends a notification; nothing while no engine runs. Used by `session`. */
+    /** Sends a notification; nothing while no engine runs. Used by `session` and `steps`. */
     tell<P>(row: PageNotification<P>, params: FeatureParams<NoInfer<P>>): void;
     /**
      * Serves a method the workers send, on the connection there is now and on each later one.
      * Register it before the first start: a host feature is named at `initialize` only if a
      * handler serves it then. One handler per row. A row valid only during a request is a
      * `TypeError`: `run.serve()` answers one for a run. The site's counterpart of the handlers the
-     * language server's session registers for the methods its worker sends (`lsp`).
+     * language server's session registers for the methods its worker sends (`lsp`). Used by
+     * `steps`.
      */
     on<P, R>(
       row: WorkerMethod<P, R> & { readonly during?: undefined },
@@ -420,7 +421,7 @@ export interface FeatureHost {
     /**
      * Called each time the engine is ready, and again before a run or `activate()` uses it, so
      * once or more per start; the run and `activate()` wait for what it returns. Used by
-     * `degradations`.
+     * `degradations` and `steps`.
      */
     onReady(hook: () => void | Promise<void>): Disposer;
   };
@@ -446,7 +447,7 @@ export interface FeatureHost {
   state(name: string, holds: () => boolean): Disposer;
   /** Called when the playground is reset (`reset()`): the code is the page's again. `reset()` waits for what it returns. Used by `input`, `notes`, `session` and `storage`. */
   onReset(hook: () => void | Promise<void>): Disposer;
-  /** Runs once when the model is disposed, before its connection closes. Used by `autorun`, `cells`, `lsp`, `marks`, `notes`, `session` and `storage`. */
+  /** Runs once when the model is disposed, before its connection closes. Used by `autorun`, `cells`, `follow`, `lsp`, `marks`, `notes`, `session`, `steps` and `storage`. */
   onDispose(run: () => void): void;
 }
 

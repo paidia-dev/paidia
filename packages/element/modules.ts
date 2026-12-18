@@ -602,6 +602,24 @@ export const MODULES = {
     entry: "core/features/steps.ts",
     reach: "page",
   },
+  stepper: {
+    holds:
+      "the `steps` feature's part of the editor (D95): the checked code, the checked and checking bars in a gutter of no width, Escape to leave, the lines in view",
+    by: ["the `steps` feature, with an editor above `plain`"],
+    loads: "edit",
+    needs: ["steps", "editor-basic", "stepper-lines"],
+    entry: "core/editor/stepper.ts",
+    reach: "page",
+  },
+  "stepper-lines": {
+    holds:
+      "the `steps` feature's `lines` part (the checked lines on the `plain` field and the static code) and the stepper's sheet",
+    by: ["the `steps` feature, on every rung"],
+    loads: "mount",
+    needs: ["steps"],
+    entry: "core/editor/stepper-lines.ts",
+    reach: "page",
+  },
   "input-line": {
     holds:
       "a region: the line below the output a running program waits on, its End of input button and its layout (D97, D140)",

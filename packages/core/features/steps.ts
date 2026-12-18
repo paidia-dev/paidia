@@ -24,8 +24,10 @@
  *
  * The table loads it, before the first start (so the host names `checking` at `initialize`), for a
  * package whose workers have a variant that declares `steps`, `checking` or `inspect`; a page
- * whose package declares none downloads none of it. What draws it (the stepper, the controls, the
- * views) is the editor's and the views' (D95).
+ * whose package declares none downloads none of it. Its parts draw it in the editor
+ * (`editor/stepper.ts`) and over the lines of `plain` and `none` (`editor/stepper-lines.ts`); the
+ * controls and the item views call its API (D95). While the reader steps, what follows the cursor
+ * (the `follow` feature) is produced at the step position instead.
  */
 import type { By } from "../../kernel/index.ts";
 import type { CodeRange, RangeInput } from "../../data/snapshot.ts";
@@ -43,7 +45,12 @@ import {
 import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { StepsKeys } from "../model/types.ts";
+import type { FollowApi } from "./follow.ts";
 import { render } from "../queries/markup.ts";
+
+/** The stepper: the editor's part on `basic` and `full`, and the lines' on `plain` and `none`. */
+const STEPPER = { load: () => import("../editor/stepper.ts") };
+const LINES = { load: () => import("../editor/stepper-lines.ts") };
 
 /** Where a step goes: one on or back, or to a place of the reader's code (an offset, or a position). */
 export type StepTo = "next" | "previous" | number | Position;
@@ -121,9 +128,19 @@ export const steps = coreFeature({
     let seen = model.code;
     let viewTimer: ReturnType<typeof setTimeout> | undefined;
 
+    /** What follows the cursor stands at the step position while the reader steps (`follow`). */
+    let follow: Promise<FollowApi> | undefined;
+    const followAt = (offset: number | undefined) => {
+      if (!model.outputs.some((o) => o.follow === "cursor")) return;
+      follow ??= model.feature("follow");
+      follow.then((f) => (offset === undefined ? f.release() : f.hold(offset))).catch(() => {});
+    };
+
     const show = (offset: number | undefined) => {
+      const was = at;
       at = offset === undefined ? undefined : Math.min(offset, model.code.length);
       slice.set({ checked: at === undefined ? undefined : codeRangeOf(model.code, 0, at) });
+      if (at !== was) followAt(at);
     };
 
     /** A place of the reader's code as a position of the document. */
@@ -235,6 +252,11 @@ export const steps = coreFeature({
       clearTimeout(viewTimer);
       asking?.abort();
     });
-    return { step, leave, inspect, viewRange };
+    const api = { step, leave, inspect, viewRange };
+    host.editor.part({
+      codemirror: { load: () => STEPPER.load().then((m) => m.stepperPart(host, api)) },
+      lines: { load: () => LINES.load().then((m) => m.stepperLines(host)) },
+    });
+    return api;
   },
 });

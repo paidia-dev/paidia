@@ -1,8 +1,8 @@
 /**
  * Writes what `tokens.ts` generates: the defaults in `packages/view/playground.css` and
  * `marks.css`, the defaults and the token roles' colours in the editor's sheets (`editor.css`,
- * `editor/plain.css`, `editor/markers.css`, docs/plan.md D138), and the table in
- * `docs/styling.md`.
+ * `editor/plain.css`, `editor/markers.css`, `editor/stepper.css`, docs/plan.md D138), and the
+ * table in `docs/styling.md`.
  *
  *   node packages/core/tokens-gen.ts          check them
  *   node packages/core/tokens-gen.ts --write  rewrite them
@@ -125,6 +125,7 @@ if (import.meta.main) {
     ["packages/core/editor.css", (css) => withHostDefaults(withRoles(css))],
     ["packages/core/editor/plain.css", withHostDefaults],
     ["packages/core/editor/markers.css", withHostDefaults],
+    ["packages/core/editor/stepper.css", withHostDefaults],
     ["docs/styling.md", withReference],
   ];
   for (const [file, make] of files) {

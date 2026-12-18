@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { colour, hex, over, ratio } from "./contrast.ts";
 import { ALL } from "./tokens-all.ts";
+import { CHECKED_SHARE } from "./tokens.ts";
 import {
   readBy,
   sameCss,
@@ -42,7 +43,11 @@ describe("tokens", () => {
   test("the editor's sheets hold the defaults of what they read, and the roles' colours", () => {
     const editor = read("packages/core/editor.css");
     expect(sameCss(withHostDefaults(withRoles(editor)), editor)).toBe(true);
-    for (const file of ["packages/core/editor/plain.css", "packages/core/editor/markers.css"]) {
+    for (const file of [
+      "packages/core/editor/plain.css",
+      "packages/core/editor/markers.css",
+      "packages/core/editor/stepper.css",
+    ]) {
       const css = read(file);
       expect(sameCss(withHostDefaults(css), css), file).toBe(true);
     }
@@ -70,7 +75,10 @@ describe("contrast", () => {
   /** Text on the editor ground: syntax, muted text (placeholder, status, language), line numbers, statuses, hues, ANSI. */
   const TEXT =
     /^(muted|gutter|error|warning|ok|info|accent|token-(?!variable|punctuation).*|ansi-\d+|red|orange|yellow|green|cyan|blue|purple)$/;
-  /** What the editor also draws on the current line's tint. */
+  /**
+   * What the editor also draws on the current line's tint and on the checked code's (D95); on a
+   * line with checked code the current line's tint gives way (`stepper.css`), so they never stack.
+   */
   const EDITOR = /^(muted|gutter|token-.*)$/;
 
   for (const page of pages) {
@@ -78,6 +86,9 @@ describe("contrast", () => {
       const fg = hex(page.fg);
       const ground = over(fg, hex(page.bg), 0.04);
       const line = over(fg, ground, 0.05);
+      const green = ALL.find((t) => t.name === "green");
+      const tint = hex((page.dark ? green?.dark : green?.light) as string);
+      const checked = over(tint, ground, CHECKED_SHARE);
       const low: string[] = [];
       let seen = 0;
       for (const t of ALL) {
@@ -87,6 +98,7 @@ describe("contrast", () => {
           ? ([
               [ground, "ground"],
               [line, "current line"],
+              [checked, "checked code"],
             ] as const)
           : ([[ground, "ground"]] as const);
         for (const [on, label] of grounds) {

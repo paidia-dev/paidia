@@ -13,6 +13,7 @@ import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
 import type { StepsKeys } from "../model/types.ts";
 import { languageFrom } from "./node-rig.ts";
+import { follow } from "./follow.ts";
 import { type StepsApi, steps, VIEW_DELAY } from "./steps.ts";
 import { FEATURES } from "./table.ts";
 
@@ -148,6 +149,19 @@ describe("the steps feature", () => {
     }
     expect(model.code.startsWith("Xintro n.")).toBe(true);
     expect(keys(model).checked?.to ?? 0).toBe(0);
+  }, 30000);
+
+  it("produces what follows the cursor at the step position while the reader steps", async () => {
+    const { model, api } = await stepping();
+    // The facade loads it from the table; a model of its own is given it. An output follows once
+    // it is live: produced, and not stale.
+    model.use(follow);
+    await goals(model);
+    await api.step({ line: 1, character: 8 });
+    await vi.waitFor(() =>
+      expect(JSON.stringify(model.output("goals").items)).toContain("asked at line 1, character 8"),
+    );
+    expect(JSON.stringify(model.output("goals").items)).toContain(`"names":["m"]`);
   }, 30000);
 
   it("steps foreign text as its own press admits it, right after it is loaded", async () => {
