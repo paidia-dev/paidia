@@ -84,10 +84,7 @@ export async function callWorkers<P, R>(
     else if (row.idle === "skip") return null as R;
     else {
       const why = me.state.kind === "failed" ? `: ${me.state.reason}` : "";
-      throw new RpcError({
-        code: NOT_RUNNING,
-        message: `${row.name}: no worker of its role runs${why}`,
-      });
+      throw new RpcError(NOT_RUNNING, `${row.name}: no worker of its role runs${why}`);
     }
   }
   const { id, result } = sent;
@@ -132,10 +129,10 @@ async function held(
     clearTimeout(timer);
   }
   if (uri !== undefined && (me.documents.open.get(uri) !== doc || doc?.version !== version))
-    throw new RpcError({
-      code: ErrorCodes.ContentModified,
-      message: `${row.name}: its document changed while the workers restarted`,
-    });
+    throw new RpcError(
+      ErrorCodes.ContentModified,
+      `${row.name}: its document changed while the workers restarted`,
+    );
   return ms === undefined ? undefined : Math.max(1, ms - (performance.now() - asked));
 }
 

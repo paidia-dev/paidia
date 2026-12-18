@@ -70,7 +70,8 @@ export class Client {
       const pending = message.id === null ? undefined : this.#pending.get(message.id);
       if (!pending) return;
       this.#pending.delete(message.id as Id);
-      if (message.error) pending.reject(new RpcError(message.error));
+      if (message.error)
+        pending.reject(new RpcError(message.error.code, message.error.message, message.error.data));
       else pending.resolve(message.result);
     } else if (isRequest(message)) {
       if (!this.#answers) return;

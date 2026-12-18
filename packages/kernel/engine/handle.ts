@@ -185,10 +185,10 @@ export class EngineHandle {
       if (row.idle === "skip") return Promise.resolve(null as R);
       const why = this.#state.kind === "failed" ? `: ${this.#state.reason}` : "";
       return Promise.reject(
-        new RpcError({
-          code: ErrorCodes.ServerNotInitialized,
-          message: `${row.name}: no worker of its role runs${why}`,
-        }),
+        new RpcError(
+          ErrorCodes.ServerNotInitialized,
+          `${row.name}: no worker of its role runs${why}`,
+        ),
       );
     }
     return this.#started().then((engine) => engine.call(row, params, asking));

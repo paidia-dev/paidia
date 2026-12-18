@@ -565,7 +565,7 @@ export function workersFaulted(me: EngineParts, reason: string): void {
  */
 function stopWorkers(me: EngineParts, reason: Error): Generation {
   const mine = nextGeneration(me, reason);
-  me.peer.stop(new RpcError({ code: ErrorCodes.ContentModified, message: reason.message }));
+  me.peer.stop(new RpcError(ErrorCodes.ContentModified, reason.message));
   for (const id of me.runs.pending)
     me.workers.listeners.emit(
       JSON.stringify(failure(id, ErrorCodes.ContentModified, reason.message)),
@@ -635,8 +635,7 @@ export async function initializeWorkers(
   me.workers.initialize = params;
   me.workers.initializeTimeoutMs = timeoutMs;
   me.workers.workerFeatures = [];
-  if (!me.workers.generation.router)
-    throw new RpcError({ code: NOT_RUNNING, message: "not activated" });
+  if (!me.workers.generation.router) throw new RpcError(NOT_RUNNING, "not activated");
   const answer = await me.peer.call(METHOD.initialize, params, { timeoutMs }).result;
   readFeatures(me, answer);
   me.peer.tell(METHOD.initialized, {});

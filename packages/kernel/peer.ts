@@ -438,10 +438,10 @@ export class Peer {
     }
     signal?.throwIfAborted();
     if (!this.#negotiated(row as Method))
-      throw new RpcError({
-        code: ErrorCodes.MethodNotFound,
-        message: `${row.name} needs the feature ${row.feature?.name}, which the worker did not name`,
-      });
+      throw new RpcError(
+        ErrorCodes.MethodNotFound,
+        `${row.name} needs the feature ${row.feature?.name}, which the worker did not name`,
+      );
     // A string, apart from the engine's numbered clients; the router gives the workers integers.
     const id = `p${this.#next++}`;
     const ms = options.timeoutMs ?? row.limits?.timeoutMs;
@@ -495,7 +495,7 @@ export class Peer {
       answer: ({ result: value, error }, from) => {
         if (error && grace) return fail(late());
         if (signal?.aborted) return fail(aborted());
-        if (error) return fail(new RpcError(error));
+        if (error) return fail(new RpcError(error.code, error.message, error.data));
         const read = this.#result(row as Method, value, from);
         if (read instanceof Error) return fail(read);
         settle();

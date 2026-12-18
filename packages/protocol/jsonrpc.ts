@@ -144,8 +144,14 @@ export const success = (id: Id, result: unknown): ResponseMessage => ({
   result: result === undefined ? null : result,
 });
 
-export const failure = (id: Id | null, code: number, message: string): ResponseMessage => ({
+/** An error answer; `data`, when given, is JSON-RPC's `error.data`. */
+export const failure = (
+  id: Id | null,
+  code: number,
+  message: string,
+  data?: unknown,
+): ResponseMessage => ({
   jsonrpc: "2.0",
   id,
-  error: { code, message },
+  error: { code, message, ...(data === undefined ? {} : { data }) },
 });

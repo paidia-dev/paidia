@@ -661,7 +661,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         (error: unknown) => {
           if (controller.signal.aborted || error instanceof Cancelled)
             send(failure(message.id, ErrorCodes.RequestCancelled, "cancelled"));
-          else if (error instanceof RpcError) send(failure(message.id, error.code, error.message));
+          else if (error instanceof RpcError)
+            send(failure(message.id, error.code, error.message, error.data));
           else
             send(
               failure(
@@ -710,11 +711,17 @@ function merged(ranges: readonly Range[]): Range[] {
   return out;
 }
 
-/** An error with a JSON-RPC code, for a handler to throw. */
+/**
+ * An error with a JSON-RPC code, for a handler to throw: the answer carries `code`, `message` and,
+ * when given, `data`. The same constructor as the `RpcError` a client of `@paidia/core/conformance`
+ * catches (D159).
+ */
 export class RpcError extends Error {
   readonly code: number;
-  constructor(code: number, message: string) {
+  readonly data: unknown;
+  constructor(code: number, message: string, data?: unknown) {
     super(message);
     this.code = code;
+    this.data = data;
   }
 }

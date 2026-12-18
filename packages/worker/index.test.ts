@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { MAX_CHECKING_RANGES, type Range } from "../protocol/index.ts";
-import { type ProduceContext, serve } from "./index.ts";
+import { type ProduceContext, RpcError, serve } from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
 function start() {
@@ -11,7 +11,12 @@ function start() {
     {
       name: "toy",
       outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
-      produce: { run: () => "ok" },
+      produce: {
+        run: () => "ok",
+        refused: () => {
+          throw new RpcError(-32001, "refused", { line: 3 });
+        },
+      },
     },
     {
       post: (m) => out.push(JSON.parse(m) as Record<string, unknown>),
@@ -40,6 +45,7 @@ describe("serve", () => {
       [2, "playground/produce", "run"],
       [3, "playground/produce", "constructor"],
       [4, "toString", undefined],
+      [5, "playground/produce", "refused"],
     ] as const)
       send({
         jsonrpc: "2.0",
@@ -52,6 +58,10 @@ describe("serve", () => {
     expect(answer(2)).toMatchObject({ result: { status: "ok" } });
     expect(answer(3)).toMatchObject({ error: { code: -32602 } });
     expect(answer(4)).toMatchObject({ error: { code: -32601 } });
+    // A handler's error goes out whole: its code, message and data.
+    expect(answer(5)).toMatchObject({
+      error: { code: -32001, message: "refused", data: { line: 3 } },
+    });
   });
 
   it("calls a class's hover, completion and action as its methods", async () => {

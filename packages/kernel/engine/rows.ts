@@ -4,22 +4,19 @@
  * method is served by, and a worker's errors: what a connection reads without the peer
  * (`../peer.ts`).
  */
-import {
-  METHOD,
-  type Method,
-  PlaygroundError,
-  type ResponseError,
-  type WorkerMethod,
-} from "../../protocol/index.ts";
+import { METHOD, type Method, PlaygroundError, type WorkerMethod } from "../../protocol/index.ts";
 
-/** A worker's error answer. */
+/**
+ * A worker's error answer: JSON-RPC's `code`, `message` and `data`. The same constructor as
+ * `@paidia/worker`'s `RpcError`, which a worker throws to send one (D159).
+ */
 export class RpcError extends Error {
   readonly code: number;
   readonly data: unknown;
-  constructor(error: ResponseError) {
-    super(error.message);
-    this.code = error.code;
-    this.data = error.data;
+  constructor(code: number, message: string, data?: unknown) {
+    super(message);
+    this.code = code;
+    this.data = data;
   }
 }
 
