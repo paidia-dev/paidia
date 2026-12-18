@@ -9,14 +9,24 @@ import { keyOf, strokeOf } from "../core/controls/control.ts";
 /** ARIA's names where they differ from the stroke's (`strokeOf`). */
 const NAMES: Record<string, string> = { Ctrl: "Control", " ": "Space", "+": "Plus" };
 
-/** `key` (CodeMirror's notation) as `aria-keyshortcuts` says it on a Mac or elsewhere; undefined if it is no stroke. */
+/**
+ * `key` (CodeMirror's notation) as `aria-keyshortcuts` says it on a Mac or elsewhere; undefined if
+ * it is no stroke, or one that does nothing there: on a Mac, Option with a character (and Shift
+ * or not) types a character, so the editor never presses a control on it (`strokesOf`).
+ */
 export function ariaShortcut(key: string, mac: boolean): string | undefined {
   const stroke = strokeOf(key, mac);
   if (stroke === undefined) return undefined;
-  return stroke
-    .split(/-(?!$)/)
-    .map((part) => NAMES[part] ?? part)
-    .join("+");
+  const parts = stroke.split(/-(?!$)/);
+  const typed = [...(parts.at(-1) ?? "")].length === 1;
+  if (
+    mac &&
+    typed &&
+    parts.slice(0, -1).every((p) => p === "Alt" || p === "Shift") &&
+    parts.includes("Alt")
+  )
+    return undefined;
+  return parts.map((part) => NAMES[part] ?? part).join("+");
 }
 
 /** The shortcut of the control `name` on the reader's platform (a Mac by `navigator.platform`, as the editor tells one). */

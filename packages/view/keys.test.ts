@@ -12,6 +12,14 @@ describe("a control's shortcut", () => {
     expect(ariaShortcut("Mod-Enter Mod-k", false)).toBeUndefined();
   });
 
+  it("names no key that does nothing on a Mac: Option with a character types it", () => {
+    expect(ariaShortcut("Alt-n", true)).toBeUndefined();
+    expect(ariaShortcut("Shift-Alt-f", true)).toBeUndefined();
+    expect(ariaShortcut("Alt-n", false)).toBe("Alt+n");
+    expect(ariaShortcut("Alt-Enter", true)).toBe("Alt+Enter");
+    expect(ariaShortcut("Mod-Alt-f", true)).toBe("Alt+Meta+f");
+  });
+
   it("is Run's key, and nothing for a control without one", () => {
     expect(shortcutOf("run")).toMatch(/^(Control|Meta)\+Enter$/);
     expect(shortcutOf("reset")).toBeUndefined();
