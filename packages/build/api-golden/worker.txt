@@ -1,5 +1,5 @@
 export .	{"types":"./index.d.ts","default":"./index.js"}
-name . ActionContext	interface ActionContext extends Omit<ProduceContext, "trigger" | "range" | "context" | "firstLine" | "stdin" | "argv" | "options" | "session" | "input"> { }
+name . ActionContext	interface ActionContext extends Omit<ProduceContext, "trigger" | "range" | "context" | "files" | "after" | "firstLine" | "stdin" | "argv" | "options" | "session" | "input"> { }
 name . ActionContext.action	action: string;
 name . ActionContext.args	args: unknown;
 name . ActionContext.item	item: string;
@@ -49,11 +49,15 @@ name . Position	interface Position { }
 name . Position.character	character: number;
 name . Position.line	line: number;
 name . ProduceContext	interface ProduceContext { }
+name . ProduceContext.after	after?: string;
 name . ProduceContext.args	args?: unknown;
 name . ProduceContext.argv	argv?: string[];
 name . ProduceContext.context	context: ContextFile[];
 name . ProduceContext.document	document: Document;
 name . ProduceContext.emit	emit(items: Item[]): void;
+name . ProduceContext.files	files: {}[];
+name . ProduceContext.files.name	name: string;
+name . ProduceContext.files.text	text: string;
 name . ProduceContext.firstLine	firstLine: number;
 name . ProduceContext.host	host: HostInfo;
 name . ProduceContext.input	input(prompt?: string): Promise<string | null>;
@@ -67,7 +71,8 @@ name . ProduceContext.trigger	trigger: Trigger;
 name . Produced	type Produced = Status | { status: Status; items?: Item[]; };
 name . RpcError	class RpcError extends Error { }
 name . RpcError.code	readonly code: number;
-name . RpcError.new()	constructor(code: number, message: string);
+name . RpcError.data	readonly data: unknown;
+name . RpcError.new()	constructor(code: number, message: string, data?: unknown);
 name . Server	interface Server { }
 name . Server.action	action?(ctx: ActionContext): Produced | Promise<Produced>;
 name . Server.capabilities	capabilities?: Record<string, unknown>;

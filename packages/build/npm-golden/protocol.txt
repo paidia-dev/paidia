@@ -24,6 +24,7 @@ methods.js
 outputs.js
 package.json
 public.js
+published.js
 remote.js
 renderers.js
 roles.js

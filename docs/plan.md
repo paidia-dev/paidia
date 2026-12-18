@@ -175,3 +175,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D156](decisions/D156.md). The jail's mount list is the operator's, and Landlock in every jail whose kernel has it (2026-12-17)
 - [D157](decisions/D157.md). Fewer files, the reader's act from the control pressed, and wave 6's fixes (2026-12-18)
 - [D158](decisions/D158.md). A held key agrees to nothing, and the security fixes before 1.0.0 (2026-12-18)
+- [D159](decisions/D159.md). The public API before 1.0.0: open unions, policy typed widely, one name per thing (2026-12-18)

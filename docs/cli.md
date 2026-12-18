@@ -293,7 +293,7 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 |---|---|
 | `--base <base>` | Where the site serves the directory: also writes `headers/` for that base. |
 | `--precompress` | Write `<file>.br` beside each file a host would compress, and headers that serve them from nginx and Caddy. |
-| `--messages <dir>` | A directory of message catalogues, `<tag>.json` each (D81). |
+| `--messages <dir>` | A directory of message catalogues, `<tag>.json` each (D81): added to the shipped ones, which the directory holds anyway, or in place of one of the same tag. |
 | `--embed-page` | Also write the framed embed's page, `embed/`, for `embedFrame()` (D101); only at the default sandbox. |
 | `--frames <dir>` | The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's). |
 | `--element <dir>` | The elements' directory (default: this npm package's). |

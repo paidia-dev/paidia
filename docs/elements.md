@@ -63,7 +63,8 @@ script) (docs/plan.md D118):
    that lasts past the task tears it down.
 3. The page's text is live: a change to the code in the light DOM (the `<pre><code>`, a
    `<template>` part, the attached `<pre>`) after the start is the site's new text, as a write of
-   `value`. The same text keeps the reader's edits. Nothing runs by itself.
+   `value`; a template counts whether it is replaced or edited in place (its `innerHTML` or
+   `content`). The same text keeps the reader's edits. Nothing runs by itself.
 4. Echo rule: a write of a text the element reported (a `playground-change`, `input` or `change`)
    since the site's last write is ignored, so a framework that writes the value back to the
    element does not reset the reader. The element remembers the last 32 texts it reported.
@@ -187,7 +188,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
-| `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package the keys stay the editor's and a press does nothing. A step is a check: on a foreign document what follows it waits for the reader's Run. |
+| `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. |
 | `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
 | `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). |
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
@@ -458,9 +459,9 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `--reset` | Resets. |
 | `--reset-session` | Resets the playground's session (`session`, D98): the next run starts a fresh environment. |
 | `--run` | Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates. |
-| `--step` | Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. |
-| `--step-back` | Moves the checked code back by one step (D95). |
-| `--step-to` | Checks the code up to the cursor (D95). |
+| `--step` | Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. On a foreign document it steps only on a press that names `activate`: the toolbar's button, a `<paidia-control>`, or a button with `data-pg-act="activate"`; never on a key. |
+| `--step-back` | Moves the checked code back by one step (D95). On a foreign document, only on a press that names `activate`, as `--step`. |
+| `--step-to` | Checks the code up to the cursor (D95). On a foreign document, only on a press that names `activate`, as `--step`. |
 | `--stop` | Stops the run in progress; the engine stays. |
 | `--<name>` | Presses the site's control `<name>` (`defineControl`) if its definition says `command: true`; without it the command is ignored, since markup in content may name any control. Every command presses its control with the event: only a trusted press runs or activates. |
 
