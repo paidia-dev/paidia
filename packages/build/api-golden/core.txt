@@ -60,7 +60,6 @@ internal AutorunFacts	interface AutorunFacts { }
 internal AutorunFacts.hash	readonly hash: string;
 internal AutorunFacts.originalHash	readonly originalHash: string;
 internal AutorunFacts.provenances	readonly provenances: readonly string[];
-internal AutorunFacts.remote	readonly remote: boolean;
 internal AutorunOption	interface AutorunOption { }
 internal AutorunOption.autorun	autorun?: "marked" | "off";
 internal AutorunToken	interface AutorunToken { }
