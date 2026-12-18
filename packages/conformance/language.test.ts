@@ -5,8 +5,8 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { writeEngine } from "../build/engines.ts";
 import { startEngines } from "./engines.ts";
-import { CheckedDiagnostics } from "./language.ts";
-import type { HostFeature } from "../protocol/index.ts";
+import { CheckedDiagnostics, declaresChecking } from "./language.ts";
+import type { HostFeature, Manifest } from "../protocol/index.ts";
 import {
   checkPackage,
   hoverText,
@@ -180,6 +180,39 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
     await expect(startPackage(dir, { variant: 2 })).rejects.toThrow(
       new TypeError("startPackage: variant must be an integer from 0 to 1, the package's variants"),
     );
+  });
+
+  it("judges a variant's requirements as they hold in Node's worker threads (D160)", async () => {
+    // A threaded build first, and one that runs on one core: the threads hold here.
+    const dir = await built(join(import.meta.dirname, "fixtures", "echo"), (source) => ({
+      ...source,
+      workers: source.workers.map((w) => {
+        const [only] = w.variants as [ManifestSource["workers"][number]["variants"][number]];
+        return {
+          ...w,
+          variants: [
+            { ...only, requires: ["threads"] },
+            { ...only, lacks: ["one core"] },
+          ],
+        };
+      }),
+    }));
+    const pkg = await startPackage(dir);
+    try {
+      expect(pkg.variant).toBe(0);
+    } finally {
+      await pkg.close();
+    }
+  });
+
+  it("takes a remote-only worker's checking from its remote's features", () => {
+    const remoteOnly = (features?: string[]) => ({
+      workers: [
+        { id: "main", serves: [], variants: [], remote: features ? { features } : {} },
+      ] as unknown as Manifest["workers"],
+    });
+    expect(declaresChecking(remoteOnly(["checking"]), 0)).toBe(true);
+    expect(declaresChecking(remoteOnly(), 0)).toBe(false);
   });
 
   it("refuses a directory that is not a package's, and options outside their schema", async () => {

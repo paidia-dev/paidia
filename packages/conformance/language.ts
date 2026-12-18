@@ -17,7 +17,7 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { asTimeout, Client, Engine, RpcError } from "../kernel/node.ts";
+import { asTimeout, Client, Engine, NODE_REQUIREMENTS, RpcError } from "../kernel/node.ts";
 import { own } from "../protocol/freeze.ts";
 import {
   type ActionParams,
@@ -81,9 +81,9 @@ export interface StartOptions {
 export interface StartFeatures {
   /**
    * `playground/checking`, the ranges a worker has still to check. Only for a variant that
-   * declares `checking` (`variants[].features`): `diagnostics()` then waits while the last
-   * `playground/checking` of the document names ranges left. A worker with no browser variant
-   * declares none (D162), so for it this names the feature and changes nothing else.
+   * declares `checking` (`variants[].features`, or `workers[].remote.features` for a worker with
+   * no browser variant): `diagnostics()` then waits while the last `playground/checking` of the
+   * document names ranges left.
    */
   checking?: boolean;
   /**
@@ -173,9 +173,15 @@ interface Waiter {
 /** How long `diagnostics()` waits by default, in ms. */
 const DIAGNOSTICS_MS = 60_000;
 
-/** Whether the variant at `index` declares that its workers say what they have still to check. */
+/**
+ * Whether the variant at `index` declares that its workers say what they have still to check: a
+ * worker's variant at `index`, or, for a worker with no browser variant, its remote's `features`.
+ */
 export const declaresChecking = (manifest: Pick<Manifest, "workers">, index: number): boolean =>
-  variantsAt(manifest, index).some((v) => v?.features?.includes("checking") === true);
+  variantsAt(manifest, index).some((v) => v?.features?.includes("checking") === true) ||
+  manifest.workers.some(
+    (w) => w.variants.length === 0 && w.remote?.features?.includes("checking") === true,
+  );
 
 /** One document's diagnostics, and whether the worker said it has ranges left to check. */
 interface Checked<T> {
@@ -189,7 +195,7 @@ interface Checked<T> {
  * When a document's diagnostics are those of its whole text (D162): what `startPackage`'s
  * `diagnostics()` and the kit's diagnostics check wait for. The first published since the document
  * was opened counts, unless the worker said it has ranges left: a package that declares `checking`
- * (`variants[].features`), to a host that names it, holds the diagnostics back while the last
+ * (`variants[].features`, or a remote-only worker's `remote.features`), to a host that names it, holds the diagnostics back while the last
  * `playground/checking` of the document's version names ranges, and they are then the last
  * published, or the next (docs/protocol.md §5.2.1). A worker that sends no `playground/checking`
  * is judged on its first list. Without the declaration a `playground/checking` changes nothing:
@@ -321,6 +327,8 @@ export async function startPackage(
   const engine = new Engine({
     manifest,
     base: pathToFileURL(resolve(dir) + sep),
+    // The workers are Node's worker threads: a variant's requirements are judged as they hold there.
+    requirements: NODE_REQUIREMENTS,
     // The engine falls back here when the remote refuses: the start fails with the remote's reason.
     launch: async () => {
       if (!away) return launcher;
