@@ -8,7 +8,8 @@
  *   the end of the checked text; `snapshot.checked` is the reader's code before it, never past
  *   the first place the code changed since the step was asked. A step checks the document, so
  *   the kernel admits it as a check: a foreign document steps only after the reader's own press
- *   (`by`, D115). A newer step supersedes one still waiting, which then moves nothing. Any change of the code before the step position moves it back to where the change
+ *   (`by`, D115). The worker is told the document first (`CorePort.sync`), so it steps the text
+ *   the reader sees. A newer step supersedes one still waiting, which then moves nothing. Any change of the code before the step position moves it back to where the change
  *   starts, as a prover retracts to an edit; `leave()` ends stepping.
  * - **Checking.** The worker's `playground/checking` (the host feature `checking`, at most 30 a
  *   second, the newest kept by the kernel) is `snapshot.checking`: the ranges of the reader's code
@@ -39,7 +40,7 @@ import {
   toCodeRanges,
   toDocumentRange,
 } from "../code-range.ts";
-import { coreFeature } from "../model/core-port.ts";
+import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { StepsKeys } from "../model/types.ts";
 import { render } from "../queries/markup.ts";
@@ -109,7 +110,7 @@ function firstDifference(a: string, b: string): number {
 
 export const steps = coreFeature({
   name: "steps",
-  install: (host: FeatureHost): StepsApi => {
+  install: (host: FeatureHost, core: CorePort): StepsApi => {
     const model = host.model;
     const slice = host.slice<Required<StepsKeys>>({ checked: undefined, checking: [] });
     /** The end of the checked text, an offset in the reader's code; none while nobody steps. */
@@ -140,13 +141,17 @@ export const steps = coreFeature({
       const controller = new AbortController();
       asking = controller;
       const by = options.by ?? "host";
-      // The engine started. The document is told only by a run, a language-server session or a
-      // change while the engine runs: with none of them the worker steps an older one (D95).
+      // The engine started, and the worker told the document as the press admits it, so that the
+      // step is on the text the worker holds: with no session and no run before it too (D95).
       await model.activate({ by });
       if (controller.signal.aborted) return;
-      // The code and layout the step was asked on: the answer is a place in that document.
+      // The code and layout the step is asked on, taken in the turn the sync takes the text it
+      // tells: the answer is a place in that document, and an edit while the sync waits is not
+      // the worker's.
       const layout = layoutOf(host);
       const asked = layout.code;
+      await core.sync(by);
+      if (controller.signal.aborted) return;
       const place =
         typeof to === "number"
           ? documentPosition(layout, to)

@@ -1,13 +1,14 @@
 /**
  * The `steps` feature over a real worker (docs/plan.md D95): the steps test package checks its
  * document a sentence at a time. Driven as a site's feature would drive it: `feature("steps")` and
- * the snapshot. Each test tells the worker the document first with a run of `goals`: a step on a
- * playground with no language-server session does not tell it by itself.
+ * the snapshot. A model of its own has no language-server session: a step tells the worker the
+ * document itself.
  */
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readerToken } from "../../kernel/node.ts";
 import type * as CodeRanges from "../code-range.ts";
+import type * as Session from "../model/session.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
 import type { StepsKeys } from "../model/types.ts";
@@ -28,6 +29,23 @@ vi.mock("../code-range.ts", async (original) => {
     toCodeRanges: (...args: Parameters<typeof real.toCodeRanges>) => {
       handed.calls++;
       return real.toCodeRanges(...args);
+    },
+  };
+});
+
+// As with an editor: the reader's typing tells the worker nothing until a session holds the
+// document (`editor-attach.ts`), and an edit can come while a step's sync waits for the worker.
+const typing = vi.hoisted(() => ({ silent: false, during: undefined as (() => void) | undefined }));
+vi.mock("../model/session.ts", async (original) => {
+  const real = await original<typeof Session>();
+  return {
+    ...real,
+    syncHeadless: (...args: Parameters<typeof real.syncHeadless>) =>
+      typing.silent ? Promise.resolve() : real.syncHeadless(...args),
+    syncForCheck: (...args: Parameters<typeof real.syncForCheck>) => {
+      const told = real.syncForCheck(...args);
+      typing.during?.();
+      return told;
     },
   };
 });
@@ -101,6 +119,44 @@ describe("the steps feature", () => {
     expect(keys(model).checked?.to).toBe(5);
     api.leave();
     expect(keys(model).checked).toBeUndefined();
+  }, 30000);
+
+  it("tells the worker the document before it steps, with no run before it", async () => {
+    const { model, api } = await stepping();
+    // The first act after the start: nothing told the worker the code before.
+    await api.step("next");
+    expect(keys(model).checked).toMatchObject({ from: 0, to: 8 });
+    // Code set while the engine runs, then a step.
+    model.code = "intro a.\nintro bb.\n";
+    await api.step({ line: 1, character: 9 });
+    expect(keys(model).checked?.to).toBe(18);
+  }, 30000);
+
+  it("counts as checked no edit the worker was not told while the step's sync waited", async () => {
+    const { model, api } = await stepping();
+    typing.silent = true;
+    typing.during = () => {
+      typing.during = undefined;
+      model.applyChanges([{ from: 0, to: 0, insert: "X" }], { as: "reader" });
+    };
+    try {
+      // The worker steps "intro n." of the text it was told; the code is now "Xintro n.".
+      await api.step("next");
+    } finally {
+      typing.silent = false;
+      typing.during = undefined;
+    }
+    expect(model.code.startsWith("Xintro n.")).toBe(true);
+    expect(keys(model).checked?.to ?? 0).toBe(0);
+  }, 30000);
+
+  it("steps foreign text as its own press admits it, right after it is loaded", async () => {
+    const { model, api } = await stepping(CODE, "foreign");
+    await api.step("next", { by: readerToken() });
+    expect(keys(model).checked?.to).toBe(8);
+    model.loadText("intro long.\nsimpl.\n", { provenance: "foreign" });
+    await api.step("next", { by: readerToken() });
+    expect(keys(model).checked?.to).toBe(11);
   }, 30000);
 
   it("supersedes a step that waits, which then moves nothing", async () => {
