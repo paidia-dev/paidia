@@ -10,7 +10,7 @@ import { documentHash, type Prefix } from "../../data/prefix.ts";
 import type { By, Why, WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { type ContextFile, contextKey, isFilePath, PlaygroundError } from "../../protocol/index.ts";
-import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
+import { applyTextChanges, composeChanges, diffText, type TextChange } from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import type { Provenance } from "../storage.ts";
@@ -50,6 +50,11 @@ export class DocumentState {
   /** The composed text as of the last change and the one before it: the reader's typing carries the admission from one to the other. */
   composed = "";
   lastTyped = false;
+  /**
+   * The edits since the code was last told, as one set on that code, and the code they made
+   * (`CodeChange.changes`): an editor's update may hold several changes.
+   */
+  made: { readonly changes: readonly TextChange[]; readonly code: string } | undefined;
   /** Stored or shared code is looked up: the editor waits for it. */
   loaded!: Promise<void>;
   nextBy: "host" | undefined;
@@ -418,7 +423,21 @@ export function localChange(
   // Frozen, the changes copied: a listener on the model (a feature's) runs before the element
   // reads the event, and must not rewrite who made the change or what the code is.
   const frozen = Object.freeze(changes.map((change) => Object.freeze({ ...change })));
+  const { made } = me.document;
+  me.document.made = {
+    changes: made ? composeChanges(made.changes, frozen, code) : frozen,
+    code,
+  };
   fire(me, "playground-change", Object.freeze({ changes: frozen, code, by }));
+}
+
+/** The text `changes` make of `code`, or none if they are not a set on it. */
+function madeFrom(code: string, changes: readonly TextChange[]): string | undefined {
+  try {
+    return applyTextChanges(code, changes);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -426,7 +445,13 @@ export function localChange(
  * listeners (`touched`) once what follows an edit has started (`followEdit`, `./outputs.ts`).
  */
 export function codeChanged(me: Parts, code: string, remote: boolean): void {
+  const was = me.document.code;
   me.document.code = code;
+  const { made } = me.document;
+  me.document.made = undefined;
+  // The edits, only if they are the whole way from the code told last to this one.
+  const edits =
+    made?.code === code && madeFrom(was, made.changes) === code ? made.changes : undefined;
   const typed = me.document.lastTyped && me.document.nextBy !== "host";
   me.document.lastTyped = false;
   const { before, after } = trackText(me);
@@ -439,7 +464,13 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
     if (me.document.nextBy !== "host") readerWrote(me);
     if (typed) me.session.conn?.admission.carry(before, after);
     else me.session.conn?.admission.dropCarry();
-    codeIs(me, code, me.document.nextBy === "host" ? "host" : "reader", "editor");
+    codeIs(
+      me,
+      code,
+      me.document.nextBy === "host" ? "host" : "reader",
+      "editor",
+      edits && Object.freeze(edits.map((change) => Object.freeze({ ...change }))),
+    );
   }
 }
 
@@ -536,6 +567,13 @@ function whyDocument(me: Parts, context: readonly string[] | undefined): WhyDocu
 }
 
 /** Tells the features' code listeners. */
-function codeIs(me: Parts, code: string, by: CodeChange["by"], from: CodeChange["from"]): void {
-  for (const listener of [...me.document.codeListeners]) listener({ code, by, from });
+function codeIs(
+  me: Parts,
+  code: string,
+  by: CodeChange["by"],
+  from: CodeChange["from"],
+  changes?: readonly TextChange[],
+): void {
+  const change: CodeChange = Object.freeze({ code, by, from, ...(changes ? { changes } : {}) });
+  for (const listener of [...me.document.codeListeners]) listener(change);
 }

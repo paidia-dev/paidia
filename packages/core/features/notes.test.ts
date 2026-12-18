@@ -8,6 +8,7 @@ import { applyTextChanges } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
+import type { CodeChange } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 import { lsp } from "./lsp.ts";
 import { echoLanguage } from "./node-rig.ts";
@@ -37,7 +38,11 @@ function echoModel(options: Omit<PlaygroundOptions, "language">): Model {
   return model;
 }
 
-/** An editor of the site's own: it holds the text, takes the model's, and `type` is the reader's typing. */
+/**
+ * An editor of the site's own: it holds the text, takes the model's, and `type` is the reader's
+ * typing. A local change (Format's, `applyChanges(…, { as: "reader" })`) it reports as `plain`
+ * does: the changes, then the text.
+ */
 function siteEditor() {
   let text = "";
   let options: EditorOptions | undefined;
@@ -49,7 +54,11 @@ function siteEditor() {
       text = applyTextChanges(text, changes);
       options?.onChange?.(text, true);
     },
-    applyLocal: nothing,
+    applyLocal: (changes) => {
+      text = applyTextChanges(text, changes);
+      options?.onLocalChange?.([...changes], text, false);
+      options?.onChange?.(text, false);
+    },
     selection: () => ({ from: 0, to: 0 }),
     setText: (next) => {
       text = next;
@@ -67,6 +76,14 @@ function siteEditor() {
       options = given;
       text = given.doc;
       return editor;
+    },
+    /** The reader's edits, each on the text after the one before, in one update of the editor. */
+    typeAll(edits: readonly { from: number; to?: number; insert: string }[]): void {
+      for (const { from, to = from, insert } of edits) {
+        text = text.slice(0, from) + insert + text.slice(to);
+        options?.onLocalChange?.([{ from, to, insert }], text, true);
+      }
+      options?.onChange?.(text, false);
     },
     /** The reader replaces `from` to `to` with `insert`. */
     type(from: number, insert: string, to = from): void {
@@ -176,6 +193,9 @@ describe("the notes feature (D96)", () => {
     ]);
     page.type(0, "zero\n");
     expect(api.list().map((n) => n.range.start)).toEqual([at(2, 1), at(3, 0)]);
+    // An edit made for the reader (a server's Format, the site's for them) moves them too (D157).
+    model.applyChanges([{ from: 0, to: 0, insert: "\n" }], { as: "reader" });
+    expect(api.list().map((n) => n.range.start)).toEqual([at(3, 1), at(4, 0)]);
     // Another program: the notes are the page's code's.
     model.loadText("theirs", { provenance: "foreign" });
     expect(api.list()).toEqual([]);
@@ -184,6 +204,33 @@ describe("the notes feature (D96)", () => {
     // Notes the schema refuses are none.
     model.update({ notes: [{ kind: "hover", range: "nowhere" }] });
     expect(api.list()).toEqual([]);
+  }, 30000);
+
+  it("moves by every edit of one update of the editor, which the code's change carries as one set", async () => {
+    const page = siteEditor();
+    const model = echoModel({
+      code: "one\ntwo\nh\nend",
+      notes: [hover(1, 1, "built"), hidden(2, 3)],
+    });
+    const api = model.use(notes);
+    const heard: CodeChange[] = [];
+    model.use({
+      name: "acme.listen",
+      install: (host) => host.document.onCode((c) => heard.push(c)),
+    });
+    await model.attach({} as HTMLElement, { editor: page.make });
+    const before = model.snapshot.code;
+    // A line typed above, then a letter at the start of the hover's line: two edits, one update.
+    page.typeAll([
+      { from: 0, insert: "zero\n" },
+      { from: 9, insert: "x" },
+    ]);
+    expect(heard).toHaveLength(1);
+    const [change] = heard;
+    expect(change?.changes).toBeDefined();
+    expect(applyTextChanges(before, change?.changes ?? [])).toBe(change?.code);
+    expect(change?.code).toBe("zero\none\nxtwo\nh\nend");
+    expect(api.list().map((n) => n.range.start)).toEqual([at(2, 2), at(3, 0)]);
   }, 30000);
 
   it("shows a hidden span again once the reader's edit reaches it, its line breaks too", async () => {

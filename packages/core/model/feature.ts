@@ -29,6 +29,7 @@ import type {
   Trigger,
   WorkerMethod,
 } from "../../protocol/index.ts";
+import type { TextChange } from "../changes.ts";
 import type { EditorFeature } from "../editor.ts";
 import type { Provenance } from "../storage.ts";
 import type { PlaygroundEvents } from "./events.ts";
@@ -58,6 +59,15 @@ export interface CodeChange {
   readonly by: "reader" | "host" | "remote";
   /** `editor`: the editor reported it (typing, a paste, an applied change); `model`: set with no editor. */
   readonly from: "editor" | "model";
+  /**
+   * The edits that made it, as one set on the code of the change before (D157): applying them to
+   * that code gives `code`, however many edits the editor made in between. Present for an edit the
+   * editor reported: the reader's, a server's (Format, a rename), the site's for the reader
+   * (`applyChanges(…, { as: "reader" })`) and `insertText()`. Absent for code set whole (`code`,
+   * a share link, the store), a remote change, and an editor whose reports do not add up: what
+   * follows the code (a note's place) moves by them, and starts again without them.
+   */
+  readonly changes?: readonly TextChange[];
 }
 
 /**

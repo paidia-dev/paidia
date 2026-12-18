@@ -66,3 +66,63 @@ export function diffText(before: string, after: string): TextChange[] {
   if (end > 0 && isLowSurrogate(before.charCodeAt(before.length - end))) end--;
   return [{ from: start, to: before.length - end, insert: after.slice(start, after.length - end) }];
 }
+
+/** Where `q`, a place of the text before `changes` outside every change, is after them. */
+function mapOut(changes: readonly TextChange[], q: number, end: boolean): number {
+  let at = q;
+  for (const c of changes) {
+    // A change at `q` itself is inside the range `q` bounds: before it for a start, after it for an end.
+    if (end ? c.from > q : c.to >= q) break;
+    at += c.insert.length - (c.to - c.from);
+  }
+  return at;
+}
+
+/**
+ * Where `p`, a place of the text after `changes`, was before them: a place inside a change's
+ * inserted text widens to the change's start (`end` false) or end.
+ */
+function mapBack(changes: readonly TextChange[], p: number, end: boolean): number {
+  let delta = 0;
+  for (const c of changes) {
+    const start = c.from + delta;
+    if (p <= start) break;
+    const stop = start + c.insert.length;
+    if (p < stop) return end ? c.to : c.from;
+    delta += c.insert.length - (c.to - c.from);
+  }
+  return p - delta;
+}
+
+/**
+ * One set that does what `first`, then `second`, did, in the coordinates of the text before
+ * `first`; `after` is the text after both. Each change of the result is a range of the old text
+ * that either set touched, touching ranges merged, and the new text that stands there.
+ */
+export function composeChanges(
+  first: readonly TextChange[],
+  second: readonly TextChange[],
+  after: string,
+): TextChange[] {
+  const ranges: [number, number][] = [
+    ...first.map((c): [number, number] => [c.from, c.to]),
+    ...second.map((c): [number, number] => [
+      mapBack(first, c.from, false),
+      mapBack(first, c.to, true),
+    ]),
+  ].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const merged: [number, number][] = [];
+  for (const [from, to] of ranges) {
+    const last = merged.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else merged.push([from, to]);
+  }
+  return merged.map(([from, to]) => ({
+    from,
+    to,
+    insert: after.slice(
+      mapOut(second, mapOut(first, from, false), false),
+      mapOut(second, mapOut(first, to, true), true),
+    ),
+  }));
+}

@@ -11,7 +11,7 @@
  * - **The drawing.** Each rung draws the notes through the feature's part: CodeMirror on `basic`
  *   and `full` (`notes.editor.ts`), the lines on `plain` and `none` (`notes.lines.ts`).
  *   The feature keeps the notes where the reader's edits moved them, so a remade editor draws them
- *   where they are: by the changes as the editor made them (`playground-change`), by the rule the
+ *   where they are: by the edits that made the code (`CodeChange.changes`), by the rule the
  *   parts follow in between (`reaches`), so that a span an edit showed stays shown. They are drawn
  *   only for the page's own code: a stored, shared or site-written program has other lines. No
  *   span hides while the document is foreign.
@@ -292,22 +292,15 @@ export const notes = coreFeature({
       timer = setTimeout(() => void refresh().catch(() => {}), SETTLE_MS);
     };
 
-    // The changes as the editor made them, until the model says whose the code they led to is. A
-    // diff of two texts only guesses them: a line break typed before a hidden span is, to a diff,
-    // one typed at the span's start.
-    let made: { readonly changes: readonly TextChange[]; readonly code: string }[] = [];
-    host.onDispose(
-      model.onEvent((name, detail) => {
-        if (name === "playground-change") made.push(detail);
-      }),
-    );
     host.document.onCode((change) => {
-      const steps = made;
-      made = [];
-      if (change.by === "reader") {
-        for (const step of steps)
-          if (changedBy(text, step.changes) === step.code) move(step.changes, step.code);
-        // An editor that told no changes, or not these: by the texts.
+      // An edit: the reader's, or one made for them or by the site (Format, a rename,
+      // `applyChanges(…, { as: "reader" })`, `insertText()`): the notes move with it (D157). By
+      // the edits as the editor made them: a diff of two texts only guesses them, and a line break
+      // typed before a hidden span is, to a diff, one typed at the span's start.
+      if (change.by === "reader" || change.changes !== undefined) {
+        if (change.changes !== undefined && changedBy(text, change.changes) === change.code)
+          move(change.changes, change.code);
+        // An editor that told no edits, or not these: by the texts.
         if (text !== change.code) move(diffText(text, change.code), change.code);
       } else {
         // A program the site, a link or the store wrote: notes are the page's code's only. The
