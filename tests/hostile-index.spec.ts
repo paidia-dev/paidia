@@ -57,6 +57,7 @@ async function hostile(page: Page, site: string, slug: string, named: string): P
     (url) => url.pathname.includes("hostile-frame") || url.pathname === "/hostile-sent",
     (route) => {
       hits.push(route.request().url());
+      // A frame the index names: a hostile page of its own, never one of the server's.
       return route.fulfill({ contentType: "text/html", body: HOSTILE_FRAME });
     },
   );

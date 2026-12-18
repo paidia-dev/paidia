@@ -45,3 +45,7 @@ every feature works as `docs/plan.md` decides it.
 - **Containment's tables and goldens are never edited** to make a test pass
   (`.claude/rules/sandbox.md`).
 - `mutate [files]` (StrykerJS) shows whether a test change lost a fault the suite caught.
+- **A spec's own page keeps the server's headers:** serve it with `servePage` of `tests/sites.ts`
+  (its sheets and scripts as files, `serveFile`), never `route.fulfill` with a bare body, so it runs
+  under the built pages' policy. A page that tests a policy of its own sets it in `headers`; a page
+  on the no-headers server (`NONE`) or a hostile frame is served bare. Either says why beside it.

@@ -19,6 +19,7 @@ import { importMap } from "../packages/build/inline-scripts.ts";
 import * as fc from "fast-check";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { markup } from "./markup-arbitrary.ts";
+import { servePage } from "./sites.ts";
 
 const dir = process.env["E2E_DIR"] ?? join(import.meta.dirname, "..", ".cache", "e2e");
 
@@ -181,13 +182,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
   };
   // Each page keeps the server's headers, its policy with Trusted Types among them.
   for (const [path, body] of Object.entries(pages))
-    await page.route(`${server.url}${path}`, async (route) =>
-      route.fulfill({
-        response: await route.fetch({ url: `${server.url}/element.html` }),
-        contentType: "text/html",
-        body,
-      }),
-    );
+    await servePage(page, `${server.url}${path}`, body);
 
   await page.goto(`${server.url}/tt-marks.html`);
   test.skip(
@@ -306,6 +301,7 @@ test("a page whose trusted-types leaves out paidia-loader gets the error that na
   await page.route(`${server.url}/tt/cdn/mapped/chunks.json`, (route) =>
     route.fulfill({ contentType: "application/json", body: table }),
   );
+  // A policy of its own, not the server's: the import map's hash and the loader's directive.
   await page.route(`${server.url}/tt-loader.html`, (route) =>
     route.fulfill({
       contentType: "text/html",

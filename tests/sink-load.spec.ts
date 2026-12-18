@@ -80,6 +80,7 @@ test("an inline frame loads the sink, and without it has no document and starts 
   await page.route("**/inline.js", (route) =>
     route.fulfill({ contentType: "text/javascript", body: script }),
   );
+  // The no-headers server: its pages have no headers to keep, so the page is served bare.
   await page.route("**/inline.html", (route) =>
     route.fulfill({
       contentType: "text/html",

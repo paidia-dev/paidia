@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { Fences } from "../packages/markdown/fences.ts";
-import { FULL } from "./sites.ts";
+import { FULL, servePage } from "./sites.ts";
 
 const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare", "after-trail"];
 
@@ -332,11 +332,10 @@ test("a hostile fence and a hostile <pre> give the element only the names the pr
       .document()
       .convert({ lang: "echo", meta, value: 'echo "fence"' });
     await rm(dir, { recursive: true });
-    await page.route(`${FULL}/hostile-fence.html`, (route) =>
-      route.fulfill({
-        contentType: "text/html",
-        body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fence</title><link rel="stylesheet" href="/element/static.css"></head><body><main>${html}</main></body></html>`,
-      }),
+    await servePage(
+      page,
+      `${FULL}/hostile-fence.html`,
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fence</title><link rel="stylesheet" href="/element/static.css"></head><body><main>${html}</main></body></html>`,
     );
     await page.goto(`${FULL}/hostile-fence.html`);
     // Loaded: the element made its model (its `editor` may be `none`).

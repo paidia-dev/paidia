@@ -4,7 +4,7 @@
  * frame) shared by two playgrounds, outputs, and the second editor's
  * diagnostics once the first activated the language.
  */
-import { FULL } from "./sites.ts";
+import { FULL, servePage } from "./sites.ts";
 import { expect, test } from "@playwright/test";
 import {
   ATTRIBUTES,
@@ -1037,18 +1037,17 @@ test.describe("disable", () => {
   test("every word reaches the session: rename off removes its key and its button, the others stay (D69)", async ({
     page,
   }) => {
-    await page.route(`${SITE}/disable.html`, (route) =>
-      route.fulfill({
-        contentType: "text/html",
-        body: [
-          "<!doctype html>",
-          '<html lang="en"><head><meta charset="utf-8"><title>disable</title>',
-          '<link rel="stylesheet" href="/element/static.css">',
-          '<script type="module" src="/element/define.js"></script></head><body><main>',
-          '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" disable="rename folding" toolbar="format rename code-actions"><pre><code>let foo = 1\nfn {\n  foo\n}</code></pre></paidia-playground>',
-          "</main></body></html>",
-        ].join("\n"),
-      }),
+    await servePage(
+      page,
+      `${SITE}/disable.html`,
+      [
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8"><title>disable</title>',
+        '<link rel="stylesheet" href="/element/static.css">',
+        '<script type="module" src="/element/define.js"></script></head><body><main>',
+        '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" disable="rename folding" toolbar="format rename code-actions"><pre><code>let foo = 1\nfn {\n  foo\n}</code></pre></paidia-playground>',
+        "</main></body></html>",
+      ].join("\n"),
     );
     await page.goto(`${SITE}/disable.html`);
     const r = page.locator("#r");

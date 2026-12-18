@@ -5,7 +5,7 @@
  * a renderer frame gets the page's tokens where it is shown (D13, D140).
  */
 import { expect, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, serveFile, servePage } from "./sites.ts";
 
 test("panes show a playground's outputs wherever they are, and run from their own button", async ({
   page,
@@ -135,17 +135,22 @@ test("a renderer frame gets the page's tokens where its item is shown, each at m
   tag: "@cross-browser",
 }, async ({ page }) => {
   const long = "a".repeat(250);
-  await page.route(`${FULL}/tokens-test.html`, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: [
-        "<!doctype html>",
-        '<html lang="en"><head><meta charset="utf-8"><title>tokens</title>',
-        `<style>#p { --pg-accent: rgb(1, 2, 3); --pg-font: ${long}; }</style>`,
-        '<script type="module" src="/element/define.js"></script></head>',
-        '<body><main><paidia-playground id="p" language="echo" base="/"><pre><code>echo "t"</code></pre></paidia-playground></main></body></html>',
-      ].join("\n"),
-    }),
+  await serveFile(
+    page,
+    `${FULL}/tokens-test.css`,
+    "text/css",
+    `#p { --pg-accent: rgb(1, 2, 3); --pg-font: ${long}; }`,
+  );
+  await servePage(
+    page,
+    `${FULL}/tokens-test.html`,
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>tokens</title>',
+      '<link rel="stylesheet" href="/tokens-test.css">',
+      '<script type="module" src="/element/define.js"></script></head>',
+      '<body><main><paidia-playground id="p" language="echo" base="/"><pre><code>echo "t"</code></pre></paidia-playground></main></body></html>',
+    ].join("\n"),
   );
   await page.goto(`${FULL}/tokens-test.html`);
   const p = page.locator("#p");

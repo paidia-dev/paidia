@@ -6,24 +6,29 @@
  * server's origin, so the element and the echo fixture come from the built directory.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, serveFile, servePage } from "./sites.ts";
 
 const code = (text: string) => `<pre><code>${text}</code></pre>`;
 
 /** The page: each element given as markup, with gaps between them as tall as `gap` viewports. */
 async function open(page: Page, body: string): Promise<void> {
-  await page.route(`${FULL}/load-test.html`, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: [
-        "<!doctype html>",
-        '<html lang="en"><head><meta charset="utf-8"><title>load</title>',
-        '<link rel="stylesheet" href="/element/static.css">',
-        "<style>.gap { height: 400vh; } .near { height: 50vh; }</style>",
-        '<script type="module" src="/element/define.js"></script></head>',
-        `<body><main>${body}</main></body></html>`,
-      ].join("\n"),
-    }),
+  await serveFile(
+    page,
+    `${FULL}/load-test.css`,
+    "text/css",
+    ".gap { height: 400vh; } .near { height: 50vh; }",
+  );
+  await servePage(
+    page,
+    `${FULL}/load-test.html`,
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>load</title>',
+      '<link rel="stylesheet" href="/element/static.css">',
+      '<link rel="stylesheet" href="/load-test.css">',
+      '<script type="module" src="/element/define.js"></script></head>',
+      `<body><main>${body}</main></body></html>`,
+    ].join("\n"),
   );
   await page.goto(`${FULL}/load-test.html`);
   await page.waitForFunction(() => customElements.get("paidia-playground") !== undefined);

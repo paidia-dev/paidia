@@ -5,7 +5,7 @@
  * only: a foreign program's item of that kind gets the built-in drawing (D109, D124).
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, serveFile, servePage } from "./sites.ts";
 
 const PAGE = [
   "<!doctype html>",
@@ -20,9 +20,7 @@ const PAGE = [
 test("a lazy control's and a region's chunks arrive late: the code's box stays where it was", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.route(`${FULL}/regions-test.html`, (route) =>
-    route.fulfill({ contentType: "text/html", body: PAGE }),
-  );
+  await servePage(page, `${FULL}/regions-test.html`, PAGE);
   // Copy's chunk and the fields' chunk are held until the code's box is measured.
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -68,11 +66,8 @@ async function payload(page: Page, text: string): Promise<string> {
   }, text);
 }
 
-// The site draws echo's own kind itself; `f` takes a share link.
-const SITE_VIEW = [
-  "<!doctype html>",
-  '<html lang="en"><head><meta charset="utf-8"><title>site view</title>',
-  '<script type="module">',
+// The site draws echo's own kind itself, in a script of its own.
+const SITE_VIEW_SCRIPT = [
   'import { defineItemView } from "/element/index.js";',
   'import { schema } from "/element/items.js";',
   "defineItemView({",
@@ -86,7 +81,13 @@ const SITE_VIEW = [
   "    return { update: (next) => { line.textContent = next.data.text; }, destroy: () => line.remove() };",
   "  },",
   "});",
-  "</script>",
+].join("\n");
+
+// The page: the site's view, and `f` takes a share link.
+const SITE_VIEW = [
+  "<!doctype html>",
+  '<html lang="en"><head><meta charset="utf-8"><title>site view</title>',
+  '<script type="module" src="/site-view.js"></script>',
   '<script type="module" src="/element/define.js"></script></head>',
   "<body><main>",
   '<paidia-playground id="own" language="echo" base="/"><pre><code>echo "own"</code></pre></paidia-playground>',
@@ -97,9 +98,8 @@ const SITE_VIEW = [
 test("a foreign program's item of the site's kind never reaches the site's view", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.route(`${FULL}/site-view-test.html`, (route) =>
-    route.fulfill({ contentType: "text/html", body: SITE_VIEW }),
-  );
+  await serveFile(page, `${FULL}/site-view.js`, "text/javascript", SITE_VIEW_SCRIPT);
+  await servePage(page, `${FULL}/site-view-test.html`, SITE_VIEW);
   await page.goto(`${FULL}/site-view-test.html`);
   const link = await payload(page, 'echo "from the link"');
   await page.goto("about:blank");

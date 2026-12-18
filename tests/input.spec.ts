@@ -18,7 +18,7 @@ import { assemble } from "../packages/build/assemble.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildFrames } from "../packages/frame/build.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
-import { FULL } from "./sites.ts";
+import { FULL, serveFile, servePage } from "./sites.ts";
 
 const PAGE = [
   "<!doctype html>",
@@ -76,15 +76,9 @@ const OFF = [
 test("stdin, argv and options reach the run; copy and download act on a press, and a foreign package has no download", {
   tag: "@cross-browser",
 }, async ({ page, context, browserName }) => {
-  await page.route(`${FULL}/input-test.html`, (route) =>
-    route.fulfill({ contentType: "text/html", body: PAGE }),
-  );
-  await page.route(`${FULL}/input-off.html`, (route) =>
-    route.fulfill({ contentType: "text/html", body: OFF }),
-  );
-  await page.route(`${FULL}/input-site.js`, (route) =>
-    route.fulfill({ contentType: "text/javascript", body: SITE }),
-  );
+  await servePage(page, `${FULL}/input-test.html`, PAGE);
+  await servePage(page, `${FULL}/input-off.html`, OFF);
+  await serveFile(page, `${FULL}/input-site.js`, "text/javascript", SITE);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   if (browserName === "chromium")
@@ -337,9 +331,7 @@ const LIVE = [
 test("a program that asks gets the reader's lines and the end of input; Stop ends the wait; the line takes the focus only for the reader's own run, is never kept, and a page may answer for it", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.route(`${FULL}/live-input.html`, (route) =>
-    route.fulfill({ contentType: "text/html", body: LIVE }),
-  );
+  await servePage(page, `${FULL}/live-input.html`, LIVE);
   await page.addInitScript(() => {
     if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
       Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });

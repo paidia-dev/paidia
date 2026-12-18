@@ -11,7 +11,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import type { ModuleName } from "../packages/element/modules.ts";
 import { requestsOf } from "./rows.ts";
-import { FULL } from "./sites.ts";
+import { FULL, servePage } from "./sites.ts";
 
 const BODY = 'echo "one"\n!wrong';
 
@@ -22,17 +22,16 @@ async function open(page: Page, attributes: string): Promise<string[]> {
     const path = new URL(request.url()).pathname;
     if (path.startsWith("/element/") && path.endsWith(".js")) scripts.push(path);
   });
-  await page.route(`${FULL}/rung-test.html`, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: [
-        "<!doctype html>",
-        '<html lang="en"><head><meta charset="utf-8"><title>rung</title>',
-        '<link rel="stylesheet" href="/element/static.css">',
-        '<script type="module" src="/element/define.js"></script></head>',
-        `<body><main><paidia-playground id="p" language="echo" base="/" ${attributes}><pre><code>${BODY}</code></pre></paidia-playground></main></body></html>`,
-      ].join("\n"),
-    }),
+  await servePage(
+    page,
+    `${FULL}/rung-test.html`,
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>rung</title>',
+      '<link rel="stylesheet" href="/element/static.css">',
+      '<script type="module" src="/element/define.js"></script></head>',
+      `<body><main><paidia-playground id="p" language="echo" base="/" ${attributes}><pre><code>${BODY}</code></pre></paidia-playground></main></body></html>`,
+    ].join("\n"),
   );
   await page.goto(`${FULL}/rung-test.html`);
   await expect(page.locator("#p .pg-toolbar")).toBeVisible();
@@ -463,11 +462,10 @@ test("a feature's lines part marks and hides lines on plain and none, and again 
   await page.route(`${FULL}/lines.js`, (route) =>
     route.fulfill({ contentType: "text/javascript", body: script }),
   );
-  await page.route(`${FULL}/lines.html`, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: '<!doctype html><html lang="en"><title>lines</title><link rel="stylesheet" href="/element/static.css"><main></main><script type="module" src="/lines.js"></script></html>',
-    }),
+  await servePage(
+    page,
+    `${FULL}/lines.html`,
+    '<!doctype html><html lang="en"><title>lines</title><link rel="stylesheet" href="/element/static.css"><main></main><script type="module" src="/lines.js"></script></html>',
   );
   await page.goto(`${FULL}/lines.html`);
   const p = page.locator("#p");

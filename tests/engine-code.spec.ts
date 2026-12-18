@@ -6,7 +6,7 @@
  * The pages are the spec's own and the harness's, on the full-headers server's origin.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, servePage } from "./sites.ts";
 
 /** The engine's chunk, by its name less the hash. */
 const isEngine = (path: string) => /\/start-[\w-]{8}\.js$/.test(path);
@@ -17,18 +17,17 @@ async function open(page: Page): Promise<{ paths: string[]; sockets: string[] }>
   const sockets: string[] = [];
   page.on("request", (request) => paths.push(new URL(request.url()).pathname));
   page.on("websocket", (ws) => sockets.push(ws.url()));
-  await page.route(`${FULL}/engine-code.html`, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: [
-        "<!doctype html>",
-        '<html lang="en"><head><meta charset="utf-8"><title>engine</title>',
-        '<link rel="stylesheet" href="/element/static.css">',
-        '<script type="module" src="/element/define.js"></script></head>',
-        '<body><main><paidia-playground id="a" language="echo" base="/" load="eager">',
-        '<pre><code>echo "a"</code></pre></paidia-playground></main></body></html>',
-      ].join("\n"),
-    }),
+  await servePage(
+    page,
+    `${FULL}/engine-code.html`,
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>engine</title>',
+      '<link rel="stylesheet" href="/element/static.css">',
+      '<script type="module" src="/element/define.js"></script></head>',
+      '<body><main><paidia-playground id="a" language="echo" base="/" load="eager">',
+      '<pre><code>echo "a"</code></pre></paidia-playground></main></body></html>',
+    ].join("\n"),
   );
   await page.goto(`${FULL}/engine-code.html`);
   await expect(page.locator("#a .pg-run")).toBeEnabled();

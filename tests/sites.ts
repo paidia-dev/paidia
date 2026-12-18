@@ -13,6 +13,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 
 const port = Number(process.env["E2E_PORT"] ?? 4310);
 
@@ -54,4 +55,41 @@ export function hasPackage(id: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Serves `body` at `url` as a page of that server: with the headers the server sends with its own
+ * pages (its policy, Trusted Types where it enforces them), so a spec's own page runs under the
+ * same rules as the built ones. Its styles and scripts are files of their own, never inline. The
+ * headers that describe the server's body (its length, its tag) are not copied. A server that
+ * sends no policy fails the navigation: a spec on the no-headers server serves its page bare, and
+ * says so.
+ */
+export async function servePage(page: Page, url: string, body: string): Promise<void> {
+  await page.route(url, async (route) => {
+    const own = await route.fetch({ url: new URL("/element.html", url).href });
+    const headers = Object.fromEntries(
+      Object.entries(own.headers()).filter(([name]) => !BODY_HEADERS.has(name)),
+    );
+    // No policy to keep: the navigation fails (net::ERR_FAILED), so the spec cannot pass bare.
+    if (!headers["content-security-policy"]) return route.abort("failed");
+    await route.fulfill({
+      status: 200,
+      headers: { ...headers, "content-type": "text/html; charset=utf-8" },
+      body,
+    });
+  });
+}
+
+/** Headers of a response that describe its body, not the server: not copied onto another body. */
+const BODY_HEADERS = new Set(["content-length", "content-encoding", "etag", "last-modified"]);
+
+/** Serves `body` at `url` as a file of the type `contentType` (a page's own sheet or script). */
+export async function serveFile(
+  page: Page,
+  url: string,
+  contentType: string,
+  body: string,
+): Promise<void> {
+  await page.route(url, (route) => route.fulfill({ contentType, body }));
 }

@@ -6,7 +6,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, servePage } from "./sites.ts";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -21,9 +21,7 @@ async function open(page: Page, body: string): Promise<void> {
     '<script type="module" src="/element/define.js"></script></head>',
     `<body><main>${body}</main></body></html>`,
   ].join("\n");
-  await page.route(`${FULL}/steps.html`, (route) =>
-    route.fulfill({ contentType: "text/html", body: html }),
-  );
+  await servePage(page, `${FULL}/steps.html`, html);
   await page.goto(`${FULL}/steps.html`);
 }
 
