@@ -112,6 +112,74 @@ test("nothing is sent before the reader agrees; the notice names the host and Ca
   expect(sockets).toEqual([]);
 });
 
+test("a key held since the press that raised the question answers nothing; a new press does", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  type El = HTMLElement & { playground: { state: { remote?: { status: string; asks?: number } } } };
+  const sockets = await open(page);
+  const a = page.locator("#a");
+  const notice = a.locator(".pg-remote");
+  const send = notice.locator(".pg-remote-send");
+  const remote = () =>
+    page.evaluate(() => (document.getElementById("a") as El).playground.state.remote);
+  /** The pointer's press of Run after it is held back too: what came before agreed to nothing. */
+  const unsent = async () => {
+    const asks = (await remote())?.asks ?? 0;
+    await a.locator(".pg-run").click();
+    await expect.poll(remote).toMatchObject({ status: "consent", asks: asks + 1 });
+    await expect(notice).toBeVisible();
+    expect(sockets).toEqual([]);
+    expect(server.sessions()).toBe(0);
+  };
+  await test.step("Enter held on Run: its repeat on Send agrees to nothing", async () => {
+    await a.locator(".pg-run").focus();
+    await page.keyboard.down("Enter");
+    await expect(send).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await unsent();
+  });
+  await test.step("Mod+Enter held in the editor: the same", async () => {
+    await notice.locator(".pg-remote-cancel").click();
+    await a.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" TYPED");
+    await page.keyboard.down("ControlOrMeta");
+    await page.keyboard.down("Enter");
+    await expect(send).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await page.keyboard.up("ControlOrMeta");
+    await unsent();
+  });
+  // Playwright marks every second keydown a repeat; Chromium's DevTools protocol sends one that is
+  // not, as a second Enter key would (the numpad's), so only the key being down already refuses it.
+  if (browserName === "chromium")
+    await test.step("an Enter down since the focus came, not repeating, answers nothing", async () => {
+      await notice.locator(".pg-remote-cancel").click();
+      const cdp = await page.context().newCDPSession(page);
+      const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, autoRepeat: false };
+      await a.locator(".pg-run").focus();
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...enter });
+      await expect(send).toBeFocused();
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", ...enter });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
+      await unsent();
+    });
+  await test.step("one short Enter on Run leaves the question; Space held on Send agrees", async () => {
+    await notice.locator(".pg-remote-cancel").click();
+    await a.locator(".pg-run").focus();
+    await page.keyboard.press("Enter");
+    await expect(send).toBeFocused();
+    expect(sockets).toEqual([]);
+    // Held past the repeat delay and released on Send: Space clicks at its keyup, one press.
+    for (let i = 0; i < 3; i++) await page.keyboard.down(" ");
+    await page.keyboard.up(" ");
+    await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+    expect(sockets).toHaveLength(1);
+  });
+});
+
 test("the reader agrees once: the code runs on the remote, over one socket, then runs without asking", {
   tag: "@cross-browser",
 }, async ({ page }) => {

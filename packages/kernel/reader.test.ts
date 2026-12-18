@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   actOf,
   type Behind,
+  emptied,
   eventOf,
   inspect,
   isReaderPress,
@@ -10,6 +11,7 @@ import {
   ownClick,
   PRESS_MS,
   pressedElsewhere,
+  refusal,
   startReader,
 } from "./reader.ts";
 
@@ -101,8 +103,18 @@ describe("a click with no press of its own (D157)", () => {
       form: given.form ?? null,
       type: given.type ?? "submit",
     }) as unknown as Element;
-  const pointer = (...path: unknown[]): Behind => ({ pointer: true, press: false, path });
-  const key = (press: boolean, ...path: unknown[]): Behind => ({ pointer: false, press, path });
+  const pointer = (...path: unknown[]): Behind => ({
+    pointer: true,
+    press: false,
+    held: false,
+    path,
+  });
+  const key = (press: boolean, ...path: unknown[]): Behind => ({
+    pointer: false,
+    press,
+    held: false,
+    path,
+  });
 
   it("has one after a pointer went down on its target, or Enter or Space", () => {
     const target = {};
@@ -147,12 +159,51 @@ describe("a click with no press of its own (D157)", () => {
     expect(pressedElsewhere(button({ form }), pointer({ form }))).toBe(false);
     expect(pressedElsewhere({ localName: "paidia-control" } as Element, undefined)).toBe(false);
   });
+
+  it("names nothing after a held key, whatever the target (D158)", () => {
+    // The repeat of an Enter held since the press that raised a question, on the question's button.
+    const send = button({ type: "button" });
+    const held: Behind = { pointer: false, press: false, held: true, path: [send] };
+    expect(refusal(held, send, undefined)).toBe("held");
+    expect(refusal(held, { localName: "paidia-control" } as Element, undefined)).toBe("held");
+    // A new press of the same button names what is on its path; a label's click stays forwarded.
+    expect(refusal(key(true, send), send, undefined)).toBeUndefined();
+    expect(refusal(undefined, send, undefined)).toBeUndefined();
+    expect(refusal(held, button({ labels: 1 }), undefined)).toBe("forwarded");
+    expect(refusal(undefined, send, send)).toBe("forwarded");
+  });
+
+  it("empties a held key's press of everything, Mod+Enter too (D158)", () => {
+    const event = {};
+    const full = {
+      event,
+      stamp: 1,
+      acts: new Set(["run"] as const),
+      chord: true,
+      hosts: new Set(["engines.example"]),
+      asked: new Set(["engines.example"]),
+    };
+    expect(emptied(full)).toEqual({
+      event,
+      stamp: 1,
+      acts: new Set(),
+      chord: false,
+      hosts: new Set(),
+      asked: new Set(),
+    });
+    expect(full.chord).toBe(true);
+  });
 });
 
 describe("a focus that is not the reader's (D157)", () => {
   const target = {};
-  const pointer = (...path: unknown[]): Behind => ({ pointer: true, press: false, path });
-  const key: Behind = { pointer: false, press: false, path: [{}] };
+  const pointer = (...path: unknown[]): Behind => ({
+    pointer: true,
+    press: false,
+    held: false,
+    path,
+  });
+  const key: Behind = { pointer: false, press: false, held: false, path: [{}] };
 
   it("is the reader's after a pointer went down on the target, or a key", () => {
     expect(lends(target, pointer(target), true, true, true)).toBe(false);
@@ -199,6 +250,7 @@ describe("one kernel for a page (D135)", () => {
       "keydown",
       "pointerdown",
       "focusin",
+      "keyup",
       "blur",
       "command",
     ]);
@@ -224,7 +276,7 @@ describe("one kernel for a page (D135)", () => {
         }),
       );
     // The second copy added none.
-    expect(addEventListener).toHaveBeenCalledTimes(6);
+    expect(addEventListener).toHaveBeenCalledTimes(7);
     expect(second.inspect(new Event("click"))).toBe("the reader's action is not started");
   });
 });

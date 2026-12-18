@@ -507,6 +507,17 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
+  test("is admitted by Space held on Run and released there: one press (D158)", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await open(page);
+    await page.locator("#a .pg-run").focus();
+    // Past the repeat delay: the second and later keydowns repeat; Space clicks at its keyup.
+    for (let i = 0; i < 3; i++) await page.keyboard.down(" ");
+    await page.keyboard.up(" ");
+    await expect(page.locator("#a .pg-output")).toContainText("from a");
+  });
+
   test("is admitted by Mod+Enter in the editor", { tag: "@cross-browser" }, async ({ page }) => {
     await open(page);
     await page.locator("#a .cm-content").click();

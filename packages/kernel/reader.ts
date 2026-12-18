@@ -17,7 +17,11 @@
  * visible, with the host in its text (`names()`). A click the browser gives a control for the
  * reader's press of something else (a `<label>` or its access key, Enter in a field of the
  * control's form) names neither (`ownClick`, `pressedElsewhere`), and neither does Enter or Space
- * on a control that has the focus from such a press (`lends`).
+ * on a control that has the focus from such a press (`lends`). A key held down names nothing
+ * either, nor the click the browser gives for it (`refusal`): its repeats, and the key that was
+ * already down when the focus came to a control, until it is released (D158). Space clicks when
+ * it is released, so its click is judged by its first keydown, if the focus stayed where that
+ * was. An agreement is a press that began after its question was on the page.
  *
  * Nothing here runs when the module is imported (the build drops modules without side
  * effects): `startReader()` installs the listener and takes the getters. It refuses to start a
@@ -98,10 +102,16 @@ const presses = new WeakMap<object, Press>();
 const commands = new WeakSet<object>();
 /**
  * The most recent trusted click, until the task ends: a `command`'s `source` is looked up in it.
- * `forwarded`: the browser gave it to the control for a press elsewhere (`pressedElsewhere`).
+ * `refused`: why it names nothing (`refusal`); `forwarded`, the browser gave it to the control for
+ * a press elsewhere (`pressedElsewhere`).
  */
 let recentClick:
-  | { event: object; press: Press; path: readonly Element[]; forwarded: boolean }
+  | {
+      event: object;
+      press: Press;
+      path: readonly Element[];
+      refused: "forwarded" | "held" | undefined;
+    }
   | undefined;
 
 /**
@@ -114,8 +124,13 @@ let recentClick:
 export interface Behind {
   /** A pointer went down; else a key. */
   readonly pointer: boolean;
-  /** The key was Enter or Space, on a control whose focus is the reader's (`lent`). */
+  /** The key was Enter or Space, not held, on a control whose focus is the reader's (`lent`). */
   readonly press: boolean;
+  /**
+   * The key was held (D158): a repeat, or a key that was already down when the focus moved. It
+   * presses nothing until it is released, and the click the browser gives for it names nothing.
+   */
+  readonly held: boolean;
   /** The event's path, its target first. */
   readonly path: readonly unknown[];
 }
@@ -130,8 +145,35 @@ let behind: Behind | undefined;
  */
 let lent: Element | undefined;
 
+/**
+ * Enter and Space as they are down now (a trusted `keydown` that no `keyup` has released yet),
+ * each with the element it went down on.
+ */
+const down = new Map<string, Element | undefined>();
+/**
+ * Of those, the keys that were down when the focus moved: they press nothing until released. A
+ * key's later keydown on another element marks it too, as a `focusin` does: inside one shadow
+ * root the document sees none (its path stops where its target and `relatedTarget` meet).
+ */
+const stale = new Set<string>();
+/**
+ * Space as its first keydown left it, until it is released: the browser clicks for Space at its
+ * `keyup`, after any repeats, and that click is judged by the press that began it (D158).
+ */
+let space: Behind | undefined;
+
 /** Enter and Space press the control that has the focus. */
 const isPressKey = (key: unknown): boolean => key === "Enter" || key === " " || key === "Spacebar";
+const isSpace = (key: unknown): boolean => key === " " || key === "Spacebar";
+
+/** A press that names nothing: no act, no host, no question, no Mod+Enter (D158). */
+export const emptied = (press: Press): Press => ({
+  ...press,
+  acts: new Set(),
+  chord: false,
+  hosts: new Set(),
+  asked: new Set(),
+});
 
 /**
  * Whether a trusted click has the reader's press of its target behind it: a pointer went down on
@@ -139,6 +181,23 @@ const isPressKey = (key: unknown): boolean => key === "Enter" || key === " " || 
  */
 export const ownClick = (before: Behind | undefined, target: unknown): boolean =>
   before !== undefined && (before.pointer || before.press) && before.path.includes(target);
+
+/**
+ * Why a trusted click names nothing of what is on its path (no act, no host, no question), or
+ * `undefined` when it names what is there. `forwarded`: it has no press of its own (`ownClick`)
+ * and the browser gave it for a press elsewhere (`pressedElsewhere`) or onto a focus that is not
+ * the reader's (`lentTo`). `held`: the key behind it was held (D158), whatever the target; that
+ * it is a plain button does not make it count, as a click with no input behind it would.
+ */
+export function refusal(
+  before: Behind | undefined,
+  target: Element | undefined,
+  lentTo: Element | undefined,
+): "forwarded" | "held" | undefined {
+  if (!ownClick(before, target) && (pressedElsewhere(target, before) || target === lentTo))
+    return "forwarded";
+  return before?.held === true ? "held" : undefined;
+}
 
 /**
  * Whether the browser clicks `target` for the reader's press of something else: a `<label>` labels
@@ -292,14 +351,17 @@ function onDispatch(event: Event): void {
     const path = event.composedPath().filter(isElement);
     const target = path[0];
     if (type === "pointerdown") {
-      behind = { pointer: true, press: false, path };
+      behind = { pointer: true, press: false, held: false, path };
       if (lent !== undefined && path.includes(lent)) lent = undefined;
       return;
     }
     if (type === "focusin") {
       // The key that brought the focus is behind no click on what has it now.
       if (before?.pointer === false) behind = undefined;
-      const given = recentClick?.forwarded === true && recentClick.path[0] === target;
+      // A key down now was pressed on what had the focus: here it presses nothing until released.
+      for (const key of down.keys()) stale.add(key);
+      space = undefined;
+      const given = recentClick?.refused === "forwarded" && recentClick.path[0] === target;
       lent =
         target !== undefined &&
         lends(target, before, given, target.matches(":target"), target === lent)
@@ -310,23 +372,27 @@ function onDispatch(event: Event): void {
     const recorded = record(event, type, path);
     if (!recorded) return;
     const onLent = lent !== undefined && path.includes(lent);
+    let held = false;
     if (type === "keydown") {
-      const key = g.key ? Reflect.apply(g.key, event, []) : "";
-      behind = { pointer: false, press: isPressKey(key) && !onLent, path };
+      const key = g.key ? (Reflect.apply(g.key, event, []) as string) : "";
+      const repeat = g.repeat ? Reflect.apply(g.repeat, event, []) === true : false;
+      if (down.has(key) && down.get(key) !== target) stale.add(key);
+      held = isPressKey(key) && (repeat || stale.has(key));
+      if (isPressKey(key) && !down.has(key)) down.set(key, target);
+      behind = { pointer: false, press: isPressKey(key) && !onLent && !held, held, path };
+      if (isSpace(key) && !held) space = behind;
     }
-    // What the browser gave the target names nothing, and neither does a key on a lent focus.
-    const forwarded =
-      type === "click" &&
-      !ownClick(before, target) &&
-      (pressedElsewhere(target, before) || target === lent);
-    if (forwarded && target?.matches(":focus")) lent = target;
+    // What the browser gave the target names nothing, nor the click a held key gives, and neither
+    // does a key on a lent focus or a held key.
+    const refused = type === "click" ? refusal(before, target, lent) : undefined;
+    if (refused === "forwarded" && target?.matches(":focus")) lent = target;
     const press: Press =
-      forwarded || (type === "keydown" && onLent)
-        ? { ...recorded, acts: new Set(), hosts: new Set(), asked: new Set() }
+      refused !== undefined || (type === "keydown" && (onLent || held))
+        ? emptied(recorded)
         : recorded;
     presses.set(event, press);
     if (type === "click") {
-      recentClick = { event, press, path, forwarded };
+      recentClick = { event, press, path, refused };
       setTimeout(() => {
         if (recentClick?.event === event) recentClick = undefined;
       }, 0);
@@ -336,9 +402,44 @@ function onDispatch(event: Event): void {
   }
 }
 
-/** The window lost the focus: its own `blur`, not an element's passing through it. */
+/**
+ * A key released: it may press again (`stale`). Space released where its first keydown was, the
+ * focus not moved since, puts that keydown back behind the click the browser gives now: a Space
+ * held past the repeat delay is still one press, its repeats none.
+ */
+function onKeyup(event: Event): void {
+  const g = getters;
+  if (!g?.key) return;
+  try {
+    if (!trusted(event)) return;
+    const key = Reflect.apply(g.key, event, []) as string;
+    const target = event.composedPath().find(isElement);
+    if (
+      isSpace(key) &&
+      space !== undefined &&
+      !stale.has(key) &&
+      space.path[0] === target &&
+      behind?.held === true
+    )
+      behind = space;
+    if (isSpace(key)) space = undefined;
+    down.delete(key);
+    stale.delete(key);
+  } catch {
+    // Not a real event.
+  }
+}
+
+/**
+ * The window lost the focus: its own `blur`, not an element's passing through it. The keys
+ * released elsewhere send no `keyup` here, so all count as released.
+ */
 function onBlur(event: Event): void {
-  if (event.target === globalThis) behind = undefined;
+  if (event.target !== globalThis) return;
+  behind = undefined;
+  space = undefined;
+  down.clear();
+  stale.clear();
 }
 
 /**
@@ -398,6 +499,7 @@ export function startReader(): void {
     lent = focused;
   for (const type of ["click", "keydown", "pointerdown", "focusin"] as const)
     document.addEventListener(type, onDispatch, own({ capture: true }));
+  document.addEventListener("keyup", onKeyup, own({ capture: true }));
   addEventListener("blur", onBlur, own({ capture: true }));
   document.addEventListener("command", onCommand, own({ capture: true }));
   Object.defineProperty(
@@ -467,9 +569,9 @@ export function inspect(by: unknown, now = performance.now()): Press | string {
       const name = g.command ? Reflect.apply(g.command, event, []) : undefined;
       const act: Act | undefined =
         name === "--run" ? "run" : name === "--activate" ? "activate" : undefined;
-      // A click a label forwarded names no act, through a command neither.
+      // A click a label forwarded, or a held key gave, names no act, through a command neither.
       press =
-        act && !click.forwarded
+        act && click.refused === undefined
           ? { ...click.press, event, acts: new Set([...click.press.acts, act]) }
           : click.press;
     } else if (type === "click") {

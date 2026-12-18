@@ -67,7 +67,11 @@ entry says so itself.
 { by: event })`), or `"host"` for the site's own call. The strings `"reader"` and `remote: true`
 are gone and throw. An event counts if the browser made it (trusted), it is a click, Enter or
 Space (not repeating, not composing), Mod+Enter, or a `command` from a trusted click, it is
-younger than 5 s, and no other playground used it. `click()`, `dispatchEvent`, an object that
+younger than 5 s, and no other playground used it. A key held down presses nothing: neither its
+repeats nor the click the browser gives for one name an act or a host, and a key that was down
+when the focus moved presses nothing until it is released, so Enter held on Run does not answer
+the question that takes the focus. Space clicks when it is released: held on a button and released
+there, it is one press. `click()`, `dispatchEvent`, an object that
 looks like an event, a `Proxy` of one and an event from another frame's realm do not count.
 Only a press on a control that names the act admits a foreign document: the toolbar's Run and
 Activate, the notice's buttons, a site's button with `command="--run"` or `--activate` (or
