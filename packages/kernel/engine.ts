@@ -124,8 +124,9 @@ export interface EngineOptions {
   /** Which of these probes fail here (default: `missingProbes`). */
   missing?: (probes: readonly string[]) => readonly string[];
   /**
-   * Runs this variant (an index into each worker's `variants`) and no other: no probe is read, and
-   * a first start that fails is no fallback. For a check under Node.js (D155), never a page.
+   * Runs this variant (an index into each worker's `variants`) and no other: the variant is not
+   * chosen by probes (they still place a worker on a remote, `firstPlacement`), and a
+   * first start that fails is no fallback. For a check under Node.js (D155), never a page.
    */
   variant?: number;
   /** How long the workers may leave an editor request unanswered before a restart (60 s). */
