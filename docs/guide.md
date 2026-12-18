@@ -119,8 +119,9 @@ style. Prefer them to a renderer of your own.
 time (a sentence, a tactic), as a proof assistant does, answers `playground/step` with where the
 checked text ends, says what it is still checking (`playground/checking`), hears the lines the
 reader sees (`playground/viewRange`) and gives a tag's detail (`playground/inspect`). Its items
-show goals (the kind `application/vnd.playground.goals+json`) and `tags` on `text/plain` and
-`code` items: spans the reader points at, each by an `id` of its item, which then needs an `id`.
+show goals (the kind `application/vnd.playground.goals+json`, each goal with the name the checker
+gives it, if any) and `tags` on `text/plain` and `code` items: spans the reader points at, each by
+an `id` of its item, which then needs an `id`.
 Declare `steps`, `checking` and `inspect` in the `features` of the variants that have them (§3).
 In TypeScript, `serve()` takes `step`, `inspect` and `viewRange` handlers and returns a
 `Serving`, whose `checking(document, ranges)` sends what is still checked; the page draws the

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Tags and the goals kind (docs/plan.md D95): checked with the item, synchronously.
+// Tags and the goals kind (docs/plan.md D95, D163): checked with the item, synchronously.
 import { describe, expect, it } from "vitest";
 import {
   GOALS_KIND,
+  MAX_GOAL_NAME_LENGTH,
   MAX_GOALS,
   MAX_HYPOTHESES,
   MAX_HYPOTHESIS_NAMES,
@@ -22,7 +23,7 @@ const goals = {
       ],
       conclusion: { text: "n + m = m + n", tags: [{ id: "t2", from: 0, to: 1 }] },
     },
-    { hypotheses: [], conclusion: { text: "True" } },
+    { name: "succ", hypotheses: [], conclusion: { text: "True" } },
   ],
 };
 /** A goals item of `data`, with the id `g` unless `id` is null. */
@@ -30,11 +31,13 @@ const goalsItem = (data: unknown, id: string | null = "g") =>
   checkItem({ kind: GOALS, ...(id === null ? {} : { id }), data });
 
 describe("goals and tags (D95)", () => {
-  it("is a kind the host knows, and prints a goal as hypotheses over a rule and the conclusion", () => {
+  it("is a kind the host knows, and prints a goal as its name, hypotheses over a rule and the conclusion", () => {
     expect(Object.keys(KINDS)).toContain(GOALS);
     const item = goalsItem(goals);
     expect(typeof item).toBe("object");
-    expect(itemsToText([item as Item])).toBe("n m : nat\n====\nn + m = m + n\n\n====\nTrue\n");
+    expect(itemsToText([item as Item])).toBe(
+      "n m : nat\n====\nn + m = m + n\n\nsucc\n====\nTrue\n",
+    );
   });
 
   it("keeps tags that fit a text and refuses the rest, with the reason", () => {
@@ -121,6 +124,10 @@ describe("goals and tags (D95)", () => {
     expect(fits({ goals: names(MAX_HYPOTHESIS_NAMES + 1) })).toBe(false);
     expect(fits({ goals: names(1, MAX_HYPOTHESIS_NAME_LENGTH) })).toBe(true);
     expect(fits({ goals: names(1, MAX_HYPOTHESIS_NAME_LENGTH + 1) })).toBe(false);
+    const named = (name: string) => ({ goals: [{ name, ...goal() }] });
+    expect(fits(named("x".repeat(MAX_GOAL_NAME_LENGTH)))).toBe(true);
+    expect(fits(named("x".repeat(MAX_GOAL_NAME_LENGTH + 1)))).toBe(false);
+    expect(fits(named(""))).toBe(false);
     const tagged = (length: number) => ({
       goals: [
         {

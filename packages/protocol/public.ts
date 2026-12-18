@@ -36,6 +36,7 @@ export {
   GOALS_KIND,
   type Goal,
   type Goals,
+  MAX_GOAL_NAME_LENGTH,
   MAX_GOALS,
   MAX_HYPOTHESES,
   MAX_HYPOTHESIS_NAMES,

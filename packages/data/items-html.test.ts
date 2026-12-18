@@ -140,6 +140,7 @@ describe("itemsToHtml", () => {
       data: {
         goals: [
           {
+            name: "<b>succ</b>",
             hypotheses: [
               { names: ["n", "m"], type: { text: "nat", tags: [{ id: "t", from: 0, to: 3 }] } },
             ],
@@ -149,7 +150,7 @@ describe("itemsToHtml", () => {
       },
     };
     expect(itemsToHtml([goals])).toBe(
-      '<pre class="pg-item pg-item-text">n m : nat\n====\nn + m = m + n&lt;b&gt;\n</pre>',
+      '<pre class="pg-item pg-item-text">&lt;b&gt;succ&lt;/b&gt;\nn m : nat\n====\nn + m = m + n&lt;b&gt;\n</pre>',
     );
   });
 

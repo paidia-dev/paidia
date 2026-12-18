@@ -46,10 +46,12 @@ function printed(item: Item): string {
       ].join("");
     }
     case "application/vnd.playground.goals+json":
-      // A line per hypothesis, a rule, the conclusion; a blank line between goals. Tags print as nothing.
+      // The name, a line per hypothesis, a rule, the conclusion; a blank line between goals. Tags
+      // print as nothing.
       return (item.data as Goals).goals
         .map((g) =>
           [
+            ...(g.name === undefined ? [] : [line(g.name)]),
             ...g.hypotheses.map((h) => line(`${h.names.join(" ")} : ${h.type.text}`)),
             "====\n",
             line(g.conclusion.text),

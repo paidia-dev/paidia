@@ -14,6 +14,10 @@
     color: var(--pg-muted, var(--pgd-muted));
     font: inherit;
   }
+  .pg-goal-name {
+    margin: 0;
+    font-weight: bold;
+  }
   .pg-goal pre {
     margin: 0;
     font: inherit;

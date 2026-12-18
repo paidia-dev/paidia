@@ -26,6 +26,9 @@ export const MAX_HYPOTHESIS_NAMES: number = 64;
 /** The longest name of a hypothesis, in UTF-16 code units. */
 export const MAX_HYPOTHESIS_NAME_LENGTH: number = 256;
 
+/** The longest name of a goal, in UTF-16 code units. */
+export const MAX_GOAL_NAME_LENGTH: number = 256;
+
 /**
  * A span of a text the reader can point at: UTF-16 offsets into that text, `to` past `from`, and
  * an `id` that `playground/inspect` names it by, used once in its item.
@@ -47,8 +50,12 @@ export const tags = array(tag, { maxItems: MAX_TAGS });
 export const taggedText = object({ text: string(), tags: optional(tags) });
 export type TaggedText = Infer<typeof taggedText>;
 
-/** One goal: hypotheses (names and their type) over a conclusion. */
+/**
+ * One goal: hypotheses (names and their type) over a conclusion, and the name the checker gives the
+ * goal, if any (a case of an induction, a goal named by the proof): plain text, never markup.
+ */
 export const goal = object({
+  name: optional(string({ minLength: 1, maxLength: MAX_GOAL_NAME_LENGTH })),
   hypotheses: array(
     object({
       names: array(string({ maxLength: MAX_HYPOTHESIS_NAME_LENGTH }), {
