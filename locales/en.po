@@ -56,6 +56,11 @@ msgstr "{action}: downloads {name}, {size}"
 msgid "loadingLanguage"
 msgstr "Loading {name}…"
 
+#. What a screen reader hears while the language downloads and starts, before its name is known.
+#, max-length:45
+msgid "loadingLanguageUnnamed"
+msgstr "Loading the language…"
+
 #. Button that stops a running program.
 #, max-length:14
 msgid "stop"
@@ -196,11 +201,6 @@ msgstr "Outputs"
 msgid "exampleN"
 msgstr "Example {n}"
 
-#. {name} in a sentence when the language's name is not known yet.
-#, max-length:40
-msgid "theLanguage"
-msgstr "the language"
-
 #. The language package could not be fetched or is not valid.
 #, max-length:50
 msgid "packageNotLoaded"
@@ -211,20 +211,40 @@ msgstr "The package did not load."
 msgid "downloading"
 msgstr "Downloading {name}…"
 
+#. The language downloads, before its name is known.
+#, max-length:50
+msgid "downloadingUnnamed"
+msgstr "Downloading the language…"
+
 #. The same with progress: {percent} is a percentage ("42%").
 #, max-length:60, placeholders:"{name}":"{percent}", python-brace-format
 msgid "downloadingPercent"
 msgstr "Downloading {name}… {percent}"
+
+#. The language downloads, before its name is known: {percent} is a percentage ("42%").
+#, max-length:70, placeholders:"{percent}", python-brace-format
+msgid "downloadingPercentUnnamed"
+msgstr "Downloading the language… {percent}"
 
 #. The engine starts: {name} is the language.
 #, max-length:40, placeholders:"{name}", python-brace-format
 msgid "starting"
 msgstr "Starting {name}…"
 
+#. The engine starts, before the language's name is known.
+#, max-length:45
+msgid "startingUnnamed"
+msgstr "Starting the language…"
+
 #. The engine starts again after a stop: {name} is the language.
 #, max-length:40, placeholders:"{name}", python-brace-format
 msgid "restarting"
 msgstr "Restarting {name}…"
+
+#. The engine starts again after a stop, before the language's name is known.
+#, max-length:50
+msgid "restartingUnnamed"
+msgstr "Restarting the language…"
 
 #. The engine did not start.
 #, max-length:55

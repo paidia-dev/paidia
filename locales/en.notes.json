@@ -53,6 +53,12 @@
     "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
   },
+  "loadingLanguageUnnamed": {
+    "note": "What a screen reader hears while the language downloads and starts, before its name is known.",
+    "max": 45,
+    "placeholders": [],
+    "flags": "max-length:45"
+  },
   "stop": {
     "note": "Button that stops a running program.",
     "max": 14,
@@ -221,12 +227,6 @@
     "placeholders": ["n"],
     "flags": "max-length:40, placeholders:\"{n}\""
   },
-  "theLanguage": {
-    "note": "{name} in a sentence when the language's name is not known yet.",
-    "max": 40,
-    "placeholders": [],
-    "flags": "max-length:40"
-  },
   "packageNotLoaded": {
     "note": "The language package could not be fetched or is not valid.",
     "max": 50,
@@ -239,11 +239,23 @@
     "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
   },
+  "downloadingUnnamed": {
+    "note": "The language downloads, before its name is known.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
+  },
   "downloadingPercent": {
     "note": "The same with progress: {percent} is a percentage (\"42%\").",
     "max": 60,
     "placeholders": ["name", "percent"],
     "flags": "max-length:60, placeholders:\"{name}\":\"{percent}\""
+  },
+  "downloadingPercentUnnamed": {
+    "note": "The language downloads, before its name is known: {percent} is a percentage (\"42%\").",
+    "max": 70,
+    "placeholders": ["percent"],
+    "flags": "max-length:70, placeholders:\"{percent}\""
   },
   "starting": {
     "note": "The engine starts: {name} is the language.",
@@ -251,11 +263,23 @@
     "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
   },
+  "startingUnnamed": {
+    "note": "The engine starts, before the language's name is known.",
+    "max": 45,
+    "placeholders": [],
+    "flags": "max-length:45"
+  },
   "restarting": {
     "note": "The engine starts again after a stop: {name} is the language.",
     "max": 40,
     "placeholders": ["name"],
     "flags": "max-length:40, placeholders:\"{name}\""
+  },
+  "restartingUnnamed": {
+    "note": "The engine starts again after a stop, before the language's name is known.",
+    "max": 50,
+    "placeholders": [],
+    "flags": "max-length:50"
   },
   "engineFailed": {
     "note": "The engine did not start.",

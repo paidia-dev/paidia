@@ -75,6 +75,8 @@ catalogue downloadSvg	key
 catalogue downloadWords	key
 catalogue downloading	key
 catalogue downloadingPercent	key
+catalogue downloadingPercentUnnamed	key
+catalogue downloadingUnnamed	key
 catalogue durationMinutes	key
 catalogue durationSeconds	key
 catalogue edit	key
@@ -105,6 +107,7 @@ catalogue keysType	key
 catalogue layingOutGraph	key
 catalogue lineNote	key
 catalogue loadingLanguage	key
+catalogue loadingLanguageUnnamed	key
 catalogue markDeleted	key
 catalogue markInserted	key
 catalogue markMarked	key
@@ -147,6 +150,7 @@ catalogue remoteTitle	key
 catalogue rename	key
 catalogue reset	key
 catalogue restarting	key
+catalogue restartingUnnamed	key
 catalogue run	key
 catalogue runOn	key
 catalogue running	key
@@ -168,13 +172,13 @@ catalogue srFinished	key
 catalogue srRunning	key
 catalogue srTimedOut	key
 catalogue starting	key
+catalogue startingUnnamed	key
 catalogue step	key
 catalogue stepBack	key
 catalogue stepTo	key
 catalogue stop	key
 catalogue stopped	key
 catalogue tagged	key
-catalogue theLanguage	key
 catalogue timedOut	key
 catalogue timedOutOver	key
 catalogue timedOutStep	key

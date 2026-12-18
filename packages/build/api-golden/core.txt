@@ -18,7 +18,26 @@ export ./html-custom-data.json	"./dist/element/html-custom-data.json"
 export ./i18n	"./dist/core/i18n.js"
 export ./items	"./dist/element/items-api.js"
 export ./loader	"./dist/element/loader.js"
+export ./locales/ar	{"types":"./locales/ar.d.ts","default":"./locales/ar.js"}
+export ./locales/de	{"types":"./locales/de.d.ts","default":"./locales/de.js"}
 export ./locales/en	{"types":"./locales/en.d.ts","default":"./locales/en.js"}
+export ./locales/es	{"types":"./locales/es.d.ts","default":"./locales/es.js"}
+export ./locales/fr	{"types":"./locales/fr.d.ts","default":"./locales/fr.js"}
+export ./locales/hi	{"types":"./locales/hi.d.ts","default":"./locales/hi.js"}
+export ./locales/id	{"types":"./locales/id.d.ts","default":"./locales/id.js"}
+export ./locales/it	{"types":"./locales/it.d.ts","default":"./locales/it.js"}
+export ./locales/ja	{"types":"./locales/ja.d.ts","default":"./locales/ja.js"}
+export ./locales/ko	{"types":"./locales/ko.d.ts","default":"./locales/ko.js"}
+export ./locales/nl	{"types":"./locales/nl.d.ts","default":"./locales/nl.js"}
+export ./locales/pl	{"types":"./locales/pl.d.ts","default":"./locales/pl.js"}
+export ./locales/pt-BR	{"types":"./locales/pt-BR.d.ts","default":"./locales/pt-BR.js"}
+export ./locales/pt-PT	{"types":"./locales/pt-PT.d.ts","default":"./locales/pt-PT.js"}
+export ./locales/ru	{"types":"./locales/ru.d.ts","default":"./locales/ru.js"}
+export ./locales/tr	{"types":"./locales/tr.d.ts","default":"./locales/tr.js"}
+export ./locales/uk	{"types":"./locales/uk.d.ts","default":"./locales/uk.js"}
+export ./locales/vi	{"types":"./locales/vi.d.ts","default":"./locales/vi.js"}
+export ./locales/zh-Hans	{"types":"./locales/zh-Hans.d.ts","default":"./locales/zh-Hans.js"}
+export ./locales/zh-Hant	{"types":"./locales/zh-Hant.d.ts","default":"./locales/zh-Hant.js"}
 export ./markdown-it	{"types":"./dist/markdown/markdown-it.d.ts","node":"./dist/markdown/markdown-it.js"}
 export ./precompute	{"types":"./dist/build/precompute.d.ts","node":"./dist/build/precompute.js"}
 export ./rehype	{"types":"./dist/markdown/rehype.d.ts","node":"./dist/markdown/rehype.js"}
@@ -2193,6 +2212,8 @@ name ./data Messages.downloadSvg	downloadSvg: string;
 name ./data Messages.downloadWords	downloadWords: string;
 name ./data Messages.downloading	downloading: string;
 name ./data Messages.downloadingPercent	downloadingPercent: string;
+name ./data Messages.downloadingPercentUnnamed	downloadingPercentUnnamed: string;
+name ./data Messages.downloadingUnnamed	downloadingUnnamed: string;
 name ./data Messages.durationMinutes	durationMinutes: string;
 name ./data Messages.durationSeconds	durationSeconds: string;
 name ./data Messages.edit	edit: string;
@@ -2223,6 +2244,7 @@ name ./data Messages.keysType	keysType: string;
 name ./data Messages.layingOutGraph	layingOutGraph: string;
 name ./data Messages.lineNote	lineNote: string;
 name ./data Messages.loadingLanguage	loadingLanguage: string;
+name ./data Messages.loadingLanguageUnnamed	loadingLanguageUnnamed: string;
 name ./data Messages.markDeleted	markDeleted: string;
 name ./data Messages.markInserted	markInserted: string;
 name ./data Messages.markMarked	markMarked: string;
@@ -2265,6 +2287,7 @@ name ./data Messages.remoteTitle	remoteTitle: string;
 name ./data Messages.rename	rename: string;
 name ./data Messages.reset	reset: string;
 name ./data Messages.restarting	restarting: string;
+name ./data Messages.restartingUnnamed	restartingUnnamed: string;
 name ./data Messages.run	run: string;
 name ./data Messages.runOn	runOn: string;
 name ./data Messages.running	running: string;
@@ -2286,13 +2309,13 @@ name ./data Messages.srFinished	srFinished: string;
 name ./data Messages.srRunning	srRunning: string;
 name ./data Messages.srTimedOut	srTimedOut: string;
 name ./data Messages.starting	starting: string;
+name ./data Messages.startingUnnamed	startingUnnamed: string;
 name ./data Messages.step	step: string;
 name ./data Messages.stepBack	stepBack: string;
 name ./data Messages.stepTo	stepTo: string;
 name ./data Messages.stop	stop: string;
 name ./data Messages.stopped	stopped: string;
 name ./data Messages.tagged	tagged: string;
-name ./data Messages.theLanguage	theLanguage: string;
 name ./data Messages.timedOut	timedOut: string;
 name ./data Messages.timedOutOver	timedOutOver: string;
 name ./data Messages.timedOutStep	timedOutStep: string;
@@ -3035,6 +3058,8 @@ name ./i18n Messages.downloadSvg	downloadSvg: string;
 name ./i18n Messages.downloadWords	downloadWords: string;
 name ./i18n Messages.downloading	downloading: string;
 name ./i18n Messages.downloadingPercent	downloadingPercent: string;
+name ./i18n Messages.downloadingPercentUnnamed	downloadingPercentUnnamed: string;
+name ./i18n Messages.downloadingUnnamed	downloadingUnnamed: string;
 name ./i18n Messages.durationMinutes	durationMinutes: string;
 name ./i18n Messages.durationSeconds	durationSeconds: string;
 name ./i18n Messages.edit	edit: string;
@@ -3065,6 +3090,7 @@ name ./i18n Messages.keysType	keysType: string;
 name ./i18n Messages.layingOutGraph	layingOutGraph: string;
 name ./i18n Messages.lineNote	lineNote: string;
 name ./i18n Messages.loadingLanguage	loadingLanguage: string;
+name ./i18n Messages.loadingLanguageUnnamed	loadingLanguageUnnamed: string;
 name ./i18n Messages.markDeleted	markDeleted: string;
 name ./i18n Messages.markInserted	markInserted: string;
 name ./i18n Messages.markMarked	markMarked: string;
@@ -3107,6 +3133,7 @@ name ./i18n Messages.remoteTitle	remoteTitle: string;
 name ./i18n Messages.rename	rename: string;
 name ./i18n Messages.reset	reset: string;
 name ./i18n Messages.restarting	restarting: string;
+name ./i18n Messages.restartingUnnamed	restartingUnnamed: string;
 name ./i18n Messages.run	run: string;
 name ./i18n Messages.runOn	runOn: string;
 name ./i18n Messages.running	running: string;
@@ -3128,13 +3155,13 @@ name ./i18n Messages.srFinished	srFinished: string;
 name ./i18n Messages.srRunning	srRunning: string;
 name ./i18n Messages.srTimedOut	srTimedOut: string;
 name ./i18n Messages.starting	starting: string;
+name ./i18n Messages.startingUnnamed	startingUnnamed: string;
 name ./i18n Messages.step	step: string;
 name ./i18n Messages.stepBack	stepBack: string;
 name ./i18n Messages.stepTo	stepTo: string;
 name ./i18n Messages.stop	stop: string;
 name ./i18n Messages.stopped	stopped: string;
 name ./i18n Messages.tagged	tagged: string;
-name ./i18n Messages.theLanguage	theLanguage: string;
 name ./i18n Messages.timedOut	timedOut: string;
 name ./i18n Messages.timedOutOver	timedOutOver: string;
 name ./i18n Messages.timedOutStep	timedOutStep: string;
@@ -3161,7 +3188,7 @@ name ./i18n clearLocales	function clearLocales(): void;
 name ./i18n createTranslator	function createTranslator(tag: string, overrides?: MessageOverrides): Translator;
 name ./i18n directionOf	function directionOf(tag: string): "ltr" | "rtl";
 name ./i18n ensureLocale	function ensureLocale(tag: string, source: CatalogueSource): Promise<void>;
-name ./i18n formatMessage	function formatMessage(text: string, params: Params | undefined, locale: string): string;
+name ./i18n formatMessage	function formatMessage(text: string, params: Params | undefined, locale: string, dir?: "ltr" | "rtl"): string;
 name ./i18n isMessageKey	function isMessageKey(key: unknown): key is MessageKey | RegisteredKey;
 name ./i18n localeChain	function localeChain(tag: string): string[];
 name ./i18n onLocales	function onLocales(listener: () => void): () => void;
@@ -3248,7 +3275,26 @@ name ./loader Loaded.theme	theme(name: string): Promise<void>;
 name ./loader catalogueOf	function catalogueOf(text: string): Record<string, string>;
 name ./loader defineFrom	function defineFrom(base: string | URL, options: { integrity: string; }): Promise<Loaded>;
 name ./loader defineWith	function defineWith(base: string | URL, table: ChunkTable): Promise<Loaded>;
+name ./locales/ar default	const catalogue: Catalogue
+name ./locales/de default	const catalogue: Catalogue
 name ./locales/en default	const catalogue: Catalogue
+name ./locales/es default	const catalogue: Catalogue
+name ./locales/fr default	const catalogue: Catalogue
+name ./locales/hi default	const catalogue: Catalogue
+name ./locales/id default	const catalogue: Catalogue
+name ./locales/it default	const catalogue: Catalogue
+name ./locales/ja default	const catalogue: Catalogue
+name ./locales/ko default	const catalogue: Catalogue
+name ./locales/nl default	const catalogue: Catalogue
+name ./locales/pl default	const catalogue: Catalogue
+name ./locales/pt-BR default	const catalogue: Catalogue
+name ./locales/pt-PT default	const catalogue: Catalogue
+name ./locales/ru default	const catalogue: Catalogue
+name ./locales/tr default	const catalogue: Catalogue
+name ./locales/uk default	const catalogue: Catalogue
+name ./locales/vi default	const catalogue: Catalogue
+name ./locales/zh-Hans default	const catalogue: Catalogue
+name ./locales/zh-Hant default	const catalogue: Catalogue
 name ./markdown-it FenceDefaults	interface FenceDefaults { }
 name ./markdown-it FenceDefaults.autorun	autorun?: boolean;
 name ./markdown-it FenceDefaults.disable	disable?: string;

@@ -634,6 +634,7 @@ The keys:
 | `downloadSize` | `({size})` | Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). |
 | `downloadWords` | `{action}: downloads {name}, {size}` | The Run or Activate button's name and tooltip while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB"). |
 | `loadingLanguage` | `Loading {name}…` | What a screen reader hears while the language downloads and starts: {name} is the language. |
+| `loadingLanguageUnnamed` | `Loading the language…` | What a screen reader hears while the language downloads and starts, before its name is known. |
 | `stop` | `Stop` | Button that stops a running program. |
 | `reset` | `Reset` | Button that puts the original code back. |
 | `edit` | `Edit` | Button that makes read-only code editable, for a site that offers it. |
@@ -662,12 +663,15 @@ The keys:
 | `degraded` | `In this browser {name} runs without {features}.` | Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). |
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output. |
 | `exampleN` | `Example {n}` | Name of an example without a title: {n} is its place in the list. |
-| `theLanguage` | `the language` | {name} in a sentence when the language's name is not known yet. |
 | `packageNotLoaded` | `The package did not load.` | The language package could not be fetched or is not valid. |
 | `downloading` | `Downloading {name}…` | The language downloads: {name} is the language. |
+| `downloadingUnnamed` | `Downloading the language…` | The language downloads, before its name is known. |
 | `downloadingPercent` | `Downloading {name}… {percent}` | The same with progress: {percent} is a percentage ("42%"). |
+| `downloadingPercentUnnamed` | `Downloading the language… {percent}` | The language downloads, before its name is known: {percent} is a percentage ("42%"). |
 | `starting` | `Starting {name}…` | The engine starts: {name} is the language. |
+| `startingUnnamed` | `Starting the language…` | The engine starts, before the language's name is known. |
 | `restarting` | `Restarting {name}…` | The engine starts again after a stop: {name} is the language. |
+| `restartingUnnamed` | `Restarting the language…` | The engine starts again after a stop, before the language's name is known. |
 | `engineFailed` | `The engine could not start.` | The engine did not start. |
 | `serverStarting` | `Starting the language server…` | The language server (the part that gives hints and errors) starts. |
 | `serverFailed` | `The language server failed.` | The language server stopped working. |
