@@ -48,11 +48,39 @@ describe("formatMessage", () => {
   test("fills placeholders, formats numbers for the language, keeps unknown names", () => {
     expect(formatMessage("{a}: {n}, {x}", { a: "hi", n: 1234.5 }, "en")).toBe("hi: 1,234.5, {x}");
     expect(formatMessage("{n}", { n: 1234.5 }, "de")).toBe("1.234,5");
-    expect(formatMessage("{n}", { n: 3 }, "ar-u-nu-arab")).toBe("٣");
+    // Isolated: Arabic is written right to left.
+    expect(formatMessage("{n}", { n: 3 }, "ar-u-nu-arab")).toBe("\u2068٣\u2069");
   });
 
   test("does not read a value as a template, nor as markup", () => {
     expect(formatMessage("{a}", { a: "{b} <b>" }, "en")).toBe("{b} <b>");
+  });
+
+  test("isolates a value whose direction may differ from the text's (D103)", () => {
+    const [fsi, pdi] = ["\u2068", "\u2069"];
+    // Right to left, every value: a Latin name does not trade places with the number after it,
+    // and each item of a list is isolated, so that the list's own words set its direction.
+    registerLocale({
+      $lang: "ar",
+      "@dir": "rtl",
+      downloadingPercent: "جارٍ تنزيل {name}… {percent}",
+    });
+    const t = createTranslator("ar");
+    expect(t("downloadingPercent", { name: "OCaml", percent: "42%" })).toBe(
+      `جارٍ تنزيل ${fsi}OCaml${pdi}… ${fsi}42%${pdi}`,
+    );
+    expect(t.list(["input", "argv"])).toContain(`${fsi}input${pdi}`);
+    expect(t.list(["input", "argv"])).toContain(`${fsi}argv${pdi}`);
+    // Left to right, a value with a right-to-left letter or a directional control only.
+    expect(formatMessage("Starting {name}…", { name: "العربية" }, "en")).toBe(
+      `Starting ${fsi}العربية${pdi}…`,
+    );
+    for (const control of ["\u202e", "\u200f"])
+      expect(formatMessage("Starting {name}…", { name: `abc${control}` }, "en")).toBe(
+        `Starting ${fsi}abc${control}${pdi}…`,
+      );
+    expect(formatMessage("{a} {n}", { a: "Echo", n: 3 }, "en")).toBe("Echo 3");
+    expect(createTranslator("en").list(["input", "argv"])).toBe("input and argv");
   });
 });
 

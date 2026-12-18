@@ -588,7 +588,11 @@ apply.
 
 **Right to left.** The chrome uses logical properties, so the toolbar and the tabs follow the
 page's `dir`; code, editors and outputs stay left to right and isolated. Set `dir="rtl"` with
-`lang="ar"` as any page does.
+`lang="ar"` as any page does. A value filled into a right-to-left text, and a value with a
+right-to-left letter or a directional control in a left-to-right one, is set between the
+invisible marks U+2068 and U+2069
+(first strong isolate, pop directional isolate), so that a Latin name does not trade places with
+the number beside it; a test that compares a translated text with a value in it expects them.
 
 **Contributing a translation.** Copy `locales/en.json` to `locales/<tag>.json` and translate the
 values; edit nothing else (not `messages.ts`, which the files are generated from). The first three

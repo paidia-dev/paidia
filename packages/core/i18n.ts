@@ -408,16 +408,45 @@ export function directionOf(tag: string): "ltr" | "rtl" {
   }
 }
 
-/** `{name}` replaced by its value. A name with no value stays as written. */
-export function formatMessage(text: string, params: Params | undefined, locale: string): string {
+/**
+ * What may reorder left-to-right text around it: a directional control (marks, embeddings,
+ * overrides, isolates), or a letter of a script written right to left (the blocks of Unicode's
+ * bidi classes R and AL, without the Arabic block's digits and number signs, classes AN and EN).
+ */
+const REORDERS =
+  /\p{Bidi_Control}|(?![\u0600-\u0605\u0660-\u066c\u06f0-\u06f9])[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}]/u;
+
+/**
+ * A value set between U+2068 FIRST STRONG ISOLATE and U+2069 POP DIRECTIONAL ISOLATE where its
+ * direction may differ from the text's `dir`, so that it does not reorder its neighbours (a
+ * Latin name before a number in Arabic): in right-to-left text every value; in left-to-right
+ * text, one with a right-to-left letter or a directional control (D103).
+ */
+function isolate(value: string, dir: "ltr" | "rtl"): string {
+  return dir === "rtl" || REORDERS.test(value) ? `\u2068${value}\u2069` : value;
+}
+
+/**
+ * `{name}` replaced by its value, isolated by `isolate`. A name with no value stays as written.
+ * `dir` is the direction the text is shown in, by default its language's.
+ */
+export function formatMessage(
+  text: string,
+  params: Params | undefined,
+  locale: string,
+  dir: "ltr" | "rtl" = directionOf(locale),
+): string {
   if (!params || !text.includes("{")) return text;
   let numbers: Intl.NumberFormat | undefined;
   return text.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (whole, name: string) => {
     const value = params[name];
     if (value === undefined) return whole;
-    if (typeof value !== "number") return value;
-    numbers ??= new Intl.NumberFormat(locale);
-    return numbers.format(value);
+    let said: string;
+    if (typeof value === "number") {
+      numbers ??= new Intl.NumberFormat(locale);
+      said = numbers.format(value);
+    } else said = value;
+    return isolate(said, dir);
   });
 }
 
@@ -438,9 +467,9 @@ interface Voice {
    * The one place a key and its values become text, undefined for a key there is none of. A
    * catalogue syntax other than `{name}` and plural suffixes (MessageFormat 2, once a
    * browser has it) would be another formatter behind this seam, chosen by the
-   * catalogue, with the keys unchanged.
+   * catalogue, with the keys unchanged. `dir` is the direction the text is shown in.
    */
-  say(key: string, params?: Params): string | undefined;
+  say(key: string, params: Params | undefined, dir: "ltr" | "rtl"): string | undefined;
 }
 
 /** The voice of a language: `overrides` first, then what is registered for it, then English. */
@@ -468,7 +497,7 @@ function voiceOf(
     lang,
     locale,
     own,
-    say(key, params) {
+    say(key, params, dir) {
       let text: string | undefined;
       const count = params?.["count"];
       if (typeof count === "number") {
@@ -476,7 +505,7 @@ function voiceOf(
         text ??= textOf(source, `${key}_${plural.select(count) === "one" ? "one" : "other"}`);
       }
       text ??= own(key) ?? textOf(source, key);
-      return text === undefined ? undefined : formatMessage(text, params, locale);
+      return text === undefined ? undefined : formatMessage(text, params, locale, dir);
     },
   };
 }
@@ -510,8 +539,8 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
     const dot = key.indexOf(".");
     const said =
       dot < 0
-        ? voice.say(key, params)
-        : registeredVoice(key.slice(0, dot))?.say(key.slice(dot + 1), params);
+        ? voice.say(key, params, dir)
+        : registeredVoice(key.slice(0, dot))?.say(key.slice(dot + 1), params, dir);
     return said ?? key;
   };
   const t = say as Translator & {
@@ -531,10 +560,13 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
     dir: { value: dir },
     number: { value: number },
     list: {
-      value: (items: readonly string[]) =>
-        typeof Intl.ListFormat === "function"
-          ? new Intl.ListFormat(locale, { type: "conjunction" }).format(items)
-          : items.join(", "),
+      // Each item isolated, so that the list's own words set its direction (D103).
+      value: (items: readonly string[]) => {
+        const isolated = items.map((item) => isolate(item, dir));
+        return typeof Intl.ListFormat === "function"
+          ? new Intl.ListFormat(locale, { type: "conjunction" }).format(isolated)
+          : isolated.join(", ");
+      },
     },
     bytes: {
       value: (count: number) =>
@@ -569,6 +601,7 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
           own_ ?? (m > 0 ? english.durationMinutes : english.durationSeconds),
           { m, s },
           locale,
+          dir,
         );
       },
     },
