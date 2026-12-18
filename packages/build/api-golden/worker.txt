@@ -36,6 +36,7 @@ name . Endpoint.listen	listen(handler: (message: string) => void): void;
 name . Endpoint.post	post(message: string): void;
 name . HostInfo	interface HostInfo { }
 name . HostInfo.features	features: readonly string[];
+name . HostInfo.kinds	kinds: readonly string[];
 name . HostInfo.locale	locale?: string;
 name . InspectContext	interface InspectContext { }
 name . InspectContext.document	document: Document;

@@ -92,6 +92,7 @@ catalogue goalN	key
 catalogue graphLabel_one	key
 catalogue graphLabel_other	key
 catalogue hoverNoServer	key
+catalogue hoverNothing	key
 catalogue hoverServerStarting	key
 catalogue inputArgv	key
 catalogue inputCannotPause	key

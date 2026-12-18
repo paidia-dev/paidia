@@ -82,7 +82,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-warning` | `--pg-yellow` |  | Warnings. |
 | `--pg-ok` | `--pg-green` |  | Success. |
 | `--pg-info` | `--pg-blue` |  | Information. |
-| `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%, transparent)` |  | Code linked to a hovered item. |
+| `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)` |  | Code linked to a hovered item. |
 | `--pg-marked` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)` |  | Code marked by `mark()`. |
 | `--pg-mark` | `color-mix(in oklab, currentColor 14%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
 | `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
@@ -735,6 +735,7 @@ The keys:
 | `modCommand` | `Command` | The Command key's name (Apple keyboards). |
 | `nothingYet` | `Nothing yet: the language server is not running.` | What a screen reader hears when the type at the cursor is asked for and the language server is not running. |
 | `hoverNoServer` | `This language has no language server.` | What a screen reader hears when the type at the cursor is asked for in a language that has no language server. |
+| `hoverNothing` | `Nothing to say here.` | What a screen reader hears when the type at the cursor is asked for and the language server says nothing of that place. |
 | `hoverServerStarting` | `The language server is starting.` | What a screen reader hears when the type at the cursor is asked for while the language server starts. |
 | `phraseControlCharacter` | `Control character` | The editor's own phrase for a control character it shows as a symbol (a screen reader names it). |
 | `phraseCompletions` | `Completions` | The editor's own phrase: the name of the list of completions (screen readers). |

@@ -16,14 +16,12 @@ cdn/element/compare-HASH.js
 cdn/element/control-HASH.js
 cdn/element/controls.js
 cdn/element/copy-HASH.js
-cdn/element/core.argv-HASH.js
 cdn/element/core.controls.hold-HASH.js
 cdn/element/core.features.notes.css.raw-HASH.js
 cdn/element/core.graph-HASH.js
 cdn/element/core.highlight-translate-HASH.js
 cdn/element/core.queries.markup-HASH.js
 cdn/element/dagre-HASH.js
-cdn/element/data.items-html-HASH.js
 cdn/element/define.js
 cdn/element/degradations-HASH.js
 cdn/element/diagnose-HASH.js
@@ -82,6 +80,7 @@ cdn/element/protocol.items-text-HASH.js
 cdn/element/protocol.kinds-HASH.js
 cdn/element/protocol.outputs-HASH.js
 cdn/element/protocol.text-HASH.js
+cdn/element/rare-HASH.js
 cdn/element/refactor-HASH.js
 cdn/element/remote-HASH.js
 cdn/element/remote-notice-HASH.js
@@ -114,10 +113,7 @@ cdn/element/view-frame-HASH.js
 cdn/element/view-goals-HASH.js
 cdn/element/view-graph-HASH.js
 cdn/element/view-svg-HASH.js
-cdn/element/view-table-HASH.js
 cdn/element/view-tags-HASH.js
-cdn/element/view-tree-HASH.js
-cdn/element/view-verdicts-HASH.js
 cdn/element/view.controls-HASH.js
 cdn/element/view.indicator-HASH.js
 cdn/element/view.items.links-HASH.js
@@ -145,14 +141,12 @@ cdn/mapped/compare-HASH.js
 cdn/mapped/control-HASH.js
 cdn/mapped/controls.js
 cdn/mapped/copy-HASH.js
-cdn/mapped/core.argv-HASH.js
 cdn/mapped/core.controls.hold-HASH.js
 cdn/mapped/core.features.notes.css.raw-HASH.js
 cdn/mapped/core.graph-HASH.js
 cdn/mapped/core.highlight-translate-HASH.js
 cdn/mapped/core.queries.markup-HASH.js
 cdn/mapped/dagre-HASH.js
-cdn/mapped/data.items-html-HASH.js
 cdn/mapped/define.js
 cdn/mapped/degradations-HASH.js
 cdn/mapped/diagnose-HASH.js
@@ -210,6 +204,7 @@ cdn/mapped/protocol.items-text-HASH.js
 cdn/mapped/protocol.kinds-HASH.js
 cdn/mapped/protocol.outputs-HASH.js
 cdn/mapped/protocol.text-HASH.js
+cdn/mapped/rare-HASH.js
 cdn/mapped/refactor-HASH.js
 cdn/mapped/remote-HASH.js
 cdn/mapped/remote-notice-HASH.js
@@ -241,10 +236,7 @@ cdn/mapped/view-frame-HASH.js
 cdn/mapped/view-goals-HASH.js
 cdn/mapped/view-graph-HASH.js
 cdn/mapped/view-svg-HASH.js
-cdn/mapped/view-table-HASH.js
 cdn/mapped/view-tags-HASH.js
-cdn/mapped/view-tree-HASH.js
-cdn/mapped/view-verdicts-HASH.js
 cdn/mapped/view.controls-HASH.js
 cdn/mapped/view.indicator-HASH.js
 cdn/mapped/view.items.links-HASH.js
@@ -287,6 +279,7 @@ dist/core/argv.js
 dist/core/cells.js
 dist/core/changes.js
 dist/core/code-range.js
+dist/core/code-ranges.js
 dist/core/contrast.js
 dist/core/controls/builtin.js
 dist/core/controls/control.js
@@ -381,6 +374,7 @@ dist/core/queries/edits.js
 dist/core/queries/markup.js
 dist/core/queries/shape.js
 dist/core/ranges.js
+dist/core/runs.js
 dist/core/semantic-tokens.js
 dist/core/site-features.js
 dist/core/storage.js
@@ -521,6 +515,7 @@ dist/view/item.js
 dist/view/items-view.js
 dist/view/items/host.js
 dist/view/items/links.js
+dist/view/items/rare.js
 dist/view/items/site.js
 dist/view/items/table.js
 dist/view/items/view-code.js

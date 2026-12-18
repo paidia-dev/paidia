@@ -372,6 +372,7 @@ name . FrameDecoder.new()	constructor(maxBytes: number);
 name . FrameDecoder.pending	get pending(): number;
 name . FrameDecoder.push	push(chunk: Uint8Array): string[];
 name . FramingError	class FramingError extends Error { }
+name . GOALS_KIND	const GOALS_KIND = "application/vnd.playground.goals+json"
 name . Goal	type Goal = Infer<typeof goal>;
 name . Goals	type Goals = Infer<typeof goals>;
 name . HOST_FEATURES	const HOST_FEATURES: readonly [ "checking", "input" ]
@@ -489,7 +490,12 @@ name . Limits.perSecond	readonly perSecond?: number;
 name . Limits.timeoutMs	readonly timeoutMs?: number;
 name . LimitsDecl	type LimitsDecl = Infer<typeof limitsSchema>;
 name . MAX_CHECKING_RANGES	const MAX_CHECKING_RANGES: number
+name . MAX_GOALS	const MAX_GOALS: number
+name . MAX_HYPOTHESES	const MAX_HYPOTHESES: number
+name . MAX_HYPOTHESIS_NAMES	const MAX_HYPOTHESIS_NAMES: number
+name . MAX_HYPOTHESIS_NAME_LENGTH	const MAX_HYPOTHESIS_NAME_LENGTH: number
 name . MAX_TAGS	const MAX_TAGS: number
+name . MAX_TAG_ID_LENGTH	const MAX_TAG_ID_LENGTH: number
 name . METHOD	const METHOD: Readonly<{}>
 name . METHOD.action	action: Readonly<{}>;
 name . METHOD.action.admits	readonly admits: "run";

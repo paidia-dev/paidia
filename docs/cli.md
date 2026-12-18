@@ -262,8 +262,10 @@ fails; run paidia-remote of @paidia/remote instead, and check a package with --r
 | `--engines <dir>…` | A directory of engines for the engine server (D71). |
 | `--origin <origin>…` | A page origin whose sessions the remote takes. |
 | `--listen <host:port>` | Where the whole server listens (default `127.0.0.1:<--port>`). |
-| `--sandbox bubblewrap\|unsafe-process` | How a worker is held: `bubblewrap` is the jail (docs/remote.md), which needs --seccomp and a delegated cgroup; `unsafe-process` contains nothing and listens on loopback only. |
+| `--sandbox bubblewrap\|unsafe-process` | How a worker is held: `bubblewrap` is the jail (docs/remote.md), which needs --seccomp, --landlock and a delegated cgroup; `unsafe-process` contains nothing and listens on loopback only. |
 | `--seccomp <file>` | The jail's seccomp filter (`packages.remote-seccomp`). |
+| `--landlock <file>` | The jail's Landlock launcher (default `$PAIDIA_LANDLOCK`); on a kernel without Landlock the remote says so once and jails run without it. |
+| `--mount <path>…` | Where a jail may mount its closure from (default the Nix store): absolute, no symlink; checked at start. |
 | `--bwrap <path>` | The bubblewrap program. |
 | `--cgroup <dir>` | The delegated cgroup the jails go in. |
 | `--trusted-proxy <cidr>…` | A proxy whose forwarded client address is believed. |

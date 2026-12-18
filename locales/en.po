@@ -545,6 +545,11 @@ msgstr "Nothing yet: the language server is not running."
 msgid "hoverNoServer"
 msgstr "This language has no language server."
 
+#. What a screen reader hears when the type at the cursor is asked for and the language server says nothing of that place.
+#, max-length:40
+msgid "hoverNothing"
+msgstr "Nothing to say here."
+
 #. What a screen reader hears when the type at the cursor is asked for while the language server starts.
 #, max-length:65
 msgid "hoverServerStarting"

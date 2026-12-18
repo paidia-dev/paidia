@@ -116,6 +116,7 @@ name . Messages.goalN	goalN: string;
 name . Messages.graphLabel_one	graphLabel_one: string;
 name . Messages.graphLabel_other	graphLabel_other: string;
 name . Messages.hoverNoServer	hoverNoServer: string;
+name . Messages.hoverNothing	hoverNothing: string;
 name . Messages.hoverServerStarting	hoverServerStarting: string;
 name . Messages.inputArgv	inputArgv: string;
 name . Messages.inputCannotPause	inputCannotPause: string;

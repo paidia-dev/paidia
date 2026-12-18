@@ -647,6 +647,12 @@
     "placeholders": [],
     "flags": "max-length:75"
   },
+  "hoverNothing": {
+    "note": "What a screen reader hears when the type at the cursor is asked for and the language server says nothing of that place.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
   "hoverServerStarting": {
     "note": "What a screen reader hears when the type at the cursor is asked for while the language server starts.",
     "max": 65,

@@ -19,6 +19,7 @@
       "/headless/placement-*.js",
       "/headless/prefix-*.js",
       "/headless/reader-*.js",
+      "/headless/runs-*.js",
       "/headless/schema-*.js",
       "/headless/start-*.js",
       "/index.json",

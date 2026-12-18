@@ -24,12 +24,10 @@ What each weighs: [`sizes.md`](sizes.md).
 | `output` | `<paidia-output>`'s view: the pane on its own, its toolbar with `controls` | `<paidia-output>` | near | `define`, `controls`, `pane` | `packages/element/output.ts` | page |
 | `item-host` | what an item view is given (its catalogue, language, translator, linker, actions) and the table of item views: a row per kind the framework draws, with the loader of its chunk (D140) | an item of a kind the base pane does not draw | item | `playground` | `packages/view/items/host.ts` | page |
 | `view-code` | the view of a code item: highlighted spans, its mappings linked to the document | a code item | item | `pane`, `highlighter` | `packages/view/items/view-code.ts` | page |
-| `view-table` | the view of a table item | a table item | item | `playground` | `packages/view/items/view-table.ts` | page |
-| `view-tree` | the view of a tree item, its nodes linked to the document | a tree item | item | `playground` | `packages/view/items/view-tree.ts` | page |
+| `view-rare` | the rare item views, one chunk (D157): a table; a tree, its nodes linked to the document; test verdicts | a table item, a tree item, a verdicts item | item | `playground` | `packages/view/items/rare.ts` | page |
 | `view-tags` | tags on an item's text (D95): the view of a text item with tags, the tags of goals and code, their detail through `inspect`, the keys between them | a text item with tags, a goals item, a code item with tags | item | `pane` | `packages/view/items/view-tags.ts` | kernel |
 | `view-goals` | the view of a goals item (D95): hypotheses over a rule and the conclusion of each goal | a goals item | item | `pane`, `view-tags` | `packages/view/items/view-goals.ts` | page |
 | `view-diagnostics` | the view of a diagnostics item, each linked to the document | a diagnostics item | item | `playground` | `packages/view/items/view-diagnostics.ts` | page |
-| `view-verdicts` | the view of a verdicts item | a verdicts item | item | `playground` | `packages/view/items/view-verdicts.ts` | page |
 | `view-graph` | the view of a graph item: the layout, the drawing, the download button | a graph item | item | `playground` | `packages/view/items/view-graph.ts` | page |
 | `view-svg` | the view of an SVG item: an `<img>` from a `blob:` URL, themed | an SVG item | item | `playground` | `packages/view/items/view-svg.ts` | page |
 | `view-frame` | the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer | `text/html`, a kind with a granted renderer, a kind with no view | item | `playground` | `packages/view/items/view-frame.ts` | kernel |

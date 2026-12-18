@@ -452,12 +452,12 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `--examples` | Does nothing: the examples menu is a choice, not a press. |
 | `--format` | Formats the code with the language server (D94). |
 | `--keymap` | Turns the Vim keys on or off. |
-| `--refresh` | Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless `data-pg-act` is on the click's path. |
+| `--refresh` | Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless the button pressed carries `data-pg-act`. |
 | `--rename` | Opens the box for the new name of the name at the cursor. |
 | `--rerun-session` | Once the session's environment ended, runs the playgrounds that had run in it again, in order. |
 | `--reset` | Resets. |
 | `--reset-session` | Resets the playground's session (`session`, D98): the next run starts a fresh environment. |
-| `--run` | Runs, as the Run button: a check-only package activates. |
+| `--run` | Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates. |
 | `--step` | Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. |
 | `--step-back` | Moves the checked code back by one step (D95). |
 | `--step-to` | Checks the code up to the cursor (D95). |

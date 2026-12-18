@@ -1384,7 +1384,7 @@
             {
               "name": "--pg-linked",
               "description": "Code linked to a hovered item.",
-              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)"
             },
             {
               "name": "--pg-marked",
@@ -2168,7 +2168,7 @@
             {
               "name": "--pg-linked",
               "description": "Code linked to a hovered item.",
-              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)"
             },
             {
               "name": "--pg-marked",
@@ -3104,7 +3104,7 @@
             {
               "name": "--pg-linked",
               "description": "Code linked to a hovered item.",
-              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)"
             },
             {
               "name": "--pg-marked",
@@ -3923,7 +3923,7 @@
             {
               "name": "--pg-linked",
               "description": "Code linked to a hovered item.",
-              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%, transparent)"
+              "default": "color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)"
             },
             {
               "name": "--pg-marked",

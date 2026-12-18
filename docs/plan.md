@@ -173,3 +173,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D154](decisions/D154.md). The framework packages: any model, one export list, every export on a page (2026-12-17)
 - [D155](decisions/D155.md). A language's own checks: `@paidia/core/conformance` under semver (2026-12-17)
 - [D156](decisions/D156.md). The jail's mount list is the operator's, and Landlock in every jail whose kernel has it (2026-12-17)
+- [D157](decisions/D157.md). Fewer files, the reader's act from the control pressed, and wave 6's fixes (2026-12-18)

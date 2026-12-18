@@ -1,7 +1,7 @@
 {
   "core": {
-    "packed": 1795072,
-    "unpacked": 6338560
+    "packed": 1805312,
+    "unpacked": 6366208
   },
   "react": {
     "packed": 26624,
@@ -33,15 +33,15 @@
   },
   "protocol": {
     "packed": 90112,
-    "unpacked": 439296
+    "unpacked": 441344
   },
   "worker": {
-    "packed": 14336,
+    "packed": 15360,
     "unpacked": 44032
   },
   "data": {
     "packed": 54272,
-    "unpacked": 178176
+    "unpacked": 179200
   },
   "remote": {
     "packed": 70656,

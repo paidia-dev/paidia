@@ -478,6 +478,7 @@ name . CodeAction.kind	kind?: string;
 name . CodeAction.title	title: string;
 name . CodeChange	interface CodeChange { }
 name . CodeChange.by	readonly by: "reader" | "host" | "remote";
+name . CodeChange.changes	readonly changes?: readonly TextChange[];
 name . CodeChange.code	readonly code: string;
 name . CodeChange.from	readonly from: "editor" | "model";
 name . CodeLines	interface CodeLines { }
@@ -2237,6 +2238,7 @@ name ./data Messages.goalN	goalN: string;
 name ./data Messages.graphLabel_one	graphLabel_one: string;
 name ./data Messages.graphLabel_other	graphLabel_other: string;
 name ./data Messages.hoverNoServer	hoverNoServer: string;
+name ./data Messages.hoverNothing	hoverNothing: string;
 name ./data Messages.hoverServerStarting	hoverServerStarting: string;
 name ./data Messages.inputArgv	inputArgv: string;
 name ./data Messages.inputCannotPause	inputCannotPause: string;
@@ -3083,6 +3085,7 @@ name ./i18n Messages.goalN	goalN: string;
 name ./i18n Messages.graphLabel_one	graphLabel_one: string;
 name ./i18n Messages.graphLabel_other	graphLabel_other: string;
 name ./i18n Messages.hoverNoServer	hoverNoServer: string;
+name ./i18n Messages.hoverNothing	hoverNothing: string;
 name ./i18n Messages.hoverServerStarting	hoverServerStarting: string;
 name ./i18n Messages.inputArgv	inputArgv: string;
 name ./i18n Messages.inputCannotPause	inputCannotPause: string;
