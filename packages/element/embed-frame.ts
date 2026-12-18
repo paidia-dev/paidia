@@ -95,14 +95,56 @@ interface Call {
   id?: number;
 }
 
-/** A playground in a frame, and the calls a framing page makes of it. */
-export class EmbedFrame extends EventTarget {
+/**
+ * A playground in a frame, and the calls a framing page makes of it. `embedFrame()` makes one; a
+ * handle is no class a page can construct, so the page URL's checks and origin are always
+ * `embedFrame()`'s.
+ */
+export interface EmbedFrame extends EventTarget {
   /** The frame: put it where the playground goes, size it with the page's CSS. */
   readonly frame: HTMLIFrameElement;
   /**
    * Resolves when the page listens and the channel is pinned both ways; fails with the handshake's
    * error (`origin`, `version`, `timeout`, `closed`), as every call made before it does.
    */
+  readonly ready: Promise<void>;
+  /**
+   * Runs the code (`by: "host"`), all of it or the `output` named (one id or several), as the
+   * element's `run(output)`. Refused with `foreign-code` until the reader pressed Run on that text.
+   */
+  run(output?: string | readonly string[], options?: EmbedCallOptions): Promise<EmbedRunResult>;
+  /** Replaces the code with `code`, foreign to the page. */
+  setCode(code: string, options?: EmbedCallOptions): Promise<void>;
+  /** The code as the reader sees it. */
+  getCode(options?: EmbedCallOptions): Promise<string>;
+  /** Removes the frame and stops listening; the calls not yet answered fail with `closed`. */
+  destroy(): void;
+  /** As `EventTarget`'s, typed by `EmbedFrameEventMap`. */
+  addEventListener<K extends EmbedEventName>(
+    type: K,
+    listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ): void;
+  removeEventListener<K extends EmbedEventName>(
+    type: K,
+    listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown,
+    options?: boolean | EventListenerOptions,
+  ): void;
+  removeEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ): void;
+}
+
+/** The handle `embedFrame()` makes: not exported, so its constructor is this module's alone. */
+class Handle extends EventTarget implements EmbedFrame {
+  readonly frame: HTMLIFrameElement;
   readonly ready: Promise<void>;
   /** The page's origin, from its URL: a message from any other is not the page's. */
   readonly #origin: string;
@@ -118,7 +160,7 @@ export class EmbedFrame extends EventTarget {
   readonly #listener = (event: MessageEvent) => this.#receive(event);
   #settle!: { resolve(): void; reject(error: EmbedError): void };
 
-  /** Use `embedFrame()`. `origin` is the page's, from its URL. */
+  /** `origin` is the page's, from its URL that `embedFrame()` checked. */
   constructor(frame: HTMLIFrameElement, origin: string) {
     super();
     this.frame = frame;
@@ -131,26 +173,19 @@ export class EmbedFrame extends EventTarget {
     addEventListener("message", this.#listener);
   }
 
-  /**
-   * Runs the code (`by: "host"`), all of it or the `output` named (one id or several), as the
-   * element's `run(output)`. Refused with `foreign-code` until the reader pressed Run on that text.
-   */
   run(output?: string | readonly string[], options?: EmbedCallOptions): Promise<EmbedRunResult> {
     return this.#call("run", output === undefined ? {} : { output }, options);
   }
 
-  /** Replaces the code with `code`, foreign to the page. */
   async setCode(code: string, options?: EmbedCallOptions): Promise<void> {
     checkCode(code, "setCode(code)");
     await this.#call("setCode", { code }, options);
   }
 
-  /** The code as the reader sees it. */
   getCode(options?: EmbedCallOptions): Promise<string> {
     return this.#call("getCode", {}, options);
   }
 
-  /** Removes the frame and stops listening; the calls not yet answered fail with `closed`. */
   destroy(): void {
     removeEventListener("message", this.#listener);
     this.frame.remove();
@@ -289,43 +324,6 @@ export class EmbedFrame extends EventTarget {
       else this.#end(call).reject(new EmbedError(message.code, message.message));
     },
   };
-
-  /** As `EventTarget`'s, typed by `EmbedFrameEventMap`. */
-  override addEventListener<K extends EmbedEventName>(
-    type: K,
-    listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  override addEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject | null,
-    options?: boolean | AddEventListenerOptions,
-  ): void;
-  override addEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject | null,
-    options?: boolean | AddEventListenerOptions,
-  ): void {
-    super.addEventListener(type, listener, options);
-  }
-
-  override removeEventListener<K extends EmbedEventName>(
-    type: K,
-    listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown,
-    options?: boolean | EventListenerOptions,
-  ): void;
-  override removeEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject | null,
-    options?: boolean | EventListenerOptions,
-  ): void;
-  override removeEventListener(
-    type: string,
-    listener: EventListenerOrEventListenerObject | null,
-    options?: boolean | EventListenerOptions,
-  ): void {
-    super.removeEventListener(type, listener, options);
-  }
 }
 
 function checkCode(code: unknown, what: string): void {
@@ -371,7 +369,7 @@ export function embedFrame(target: Element | string, options: EmbedFrameOptions)
   const frame = document.createElement("iframe");
   frame.title = options.title ?? options.language;
   frame.src = page.href;
-  const handle = new EmbedFrame(frame, page.origin);
+  const handle = new Handle(frame, page.origin);
   parent.append(frame);
   return handle;
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EmbedError, EmbedFrame, embedFrame } from "./embed-frame.ts";
+import * as client from "./embed-frame.ts";
+import { EmbedError, type EmbedFrame, embedFrame } from "./embed-frame.ts";
 
 const PAGE = "https://play.example";
 const READY = { type: "ready", id: 0, version: 1 };
@@ -18,6 +19,13 @@ beforeEach(() => {
   vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
   vi.stubGlobal("removeEventListener", page.removeEventListener.bind(page));
   vi.spyOn(console, "warn").mockImplementation((text: string) => warnings.push(text));
+  // The framing page's document, whose frames post to `sent`.
+  vi.stubGlobal("Element", Object);
+  vi.stubGlobal("document", {
+    baseURI: "https://site.example/",
+    documentElement: { lang: "" },
+    createElement: frame,
+  });
 });
 
 afterEach(() => {
@@ -29,6 +37,10 @@ afterEach(() => {
 const frame = () =>
   ({ contentWindow: frameWindow, remove: vi.fn() }) as unknown as HTMLIFrameElement;
 
+/** A handle on a frame of the page, as a framing page makes one. */
+const handleOf = (): EmbedFrame =>
+  embedFrame({ append() {} } as unknown as Element, { page: PAGE, language: "echo" });
+
 /** A message to the framing page, from `source` at `origin`. */
 function post(data: unknown, origin = PAGE, source: unknown = frameWindow): void {
   page.dispatchEvent(Object.assign(new Event("message"), { data, origin, source }));
@@ -39,7 +51,7 @@ const answer = (value: unknown) => post({ type: "result", id: sent.at(-1)?.messa
 
 /** A handle whose page said `ready` and answered the handshake. */
 async function opened(): Promise<EmbedFrame> {
-  const handle = new EmbedFrame(frame(), PAGE);
+  const handle = handleOf();
   post(READY);
   answer("code");
   await handle.ready;
@@ -47,8 +59,12 @@ async function opened(): Promise<EmbedFrame> {
 }
 
 describe("the framed embed's client (D101)", () => {
+  it("offers embedFrame() and EmbedError: a handle has no constructor a page can call (D158)", () => {
+    expect(Object.keys(client).sort()).toEqual(["EmbedError", "embedFrame"]);
+  });
+
   it("sends nothing before ready; ready pins the page's origin and a first call pins its own", async () => {
-    const handle = new EmbedFrame(frame(), PAGE);
+    const handle = handleOf();
     const code = handle.getCode();
     expect(sent).toEqual([]);
     post(READY);
@@ -80,14 +96,14 @@ describe("the framed embed's client (D101)", () => {
   });
 
   it("fails the handshake and every waiting call when the frame is on another origin, or speaks another version", async () => {
-    const moved = new EmbedFrame(frame(), PAGE);
+    const moved = handleOf();
     const waiting = moved.getCode();
     // A redirect took the frame elsewhere: its first word comes from there.
     post(READY, "https://elsewhere.example");
     await expect(moved.ready).rejects.toMatchObject({ code: "origin" });
     await expect(waiting).rejects.toMatchObject({ code: "origin" });
     await expect(moved.getCode()).rejects.toMatchObject({ code: "origin" });
-    const old = new EmbedFrame(frame(), PAGE);
+    const old = handleOf();
     const run = old.run();
     post({ ...READY, version: 2 });
     await expect(old.ready).rejects.toMatchObject({ code: "version" });
@@ -150,7 +166,7 @@ describe("the framed embed's client (D101)", () => {
 
   it("times each call from when it is made, sent or not: a page that never says ready ends them too", async () => {
     vi.useFakeTimers();
-    const mute = new EmbedFrame(frame(), PAGE);
+    const mute = handleOf();
     const quick = mute.getCode({ timeoutMs: 50 });
     const slow = mute.run(undefined, { timeoutMs: 200 });
     vi.advanceTimersByTime(50);
@@ -162,13 +178,13 @@ describe("the framed embed's client (D101)", () => {
 
   it("fails every waiting call with the handshake's timeout, and what waits when destroyed", async () => {
     vi.useFakeTimers();
-    const silent = new EmbedFrame(frame(), PAGE);
+    const silent = handleOf();
     const waiting = silent.getCode({ timeoutMs: 60_000 });
     post(READY);
     vi.advanceTimersByTime(10_000);
     await expect(silent.ready).rejects.toMatchObject({ code: "timeout" });
     await expect(waiting).rejects.toMatchObject({ code: "timeout" });
-    const handle = new EmbedFrame(frame(), PAGE);
+    const handle = handleOf();
     const pending = handle.getCode();
     handle.destroy();
     await expect(pending).rejects.toBeInstanceOf(EmbedError);

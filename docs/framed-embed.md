@@ -56,7 +56,8 @@ await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on tha
 - `embedFrame(target, options)`: `target` is an element or a selector; `options` are `page` (the
   URL of `embed/`), `language`, and optionally `code`, `lang` (default: the document's `lang`, left
   out when it is no language tag) and `title` (the frame's accessible name, default the language).
-  A wrong argument is a `TypeError`.
+  A wrong argument is a `TypeError`. It returns the handle, an `EmbedFrame`: a type, which only
+  `embedFrame()` makes, so the URL's checks and the origin pinned are always its own.
 - The code in `options` travels in the URL, and a long one can pass what a browser or server takes
   in a URL. Give a long program with `setCode` once the frame is ready.
 - `ready` resolves once the page listens, speaks this client's version, and both sides know each
