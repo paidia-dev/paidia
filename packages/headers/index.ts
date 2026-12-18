@@ -47,6 +47,7 @@ import {
   object,
   optional,
   record,
+  refine,
   string,
   validate,
 } from "../protocol/schema.ts";
@@ -55,7 +56,8 @@ import { withPageConnect } from "../sandbox/network/policy.ts";
 export interface Rule {
   /**
    * A path pattern, as a host reads it (`patternMatches`). The rules `headersData` writes are
-   * exact or end in `*`. In `headers.json` relative to the directory.
+   * exact or end in `*`. In `headers.json` relative to the directory, and only such a plain path
+   * (`validateHeadersData`).
    */
   pattern: string;
   /** Headers to detach (`_headers`' `!`) before setting. */
@@ -231,21 +233,137 @@ export function headersData(options: DataOptions): HeadersData {
   };
 }
 
-const ruleSchema = object({
-  pattern: string({ minLength: 1 }),
-  detach: array(string({ minLength: 1 })),
-  set: record(string()),
-  precompressed: optional(boolean()),
-  frame: optional(boolean()),
-  embed: optional(boolean()),
-});
-const dataSchema = object({
-  headers: literal(1),
-  rules: array(ruleSchema),
-  page: record(array(string({ minLength: 1 }))),
-});
+/**
+ * A pattern of `headers.json`: a path relative to the directory, as `headersData` writes them,
+ * since a `headers.json` may come from a directory the site did not build and every renderer
+ * writes the pattern as it is. Segments of letters, digits and `-._~@+` between slashes, none of
+ * them `.` or `..`, and `*` only at the end: every host reads such a pattern alike
+ * (`patternMatches`), and none holds a space, a line break, `:`, `;`, `{`, `}`, a quote or `%`
+ * (Caddy matches a `%` against the escaped path and serves the cleaned one).
+ */
+const PLAIN_PATH = /^(?!(?:[^/]*\/)*\.{1,2}(?:\/|$))(?:[\w.~@+-]+\/)*(?:[\w.~@+-]+|[\w.~@+-]*\*)$/;
+/** Where the build puts a frame document's rule (`frame/<policy>/*`) and the embed page's. */
+const FRAME_PATTERN = /^frame\/(?:[^/*]+\/)+\*$/;
+const EMBED_PATTERN = "embed/*";
+/**
+ * A header name: letters, digits and `-`, a letter or digit first, as every registered header is.
+ * Other RFC 9110 tokens change the file they are written into: nginx reads a word that starts with
+ * `'` as a quoted string and `#` as a comment, and `_headers` reads a line that starts with `!` as
+ * a detach and `#` as a comment.
+ */
+const NAME = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
+/**
+ * A header value: printable ASCII and HTAB. RFC 9110 allows no other control character, and the
+ * bytes above it (`obs-text`) are not sent by the servers' defaults (Node refuses a character
+ * above U+00FF, and how a `_headers` host splits U+2028 is not documented).
+ */
+const VALUE = /^[\t -~]*$/;
+/** A source a page may need to reach a server the site operates: an http(s) or ws(s) origin. */
+const ORIGIN =
+  /^(?:https?|wss?):\/\/(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;
 
-/** A `headers.json`'s content, or an error saying what is wrong. */
+const headerName = (name: string): string | undefined =>
+  NAME.test(name)
+    ? undefined
+    : `${JSON.stringify(name)} is not a header name: letters, digits and "-", a letter or digit first`;
+
+/** Whether some path matches both patterns, each exact or ending in `*`. */
+function overlap(a: string, b: string): boolean {
+  const stem = (p: string) => (p.endsWith("*") ? p.slice(0, -1) : p);
+  const reaches = (p: string, q: string) =>
+    p.endsWith("*") ? stem(q).startsWith(stem(p)) : p === q;
+  return reaches(a, b) || reaches(b, a);
+}
+
+/** Where a frame's or the embed page's rule must sit, and what its policy may not say. */
+function placement(rule: Rule): string | undefined {
+  if (rule.frame && rule.embed) return "a rule is a frame's or the embed page's, not both";
+  if ((rule.frame === true) !== rule.pattern.startsWith("frame/"))
+    return `a frame document's rule is at "frame/<policy>/*", and only it is under "frame/"`;
+  if (rule.frame && !FRAME_PATTERN.test(rule.pattern))
+    return `${JSON.stringify(rule.pattern)} is not "frame/<policy>/*"`;
+  if ((rule.embed === true) !== rule.pattern.startsWith("embed/"))
+    return `the embed page's rule is "${EMBED_PATTERN}", and only it is under "embed/"`;
+  if (rule.embed && rule.pattern !== EMBED_PATTERN)
+    return `${JSON.stringify(rule.pattern)} is not "${EMBED_PATTERN}"`;
+  if (!rule.frame && !rule.embed) return undefined;
+  // `rulesFor` adds `frame-ancestors` to the policy the rule sets; a browser keeps the first of two.
+  const policy = rule.set["Content-Security-Policy"];
+  if (policy === undefined) return `its set has no "Content-Security-Policy"`;
+  if (/(?:^|;)\s*frame-ancestors\b/i.test(policy))
+    return `its Content-Security-Policy has frame-ancestors, which rulesFor adds`;
+  return undefined;
+}
+
+const ruleSchema = refine(
+  object({
+    pattern: refine(string(), (pattern) =>
+      PLAIN_PATH.test(pattern)
+        ? undefined
+        : `${JSON.stringify(pattern)} is not a path in the directory: letters, digits and "-._~@+" between slashes, no "." or ".." segment, "*" only at the end`,
+    ),
+    detach: array(refine(string(), headerName)),
+    set: refine(
+      record(
+        refine(string(), (value) =>
+          VALUE.test(value)
+            ? undefined
+            : `${JSON.stringify(value)} is not printable ASCII (a tab is the one other character a header value may hold)`,
+        ),
+      ),
+      (set) =>
+        Object.keys(set)
+          .map(headerName)
+          .find((problem) => problem !== undefined),
+    ),
+    precompressed: optional(boolean()),
+    frame: optional(boolean()),
+    embed: optional(boolean()),
+  }),
+  placement,
+);
+/** A directive's sources, exactly these. */
+const exactly = (source: string) =>
+  refine(array(string()), (sources) =>
+    sources.length === 1 && sources[0] === source
+      ? undefined
+      : `${JSON.stringify(sources)} is not ["${source}"]`,
+  );
+/** What `pageAdditions` writes: `verify` asks a page's policy for these, so nothing weaker. */
+const pageSchema = object(
+  {
+    "frame-src": exactly("'self'"),
+    "connect-src": refine(array(string()), (sources) =>
+      sources[0] === "'self'" && sources.slice(1).every((source) => ORIGIN.test(source))
+        ? undefined
+        : `${JSON.stringify(sources)} is not "'self'" and http(s) or ws(s) origins`,
+    ),
+    "script-src": exactly("'self'"),
+    "img-src": exactly("blob:"),
+  },
+  { strict: true },
+);
+const dataSchema = refine(
+  object({ headers: literal(1), rules: array(ruleSchema), page: pageSchema }),
+  // A path one rule matches no other does: each host joins or picks matching rules its own way
+  // (nginx the longest prefix, `_headers` and Caddy every one), so all agree only then.
+  ({ rules }) => {
+    for (const [i, a] of rules.entries())
+      for (const [j, b] of rules.entries())
+        if (i < j && overlap(a.pattern, b.pattern))
+          return `rules[${i}] (${JSON.stringify(a.pattern)}) and rules[${j}] (${JSON.stringify(b.pattern)}) match the same paths`;
+    return undefined;
+  },
+);
+
+/**
+ * A `headers.json`'s content, or an error naming the rule and the field that is wrong: a pattern
+ * that is not a plain path in the directory or that matches a path another one matches, a header
+ * name (set or detached) other than letters, digits and `-`, a value that is not printable ASCII
+ * and tabs, a frame's or the embed page's rule that is not where the build puts it or whose
+ * `Content-Security-Policy` is missing or has `frame-ancestors`, a `page` other than what
+ * `pageAdditions` writes.
+ */
 export function validateHeadersData(value: unknown): HeadersData {
   const result = validate(dataSchema, value);
   if (!result.ok) throw new Error(`headers.json: ${formatIssues(result.issues)}`);

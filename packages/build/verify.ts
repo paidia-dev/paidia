@@ -10,9 +10,12 @@
  *   - every worker file is in `blobs/` under its hash, and no file in the
  *     site is over 25 MiB (what Cloudflare Workers static assets take);
  *   - each message catalogue `index.json` lists is there under its hash and sound (D81);
- *   - each frame document exists, and is served with exactly one policy, its
- *     own, with `sandbox` and `frame-ancestors`, at its path with and
- *     without `.html`;
+ *   - each frame document exists, and is served, at its path with and without
+ *     `.html` and on every host but `none`, with the header policy the build gives
+ *     its kind: its own document's policy with `sandbox allow-scripts` and the
+ *     `frame-ancestors` asked for, and the Permissions-Policy that denies every
+ *     feature; the framed embed's page the same, with its own policy. What is
+ *     expected comes from the documents, never from `headers.json`;
  *   - each frame document is the framework's: named by its content, one inline
  *     script that its policy pins by hash, the exact policy of its kind, and no
  *     other element (the page opens only the elements' own frames, D68);
@@ -57,6 +60,7 @@ import {
   type Host,
   HOSTS,
   headersAt,
+  headersData,
   normaliseBase,
   type RenderOptions,
   type Rule,
@@ -80,7 +84,7 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
-import { pieces } from "./site.ts";
+import { embedPageDocument, pieces } from "./site.ts";
 
 export interface VerifyOptions
   extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors"> {
@@ -541,17 +545,14 @@ const metaPagesCheck: Check = async ({ site, base, prefix, dir, host }) => {
   return findings;
 };
 
-/** `_headers`, applied as the host does. */
-const headersFileCheck: Check = async ({ site, base, host, index, data, options }) => {
+/** `_headers`: there, within the host's limits, and detaching no header the host reserves. */
+const headersFileCheck: Check = async ({ site, host }) => {
   if (host === "nginx" || host === "caddy" || host === "none") return [];
   const findings: Finding[] = [];
   const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
   if (text === undefined)
     return [
-      fail(
-        "_headers",
-        `the site has no _headers: render it with paidia headers <dir> --base ${base} --for ${host}`,
-      ),
+      fail("_headers", `the site has no _headers: render it with paidia headers --for ${host}`),
     ];
   const { blocks, longest } = parseHeadersFile(text);
   const limits = LIMITS[host];
@@ -568,43 +569,8 @@ const headersFileCheck: Check = async ({ site, base, host, index, data, options 
           fail("_headers detach", `line ${block.line} detaches ${name}, which a host reserves`),
         );
 
-  const expected = new Map(rulesFor(data, { base, ...pick(options) }).map((r) => [r.pattern, r]));
-  for (const { policy, path, network } of listedFrames(index)) {
-    const served = `${base}${path}`;
-    const rule = expected.get(`${base}frame/${policy}/*`);
-    const own = rule?.set["Content-Security-Policy"];
-    // The path a host serves for the document, and the one asked for.
-    for (const at of [served, served.replace(/\.html$/, "")]) {
-      const headers = headersAt(at, blocks);
-      const csp = headers["Content-Security-Policy"];
-      const name = `frame ${policy} at ${at}`;
-      if (csp === undefined) findings.push(fail(name, "is served with no Content-Security-Policy"));
-      else if ((csp.match(/default-src/g) ?? []).length !== 1)
-        findings.push(fail(name, `is served with more than one policy: ${csp.slice(0, 80)}…`));
-      else if (own !== undefined && csp !== own)
-        findings.push(
-          fail(name, `is served with a policy other than its own: ${csp.slice(0, 80)}…`),
-        );
-      else if (!/\bsandbox\b/.test(csp) || !/\bframe-ancestors\b/.test(csp))
-        findings.push(fail(name, "its policy lacks sandbox or frame-ancestors"));
-      else if (network) {
-        const sources = /(?:^|;)\s*connect-src\s+([^;]*)/.exec(csp)?.[1]?.trim();
-        const problem = connectProblem(sources, index.sandbox?.network ?? [], "header");
-        if (problem) findings.push(fail(name, problem));
-      }
-      const frameOptions = headers["X-Frame-Options"];
-      if (frameOptions !== undefined && options.xFrameOptions !== "detach")
-        findings.push({
-          check: name,
-          ok: true,
-          message: `also sent X-Frame-Options: ${frameOptions}; browsers ignore it beside frame-ancestors, and --x-frame-options detach removes it`,
-        });
-    }
-  }
   if (!findings.some((f) => !f.ok))
-    findings.push(
-      ok(`_headers (${host})`, `${blocks.length} rules; each frame has exactly its own policy`),
-    );
+    findings.push(ok(`_headers (${host})`, `${blocks.length} rules, within ${host}'s limits`));
   return findings;
 };
 
@@ -613,6 +579,86 @@ const pick = (options: VerifyOptions): Omit<RenderOptions, "base"> => ({
   ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
   ...(options.embedAncestors === undefined ? {} : { embedAncestors: options.embedAncestors }),
 });
+
+/**
+ * The rules the build writes for this directory, from its own documents: each listed frame's rule
+ * with the policy its document carries (`frameReleaseCheck` holds that to its kind's) and
+ * `sandbox allow-scripts`, as `policies()` writes a header, and the embed page's where the
+ * directory holds it. A `headers.json` from elsewhere cannot widen what is expected.
+ */
+async function builtRules(loaded: Loaded): Promise<Rule[]> {
+  const { dir, index, base, options } = loaded;
+  const frames: Record<string, { header: string }> = {};
+  for (const { policy, path } of listedFrames(index)) {
+    const html = await readFile(join(dir, path), "utf8").catch(() => undefined);
+    const meta = html === undefined ? undefined : firstMetaPolicy(html);
+    if (meta !== undefined) frames[policy] = { header: `${meta}; sandbox allow-scripts` };
+  }
+  const embedded = (await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile();
+  const built = headersData({
+    frames,
+    ...(embedded ? { embed: { header: embedPageDocument().policy } } : {}),
+  });
+  return rulesFor(built, { base, ...pick(options) });
+}
+
+/** The headers a frame or the embed page must be sent with, by name. */
+const GUARDED = ["Content-Security-Policy", "Permissions-Policy"] as const;
+
+/**
+ * Each frame document and the embed page, as the host serves them: `_headers` applied as the host
+ * does, or the nginx and Caddy files' rules (which `renderedFileCheck` holds to `headers.json`, and
+ * which match a path once each), carry the guarded headers the build gives them, and only those.
+ */
+const frameHeadersCheck: Check = async (loaded) => {
+  const { site, dir, base, host, index, data, options } = loaded;
+  if (host === "none") return [];
+  let served: readonly Rule[];
+  if (host === "nginx" || host === "caddy") served = rulesFor(data, { base, ...pick(options) });
+  else {
+    const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
+    if (text === undefined) return []; // headersFileCheck says so
+    served = parseHeadersFile(text).blocks;
+  }
+  const expected = await builtRules(loaded);
+  const findings: Finding[] = [];
+  const documents = listedFrames(index).map(({ policy, path }) => ({
+    name: `frame ${policy}`,
+    paths: [`${base}${path}`, `${base}${path}`.replace(/\.html$/, "")],
+  }));
+  if ((await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile())
+    documents.push({ name: "embed page", paths: [`${base}embed/`, `${base}embed/index.html`] });
+  for (const { name: document, paths } of documents)
+    for (const at of paths) {
+      const headers = headersAt(at, served);
+      const want = headersAt(at, expected);
+      const name = `${document} at ${at}`;
+      const csp = headers["Content-Security-Policy"];
+      if (csp === undefined) findings.push(fail(name, "is served with no Content-Security-Policy"));
+      else if ((csp.match(/default-src/g) ?? []).length !== 1)
+        findings.push(fail(name, `is served with more than one policy: ${csp.slice(0, 80)}…`));
+      for (const header of GUARDED)
+        if (csp !== undefined && headers[header] !== want[header])
+          findings.push(
+            fail(
+              name,
+              `is served with a ${header} other than its own: ${(headers[header] ?? "none").slice(0, 80)}…`,
+            ),
+          );
+      const frameOptions = headers["X-Frame-Options"];
+      if (frameOptions !== undefined && options.xFrameOptions !== "detach")
+        findings.push({
+          check: name,
+          ok: true,
+          message: `also sent X-Frame-Options: ${frameOptions}; browsers ignore it beside frame-ancestors, and --x-frame-options detach removes it`,
+        });
+    }
+  if (!findings.some((f) => !f.ok))
+    findings.push(
+      ok(`frame headers (${host})`, "each frame and the embed page has exactly its own policy"),
+    );
+  return findings;
+};
 
 /** nginx and Caddy: the rendered file is the one `headers.json` makes for the base. */
 const renderedFileCheck: Check = async ({ dir, base, host, data, options }) => {
@@ -765,6 +811,7 @@ export const CHECKS: readonly Check[] = [
   frameReleaseCheck,
   sandboxRecordCheck,
   headersFileCheck,
+  frameHeadersCheck,
   renderedFileCheck,
   pagesCheck,
   metaPagesCheck,

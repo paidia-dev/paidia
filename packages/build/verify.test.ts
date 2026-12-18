@@ -93,6 +93,25 @@ describe("verifySite", () => {
     );
   });
 
+  it("fails a frame whose header policy headers.json weakened, on every host that sends headers", async () => {
+    const weaker = (text: string) =>
+      text.replaceAll("sandbox allow-scripts", "sandbox allow-scripts allow-same-origin");
+    const root = await site(async (parts) => {
+      const file = join(parts.dir, "headers.json");
+      await writeFile(file, weaker(await readFile(file, "utf8")));
+      parts.headers = weaker(parts.headers);
+    });
+    for (const host of ["cloudflare", "nginx", "caddy"] as const)
+      expect(
+        (await failures(root, { base: "/paidia/", host })).some(
+          (f) =>
+            f.check.startsWith("frame wasm") &&
+            /Content-Security-Policy other than its own/.test(f.message ?? ""),
+        ),
+        host,
+      ).toBe(true);
+  });
+
   it("fails a detach of a reserved header, and a file over the host's limits", async () => {
     const reserved = await site((parts) => {
       parts.headers += "\n/x\n  ! X-Content-Type-Options\n";

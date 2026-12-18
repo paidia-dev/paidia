@@ -71,9 +71,9 @@ export async function echoDirectory(options: Partial<SiteOptions> = {}): Promise
  * Header rules as a host reads them, and the headers it sends at some paths under the base `/`
  * with no header of the site's own: a placeholder, a splat in the middle, and a colon before a
  * digit, which is itself; each rule has one splat at most, as Cloudflare requires. The rules
- * are relative to the directory, as in `headers.json`. The
- * matcher's test holds every row; the server's and the verifier's tests each hold rows through
- * their own code, so a second matcher cannot come back unseen.
+ * are relative, as `rulesFor` takes them: a site's `_headers` may hold them, `headers.json` may
+ * not (`validateHeadersData`). The matcher's test holds every row; the verifier's
+ * test holds rows through its own code, so a second matcher cannot come back unseen.
  */
 export const HOST_READING: {
   rules: Rule[];

@@ -127,18 +127,18 @@ describe("a directory's header rules", () => {
     expect(answer?.headers.has("Cache-Control")).toBe(false);
   });
 
-  it("reads a rule's pattern as a host does: a placeholder, a splat in the middle", async () => {
+  it("serves nothing from a directory whose headers.json holds a pattern hosts read apart", async () => {
+    // A placeholder or a splat in the middle: only `_headers` reads them (D75, D142).
     const dir = await mkdtemp(join(tmpdir(), "rules-"));
     await writeFile(
       join(dir, "headers.json"),
       JSON.stringify({ headers: 1, rules: HOST_READING.rules, page: {} }),
     );
-    const names = HOST_READING.rules.flatMap((rule) => Object.keys(rule.set));
-    for (const { path, headers } of HOST_READING.rows) {
-      await mkdir(join(dir, dirname(path)), { recursive: true });
-      await writeFile(join(dir, path), "x");
-      const answer = await serveDirectory(dir)(get(encodeURI(path)));
-      for (const name of names) expect(answer?.headers.get(name), path).toBe(headers[name] ?? null);
-    }
+    const path = "/docs/en/guide";
+    await mkdir(join(dir, dirname(path)), { recursive: true });
+    await writeFile(join(dir, path), "x");
+    await expect(serveDirectory(dir)(get(encodeURI(path)))).rejects.toThrow(
+      /headers\.json: rules\[0\]\.pattern/,
+    );
   });
 });

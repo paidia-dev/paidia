@@ -148,6 +148,148 @@ describe("headers", () => {
     expect(() => validateHeadersData({ headers: 2 })).toThrow(/headers\.json/);
   });
 
+  // Each is written into a host's file as it is: a line break or a space adds a line, a header or
+  // a directive there; `:x`, a `*` before the end and `%` are read differently by each host; a
+  // name that starts with `'`, `#` or `!` is a string, a comment or a detach there.
+  const csp = "default-src 'none'; sandbox allow-scripts";
+  const at = (i: number, change: object) => ({
+    ...data,
+    rules: data.rules.map((rule, j) => (j === i ? { ...rule, ...change } : rule)),
+  });
+  const plus = (rule: object) => ({ ...data, rules: [...data.rules, rule] });
+  it.each([
+    ["a line break", at(2, { pattern: "blobs/*\n/*" }), /rules\[2\]\.pattern: .* not a path/],
+    ["a rooted pattern", at(2, { pattern: "/blobs/*" }), /rules\[2\]\.pattern/],
+    ["a .. segment", at(2, { pattern: "blobs/../*" }), /rules\[2\]\.pattern/],
+    ["a placeholder", at(2, { pattern: "docs/:lang/*" }), /rules\[2\]\.pattern/],
+    ["a splat in the middle", at(2, { pattern: "docs/*/print" }), /rules\[2\]\.pattern/],
+    ["a % escape", at(2, { pattern: "blobs/%2e%2e/*" }), /rules\[2\]\.pattern/],
+    [
+      "a line break in a detach",
+      at(2, { detach: ["X-A\n  X-B"] }),
+      /rules\[2\]\.detach\[0\]: .* not a header name/,
+    ],
+    [
+      "a name that starts with '",
+      at(2, { set: { "X-A": "1", "'a": "v" } }),
+      /rules\[2\]\.set: "'a" is not a header name/,
+    ],
+    ["a name that starts with #", at(2, { set: { "#b": "v" } }), /rules\[2\]\.set/],
+    ["a name that starts with !", at(2, { set: { "!X-Frame-Options": "v" } }), /rules\[2\]\.set/],
+    [
+      "a line break in a value",
+      at(2, { set: { "X-A": "1\r\nX-B: 2" } }),
+      /rules\[2\]\.set\.X-A: .* not printable ASCII/,
+    ],
+    ["NUL", at(2, { set: { "X-A": "1\0" } }), /rules\[2\]\.set\.X-A/],
+    ["DEL", at(2, { set: { "X-A": "1\x7f" } }), /rules\[2\]\.set\.X-A/],
+    ["non-ASCII", at(2, { set: { "X-A": "café " } }), /rules\[2\]\.set\.X-A/],
+    // `rulesFor` adds `frame-ancestors` to the policy the rule sets: with none it wrote `undefined`.
+    [
+      "a frame rule with no policy",
+      at(1, { set: { "X-A": "1" } }),
+      /rules\[1\]: its set has no "Content-Security-Policy"/,
+    ],
+    [
+      "a frame rule with frame-ancestors",
+      at(1, { set: { "Content-Security-Policy": `frame-ancestors *; ${csp}` } }),
+      /rules\[1\]: .* has frame-ancestors/,
+    ],
+    [
+      "a frame rule with frame-ancestors last",
+      at(1, { set: { "Content-Security-Policy": `${csp}; frame-ancestors *` } }),
+      /rules\[1\]: .* has frame-ancestors/,
+    ],
+    [
+      "a frame rule elsewhere",
+      at(2, { frame: true, set: { "Content-Security-Policy": csp } }),
+      /rules\[2\]: a frame document's rule is at/,
+    ],
+    [
+      "a rule under frame/ that is not a frame's",
+      plus({ pattern: "frame/eval/6e96*", detach: [], set: { "X-A": "1" } }),
+      /rules\[6\]: a frame document's rule is at/,
+    ],
+    [
+      "a frame rule at a document",
+      at(1, { pattern: "frame/eval/6e96*" }),
+      /rules\[1\]: "frame\/eval\/6e96\*" is not/,
+    ],
+    [
+      "an embed rule elsewhere",
+      plus({
+        pattern: "nothing",
+        embed: true,
+        detach: [],
+        set: { "Content-Security-Policy": csp },
+      }),
+      /rules\[6\]: the embed page's rule is "embed\/\*"/,
+    ],
+    [
+      "a frame and embed rule",
+      at(1, { embed: true }),
+      /rules\[1\]: a rule is a frame's or the embed page's, not both/,
+    ],
+    [
+      "an embed rule under embed/ but not embed/*",
+      plus({
+        pattern: "embed/page.js",
+        embed: true,
+        detach: [],
+        set: { "Content-Security-Policy": csp },
+      }),
+      /rules\[6\]: "embed\/page\.js" is not "embed\/\*"/,
+    ],
+    [
+      "two rules on one exact path",
+      plus({ pattern: "index.json", detach: [], set: {} }),
+      /rules\[\d\] \("index\.json"\) and rules\[6\]/,
+    ],
+    [
+      "two rules on one path",
+      plus({ pattern: "blobs/a", detach: [], set: { "X-A": "1" } }),
+      /rules\[2\] \("blobs\/\*"\) and rules\[6\] \("blobs\/a"\) match the same paths/,
+    ],
+    [
+      "a page source weaker than the build's",
+      { ...data, page: { ...data.page, "script-src": ["'self'", "'unsafe-eval'"] } },
+      /page\.script-src/,
+    ],
+    [
+      "another page source",
+      { ...data, page: { ...data.page, "frame-src": ["*"] } },
+      /page\.frame-src: \["\*"\] is not \["'self'"\]/,
+    ],
+    [
+      "a page connect source that is no origin",
+      { ...data, page: { ...data.page, "connect-src": ["'self'", "*"] } },
+      /page\.connect-src: .* is not "'self'" and http\(s\) or ws\(s\) origins/,
+    ],
+    [
+      "a page connect-src without 'self'",
+      { ...data, page: { ...data.page, "connect-src": ["https://run.example.org"] } },
+      /page\.connect-src/,
+    ],
+  ])("refuse %s", (_, changed, error) => {
+    expect(() => validateHeadersData(changed)).toThrow(error);
+  });
+
+  it("take a tab in a value, paths apart, an origin to connect to, and every pattern headersData writes", () => {
+    const rules = [
+      { pattern: "a/x", detach: [], set: { "X-A": "a\tb" } },
+      { pattern: "a/xy", detach: [], set: {} },
+    ];
+    expect(validateHeadersData({ ...data, rules }).rules).toEqual(rules);
+    const remote = headersData({ frames, connectSrc: ["wss://run.example.org:8443"] });
+    expect(validateHeadersData(JSON.parse(JSON.stringify(remote)))).toEqual(remote);
+    const all = headersData({
+      frames,
+      precompressed: true,
+      embed: { header: "default-src 'none'" },
+    });
+    expect(validateHeadersData(JSON.parse(JSON.stringify(all)))).toEqual(all);
+  });
+
   it("take further connect-src sources as data", () => {
     expect(pageAdditions({ connectSrc: ["https://run.example.org"] })["connect-src"]).toEqual([
       "'self'",

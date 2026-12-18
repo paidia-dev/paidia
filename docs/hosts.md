@@ -29,8 +29,20 @@ page is one with a playground when its HTML shows `<paidia-playground>`, `<paidi
 code block `upgrade()` turns into one; a page whose elements only a script makes is not checked.
 `paidia --help` and [cli.md](cli.md) list every command and
 option. The Astro integration and `checks.playgrounds-site` run it for you.
-`verify` and `paidia serve` read a rule's path pattern with one matcher, as Cloudflare and
-Netlify do: `*` stands for any characters, `/` too, and `:name` for one path segment.
+`verify` reads a site's `_headers` with the matcher `paidia serve` uses, as Cloudflare and
+Netlify do: `*` stands for any characters, `/` too, and `:name` for one path segment. Only a
+site's `_headers` holds those forms: `paidia serve` serves `headers.json`, which holds neither.
+
+`headers.json` holds only what the build writes; every command and integration that reads it
+refuses anything else, naming the rule and the field. A pattern is a path in the directory
+(letters, digits and `-._~@+` between slashes, no `.` or `..` segment, `*` only at the end,
+which every host reads alike), and no two match one path; a header name is letters, digits and
+`-`; a value is printable ASCII and tabs; a frame's rule is at `frame/<policy>/*` and the embed
+page's at `embed/*`, each setting a `Content-Security-Policy` without `frame-ancestors`; `page`
+asks for what `pageAdditions` writes. A directory may come from elsewhere (a store path, a
+package), and each host's file takes these strings as they are. `verify` also holds each frame's
+and the embed page's served policy to the one the build gives it, on every host that sends
+headers, whatever `headers.json` says.
 
 Two options change what the frames' headers say:
 
