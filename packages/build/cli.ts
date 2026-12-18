@@ -24,6 +24,7 @@ import {
   dispatch,
   type Io,
   type Options,
+  type Program,
   referenceOf,
   UsageError,
 } from "./cli-table.ts";
@@ -1169,18 +1170,32 @@ const INTRO = `# The paidia command
 
 \`paidia\` is the command of the npm package \`@paidia/core\` (and of the dev shell): it checks a
 language package, builds and checks a playgrounds directory, prints the headers it needs, and runs
-a remote's engines. \`paidia --help\` lists the commands, \`paidia <command> --help\` says what one
-does and takes.
+a remote's engines.`;
 
-An unknown option, or a command line the command cannot take, prints the command's usage and exits
-2; a check that fails exits 1.`;
+/**
+ * The command, and its version: the npm package's (`dist/build/cli.js`, its `package.json` two
+ * directories up), or in the repository the framework train's, `paidia.version` of the root's
+ * `package.json` (D82), which is the version the npm package is built with.
+ */
+const PAIDIA: Program = {
+  name: "paidia",
+  async version() {
+    const { readFile } = await import("node:fs/promises");
+    const manifest = JSON.parse(
+      await readFile(new URL("../../package.json", import.meta.url), "utf8"),
+    ) as { version?: string; paidia?: { version?: string } };
+    const version = manifest.paidia?.version ?? manifest.version;
+    if (version === undefined) throw new Error("the package.json of paidia names no version");
+    return version;
+  },
+};
 
 /** `docs/cli.md`. */
-export const cliReference = (): string => referenceOf(COMMANDS, INTRO);
+export const cliReference = (): string => referenceOf(COMMANDS, INTRO, PAIDIA);
 
 /** Runs one command; the exit status. */
 export function run(argv: readonly string[], io: Io): Promise<number> {
-  return dispatch(COMMANDS, argv, io);
+  return dispatch(COMMANDS, argv, io, PAIDIA);
 }
 
 if (import.meta.main) {

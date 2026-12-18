@@ -88,6 +88,22 @@ describe("the table of commands", () => {
     const c = capture();
     expect(await run(["--help"], c.io)).toBe(0);
     for (const row of COMMANDS) expect(c.out.join("")).toContain(`  ${row.name} `);
+    // A group's help: its commands by their second word.
+    for (const group of ["remote", "worker"]) {
+      const d = capture();
+      expect(await run([group, "--help"], d.io), group).toBe(0);
+      for (const row of COMMANDS.filter((r) => r.name.startsWith(`${group} `)))
+        expect(d.out.join(""), row.name).toContain(`  ${row.name.split(" ")[1]} `);
+    }
+  });
+
+  it("prints the version of the framework train", async () => {
+    const root = JSON.parse(
+      await readFile(join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
+    ) as { paidia: { version: string } };
+    const a = capture();
+    expect(await run(["--version"], a.io)).toBe(0);
+    expect(a.out).toEqual([root.paidia.version]);
   });
 
   it("lists the rows by their first word, and spells the hosts as the headers package does", () => {

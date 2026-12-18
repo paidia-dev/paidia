@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import { command, dispatch, referenceOf, UsageError } from "./cli-table.ts";
+import { command, dispatch, type Program, referenceOf, UsageError } from "./cli-table.ts";
 
 const ran: string[][] = [];
 const TABLE = [
@@ -41,12 +41,14 @@ const TABLE = [
   }),
 ];
 
-const call = async (...argv: string[]) => {
+const run = async (program: Program, argv: string[]) => {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await dispatch(TABLE, argv, { out: (t) => out.push(t), err: (t) => err.push(t) });
+  const io = { out: (t: string) => out.push(t), err: (t: string) => err.push(t) };
+  const code = await dispatch(TABLE, argv, io, program);
   return { code, out: out.join("\n"), err: err.join("\n") };
 };
+const call = (...argv: string[]) => run({ name: "paidia" }, argv);
 
 describe("dispatch", () => {
   it("runs the row the words name, with its options", async () => {
@@ -107,8 +109,28 @@ describe("dispatch", () => {
     expect((await call("help", "group", "two")).out).toBe(help.out);
   });
 
+  it("prints the program's version, and a group's commands for the group's help", async () => {
+    const versioned = { name: "paidia", version: async () => "1.2.3" };
+    expect(await run(versioned, ["--version"])).toEqual({ code: 0, out: "1.2.3", err: "" });
+    expect((await run(versioned, ["--help"])).out).toContain(
+      "\n  --version   Print the version.\n",
+    );
+    expect((await call("--version")).code).toBe(2);
+    expect((await call("--help")).out).not.toContain("--version");
+    const group = await call("group", "--help");
+    expect(group).toMatchObject({ code: 0, err: "" });
+    expect(group.out).toMatch(
+      /^usage: paidia group <command> \[options\]\n\ncommands:\n {2}one +One\.\n {2}two +Two\.\n/,
+    );
+    expect(group.out).not.toContain("--version");
+    expect((await call("help", "group")).out).toBe(group.out);
+  });
+
   it("prints a Markdown reference: a table of the commands, a section each", () => {
-    const text = referenceOf(TABLE, "# Intro");
+    const text = referenceOf(TABLE, "# Intro", { name: "paidia", version: async () => "1" });
+    expect(text).toContain(
+      "# Intro\n\n`paidia --version` prints the version. `paidia --help` lists the commands, `paidia group --help` a group's, and `paidia <command> --help` says what one does and takes.\n\nAn unknown option",
+    );
     expect(text).toContain("| [`paidia group two`](#paidia-group-two) | Two. |");
     expect(text).toContain(
       "## paidia group two\n\n```sh\npaidia group two [options] -- <command…>\n```",

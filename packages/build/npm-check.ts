@@ -894,6 +894,13 @@ if (checkCatalogue({ $lang: "en", none: "x" }).length !== 1 || typeof validateSn
   const tools = join(installed, names.core, "dist", "build");
   const help = run("node", [join(tools, "cli.js"), "--help"], consumer);
   if (!help.ok) fail("core", `paidia --help:\n${help.output}`);
+  // `paidia --version` reads the installed package's own manifest.
+  const version = run("node", [join(tools, "cli.js"), "--version"], consumer);
+  const core = JSON.parse(
+    readFileSync(join(installed, names.core, "package.json"), "utf8"),
+  ).version;
+  if (!version.ok || version.output.trim() !== core)
+    fail("core", `paidia --version prints ${version.output.trim()}, its package.json says ${core}`);
   for (const f of readdirSync(tools).filter((name) => name.endsWith(".js"))) {
     const load = run(
       "node",

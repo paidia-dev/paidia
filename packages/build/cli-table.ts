@@ -2,8 +2,9 @@
 /**
  * A command line as a table (docs/plan.md D142): each command is a row `{ name, summary, args,
  * options, run }`, and one `parseArgs` call reads a command's options from its row. `paidia
- * --help`, `paidia <command> --help` and `docs/cli.md` are printed from the rows, so a command or
- * an option is added by a row, never by a branch on its name.
+ * --help`, `paidia <group> --help` (the rows that share a first word: `remote`, `worker`),
+ * `paidia <command> --help` and `docs/cli.md` are printed from the rows, so a command or an option
+ * is added by a row, never by a branch on its name. The program (`Program`) gives `--version`.
  *
  * Imports only Node's own modules: the native workers' program (`native-cli.ts`) reads its rows
  * with it inside a remote's jail, whose closure holds no build tool.
@@ -49,6 +50,14 @@ export interface Command<O extends Options = Options> {
   run(args: Args<O>, io: Io): Promise<number>;
 }
 
+/** The program a table makes. */
+export interface Program {
+  /** Its name in the usage: `paidia`. */
+  readonly name: string;
+  /** What `<program> --version` prints; a program without it takes no `--version`. */
+  readonly version?: () => Promise<string>;
+}
+
 /** A row, its options' types kept for its `run`. */
 export const command = <const O extends Options>(row: Command<O>): Command<O> => row;
 
@@ -57,6 +66,8 @@ export class UsageError extends Error {}
 
 /** `-h` and `--help`, which every command takes: they print its help and run nothing. */
 const HELP = { type: "boolean", short: "h", description: "Print this help." } as const;
+const VERSION = { type: "boolean", description: "Print the version." } as const;
+const isHelp = (word: string | undefined) => word === "--help" || word === "-h";
 
 /** Reads a command's options from its row. Throws a `UsageError` for an option it does not take. */
 export function parseCommand<O extends Options>(
@@ -158,12 +169,42 @@ export function helpOf(row: Command, program = "paidia"): string {
     .join("\n\n");
 }
 
-/** `paidia --help`: every command with its summary. */
-export function overviewOf(table: readonly Command[], program = "paidia"): string {
+/** Words as a sentence lists them: `a, b and c`. */
+const listOf = (words: readonly string[], last: "and" | "or") =>
+  words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${last} ${words.at(-1)}`;
+
+/** The first words of the names of more than one word: `remote`, `worker`. */
+const groupsOf = (table: readonly Command[]): string[] => {
+  const firsts = table.filter((row) => row.name.includes(" ")).map((row) => row.name.split(" ")[0]);
+  return [...new Set(firsts)].filter((word) => word !== undefined);
+};
+
+/**
+ * `paidia --help`: every command with its summary, and the program's own options. With `group`
+ * (`paidia worker --help`), the group's commands by their second word.
+ */
+export function overviewOf(
+  table: readonly Command[],
+  program: Program = { name: "paidia" },
+  group?: string,
+): string {
+  const named = group === undefined ? program.name : `${program.name} ${group}`;
+  const rows = table.flatMap((row) =>
+    group === undefined
+      ? [[row.name, row.summary] as const]
+      : row.name.startsWith(`${group} `)
+        ? [[row.name.slice(group.length + 1), row.summary] as const]
+        : [],
+  );
+  const options = Object.entries({
+    ...(group === undefined && program.version ? { version: VERSION } : {}),
+    help: HELP,
+  }).map(([name, option]) => [spelling(name, option), option.description] as const);
   return [
-    `usage: ${program} <command> [options]`,
-    `commands:\n${columns(table.map((row) => [row.name, row.summary] as const))}`,
-    `${program} <command> --help describes a command and its options.`,
+    `usage: ${named} <command> [options]`,
+    `commands:\n${columns(rows)}`,
+    `options:\n${columns(options)}`,
+    `${named} <command> --help describes a command and its options.`,
   ].join("\n\n");
 }
 
@@ -181,8 +222,26 @@ const markdown = (text: string) =>
 /** A table cell: no line break, no bar. */
 const cell = (text: string) => markdown(text).replaceAll("\n", " ").replaceAll("|", "\\|");
 
-/** The reference in Markdown, after `intro`: a table of the commands, then each command's section. */
-export function referenceOf(table: readonly Command[], intro: string, program = "paidia"): string {
+/** What `dispatch`'s exit statuses mean, as the reference says it. */
+const EXITS =
+  "An unknown option, or a command line the command cannot take, prints the command's usage and exits\n2; a check that fails exits 1.";
+
+/**
+ * The reference in Markdown, after `intro`: how the help is asked for, the exit statuses, a table
+ * of the commands, then each command's section.
+ */
+export function referenceOf(
+  table: readonly Command[],
+  intro: string,
+  { name: program, version }: Program = { name: "paidia" },
+): string {
+  const groups = groupsOf(table).map((group) => `\`${program} ${group} --help\``);
+  const asking = [
+    ...(version ? [`\`${program} --version\` prints the version.`] : []),
+    `\`${program} --help\` lists the commands,`,
+    ...(groups.length > 0 ? [`${listOf(groups, "and")} a group's,`] : []),
+    `and \`${program} <command> --help\` says what one does and takes.`,
+  ].join(" ");
   const sections = table.map((row) => {
     const options = Object.entries(row.options).map(
       ([name, option]) =>
@@ -203,6 +262,8 @@ export function referenceOf(table: readonly Command[], intro: string, program = 
   });
   return `${[
     intro,
+    asking,
+    EXITS,
     [
       "| Command | Does |",
       "|---|---|",
@@ -218,15 +279,19 @@ export function referenceOf(table: readonly Command[], intro: string, program = 
 /**
  * Runs the command `argv` names: the row whose words begin it, the longest such name. With no
  * command, `help` or `--help`, prints the overview; `help <command>` and `<command> --help` print
- * the command's help. The exit status: the command's, 2 for a command line it cannot take, 1 for
- * an error the command throws (its message printed).
+ * the command's help, `help <group>` and `<group> --help` the group's commands; `--version` prints
+ * the program's version. The exit status: the command's, 2 for a command line it cannot take, 1
+ * for an error the command throws (its message printed).
  */
 export async function dispatch(
   table: readonly Command[],
   argv: readonly string[],
   io: Io,
-  program = "paidia",
+  self: Program = { name: "paidia" },
 ): Promise<number> {
+  const program = self.name;
+  const groups = groupsOf(table);
+  const inGroup = (word: string | undefined) => word !== undefined && groups.includes(word);
   const named = (words: readonly string[]) =>
     table
       .filter((row) => {
@@ -235,21 +300,45 @@ export async function dispatch(
       })
       .sort((a, b) => b.name.length - a.name.length)[0];
   const [first, ...more] = argv;
-  if (first === undefined || first === "help" || first === "--help" || first === "-h") {
+  if (first === "--version" && self.version) {
+    if (more.length > 0) {
+      io.err(`--version takes no argument, not ${more.join(" ")}`);
+      return 2;
+    }
+    try {
+      io.out(await self.version());
+      return 0;
+    } catch (error) {
+      io.err(error instanceof Error ? error.message : String(error));
+      return 1;
+    }
+  }
+  if (first === undefined || first === "help" || isHelp(first)) {
     const row = named(more);
-    io.out(row ? helpOf(row, program) : overviewOf(table, program));
+    const [group] = more;
+    io.out(
+      row
+        ? helpOf(row, program)
+        : more.length === 1 && inGroup(group)
+          ? overviewOf(table, self, group)
+          : overviewOf(table, self),
+    );
     return first === undefined ? 2 : 0;
   }
   const row = named(argv);
+  if (row === undefined && argv.length === 2 && inGroup(first) && isHelp(argv[1])) {
+    io.out(overviewOf(table, self, first));
+    return 0;
+  }
   if (row === undefined) {
     // A group's word (`worker`, `remote`) with a word after it that names none of its rows.
     const group = table.filter((r) => r.name.startsWith(`${first} `));
     if (group.length > 0) {
       const words = group.map((r) => r.name.slice(first.length + 1));
       io.err(
-        `${first} takes ${words.slice(0, -1).join(", ")} or ${words.at(-1)}\n${group.map((r) => usageOf(r, program)).join("\n")}`,
+        `${first} takes ${listOf(words, "or")}\n${group.map((r) => usageOf(r, program)).join("\n")}`,
       );
-    } else io.err(`unknown command ${first}\n${overviewOf(table, program)}`);
+    } else io.err(`unknown command ${first}\n${overviewOf(table, self)}`);
     return 2;
   }
   try {
