@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   type HeadersData,
   headersAt,
+  type Rule,
   rulesFor,
   toCaddy,
   toHeadersFile,
@@ -26,10 +27,16 @@ async function site(
     dir: string;
     root: string;
   }) => Promise<void> | void = () => {},
+  build: Partial<Parameters<typeof assembleSite>[0]> = {},
 ): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "site-"));
   const dir = join(root, "paidia");
-  await assembleSite({ out: dir, frames: await fakeFrames(), packages: [await echoPackage()] });
+  await assembleSite({
+    out: dir,
+    frames: await fakeFrames(),
+    packages: [await echoPackage()],
+    ...build,
+  });
   const data = JSON.parse(await readFile(join(dir, "headers.json"), "utf8")) as HeadersData;
   const parts = {
     headers: `/*\n  Content-Security-Policy: ${PAGE_POLICY}\n  X-Frame-Options: DENY\n${toHeadersFile(rulesFor(data, { base: "/paidia/" }))}`,
@@ -110,6 +117,49 @@ describe("verifySite", () => {
         ),
         host,
       ).toBe(true);
+  });
+
+  it("holds the embed page's served policies to its own, on every host that sends headers", async () => {
+    // The framed embed's page (D101) needs the elements; their content is not read here.
+    const element = await mkdtemp(join(tmpdir(), "element-"));
+    await writeFile(join(element, "define.js"), "x\n");
+    const script = join(element, "embed-page.js");
+    await writeFile(script, "page\n");
+    const embedded = (edit: (rule: Rule) => void = () => {}) =>
+      site(
+        async (parts) => {
+          const file = join(parts.dir, "headers.json");
+          const data = JSON.parse(await readFile(file, "utf8")) as HeadersData;
+          const rule = data.rules.find((r) => r.embed);
+          if (rule === undefined) throw new Error("no embed rule");
+          edit(rule);
+          await writeFile(file, JSON.stringify(data));
+          parts.headers = `/*\n  Content-Security-Policy: ${PAGE_POLICY}\n${toHeadersFile(rulesFor(data, { base: "/paidia/" }))}`;
+        },
+        { element, embedPage: script },
+      );
+    const hosts = ["cloudflare", "nginx", "caddy"] as const;
+    const onEmbed = async (root: string, host: (typeof hosts)[number]) =>
+      (await failures(root, { base: "/paidia/", host }))
+        .filter((f) => f.check.startsWith("embed page at /paidia/embed/"))
+        .map((f) => f.message);
+    const own = await embedded();
+    expect(await failures(own)).toEqual([]);
+    const wider = await embedded((rule) => {
+      rule.set["Content-Security-Policy"] = "default-src *";
+    });
+    const permissive = await embedded((rule) => {
+      rule.set["Permissions-Policy"] = "camera=*";
+    });
+    for (const host of hosts) {
+      expect(await onEmbed(own, host), host).toEqual([]);
+      expect(await onEmbed(wider, host), host).toContainEqual(
+        expect.stringMatching(/^is served with a Content-Security-Policy other than its own/),
+      );
+      expect(await onEmbed(permissive, host), host).toContainEqual(
+        expect.stringMatching(/^is served with a Permissions-Policy other than its own: camera=\*/),
+      );
+    }
   });
 
   it("fails a detach of a reserved header, and a file over the host's limits", async () => {
