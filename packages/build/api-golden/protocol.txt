@@ -894,8 +894,8 @@ internal fileEntry.parts.compressed	compressed: number;
 internal fileEntry.parts.hash	hash: string;
 internal fileEntry.parts.path	path: string;
 internal fileEntry.path	path: string;
-internal goal	const goal: Schema<{ hypotheses: { names: string[]; type: { text: string; tags?: { id: string; from: number; to: number; }[]; }; }[]; conclusion: { text: string; tags?: { id: string; from: number; to: number; }[]; }; }>
-internal goals	const goals: Schema<{ goals: { hypotheses: { names: string[]; type: { text: string; tags?: { id: string; from: number; to: number; }[]; }; }[]; conclusion: { text: string; tags?: { id: string; from: number; to: number; }[]; }; }[]; }>
+internal goal	const goal: Schema<{ hypotheses: { names: string[]; type: { text: string; tags?: { id: string; from: number; to: number; }[]; }; }[]; conclusion: { text: string; tags?: { id: string; from: number; to: number; }[]; }; name?: string; }>
+internal goals	const goals: Schema<{ goals: { hypotheses: { names: string[]; type: { text: string; tags?: { id: string; from: number; to: number; }[]; }; }[]; conclusion: { text: string; tags?: { id: string; from: number; to: number; }[]; }; name?: string; }[]; }>
 internal helloSchema	const helloSchema: Schema<{ package: string; paidia: 1 | 2; build: string; worker: string; limits?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; }; token?: string; resume?: { session: string; received: number; }; }>
 internal indexPackage	const indexPackage: Schema<{ aliases: string[]; outputs: { triggers: string[]; id: string; title: string; }[]; id: string; variants: { runtime: "wasm" | "js"; probes: string[]; bytes: number; runBytes: number; roles?: { outputs?: number; lsp?: number; }; }[]; name: string; path: string; license: string; hash?: string; remote?: "fallback" | "prefer" | "only"; }>
 internal infoSchema	const infoSchema: Schema<{ version: string; "paidia-remote": 1; engines: { id: string; build: string; }[]; source?: string; maintenance?: boolean; }>
@@ -1251,6 +1251,7 @@ name . KINDS."application/vnd.playground.goals+json".goals.hypotheses.type.tags.
 name . KINDS."application/vnd.playground.goals+json".goals.hypotheses.type.tags.id	id: string;
 name . KINDS."application/vnd.playground.goals+json".goals.hypotheses.type.tags.to	to: number;
 name . KINDS."application/vnd.playground.goals+json".goals.hypotheses.type.text	text: string;
+name . KINDS."application/vnd.playground.goals+json".goals.name	name?: string;
 name . KINDS."application/vnd.playground.graph+json"	readonly "application/vnd.playground.graph+json": Schema<{}>;
 name . KINDS."application/vnd.playground.graph+json".edges	edges: {}[];
 name . KINDS."application/vnd.playground.graph+json".edges.from	from: string;
@@ -1300,12 +1301,20 @@ name . Limits.perSecond	readonly perSecond?: number;
 name . Limits.timeoutMs	readonly timeoutMs?: number;
 name . LimitsDecl	type LimitsDecl = Infer<typeof limitsSchema>;
 name . MAX_CHECKING_RANGES	const MAX_CHECKING_RANGES: number
+name . MAX_FEATURES	const MAX_FEATURES: number
 name . MAX_GOALS	const MAX_GOALS: number
+name . MAX_GOAL_NAME_LENGTH	const MAX_GOAL_NAME_LENGTH: number
 name . MAX_HYPOTHESES	const MAX_HYPOTHESES: number
 name . MAX_HYPOTHESIS_NAMES	const MAX_HYPOTHESIS_NAMES: number
 name . MAX_HYPOTHESIS_NAME_LENGTH	const MAX_HYPOTHESIS_NAME_LENGTH: number
+name . MAX_INPUT_PROMPT_LENGTH	const MAX_INPUT_PROMPT_LENGTH: number
+name . MAX_INPUT_TEXT_LENGTH	const MAX_INPUT_TEXT_LENGTH: number
+name . MAX_INSPECT_CONTENTS_LENGTH	const MAX_INSPECT_CONTENTS_LENGTH: number
+name . MAX_LICENSE_LENGTH	const MAX_LICENSE_LENGTH: number
+name . MAX_MESSAGE_LENGTH	const MAX_MESSAGE_LENGTH: number
 name . MAX_TAGS	const MAX_TAGS: number
 name . MAX_TAG_ID_LENGTH	const MAX_TAG_ID_LENGTH: number
+name . MAX_VENDOR_KIND_LENGTH	const MAX_VENDOR_KIND_LENGTH: number
 name . METHOD	const METHOD: Published<typeof ROWS>
 name . METHODS	const METHODS: Readonly<{}>
 name . METHODS.action	action: "playground/action";
