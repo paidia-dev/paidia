@@ -10,6 +10,7 @@
       "/paidia/cdn/mapped/editor-*.js",
       "/paidia/cdn/mapped/element.common-*.js",
       "/paidia/cdn/mapped/element.shells-*.js",
+      "/paidia/cdn/mapped/follow-*.js",
       "/paidia/cdn/mapped/highlight-*.js",
       "/paidia/cdn/mapped/kernel.catalog-*.js",
       "/paidia/cdn/mapped/kernel.config-*.js",

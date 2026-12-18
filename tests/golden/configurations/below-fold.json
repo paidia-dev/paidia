@@ -12,6 +12,7 @@
       "/element/core.controls.hold-*.js",
       "/element/editor-*.js",
       "/element/element.common-*.js",
+      "/element/follow-*.js",
       "/element/highlight-*.js",
       "/element/kernel.catalog-*.js",
       "/element/keys-*.js",

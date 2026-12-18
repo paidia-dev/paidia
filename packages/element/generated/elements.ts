@@ -37,7 +37,7 @@ export interface PaidiaPlaygroundAttributes {
   "tabs"?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   "live"?: string;
-  /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
+  /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package the keys stay the editor's and a press does nothing. A step is a check: on a foreign document what follows it waits for the reader's Run. */
   "toolbar"?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   "readonly"?: boolean;
@@ -69,6 +69,8 @@ export interface PaidiaPlaygroundAttributes {
   "storage-key"?: string;
   /** Milliseconds before a run is stopped. */
   "run-timeout"?: number;
+  /** Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps (D95), it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content. */
+  "follow-delay"?: number;
   /** Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. */
   "precompute"?: boolean;
   /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), in the browser or on the site's remote (which gets this text alone, without the reader's question), one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
@@ -103,7 +105,7 @@ export interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "play
 }
 
 /** The properties of `<paidia-playground>` a page may set. */
-export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
+export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
@@ -177,6 +179,8 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
   storageKey: string;
   /** As the `run-timeout` attribute: undefined when absent or not a number above zero. */
   runTimeout: number | undefined;
+  /** As the `follow-delay` attribute: undefined when absent or not a number; below 0 counts as 0. */
+  followDelay: number | undefined;
   /** As the `unstyled` attribute. */
   unstyled: boolean;
   /** As the `autorun` attribute. */
@@ -227,7 +231,7 @@ export interface PaidiaPlaygroundElement extends HTMLElement {
 export interface PaidiaControlAttributes {
   /** The id of the `paidia-playground` to control. */
   "for"?: string;
-  /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. */
   "name"?: string;
   /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
   "output"?: string;
@@ -245,7 +249,7 @@ export interface PaidiaControlEventMap {
 /** The properties of `<paidia-control>` a page may set. */
 export type PaidiaControlProperties = Partial<Pick<PaidiaControlElement, "messages" | "htmlFor" | "name" | "output" | "unstyled" | "load">> & { playground?: PlaygroundModel | Element | null | undefined };
 
-/** One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
+/** One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
 export interface PaidiaControlElement extends HTMLElement {
   /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
   get playground(): PlaygroundModel | undefined;

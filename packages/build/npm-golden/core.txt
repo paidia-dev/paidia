@@ -37,6 +37,8 @@ cdn/element/element.bound-HASH.js
 cdn/element/element.common-HASH.js
 cdn/element/element.shells-HASH.js
 cdn/element/examples-HASH.js
+cdn/element/follow-HASH.js
+cdn/element/follow.editor-HASH.js
 cdn/element/highlight-HASH.js
 cdn/element/highlight-build.js
 cdn/element/highlight-translate-lazy-HASH.js
@@ -99,6 +101,9 @@ cdn/element/site-features-HASH.js
 cdn/element/snapshot-HASH.js
 cdn/element/start-HASH.js
 cdn/element/static.css
+cdn/element/stepper-HASH.js
+cdn/element/stepper-lines-HASH.js
+cdn/element/stepping-HASH.js
 cdn/element/steps-HASH.js
 cdn/element/storage-HASH.js
 cdn/element/stored-HASH.js
@@ -106,9 +111,11 @@ cdn/element/upgrade-HASH.js
 cdn/element/view-code-HASH.js
 cdn/element/view-diagnostics-HASH.js
 cdn/element/view-frame-HASH.js
+cdn/element/view-goals-HASH.js
 cdn/element/view-graph-HASH.js
 cdn/element/view-svg-HASH.js
 cdn/element/view-table-HASH.js
+cdn/element/view-tags-HASH.js
 cdn/element/view-tree-HASH.js
 cdn/element/view-verdicts-HASH.js
 cdn/element/view.controls-HASH.js
@@ -159,6 +166,8 @@ cdn/mapped/element.bound-HASH.js
 cdn/mapped/element.common-HASH.js
 cdn/mapped/element.shells-HASH.js
 cdn/mapped/examples-HASH.js
+cdn/mapped/follow-HASH.js
+cdn/mapped/follow.editor-HASH.js
 cdn/mapped/highlight-HASH.js
 cdn/mapped/highlight-build.js
 cdn/mapped/highlight-translate-lazy-HASH.js
@@ -219,6 +228,9 @@ cdn/mapped/site-HASH.js
 cdn/mapped/site-features-HASH.js
 cdn/mapped/snapshot-HASH.js
 cdn/mapped/start-HASH.js
+cdn/mapped/stepper-HASH.js
+cdn/mapped/stepper-lines-HASH.js
+cdn/mapped/stepping-HASH.js
 cdn/mapped/steps-HASH.js
 cdn/mapped/storage-HASH.js
 cdn/mapped/stored-HASH.js
@@ -226,9 +238,11 @@ cdn/mapped/upgrade-HASH.js
 cdn/mapped/view-code-HASH.js
 cdn/mapped/view-diagnostics-HASH.js
 cdn/mapped/view-frame-HASH.js
+cdn/mapped/view-goals-HASH.js
 cdn/mapped/view-graph-HASH.js
 cdn/mapped/view-svg-HASH.js
 cdn/mapped/view-table-HASH.js
+cdn/mapped/view-tags-HASH.js
 cdn/mapped/view-tree-HASH.js
 cdn/mapped/view-verdicts-HASH.js
 cdn/mapped/view.controls-HASH.js
@@ -283,6 +297,7 @@ dist/core/controls/pin.js
 dist/core/controls/server.js
 dist/core/controls/session-reset.js
 dist/core/controls/status.js
+dist/core/controls/stepping.js
 dist/core/dedent.js
 dist/core/diff.js
 dist/core/editor-extensions.js
@@ -309,6 +324,9 @@ dist/core/editor/plain.css.js
 dist/core/editor/plain.js
 dist/core/editor/refactor.js
 dist/core/editor/signature.js
+dist/core/editor/stepper-lines.js
+dist/core/editor/stepper.css.js
+dist/core/editor/stepper.js
 dist/core/editor/tokens.js
 dist/core/escape.js
 dist/core/facade.js
@@ -318,6 +336,8 @@ dist/core/features/cells.js
 dist/core/features/degradations.js
 dist/core/features/diff.js
 dist/core/features/examples.js
+dist/core/features/follow.editor.js
+dist/core/features/follow.js
 dist/core/features/input-live.js
 dist/core/features/input.js
 dist/core/features/lsp.editor.js
@@ -506,10 +526,14 @@ dist/view/items/table.js
 dist/view/items/view-code.js
 dist/view/items/view-diagnostics.js
 dist/view/items/view-frame.js
+dist/view/items/view-goals.css.js
+dist/view/items/view-goals.js
 dist/view/items/view-graph.css.js
 dist/view/items/view-graph.js
 dist/view/items/view-svg.js
 dist/view/items/view-table.js
+dist/view/items/view-tags.css.js
+dist/view/items/view-tags.js
 dist/view/items/view-tree.css.js
 dist/view/items/view-tree.js
 dist/view/items/view-verdicts.css.js

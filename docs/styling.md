@@ -635,6 +635,9 @@ The keys:
 | `format` | `Format` | Button that formats the code with the language server. |
 | `rename` | `Rename` | Button that renames the name at the cursor. |
 | `codeActions` | `Code actions` | Button that lists the language server's fixes and refactorings at the cursor. |
+| `stepBack` | `Step back` | Button that moves the checked code back by one step, for a language that checks a proof or program in steps. |
+| `step` | `Step` | Button that checks one more step of the code (a sentence, a tactic). |
+| `stepTo` | `Step to cursor` | Button that checks the code up to the cursor. |
 | `copy` | `Copy` | Button that copies the code to the clipboard, for a site that offers it. |
 | `copyOutput` | `Copy output` | Button that copies an output's text to the clipboard, for a site that offers it. |
 | `copied` | `Copied` | What a copy button says for about two seconds after it copied, and a screen reader hears. |
@@ -698,6 +701,10 @@ The keys:
 | `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same. |
 | `compareWaiting` | `Nothing to compare yet: run both outputs, or pin a result and run again.` | Shown in a pane that compares two outputs while one of them has no result yet. |
 | `comparePinned` | `Pinned` | The name of the result a reader pinned, in the pane that compares an output with it. |
+| `goalN` | `Goal {n} of {total}` | Heading of one goal of a proof when there are several: {n} is its place, {total} how many there are. |
+| `noGoals` | `No goals.` | Shown in place of the goals of a proof when none is left. |
+| `goToDefinition` | `Go to definition` | Button in the detail of a name in an output that marks the place in the code it stands for. |
+| `tagged` | `Terms with details` | Name, for assistive technology, of an output's text whose terms open a detail when pressed (the arrow keys move between them). |
 | `editorLabel` | `Code` | Name of the code field (screen readers). |
 | `editorLabelNamed` | `{name} code` | Name of the code field when its language is known: {name} is the language's name (screen readers). |
 | `preludeToggle_one` | `Prelude ({count} line)` | Button that shows or hides the code before the reader's own: one line. |

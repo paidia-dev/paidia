@@ -8,6 +8,7 @@ attribute ATTRIBUTES depends-on	{"type":"words","content":{"fence":"default","up
 attribute ATTRIBUTES diff	{"type":"boolean","content":{"fence":"default","static":true}}
 attribute ATTRIBUTES disable	{"type":"words","values":["semantic-tokens","signature-help","inlay-hints","completion","hover","definition","format","rename","references","highlight","folding","code-actions"],"content":{"fence":"allow"}}
 attribute ATTRIBUTES editor	{"type":"string","values":["none","plain","basic","full"],"content":{"fence":"default","upgrade":true,"static":true}}
+attribute ATTRIBUTES follow-delay	{"type":"number"}
 attribute ATTRIBUTES inputs	{"type":"words","values":["stdin","argv","options"],"content":{"fence":"default","upgrade":true,"static":true}}
 attribute ATTRIBUTES keymap	{"type":"string","values":["default","vim"],"content":{"fence":"allow"}}
 attribute ATTRIBUTES label	{"type":"string","content":{"fence":"default","upgrade":true,"static":true}}
@@ -84,6 +85,8 @@ catalogue exampleN	key
 catalogue examples	key
 catalogue failed	key
 catalogue format	key
+catalogue goToDefinition	key
+catalogue goalN	key
 catalogue graphLabel_one	key
 catalogue graphLabel_other	key
 catalogue hoverNoServer	key
@@ -109,6 +112,7 @@ catalogue missingFeatures	key
 catalogue modCommand	key
 catalogue modControl	key
 catalogue needsRenderer	key
+catalogue noGoals	key
 catalogue nothingYet	key
 catalogue outputsLabel	key
 catalogue packageNotLoaded	key
@@ -164,8 +168,12 @@ catalogue srFinished	key
 catalogue srRunning	key
 catalogue srTimedOut	key
 catalogue starting	key
+catalogue step	key
+catalogue stepBack	key
+catalogue stepTo	key
 catalogue stop	key
 catalogue stopped	key
+catalogue tagged	key
 catalogue theLanguage	key
 catalogue timedOut	key
 catalogue timedOutOver	key
@@ -209,6 +217,7 @@ element paidia-control css-property --pg-bg
 element paidia-control css-property --pg-blue	
 element paidia-control css-property --pg-border	
 element paidia-control css-property --pg-border-width	
+element paidia-control css-property --pg-checked	
 element paidia-control css-property --pg-code-bg	
 element paidia-control css-property --pg-control-height	
 element paidia-control css-property --pg-cyan	
@@ -363,6 +372,7 @@ element paidia-items css-property --pg-bg
 element paidia-items css-property --pg-blue	
 element paidia-items css-property --pg-border	
 element paidia-items css-property --pg-border-width	
+element paidia-items css-property --pg-checked	
 element paidia-items css-property --pg-code-bg	
 element paidia-items css-property --pg-control-height	
 element paidia-items css-property --pg-cyan	
@@ -453,6 +463,7 @@ element paidia-items member snapshot	field OutputSnapshot | ItemsDetail | undefi
 element paidia-items member unstyled	field boolean
 element paidia-items part action	
 element paidia-items part actions	
+element paidia-items part goal	
 element paidia-items part graph-save	
 element paidia-items part item	
 element paidia-items part item-ansi	
@@ -460,6 +471,7 @@ element paidia-items part item-code
 element paidia-items part item-compare	
 element paidia-items part item-custom	
 element paidia-items part item-diagnostics	
+element paidia-items part item-goals	
 element paidia-items part item-graph	
 element paidia-items part item-svg	
 element paidia-items part item-table	
@@ -468,6 +480,8 @@ element paidia-items part item-tree
 element paidia-items part item-verdicts	
 element paidia-items part items	
 element paidia-items part root	
+element paidia-items part tag	
+element paidia-items part tag-detail	
 element paidia-items state bound	
 element paidia-items state empty	
 element paidia-items state live	
@@ -511,6 +525,7 @@ element paidia-output css-property --pg-bg
 element paidia-output css-property --pg-blue	
 element paidia-output css-property --pg-border	
 element paidia-output css-property --pg-border-width	
+element paidia-output css-property --pg-checked	
 element paidia-output css-property --pg-code-bg	
 element paidia-output css-property --pg-control-height	
 element paidia-output css-property --pg-cyan	
@@ -601,6 +616,7 @@ element paidia-output member unstyled	field boolean
 element paidia-output part action	
 element paidia-output part actions	
 element paidia-output part degraded	
+element paidia-output part goal	
 element paidia-output part graph-save	
 element paidia-output part indicator	
 element paidia-output part indicator-arc	
@@ -612,6 +628,7 @@ element paidia-output part item-code
 element paidia-output part item-compare	
 element paidia-output part item-custom	
 element paidia-output part item-diagnostics	
+element paidia-output part item-goals	
 element paidia-output part item-graph	
 element paidia-output part item-svg	
 element paidia-output part item-table	
@@ -632,6 +649,8 @@ element paidia-output part run-label
 element paidia-output part status	
 element paidia-output part stop	
 element paidia-output part stop-label	
+element paidia-output part tag	
+element paidia-output part tag-detail	
 element paidia-output part title	
 element paidia-output part toolbar	
 element paidia-output slot refresh-icon	
@@ -660,6 +679,7 @@ element paidia-playground attribute depends-on	string
 element paidia-playground attribute diff	boolean
 element paidia-playground attribute disable	string
 element paidia-playground attribute editor	string
+element paidia-playground attribute follow-delay	number
 element paidia-playground attribute inputs	string
 element paidia-playground attribute keymap	string
 element paidia-playground attribute label	string
@@ -713,6 +733,7 @@ element paidia-playground css-property --pg-bg
 element paidia-playground css-property --pg-blue	
 element paidia-playground css-property --pg-border	
 element paidia-playground css-property --pg-border-width	
+element paidia-playground css-property --pg-checked	
 element paidia-playground css-property --pg-code-bg	
 element paidia-playground css-property --pg-control-height	
 element paidia-playground css-property --pg-cyan	
@@ -809,6 +830,7 @@ element paidia-playground member editor	field string
 element paidia-playground member editorExtensions	field readonly unknown[] | (() => Promise<unknown>) | undefined
 element paidia-playground member examples	field readonly Example[]
 element paidia-playground member focus	method
+element paidia-playground member followDelay	field number | undefined
 element paidia-playground member form	field HTMLFormElement | null
 element paidia-playground member keymap	field string
 element paidia-playground member label	field string
@@ -871,6 +893,7 @@ element paidia-playground part editor-view
 element paidia-playground part examples	
 element paidia-playground part format	
 element paidia-playground part format-label	
+element paidia-playground part goal	
 element paidia-playground part graph-save	
 element paidia-playground part indicator	
 element paidia-playground part indicator-arc	
@@ -883,6 +906,7 @@ element paidia-playground part item-code
 element paidia-playground part item-compare	
 element paidia-playground part item-custom	
 element paidia-playground part item-diagnostics	
+element paidia-playground part item-goals	
 element paidia-playground part item-graph	
 element paidia-playground part item-svg	
 element paidia-playground part item-table	
@@ -917,10 +941,18 @@ element paidia-playground part session-reset
 element paidia-playground part status	
 element paidia-playground part stdin	
 element paidia-playground part stdin-note	
+element paidia-playground part step	
+element paidia-playground part step-back	
+element paidia-playground part step-back-label	
+element paidia-playground part step-label	
+element paidia-playground part step-to	
+element paidia-playground part step-to-label	
 element paidia-playground part stop	
 element paidia-playground part stop-label	
 element paidia-playground part tab	
 element paidia-playground part tabs	
+element paidia-playground part tag	
+element paidia-playground part tag-detail	
 element paidia-playground part toolbar	
 element paidia-playground part uses	
 element paidia-playground part uses-link	
@@ -944,6 +976,12 @@ element paidia-playground slot reset-icon
 element paidia-playground slot reset-label	
 element paidia-playground slot run-icon	
 element paidia-playground slot run-label	
+element paidia-playground slot step-back-icon	
+element paidia-playground slot step-back-label	
+element paidia-playground slot step-icon	
+element paidia-playground slot step-label	
+element paidia-playground slot step-to-icon	
+element paidia-playground slot step-to-label	
 element paidia-playground slot stop-icon	
 element paidia-playground slot stop-label	
 element paidia-playground slot toolbar	

@@ -209,7 +209,7 @@ export interface PlaygroundProps extends HostProps {
   tabs?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   live?: string;
-  /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
+  /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package the keys stay the editor's and a press does nothing. A step is a check: on a foreign document what follows it waits for the reader's Run. */
   toolbar?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readOnly?: boolean;
@@ -241,6 +241,8 @@ export interface PlaygroundProps extends HostProps {
   storageKey?: string;
   /** Milliseconds before a run is stopped. */
   runTimeout?: number;
+  /** Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps (D95), it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content. */
+  followDelay?: number;
   /** Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. */
   precompute?: boolean;
   /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), in the browser or on the site's remote (which gets this text alone, without the reader's question), one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
@@ -319,6 +321,18 @@ export interface PlaygroundProps extends HostProps {
   downloadIcon?: ReactNode;
   /** Slot `download-label`. Replaces Download's label. */
   downloadLabel?: ReactNode;
+  /** Slot `step-back-icon`. An icon before Step back's label. */
+  stepBackIcon?: ReactNode;
+  /** Slot `step-back-label`. Replaces Step back's label. */
+  stepBackLabel?: ReactNode;
+  /** Slot `step-icon`. An icon before Step's label. */
+  stepIcon?: ReactNode;
+  /** Slot `step-label`. Replaces Step's label. */
+  stepLabel?: ReactNode;
+  /** Slot `step-to-icon`. An icon before Step to cursor's label. */
+  stepToIcon?: ReactNode;
+  /** Slot `step-to-label`. Replaces Step to cursor's label. */
+  stepToLabel?: ReactNode;
   /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
   onChange?: (value: string, detail: { changes: TextChange[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
@@ -362,6 +376,7 @@ const playgroundSpec = {
     storage: "storage",
     storageKey: "storage-key",
     runTimeout: "run-timeout",
+    followDelay: "follow-delay",
     precompute: "precompute",
     autorun: "autorun",
     markers: "markers",
@@ -397,6 +412,12 @@ const playgroundSpec = {
     copyLabel: "copy-label",
     downloadIcon: "download-icon",
     downloadLabel: "download-label",
+    stepBackIcon: "step-back-icon",
+    stepBackLabel: "step-back-label",
+    stepIcon: "step-icon",
+    stepLabel: "step-label",
+    stepToIcon: "step-to-icon",
+    stepToLabel: "step-to-label",
   },
   events: {
     onChange: "playground-change",
@@ -418,7 +439,7 @@ export function Playground(
 export interface PlaygroundControlProps extends HostProps {
   /** The id of the `paidia-playground` to control. */
   htmlFor?: string;
-  /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. */
   name?: string;
   /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
   output?: string;

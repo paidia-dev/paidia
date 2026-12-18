@@ -11,10 +11,10 @@
     .pg-static,
     .pg-theme-gruvbox
   ) {
-    --pgt-red: light-dark(#9d0006, #f57e61);
+    --pgt-red: light-dark(#9d0006, #f58064);
     --pgt-orange: light-dark(#af3a03, #fe8019);
     --pgt-yellow: light-dark(#825c22, #fabd2f);
-    --pgt-green: light-dark(#6a6618, #b8bb26);
+    --pgt-green: light-dark(#696418, #b8bb26);
     --pgt-cyan: light-dark(#416c51, #8ec07c);
     --pgt-blue: light-dark(#076678, #89a89a);
     --pgt-purple: light-dark(#8f3f71, #d58d9d);
@@ -37,8 +37,8 @@
     --pgt-ansi-0: light-dark(#534e47, #d4c6a1);
     --pgt-ansi-7: light-dark(#686358, #aba185);
     --pgt-ansi-8: light-dark(#686257, #b4a98b);
-    --pgt-ansi-9: light-dark(#8a0b10, #f39171);
-    --pgt-ansi-10: light-dark(#615d1e, #c2c142);
+    --pgt-ansi-9: light-dark(#8a0b10, #f39274);
+    --pgt-ansi-10: light-dark(#605b1e, #c2c142);
     --pgt-ansi-11: light-dark(#745526, #f7c349);
     --pgt-ansi-12: light-dark(#125d6b, #9db29f);
     --pgt-ansi-13: light-dark(#7e3e65, #d99da1);

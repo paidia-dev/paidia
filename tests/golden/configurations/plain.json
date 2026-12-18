@@ -6,6 +6,7 @@
       "/element/define.js",
       "/element/element.common-*.js",
       "/element/element.shells-*.js",
+      "/element/follow-*.js",
       "/element/kernel.catalog-*.js",
       "/element/kernel.config-*.js",
       "/element/keys-*.js",

@@ -187,7 +187,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
-| `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. |
+| `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package the keys stay the editor's and a press does nothing. A step is a check: on a foreign document what follows it waits for the reader's Run. |
 | `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
 | `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). |
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
@@ -203,6 +203,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `storage` : `string` | Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. |
 | `storage-key` : `string` | The key edits are kept under; by default the page and the share name. |
 | `run-timeout` : `number` | Milliseconds before a run is stopped. |
+| `follow-delay` : `number` | Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps (D95), it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content. |
 | `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. |
 | `autorun` : `boolean` | Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), in the browser or on the site's remote (which gets this text alone, without the reader's question), one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `markers` : `string` | Lines and words of the code to mark, in the notation of a fence (docs/fences.md): `{3,5-7} ins={3} del={2} {"A":6-10} "word" /re/`. `ins` and `del` mark inserted and deleted code, a label names a range, `"word"` and `/re/` mark every match. Lines count the code from 1. The editor and the static view draw the same classes (`--pg-mark`, `--pg-ins`, `--pg-del`; `<mark>`, `<ins>`, `<del>` in the static view) and a label, a sign and a hidden word say what colour does; marks follow the reader's edits and leave with their text (the `plain` editor draws none). A `/re/` here is the page's own: `upgrade()` and Markdown never pass one. As a property, an array of `{ lines: [from, to], type?, label? }` and `{ text, type? }` markers. |
@@ -251,6 +252,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `editor` : `string` | As the `editor` attribute. |
 | `storageKey` : `string` | As the `storage-key` attribute. |
 | `runTimeout` : `number \| undefined` | As the `run-timeout` attribute: undefined when absent or not a number above zero. |
+| `followDelay` : `number \| undefined` | As the `follow-delay` attribute: undefined when absent or not a number; below 0 counts as 0. |
 | `unstyled` : `boolean` | As the `unstyled` attribute. |
 | `autorun` : `boolean` | As the `autorun` attribute. |
 | `markers` : `string \| readonly Marker[]` | As the `markers` attribute, or markers as data; setting it replaces the attribute's until the attribute changes. |
@@ -338,6 +340,12 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `copy-label` | Copy's label. |
 | `download` | The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources. |
 | `download-label` | Download's label. |
+| `step-back` | The Step back button, where the page names `step-back` in `toolbar` (D95). |
+| `step-back-label` | Step back's label. |
+| `step` | The Step button, where the page names `step` in `toolbar` (D95). |
+| `step-label` | Step's label. |
+| `step-to` | The Step to cursor button, where the page names `step-to` in `toolbar` (D95). |
+| `step-to-label` | Step to cursor's label. |
 | `input` | The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them. |
 | `stdin` | The standard input's text area. |
 | `argv` | The command-line arguments' field. |
@@ -387,6 +395,10 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-goals` | The goals of a proof (D95). |
+| `goal` | One goal: its hypotheses, a rule and its conclusion. |
+| `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
+| `tag-detail` | What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`). |
 | `item-compare` | The line diff of a pane that compares two outputs (`compare`). |
 | `item-custom` | An item the language's renderer draws. |
 | `actions` | The row of an item's action buttons. |
@@ -420,6 +432,12 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `copy-label` | Replaces Copy's label. |
 | `download-icon` | An icon before Download's label. |
 | `download-label` | Replaces Download's label. |
+| `step-back-icon` | An icon before Step back's label. |
+| `step-back-label` | Replaces Step back's label. |
+| `step-icon` | An icon before Step's label. |
+| `step-label` | Replaces Step's label. |
+| `step-to-icon` | An icon before Step to cursor's label. |
+| `step-to-label` | Replaces Step to cursor's label. |
 
 ### Commands (`commandfor`)
 
@@ -440,19 +458,22 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `--reset` | Resets. |
 | `--reset-session` | Resets the playground's session (`session`, D98): the next run starts a fresh environment. |
 | `--run` | Runs, as the Run button: a check-only package activates. |
+| `--step` | Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. |
+| `--step-back` | Moves the checked code back by one step (D95). |
+| `--step-to` | Checks the code up to the cursor (D95). |
 | `--stop` | Stops the run in progress; the engine stays. |
 | `--<name>` | Presses the site's control `<name>` (`defineControl`) if its definition says `command: true`; without it the command is ignored, since markup in content may name any control. Every command presses its control with the event: only a trusted press runs or activates. |
 
 ## `<paidia-control>`
 
-One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
+One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
 
 ### Attributes
 
 | Attribute | Meaning |
 |---|---|
 | `for` : `string` | The id of the `paidia-playground` to control. |
-| `name` : `string` | The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) or one the site defined with `defineControl`. |
+| `name` : `string` | The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. |
 | `output` : `string` | The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
@@ -613,6 +634,10 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-goals` | The goals of a proof (D95). |
+| `goal` | One goal: its hypotheses, a rule and its conclusion. |
+| `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
+| `tag-detail` | What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`). |
 | `item-compare` | The line diff of a pane that compares two outputs (`compare`). |
 | `item-custom` | An item the language's renderer draws. |
 | `actions` | The row of an item's action buttons. |
@@ -696,6 +721,10 @@ Draws output items: of a `paidia-playground` (by `for`), or the ones it is given
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-goals` | The goals of a proof (D95). |
+| `goal` | One goal: its hypotheses, a rule and its conclusion. |
+| `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
+| `tag-detail` | What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`). |
 | `item-compare` | The line diff of a pane that compares two outputs (`compare`). |
 | `item-custom` | An item the language's renderer draws. |
 | `actions` | The row of an item's action buttons. |

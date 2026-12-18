@@ -11,13 +11,13 @@
     .pg-static,
     .pg-theme-dracula
   ) {
-    --pgt-red: light-dark(#bd3829, #fd8381);
+    --pgt-red: light-dark(#bd3829, #fd8684);
     --pgt-orange: light-dark(#a34d14, #ffb86c);
     --pgt-yellow: light-dark(#7a6616, #f1fa8c);
     --pgt-green: light-dark(#14710a, #50fa7b);
     --pgt-cyan: light-dark(#036a96, #8be9fd);
     --pgt-blue: light-dark(#3b5bdb, #8aa8ff);
-    --pgt-purple: light-dark(#644ac9, #bd93f9);
+    --pgt-purple: light-dark(#644ac9, #be95f9);
     --pgt-bg: light-dark(#fffbeb, #282a36);
     --pgt-fg: light-dark(#1f1f1f, #f8f8f2);
     --pgt-surface: light-dark(#f2eedf, #343641);
@@ -28,11 +28,11 @@
     --pgt-ansi-0: light-dark(#3a3937, #dfdfdb);
     --pgt-ansi-7: light-dark(#6a6863, #b1b2b2);
     --pgt-ansi-8: light-dark(#5e5d58, #bebebd);
-    --pgt-ansi-9: light-dark(#9d3327, #fc9a98);
+    --pgt-ansi-9: light-dark(#9d3327, #fc9d9a);
     --pgt-ansi-10: light-dark(#16610e, #72fa93);
     --pgt-ansi-11: light-dark(#685818, #f2faa0);
     --pgt-ansi-12: light-dark(#354fb5, #a0b8fc);
-    --pgt-ansi-13: light-dark(#5641a7, #c9a7f8);
+    --pgt-ansi-13: light-dark(#5641a7, #caa9f8);
     --pgt-ansi-14: light-dark(#095b7e, #a1ecfb);
     --pgt-ansi-15: light-dark(#4c4b48, #cecfcc);
     --pgt-radius: 6px;

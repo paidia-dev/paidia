@@ -169,7 +169,7 @@ const playgroundProps = {
     tabs: String,
     /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
     live: String,
-    /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. */
+    /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package the keys stay the editor's and a press does nothing. A step is a check: on a foreign document what follows it waits for the reader's Run. */
     toolbar: String,
     /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
     readonly: { type: Boolean, default: undefined },
@@ -201,6 +201,8 @@ const playgroundProps = {
     storageKey: String,
     /** Milliseconds before a run is stopped. */
     runTimeout: Number,
+    /** Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps (D95), it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content. */
+    followDelay: Number,
     /** Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. */
     precompute: { type: Boolean, default: undefined },
     /** Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), in the browser or on the site's remote (which gets this text alone, without the reader's question), one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
@@ -272,6 +274,7 @@ const playgroundSpec = {
     storage: "storage",
     storageKey: "storage-key",
     runTimeout: "run-timeout",
+    followDelay: "follow-delay",
     precompute: "precompute",
     autorun: "autorun",
     markers: "markers",
@@ -283,7 +286,7 @@ const playgroundSpec = {
   },
   booleans: ["readonly", "notes", "precompute", "autorun", "bands", "diff", "attach", "unstyled"],
   properties: ["setup", "prelude", "tests", "examples", "messages", "editorExtensions"],
-  slots: ["toolbar", "run-icon", "run-label", "stop-icon", "stop-label", "reset-icon", "reset-label", "edit-icon", "edit-label", "activate-icon", "activate-label", "diff-icon", "diff-label", "format-icon", "format-label", "rename-icon", "rename-label", "code-actions-icon", "code-actions-label", "copy-icon", "copy-label", "download-icon", "download-label"],
+  slots: ["toolbar", "run-icon", "run-label", "stop-icon", "stop-label", "reset-icon", "reset-label", "edit-icon", "edit-label", "activate-icon", "activate-label", "diff-icon", "diff-label", "format-icon", "format-label", "rename-icon", "rename-label", "code-actions-icon", "code-actions-label", "copy-icon", "copy-label", "download-icon", "download-label", "step-back-icon", "step-back-label", "step-icon", "step-label", "step-to-icon", "step-to-label"],
   events: {
     change: "playground-change",
     state: "playground-state",
@@ -358,6 +361,18 @@ export const Playground = defineComponent({
     "download-icon"?: () => VNode[];
     /** Replaces Download's label. */
     "download-label"?: () => VNode[];
+    /** An icon before Step back's label. */
+    "step-back-icon"?: () => VNode[];
+    /** Replaces Step back's label. */
+    "step-back-label"?: () => VNode[];
+    /** An icon before Step's label. */
+    "step-icon"?: () => VNode[];
+    /** Replaces Step's label. */
+    "step-label"?: () => VNode[];
+    /** An icon before Step to cursor's label. */
+    "step-to-icon"?: () => VNode[];
+    /** Replaces Step to cursor's label. */
+    "step-to-label"?: () => VNode[];
   }>,
   setup(props, { attrs, emit, expose, slots }) {
     return useHost(playgroundSpec, props, attrs, emit, expose, slots);
@@ -367,7 +382,7 @@ export const Playground = defineComponent({
 const playgroundControlProps = {
     /** The id of the `paidia-playground` to control. */
     for: String,
-    /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `stop`) or one the site defined with `defineControl`. */
+    /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. */
     name: String,
     /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
     output: String,
@@ -409,7 +424,7 @@ const playgroundControlSpec = {
   value: false,
 } satisfies Spec<typeof playgroundControlProps>;
 
-/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
+/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
 export const PlaygroundControl = defineComponent({
   name: "PlaygroundControl",
   inheritAttrs: false,
