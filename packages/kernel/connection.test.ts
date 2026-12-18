@@ -593,7 +593,17 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     const edited = why(click, { text: "b()", since: 5 });
     conn.admission.admit(edited);
     expect(conn.remote.consented).toBe(false);
+    // What the reader chose (the lines in view) reaches no worker there until they agree (D158).
+    Object.assign(engine, { negotiated: { host: [], worker: ["viewRange"] } });
+    const view = {
+      textDocument: produce.textDocument,
+      range: { start: { line: 0, character: 0 }, end: { line: 1, character: 0 } },
+    };
+    conn.tell(METHOD.viewRange, view);
+    expect(engine.sent.join()).not.toContain("playground/viewRange");
     expect(conn.remote.allow(click)).toBe(true);
+    conn.tell(METHOD.viewRange, view);
+    expect(engine.sent.join()).toContain("playground/viewRange");
     expect([conn.remote.consented, language.weighs()]).toEqual([true, false]);
     conn.sync(changed("b()"), why("host", { text: "b()" }));
     expect(engine.sent.join()).toContain("b()");

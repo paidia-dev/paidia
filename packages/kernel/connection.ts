@@ -681,11 +681,19 @@ function connect(
     }
   };
 
+  /**
+   * `Calls.tell`. While an autorun's text alone may go to the site's remote (`Language.weighs`), a
+   * notification toward a worker there is dropped: it says what the reader does (the lines in
+   * view), and they have agreed to nothing (D123, D158). `playground/release` too: the worker keeps
+   * the autorun output's refs until its session ends. After they agree, the next one goes.
+   */
   const tell = (row: Method, params: unknown): void => {
     sendable(row, "notification");
     if (row.admits !== "none")
       throw new TypeError(`${row.name} needs an admission: call() takes it`);
-    if (!closed) l.engine.tell(row, checked(row, params));
+    const sent = checked(row, params);
+    if (closed || (l.weighs() && reachesRemote(rolesOf(row)))) return;
+    l.engine.tell(row, sent);
   };
 
   const on = <P, R>(row: WorkerMethod<P, R>, handler: Handler<P, R>): Disposer => {

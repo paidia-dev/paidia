@@ -264,9 +264,10 @@ What runs, and when:
 - **On your remote too.** A playground whose package runs a worker on your remote runs there,
   without the reader's question (under `consent: "ask"` too). The run is wholly the page's: this
   text, with the playground's own `stdin` and `argv`, and nothing else. It is not the reader's
-  agreement. Nothing they wrote, typed or chose (an edit, a stored edit, a changed file, an input
+  agreement. Nothing they wrote or typed (an edit, a stored edit, a changed file, an input
   field's text or option) goes to the remote before they agree, and their own press asks as for
-  any other run there. Until they agree:
+  any other run there. Where they step and which tag they open go, as checks of the page's text.
+  Until they agree:
   - an output that follows the code and an item's button wait, and your own `run()` is refused
     (`remote-consent`), as without the mark;
   - the language server there does not start;
@@ -276,6 +277,10 @@ What runs, and when:
   - a marked cell of a session whose earlier cells have not run draws nothing: the session would
     run those first, as the page's call, and that call is refused (`remote-consent`). The
     reader's Run asks, then runs them in order. Mark the first cell of a session, or none.
+  - the workers there hear no notification: not the lines in view while the reader steps, nor
+    the release of an output's refs (the worker keeps them until its session ends). A step, with
+    the place stepped to (the cursor's, for Step to cursor), and a tag's detail (`inspect`, with
+    the id of the tag opened) may go there, as for any check of the page's text.
 
   Each reader who scrolls to one starts a session there.
 - **When it is seen.** Within one viewport of the visible area and while the document is
