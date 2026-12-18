@@ -955,7 +955,7 @@ internal l10nFile.outputs.options	options?: Record<string, {}>;
 internal l10nFile.outputs.options.title	title?: string;
 internal l10nFile.outputs.options.values	values?: Record<string, string>;
 internal l10nFile.outputs.title	title?: string;
-internal limitsSchema	const limitsSchema: Schema<{ memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }>
+internal limitsSchema	const limitsSchema: Schema<{ memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }>
 internal literal	function literal<const T extends string | number | boolean | null>(expected: T): Schema<T>;
 internal number	function number(options?: { integer?: boolean; minimum?: number; maximum?: number; }): Schema<number>;
 internal object	function object<const S extends Shape>(shape: S, options?: { strict?: boolean; }): Schema<InferObject<S>>;
@@ -1058,8 +1058,8 @@ internal record	function record<T>(item: Schema<T>): Schema<Record<string, T>>;
 internal remoteDecl	const remoteDecl: Schema<{}>
 internal remoteDecl.build	build: string;
 internal remoteDecl.startMs	startMs?: number;
-internal remoteSpecSchema	const remoteSpecSchema: Schema<{ id: string; remote: 1; build: string; workers: Record<string, { command: string[]; closure: string[]; limits?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; env?: Record<string, string>; warm?: boolean; }>; }>
-internal remoteWorkerSchema	const remoteWorkerSchema: Schema<{ command: string[]; closure: string[]; limits?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; env?: Record<string, string>; warm?: boolean; }>
+internal remoteSpecSchema	const remoteSpecSchema: Schema<{ id: string; remote: 1; build: string; workers: Record<string, { command: string[]; closure: string[]; limits?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }; env?: Record<string, string>; warm?: boolean; }>; }>
+internal remoteWorkerSchema	const remoteWorkerSchema: Schema<{ command: string[]; closure: string[]; limits?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }; env?: Record<string, string>; warm?: boolean; }>
 internal serverCapability	const serverCapability: Schema<{}>
 internal serverCapability.features	features?: string[];
 internal serverCapability.outputs	outputs: {}[];

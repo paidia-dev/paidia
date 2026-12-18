@@ -1,7 +1,7 @@
 bin paidia-remote	./cli.js
 export .	{"types":"./public.d.ts","default":"./public.js"}
 export ./testing	{"types":"./testing.d.ts","default":"./testing.js"}
-internal limitSettingsSchema	const limitSettingsSchema: import("@paidia/protocol/internal").Schema<{ up?: number; down?: number; idleMs?: number; sessionMs?: number; caps?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; defaults?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; floors?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; }; jails?: number; perClient?: number; perMinute?: number; queueMax?: number; queueMs?: number; preauthPerAddress?: number; preauthTotal?: number; helloMs?: number; pingMs?: number; framesPerSecond?: number; backlogBytes?: number; outputPerSecond?: number; outputSeconds?: number; outputBurstBytes?: number; monitorMs?: number; maintenanceRetrySeconds?: number; }>
+internal limitSettingsSchema	const limitSettingsSchema: import("@paidia/protocol/internal").Schema<{ up?: number; down?: number; idleMs?: number; sessionMs?: number; caps?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }; defaults?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }; floors?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }; jails?: number; perClient?: number; perMinute?: number; queueMax?: number; queueMs?: number; preauthPerAddress?: number; preauthTotal?: number; helloMs?: number; pingMs?: number; framesPerSecond?: number; backlogBytes?: number; outputPerSecond?: number; outputSeconds?: number; outputBurstBytes?: number; monitorMs?: number; maintenanceRetrySeconds?: number; }>
 name . AdmissionLimits	interface AdmissionLimits { }
 name . AdmissionLimits.jails	jails: number;
 name . AdmissionLimits.perClient	perClient: number;
@@ -16,7 +16,6 @@ name . BubblewrapOptions.cgroupRoot	cgroupRoot?: string;
 name . BubblewrapOptions.fileMiB	fileMiB?: number;
 name . BubblewrapOptions.landlock	landlock: string;
 name . BubblewrapOptions.openFiles	openFiles?: number;
-name . BubblewrapOptions.pids	pids?: number;
 name . BubblewrapOptions.pollMs	pollMs?: number;
 name . BubblewrapOptions.prlimit	prlimit?: string;
 name . BubblewrapOptions.seccomp	seccomp: string;
@@ -40,6 +39,7 @@ name . JailLimits.busyMs	busyMs: number;
 name . JailLimits.cpuSeconds	cpuSeconds: number;
 name . JailLimits.idleSeconds	idleSeconds: number;
 name . JailLimits.memoryMiB	memoryMiB: number;
+name . JailLimits.pids	pids: number;
 name . JailLimits.wallSeconds	wallSeconds: number;
 name . JailSpec	interface JailSpec { }
 name . JailSpec.closure	closure: string[];
@@ -112,6 +112,7 @@ name . RemoteOptions.token	token?: {};
 name . RemoteOptions.token.required	required: boolean;
 name . RemoteOptions.token.secret	secret: Uint8Array;
 name . RemoteOptions.trustedProxies	trustedProxies?: string[];
+name . RemoteOptions.warn	warn?: (message: string) => void;
 name . SOURCE	const SOURCE = "https://github.com/paidia-dev/paidia"
 name . Sandbox	interface Sandbox { }
 name . Sandbox.name	name: string;

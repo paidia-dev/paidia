@@ -316,6 +316,11 @@
                   "busyMs": {
                     "type": "integer",
                     "minimum": 1000
+                  },
+                  "pids": {
+                    "type": "integer",
+                    "minimum": 8,
+                    "maximum": 4194304
                   }
                 },
                 "required": []
