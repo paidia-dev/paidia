@@ -300,6 +300,13 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     });
     await piped.locator(".pg-run").click();
     await expect(piped.locator(".pg-output")).toContainText("piped|two");
+    // A template edited in place is the same as one replaced.
+    await piped.evaluate((host) => {
+      const template = host.querySelector<HTMLTemplateElement>(":scope > template[data-stdin]");
+      if (template) template.innerHTML = "|three";
+    });
+    await piped.locator(".pg-run").click();
+    await expect(piped.locator(".pg-output")).toContainText("piped|three");
   });
 
   await test.step("a package from outside the site's sources has Copy and no Download", async () => {

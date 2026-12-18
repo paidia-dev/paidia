@@ -566,7 +566,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * `<pre><code>`, the `<template>` parts, the attached `<pre>`) is the site's new text, as a write
    * of `value`. An observer on the element's own subtree, and on the attached `<pre>`; never the
    * document. A changed `<template data-stdin>` is the page's new input (D152), and a changed
-   * `<template data-notes>`, `data-after` or `data-file` the page's new notes (D96).
+   * `<template data-notes>`, `data-after` or `data-file` the page's new notes (D96). A template's
+   * content is a fragment of its own, outside the element's subtree: each template's is observed
+   * too, so a template edited in place (`innerHTML`, `content`) counts as one replaced.
    */
   #watchLight(): void {
     this.#watcher?.disconnect();
@@ -574,7 +576,14 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const on = () => this.#give("notes") !== undefined;
     const noted = () => JSON.stringify([this.#give("notes"), notePartsOf(this.#host, on())]);
     let notes = noted();
+    const init = { childList: true, subtree: true, characterData: true } as const;
+    // Observing a node again only renews its options: each call takes in a template added since.
+    const templates = () => {
+      for (const template of this.#host.querySelectorAll("template"))
+        watcher.observe(template.content, init);
+    };
     const watcher = new MutationObserver(() => {
+      templates();
       const input = templateText(this.#host, "stdin");
       if (input !== stdin) {
         stdin = input;
@@ -593,8 +602,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       // A `diff` fence's inserted and deleted lines come from the same text.
       if (this.#differ()) this.#model?.update(this.#marks());
     });
-    const init = { childList: true, subtree: true, characterData: true } as const;
     watcher.observe(this.#host, init);
+    templates();
     const pre = preOf(this.#host);
     if (pre && !this.#host.contains(pre)) watcher.observe(pre, init);
     this.#watcher = watcher;

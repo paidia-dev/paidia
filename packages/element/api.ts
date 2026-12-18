@@ -1041,7 +1041,8 @@ script) (docs/plan.md D118):
    that lasts past the task tears it down.
 3. The page's text is live: a change to the code in the light DOM (the \`<pre><code>\`, a
    \`<template>\` part, the attached \`<pre>\`) after the start is the site's new text, as a write of
-   \`value\`. The same text keeps the reader's edits. Nothing runs by itself.
+   \`value\`; a template counts whether it is replaced or edited in place (its \`innerHTML\` or
+   \`content\`). The same text keeps the reader's edits. Nothing runs by itself.
 4. Echo rule: a write of a text the element reported (a \`playground-change\`, \`input\` or \`change\`)
    since the site's last write is ignored, so a framework that writes the value back to the
    element does not reset the reader. The element remembers the last 32 texts it reported.
