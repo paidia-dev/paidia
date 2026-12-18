@@ -17,8 +17,9 @@ import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { open } from "./connection.ts";
 import { Engine, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
 import { FAILURES_BEFORE_PAUSE, STAYED_UP_MS, WORKER_START_MS } from "./engine/workers.ts";
-import { readerToken } from "./node.ts";
+import { NODE_REQUIREMENTS, readerToken } from "./node.ts";
 import { Client, Timeout } from "./rpc.ts";
+import type { RequirementRows } from "./engine/requirements.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -1267,6 +1268,26 @@ describe("engine: workers on the remote (D93)", () => {
     expect(engine.state.kind).toBe("ready");
   });
 
+  it("fails with the remote's refusal when no variant runs here and the remote took the workers (D160)", async () => {
+    const { launch, log } = launcher(() => ({ name: "toy" }));
+    const refusal = new PlaygroundError("remote-refused", "the remote run.example.org is full");
+    const { remote, started } = remoteOf({ fails: refusal });
+    const threaded = manifest();
+    for (const w of threaded.workers)
+      w.variants = w.variants.map((v) => ({ ...v, requires: ["threads"] }));
+    const engine = new Engine({
+      manifest: threaded,
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      remote,
+    });
+    await expect(engine.activate()).rejects.toBe(refusal);
+    expect(started).toEqual(["server"]);
+    expect(log).toEqual([]);
+  });
+
   it("tells a queue position while a worker waits for room", () => {
     const { launch } = launcher(() => ({ name: "toy" }));
     const { remote } = remoteOf();
@@ -2415,5 +2436,151 @@ describe("a worker's faults and the restarts (D147)", () => {
         code: -32801,
         message: "the workers restart",
       });
+  });
+});
+
+describe("a variant chosen by requirement (D160)", () => {
+  /** The toy with its first variant needing threads, or alone. */
+  const threaded = (alone = false): Manifest => {
+    const m = manifest();
+    const [first, plain] = m.workers[0]?.variants ?? [];
+    if (!first || !plain) throw new Error("the toy has two variants");
+    const needs = { ...first, probes: [], requires: ["threads" as const] };
+    (m.workers[0] as { variants: unknown[] }).variants = alone ? [needs] : [needs, plain];
+    return m;
+  };
+
+  /** Workers whose last start fails when `crash()` is called; the log says each start's entry. */
+  function crashing() {
+    const log: string[] = [];
+    let crash: (message: string) => void = () => {};
+    const launch = async (): Promise<Launcher> => ({
+      start(_id, entry) {
+        log.push(`start ${entry}`);
+        const [host, worker] = pair();
+        let stopped = false;
+        serve(
+          { name: "toy", outputs: manifest().outputs, produce: { run: async () => "ok" as const } },
+          {
+            post: (m) => stopped || worker.send(m),
+            listen: (h) => worker.subscribe((m) => stopped || h(m)),
+          },
+        );
+        return {
+          channel: host,
+          ready: Promise.resolve(),
+          onFailed: (handler) => {
+            crash = (message) => stopped || handler(message);
+          },
+          refused: [],
+          stop: () => {
+            stopped = true;
+          },
+        };
+      },
+      close: () => {},
+    });
+    return { log, launch, crash: (message: string) => crash(message) };
+  }
+
+  it("runs the next variant when this page cannot give threads, and says the one it passed over", async () => {
+    const { log, launch } = launcher(() => ({ name: "toy" }));
+    const engine = new Engine({
+      manifest: threaded(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+    });
+    // Run's label says the variant that will run before anything is fetched.
+    expect(engine.download).toMatchObject({ variant: 1, runtime: "js" });
+    await engine.activate();
+    const skipped = { index: 0, kind: "unmet", requires: ["threads"] };
+    expect(engine.state).toMatchObject({
+      kind: "ready",
+      variant: 1,
+      fallbackInfo: {
+        kind: "unmet",
+        requires: ["threads"],
+        reason: expect.stringContaining("isolated"),
+      },
+      skipped: [skipped],
+    });
+    expect(log).toEqual(["open eval", "start server js/server.js js/server.js"]);
+  });
+
+  it("fails with no-variant and names the requirement when no variant runs here, before any fetch or start", async () => {
+    const { log, launch } = launcher(() => ({ name: "toy" }));
+    const fetched: string[] = [];
+    const engine = new Engine({
+      manifest: threaded(true),
+      base,
+      launch,
+      fetch: async (url: URL) => {
+        fetched.push(url.pathname);
+        return fetchFiles(url);
+      },
+      missing: () => [],
+    });
+    await expect(engine.activate()).rejects.toMatchObject({
+      code: "no-variant",
+      requires: ["threads"],
+    });
+    expect(engine.state.kind).toBe("failed");
+    expect(engine.failure).toMatchObject({ code: "no-variant" });
+    expect(fetched).toEqual([]);
+    expect(log).toEqual([]);
+  });
+
+  it("runs the first variant where every requirement holds (as under Node)", async () => {
+    const { log, launch } = launcher(() => ({ name: "toy" }));
+    const engine = new Engine({
+      manifest: threaded(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      requirements: NODE_REQUIREMENTS,
+    });
+    await engine.activate();
+    expect(engine.state).toMatchObject({ kind: "ready", variant: 0 });
+    expect(engine.state).not.toHaveProperty("skipped");
+    expect(log).toEqual(["open wasm", "start server wasm/server.js wasm/server.js"]);
+  });
+
+  it("detects once, at the first start; a worker that crashes restarts on the variant it ran", async () => {
+    let asked = 0;
+    const requirements: RequirementRows = {
+      threads: {
+        known: () => undefined,
+        detect: async () => {
+          asked++;
+          return "no SharedArrayBuffer";
+        },
+      },
+    };
+    const { log, launch, crash } = crashing();
+    const engine = new Engine({
+      manifest: threaded(),
+      base,
+      launch,
+      fetch: fetchFiles,
+      missing: () => [],
+      requirements,
+    });
+    // Before the start, nothing is detected: the first variant is the estimate.
+    expect(engine.download).toMatchObject({ variant: 0 });
+    await engine.activate();
+    expect(engine.state).toMatchObject({
+      kind: "ready",
+      variant: 1,
+      skipped: [{ index: 0, kind: "unmet", reason: "threads: no SharedArrayBuffer" }],
+    });
+    crash("out of memory");
+    await vi.waitFor(() => expect(log).toHaveLength(2));
+    await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
+    expect(log).toEqual(["start js/server.js", "start js/server.js"]);
+    expect(engine.state).toMatchObject({ variant: 1 });
+    expect(asked).toBe(1);
   });
 });

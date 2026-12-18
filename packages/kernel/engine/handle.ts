@@ -35,6 +35,7 @@ import { ENGINE_CODE } from "./load.ts";
 import {
   downloadOf,
   firstPlacement,
+  knownUnmet,
   type Missing,
   missingHere,
   type Placing,
@@ -60,6 +61,8 @@ export interface HandleOptions {
   readonly remote?: (Placing & { readonly name: string; readonly host: string }) | undefined;
   /** Which of these probes fail here (default: this browser's). */
   readonly missing?: Missing | undefined;
+  /** The engine runs foreign code (D105): what a requirement is judged on (D160). */
+  readonly foreign?: boolean | undefined;
   /** Makes the engine, once its code is here. */
   make(code: EngineCode): Engine;
 }
@@ -91,7 +94,12 @@ export class EngineHandle {
     const options = own(given);
     this.#options = options;
     this.manifest = options.manifest;
-    this.#first = firstPlacement(options.manifest, options.remote, options.missing ?? missingHere);
+    this.#first = firstPlacement(
+      options.manifest,
+      options.remote,
+      options.missing ?? missingHere,
+      knownUnmet({ foreign: options.foreign === true }),
+    );
   }
 
   get state(): EngineState {

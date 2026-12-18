@@ -258,6 +258,7 @@ export class Registry {
       if (!engine) {
         const e = new EngineHandle({
           manifest,
+          foreign: isForeign,
           ...(remote
             ? {
                 remote: {
@@ -289,6 +290,7 @@ export class Registry {
       new Engine({
         manifest,
         base,
+        foreign: isForeign,
         ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
         launch: async (policy) => {
           await this.#current(entry);

@@ -1,7 +1,10 @@
 /**
- * An engine's workers (docs/plan.md D93, D105, D113): started by role, joined to the others,
- * initialized, restarted and stopped.
+ * An engine's workers (docs/plan.md D93, D105, D113, D160): started by role, joined to the
+ * others, initialized, restarted and stopped.
  *
+ * - **The variant, judged once (D160).** The engine's first start detects what the variants
+ *   require and chooses again with it, before anything is fetched (`judgeVariants`). A restart
+ *   runs the same variant; only a variant unavailable at the first start moves to the next.
  * - **Activation, by role (D113).** `activate(roles)` fetches the files of the workers
  *   those roles need (`outputs`: Run and the other outputs; `lsp`: the editor's server), checks
  *   each sha256, and starts them in one sandbox (`Launcher`): the `eval` frame if any variant
@@ -37,7 +40,6 @@ import {
   type Role,
   type Variant,
   variantsAt,
-  variantCount,
   workerFeatures,
   workersFor,
 } from "../../protocol/index.ts";
@@ -53,7 +55,14 @@ import { openDocuments } from "./documents.ts";
 import { fallbackFields, fetchFiles } from "./files.ts";
 import { Generation, Restarted, until } from "./generation.ts";
 import { type EngineParts, setState } from "./parts.ts";
-import { chooseVariant, missingHere, placementOf, takenByRemote } from "./placement.ts";
+import {
+  chooseVariant,
+  detectUnmet,
+  fallbackOf,
+  missingHere,
+  placementOf,
+  takenByRemote,
+} from "./placement.ts";
 
 /** The code of an error that says no worker runs for this. */
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
@@ -204,9 +213,19 @@ async function tryEach(
   const first = start === "first";
   /** The workers of this start that run only on the remote, once it refused them. */
   let refused: { workers: number[]; error: PlaygroundError } | undefined;
+  if (first && !me.placement.detected) await judgeVariants(me, mine);
   for (;;) {
     const placement = placementOf(me.engine.manifest, me.placement.away);
     const wanted = asked.filter((i) => !refused?.workers.includes(i));
+    // No variant runs here, and the remote takes none of these workers: nothing is fetched or started.
+    const { noVariant } = me.files;
+    if (
+      noVariant &&
+      wanted.some((i) => !placement[i] && me.engine.manifest.workers[i]?.variants.length)
+    ) {
+      if (first) return failStart(me, noVariant);
+      throw noVariant;
+    }
     // The state says what loads: a first start's files, or those of a worker that a restart finds
     // refused and brings here. The files that were here are kept, so most restarts load none.
     const told = start !== "late";
@@ -234,7 +253,8 @@ async function tryEach(
         const only = wanted.filter((i) => !here.includes(i));
         if (error.code !== "remote-consent")
           for (const i of only) me.placement.refusals.set(i, error);
-        if (error.code === "remote-consent" || here.length === 0) {
+        // With no variant that runs here (D160), the remote's answer is why nothing runs.
+        if (error.code === "remote-consent" || here.length === 0 || me.files.noVariant) {
           if (first) return failStart(me, error);
           throw error;
         }
@@ -248,10 +268,16 @@ async function tryEach(
       }
       // A role that starts later fails on its own: what runs goes on.
       if (!first) throw error;
-      if (
-        me.options.variant !== undefined ||
-        me.files.variant + 1 >= variantCount(me.engine.manifest)
-      ) {
+      const next =
+        me.options.variant === undefined
+          ? chooseVariant(
+              me.engine.manifest,
+              me.files.variant + 1,
+              me.options.missing ?? missingHere,
+              me.placement.unmet,
+            )
+          : undefined;
+      if (next?.index === undefined) {
         // No browser variant runs here: the remote is on offer for the roles it takes at the next
         // press, which asks first.
         if (me.options.remote)
@@ -259,24 +285,61 @@ async function tryEach(
         return failStart(me, error);
       }
       // Unavailable here: the next variant, for the rest of the page's life.
+      const unavailable =
+        error instanceof PlaygroundError
+          ? error
+          : new PlaygroundError("worker-failed", reason, {}, { cause: error });
       me.files.fallback = reason;
-      me.files.fallbackInfo = {
-        kind: "refused",
-        error:
-          error instanceof PlaygroundError
-            ? error
-            : new PlaygroundError("worker-failed", reason, {}, { cause: error }),
-      };
-      me.files.variant = chooseVariant(
-        me.engine.manifest,
-        me.files.variant + 1,
-        me.options.missing ?? missingHere,
+      me.files.fallbackInfo = { kind: "refused", error: unavailable };
+      me.files.skipped.push(
+        { index: me.files.variant, kind: "refused", error: unavailable },
+        ...next.skipped,
       );
+      me.files.variant = next.index;
       continue;
     }
     mine.signal.throwIfAborted();
     return refused?.error;
   }
+}
+
+/**
+ * At the engine's first start, once for its life (D160): what the variants require is detected,
+ * and the variant chosen again with it, from the first, before anything is fetched. With none that
+ * runs here, the site's remote takes the workers it can, as a variant would (at the reader's
+ * consent), and a worker it does not take cannot start: `no-variant`. A variant the caller named
+ * (`options.variant`) is judged on nothing.
+ */
+async function judgeVariants(me: EngineParts, mine: Generation): Promise<void> {
+  const { engine, options } = me;
+  if (options.variant !== undefined) {
+    me.placement.detected = true;
+    return;
+  }
+  const facts = { foreign: options.foreign === true };
+  const unmet = await until(mine.signal, detectUnmet(engine.manifest, facts, options.requirements));
+  mine.signal.throwIfAborted();
+  me.placement.unmet = unmet;
+  me.placement.detected = true;
+  const choice = chooseVariant(engine.manifest, 0, options.missing ?? missingHere, unmet);
+  me.files.skipped = [...choice.skipped];
+  me.files.fallbackInfo = fallbackOf(choice);
+  if (choice.index !== undefined) {
+    me.files.variant = choice.index;
+    return;
+  }
+  if (options.remote) me.placement.away = takenByRemote(engine.manifest, options.remote);
+  const requires = [
+    ...new Set(choice.skipped.flatMap((s) => (s.kind === "unmet" ? s.requires : []))),
+  ];
+  const reasons = choice.skipped.map(
+    (s) => `variant ${s.index}: ${s.kind === "unmet" ? s.reason : s.kind}`,
+  );
+  me.files.noVariant = new PlaygroundError(
+    "no-variant",
+    `no variant of ${engine.manifest.name} runs here (${reasons.join("; ")}), and no remote takes its workers`,
+    { requires },
+  );
 }
 
 /** An error of the site's remote: it refused, went away, or waits for the reader's consent. */

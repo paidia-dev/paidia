@@ -3,7 +3,8 @@
  * conformance kit and `@paidia/core/testing/node` (whose export has only the `node` condition)
  * import it; no other package does, and the element build fails a chunk that holds it.
  *
- * - `Engine`, with a launcher the caller injects (`Launcher`), and the JSON-RPC pieces it
+ * - `Engine`, with a launcher the caller injects (`Launcher`) and, for worker threads, the
+ *   requirements judged as they hold there (`NODE_REQUIREMENTS`, D160); the JSON-RPC pieces it
  *   stands on (`Client`, `Router`, a channel's `Listeners`).
  * - `linkOver`: a language-server session on a channel (the page's goes through its
  *   `Connection`).
@@ -20,6 +21,7 @@ import {
 import { mintToken, type ReaderToken } from "./admit.ts";
 import type { Channel } from "./channel.ts";
 import type { CallOptions, Calls, DocumentSync } from "./connection.ts";
+import type { RequirementRows } from "./engine/requirements.ts";
 import { rowOf } from "./engine/rows.ts";
 import { Peer } from "./peer.ts";
 import { Router } from "./router.ts";
@@ -31,9 +33,19 @@ export type { ReaderToken } from "./admit.ts";
 export { type Channel, Listeners, pair } from "./channel.ts";
 export { Engine, type EngineOptions, type EngineState, type RunLimits } from "./engine.ts";
 export { asTimeout } from "./engine/rows.ts";
+export type { RequirementRows } from "./engine/requirements.ts";
 export { Router } from "./router.ts";
 export { Client, type Pending, RpcError, Timeout } from "./rpc.ts";
 export type { Launched, Launcher } from "./sandbox.ts";
+
+/**
+ * How a requirement is judged where the workers are Node.js's worker threads (D160): each holds
+ * (`threads`: worker threads share memory). An engine whose launcher starts them takes these as
+ * its `requirements`.
+ */
+export const NODE_REQUIREMENTS: RequirementRows = /* @__PURE__ */ Object.freeze({
+  threads: /* @__PURE__ */ Object.freeze({ known: () => undefined }),
+});
 
 /** Marks this module: the element build refuses a chunk that holds it. */
 export const NODE_ENTRY = "paidia-kernel-node-entry";

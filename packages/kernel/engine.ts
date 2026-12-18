@@ -20,7 +20,7 @@
  * - `engine/workers.ts`: the workers started by role, joined, restarted and stopped.
  */
 
-import type { Fallback } from "../data/snapshot.ts";
+import type { Fallback, SkippedVariant } from "../data/snapshot.ts";
 import { own } from "../protocol/freeze.ts";
 import {
   type ActionParams,
@@ -52,11 +52,13 @@ import { type EngineParts, setState } from "./engine/parts.ts";
 import {
   downloadOf,
   firstPlacement,
+  knownUnmet,
   missingHere,
   PlacementState,
   placementOf,
   remoteWorkers,
 } from "./engine/placement.ts";
+import type { RequirementRows } from "./engine/requirements.ts";
 import { callWorkers, RunsState, runRequest, watchRequest } from "./engine/runs.ts";
 import {
   activateRoles,
@@ -86,7 +88,17 @@ export type EngineState =
       kind: "starting" /** The places ahead of this start on a remote with no room. */;
       queued?: number;
     }
-  | { kind: "ready"; variant: number; fallback?: string; fallbackInfo?: Fallback }
+  /**
+   * `variant` runs (an index into each worker's `variants`); `skipped`, present when a better one
+   * was passed over, says each and why (D160).
+   */
+  | {
+      kind: "ready";
+      variant: number;
+      fallback?: string;
+      fallbackInfo?: Fallback;
+      skipped?: readonly SkippedVariant[];
+    }
   | { kind: "restarting"; reason: string }
   | { kind: "failed"; reason: string };
 
@@ -123,10 +135,18 @@ export interface EngineOptions {
   fetch?: (url: URL) => Promise<Response>;
   /** Which of these probes fail here (default: `missingProbes`). */
   missing?: (probes: readonly string[]) => readonly string[];
+  /** The engine runs foreign code (D105): what a requirement is judged on (D160). */
+  foreign?: boolean;
+  /**
+   * How each requirement is judged where these workers run (D160); default: in the frames a page
+   * opens (`REQUIREMENT_ROWS`). The Node entry's launcher starts worker threads, which share
+   * memory: `NODE_REQUIREMENTS`.
+   */
+  requirements?: RequirementRows;
   /**
    * Runs this variant (an index into each worker's `variants`) and no other: the variant is not
-   * chosen by probes (they still place a worker on a remote, `firstPlacement`), and a
-   * first start that fails is no fallback. For a check under Node.js (D155), never a page.
+   * chosen by probes or requirements (they still place a worker on a remote, `firstPlacement`),
+   * and a first start that fails is no fallback. For a check under Node.js (D155), never a page.
    */
   variant?: number;
   /** How long the workers may leave an editor request unanswered before a restart (60 s). */
@@ -205,10 +225,19 @@ export class Engine {
       runs: new RunsState(),
     };
     this.#m = me;
-    const first = firstPlacement(options.manifest, options.remote, options.missing ?? missingHere);
+    me.placement.unmet = knownUnmet({ foreign: options.foreign === true }, options.requirements);
+    const first = firstPlacement(
+      options.manifest,
+      options.remote,
+      options.missing ?? missingHere,
+      me.placement.unmet,
+    );
     me.placement.away = first.away;
     me.files.variant = options.variant ?? first.variant;
-    me.files.fallbackInfo = options.variant === undefined ? first.fallbackInfo : undefined;
+    if (options.variant === undefined) {
+      me.files.fallbackInfo = first.fallbackInfo;
+      me.files.skipped = [...first.choice.skipped];
+    }
   }
 
   get state(): EngineState {

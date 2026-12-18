@@ -7,7 +7,7 @@
  */
 
 import { decodeBlob } from "../../data/encoding.ts";
-import type { Fallback } from "../../data/snapshot.ts";
+import type { Fallback, SkippedVariant } from "../../data/snapshot.ts";
 import {
   blobName,
   type FileEntry,
@@ -33,6 +33,10 @@ export class FilesState {
   fallback: string | undefined;
   /** Why the first variant is not the one in use, as data (D69). */
   fallbackInfo: Fallback | undefined;
+  /** Each variant better than the one in use that was passed over, and why (D160). */
+  skipped: SkippedVariant[] = [];
+  /** No variant runs here (D160): what a start of a worker that would run here fails with. */
+  noVariant: PlaygroundError | undefined;
   /** Each file fetched, by what is stored (D113): a file two workers list is one Blob. */
   readonly fileBlobs = new Map<string, Promise<Blob>>();
   /** Those of them still on their way, and the stored bytes since none was: what came, of what was asked for. */
@@ -40,10 +44,16 @@ export class FilesState {
   progress = { loaded: 0, total: 0 };
 }
 
-export function fallbackFields(me: EngineParts): { fallback?: string; fallbackInfo?: Fallback } {
+/** What a ready state says of the variant beside its index: why it is not the first, and what was passed over. */
+export function fallbackFields(me: EngineParts): {
+  fallback?: string;
+  fallbackInfo?: Fallback;
+  skipped?: readonly SkippedVariant[];
+} {
   return {
     ...(me.files.fallback ? { fallback: me.files.fallback } : {}),
     ...(me.files.fallbackInfo ? { fallbackInfo: me.files.fallbackInfo } : {}),
+    ...(me.files.skipped.length > 0 ? { skipped: Object.freeze([...me.files.skipped]) } : {}),
   };
 }
 
