@@ -9,7 +9,8 @@
  *   program, and the editor's lines stay the reader's. A worker that names `files` gets them as
  *   context; a file whose name is no relative path is left out.
  * - **The drawing.** Each rung draws the notes through the feature's part: CodeMirror on `basic`
- *   and `full` (`notes.editor.ts`), the lines on `plain` and `none` (`notes.lines.ts`).
+ *   and `full` (`notes.editor.ts`), the lines on `plain` and `none` (`notes.lines.ts`). The files
+ *   are the snapshot's `files` too: on `plain` and `none` the view draws them above the code.
  *   The feature keeps the notes where the reader's edits moved them, so a remade editor draws them
  *   where they are: by the edits that made the code (`CodeChange.changes`), by the rule the
  *   parts follow in between (`reaches`), so that a span an edit showed stays shown. They are drawn
@@ -21,7 +22,7 @@
  * The table loads it for a playground with `notes`, `after` or `files`; a page with none of them
  * downloads none of it.
  */
-import { checkFiles, checkNotes, type Note } from "../../data/notes.ts";
+import { checkFiles, checkNotes, type Note, type SiblingFile } from "../../data/notes.ts";
 import { isFilePath, type Position } from "../../protocol/index.ts";
 import { offsetAt } from "../../protocol/text.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
@@ -65,6 +66,15 @@ export interface PlacedNote {
 export interface NoteFile {
   readonly name: string;
   readonly text: string;
+}
+
+/**
+ * The key of the `notes` feature (D96, D164): absent while it is not loaded, as for a playground
+ * with no `notes`, `after` or `files`.
+ */
+export interface NotesKeys {
+  /** The files beside the code a run sends: each a relative path, the first of a name. */
+  readonly files?: readonly Readonly<SiblingFile>[];
 }
 
 /** What a drawing part asks the feature, and how it hears that the notes changed. */
@@ -209,6 +219,8 @@ export const notes = coreFeature({
     };
     read();
     restart();
+    // The files in the snapshot: the `plain` and `none` rungs draw them in a region (D164).
+    const slice = host.slice<Required<NotesKeys>>({ files });
 
     const contribution = host.document.contribute(() => {
       if (after === undefined && files.length === 0) return undefined;
@@ -232,7 +244,10 @@ export const notes = coreFeature({
     };
     /** What follows a change `current()` found: the document is composed again, the parts draw. */
     const follow = (why: "options" | "code" | undefined) => {
-      if (why === "options") contribution.invalidate();
+      if (why === "options") {
+        contribution.invalidate();
+        slice.set({ files });
+      }
       if (why) redraw();
     };
     /** Brings the notes up to date as a part or the page reads them; what follows, after. */

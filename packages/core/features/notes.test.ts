@@ -3,8 +3,8 @@
  * Node (`node-rig.ts`): what it adds to the document a run and the language server read, which
  * notes it keeps for which code, and the hover asked again.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Note } from "../../data/notes.ts";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import type { Note, SiblingFile } from "../../data/notes.ts";
 import { applyTextChanges } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
@@ -13,7 +13,7 @@ import type { CodeChange } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 import { lsp } from "./lsp.ts";
 import { echoLanguage } from "./node-rig.ts";
-import { notes, SETTLE_MS } from "./notes.ts";
+import { type NotesKeys, notes, SETTLE_MS } from "./notes.ts";
 import { FEATURES } from "./table.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -148,14 +148,20 @@ describe("the notes feature (D96)", () => {
   }, 30000);
 
   it("follows the options, and sends no files from a list their schema refuses", async () => {
+    expectTypeOf<NotesKeys["files"]>().toEqualTypeOf<
+      readonly Readonly<SiblingFile>[] | undefined
+    >();
     const model = echoModel({ code: "abc", after: "tail" });
     model.use(notes);
     const run = async () => JSON.stringify((await model.run("run")).outputs["run"]?.items);
     expect(model.code).toBe("abc");
     expect(await run()).toContain("abc\\ntail");
+    expect((model.snapshot as NotesKeys).files).toEqual([]);
     model.update({ after: "other", files: [{ name: "lib.echo", text: "lib" }] });
     expect(await run()).toContain("abc\\nother");
     expect(await run()).toContain("[file lib.echo: 3]");
+    // The snapshot holds the files a run sends, for a view to draw (D164).
+    expect((model.snapshot as NotesKeys).files).toEqual([{ name: "lib.echo", text: "lib" }]);
     // A list with one file that is not one (a name that is no text) is no files.
     model.update({
       files: [{ name: "lib.echo", text: "lib" }, { name: 1 }] as unknown as {
@@ -164,6 +170,7 @@ describe("the notes feature (D96)", () => {
       }[],
     });
     expect(await run()).not.toContain("[file");
+    expect((model.snapshot as NotesKeys).files).toEqual([]);
     model.update({ after: undefined, files: undefined });
     expect(await run()).not.toContain("other");
   }, 30000);

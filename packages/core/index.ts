@@ -174,7 +174,11 @@ export type { TextChange } from "./changes.ts";
 export type { DiffKind, DiffLine, LineDiff } from "./diff.ts";
 export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
 export { type MarksApi, marks as marksFeature } from "./features/marks.ts";
-export { type NotesApi, notes as notesFeature } from "./features/notes.ts";
+export {
+  type NotesApi,
+  type NotesKeys,
+  notes as notesFeature,
+} from "./features/notes.ts";
 export { type RemoteApi, remote as remoteFeature } from "./features/remote.ts";
 export { type SessionApi, session as sessionFeature } from "./features/session.ts";
 export { type ShareApi, share as shareFeature } from "./features/share.ts";
