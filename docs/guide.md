@@ -288,6 +288,13 @@ It checks:
   view, and a tag's detail on the first tagged item of any example, at its end or, for an output
   that needs a place, at the end of its lines (checks named `steps: …`).
 
+It runs these checks once for each variant, by index as `startPackage`'s `variant` counts them,
+each named by its workers' runtimes (`server:js`; with its index after a variant of the same
+name, `server:js#1`). A variant whose probes this Node.js lacks is skipped, with the probes it
+lacks. Every variant that ran after the first must answer as the first did: the same
+`serverInfo` at `initialize` (the language and its version) and, on each example, what Run shows
+and its statuses (`server:js#1: as server:js`).
+
 | Option | Needs | Passes when |
 |---|---|---|
 | `diagnostic` | `text` | the server reports at least one diagnostic: the first list it publishes, or, for a variant that declares `checking` (the kit names it), the last one once a `playground/checking` says nothing is left to check |

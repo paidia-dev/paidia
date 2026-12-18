@@ -16,12 +16,17 @@ import {
 
 const fixture = join(import.meta.dirname, "fixtures", "echo");
 
-/** A copy of the echo package, changed by `edit`, assembled. */
-async function echo(edit: (server: string, source: ManifestSource) => string = (s) => s) {
+/** A copy of the echo package, changed by `edit`, assembled; `second`, a `second.js` made from its `server.js`. */
+async function echo(
+  edit: (server: string, source: ManifestSource) => string = (s) => s,
+  second?: (server: string) => string,
+) {
   const dir = await mkdtemp(join(tmpdir(), "kit-"));
   await cp(fixture, dir, { recursive: true });
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
-  const server = edit(await readFile(join(dir, "server.js"), "utf8"), source);
+  const original = await readFile(join(dir, "server.js"), "utf8");
+  if (second) await writeFile(join(dir, "second.js"), second(original));
+  const server = edit(original, source);
   await writeFile(join(dir, "server.js"), server);
   await assemble(dir, source);
   return dir;
@@ -334,6 +339,31 @@ function whole(uri) {`,
     // Undeclared, the first list counts, as before: the empty one.
     expect(report(await checkPackage(await incremental(false), options))).toContain(
       "FAIL server:js: diagnostics: none for an erroneous document",
+    );
+  });
+
+  it("runs every variant and holds each to the first: the same language, the same results (D162)", async () => {
+    // A second variant of the echo worker, of another version, which greets otherwise; its runtime
+    // is the first's. The example has no expected text: only the first variant says what is right.
+    const dir = await echo(
+      (server, source) => {
+        const worker = source.workers[0] as ManifestSource["workers"][number];
+        const [first] = worker.variants as [ManifestSource["workers"][number]["variants"][number]];
+        const second = { ...first, entry: "second.js", files: ["second.js", "data/greeting.txt"] };
+        worker.variants = [first, second];
+        delete (source.examples[0] as { expected?: string }).expected;
+        return server;
+      },
+      (server) =>
+        server
+          .replace("data: greeting }", 'data: "hi, " }')
+          .replace('serverInfo: { name: "echo" }', 'serverInfo: { name: "echo", version: "2" }'),
+    );
+    const found = report(await checkPackage(dir, options));
+    // Each check once per variant, the second named by its index.
+    expect(found).toContain("ok   server:js#1: run on world");
+    expect(found).toContain(
+      `FAIL server:js#1: as server:js: serverInfo {"name":"echo","version":"2"}, the first variant's {"name":"echo"}; Run on world printed "hi, world\\n", the first variant "hello, world\\n"`,
     );
   });
 

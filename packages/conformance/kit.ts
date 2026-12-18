@@ -470,12 +470,19 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
 
   // 3–7, for each variant: variant i of every worker (the last one if a worker has fewer).
   const count = Math.max(...manifest.workers.map((w) => w.variants.length));
+  // What each variant that ran answered, to hold the others to the first (D162).
+  const ran: { label: string; record: VariantRecord }[] = [];
+  const labels = new Set<string>();
   for (let i = 0; i < count; i++) {
     const variants = manifest.workers.map((w) => ({
       worker: w,
       variant: w.variants[Math.min(i, w.variants.length - 1)] as Variant,
     }));
-    const label = variants.map((c) => `${c.worker.id}:${c.variant.runtime}`).join("+");
+    // A variant is named by its workers' runtimes, and by its index (`StartOptions.variant`) if an
+    // earlier one has the same name.
+    const named = variants.map((c) => `${c.worker.id}:${c.variant.runtime}`).join("+");
+    const label = labels.has(named) ? `${named}#${i}` : named;
+    labels.add(named);
     const missing = variants.flatMap((c) => (c.variant.probes ?? []).filter((p) => !hasProbe(p)));
     if (missing.length > 0) {
       note(`variant ${label}`, true, `skipped: this Node.js lacks ${missing.join(", ")}`);
@@ -485,9 +492,62 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
       worker: c.worker,
       start: () => startNodeWorker(dir, c.variant),
     }));
-    await checkVariant(dir, manifest, chosen, label, declaresChecking(manifest, i), options, note);
+    const record: VariantRecord = { runs: new Map() };
+    await checkVariant(
+      dir,
+      manifest,
+      chosen,
+      label,
+      declaresChecking(manifest, i),
+      options,
+      note,
+      record,
+    );
+    if (record.complete) ran.push({ label, record });
   }
+  const [first, ...others] = ran;
+  if (first)
+    for (const other of others) {
+      const differ = differences(first.record, other.record);
+      note(
+        `${other.label}: as ${first.label}`,
+        differ.length === 0,
+        differ.length === 0 ? undefined : differ.join("; "),
+      );
+    }
   return findings;
+}
+
+/**
+ * What a variant answered that every other must answer the same (D162): the language and its
+ * version (`serverInfo` at `initialize`), and for each example what Run shows and its statuses.
+ */
+interface VariantRecord {
+  server?: unknown;
+  readonly runs: Map<string, { printed: string; statuses: string[] }>;
+  /** It started and ran the examples. */
+  complete?: boolean;
+}
+
+/** Where `other` answered otherwise than `first`. */
+function differences(first: VariantRecord, other: VariantRecord): string[] {
+  const out: string[] = [];
+  if (!isDeepStrictEqual(other.server, first.server))
+    out.push(
+      `serverInfo ${JSON.stringify(other.server ?? null)}, the first variant's ${JSON.stringify(first.server ?? null)}`,
+    );
+  for (const [example, run] of first.runs) {
+    const got = other.runs.get(example);
+    if (got && got.printed !== run.printed)
+      out.push(
+        `Run on ${example} printed ${JSON.stringify(got.printed)}, the first variant ${JSON.stringify(run.printed)}`,
+      );
+    else if (got && !isDeepStrictEqual(got.statuses, run.statuses))
+      out.push(
+        `Run on ${example}: statuses ${got.statuses.join(", ")}, the first variant's ${run.statuses.join(", ")}`,
+      );
+  }
+  return out;
 }
 
 /**
@@ -612,6 +672,8 @@ async function checkVariant(
   declared: boolean,
   options: KitOptions,
   note: (check: string, ok: boolean, message?: string) => void,
+  /** Told what the variant answered, for the comparison of variants. */
+  record?: VariantRecord,
 ): Promise<void> {
   const patience = options.patienceMs ?? 60_000;
   const started = chosen.map((c) => ({ ...c, node: c.start() }));
@@ -647,6 +709,7 @@ async function checkVariant(
     // 3. initialize.
     const init = await client
       .request<{
+        serverInfo?: unknown;
         capabilities?: {
           hoverProvider?: unknown;
           completionProvider?: unknown;
@@ -679,6 +742,7 @@ async function checkVariant(
         return undefined;
       });
     if (!init) return;
+    if (record) record.server = init.serverInfo;
     named = workerFeatures(init);
     const playground = init.capabilities?.experimental?.playground;
     if (manifest.outputs.length === 0 && playground === undefined) note(at("initialize"), true);
@@ -1095,6 +1159,7 @@ async function checkVariant(
           }
         }
       }
+      record?.runs.set(example.name, { printed, statuses });
       if (example.expected) {
         if (options.update !== undefined) {
           await save(example, example.expected, printed);
@@ -1114,6 +1179,8 @@ async function checkVariant(
         );
       }
     }
+
+    if (record) record.complete = true;
 
     // 5b. A `change` output on a document it cannot be produced from.
     if (options.invalid) {
