@@ -461,3 +461,6 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `INPUT_TEXT_MAX` of `@paidia/protocol/internal` | `MAX_INPUT_TEXT_LENGTH`, also in `@paidia/protocol` (D163) | `sed -i 's/\bINPUT_TEXT_MAX\b/MAX_INPUT_TEXT_LENGTH/g'` |
 | `INPUT_PROMPT_MAX` of `@paidia/protocol/internal` | `MAX_INPUT_PROMPT_LENGTH`, also in `@paidia/protocol` (D163) | `sed -i 's/\bINPUT_PROMPT_MAX\b/MAX_INPUT_PROMPT_LENGTH/g'` |
 | `VENDOR_KIND_MAX` of `@paidia/protocol/internal` | `MAX_VENDOR_KIND_LENGTH`, also in `@paidia/protocol` (D163) | `sed -i 's/\bVENDOR_KIND_MAX\b/MAX_VENDOR_KIND_LENGTH/g'` |
+| a run's item from `serve()`, returned or emitted, that the host leaves out (one past `MAX_GOALS`, say): the rest was shown | the run ends with an `InternalError` that names the item, the field and the bound; the items before the misfit are sent, nothing from it on (D163) | none: keep the item within the limits |
+| `emit()`, or a run's answer, of a message longer than `MAX_MESSAGE_LENGTH`: the host dropped it, or refused the answer | a text or ANSI item is sent in pieces; any other item ends the run with an `InternalError` (D163) | none |
+| `serve({ features })` with a name not of a feature's form (a letter, then letters and digits, at most 32), or more than 64 names: the host read none | a `TypeError` of `serve()` (D163) | none |

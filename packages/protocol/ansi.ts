@@ -72,6 +72,41 @@ const ESCAPE = new RegExp(
   "g",
 );
 
+/** An SGR escape's parameters as numbers, an empty one as 0. */
+const numbers = (params: string | undefined): number[] =>
+  (params ?? "").split(";").map((n) => (n === "" ? 0 : Number(n)));
+
+/**
+ * The SGR escape that sets, from the default, the style `parseAnsi` has at the end of `text`; ""
+ * for the default. A text cut in two reads the same with it before the second part.
+ */
+export function sgrAt(text: string): string {
+  let s: Style = {};
+  for (const match of text.matchAll(ESCAPE)) if (match[2] === "m") s = apply(s, numbers(match[1]));
+  const codes = [
+    ...(s.bold ? [1] : []),
+    ...(s.dim ? [2] : []),
+    ...(s.italic ? [3] : []),
+    ...(s.underline ? [4] : []),
+    ...(s.inverse ? [7] : []),
+    ...(s.fg === undefined ? [] : [s.fg < 8 ? 30 + s.fg : 82 + s.fg]),
+    ...(s.bg === undefined ? [] : [s.bg < 8 ? 40 + s.bg : 92 + s.bg]),
+  ];
+  return codes.length === 0 ? "" : `${ESC}[${codes.join(";")}m`;
+}
+
+/** An escape sequence `ESCAPE` would read, begun but not ended: CSI or OSC, or an ESC alone. */
+const OPEN = /* @__PURE__ */ new RegExp(`^${ESC}(?:\\[[0-9;?]*|\\][^${BEL}${ESC}]*)?$`);
+
+/**
+ * Where `text` ends inside an escape sequence: the index of its ESC, or -1. Cut there, neither part
+ * holds half a sequence.
+ */
+export function openEscapeAt(text: string): number {
+  const at = text.lastIndexOf(ESC);
+  return at >= 0 && OPEN.test(text.slice(at)) ? at : -1;
+}
+
 export function parseAnsi(text: string): Run[] {
   const runs: Run[] = [];
   let style: Style = {};
@@ -86,11 +121,7 @@ export function parseAnsi(text: string): Run[] {
   for (const match of text.matchAll(ESCAPE)) {
     push(text.slice(at, match.index));
     at = match.index + match[0].length;
-    if (match[2] === "m")
-      style = apply(
-        style,
-        (match[1] ?? "").split(";").map((n) => (n === "" ? 0 : Number(n))),
-      );
+    if (match[2] === "m") style = apply(style, numbers(match[1]));
   }
   push(text.slice(at));
   return runs;

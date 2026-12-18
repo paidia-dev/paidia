@@ -29,26 +29,33 @@ import {
   ErrorCodes,
   FrameDecoder,
   failure,
+  featureList,
   formatIssues,
   hostKinds,
   hostNegotiation,
   type Id,
-  MAX_INPUT_PROMPT_LENGTH,
   isNotification,
   isRequest,
   isResponse,
   MAX_CHECKING_RANGES,
+  MAX_FEATURES,
+  MAX_INPUT_PROMPT_LENGTH,
+  MAX_MESSAGE_LENGTH,
   METHOD,
   type Method,
   notification,
+  openEscapeAt,
   optionValues,
   PROTOCOL_VERSION,
   parseMessage,
   type ResponseMessage,
+  type Schema,
   request,
+  sgrAt,
   success,
   validate,
 } from "../protocol/index.ts";
+import { deferred } from "../protocol/methods.ts";
 
 export interface Document {
   uri: string;
@@ -152,7 +159,16 @@ export interface ProduceContext {
   session?: string;
   /** What the host named at `initialize`. */
   host: HostInfo;
-  /** Stream items now, as `playground/items`. */
+  /**
+   * Stream items now, as `playground/items`. Each item is checked as the host checks it, and a text
+   * or ANSI item too long for one message (`MAX_MESSAGE_LENGTH`) is sent in pieces, cut between code
+   * points, outside escape sequences, each ANSI piece in the style of its cut. An item that does not
+   * fit, or is too long and cannot be cut (one with an `id`, a `ref` or `actions`, or of another
+   * kind), ends the run: the items before it are sent, nothing from it on, and the run's answer is
+   * the error that names it. The items a run returns are judged the same way. `emit` never throws
+   * for that, so it is safe in a runtime's output callback; it throws only once the host has
+   * cancelled the run.
+   */
   emit(items: Item[]): void;
   /**
    * A step of the request begins, named as the reader would name it ("the
@@ -242,7 +258,10 @@ export interface Server {
   /**
    * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1). `steps`,
    * `inspect` and `viewRange` are named for the server that has `step`, `inspect` or `viewRange`.
-   * Left out of the capability when empty, so a worker that names none is as version 1 was.
+   * Left out of the capability when empty, so a worker that names none is as version 1 was. A list
+   * the host would not read (a name not of a feature's form, a letter then up to 31 letters and
+   * digits, or more than `MAX_FEATURES` names) is a `TypeError` of `serve()`; a name of that form
+   * that no host knows is ignored.
    */
   features?: string[];
   /** More LSP server capabilities (hover and completion are set when handled). */
@@ -342,6 +361,53 @@ interface Run {
 }
 
 /**
+ * The longest text of one piece of a text or ANSI item that is cut to fit messages: a character
+ * takes at most 6 in JSON (`\u001f`), so a piece, the style it starts with and its message's frame
+ * stay within `MAX_MESSAGE_LENGTH`.
+ */
+const PIECE_LENGTH = MAX_MESSAGE_LENGTH / 8;
+
+/**
+ * An item as the pieces it is sent in: itself, or, for a text or ANSI item with a longer text than
+ * `PIECE_LENGTH` that only appends (no `id`, `ref` or `actions`), its text cut between code points.
+ * An ANSI cut moves before an escape sequence it would split, however long, and each later piece
+ * starts with the style in force at its cut (`sgrAt`), since the view draws each from the default.
+ * Shown one after another, each in a block of its own, the pieces read as the item.
+ */
+function pieces(item: Item): Item[] {
+  const ansi = item.kind === "text/x-ansi";
+  const data = item.data as string | { stream: string; text: string };
+  const text = typeof data === "string" ? data : data.text;
+  const appends = item.op === undefined || item.op === "append";
+  if (
+    (item.kind !== "text/plain" && !ansi) ||
+    text.length <= PIECE_LENGTH ||
+    !appends ||
+    item.id !== undefined ||
+    item.ref !== undefined ||
+    item.actions !== undefined
+  )
+    return [item];
+  const out: Item[] = [];
+  let carry = "";
+  for (let at = 0; at < text.length; ) {
+    let end = Math.min(at + PIECE_LENGTH, text.length);
+    if (end < text.length) {
+      // A surrogate pair stays whole, and so does an escape sequence (an OSC 8 link's long URL).
+      const code = text.charCodeAt(end - 1);
+      if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+      const open = () => (ansi ? openEscapeAt(text.slice(at, end)) : -1);
+      for (let cut = open(); cut > 0; cut = open()) end = at + cut;
+    }
+    const part = carry + text.slice(at, end);
+    out.push({ ...item, data: typeof data === "string" ? part : { ...data, text: part } });
+    if (ansi) carry = sgrAt(part);
+    at = end;
+  }
+  return out;
+}
+
+/**
  * A method the library handles itself, and whether its parameters are checked by the row first:
  * a request that does not fit is answered with `InvalidParams`, a notification dropped.
  * `initialize`, `shutdown` and `exit` read nothing of theirs, and a client may send `null` where
@@ -352,11 +418,128 @@ interface Handling {
   readonly handle: (params: never, run: Run) => unknown;
 }
 
+/**
+ * What is wrong with what the worker says by its method's row, as the host judges it
+ * (docs/protocol.md §4.5): `schema` (a request's `result`, or a notification's `params`), and each
+ * entry of the lists the row judges one by one (the items of a run); undefined if nothing is. The
+ * answer of a language server's request (`deferred`) is the page's to read. The value is checked as
+ * it is, before JSON: one that JSON changes (`NaN`, a `toJSON`) may still fit here and not there.
+ */
+function unfit(row: Method, schema: Schema<unknown>, value: unknown): string | undefined {
+  if (schema === deferred) return undefined;
+  const read = validate(schema, value);
+  if (!read.ok) return formatIssues(read.issues);
+  for (const [list, entry] of Object.entries(row.entries ?? {})) {
+    const entries: unknown = (value as Record<string, unknown>)[list];
+    if (!Array.isArray(entries)) continue;
+    for (const [i, one] of entries.entries()) {
+      const fits = validate(entry, one);
+      if (!fits.ok)
+        return formatIssues(
+          fits.issues.map(({ path, message }) => ({
+            path: path ? `${list}[${i}].${path}` : `${list}[${i}]`,
+            message,
+          })),
+        );
+    }
+  }
+  return undefined;
+}
+
+/** The items of a run's answer, if it has a list of them. */
+function itemsOf(answer: unknown): Item[] | undefined {
+  const items =
+    typeof answer === "object" && answer !== null
+      ? (answer as { items?: unknown }).items
+      : undefined;
+  return Array.isArray(items) ? (items as Item[]) : undefined;
+}
+
+/**
+ * A message's JSON, `method` the one it is of or answers. One longer than `MAX_MESSAGE_LENGTH` is an
+ * `RpcError` here, as the host would drop it.
+ */
+function encode(method: string, message: object): string {
+  const text = JSON.stringify(message);
+  if (text.length > MAX_MESSAGE_LENGTH)
+    throw new RpcError(
+      ErrorCodes.InternalError,
+      `${method}: a message of ${text.length} characters is longer than ${MAX_MESSAGE_LENGTH}`,
+    );
+  return text;
+}
+
 /** Runs `server` on `endpoint` until the worker ends; gives what it sends of its own accord. */
 export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Serving {
+  const implied = [
+    ...(server.inspect ? ["inspect"] : []),
+    ...(server.step ? ["steps"] : []),
+    ...(server.viewRange ? ["viewRange"] : []),
+  ];
+  const features = [...new Set([...(server.features ?? []), ...implied])];
+  const listed = validate(featureList(MAX_FEATURES), features);
+  if (!listed.ok) throw new TypeError(`serve: features: ${formatIssues(listed.issues)}`);
   const documents = new Map<string, Document>();
   const running = new Map<Id, AbortController>();
-  const send = (message: object) => endpoint.post(JSON.stringify(message));
+  const send = (message: { readonly method: string }) =>
+    endpoint.post(encode(message.method, message));
+
+  /**
+   * Sends a run's items (`ctx.emit`, and an answer's too long for its message): checked by the row
+   * of `playground/items`, in as many messages as they need, each item cut into `pieces` where it
+   * must be. The error that ends the run if one does not fit or cannot be cut: the items before it
+   * are sent, nothing from it on.
+   */
+  const stream = (request: Id, items: readonly Item[]): RpcError | undefined => {
+    const name = METHOD.items.name;
+    const wrong = unfit(METHOD.items, METHOD.items.params, { request, items });
+    const misfit =
+      wrong === undefined
+        ? items.length
+        : items.findIndex(
+            (one) =>
+              unfit(METHOD.items, METHOD.items.params, { request, items: [one] }) !== undefined,
+          );
+    const sent = items.slice(0, Math.max(misfit, 0));
+    const ended =
+      wrong === undefined
+        ? undefined
+        : new RpcError(
+            ErrorCodes.InternalError,
+            `${name}: the items do not fit the protocol: ${wrong}`,
+          );
+    if (sent.length === 0) return ended;
+    const whole = JSON.stringify(notification(name, { request, items: sent }));
+    if (whole.length <= MAX_MESSAGE_LENGTH) {
+      endpoint.post(whole);
+      return ended;
+    }
+    const frame = JSON.stringify(notification(name, { request, items: [] })).length;
+    let batch: Item[] = [];
+    let length = frame;
+    const flush = () => {
+      if (batch.length > 0)
+        endpoint.post(JSON.stringify(notification(name, { request, items: batch })));
+      batch = [];
+      length = frame;
+    };
+    for (const piece of sent.flatMap(pieces)) {
+      // An item's JSON, and the comma before it.
+      const size = JSON.stringify(piece).length + 1;
+      if (frame + size > MAX_MESSAGE_LENGTH) {
+        flush();
+        return new RpcError(
+          ErrorCodes.InternalError,
+          `${name}: an item of ${size} characters is longer than a message of ${MAX_MESSAGE_LENGTH}, and only a text or ANSI item that appends, with no id, ref or actions, is cut`,
+        );
+      }
+      if (length + size > MAX_MESSAGE_LENGTH) flush();
+      batch.push(piece);
+      length += size;
+    }
+    flush();
+    return ended;
+  };
   let initialized = false;
   let host: HostInfo = { features: [], kinds: [] };
   /** The worker's own requests of the host, each waiting for its answer (D97). */
@@ -451,12 +634,6 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   on(METHOD.initialize, false, (params) => {
     initialized = true;
     host = { ...hostNegotiation(params), kinds: hostKinds(params) };
-    const implied = [
-      ...(server.inspect ? ["inspect"] : []),
-      ...(server.step ? ["steps"] : []),
-      ...(server.viewRange ? ["viewRange"] : []),
-    ];
-    const features = [...new Set([...(server.features ?? []), ...implied])];
     const capabilities: Record<string, unknown> = {
       textDocumentSync: 1,
       ...(server.hover ? { hoverProvider: true } : {}),
@@ -606,19 +783,48 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     if (row && handling) {
       const misfit = fits(row, handling, params);
       if (misfit !== undefined) throw new RpcError(ErrorCodes.InvalidParams, misfit);
+      /** What ended the run from inside `emit`: its answer, once the handler returns. */
+      let ended: RpcError | undefined;
       const run: Run = {
         id,
         signal,
         emit: (items) => {
           if (signal.aborted) throw new Cancelled();
-          send(notification(METHOD.items.name, { request: id, items }));
+          ended ??= stream(id, items);
         },
         step: (name) => {
           if (signal.aborted) throw new Cancelled();
           send(notification(METHOD.progress.name, { request: id, step: name.slice(0, 200) }));
         },
       };
-      return handling.handle(params as never, run);
+      // An answer the host would refuse goes out as an error that says why (docs/protocol.md §4.5).
+      let answer: unknown;
+      try {
+        answer = await handling.handle(params as never, run);
+      } catch (error) {
+        throw ended ?? error;
+      }
+      if (ended) throw ended;
+      const wrong = row.result && unfit(row, row.result, answer);
+      // A run's items in its answer go as emitted ones do where they must: streamed before it,
+      // when one does not fit or the answer is too long for a message.
+      const items = row.entries?.["items"] && itemsOf(answer);
+      if (
+        items &&
+        (wrong !== undefined || JSON.stringify(success(id, answer)).length > MAX_MESSAGE_LENGTH) &&
+        unfit(row, row.result as Schema<unknown>, { ...(answer as object), items: [] }) ===
+          undefined
+      ) {
+        const error = stream(id, items);
+        if (error) throw error;
+        return { ...(answer as object), items: [] };
+      }
+      if (wrong !== undefined)
+        throw new RpcError(
+          ErrorCodes.InternalError,
+          `${row.name}: the answer does not fit the protocol: ${wrong}`,
+        );
+      return answer;
     }
     const own = server.requests;
     const custom = own && Object.hasOwn(own, method) ? own[method] : undefined;
@@ -649,30 +855,30 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     }
     const controller = new AbortController();
     running.set(message.id, controller);
-    void handle(message.method, message.params, message.id, controller.signal)
-      .then(
-        (result) => {
-          send(
-            controller.signal.aborted
-              ? failure(message.id, ErrorCodes.RequestCancelled, "cancelled")
-              : success(message.id, result),
-          );
-        },
-        (error: unknown) => {
-          if (controller.signal.aborted || error instanceof Cancelled)
-            send(failure(message.id, ErrorCodes.RequestCancelled, "cancelled"));
-          else if (error instanceof RpcError)
-            send(failure(message.id, error.code, error.message, error.data));
-          else
-            send(
-              failure(
-                message.id,
-                ErrorCodes.InternalError,
-                error instanceof Error ? error.message : String(error),
-              ),
+    const failed = (error: unknown): ResponseMessage =>
+      controller.signal.aborted || error instanceof Cancelled
+        ? failure(message.id, ErrorCodes.RequestCancelled, "cancelled")
+        : error instanceof RpcError
+          ? failure(message.id, error.code, error.message, error.data)
+          : failure(
+              message.id,
+              ErrorCodes.InternalError,
+              error instanceof Error ? error.message : String(error),
             );
-        },
-      )
+    void handle(message.method, message.params, message.id, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) throw new Cancelled();
+        // An answer past `MAX_MESSAGE_LENGTH` throws here, and goes out as the error.
+        endpoint.post(encode(message.method, success(message.id, result)));
+      })
+      .catch((error: unknown) => {
+        try {
+          endpoint.post(encode(message.method, failed(error)));
+        } catch (long) {
+          // An error whose `data` is past the limit: the reason, without the data.
+          endpoint.post(encode(message.method, failed(long)));
+        }
+      })
       .finally(() => running.delete(message.id));
   });
 

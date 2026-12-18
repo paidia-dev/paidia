@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { MAX_CHECKING_RANGES, type Range } from "../protocol/index.ts";
+import {
+  MAX_CHECKING_RANGES,
+  MAX_GOALS,
+  MAX_INSPECT_CONTENTS_LENGTH,
+  MAX_MESSAGE_LENGTH,
+  type Range,
+} from "../protocol/index.ts";
+import { type Item, parseAnsi } from "../protocol/public.ts";
 import { type ProduceContext, RpcError, serve } from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
@@ -62,6 +69,138 @@ describe("serve", () => {
     expect(answer(5)).toMatchObject({
       error: { code: -32001, message: "refused", data: { line: 3 } },
     });
+  });
+
+  it("keeps the protocol's limits: cuts a long print, and ends a run with an item it cannot send, never throwing from emit (D163)", async () => {
+    const out: Record<string, unknown>[] = [];
+    const lengths: number[] = [];
+    const threw: unknown[] = [];
+    let receive: (text: string) => void = () => {};
+    const goals = {
+      kind: "application/vnd.playground.goals+json",
+      data: {
+        goals: Array.from({ length: MAX_GOALS + 1 }, () => ({
+          hypotheses: [],
+          conclusion: { text: "x" },
+        })),
+      },
+    };
+    // One print longer than a message, a character of two code units across the first cut.
+    const print = `${"x".repeat(MAX_MESSAGE_LENGTH / 8 - 1)}\u{1F600}${"y".repeat(MAX_MESSAGE_LENGTH)}`;
+    const long = "x".repeat(MAX_MESSAGE_LENGTH);
+    // A red ANSI print, its escape across the first cut.
+    const colour = `${"x".repeat(MAX_MESSAGE_LENGTH / 8 - 3)}\u001b[31m${"y".repeat(MAX_MESSAGE_LENGTH)}`;
+    const emitting =
+      (...batches: Item[][]) =>
+      ({ emit }: ProduceContext) => {
+        for (const items of batches)
+          try {
+            emit(items);
+          } catch (error) {
+            threw.push(error);
+          }
+        return "ok" as const;
+      };
+    serve(
+      {
+        name: "toy",
+        outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
+        produce: {
+          returned: () => ({ status: "ok", items: [goals] }),
+          huge: () => ({ status: "ok", items: [{ kind: "text/plain", data: long }] }),
+          print: emitting([{ kind: "text/plain", data: print }]),
+          unfit: emitting(
+            [{ kind: "text/plain", data: "before" }, goals],
+            [{ kind: "text/plain", data: "after" }],
+          ),
+          whole: emitting([{ kind: "text/plain", id: "w", data: long }]),
+          colour: emitting([{ kind: "text/x-ansi", data: { stream: "stdout", text: colour } }]),
+        },
+        requests: { "toy/long": () => long },
+      },
+      {
+        post: (m) => {
+          lengths.push(m.length);
+          out.push(JSON.parse(m) as Record<string, unknown>);
+        },
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    const send = (message: object) => receive(JSON.stringify({ jsonrpc: "2.0", ...message }));
+    send({ id: 1, method: "initialize", params: {} });
+    send({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 1, text: "" } },
+    });
+    const outputs = ["returned", "huge", "print", "unfit", "whole", "colour"];
+    for (const [i, output] of outputs.entries())
+      send({
+        id: i + 2,
+        method: "playground/produce",
+        params: { output, textDocument: { uri }, trigger: "run" },
+      });
+    send({ id: 8, method: "toy/long", params: {} });
+    await new Promise((r) => setTimeout(r, 0));
+    const answer = (id: number) => out.find((m) => m["id"] === id);
+    const items = (id: number) =>
+      out
+        .filter((m) => m["method"] === "playground/items")
+        .map((m) => m["params"] as { request: number; items: { data: string }[] })
+        .filter((p) => p.request === id);
+    const texts = (id: number) => items(id).flatMap((p) => p.items.map((it) => it.data));
+    // A returned item is judged as an emitted one: one the host would refuse ends the run with an
+    // error that names the field and the bound.
+    expect(answer(2)).toMatchObject({
+      error: {
+        code: -32603,
+        message: `playground/items: the items do not fit the protocol: items[0]: data.goals: more than ${MAX_GOALS} items`,
+      },
+    });
+    // A print arrives whole, returned or emitted, in messages that each fit, cut between code points.
+    expect(answer(3)).toMatchObject({ result: { status: "ok", items: [] } });
+    expect(texts(3).join("")).toBe(long);
+    expect(answer(4)).toMatchObject({ result: { status: "ok" } });
+    expect(texts(4).length).toBeGreaterThan(1);
+    expect(texts(4).join("")).toBe(print);
+    expect(texts(4).some((piece) => /[\uD800-\uDBFF]$/.test(piece))).toBe(false);
+    expect(Math.max(...lengths)).toBeLessThanOrEqual(MAX_MESSAGE_LENGTH);
+    // A cut moves before an escape it would split, and each later piece starts red.
+    const coloured = (texts(7) as unknown as { text: string }[]).map(({ text }) => parseAnsi(text));
+    expect(coloured.length).toBeGreaterThan(2);
+    expect(coloured[0]?.map((run) => run.classes)).toEqual([""]);
+    for (const runs of coloured.slice(1))
+      expect(runs.map((run) => run.classes)).toEqual(["pg-ansi-fg-1"]);
+    expect(
+      coloured
+        .flat()
+        .map((run) => run.text)
+        .join(""),
+    ).toBe(colour.replace("\u001b[31m", ""));
+    // An item that does not fit, or cannot be cut, ends the run: the items before it are sent,
+    // nothing from it on.
+    expect(answer(5)).toMatchObject({
+      error: {
+        code: -32603,
+        message: `playground/items: the items do not fit the protocol: items[1]: data.goals: more than ${MAX_GOALS} items`,
+      },
+    });
+    expect(texts(5)).toEqual(["before"]);
+    expect(answer(6)).toMatchObject({
+      error: { code: -32603, message: expect.stringContaining("playground/items: an item of") },
+    });
+    expect(items(6)).toEqual([]);
+    // An answer past a message's length with no items to stream is the error.
+    expect(answer(8)).toMatchObject({
+      error: {
+        code: -32603,
+        message: expect.stringMatching(
+          `^toy/long: a message of \\d+ characters is longer than ${MAX_MESSAGE_LENGTH}$`,
+        ),
+      },
+    });
+    expect(threw).toEqual([]);
   });
 
   it("calls a class's hover, completion and action as its methods", async () => {
@@ -276,6 +415,8 @@ describe("negotiation and run inputs (D84)", () => {
     b.init();
     await b.tick();
     expect(capability(b.out)["features"]).toEqual(["steps", "inspect"]);
+    // A list the host would not read is the server's error, at once.
+    expect(() => begin(["view-range"])).toThrow(TypeError);
   });
 
   it("hands the output the inputs, the options with defaults, and what the host named", async () => {
@@ -530,7 +671,12 @@ describe("stepping, checking, the lines in view and a tag's detail (D95)", () =>
           to === "next"
             ? { line: (from?.line ?? -1) + 1, character: 0 }
             : { line: 0, character: 0 },
-        inspect: ({ tag }) => (tag === "t1" ? { contents: "`nat`" } : null),
+        inspect: ({ tag }) =>
+          tag === "t1"
+            ? { contents: "`nat`" }
+            : tag === "long"
+              ? { contents: "x".repeat(MAX_INSPECT_CONTENTS_LENGTH + 1) }
+              : null,
         viewRange: (_document, range) => void views.push(range),
       },
       {
@@ -569,6 +715,7 @@ describe("stepping, checking, the lines in view and a tag's detail (D95)", () =>
     const asked = { output: "goals", textDocument: { uri }, item: "g" };
     send({ id: 5, method: "playground/inspect", params: { ...asked, tag: "t1" } });
     send({ id: 6, method: "playground/inspect", params: { ...asked, tag: "t2" } });
+    send({ id: 7, method: "playground/inspect", params: { ...asked, tag: "long" } });
     const range = { start: at, end: { line: 2, character: 0 } };
     send({ method: "playground/viewRange", params: { textDocument: { uri }, range } });
     send({ method: "playground/viewRange", params: { textDocument: { uri: "other" }, range } });
@@ -586,6 +733,12 @@ describe("stepping, checking, the lines in view and a tag's detail (D95)", () =>
     expect(answer(4)).toMatchObject({ error: { code: -32602 } });
     expect(answer(5)).toMatchObject({ result: { contents: "`nat`" } });
     expect(answer(6)).toMatchObject({ result: { contents: "" } });
+    expect(answer(7)).toMatchObject({
+      error: {
+        code: -32603,
+        message: `playground/inspect: the answer does not fit the protocol: contents: longer than ${MAX_INSPECT_CONTENTS_LENGTH}`,
+      },
+    });
     expect(views).toEqual([range]);
   });
 

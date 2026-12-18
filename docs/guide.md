@@ -127,7 +127,9 @@ In TypeScript, `serve()` takes `step`, `inspect` and `viewRange` handlers and re
 Step controls (`toolbar="step-back step step-to"`).
 
 **In TypeScript**, `serve()` does all of this: you write the handlers
-(`templates/typescript/src/server.ts`). Import it from `@paidia/worker`, and the protocol's
+(`templates/typescript/src/server.ts`). It checks each answer and each emitted item against
+the protocol's limits (the `MAX_*` of `@paidia/protocol`) and ends a run that breaks one with an
+error that names the bound. Import it from `@paidia/worker`, and the protocol's
 types from `@paidia/protocol`: npm packages, installed as
 [frameworks.md](frameworks.md#installing-from-the-nix-store) says. In this repository they are `packages/worker` and `packages/protocol`, which the
 templates import by path.
@@ -139,9 +141,9 @@ templates import by path.
   method, with its capability in `capabilities`.
 - A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and
   `firstLine`, streams with `emit(items)`, announces steps with `step(name)`, and sees a cancel
-  on `signal`. It returns a status, or a status and items. Each `emit` is one message: past 1000 a second
-  for a run they wait, and past 16 MiB waiting the run fails (`docs/protocol.md` §4.5). Emit
-  lines in batches, not one by one.
+  on `signal`. It returns a status, or a status and items. Each `emit` is one message, or several
+  for a text too long for one: past 1000 a second for a run they wait, and past 16 MiB waiting
+  the run fails (`docs/protocol.md` §4.5). Emit lines in batches, not one by one.
 
 **In another language**, write a function `handle(message: string)` and a JavaScript
 glue of a few lines:

@@ -497,6 +497,14 @@ A request gets one answer. Members the schemas do not name are ignored, as every
 **The limits by name.** `@paidia/protocol` exports each bound a worker keeps, as a number named
 `MAX_*`: a count (`MAX_GOALS`), or with `_LENGTH` a string's length in UTF-16 code units, as
 JavaScript's `length` counts it (`MAX_INSPECT_CONTENTS_LENGTH`). `schemas/` holds the same bounds.
+`serve()` checks what it sends by its method's schema, a run's items each as the host does, and
+keeps each message within `MAX_MESSAGE_LENGTH`. A text or ANSI item too long for one message is
+sent in pieces, cut between code points and never inside an escape sequence; an ANSI piece starts
+with the style in force at its cut. A run's answer too long for one message sends its items so,
+before it. Anything else that does not fit ends the request: its answer is an `InternalError`
+(-32603) whose message names the method, the field and the bound; the items before the misfit
+are sent, nothing from it on. Returned and emitted items are judged alike. The host's own rule
+above still holds for a worker without `serve()`: it leaves out the one item.
 
 A language server's own requests get the answers of a client that has nothing to give, whether a
 document is open or not, until the last playground that spoke to the server closes; then
