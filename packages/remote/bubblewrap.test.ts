@@ -10,9 +10,11 @@ import {
   chmodSync,
   closeSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readdirSync,
+  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +22,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { encodeFrame, FrameDecoder } from "../protocol/index.ts";
 import { bubblewrap, bubblewrapArgs, jailCommand } from "./bubblewrap.ts";
+import { tasksBudget } from "./cgroup.ts";
 import { sandboxFromFlags } from "./sandboxes.ts";
 import type { Jail, JailLimits } from "./sandbox.ts";
 
@@ -31,6 +34,7 @@ const limits: JailLimits = {
   wallSeconds: 60,
   idleSeconds: 60,
   busyMs: 60_000,
+  pids: 128,
 };
 
 describe("bubblewrapArgs", () => {
@@ -154,6 +158,51 @@ describe("Landlock", () => {
   });
 });
 
+describe("the jail's cgroup", () => {
+  it("gets the jail's process count as pids.max before the jail's first instruction", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "cgroup-"));
+    // A cgroup root as a delegated one looks; nothing in it is the kernel's.
+    const root = join(dir, "root");
+    mkdirSync(root);
+    writeFileSync(join(root, "cgroup.controllers"), "cpu memory pids\n");
+    const program = (name: string, body: string) => {
+      const file = join(dir, name);
+      writeFileSync(file, `#!/bin/sh\n${body}\n`);
+      chmodSync(file, 0o755);
+      return file;
+    };
+    const seen = join(dir, "pids.max");
+    const box = bubblewrap({
+      seccomp: program("filter", ""),
+      landlock: program("landlock", "echo 0"),
+      warn: () => {},
+      cgroupRoot: root,
+      // The shell that starts a jail is given its cgroup (`sh -c <script> <cgroup> …`): this one
+      // keeps the limit it finds there, and starts nothing.
+      sh: program("sh", `cp "$3/pids.max" ${seen}`),
+    });
+    const jail = await box.spawn(
+      { command: ["/bin/true"], env: {}, closure: [], engine: dir },
+      { ...limits, pids: 77 },
+    );
+    await jail.exited;
+    expect(readFileSync(seen, "utf8")).toBe("77");
+  });
+});
+
+describe("the service's tasks", () => {
+  it("are the least pids.max of its cgroup and every one above it", async () => {
+    const mount = mkdtempSync(join(tmpdir(), "cgroups-"));
+    const own = join(mount, "system.slice", "remote.service", "supervisor");
+    mkdirSync(own, { recursive: true });
+    expect(await tasksBudget(own, mount)).toBe(Infinity);
+    writeFileSync(join(own, "pids.max"), "max\n");
+    writeFileSync(join(mount, "system.slice", "remote.service", "pids.max"), "8192\n");
+    writeFileSync(join(mount, "system.slice", "pids.max"), "500\n");
+    expect(await tasksBudget(own, mount)).toBe(500);
+  });
+});
+
 describe.skipIf(!seccomp || !landlock)("the launcher", () => {
   it("reports a refused Landlock call instead of an ABI of 0", () => {
     // Under the jail's own filter, which refuses the Landlock calls with EPERM.
@@ -260,13 +309,7 @@ describe.skipIf(!seccomp || !landlock || !existsSync("/sys/fs/cgroup"))("the jai
       for (let i = 0; i < 1000; i++) { try { spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"]); } catch {} }
       setInterval(() => {}, 1000);
     `,
-      {},
-      bubblewrap({
-        seccomp: seccomp as string,
-        landlock: landlock as string,
-        pollMs: 100,
-        pids: 8,
-      }),
+      { pids: 8 },
     );
     expect((await jail.exited).limit).toBe("processes");
     expect(cgroups()).toEqual([]);

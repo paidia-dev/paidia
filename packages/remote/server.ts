@@ -20,7 +20,7 @@ import { WebSocketServer } from "ws";
 import { CloseCodes, type Info, MIN_SECRET_BYTES, REMOTE_SUBPROTOCOLS } from "../protocol/index.ts";
 import { Admission, type AdmissionLimits } from "./admission.ts";
 import { isLoopbackHost, trustedList } from "./address.ts";
-import { memoryBudget } from "./cgroup.ts";
+import { memoryBudget, tasksBudget } from "./cgroup.ts";
 import { loadEngines } from "./engines.ts";
 import { type LimitSettings, readSettings, withSettings } from "./limits.ts";
 import type { JailLimits, Sandbox } from "./sandbox.ts";
@@ -96,6 +96,7 @@ export function defaultLimits(cpus: number, memoryBytes: number): RemoteLimits {
     wallSeconds: 1800,
     idleSeconds: 600,
     busyMs: 60_000,
+    pids: 128,
   };
   return {
     jails: Math.max(1, Math.min(2 * cpus, Math.floor(memoryBytes / (512 * MiB)))),
@@ -123,6 +124,8 @@ export function defaultLimits(cpus: number, memoryBytes: number): RemoteLimits {
       wallSeconds: 7200,
       idleSeconds: 3600,
       busyMs: 600_000,
+      // As the default: every jail may reach its cap, and the service's TasksMax= holds them all.
+      pids: 128,
     },
     defaults,
     floors: {},
@@ -155,6 +158,25 @@ export function checkFloors(
         `limits.floors.${key} (${floor} s) is above limits.${field} (${limits[field]} ms)`,
       );
   }
+}
+
+/** The tasks the supervisor keeps beside its jails: its own threads, and the shells that start jails. */
+export const SUPERVISOR_TASKS = 64;
+
+/** How many jails of `pids` tasks each fit `tasks` (`tasksBudget`, ./cgroup.ts) beside the supervisor. */
+export const jailsWithin = (pids: number, tasks: number): number =>
+  Math.floor((tasks - SUPERVISOR_TASKS) / pids);
+
+/**
+ * Fails, naming the limits, when `jails` jails at `caps.pids` each and the supervisor's own tasks
+ * are more than `tasks`, the service's `pids.max` (`TasksMax=`): the service's limit would then
+ * fail a jail's process before the jail's own does.
+ */
+export function checkTasks(limits: Pick<RemoteLimits, "jails" | "caps">, tasks: number): void {
+  if (limits.jails > jailsWithin(limits.caps.pids, tasks))
+    throw new Error(
+      `limits.jails (${limits.jails}) times limits.caps.pids (${limits.caps.pids}), and the supervisor's ${SUPERVISOR_TASKS}, are more than the service's pids.max (${tasks}): raise TasksMax=, or lower one of them`,
+    );
 }
 
 /**
@@ -206,6 +228,8 @@ export interface RemoteOptions {
   path?: string;
   /** Start in maintenance: new hellos are refused with 4503 `maintenance` (D93). */
   maintenance?: boolean;
+  /** Where the start's notices go (default `console.warn`): an engine whose sessions every one is refused. */
+  warn?: (message: string) => void;
   log?: (event: LogEvent) => void;
 }
 
@@ -267,19 +291,30 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
     settings,
   );
   checkFloors(limits);
-  // Jails are admitted so that their default memory fits the service's.
+  // A sandbox that contains nothing limits no jail's tasks.
+  const tasks = sandbox.unsafe ? Infinity : await tasksBudget();
+  // Jails are admitted so that their default memory, and their tasks at the cap, fit the service's.
   if (settings.jails === undefined)
     limits.jails = Math.max(
       1,
       Math.min(
         2 * availableParallelism(),
         Math.floor((await memoryBudget()) / (limits.defaults.memoryMiB * MiB)),
+        jailsWithin(limits.caps.pids, tasks),
       ),
     );
+  checkTasks(limits, tasks);
   const engines = await loadEngines(
     options.engines,
     options.mounts ? { mounts: options.mounts } : {},
   );
+  const warn = options.warn ?? ((message: string) => console.warn(message));
+  for (const [name, engine] of engines)
+    for (const [worker, entry] of Object.entries(engine.spec.workers))
+      if ((entry.limits?.pids ?? 0) > limits.caps.pids)
+        warn(
+          `engine ${name}: worker ${worker} needs ${entry.limits?.pids} processes, above limits.caps.pids (${limits.caps.pids}): its sessions are refused (4507 processes)`,
+        );
   const trusted = options.trustedProxies ? trustedList(options.trustedProxies) : undefined;
   const source = options.source === false ? undefined : (options.source ?? SOURCE);
   const path = options.path ?? "/";

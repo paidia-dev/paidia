@@ -39,6 +39,32 @@ export async function memoryBudget(): Promise<number> {
 }
 
 export const CGROUP_MOUNT = "/sys/fs/cgroup";
+
+/**
+ * The tasks this service may hold: the least `pids.max` of its cgroup (`own`, default this
+ * process's) and every one above it up to the mount (`TasksMax=` of the unit and of its slices;
+ * the limit is hierarchical), or `Infinity` for none. The jails' processes and threads count
+ * there too, so `jails` times `caps.pids` and the supervisor's own must fit (`checkTasks`,
+ * ./server.ts): a jail then meets its own limit, which ends it with `processes`, before the
+ * service's, which would fail its process unexplained.
+ */
+export async function tasksBudget(own?: string, mount = CGROUP_MOUNT): Promise<number> {
+  let budget = Infinity;
+  try {
+    for (
+      let dir = own ?? (await ownCgroup(mount));
+      dir.startsWith(`${mount}/`);
+      dir = dirname(dir)
+    ) {
+      const max = (await readFile(join(dir, "pids.max"), "utf8").catch(() => "max")).trim();
+      if (/^\d+$/.test(max)) budget = Math.min(budget, Number(max));
+    }
+  } catch {
+    // no cgroup v2: no limit of the service's own
+  }
+  return budget;
+}
+
 /** The controllers a jail needs. */
 const CONTROLLERS = ["memory", "pids", "cpu"] as const;
 /** The leaf the supervisor itself lives in. */

@@ -20,6 +20,8 @@ export interface JailLimits {
   idleSeconds: number;
   /** A jail with more than half a CPU busy this long and no frame sent is ended. */
   busyMs: number;
+  /** Processes and threads, each counted (`pids.max`); one more fails, and the jail is ended. */
+  pids: number;
 }
 
 /** One worker, ready to start: its spec with `{engine}` resolved. */

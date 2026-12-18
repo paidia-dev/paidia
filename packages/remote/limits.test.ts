@@ -7,7 +7,13 @@ import { type LimitSettings, readSettings } from "./limits.ts";
 import { CLOSE_WORDS } from "../protocol/remote.ts";
 import type { JailLimits, Limit } from "./sandbox.ts";
 import { readLimits, readSecretFile } from "./sandboxes.ts";
-import { checkFloors, defaultLimits, type RemoteLimits } from "./server.ts";
+import {
+  checkFloors,
+  checkTasks,
+  defaultLimits,
+  jailsWithin,
+  type RemoteLimits,
+} from "./server.ts";
 
 /** A limits file holding `value`, as `--limits-file` names it. */
 async function limitsFile(value: unknown, text = JSON.stringify(value)): Promise<string> {
@@ -47,6 +53,12 @@ describe("the limits file", () => {
       { defaults: { busyMs: 2 ** 31 } },
       "defaults.busyMs: more than 2147483647",
     ],
+    ["fewer tasks than a jail starts with", { caps: { pids: 4 } }, "caps.pids: less than 8"],
+    [
+      "more tasks than a cgroup takes",
+      { defaults: { pids: 2 ** 22 + 1 } },
+      "defaults.pids: more than 4194304",
+    ],
     ["what is no object", [16], "(root): expected an object, got an array"],
   ])("is refused with %s, naming the file and the key", async (_, value, message) => {
     const file = await limitsFile(value);
@@ -65,7 +77,7 @@ describe("the limits file", () => {
     );
   });
 
-  it("takes the defaults, the NixOS module's example, and nothing", async () => {
+  it("takes the defaults, the NixOS module's example, the bounds of a jail's tasks, and nothing", async () => {
     const defaults = defaultLimits(8, 16 * 1024 ** 3);
     const example = {
       caps: { memoryMiB: 2048 },
@@ -73,7 +85,8 @@ describe("the limits file", () => {
       floors: { memoryMiB: 64 },
       perClient: 4,
     };
-    for (const value of [defaults, example, {}])
+    const tasks = { caps: { pids: 2 ** 22 }, defaults: { pids: 8 } };
+    for (const value of [defaults, example, tasks, {}])
       expect(await readLimits(await limitsFile(value))).toEqual(value);
   });
 });
@@ -95,6 +108,19 @@ describe("the floors", () => {
         floors: { wallSeconds: 3600, idleSeconds: 600 },
       }),
     ).not.toThrow();
+  });
+});
+
+describe("the tasks", () => {
+  it("of every jail at its cap and the supervisor's are refused above the service's pids.max", () => {
+    const base = defaultLimits(8, 16 * 1024 ** 3);
+    // 63 jails of 128 tasks and the supervisor's 64 are 8128: TasksMax=8192 holds them.
+    expect(jailsWithin(128, 8192)).toBe(63);
+    expect(() => checkTasks({ ...base, jails: 63 }, 8192)).not.toThrow();
+    expect(() => checkTasks({ ...base, jails: 64 }, 8192)).toThrow(
+      "limits.jails (64) times limits.caps.pids (128), and the supervisor's 64, are more than the service's pids.max (8192)",
+    );
+    expect(() => checkTasks({ ...base, jails: 1000 }, Infinity)).not.toThrow();
   });
 });
 

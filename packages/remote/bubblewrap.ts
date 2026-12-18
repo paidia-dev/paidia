@@ -58,8 +58,6 @@ export interface BubblewrapOptions {
    * delegated, divided on first use (`prepareCgroupRoot`).
    */
   cgroupRoot?: string;
-  /** Processes and threads in a jail (default 128). */
-  pids?: number;
   /** `/work` and `/tmp`, in MiB (default 64 and 16). */
   workMiB?: number;
   tmpMiB?: number;
@@ -206,7 +204,7 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
       const id = randomBytes(8).toString("hex");
       const cgroup = await JailCgroup.create(await cgroupRoot(), id, {
         memoryBytes: limits.memoryMiB * MiB,
-        pids: options.pids ?? 128,
+        pids: limits.pids,
         cpus: 1,
       });
       // The arguments go through a file: a closure has thousands of paths.

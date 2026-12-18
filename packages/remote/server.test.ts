@@ -43,6 +43,8 @@ const workers: Record<string, RemoteWorker> = {
   silent: script("setInterval(() => {}, 1000)"),
   // Asks for two default jails' memory.
   heavy: { ...script("setInterval(() => {}, 1000)"), limits: { memoryMiB: 1024 } },
+  // States the processes and threads it needs: more than the default cap.
+  threaded: { ...script("setInterval(() => {}, 1000)"), limits: { pids: 512 } },
   // Writes a frame that breaks the framing.
   garbage: script('process.stdout.write("x".repeat(2000)); setInterval(() => {}, 1000)'),
   // Writes a message over the remote's cap.
@@ -87,7 +89,12 @@ beforeAll(async () => {
     source.workers = declared;
   });
   nativeBuild = (await writeEngine(dir, engines, { hosted, native })).build;
-  server = await startEngineServer({ engines: [engines] });
+  // The worker `threaded` needs more processes than the default cap: the start says so.
+  const notices: string[] = [];
+  server = await startEngineServer({ engines: [engines], warn: (m) => notices.push(m) });
+  expect(notices).toEqual([
+    `engine native.${nativeBuild}: worker threaded needs 512 processes, above limits.caps.pids (128): its sessions are refused (4507 processes)`,
+  ]);
 }, 60_000);
 
 afterAll(async () => {
@@ -1033,6 +1040,32 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
     old.ws.close();
     await old.closed;
     await remote.close();
+  }, 20_000);
+
+  it("gives a jail the processes its engine states up to the cap, and refuses a need above it (4507 processes)", async () => {
+    const started = async (
+      remote: Awaited<ReturnType<typeof recording>>["remote"],
+      worker: string,
+    ) => {
+      const client = new Client(remote.url, { protocols: ["paidia-remote.2"] });
+      await client.opened();
+      client.send(await hello2(remote, { worker }));
+      return client;
+    };
+    const raised = await recording({ limits: { caps: { pids: 1024 } } });
+    for (const worker of ["threaded", "silent"]) {
+      const client = await started(raised.remote, worker);
+      await welcomeOf(client);
+      client.ws.close();
+      await client.closed;
+    }
+    expect(raised.seen.map((jail) => jail["pids"])).toEqual([512, 128]);
+    await raised.remote.close();
+    const capped = await recording({});
+    const refused = await started(capped.remote, "threaded");
+    expect(await refused.closed).toEqual({ code: 4507, reason: "processes" });
+    expect(capped.seen).toEqual([]);
+    await capped.remote.close();
   }, 20_000);
 
   it("fails at start when a floor is above its cap, or is no limit of a jail", async () => {

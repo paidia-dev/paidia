@@ -86,7 +86,9 @@ listed, so the old build stays while a site switches.
 The module runs the service as a `DynamicUser` with no capabilities, a read-only system and a
 private `/tmp`, `IPAddressDeny=any` (only `allowFrom` is reachable), `Delegate=` with
 `DelegateSubgroup=supervisor`, and `MemoryMax`, `TasksMax` and `CPUWeight` for the jails
-together (`memoryMax`, `tasksMax`, `cpuWeight`). It leaves out the hardening that bubblewrap
+together (`memoryMax`, `tasksMax`, `cpuWeight`). `tasksMax` is 8192, or what `limits.jails` jails
+at `limits.caps.pids` and the supervisor's 64 need when that is more; a lower one set with
+`limits.jails` fails the evaluation. It leaves out the hardening that bubblewrap
 cannot live with (`modules/_remote/service.nix` lists it); do not add it, and expect
 `checks.remote-vm` to fail when you do. `nginx.virtualHost` adds the proxy location below.
 
@@ -210,7 +212,9 @@ that the supervisor owns (the jail cannot write it).
 ## Limits
 
 An engine may ask for less than the operator's caps (`remote.json`); what it does not ask
-gets the defaults. All are enforced from outside the jail. A jail that crosses one, other
+gets the defaults. Its `pids` is what it needs: a need above `caps.pids` refuses the session
+(4507 `processes`) before a jail starts, since fewer would fail inside it, and the start says so
+once for each such engine. All are enforced from outside the jail. A jail that crosses one, other
 than disk and open files, is ended, and the page is told which: close code 4507 with the word
 `memory`, `cpu`, `processes`, `output`, `time` or `idle` (`busyMs` and the wall clock are both
 `time`). Disk and open files end nothing: a write or an open past them fails inside the jail,
@@ -221,7 +225,7 @@ and the session goes on.
 | memory | 512 MiB | 4 GiB | `memory.max`, no swap, `memory.oom.group`; includes `/work` and `/tmp` |
 | CPU | 300 s | 3600 s | the cgroup's usage, read every `monitorMs` (250 ms); one CPU at a time (`cpu.max`) |
 | `busyMs` | 60 s | 600 s | the jail uses CPU that long and sends no frame |
-| processes | 128 | | `pids.max`, threads included |
+| processes | 128 | 128 | `pids.max`, threads included; bubblewrap's monitor and init count |
 | disk | `/work` 64 MiB, `/tmp` 16 MiB, one file 64 MiB | | tmpfs sizes, `RLIMIT_FSIZE` |
 | open files | 256 | | `RLIMIT_NOFILE` |
 | output | 1 MiB/s for 5 s, or 32 MiB in one second | | counted at the supervisor |
@@ -255,23 +259,27 @@ welcome tells the page what applies
 gets what the engine does.
 
 Admission is one decision per hello: `jails` at once (default the lesser of twice the CPU
-count and the memory over 512 MiB, and never more than `MemoryMax` allows), and the memory the
+count and the memory over 512 MiB, never more than `MemoryMax` allows, and no more than
+`TasksMax` holds at `caps.pids` each beside the supervisor's 64), and the memory the
 running jails apply for (their `memoryMiB`, after the engine's request, the page's and the caps)
 at most `jails` times `defaults.memoryMiB`: a jail that asks for two defaults takes two places,
 and a hello that would not fit waits in the queue, in order. A jail above the whole budget runs
 alone. If you set `jails` or `defaults.memoryMiB` higher than `MemoryMax` holds, the sum can
-exceed it, and then the unit's limit, not the jail's, ends a process. `perClient` 8 and
+exceed it, and then the unit's limit, not the jail's, ends a process. A `jails` whose jails at
+`caps.pids` and the supervisor's 64 tasks are more than `TasksMax` stops the start, naming both:
+the unit's limit would fail a jail's process with no word for the page. `perClient` 8 and
 `perMinute` 30 per address, a queue of 16 that waits at most 20 s (the page is told its place),
 and sockets before their hello capped per address and in all. Set any of them in `limits`
 (NixOS) or `--limits-file`: the fields of `RemoteLimits` in `packages/remote/server.ts`, with
 `caps`, `defaults` and `floors` as partial objects. Each is a whole number. The least of
 `jails`, `perClient`, `perMinute`, `preauthPerAddress`, `preauthTotal`, `up`, `down`,
 `framesPerSecond`, `outputSeconds` and a jail's `memoryMiB` and `cpuSeconds` is 1, of `pingMs`
-1000, of `monitorMs` 10; the rest (`queueMax`, `queueMs`, `helloMs`, `idleMs`, `sessionMs`,
-`backlogBytes`, `outputPerSecond`, `outputBurstBytes`, `maintenanceRetrySeconds` and a jail's
-`wallSeconds`, `idleSeconds` and `busyMs`) take 0. The most: a timer holds up to 2^31 - 1 ms, a
-jail's `cpuSeconds`, `wallSeconds` and `idleSeconds` up to 2147483, `monitorMs` 250, `memoryMiB`
-2^33. The reasons are in `packages/remote/limits.ts`.
+1000, of `monitorMs` 10, of a jail's `pids` 8; the rest (`queueMax`, `queueMs`, `helloMs`,
+`idleMs`, `sessionMs`, `backlogBytes`, `outputPerSecond`, `outputBurstBytes`,
+`maintenanceRetrySeconds` and a jail's `wallSeconds`, `idleSeconds` and `busyMs`) take 0. The
+most: a timer holds up to 2^31 - 1 ms, a jail's `cpuSeconds`, `wallSeconds` and `idleSeconds` up
+to 2147483, `monitorMs` 250, `memoryMiB` 2^33, `pids` 2^22 (what a cgroup's `pids.max` takes).
+The reasons are in `packages/remote/limits.ts`.
 A key the remote does not know, or a number out of its range, stops the start before a socket
 opens, naming the file and the key (`limits.json: perCleint: unexpected key`); a file that is
 not JSON is named and not quoted. The NixOS option refuses the same when the system is

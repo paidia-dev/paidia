@@ -27,8 +27,13 @@
  *   one CPU, so it outruns its CPU limit by one tick at most, a quarter of the smallest (1 s);
  *   below 10 the supervisor reads the cgroups without pause.
  * - `maintenanceRetrySeconds` at most 999999: the close reason's `retry=` holds six digits.
+ * - A jail's `pids` from 8 to 2^22 (`JAIL_PIDS`, the engine's request has the same bounds):
+ *   bubblewrap's monitor and init and a runtime's own threads come before a worker's first, and
+ *   2^22 is the most a cgroup's `pids.max` takes. What the service's `TasksMax=` holds is checked
+ *   at start (`checkTasks`, ./server.ts): `jails` times `caps.pids`, and the supervisor's own.
  */
 import { own } from "../protocol/freeze.ts";
+import { JAIL_PIDS } from "../protocol/remote.ts";
 import { type Infer, number, object, optional, validate } from "../protocol/schema.ts";
 import type { RemoteLimits } from "./server.ts";
 
@@ -49,6 +54,7 @@ const jailSettings = object(
     wallSeconds: integer(0, MAX_SECONDS),
     idleSeconds: integer(0, MAX_SECONDS),
     busyMs: timer,
+    pids: integer(JAIL_PIDS.minimum, JAIL_PIDS.maximum),
   },
   { strict: true },
 );

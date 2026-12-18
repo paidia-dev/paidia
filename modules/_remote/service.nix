@@ -64,6 +64,7 @@ let
         wallSeconds = seconds 0;
         idleSeconds = seconds 0;
         busyMs = timer;
+        pids = limit (types.ints.between 8 4194304);
       };
     };
     default = { };
@@ -98,6 +99,11 @@ let
     lib.filterAttrsRecursive (_: value: value != null) cfg.limits
   );
   limitsFile = pkgs.writeText "paidia-remote-limits.json" (builtins.toJSON limits);
+  # Every jail at its cap of processes and threads, and the supervisor's own (`SUPERVISOR_TASKS`
+  # and `caps.pids` of packages/remote/server.ts): what `TasksMax=` must hold, so that a jail meets
+  # its own limit first. Known when `limits.jails` is set; else the remote starts no more jails
+  # than `TasksMax=` holds.
+  tasksOf = jails: jails * (if cfg.limits.caps.pids == null then 128 else cfg.limits.caps.pids) + 64;
   unit = name: extraArgs: {
     description = "Paidia remote: engines in jails";
     wantedBy = [ "multi-user.target" ];
@@ -302,8 +308,14 @@ in
 
     tasksMax = mkOption {
       type = types.str;
-      default = "8192";
-      description = "`TasksMax=` of the unit: every jail's processes and threads together.";
+      default =
+        if cfg.limits.jails == null then "8192" else toString (lib.max 8192 (tasksOf cfg.limits.jails));
+      defaultText = lib.literalMD "8192, or more when `limits.jails` times `limits.caps.pids` (128 by default) and the supervisor's 64 need it";
+      description = ''
+        `TasksMax=` of the unit: every jail's processes and threads together, and the
+        supervisor's. With `limits.jails` set, a number below what they need fails the evaluation;
+        unset, the remote starts no more jails than it holds.
+      '';
     };
 
     extraInstances = mkOption {
@@ -367,6 +379,15 @@ in
       {
         assertion = !(builtins.elem "*" cfg.origins);
         message = "services.paidia-remote.origins: list each origin; \"*\" is refused.";
+      }
+      {
+        assertion =
+          cfg.limits.jails == null
+          || builtins.match "[0-9]+" cfg.tasksMax == null
+          || lib.toInt cfg.tasksMax >= tasksOf cfg.limits.jails;
+        message = "services.paidia-remote.tasksMax (${cfg.tasksMax}) is below what limits.jails jails at limits.caps.pids and the supervisor need (${
+          toString (if cfg.limits.jails == null then 0 else tasksOf cfg.limits.jails)
+        }).";
       }
     ];
 

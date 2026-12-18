@@ -222,6 +222,9 @@ export function sessionClass(remote: SessionContext): SessionClass {
       // Each limit is `max(floor, min(page, engine, cap))`; the engine's value is what it
       // asked for, or the default (D93). Admission counts the memory a jail applies.
       const asked = spec.limits ?? {};
+      // An engine that needs more processes than the operator allows would fail in its jail.
+      if (asked.pids !== undefined && asked.pids > limits.caps.pids)
+        return this.#limit("processes");
       const page: Partial<JailLimits> = hello.value.limits ?? {};
       const ask = <K extends keyof JailLimits>(key: K, requested: number | undefined) =>
         applyLimit({
@@ -236,6 +239,7 @@ export function sessionClass(remote: SessionContext): SessionClass {
         wallSeconds: ask("wallSeconds", asked.wallSeconds),
         idleSeconds: ask("idleSeconds", asked.idleSeconds),
         busyMs: ask("busyMs", asked.busyMs),
+        pids: ask("pids", asked.pids),
       };
 
       const entry = admission.enter(
