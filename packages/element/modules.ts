@@ -689,6 +689,16 @@ export const MODULES = {
     entry: "core/controls/session-reset.ts",
     reach: "page",
   },
+  "control-steps": {
+    holds: "the Step back, Step and Step to cursor controls (D95, D130)",
+    by: [
+      '`step-back`, `step` or `step-to` in a toolbar, `<paidia-control name="step">`, `command="--step"`, or their keys (Alt+P, Alt+N, Alt+Enter) in an editor',
+    ],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/stepping.ts",
+    reach: "page",
+  },
   examples: {
     holds: "the `examples` feature (D117): the package's example programs",
     by: ['the examples menu, `feature("examples")`'],

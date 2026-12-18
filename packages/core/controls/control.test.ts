@@ -52,7 +52,17 @@ vi.mock("../../kernel/reader.ts", async (real) => {
 
 const t = createTranslator("en");
 /** The built-in controls that load on demand, but Copy and Download, whose own tests load them (D91, D94, D130). */
-const LAZY = ["diff", "format", "rename", "code-actions", "reset-session", "rerun-session"];
+const LAZY = [
+  "diff",
+  "format",
+  "rename",
+  "code-actions",
+  "reset-session",
+  "rerun-session",
+  "step",
+  "step-back",
+  "step-to",
+];
 /** The built-in controls these tests read at once: every one but Copy and Download. */
 const LOADED = CONTROLS.map((row) => row.name).filter(
   (name) => !["copy", "download"].includes(name),
@@ -123,6 +133,9 @@ describe("the built-in definitions", () => {
       "reset",
       "reset-session",
       "run",
+      "step",
+      "step-back",
+      "step-to",
       "stop",
     ]);
     for (const name of LOADED)

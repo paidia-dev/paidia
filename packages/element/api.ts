@@ -160,6 +160,9 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   "reset-session":
     "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
   run: "Runs, as the Run button: a check-only package activates.",
+  step: "Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another.",
+  "step-back": "Moves the checked code back by one step (D95).",
+  "step-to": "Checks the code up to the cursor (D95).",
   stop: "Stops the run in progress; the engine stays.",
 };
 
@@ -219,7 +222,7 @@ export const API: ElementApi[] = [
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
       tabs: "The outputs the tabs show: ids separated by spaces, `all` (default) or `none`.",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids.",
-      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor.`,
+      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package the keys stay the editor's and a press does nothing. A step is a check: on a foreign document what follows it waits for the reader's Run.`,
       readonly:
         "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history.",
       editor:
@@ -486,6 +489,20 @@ export const API: ElementApi[] = [
       ),
       m("download-label", "", "Download's label."),
       m(
+        "step-back",
+        "",
+        "The Step back button, where the page names `step-back` in `toolbar` (D95).",
+      ),
+      m("step-back-label", "", "Step back's label."),
+      m("step", "", "The Step button, where the page names `step` in `toolbar` (D95)."),
+      m("step-label", "", "Step's label."),
+      m(
+        "step-to",
+        "",
+        "The Step to cursor button, where the page names `step-to` in `toolbar` (D95).",
+      ),
+      m("step-to-label", "", "Step to cursor's label."),
+      m(
         "input",
         "",
         "The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them.",
@@ -606,6 +623,12 @@ export const API: ElementApi[] = [
       m("copy-label", "", "Replaces Copy's label."),
       m("download-icon", "", "An icon before Download's label."),
       m("download-label", "", "Replaces Download's label."),
+      m("step-back-icon", "", "An icon before Step back's label."),
+      m("step-back-label", "", "Replaces Step back's label."),
+      m("step-icon", "", "An icon before Step's label."),
+      m("step-label", "", "Replaces Step's label."),
+      m("step-to-icon", "", "An icon before Step to cursor's label."),
+      m("step-to-label", "", "Replaces Step to cursor's label."),
     ],
     commands: [
       ...CONTROLS.map((row) => m(`--${row.name}`, "", COMMAND_DOC[row.name] ?? "")),
@@ -620,7 +643,7 @@ export const API: ElementApi[] = [
     tag: "paidia-control",
     className: "PaidiaControl",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy or Download, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: attributesOf(CONTROL_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to control.",
       name: `The control: a built-in's name (${CONTROL_NAMES}) or one the site defined with \`defineControl\`.`,

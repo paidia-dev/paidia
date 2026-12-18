@@ -149,6 +149,9 @@ describe("the elements' documented API", () => {
     "code-actions",
     "copy",
     "download",
+    "step-back",
+    "step",
+    "step-to",
   ];
   const viewFiles = () => [
     ...["packages/view", "packages/view/items"].flatMap((dir) =>
