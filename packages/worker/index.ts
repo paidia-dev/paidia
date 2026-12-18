@@ -96,14 +96,13 @@ export interface HostInfo {
   locale?: string;
 }
 
-/** The context roles that are not `ProduceContext.context`: the run's document, files and suffix. */
+/** The context roles that are not `ProduceContext.context`: the run's `document`, `files` and `after`. */
 const SERVED_APART: ReadonlySet<string> = new Set(["document", "file", "after"]);
 
 /**
  * A hidden file that goes with a run: the page author's `prelude`, `setup` or `tests`. The host's
  * text of the role `document` is not one: it is the run's `document` (D98). Nor are the roles
- * `file` and `after` (D152): `serve()` leaves them out, and a run gets them through a member of
- * its own once one is added.
+ * `file` and `after` (D152): they are the run's `files` and `after`.
  */
 export interface ContextFile extends WireContextFile {
   role: Exclude<WireContextFile["role"], "document" | "file" | "after">;
@@ -114,6 +113,16 @@ export interface ProduceContext {
   trigger: Trigger;
   range?: Range;
   context: ContextFile[];
+  /**
+   * The files beside the code (D152), earlier first: each its path, relative, and its text. Only
+   * for a worker that names the feature `files` at `initialize`; empty when the host sent none.
+   */
+  files: { name: string; text: string }[];
+  /**
+   * The hidden text after the code (D152), which the run evaluates after the document: only for a
+   * worker that names the feature `files`; absent when the host sent none.
+   */
+  after?: string;
   /** The page's parameters for this run, if it gave any (D52). */
   args?: unknown;
   /**
@@ -171,6 +180,8 @@ export interface ActionContext
     | "trigger"
     | "range"
     | "context"
+    | "files"
+    | "after"
     | "firstLine"
     | "stdin"
     | "argv"
@@ -492,11 +503,16 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     // A run in a session sends what it evaluates (D98): that text is its document.
     const open = doc(p);
     const own = p.context?.find((c) => c.role === "document");
+    const after = p.context?.find((c) => c.role === "after");
     const produced = await run({
       document: own ? { ...open, text: own.text } : open,
       trigger: p.trigger,
       ...(p.range ? { range: p.range } : {}),
       context: (p.context ?? []).filter((c): c is ContextFile => !SERVED_APART.has(c.role)),
+      files: (p.context ?? [])
+        .filter((c) => c.role === "file")
+        .map(({ name, text }) => ({ name, text })),
+      ...(after === undefined ? {} : { after: after.text }),
       ...(p.args === undefined ? {} : { args: p.args }),
       firstLine: p.firstLine ?? 0,
       ...(p.stdin === undefined ? {} : { stdin: p.stdin }),

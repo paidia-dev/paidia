@@ -605,7 +605,8 @@ result: { status: "ok" | "error"; items?: Item[] }
     or NUL, and a worker resolves a name inside its own directory, never outside it. A foreign
     document's admission covers them as it covers the document, a file by its path and text: a
     file changed or renamed after the reader's press is not run before another press. `serve()`
-    (`@paidia/worker`) leaves both roles out of a run's `context` for now.
+    (`@paidia/worker`) gives a run the files as `ctx.files` and the text after the code as
+    `ctx.after`, apart from its `context`.
 
   The host this repository builds puts a page's setup and prelude at the start of the
   document instead (§4.2, D49), so the language server sees them too: a package needs nothing

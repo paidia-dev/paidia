@@ -77,8 +77,9 @@ for an output that keeps its environment between runs (below), `project` for the
 downloads, `l10n` for translated titles. The `initialize` params may name the host's `features`
 (`input` among them, below) and carry the page's `locale`; list your own in `features` of your
 capability once you implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`,
-`ctx.options` (defaults filled in), `ctx.host.features`, `ctx.host.kinds` (send the goals kind
-only when it is listed) and `ctx.host.locale`. The kit checks
+`ctx.options` (defaults filled in), `ctx.files` and `ctx.after` (for a worker that names `files`),
+`ctx.host.features`, `ctx.host.kinds` (send the goals kind only when it is listed) and
+`ctx.host.locale`. The kit checks
 each addition you declare.
 
 **Sessions** (D98, protocol §5.2). An output with `session: true` keeps an environment from one

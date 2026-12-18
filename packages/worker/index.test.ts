@@ -360,7 +360,7 @@ describe("sessions (D98)", () => {
       context: [
         tests,
         { name: "run", text: "use a", role: "document" },
-        // Files and the suffix (D152) are no context file either.
+        // Files and the suffix (D152) are no context file either: they are `files` and `after`.
         { name: "lib.ml", text: "let x = 1", role: "file" },
         { name: "after", text: "check ()", role: "after" },
       ],
@@ -378,6 +378,8 @@ describe("sessions (D98)", () => {
       session: "nb",
       document: { uri, text: "use a" },
       context: [tests],
+      files: [{ name: "lib.ml", text: "let x = 1" }],
+      after: "check ()",
     });
     // The type says it too: a context file is never the role `document`.
     type Hidden = { name: string; text: string; role: "prelude" | "setup" | "tests" };
@@ -389,7 +391,8 @@ describe("sessions (D98)", () => {
     void own;
     void file;
     expect(seen[1]).not.toHaveProperty("session");
-    expect(seen[1]).toMatchObject({ document: { text: "def a\nuse a" }, context: [] });
+    expect(seen[1]).toMatchObject({ document: { text: "def a\nuse a" }, context: [], files: [] });
+    expect(seen[1]).not.toHaveProperty("after");
     for (const id of [4, 7])
       expect(out.find((m) => m["id"] === id)).toMatchObject({ error: { code: -32602 } });
     expect(calls).toEqual([
