@@ -2035,8 +2035,13 @@ name ./conformance RunOptions.onItems	onItems?: (items: Item[]) => void;
 name ./conformance RunOptions.onStep	onStep?: (step: string) => void;
 name ./conformance RunOptions.signal	signal?: AbortSignal;
 name ./conformance RunOptions.timeoutMs	timeoutMs?: number;
+name ./conformance StartFeatures	interface StartFeatures { }
+name ./conformance StartFeatures.checking	checking?: boolean;
+name ./conformance StartFeatures.input	input?: readonly string[];
 name ./conformance StartOptions	interface StartOptions { }
+name ./conformance StartOptions.features	features?: StartFeatures;
 name ./conformance StartOptions.locale	locale?: string;
+name ./conformance StartOptions.remote	remote?: RemoteOptions;
 name ./conformance StartOptions.roles	roles?: readonly Role[];
 name ./conformance StartOptions.timeoutMs	timeoutMs?: number;
 name ./conformance StartOptions.variant	variant?: number;
@@ -3538,6 +3543,7 @@ name ./testing TestServerOptions.base	base?: string;
 name ./testing TestServerOptions.dir	dir: string;
 name ./testing TestServerOptions.mode	mode?: Mode;
 name ./testing TestServerOptions.port	port?: number;
+name ./testing TestServerOptions.remote	remote?: Pick<RemoteOptions, "url" | "token">;
 name ./testing TestServerOptions.trustedTypes	trustedTypes?: readonly string[] | true;
 name ./testing playground	function playground(page: BrowserPage, selector?: string): PlaygroundHandle;
 name ./testing requestsOf	function requestsOf(url: string): Promise<string[]>;

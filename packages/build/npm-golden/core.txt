@@ -267,6 +267,7 @@ dist/build/verify.js
 dist/build/worker-commands.js
 dist/conformance/checks/files.js
 dist/conformance/checks/steps.js
+dist/conformance/engines.js
 dist/conformance/exercises.js
 dist/conformance/findings.js
 dist/conformance/index.js
