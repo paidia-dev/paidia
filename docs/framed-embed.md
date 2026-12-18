@@ -85,10 +85,10 @@ The page's rule is `embed/*` in `headers.json`: its own policy (scripts, sheets 
 origin, Trusted Types, no inline code), and `frame-ancestors`, any site (`*`) by default.
 `paidia headers <dir> --base /paidia/ --for cloudflare --embed-ancestors "https://docs.example.org"`
 lets only that site frame it (`paidia verify` takes the same flag). Every frame document of the
-directory allows the same ancestors as the page, `*` unless `--embed-ancestors` is given, which
-overrides `--frame-ancestors`: a browser checks `frame-ancestors` against every ancestor, the
-framing page included. The frame documents are sandboxed on an opaque origin with no network, so
-framing one gives a site nothing.
+directory allows the sources of `--frame-ancestors` (default `'self'`) and the page's ancestors
+together, `*` if either is `*`: a browser checks `frame-ancestors` against every ancestor, the
+framing page included. So with no `--embed-ancestors` the frames allow any site. The frame
+documents are sandboxed on an opaque origin with no network, so framing one gives a site nothing.
 
 `*` lets any site frame the page, and so use the bandwidth of the host that serves the directory
 (the engines are its files). `--embed-ancestors` limits that to the sites named.
