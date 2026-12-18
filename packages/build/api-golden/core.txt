@@ -18,21 +18,29 @@ export ./html-custom-data.json	"./dist/element/html-custom-data.json"
 export ./i18n	"./dist/core/i18n.js"
 export ./items	"./dist/element/items-api.js"
 export ./loader	"./dist/element/loader.js"
+export ./locales/af	{"types":"./locales/af.d.ts","default":"./locales/af.js"}
 export ./locales/ar	{"types":"./locales/ar.d.ts","default":"./locales/ar.js"}
 export ./locales/de	{"types":"./locales/de.d.ts","default":"./locales/de.js"}
+export ./locales/el	{"types":"./locales/el.d.ts","default":"./locales/el.js"}
 export ./locales/en	{"types":"./locales/en.d.ts","default":"./locales/en.js"}
 export ./locales/es	{"types":"./locales/es.d.ts","default":"./locales/es.js"}
+export ./locales/fa	{"types":"./locales/fa.d.ts","default":"./locales/fa.js"}
 export ./locales/fr	{"types":"./locales/fr.d.ts","default":"./locales/fr.js"}
 export ./locales/hi	{"types":"./locales/hi.d.ts","default":"./locales/hi.js"}
 export ./locales/id	{"types":"./locales/id.d.ts","default":"./locales/id.js"}
+export ./locales/is	{"types":"./locales/is.d.ts","default":"./locales/is.js"}
 export ./locales/it	{"types":"./locales/it.d.ts","default":"./locales/it.js"}
 export ./locales/ja	{"types":"./locales/ja.d.ts","default":"./locales/ja.js"}
 export ./locales/ko	{"types":"./locales/ko.d.ts","default":"./locales/ko.js"}
+export ./locales/la	{"types":"./locales/la.d.ts","default":"./locales/la.js"}
+export ./locales/mn	{"types":"./locales/mn.d.ts","default":"./locales/mn.js"}
 export ./locales/nl	{"types":"./locales/nl.d.ts","default":"./locales/nl.js"}
 export ./locales/pl	{"types":"./locales/pl.d.ts","default":"./locales/pl.js"}
 export ./locales/pt-BR	{"types":"./locales/pt-BR.d.ts","default":"./locales/pt-BR.js"}
 export ./locales/pt-PT	{"types":"./locales/pt-PT.d.ts","default":"./locales/pt-PT.js"}
 export ./locales/ru	{"types":"./locales/ru.d.ts","default":"./locales/ru.js"}
+export ./locales/sv	{"types":"./locales/sv.d.ts","default":"./locales/sv.js"}
+export ./locales/th	{"types":"./locales/th.d.ts","default":"./locales/th.js"}
 export ./locales/tr	{"types":"./locales/tr.d.ts","default":"./locales/tr.js"}
 export ./locales/uk	{"types":"./locales/uk.d.ts","default":"./locales/uk.js"}
 export ./locales/vi	{"types":"./locales/vi.d.ts","default":"./locales/vi.js"}
@@ -3275,21 +3283,29 @@ name ./loader Loaded.theme	theme(name: string): Promise<void>;
 name ./loader catalogueOf	function catalogueOf(text: string): Record<string, string>;
 name ./loader defineFrom	function defineFrom(base: string | URL, options: { integrity: string; }): Promise<Loaded>;
 name ./loader defineWith	function defineWith(base: string | URL, table: ChunkTable): Promise<Loaded>;
+name ./locales/af default	const catalogue: Catalogue
 name ./locales/ar default	const catalogue: Catalogue
 name ./locales/de default	const catalogue: Catalogue
+name ./locales/el default	const catalogue: Catalogue
 name ./locales/en default	const catalogue: Catalogue
 name ./locales/es default	const catalogue: Catalogue
+name ./locales/fa default	const catalogue: Catalogue
 name ./locales/fr default	const catalogue: Catalogue
 name ./locales/hi default	const catalogue: Catalogue
 name ./locales/id default	const catalogue: Catalogue
+name ./locales/is default	const catalogue: Catalogue
 name ./locales/it default	const catalogue: Catalogue
 name ./locales/ja default	const catalogue: Catalogue
 name ./locales/ko default	const catalogue: Catalogue
+name ./locales/la default	const catalogue: Catalogue
+name ./locales/mn default	const catalogue: Catalogue
 name ./locales/nl default	const catalogue: Catalogue
 name ./locales/pl default	const catalogue: Catalogue
 name ./locales/pt-BR default	const catalogue: Catalogue
 name ./locales/pt-PT default	const catalogue: Catalogue
 name ./locales/ru default	const catalogue: Catalogue
+name ./locales/sv default	const catalogue: Catalogue
+name ./locales/th default	const catalogue: Catalogue
 name ./locales/tr default	const catalogue: Catalogue
 name ./locales/uk default	const catalogue: Catalogue
 name ./locales/vi default	const catalogue: Catalogue
