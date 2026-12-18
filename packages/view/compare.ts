@@ -68,7 +68,7 @@ function splitRows(
 export function createCompare(options: CompareOptions): Pane {
   useMarksSheet();
   const { pg, output, compare } = options;
-  const releases = [pg.follow(output), ...(compare === "pinned" ? [] : [pg.follow(compare)])];
+  const releases = [pg.shown(output), ...(compare === "pinned" ? [] : [pg.shown(compare)])];
   let destroyed = false;
   /** What the drawn diff was made from: the two snapshots, by identity. */
   let drawnFor: [OutputSnapshot, OutputSnapshot, CompareLayout] | undefined;

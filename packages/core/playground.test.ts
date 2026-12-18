@@ -653,7 +653,7 @@ describe("the model: stale, live and the table of what runs when", () => {
     vi.useFakeTimers();
     const { pg, engine } = rig();
     await vi.advanceTimersByTimeAsync(0);
-    pg.follow("lines");
+    pg.shown("lines");
     await pg.activate();
     await vi.advanceTimersByTimeAsync(0);
     expect(engine.produced.map((p) => `${p.output}:${p.trigger}`)).toEqual(["lines:change"]);

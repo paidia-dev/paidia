@@ -207,7 +207,8 @@ export function scheduleLive(me: Parts): void {
   }, DEBOUNCE_MS);
 }
 
-export function follow(me: Parts, output: string): () => void {
+/** A view shows `output`: it stays current while live. Returns the release. */
+export function shown(me: Parts, output: string): () => void {
   me.outputs.follows.set(output, (me.outputs.follows.get(output) ?? 0) + 1);
   queueMicrotask(() => produceDue(me));
   let held = true;

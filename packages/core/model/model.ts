@@ -82,7 +82,7 @@ import { feature, featureOptions, HostsState, heard, installed, loadWanted, use 
 import {
   act,
   clearOutputs,
-  follow,
+  shown,
   isLive,
   isStale,
   OutputsState,
@@ -393,8 +393,8 @@ export class Model extends EventTarget {
     queueMicrotask(() => produceDue(this.#m));
   }
 
-  follow(output: string): () => void {
-    return follow(this.#m, output);
+  shown(output: string): () => void {
+    return shown(this.#m, output);
   }
 
   output(id: string): OutputSnapshot {

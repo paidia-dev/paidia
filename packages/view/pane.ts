@@ -7,7 +7,7 @@
  * kind (`item.ts`), and the regions of its start (the remote's consent question, D140) load when
  * they first show (`regions.ts`). Nothing of them is on a page whose outputs print text.
  *
- * Showing an output makes it live (`follow`): a `change` or `demand` output is produced once the
+ * Showing an output makes it live (`shown`): a `change` or `demand` output is produced once the
  * engine is ready and it is empty or stale. A `run` output shows "Press Run" until Run fills it.
  * Stale items stay, marked, until replaced. A failure is words in the pane. The page's own copy of
  * the output (`<div slot="output-<id>">`, what a build writes beside the code, D86) shows in the
@@ -48,7 +48,7 @@ export interface Pane {
 
 export function createPane(options: PaneOptions): Pane {
   const { pg, output } = options;
-  const release = pg.follow(output);
+  const release = pg.shown(output);
   const linker: Linker = linkerFor(pg, () => pg.output(output).firstLine);
   let destroyed = false;
 

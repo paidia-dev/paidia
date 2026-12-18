@@ -185,8 +185,11 @@ export interface PlaygroundCore extends EventTarget {
   onEvent(listener: PlaygroundEventListener): Disposer;
   onEvent(listener: PlaygroundEventDetailListener): Disposer;
   onEvent(listener: PlaygroundEventForwarder): Disposer;
-  /** A view shows this output: it stays current while live (`live="shown"`). Returns the release. */
-  follow(output: string): () => void;
+  /**
+   * A view shows this output: it stays current while live (`live="shown"`). Returns the release.
+   * Not the `follow` feature, which produces an output where the cursor is (D159).
+   */
+  shown(output: string): () => void;
   /**
    * `listener` is called with nothing after a change, once per microtask at
    * most. The function is the same for the model's life.
