@@ -2939,13 +2939,11 @@ name ./embed-frame EmbedError.code	readonly code: string;
 name ./embed-frame EmbedError.new()	constructor(code: string, message: string);
 name ./embed-frame EmbedEventDetail	type EmbedEventDetail<N extends EmbedEventName> = Infer<(typeof EMBED_EVENTS)[N]>;
 name ./embed-frame EmbedEventName	type EmbedEventName = keyof typeof EMBED_EVENTS;
-name ./embed-frame EmbedFrame	class EmbedFrame extends EventTarget { }
-name ./embed-frame EmbedFrame.#private	#private;
+name ./embed-frame EmbedFrame	interface EmbedFrame extends EventTarget { }
 name ./embed-frame EmbedFrame.addEventListener	addEventListener<K extends EmbedEventName>(type: K, listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions): void;
 name ./embed-frame EmbedFrame.destroy	destroy(): void;
 name ./embed-frame EmbedFrame.frame	readonly frame: HTMLIFrameElement;
 name ./embed-frame EmbedFrame.getCode	getCode(options?: EmbedCallOptions): Promise<string>;
-name ./embed-frame EmbedFrame.new()	constructor(frame: HTMLIFrameElement, origin: string);
 name ./embed-frame EmbedFrame.ready	readonly ready: Promise<void>;
 name ./embed-frame EmbedFrame.removeEventListener	removeEventListener<K extends EmbedEventName>(type: K, listener: (this: EmbedFrame, event: EmbedFrameEventMap[K]) => unknown, options?: boolean | EventListenerOptions): void; ; removeEventListener(type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions): void;
 name ./embed-frame EmbedFrame.run	run(output?: string | readonly string[], options?: EmbedCallOptions): Promise<EmbedRunResult>;
