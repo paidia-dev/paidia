@@ -13,7 +13,8 @@
  *   starts, as a prover retracts to an edit; `leave()` ends stepping.
  * - **Checking.** The worker's `playground/checking` (the host feature `checking`, at most 30 a
  *   second, the newest kept by the kernel) is `snapshot.checking`: the ranges of the reader's code
- *   not checked yet. What lies in hidden text is not the reader's to see; a restarted worker
+ *   not checked yet. What lies in hidden text is not the reader's to see; ranges for another
+ *   version of the document than the one the worker last heard are dropped; a restarted worker
  *   starts with none.
  * - **The lines in view.** `viewRange(range)` tells the worker the lines the reader sees,
  *   `VIEW_DELAY` ms after the last call, so a scroll that has not come to rest says nothing.
@@ -195,7 +196,9 @@ export const steps = coreFeature({
     }
 
     // What the worker still checks, in the reader's code: hidden text is not the reader's to see.
-    host.engine.on(METHOD.checking, ({ ranges }) => {
+    // Ranges in a version the worker no longer holds, or not yet told, are of other text: dropped.
+    host.engine.on(METHOD.checking, ({ textDocument, ranges }) => {
+      if (textDocument.version !== undefined && textDocument.version !== core.told()) return;
       const layout = layoutOf(host);
       const end = codeEnd(layout);
       const checking = toCodeRanges(

@@ -739,7 +739,8 @@ The ranges the worker has not finished checking, in the document as of `version`
 is checked. A message with more than 100 ranges is refused whole: join ranges that touch or
 overlap, and what is past the hundredth into it (`serve()` does both). Each replaces the last. The host takes at most 30 a second and keeps the newest past
 that, so the last one, often "none left", always arrives. It shows the ranges of the reader's
-code, never of hidden text.
+code, never of hidden text. A message whose `version` is not the one the host last sent is of
+other text, and is dropped.
 
 **`playground/viewRange`** (notification, host → worker; worker feature `viewRange`)
 

@@ -194,6 +194,12 @@ export interface CorePort {
    */
   sync(by: By): Promise<void>;
   /**
+   * The version of the document the worker last heard, whoever told it (the language server's
+   * session or the model); none while it holds none. A notification for another version
+   * (`playground/checking`) is of text the reader no longer has.
+   */
+  told(): number | undefined;
+  /**
    * `FeatureHost.hold` with who asks: the remote's consent records the reader's press it was given
    * (`RemoteLink.allow`), and autorun weighs again only the run it started (D115, D123). `true`
    * holds the start back; admission still decides.

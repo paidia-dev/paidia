@@ -3,7 +3,7 @@
 // last sentence before a place; `playground/checking` says which part it is still checking, then
 // that nothing is left (a document with the word `flood` says it 200 times in a row first; one
 // with the word `slow` answers a step after 300 ms; one with `hold` says nothing is left after
-// 800 ms). The output `goals` (Run runs it too, so foreign text has a Run) shows a goal for the
+// 800 ms; one with `stale` then says it checks the first sentence of the version before). The output `goals` (Run runs it too, so foreign text has a Run) shows a goal for the
 // checked text: a hypothesis `X : nat` for each sentence `intro X.`, its type tagged, the
 // lines last in view, and the place it was asked at (it follows the cursor; its word `line` is a
 // tag with a detail of its own, except on line 1). `playground/inspect` gives the detail of a type's tag, with a link and a
@@ -102,6 +102,8 @@ addEventListener("message", function (event) {
     else if (to > from) checking(uri, [range(text, from, to)]);
     setTimeout(function () {
       checking(uri, []);
+      if (text.indexOf("stale") >= 0 && named.indexOf("checking") >= 0)
+        send({ jsonrpc: "2.0", method: "playground/checking", params: { textDocument: { uri: uri, version: documents[uri].version - 1 }, ranges: [range(text, 0, step(text, 0, "next"))] } });
     }, text.indexOf("hold") >= 0 ? 800 : 10);
     var answer = { jsonrpc: "2.0", id: m.id, result: { position: positionOf(text, to) } };
     if (text.indexOf("slow") >= 0)

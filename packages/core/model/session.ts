@@ -65,6 +65,11 @@ export class SessionState {
   serverGivenUp = false;
   /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
   headless: { version: number; text: string } | undefined;
+  /**
+   * The version of the document the worker last heard, from the session or the model
+   * (`CorePort.told`); none before it is opened and after it is closed.
+   */
+  told: number | undefined;
   /** The elements that name the site's remote's host (`RemoteLink.names`), registered with each connection in turn. */
   readonly named = new Set<{ element: Element; question: boolean; off: Disposer | undefined }>();
 }
@@ -566,6 +571,8 @@ export async function syncHeadless(me: Parts): Promise<void> {
 export function sync(me: Parts, l: Connection, message: DocumentSync): boolean {
   try {
     l.sync(message, makeWhy(me, "auto"));
+    me.session.told =
+      "version" in message.params.textDocument ? message.params.textDocument.version : undefined;
     return true;
   } catch (error) {
     const held =

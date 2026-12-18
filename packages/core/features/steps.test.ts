@@ -182,6 +182,19 @@ describe("the steps feature", () => {
     expect(keys(model).checked?.to).toBe(17);
   }, 30000);
 
+  it("drops what the worker checks in a version of the document it no longer holds", async () => {
+    const { model, api } = await stepping("intro n.\nstale.\n");
+    await api.step("next");
+    // The document changed, so the worker holds version 2; its word on version 1 comes after its
+    // word that nothing is left.
+    model.code = "intro m.\nstale.\n";
+    handed.calls = 0;
+    await api.step("next");
+    await vi.waitFor(() => expect(handed.calls).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(keys(model).checking).toEqual([]);
+  }, 30000);
+
   it("keeps the newest of a flood of checking notifications, so the last word arrives", async () => {
     const { model, api } = await stepping("flood.\nintro n.\n");
     await goals(model);

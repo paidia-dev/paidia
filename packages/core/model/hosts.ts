@@ -586,6 +586,7 @@ function port(me: Parts): CorePort {
       });
     },
     sync: (by) => syncForCheck(me, by),
+    told: () => me.session.told,
     hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
   };
 }
