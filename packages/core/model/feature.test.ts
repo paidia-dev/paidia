@@ -250,6 +250,7 @@ describe("a feature on the model core", () => {
       TypeError,
     );
     await expect(host.engine.call(METHOD.produce as never, {} as never)).rejects.toThrow(TypeError);
+    await expect(host.engine.call(METHOD.action as never, {} as never)).rejects.toThrow(TypeError);
     // An option is the object's own key, never one it inherits.
     const proto = Object.prototype as { timeoutMs?: number };
     proto.timeoutMs = 7;

@@ -11,6 +11,7 @@ import {
   type Manifest,
   METHOD,
   type PageRequest,
+  type Published,
   type WorkerMethod,
 } from "../../protocol/index.ts";
 import type { Cell } from "../cells.ts";
@@ -366,6 +367,11 @@ describe("a feature's host, by concern", () => {
       host.engine.onReady(async () => {});
       // @ts-expect-error a run is the model's: `model.run()`.
       await host.engine.call(METHOD.produce, { output: "run" });
+      // The rows as published (D159): a run's admission kept, any other typed widely.
+      const published: Published<typeof METHOD> = METHOD;
+      // @ts-expect-error a run is the model's, whichever table names it.
+      await host.engine.call(published.action, {} as never);
+      await host.engine.call(published.step, {} as never);
     };
     expectTypeOf(ask).toBeFunction();
     expectTypeOf<Parameters<FeatureHost["engine"]["call"]>[0]>().toEqualTypeOf<
@@ -585,7 +591,12 @@ describe("the core's own features", () => {
     // @ts-expect-error the core's port stays inside the model.
     type Port = core.CorePort;
     expectTypeOf<core.FeatureHost>().toEqualTypeOf<FeatureHost>();
-    expectTypeOf<(typeof core)["METHOD"]>().toEqualTypeOf<typeof METHOD>();
+    expectTypeOf<(typeof core)["METHOD"]>().toEqualTypeOf<Published<typeof METHOD>>();
+    // The same rows, but a request's admission short of a run, and each limit, typed widely (D159).
+    expectTypeOf<(typeof core)["METHOD"]["step"]["admits"]>().toEqualTypeOf<"none" | "check">();
+    expectTypeOf<(typeof core)["METHOD"]["produce"]["admits"]>().toEqualTypeOf<"run">();
+    expectTypeOf<(typeof core)["METHOD"]["step"]["limits"]["timeoutMs"]>().toEqualTypeOf<number>();
+    expectTypeOf<(typeof core)["METHOD"]["release"]["admits"]>().toEqualTypeOf<"none">();
     expectTypeOf<Port>().toBeAny();
   });
 });

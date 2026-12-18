@@ -33,6 +33,7 @@ export {
   type Method,
   type PageNotification,
   type PageRequest,
+  type Published,
   type WorkerMethod,
 } from "./methods.ts";
 export * from "./outputs.ts";

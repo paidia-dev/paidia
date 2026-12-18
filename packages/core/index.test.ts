@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type * as define from "../element/define.ts";
 import type * as element from "../element/index.ts";
+import { METHOD } from "../protocol/index.ts";
 import { FEATURES } from "./features/table.ts";
 import * as core from "./index.ts";
 
@@ -55,6 +56,12 @@ describe("@paidia/core's entry (D137)", () => {
     // @ts-expect-error: nor is what a feature of the core's own is.
     const made: core.CoreFeature | undefined = undefined;
     expect([port, made]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("the rows of METHOD", () => {
+  it("are the kernel's own objects, typed widely: the kernel finds a site's row by identity (D159)", () => {
+    expect(core.METHOD).toBe(METHOD);
   });
 });
 

@@ -46,7 +46,9 @@ export type {
 } from "./editor.ts";
 export type { ExtensionSlot } from "./editor/extend.ts";
 export type { Token } from "./highlight.ts";
-export { type Deferred, METHOD } from "../protocol/index.ts";
+export type { Deferred } from "../protocol/index.ts";
+// The protocol package's own root: the rows as published (D159), not the layer's literal table.
+export { METHOD, type Published } from "../protocol/public.ts";
 export type {
   PlaygroundEventDetailListener,
   PlaygroundEventForwarder,

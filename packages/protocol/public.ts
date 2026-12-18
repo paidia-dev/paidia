@@ -83,13 +83,14 @@ export {
   type Deferred,
   type KernelMethod,
   type Limits,
-  METHOD,
   METHODS,
   type Method,
   type PageNotification,
   type PageRequest,
+  type Published,
   type WorkerMethod,
 } from "./methods.ts";
+export { METHOD } from "./published.ts";
 export {
   type ActionParams,
   type ClientCapability,

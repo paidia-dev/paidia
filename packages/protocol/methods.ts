@@ -207,6 +207,14 @@ type Fits<R extends Row> = { readonly [K in Exclude<keyof R, keyof Method>]: nev
     : unknown);
 
 /**
+ * A row's limits, typed as numbers rather than the values written: they are the kernel's policy,
+ * which a minor release may change (docs/protocol.md section 7, D159). The rest of a row, its
+ * name, direction, role, admission and schemas, is its contract and keeps its type as written.
+ */
+const limit = <L extends Limits>(given: L): { readonly [K in keyof L]-?: number } =>
+  given as unknown as { readonly [K in keyof L]-?: number };
+
+/**
  * A row, frozen with all it holds; its type keeps each fact as written. A fact it leaves out is
  * absent whatever `Object.prototype` has: the row and the objects in it inherit nothing.
  */
@@ -312,7 +320,12 @@ const query = {
 const ofDocument = { ...query, document: itsDocument } as const;
 // A server's own request: answered at once with nothing to give (`core/lsp-session.ts`), so 16
 // waiting is far past what any server sends.
-const asked = { from: "worker", kind: "request", role: "lsp", limits: { pending: 16 } } as const;
+const asked = {
+  from: "worker",
+  kind: "request",
+  role: "lsp",
+  limits: limit({ pending: 16 }),
+} as const;
 
 /**
  * The methods, by the name code gives them. Nothing else is sent; a worker's request for any other
@@ -324,7 +337,7 @@ export const METHOD = Object.freeze({
     ...kernel,
     name: "initialize",
     kind: "request",
-    limits: { timeoutMs: 120_000 },
+    limits: limit({ timeoutMs: 120_000 }),
     params: initializeParams,
     // The playground's part is read by `workerFeatures`: a list that is not valid counts as none.
     result: object({ capabilities: optional(record(unknown())) }),
@@ -401,7 +414,7 @@ export const METHOD = Object.freeze({
   items: method({
     ...duringRun,
     name: "playground/items",
-    limits: { perSecond: 1000, heldBytes: MAX_MESSAGE_LENGTH },
+    limits: limit({ perSecond: 1000, heldBytes: MAX_MESSAGE_LENGTH }),
     params: itemsParams,
     entries: { items: checkedItem },
   }),
@@ -412,7 +425,7 @@ export const METHOD = Object.freeze({
   progress: method({
     ...duringRun,
     name: "playground/progress",
-    limits: { perSecond: 100 },
+    limits: limit({ perSecond: 100 }),
     params: object({ request: requestId, step: string() }),
   }),
   // The reader types while the run waits: one question at a time, and the run's clock stands
@@ -425,7 +438,7 @@ export const METHOD = Object.freeze({
     role: "outputs",
     during: ["playground/produce"],
     feature: { side: "host", name: "input" },
-    limits: { pending: 1, holdMs: 600_000, answerBytes: INPUT_TEXT_MAX + 16_384 },
+    limits: limit({ pending: 1, holdMs: 600_000, answerBytes: INPUT_TEXT_MAX + 16_384 }),
     params: inputParams,
     result: inputResult,
   }),
@@ -440,7 +453,7 @@ export const METHOD = Object.freeze({
     admits: "check",
     document: itsDocument,
     feature: { side: "worker", name: "steps" },
-    limits: { timeoutMs: 30_000 },
+    limits: limit({ timeoutMs: 30_000 }),
     params: stepParams,
     result: stepResult,
   }),
@@ -454,7 +467,7 @@ export const METHOD = Object.freeze({
     idle: "fail",
     document: itsDocument,
     feature: { side: "worker", name: "inspect" },
-    limits: { timeoutMs: 5000 },
+    limits: limit({ timeoutMs: 5000 }),
     params: inspectParams,
     result: inspectResult,
   }),
@@ -478,7 +491,7 @@ export const METHOD = Object.freeze({
     role: "outputs",
     document: itsDocument,
     feature: { side: "host", name: "checking" },
-    limits: { perSecond: 30 },
+    limits: limit({ perSecond: 30 }),
     params: checkingParams,
   }),
 
@@ -593,7 +606,7 @@ export const METHOD = Object.freeze({
     kind: "notification",
     role: "lsp",
     document: itsUri,
-    limits: { perSecond: 30 },
+    limits: limit({ perSecond: 30 }),
     params: object({
       uri: string(),
       version: optional(union([number(), literal(null)])),
@@ -635,7 +648,7 @@ export const METHOD = Object.freeze({
   configuration: method({
     ...asked,
     name: "workspace/configuration",
-    limits: { pending: 16, answerBytes: 65_536 },
+    limits: limit({ pending: 16, answerBytes: 65_536 }),
     params: object({ items: array(unknown()) }),
     result: array(unknown()),
   }),
@@ -643,7 +656,7 @@ export const METHOD = Object.freeze({
   applyEdit: method({
     ...asked,
     name: "workspace/applyEdit",
-    limits: { pending: 4, answerBytes: 1024 },
+    limits: limit({ pending: 4, answerBytes: 1024 }),
     params: object({
       edit: object({
         changes: optional(union([record(unknown()), literal(null)])),
@@ -653,6 +666,24 @@ export const METHOD = Object.freeze({
     result: object({ applied: boolean(), failureReason: optional(string()) }),
   }),
 });
+
+/**
+ * A table of rows as the published packages type it (`published.ts`, D159). A request that runs the
+ * document keeps `admits: "run"`, so a call that may not run one is refused by the compiler; any
+ * other request's `admits` is `"none" | "check"`, a choice a minor release may move
+ * (docs/protocol.md section 7). A notification's `none` stays: it carries no reason to admit.
+ */
+export type Published<T> = {
+  readonly [N in keyof T]: {
+    readonly [K in keyof T[N]]: K extends "admits"
+      ? T[N][K] extends "run"
+        ? "run"
+        : T[N] extends { readonly kind: "notification" }
+          ? T[N][K]
+          : "none" | "check"
+      : T[N][K];
+  };
+};
 
 /** The names of the `playground/*` methods. */
 export const METHODS = Object.freeze({

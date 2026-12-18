@@ -414,8 +414,9 @@ export interface FeatureHost {
     /**
      * Sends a request about this playground's document and resolves with the answer. The host
      * names the document and says why it asks (D115). A row that runs the document
-     * (`admits: "run"`) is a `TypeError`: an output is produced with `model.run()`. Used by
-     * `session`, `steps` and a site's feature (`tests/consumers/vite/src/ext/count.ts`).
+     * (`admits: "run"`, `produce` and `action`) is refused by the compiler and, cast past it, is a
+     * `TypeError`: an output is produced with `model.run()`. Used by `session`, `steps` and a
+     * site's feature (`tests/consumers/vite/src/ext/count.ts`).
      */
     call<P, R>(
       row: PageRequest<P, R, "none" | "check">,
