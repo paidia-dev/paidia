@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type * as define from "../element/define.ts";
 import type * as element from "../element/index.ts";
+import { FEATURES } from "./features/table.ts";
 import * as core from "./index.ts";
 
 /**
@@ -27,12 +28,14 @@ const CORE_EXPORTS = [
   "diffFeature",
   "encodeProgram",
   "examplesFeature",
+  "followFeature",
   "httpStorage",
   "inputFeature",
   "inputLiveFeature",
   "lspFeature",
   "marksFeature",
   "noStorage",
+  "notesFeature",
   "remoteFeature",
   "sessionFeature",
   "setDefaultStyles",
@@ -52,6 +55,18 @@ describe("@paidia/core's entry (D137)", () => {
     // @ts-expect-error: nor is what a feature of the core's own is.
     const made: core.CoreFeature | undefined = undefined;
     expect([port, made]).toEqual([undefined, undefined]);
+  });
+});
+
+describe("the core's features", () => {
+  it("are each exported as `<name>Feature`, the table's own object, so `use()` installs any of them", async () => {
+    const exported = new Map(
+      Object.entries(core).flatMap(([key, value]) =>
+        key.endsWith("Feature") ? [[(value as { name: string }).name, value]] : [],
+      ),
+    );
+    expect([...exported.keys()].sort()).toEqual(FEATURES.map((row) => row.name).sort());
+    for (const row of FEATURES) expect(exported.get(row.name)).toBe(await row.load());
   });
 });
 

@@ -548,7 +548,8 @@ export interface PlaygroundOptions {
   /**
    * The site's features this playground loads besides those whose condition holds (D124, D152):
    * their names, each one the site registered (`configure({ features })`). For a playground made
-   * in script, which has no element whose attributes a condition reads.
+   * in script, which has no element whose attributes a condition reads. `createModel()` ignores
+   * it: a bare model has the features its `use()` installs.
    */
   features?: readonly string[];
   /**
@@ -569,7 +570,7 @@ export interface PlaygroundOptions {
    * page's own text, like `argv`.
    */
   files?: readonly SiblingFile[];
-  /** How long the cursor rests before an output that follows it is produced again, in ms (D95): 250 by default, 0 at once. */
+  /** How long the cursor rests before an output that follows it is produced again, in ms (D95): 250 by default, 0 at once. Read by the `follow` feature. */
   followDelay?: number;
   /** A ceiling for a whole `run()`, in ms (default none). */
   runTimeout?: number;
