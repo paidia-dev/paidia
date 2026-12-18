@@ -290,7 +290,7 @@ It checks:
 
 | Option | Needs | Passes when |
 |---|---|---|
-| `diagnostic` | `text` | the server reports at least one diagnostic |
+| `diagnostic` | `text` | the server reports at least one diagnostic: the first list it publishes, or, for a variant that declares `checking` (the kit names it), the last one once a `playground/checking` says nothing is left to check |
 | `invalid` | `text` | every `change` output answers it with `error` and items. Usually the same text as `diagnostic.text`: a document the package cannot parse. |
 | `hover` | `text`, `line`, `character`, `contains` | the hover's **plain text** (fences removed) contains `contains` |
 | `completion` | `text`, `line`, `character`, `label` | the completion list has an item `label` |

@@ -57,6 +57,7 @@ import {
   itemsToText,
   type Manifest,
   manifestSchema,
+  checkingParams,
   METHOD,
   METHODS,
   type OutputDecl,
@@ -77,6 +78,7 @@ import {
 import { hasProbe, report } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
+import { CheckedDiagnostics, declaresChecking } from "./language.ts";
 import { checkSession } from "./session.ts";
 import { checkFiles } from "./checks/files.ts";
 import { checkSteps } from "./checks/steps.ts";
@@ -483,7 +485,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
       worker: c.worker,
       start: () => startNodeWorker(dir, c.variant),
     }));
-    await checkVariant(dir, manifest, chosen, label, options, note);
+    await checkVariant(dir, manifest, chosen, label, declaresChecking(manifest, i), options, note);
   }
   return findings;
 }
@@ -597,7 +599,8 @@ async function checkRemote(
     worker: w,
     start: () => startRemoteWorker(target, { package: manifest.id, build, worker: w.id }),
   }));
-  await checkVariant(dir, manifest, chosen, "remote", options, note);
+  // A worker with browser variants runs its first on the remote (`worker world`).
+  await checkVariant(dir, manifest, chosen, "remote", declaresChecking(manifest, 0), options, note);
 }
 
 async function checkVariant(
@@ -605,6 +608,8 @@ async function checkVariant(
   manifest: Manifest,
   chosen: { worker: Manifest["workers"][number]; start: () => NodeWorker }[],
   label: string,
+  /** Whether the variant declares `checking`: the kit names it, and waits for it. */
+  declared: boolean,
   options: KitOptions,
   note: (check: string, ok: boolean, message?: string) => void,
 ): Promise<void> {
@@ -654,14 +659,15 @@ async function checkVariant(
         {
           processId: null,
           rootUri: null,
-          // The kit names `input` only with lines to answer, and gives the locale a page would (D84).
+          // The kit names `checking` to a variant that declares it, `input` only with lines to
+          // answer, and gives the locale a page would (D84).
           locale: "en",
           capabilities: {
             experimental: {
               playground: {
                 version: 1,
                 kinds: [...PAGE_KINDS],
-                features: options.input ? ["input"] : [],
+                features: [...(declared ? ["checking"] : []), ...(options.input ? ["input"] : [])],
               },
             },
           },
@@ -701,6 +707,7 @@ async function checkVariant(
     let version = 0;
     const open = (name: string, text: string) => {
       const uri = `playground:///conformance/${name}${manifest.extensions[0] ?? ""}`;
+      checked.opened(uri, version + 1);
       client.notify("textDocument/didOpen", {
         textDocument: {
           uri,
@@ -711,25 +718,41 @@ async function checkVariant(
       });
       return uri;
     };
+    // A document's diagnostics once the worker checked it (D162): an incremental server's first
+    // empty list is not its answer.
+    const checked = new CheckedDiagnostics<unknown[]>(declared);
+    client.onNotification(METHOD.diagnostics.name, (p) => {
+      const params = validate(METHOD.diagnostics.params, p);
+      if (params.ok) checked.published(params.value.uri, params.value.diagnostics ?? []);
+    });
+    client.onNotification(METHOD.checking.name, (p) => {
+      const params = validate(checkingParams, p);
+      if (params.ok) checked.checking(params.value);
+    });
     const diagnosticsOf = (uri: string) =>
       new Promise<unknown[]>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Timeout("no diagnostics published")), patience);
-        const off = client.onNotification("textDocument/publishDiagnostics", (p) => {
-          const params = p as { uri?: string; diagnostics?: unknown[] };
-          if (params.uri !== uri) return;
+        // Bound before `wait` can call back, which it does only once the document is checked.
+        let stop = () => {};
+        const timer = setTimeout(() => {
+          stop();
+          reject(
+            new Timeout(
+              checked.unchecked(uri)
+                ? "the worker said it had ranges left to check, and never that none were left"
+                : "no diagnostics published",
+            ),
+          );
+        }, patience);
+        stop = checked.wait(uri, (d) => {
           clearTimeout(timer);
-          off();
-          resolve(params.diagnostics ?? []);
+          resolve(d);
         });
       });
 
     // 4. Editor features.
     if (options.diagnostic) {
-      const waiting = diagnosticsOf(
-        `playground:///conformance/diagnostic${manifest.extensions[0] ?? ""}`,
-      );
-      open("diagnostic", options.diagnostic.text);
-      await waiting.then(
+      const uri = open("diagnostic", options.diagnostic.text);
+      await diagnosticsOf(uri).then(
         (d) =>
           note(
             at("diagnostics"),

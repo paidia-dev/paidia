@@ -309,6 +309,34 @@ describe.concurrent("the conformance kit", () => {
     expect(await again("hello, world\n")).toMatch(/FAIL server:js: Run on world: printed/);
   });
 
+  it("takes a document's diagnostics once the worker checked it, not its first empty list (D162)", async () => {
+    // A worker that checks in two parts: the first part's empty list, then the whole one.
+    const incremental = (declared: boolean) =>
+      echo((server, source) => {
+        const [variant] = (source.workers[0] as ManifestSource["workers"][number]).variants;
+        if (declared) (variant as { features?: string[] }).features = ["checking"];
+        return server.replace(
+          "function diagnostics(uri) {",
+          `function checking(uri, ranges) {
+  send({ jsonrpc: "2.0", method: "playground/checking", params: { textDocument: { uri: uri }, ranges: ranges } });
+}
+function diagnostics(uri) {
+  checking(uri, [{ start: { line: 0, character: 0 }, end: { line: 1, character: 0 } }]);
+  send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: uri, diagnostics: [] } });
+  setTimeout(function () { whole(uri); checking(uri, []); }, 20);
+}
+function whole(uri) {`,
+        );
+      });
+    const declared = report(await checkPackage(await incremental(true), options));
+    expect(declared).toContain("ok   server:js: diagnostics");
+    expect(declared).not.toContain("FAIL");
+    // Undeclared, the first list counts, as before: the empty one.
+    expect(report(await checkPackage(await incremental(false), options))).toContain(
+      "FAIL server:js: diagnostics: none for an erroneous document",
+    );
+  });
+
   describe("a program that asks for input (D97)", () => {
     /** The echo worker, whose Run asks for lines until the end of input: ok only if it heard alpha and beta. */
     const asking = () =>
