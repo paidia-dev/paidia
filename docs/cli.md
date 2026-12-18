@@ -4,8 +4,9 @@
 
 `paidia` is the command of the npm package `@paidia/core` (and of the dev shell): it checks a
 language package, builds and checks a playgrounds directory, prints the headers it needs, and runs
-a remote's engines. `paidia --help` lists the commands, `paidia <command> --help` says what one
-does and takes.
+a remote's engines.
+
+`paidia --version` prints the version. `paidia --help` lists the commands, `paidia remote --help` and `paidia worker --help` a group's, and `paidia <command> --help` says what one does and takes.
 
 An unknown option, or a command line the command cannot take, prints the command's usage and exits
 2; a check that fails exits 1.

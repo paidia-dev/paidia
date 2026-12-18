@@ -1,7 +1,6 @@
 bin paidia-remote	./cli.js
 export .	{"types":"./public.d.ts","default":"./public.js"}
 export ./testing	{"types":"./testing.d.ts","default":"./testing.js"}
-internal limitSettingsSchema	const limitSettingsSchema: import("@paidia/protocol/internal").Schema<{ up?: number; down?: number; idleMs?: number; sessionMs?: number; caps?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }; defaults?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }; floors?: { memoryMiB?: number; cpuSeconds?: number; wallSeconds?: number; idleSeconds?: number; busyMs?: number; pids?: number; }; jails?: number; perClient?: number; perMinute?: number; queueMax?: number; queueMs?: number; preauthPerAddress?: number; preauthTotal?: number; helloMs?: number; pingMs?: number; framesPerSecond?: number; backlogBytes?: number; outputPerSecond?: number; outputSeconds?: number; outputBurstBytes?: number; monitorMs?: number; maintenanceRetrySeconds?: number; }>
 name . AdmissionLimits	interface AdmissionLimits { }
 name . AdmissionLimits.jails	jails: number;
 name . AdmissionLimits.perClient	perClient: number;
@@ -48,6 +47,47 @@ name . JailSpec.engine	engine: string;
 name . JailSpec.env	env: Record<string, string>;
 name . Limit	type Limit = "memory" | "cpu" | "processes" | "output" | "time" | "idle";
 name . LimitSettings	type LimitSettings = Infer<typeof limitSettingsSchema>;
+name . LimitSettings.backlogBytes	backlogBytes?: number;
+name . LimitSettings.caps	caps?: {};
+name . LimitSettings.caps.busyMs	busyMs?: number;
+name . LimitSettings.caps.cpuSeconds	cpuSeconds?: number;
+name . LimitSettings.caps.idleSeconds	idleSeconds?: number;
+name . LimitSettings.caps.memoryMiB	memoryMiB?: number;
+name . LimitSettings.caps.pids	pids?: number;
+name . LimitSettings.caps.wallSeconds	wallSeconds?: number;
+name . LimitSettings.defaults	defaults?: {};
+name . LimitSettings.defaults.busyMs	busyMs?: number;
+name . LimitSettings.defaults.cpuSeconds	cpuSeconds?: number;
+name . LimitSettings.defaults.idleSeconds	idleSeconds?: number;
+name . LimitSettings.defaults.memoryMiB	memoryMiB?: number;
+name . LimitSettings.defaults.pids	pids?: number;
+name . LimitSettings.defaults.wallSeconds	wallSeconds?: number;
+name . LimitSettings.down	down?: number;
+name . LimitSettings.floors	floors?: {};
+name . LimitSettings.floors.busyMs	busyMs?: number;
+name . LimitSettings.floors.cpuSeconds	cpuSeconds?: number;
+name . LimitSettings.floors.idleSeconds	idleSeconds?: number;
+name . LimitSettings.floors.memoryMiB	memoryMiB?: number;
+name . LimitSettings.floors.pids	pids?: number;
+name . LimitSettings.floors.wallSeconds	wallSeconds?: number;
+name . LimitSettings.framesPerSecond	framesPerSecond?: number;
+name . LimitSettings.helloMs	helloMs?: number;
+name . LimitSettings.idleMs	idleMs?: number;
+name . LimitSettings.jails	jails?: number;
+name . LimitSettings.maintenanceRetrySeconds	maintenanceRetrySeconds?: number;
+name . LimitSettings.monitorMs	monitorMs?: number;
+name . LimitSettings.outputBurstBytes	outputBurstBytes?: number;
+name . LimitSettings.outputPerSecond	outputPerSecond?: number;
+name . LimitSettings.outputSeconds	outputSeconds?: number;
+name . LimitSettings.perClient	perClient?: number;
+name . LimitSettings.perMinute	perMinute?: number;
+name . LimitSettings.pingMs	pingMs?: number;
+name . LimitSettings.preauthPerAddress	preauthPerAddress?: number;
+name . LimitSettings.preauthTotal	preauthTotal?: number;
+name . LimitSettings.queueMax	queueMax?: number;
+name . LimitSettings.queueMs	queueMs?: number;
+name . LimitSettings.sessionMs	sessionMs?: number;
+name . LimitSettings.up	up?: number;
 name . ListenOptions	interface ListenOptions extends Omit<RemoteOptions, "audience"> { }
 name . ListenOptions.control	control?: string;
 name . ListenOptions.fallback	fallback?: (request: IncomingMessage, response: ServerResponse) => void;

@@ -1,9 +1,6 @@
 export .	{"types":"./index.d.ts","default":"./index.js"}
 internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
-internal FENCE_ROLES	const FENCE_ROLES: readonly [ "prelude", "setup", "tests", "stdin" ]
 internal KeyOf	type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
-internal MARK_TYPES	const MARK_TYPES: readonly [ "mark", "ins", "del" ]
-internal OUTPUT_STATUSES	const OUTPUT_STATUSES: readonly [ "idle", "running", "ok", "error", "timeout", "failed", "cancelled" ]
 internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
 internal Texts	type Texts = Readonly<Record<string, string | undefined>>;
 name . ALLOWABLE_FENCE_ATTRIBUTES	const ALLOWABLE_FENCE_ATTRIBUTES: readonly AllowableFenceAttribute[]
@@ -60,7 +57,7 @@ name . Fence.precompute	precompute: boolean;
 name . Fence.readonly	readonly: boolean;
 name . Fence.role	role?: FenceRole;
 name . FenceAttribute	type FenceAttribute = "id" | "title" | "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs";
-name . FenceRole	type FenceRole = (typeof FENCE_ROLES)[number];
+name . FenceRole	type FenceRole = "prelude" | "setup" | "stdin" | "tests";
 name . HiddenPart	type HiddenPart = "setup" | "prelude";
 name . ItemWords	interface ItemWords { }
 name . ItemWords.failed	failed: string;
@@ -76,7 +73,7 @@ name . LineMark.from	from: number;
 name . LineMark.label	label?: string;
 name . LineMark.to	to: number;
 name . LineMark.type	type: MarkType;
-name . MarkType	type MarkType = (typeof MARK_TYPES)[number];
+name . MarkType	type MarkType = "del" | "ins" | "mark";
 name . Marker	type Marker = { lines: [ number, number ]; type?: "ins" | "del"; label?: string; } | { text: string | RegExp; type?: "ins" | "del"; };
 name . MessageKey	type MessageKey = KeyOf<keyof Messages>;
 name . MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
@@ -249,7 +246,7 @@ name . OutputSnapshot.language	language: string;
 name . OutputSnapshot.output	output: string;
 name . OutputSnapshot.snapshot	snapshot: 1;
 name . OutputSnapshot.status	status: OutputStatus;
-name . OutputStatus	type OutputStatus = (typeof OUTPUT_STATUSES)[number];
+name . OutputStatus	type OutputStatus = "cancelled" | "error" | "failed" | "idle" | "ok" | "running" | "timeout";
 name . PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
 name . PluralKey	type PluralKey = PluralBase<keyof Messages>;
 name . RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
