@@ -161,7 +161,9 @@ describe("the editor's extension point", () => {
     expectTypeOf<NonNullable<EditorPart["lines"]>["load"]>().toEqualTypeOf<
       () => Promise<(lines: CodeLines, context: LinesContext) => Disposer>
     >();
-    expectTypeOf<keyof CodeLines>().toEqualTypeOf<"elements" | "hide" | "number" | "onChange">();
+    expectTypeOf<keyof CodeLines>().toEqualTypeOf<
+      "elements" | "hide" | "number" | "onChange" | "describe"
+    >();
     expectTypeOf<CodeLines["elements"]>().returns.toEqualTypeOf<readonly HTMLElement[]>();
     expectTypeOf<LinesContext>().toEqualTypeOf<{
       readonly rung: "plain" | "none";

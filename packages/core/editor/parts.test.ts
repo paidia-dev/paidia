@@ -38,6 +38,7 @@ vi.mock("./plain.ts", () => {
         },
         number: () => 1,
         onChange: () => () => {},
+        describe: () => () => {},
       };
       plainLines.push(lines);
       return {

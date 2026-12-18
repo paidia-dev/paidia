@@ -189,8 +189,15 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   /** Escape was pressed: the next Tab leaves the field. */
   let leaving = false;
 
+  /** What the parts say about lines (`CodeLines.describe`), in the order they said it. */
+  const notes = new Set<{ line: number; text: string }>();
   const words = () => {
-    description.textContent = keysOf(!!options.onKey, t);
+    const said = [...notes]
+      .map(({ line, text }) => ({ line: lines?.number(line), text }))
+      .filter((n): n is { line: number; text: string } => n.line !== undefined)
+      .sort((a, b) => a.line - b.line)
+      .map(({ line, text }) => t("lineNote", { line, text }));
+    description.textContent = [keysOf(!!options.onKey, t), ...said].join(" ");
     field.setAttribute(
       "aria-label",
       options.label ??
@@ -424,6 +431,14 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       onChange: (listener) => {
         lineListeners.add(listener);
         return () => lineListeners.delete(listener);
+      },
+      describe: (line, text) => {
+        const note = { line, text };
+        notes.add(note);
+        words();
+        return () => {
+          if (notes.delete(note)) words();
+        };
       },
     };
     return lines;

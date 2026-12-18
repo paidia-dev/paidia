@@ -212,6 +212,8 @@ export interface Messages {
   keysType: string;
   /** Instruction: {mod} is the name of the modifier key. */
   keysRun: string;
+  /** Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop. */
+  lineNote: string;
   /** The Control key's name. @max 14 */
   modControl: string;
   /** The Command key's name (Apple keyboards). @max 14 */

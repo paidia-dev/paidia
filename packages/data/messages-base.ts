@@ -106,6 +106,7 @@ export const english: Readonly<Messages> = Object.freeze({
   keysIndent: "Tab indents; Escape, then Tab, leaves the editor.",
   keysType: "{mod}+I reads the type at the cursor.",
   keysRun: "{mod}+Enter runs the code.",
+  lineNote: "Line {line}: {text}.",
   modControl: "Control",
   modCommand: "Command",
   nothingYet: "Nothing yet: the language server is not running.",

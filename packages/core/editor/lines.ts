@@ -141,6 +141,8 @@ export function staticCodeLines(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    // The static code is read as it is drawn: what a part draws on it is read with it.
+    describe: () => () => {},
     destroy: () => {
       stop();
       listeners.clear();

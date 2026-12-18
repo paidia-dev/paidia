@@ -233,6 +233,12 @@ export interface CodeLines {
   number(line: number): number | undefined;
   /** Called after the lines were drawn again. */
   onChange(listener: () => void): Disposer;
+  /**
+   * Says `text` about line `line` (from 0) to a screen reader: on `plain` the field's description
+   * holds it, with the number the reader sees; on `none` the code is read as it is drawn, and
+   * this adds nothing. The disposer takes it back.
+   */
+  describe(line: number, text: string): Disposer;
 }
 
 /** What a `lines` part is called with: the rung it draws on, as it is now. */

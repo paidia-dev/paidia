@@ -395,6 +395,7 @@ function guarded(me: Parts, lines: CodeLines): CodeLines {
       },
       number: (line: number) => lines.number(line),
       onChange: (listener: () => void) => lines.onChange(listener),
+      describe: (line: number, text: string) => lines.describe(line, text),
     });
     guards.set(lines, given);
   }

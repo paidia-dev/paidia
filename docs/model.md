@@ -62,7 +62,7 @@ A site's feature may add text after the reader's code, which a run and the langu
 and the editor does not show, and files beside it, sent with a run to a worker that names `files`
 (`host.document.contribute(() => ({ after, files }))`); a part that does not say who wrote it is
 foreign, and a foreign one needs the reader's press as foreign code does. An editor part's `lines`
-marks, numbers and hides lines on the `plain` and `none` rungs (`CodeLines`); a page with its own
+marks, numbers, hides and describes lines on the `plain` and `none` rungs (`CodeLines`); a page with its own
 static code hands its lines to `attach(host, { lines })`. A feature's snapshot keys are typed by
 declaring them on `FeatureSlices`, as its API on `FeatureApis`; an item view reads a feature's
 frozen API with `ctx.feature(name)` (D152).
