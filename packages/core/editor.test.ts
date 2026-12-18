@@ -1,0 +1,42 @@
+/**
+ * The guard of the editor's prefix (docs/plan.md D49, D157), on a CodeMirror state with no view: a
+ * change that reaches from the prefix into the code is made on the code alone only when it is the
+ * reader's typing over a selection; any other is refused whole, never cut.
+ */
+import { EditorState } from "@codemirror/state";
+import { describe, expect, it } from "vitest";
+import { prefixGuard } from "./editor.ts";
+
+// "pre\n" is the prefix; the code starts at 4.
+const start = () => EditorState.create({ doc: "pre\ncode", extensions: prefixGuard(() => 4) });
+
+describe("the prefix's guard", () => {
+  it("makes the reader's typing over a selection into the prefix act on the code alone", () => {
+    const state = start();
+    const typed = state.update({
+      changes: { from: 2, to: 6, insert: "X" },
+      userEvent: "input.type",
+    }).state;
+    expect(typed.doc.toString()).toBe("pre\nXde");
+    const deleted = state.update({ changes: { from: 0, to: 8 }, userEvent: "delete" }).state;
+    expect(deleted.doc.toString()).toBe("pre\n");
+  });
+
+  it("refuses whole any other change that reaches into the prefix: a completion's, a drop, an extension's", () => {
+    const state = start();
+    for (const userEvent of ["input.complete", "move.drop", undefined]) {
+      const next = state.update({
+        changes: { from: 0, to: 8, insert: "pre\nformatted" },
+        ...(userEvent ? { userEvent } : {}),
+      }).state;
+      expect(next.doc.toString()).toBe("pre\ncode");
+    }
+    // Within the prefix alone, nothing; within the code, all.
+    expect(
+      state.update({ changes: { from: 0, to: 1 }, userEvent: "delete" }).state.doc.toString(),
+    ).toBe("pre\ncode");
+    expect(state.update({ changes: { from: 4, to: 8, insert: "x" } }).state.doc.toString()).toBe(
+      "pre\nx",
+    );
+  });
+});

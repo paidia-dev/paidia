@@ -167,6 +167,44 @@ class ReserveLine extends WidgetType {
 }
 
 /**
+ * The prefix is not the reader's (D49, D157); `end` gives where the code starts. A change that
+ * reaches into it is cut or refused. Cut, if it is the reader's typing, paste or deletion over a
+ * selection that starts in the prefix (Shift+Up over the folded lines): its part in the prefix is
+ * dropped and the rest made, keeping what it inserts, the cursor after it, as on `plain`, which
+ * has no prefix to select, and as CodeMirror's `changeFilter` cuts at a read-only range. Refused
+ * whole, if it is any other change (a completion's range, a drop, an extension's edit): cut, its
+ * text would stand beside the prefix it meant to replace, and a run would read that text twice.
+ */
+export function prefixGuard(end: (state: EditorState) => number): Extension {
+  return EditorState.transactionFilter.of((tr) => {
+    if (tr.annotation(prefixChange)) return tr;
+    const codeStart = end(tr.startState);
+    let touches = false;
+    tr.changes.iterChangedRanges((fromA) => {
+      if (fromA < codeStart) touches = true;
+    });
+    if (!touches) return tr;
+    const typed =
+      (tr.isUserEvent("input") && !tr.isUserEvent("input.complete")) || tr.isUserEvent("delete");
+    if (!typed) return { effects: tr.effects };
+    const changes: { from: number; to: number; insert: Text }[] = [];
+    tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+      if (toA <= codeStart && fromA < codeStart) return;
+      const from = Math.max(fromA, codeStart);
+      changes.push({ from, to: toA, insert: inserted });
+    });
+    const set = ChangeSet.of(changes, tr.startState.doc.length);
+    const head = Math.max(tr.startState.selection.main.head, codeStart);
+    return {
+      changes: set,
+      selection: EditorSelection.single(set.mapPos(head, 1)),
+      effects: tr.effects,
+      scrollIntoView: tr.scrollIntoView,
+    };
+  });
+}
+
+/**
  * The prefix in the editor (packages/data/prefix.ts, D49): read-only, the setup
  * hidden, the prelude and the documents of the cells this one builds on (D92) folded
  * behind one toggle, the cursor stepping over what is hidden, and line numbers
@@ -254,32 +292,7 @@ function prefixExtension(initial: PrefixLayout, t: Translator, reserve: boolean)
   const layoutOf = (state: EditorState) => state.field(folds).layout;
   return [
     folds,
-    // The prefix is not the reader's. A change within it is dropped; one that
-    // reaches from it into the code (select all, then type) is cut to start
-    // where the code starts, keeping what it inserts, the cursor after it.
-    EditorState.transactionFilter.of((tr) => {
-      if (tr.annotation(prefixChange)) return tr;
-      const layout = layoutOf(tr.startState);
-      let touches = false;
-      tr.changes.iterChangedRanges((fromA) => {
-        if (fromA < layout.end) touches = true;
-      });
-      if (!touches) return tr;
-      const changes: { from: number; to: number; insert: Text }[] = [];
-      tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
-        if (toA <= layout.end && fromA < layout.end) return;
-        const from = Math.max(fromA, layout.end);
-        changes.push({ from, to: toA, insert: inserted });
-      });
-      const set = ChangeSet.of(changes, tr.startState.doc.length);
-      const head = Math.max(tr.startState.selection.main.head, layout.end);
-      return {
-        changes: set,
-        selection: EditorSelection.single(set.mapPos(head, 1)),
-        effects: tr.effects,
-        scrollIntoView: tr.scrollIntoView,
-      };
-    }),
+    prefixGuard((state) => layoutOf(state).end),
     lineNumbers({
       formatNumber: (n, state) => {
         const { layout } = state.field(folds);
