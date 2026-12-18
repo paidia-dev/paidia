@@ -26,8 +26,12 @@ export interface MarksDrawer {
 
 /** The feature's side, as an editor sees it. */
 export interface MarksSide {
-  /** What an editor draws as it mounts: the marked ranges, and the page's decorations (none when it declares none). */
-  initial(): { marked: readonly Range[]; decorations: EditorDecorations | null };
+  /** What an editor draws as it mounts: the marked and linked ranges, and the page's decorations (none when it declares none). */
+  initial(): {
+    marked: readonly Range[];
+    linked: readonly Range[];
+    decorations: EditorDecorations | null;
+  };
   /** An editor that draws the marks mounted; the function returned is called when it goes. */
   mounted(drawer: MarksDrawer): () => void;
   /** The pointer is over this position of the document, or left the editor (`null`). */
@@ -116,11 +120,12 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
         link: (ranges, scroll) => setMarks(view, linked.set, ranges, scroll),
         decorate,
       });
-      // What was marked before this editor existed; a plugin may not dispatch while it is made.
+      // What was marked or linked before this editor existed; a plugin may not dispatch while it is made.
       queueMicrotask(() => {
         if (gone) return;
-        const { marked: ranges, decorations } = side.initial();
+        const { marked: ranges, linked: links, decorations } = side.initial();
         if (ranges.length > 0) setMarks(view, marked.set, ranges, false);
+        if (links.length > 0) setMarks(view, linked.set, links, false);
         decorate(decorations);
       });
       return {

@@ -148,6 +148,7 @@ export const marks = coreFeature({
         const at = layout();
         return {
           marked: slice.get().marked.map((r) => toDocumentRange(r, at)),
+          linked: slice.get().linked.map((r) => toDocumentRange(r, at)),
           decorations: decorations("all"),
         };
       },
