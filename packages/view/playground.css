@@ -440,7 +440,7 @@
   .pg-keymap input {
     accent-color: var(--pg-accent, var(--pgd-accent));
   }
-  .pg-note {
+  .pg-toolbar-note {
     color: var(--pg-muted, var(--pgd-muted));
   }
   /*

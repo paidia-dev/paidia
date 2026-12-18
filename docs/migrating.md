@@ -456,3 +456,4 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | a kit option `checkPackage` does not know (a misspelt probe), ignored | refused: a `TypeError` naming it; `paidia check` exits 2 (D159) | none: fix the option's name |
 | `pg.follow(output)` (a view keeps an output current) | `pg.shown(output)`; `follow` is the feature for `follow: "cursor"` alone (D159) | none |
 | `el.followDelay = "100"`, `el.runTimeout = "5000"` (a string, written to the attribute) | a number (`el.followDelay = 100`), or the attribute; anything else is a `TypeError`. `follow-delay=""` is absent, no longer 0 (D159) | none |
+| `.pg-note`, the class of the toolbar's note, in a sheet added with `addStyleSheet` | `.pg-toolbar-note`; `::part(note)` is unchanged, and `pg-note` is a note's box in the code alone (D159) | none: rename the selector |

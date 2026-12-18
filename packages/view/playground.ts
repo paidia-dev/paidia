@@ -124,7 +124,7 @@ export function mountPlayground(
   const uses = h("span", { class: "pg-uses", part: "uses" });
   const indicator = createIndicator((activity) => options.onIndicator?.(activity));
   const toolbarSlot = h("slot", { name: "toolbar" });
-  const note = h("span", { class: "pg-note", part: "note" });
+  const note = h("span", { class: "pg-toolbar-note", part: "note" });
   const toolbar = h(
     "div",
     { class: "pg-toolbar", part: "toolbar" },

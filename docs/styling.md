@@ -258,7 +258,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | Part | Is |
 |---|---|
 | `root` | the outer container (all four elements); re-lay it out here |
-| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `copy`, `download`, `examples`, `keymap`, `note` | the toolbar and what is in it (`activate`, `edit`, `copy` and `download` only where a page names them in `toolbar`); the same parts are the buttons a `<paidia-control>` draws |
+| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `copy`, `download`, `examples`, `keymap`, `step-back`, `step`, `step-to`, `note` | the toolbar and what is in it (`activate`, `edit`, `copy`, `download` and the step controls only where a page names them in `toolbar`); the same parts are the buttons a `<paidia-control>` draws |
 | `run-label`, `run-size`, `stop-label`, `reset-label`, `activate-label`, `edit-label`, `copy-label`, `download-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
 | `input`, `stdin`, `argv`, `option` | the fields below the code, for a playground with `inputs` and an output that takes input or has options (D91): the group, the standard input's text area, the arguments' field, and one option's group of choices |
@@ -268,7 +268,12 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`); the `plain` rung's `<textarea>` carries `editor-view`, `editor-scroller` and `editor-content` itself |
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |
 | `remote`, `remote-text`, `remote-send`, `remote-cancel` | the question whether the code may go to the site's remote, and its words and two buttons (D93) |
-| `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-custom`, `actions`, `action`, `graph-save` | items |
+| `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-goals`, `item-custom`, `actions`, `action`, `graph-save` | items |
+| `goal`, `tag`, `tag-detail` | a proof's goals and the tags of a text (D95): one goal, a span the reader can point at, and what the language says about it |
+
+The notes (`notes`, D96) are no part: they are drawn inside the editor and the static code. Their
+tokens restyle them: `--pg-info` the box's left border, `--pg-muted` its text and a file beside
+the code, `--pg-mark` the highlight of the noted words.
 
 A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`. A
 `<paidia-control>` has the states `disabled`, `busy`, `running`, `problem`, `unavailable` and `pressed`

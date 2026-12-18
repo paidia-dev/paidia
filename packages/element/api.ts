@@ -160,9 +160,11 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   "reset-session":
     "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
   run: "Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates.",
-  step: "Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another.",
-  "step-back": "Moves the checked code back by one step (D95).",
-  "step-to": "Checks the code up to the cursor (D95).",
+  step: 'Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. On a foreign document it steps only on a press that names `activate`: the toolbar\'s button, a `<paidia-control>`, or a button with `data-pg-act="activate"`; never on a key.',
+  "step-back":
+    "Moves the checked code back by one step (D95). On a foreign document, only on a press that names `activate`, as `--step`.",
+  "step-to":
+    "Checks the code up to the cursor (D95). On a foreign document, only on a press that names `activate`, as `--step`.",
   stop: "Stops the run in progress; the engine stays.",
 };
 
