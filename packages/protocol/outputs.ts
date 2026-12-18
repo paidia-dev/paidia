@@ -555,6 +555,15 @@ export function hostNegotiation(params: unknown): { features: string[]; locale?:
   return out;
 }
 
+/**
+ * The item kinds the host renders, from `initialize`'s params; none if the list is not valid.
+ * Apart from `hostNegotiation`, which the kernel reads too: only a worker needs the kinds.
+ */
+export function hostKinds(params: unknown): string[] {
+  const kinds = member(params, "capabilities", "experimental", "playground", "kinds");
+  return is(array(kind), kinds) ? kinds : [];
+}
+
 /** The features the worker named in its `initialize` result; none if the list is not valid. */
 export function workerFeatures(result: unknown): string[] {
   const features = featuresNamed(result);

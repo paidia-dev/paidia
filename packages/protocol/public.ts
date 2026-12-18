@@ -32,8 +32,14 @@ export {
 } from "./features.ts";
 export { encodeFrame, FrameDecoder, FramingError } from "./framing.ts";
 export {
+  GOALS_KIND,
   type Goal,
   type Goals,
+  MAX_GOALS,
+  MAX_HYPOTHESES,
+  MAX_HYPOTHESIS_NAMES,
+  MAX_HYPOTHESIS_NAME_LENGTH,
+  MAX_TAG_ID_LENGTH,
   MAX_TAGS,
   type Tag,
   type TaggedText,

@@ -8,6 +8,7 @@ import { manifestSchema } from "./manifest.ts";
 import {
   checkRunInputs,
   clientCapability,
+  hostKinds,
   hostNegotiation,
   initializeParams,
   optionValues,
@@ -78,6 +79,19 @@ describe("features lists", () => {
     expect(is(serverCapability, { ...out, features: ["not a name"] })).toBe(false);
     expect(is(serverCapability, { ...out, features: "steps" })).toBe(false);
     expect(is(serverCapability, { ...out, features: Array(65).fill("a") })).toBe(false);
+  });
+
+  it("the kinds the host renders are read from initialize, and a list with a bad name is none", () => {
+    const params = (kinds: unknown) => ({
+      capabilities: { experimental: { playground: { version: 1, kinds, features: [] } } },
+    });
+    // A package's own kind among them.
+    const goals = "application/vnd.playground.goals+json";
+    const listed = ["text/plain", goals, "application/vnd.acme.plot+json"];
+    expect(hostKinds(params(listed))).toEqual(listed);
+    expect(hostKinds(params(["text/plain", "not a kind"]))).toEqual([]);
+    expect(hostKinds(params("text/plain"))).toEqual([]);
+    expect(hostKinds(null)).toEqual([]);
   });
 
   it("are read from initialize, and a list that is not valid counts as none", () => {

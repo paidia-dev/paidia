@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Tags and the goals kind (docs/plan.md D95): checked with the item, synchronously.
 import { describe, expect, it } from "vitest";
-import { MAX_TAGS } from "./goals.ts";
+import {
+  GOALS_KIND,
+  MAX_GOALS,
+  MAX_HYPOTHESES,
+  MAX_HYPOTHESIS_NAMES,
+  MAX_HYPOTHESIS_NAME_LENGTH,
+  MAX_TAG_ID_LENGTH,
+  MAX_TAGS,
+} from "./goals.ts";
 import { itemsToText } from "./items-text.ts";
 import { checkItem, type Item, KINDS } from "./outputs.ts";
 
@@ -93,6 +101,36 @@ describe("goals and tags (D95)", () => {
         { text: "x" },
       ),
     ).toMatch(/b crosses another/);
+  });
+
+  it("holds the goals kind to the limits it exports, each one past them refused", () => {
+    expect(GOALS_KIND).toBe(GOALS);
+    const fits = (data: unknown) => typeof goalsItem(data) === "object";
+    const goal = (hypotheses: unknown[] = []) => ({ hypotheses, conclusion: { text: "c" } });
+    const many = <T>(n: number, make: (i: number) => T) =>
+      Array.from({ length: n }, (_, i) => make(i));
+    const hypothesis = (names: string[]) => ({ names, type: { text: "nat" } });
+    expect(fits({ goals: many(MAX_GOALS, () => goal()) })).toBe(true);
+    expect(fits({ goals: many(MAX_GOALS + 1, () => goal()) })).toBe(false);
+    expect(fits({ goals: [goal(many(MAX_HYPOTHESES, () => hypothesis(["h"])))] })).toBe(true);
+    expect(fits({ goals: [goal(many(MAX_HYPOTHESES + 1, () => hypothesis(["h"])))] })).toBe(false);
+    const names = (n: number, length = 1) => [
+      goal([hypothesis(many(n, (i) => `${i}`.padEnd(length, "x")))]),
+    ];
+    expect(fits({ goals: names(MAX_HYPOTHESIS_NAMES) })).toBe(true);
+    expect(fits({ goals: names(MAX_HYPOTHESIS_NAMES + 1) })).toBe(false);
+    expect(fits({ goals: names(1, MAX_HYPOTHESIS_NAME_LENGTH) })).toBe(true);
+    expect(fits({ goals: names(1, MAX_HYPOTHESIS_NAME_LENGTH + 1) })).toBe(false);
+    const tagged = (length: number) => ({
+      goals: [
+        {
+          hypotheses: [],
+          conclusion: { text: "c", tags: [{ id: "t".repeat(length), from: 0, to: 1 }] },
+        },
+      ],
+    });
+    expect(fits(tagged(MAX_TAG_ID_LENGTH))).toBe(true);
+    expect(fits(tagged(MAX_TAG_ID_LENGTH + 1))).toBe(false);
   });
 
   it(`refuses more than ${MAX_TAGS} tags in an item, though each text holds fewer`, () => {

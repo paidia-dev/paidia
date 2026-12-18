@@ -799,7 +799,7 @@ The host validates every item, and treats every string as text, never as markup.
 | `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][] }` | a table |
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | a list linked to the editor. Live diagnostics while typing still use `textDocument/publishDiagnostics`. |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, message? }[]` | check results |
-| `application/vnd.playground.goals+json` | `{ goals: { hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below). At most 200 goals, 1000 hypotheses each, 64 names each. |
+| `application/vnd.playground.goals+json` | `{ goals: { hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below). At most 200 goals, 1000 hypotheses each, 64 names each (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAMES` and `MAX_HYPOTHESIS_NAME_LENGTH` in `@paidia/protocol`). |
 | `image/svg+xml` | `string` | an image; its scripts never run. `var(--pg-<name>)` (with an optional fallback) and `currentColor` take the page's values, so `fill="var(--pg-fg)"` follows the site's theme. Tokens: `fg`, `bg`, `muted`, `border`, `code-bg`, `accent`, `error`, `warning`, `ok`, `info`, `token-*`, `ansi-0`–`ansi-15`. |
 | `text/html` | `string` | only through a renderer you declare (§5.4) |
 | `application/vnd.<package>.<name>+json` | anything | only through a renderer you declare (§5.4) |

@@ -11,13 +11,28 @@ import { array, type Infer, number, object, optional, refine, string } from "./s
 /** The most tags one item holds, in all its texts. */
 export const MAX_TAGS: number = 5000;
 
+/** The longest id of a tag, in UTF-16 code units. */
+export const MAX_TAG_ID_LENGTH: number = 256;
+
+/** The most goals one item of the goals kind holds. */
+export const MAX_GOALS: number = 200;
+
+/** The most hypotheses of one goal. */
+export const MAX_HYPOTHESES: number = 1000;
+
+/** The most names one hypothesis gives its type. */
+export const MAX_HYPOTHESIS_NAMES: number = 64;
+
+/** The longest name of a hypothesis, in UTF-16 code units. */
+export const MAX_HYPOTHESIS_NAME_LENGTH: number = 256;
+
 /**
  * A span of a text the reader can point at: UTF-16 offsets into that text, `to` past `from`, and
  * an `id` that `playground/inspect` names it by, used once in its item.
  */
 export const tag = refine(
   object({
-    id: string({ minLength: 1, maxLength: 256 }),
+    id: string({ minLength: 1, maxLength: MAX_TAG_ID_LENGTH }),
     from: number({ integer: true, minimum: 0 }),
     to: number({ integer: true, minimum: 0 }),
   }),
@@ -35,8 +50,13 @@ export type TaggedText = Infer<typeof taggedText>;
 /** One goal: hypotheses (names and their type) over a conclusion. */
 export const goal = object({
   hypotheses: array(
-    object({ names: array(string({ maxLength: 256 }), { maxItems: 64 }), type: taggedText }),
-    { maxItems: 1000 },
+    object({
+      names: array(string({ maxLength: MAX_HYPOTHESIS_NAME_LENGTH }), {
+        maxItems: MAX_HYPOTHESIS_NAMES,
+      }),
+      type: taggedText,
+    }),
+    { maxItems: MAX_HYPOTHESES },
   ),
   conclusion: taggedText,
 });
@@ -74,8 +94,8 @@ export function checkTags(
   return undefined;
 }
 
-/** The goals kind's data: at most 200 goals, their tags checked with them. */
-export const goals = refine(object({ goals: array(goal, { maxItems: 200 }) }), (data) =>
+/** The goals kind's data: at most `MAX_GOALS` goals, their tags checked with them. */
+export const goals = refine(object({ goals: array(goal, { maxItems: MAX_GOALS }) }), (data) =>
   checkTags(goalTexts(data)),
 );
 export type Goals = Infer<typeof goals>;

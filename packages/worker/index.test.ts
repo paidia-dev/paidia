@@ -273,7 +273,9 @@ describe("negotiation and run inputs (D84)", () => {
     init({
       locale: "de",
       capabilities: {
-        experimental: { playground: { version: 1, kinds: [], features: ["input"] } },
+        experimental: {
+          playground: { version: 1, kinds: ["text/plain"], features: ["input"] },
+        },
       },
     });
     produce(2, "run", { stdin: "hi\n", argv: ["-n", "3"], options: {} });
@@ -284,7 +286,7 @@ describe("negotiation and run inputs (D84)", () => {
       stdin: "hi\n",
       argv: ["-n", "3"],
       options: { mode: "fast" },
-      host: { features: ["input"], locale: "de" },
+      host: { features: ["input"], kinds: ["text/plain"], locale: "de" },
     });
     expect(seen[1]).toMatchObject({ options: { mode: "slow" } });
     expect(seen[1]).not.toHaveProperty("stdin");

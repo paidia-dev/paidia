@@ -30,6 +30,7 @@ import {
   FrameDecoder,
   failure,
   formatIssues,
+  hostKinds,
   hostNegotiation,
   type Id,
   INPUT_PROMPT_MAX,
@@ -84,6 +85,13 @@ export interface CompletionItem {
 export interface HostInfo {
   /** The features the host named: a worker asks for nothing it did not. */
   features: readonly string[];
+  /**
+   * The item kinds the host renders (`initialize`'s `kinds`, docs/protocol.md §4.1): send an item
+   * of another kind only where its output says what the host shows instead (§5.3), and a kind of
+   * the protocol's additions (the goals kind, say) only when the host lists it. None when the
+   * host's list was not valid.
+   */
+  kinds: readonly string[];
   /** The language the page shows its interface in (LSP's `initialize.locale`), if it gave one. */
   locale?: string;
 }
@@ -339,7 +347,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const running = new Map<Id, AbortController>();
   const send = (message: object) => endpoint.post(JSON.stringify(message));
   let initialized = false;
-  let host: HostInfo = { features: [] };
+  let host: HostInfo = { features: [], kinds: [] };
   /** The worker's own requests of the host, each waiting for its answer (D97). */
   const asked = new Map<Id, (answer: ResponseMessage) => void>();
   let asks = 0;
@@ -431,7 +439,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
 
   on(METHOD.initialize, false, (params) => {
     initialized = true;
-    host = hostNegotiation(params);
+    host = { ...hostNegotiation(params), kinds: hostKinds(params) };
     const implied = [
       ...(server.inspect ? ["inspect"] : []),
       ...(server.step ? ["steps"] : []),
