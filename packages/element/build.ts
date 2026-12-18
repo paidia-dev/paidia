@@ -63,7 +63,7 @@ const entryOf = (id: string): string =>
 
 type Chunk = Pick<
   Rolldown.OutputChunk,
-  "fileName" | "facadeModuleId" | "moduleIds" | "imports" | "dynamicImports"
+  "fileName" | "facadeModuleId" | "moduleIds" | "imports" | "dynamicImports" | "modules"
 >;
 
 /** What the bundler put in each of `chunks`. */
@@ -77,13 +77,16 @@ function graphOf(
       .flatMap((id) => getModuleInfo(id)?.dynamicallyImportedIds ?? []),
   );
   return Object.fromEntries(
-    chunks.map(({ fileName, facadeModuleId, moduleIds, imports, dynamicImports }) => [
+    chunks.map(({ fileName, facadeModuleId, moduleIds, imports, dynamicImports, modules }) => [
       fileName,
       {
         modules: moduleIds.map(pathOf),
         entries: moduleIds.filter((id) => id === facadeModuleId || lazy.has(id)).map(entryOf),
         imports,
         lazy: dynamicImports,
+        sizes: Object.fromEntries(
+          moduleIds.map((id) => [pathOf(id), modules[id]?.renderedLength ?? 0]),
+        ),
       },
     ]),
   );
@@ -113,6 +116,7 @@ const account = (graph: Record<string, BuiltFile>): Plugin => ({
       moduleIds: chunk.moduleIds,
       imports: importsOf(chunk.code),
       dynamicImports: chunk.dynamicImports,
+      modules: chunk.modules,
     }));
     Object.assign(graph, graphOf(this, shipped));
   },

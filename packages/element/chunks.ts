@@ -51,6 +51,8 @@ export interface BuiltFile {
   imports: string[];
   /** The files it imports with `import()`. */
   lazy?: string[];
+  /** The length of each module's code as the bundler rendered it, before minifying, by module. */
+  sizes?: Record<string, number>;
 }
 
 /** The bundler's account of a build, by file. For the tools: it is in no built directory. */
