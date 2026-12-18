@@ -5,6 +5,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { writeEngine } from "../build/engines.ts";
 import { startEngines } from "./engines.ts";
+import { CheckedDiagnostics } from "./language.ts";
 import type { HostFeature } from "../protocol/index.ts";
 import {
   checkPackage,
@@ -16,19 +17,67 @@ import {
   startPackage,
 } from "./index.ts";
 
-/** A copy of the package sources in `from`, assembled as a build does, after `change`. */
+/** A copy of the package sources in `from`, assembled as a build does, after `change` (and `edit` of its `server.js`). */
 async function built(
   from: string,
   change: (source: ManifestSource) => ManifestSource = (source) => source,
+  edit?: (server: string) => string,
 ): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "language-"));
   await cp(from, dir, { recursive: true });
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+  const server = join(dir, "server.js");
+  if (edit) await writeFile(server, edit(await readFile(server, "utf8")));
   await assemble(dir, change(source));
   return dir;
 }
 
 const echo = () => built(join(import.meta.dirname, "fixtures", "echo"));
+
+/**
+ * The echo package whose variant declares `checking` and whose worker checks in two parts: on each
+ * open it says the first line is left, publishes the empty list, then the whole list and that
+ * nothing is left; and whose Run asks for a line (`playground/input`) and prints what it heard.
+ */
+const asking = () =>
+  built(
+    join(import.meta.dirname, "fixtures", "echo"),
+    (source) => {
+      const [variant] = (source.workers[0] as ManifestSource["workers"][number]).variants;
+      (variant as { features?: string[] }).features = ["checking"];
+      return source;
+    },
+    (server) =>
+      server
+        .replace(
+          "function diagnostics(uri) {",
+          `var asked = {};
+function checking(uri, ranges) {
+  send({ jsonrpc: "2.0", method: "playground/checking", params: { textDocument: { uri: uri }, ranges: ranges } });
+}
+function diagnostics(uri) {
+  checking(uri, [{ start: { line: 0, character: 0 }, end: { line: 1, character: 0 } }]);
+  send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: uri, diagnostics: [] } });
+  setTimeout(function () { whole(uri); checking(uri, []); }, 20);
+}
+function whole(uri) {`,
+        )
+        .replace(
+          "  if (m.id === undefined) return;",
+          `  if (m.id === undefined) return;
+  if (asked[m.id]) {
+    asked[m.id](m.error ? "refused " + m.error.code : m.result.eof ? "the end" : m.result.text);
+    return delete asked[m.id];
+  }`,
+        )
+        .replace(
+          "return started.then(function (greeting) {",
+          `return new Promise(function (heard) {
+        asked["in" + m.id] = heard;
+        send({ jsonrpc: "2.0", id: "in" + m.id, method: "playground/input", params: { request: m.id } });
+      }).then(function (line) { text = line; return started; }).then(function (greeting) {`,
+        ),
+  );
 
 describe.concurrent("a language's own checks, through @paidia/core/conformance", () => {
   it("runs, asks and waits as a page does, and checks the package", async () => {
@@ -60,7 +109,7 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
       ).rejects.toMatchObject({
         name: "PlaygroundError",
         code: "timeout",
-        message: "no diagnostics for playground:///check/none within 50 ms",
+        message: "no diagnostics for playground:///check/none within 50 ms: none published",
         ms: 50,
       });
       const hover = (await pkg.request("textDocument/hover", {
@@ -143,6 +192,29 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
     await expect(startPackage(dir)).rejects.toThrow(/manifest\.json: /);
   });
 
+  it("serves the host features it is given, as a page does, and names no other", async () => {
+    const dir = await asking();
+    const pkg = await startPackage(dir, { features: { checking: true, input: ["alpha"] } });
+    const plain = await startPackage(dir);
+    try {
+      const run = (on: typeof pkg) =>
+        on
+          .produce({ output: "run", textDocument: { uri: on.open("x") }, trigger: "run" })
+          .then((r) => printedText(r.items));
+      // A line from the list, then the end of input; without the option, no such method.
+      expect(await run(pkg)).toBe("hello, alpha");
+      expect(await run(pkg)).toBe("hello, the end");
+      expect(await run(plain)).toBe("hello, refused -32601");
+      // Diagnostics once the document is checked; without `checking`, the first published.
+      const found = async (on: typeof pkg) =>
+        (await on.diagnostics(on.open("!wrong"))).map((d) => d.message);
+      expect(await found(pkg)).toEqual(["a bang"]);
+      expect(await found(plain)).toEqual([]);
+    } finally {
+      await Promise.all([pkg.close(), plain.close()]);
+    }
+  });
+
   it("runs every worker through a remote, as paidia check --engines does", async () => {
     const dir = await echo();
     const engines = await mkdtemp(join(tmpdir(), "language-engines-"));
@@ -174,6 +246,36 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
     } finally {
       await started.close();
     }
+  });
+});
+
+describe("CheckedDiagnostics", () => {
+  const left = (version: number, n: number) => ({
+    textDocument: { uri: "u", version },
+    ranges: Array.from({ length: n }, () => ({})),
+  });
+
+  it("takes the first list, unless the worker said it had ranges left (D162)", () => {
+    const declared = new CheckedDiagnostics<string>(true);
+    declared.opened("u", 1);
+    // No playground/checking at all: the protocol does not promise one.
+    declared.published("u", "first");
+    expect(declared.now("u")).toBe("first");
+    declared.opened("u", 2);
+    declared.checking(left(2, 1));
+    declared.published("u", "part");
+    expect(declared.now("u")).toBeUndefined();
+    declared.checking(left(1, 0)); // of older text
+    expect(declared.now("u")).toBeUndefined();
+    declared.published("u", "whole");
+    declared.checking(left(2, 0));
+    expect(declared.now("u")).toBe("whole");
+    // Undeclared, the host did not name the feature: a checking changes nothing.
+    const plain = new CheckedDiagnostics<string>(false);
+    plain.opened("u", 1);
+    plain.checking(left(1, 1));
+    plain.published("u", "first");
+    expect(plain.now("u")).toBe("first");
   });
 });
 

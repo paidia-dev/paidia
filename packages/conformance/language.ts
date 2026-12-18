@@ -40,8 +40,9 @@ import {
   sha256Hex,
   validate,
   variantCount,
+  variantsAt,
 } from "../protocol/index.ts";
-import { array, number, object, oneOf, optional } from "../protocol/schema.ts";
+import { array, boolean, number, object, oneOf, optional, string } from "../protocol/schema.ts";
 import { nodeLauncher } from "./node-host.ts";
 import { type RemoteOptions, remoteLauncher, remoteOptions } from "./remote-host.ts";
 
@@ -159,16 +160,128 @@ const startOptions = object({
   locale: optional(localeTag),
   timeoutMs: optional(number({ minimum: 0 })),
   remote: optional(remoteOptions),
+  features: optional(
+    object({ checking: optional(boolean()), input: optional(array(string())) }, { strict: true }),
+  ),
 });
 
 /** One `diagnostics()` call that waits. */
 interface Waiter {
-  heard(diagnostics: Diagnostic[]): void;
   fail(error: unknown): void;
 }
 
 /** How long `diagnostics()` waits by default, in ms. */
 const DIAGNOSTICS_MS = 60_000;
+
+/** Whether the variant at `index` declares that its workers say what they have still to check. */
+export const declaresChecking = (manifest: Pick<Manifest, "workers">, index: number): boolean =>
+  variantsAt(manifest, index).some((v) => v?.features?.includes("checking") === true);
+
+/** One document's diagnostics, and whether the worker said it has ranges left to check. */
+interface Checked<T> {
+  version: number | undefined;
+  latest: T | undefined;
+  unchecked: boolean;
+  readonly waiters: Set<(diagnostics: T) => void>;
+}
+
+/**
+ * When a document's diagnostics are those of its whole text (D162): what `startPackage`'s
+ * `diagnostics()` and the kit's diagnostics check wait for. The first published since the document
+ * was opened counts, unless the worker said it has ranges left: a package that declares `checking`
+ * (`variants[].features`), to a host that names it, holds the diagnostics back while the last
+ * `playground/checking` of the document's version names ranges, and they are then the last
+ * published, or the next (docs/protocol.md §5.2.1). A worker that sends no `playground/checking`
+ * is judged on its first list. Without the declaration a `playground/checking` changes nothing:
+ * the host did not name the feature. A server that checks a document in parts and says so is not
+ * judged on the empty list of its first part.
+ */
+export class CheckedDiagnostics<T> {
+  readonly #docs = new Map<string, Checked<T>>();
+  readonly #declared: boolean;
+
+  /** `declared`: the package says, and the host takes, what it has still to check. */
+  constructor(declared: boolean) {
+    this.#declared = declared;
+  }
+
+  #doc(uri: string): Checked<T> {
+    let doc = this.#docs.get(uri);
+    if (!doc) {
+      doc = {
+        version: undefined,
+        latest: undefined,
+        unchecked: false,
+        waiters: new Set(),
+      };
+      this.#docs.set(uri, doc);
+    }
+    return doc;
+  }
+
+  #settle(doc: Checked<T>): void {
+    const ready = this.#ready(doc);
+    if (ready === undefined) return;
+    for (const waiter of doc.waiters) waiter(ready);
+    doc.waiters.clear();
+  }
+
+  #ready(doc: Checked<T>): T | undefined {
+    return doc.unchecked ? undefined : doc.latest;
+  }
+
+  /** The document was opened or its text replaced, as `version`: what was heard of it is old. */
+  opened(uri: string, version: number): void {
+    const doc = this.#doc(uri);
+    doc.version = version;
+    doc.latest = undefined;
+    doc.unchecked = false;
+  }
+
+  /** The server published `diagnostics` for `uri`. */
+  published(uri: string, diagnostics: T): void {
+    const doc = this.#doc(uri);
+    doc.latest = diagnostics;
+    this.#settle(doc);
+  }
+
+  /** A `playground/checking`; one of another version than the last opened is of other text. */
+  checking(params: { textDocument: { uri: string; version?: number }; ranges: unknown[] }): void {
+    if (!this.#declared) return;
+    const doc = this.#doc(params.textDocument.uri);
+    const { version } = params.textDocument;
+    if (version !== undefined && doc.version !== undefined && version !== doc.version) return;
+    doc.unchecked = params.ranges.length > 0;
+    this.#settle(doc);
+  }
+
+  /** Whether the last `playground/checking` of `uri` named ranges left. */
+  unchecked(uri: string): boolean {
+    return this.#doc(uri).unchecked;
+  }
+
+  /** The diagnostics of `uri` if it is checked now. */
+  now(uri: string): T | undefined {
+    return this.#ready(this.#doc(uri));
+  }
+
+  /** Calls `heard` once `uri` is checked; returns what stops waiting. */
+  wait(uri: string, heard: (diagnostics: T) => void): () => void {
+    const doc = this.#doc(uri);
+    const ready = this.#ready(doc);
+    if (ready !== undefined) {
+      heard(ready);
+      return () => {};
+    }
+    doc.waiters.add(heard);
+    return () => doc.waiters.delete(heard);
+  }
+
+  /** Stops every wait. */
+  clear(): void {
+    for (const doc of this.#docs.values()) doc.waiters.clear();
+  }
+}
 
 /**
  * Starts the workers of the built package in `dir` (its `manifest.json` and files) and initializes
@@ -182,7 +295,7 @@ export async function startPackage(
     throw new TypeError("startPackage: dir must be the path of a built package's directory");
   const given = validate(startOptions, options);
   if (!given.ok) throw new TypeError(`startPackage: options: ${formatIssues(given.issues)}`);
-  const { variant, roles = ROLES, locale = "en", timeoutMs } = given.value;
+  const { variant, roles = ROLES, locale = "en", timeoutMs, features } = given.value;
   // Its functions as given: the schema checked that they are functions.
   const { remote } = options;
   if (variant !== undefined && remote !== undefined)
@@ -230,33 +343,47 @@ export async function startPackage(
   });
   // Before the workers start, to answer a server's own requests (an unknown one with an error).
   const client = new Client(engine.channel);
-  const published = new Map<string, Diagnostic[]>();
-  const waiting = new Map<string, Set<Waiter>>();
+  // Replaced once the variant is known: whether it says what it has still to check.
+  let checked = new CheckedDiagnostics<Diagnostic[]>(false);
+  const waiting = new Set<Waiter>();
   let closed = false;
   const close = async () => {
     closed = true;
-    for (const set of waiting.values())
-      for (const waiter of set)
-        waiter.fail(new PlaygroundError("cancelled", "the package's workers were stopped"));
+    checked.clear();
+    for (const waiter of waiting)
+      waiter.fail(new PlaygroundError("cancelled", "the package's workers were stopped"));
     waiting.clear();
     client.close();
     engine.close();
     await launcher.stopped();
   };
 
-  client.onNotification(METHOD.diagnostics.name, (params) => {
-    const checked = validate(METHOD.diagnostics.params, params);
-    if (!checked.ok) return;
+  client.onNotification(METHOD.diagnostics.name, (said) => {
+    const params = validate(METHOD.diagnostics.params, said);
+    if (!params.ok) return;
     // Each that is no diagnostic is left out, as the page leaves it out.
-    const diagnostics = (checked.value.diagnostics ?? []).flatMap((d) => {
+    const diagnostics = (params.value.diagnostics ?? []).flatMap((d) => {
       const one = validate(diagnostic, d);
       return one.ok ? [one.value] : [];
     });
-    const { uri } = checked.value;
-    published.set(uri, diagnostics);
-    for (const waiter of waiting.get(uri) ?? []) waiter.heard(diagnostics);
-    waiting.delete(uri);
+    checked.published(params.value.uri, diagnostics);
   });
+  // The host's features, as a page serves them: served before `initialize`, which names them.
+  const engineOwns = Object.freeze({});
+  if (features?.checking)
+    engine.serve(METHOD.checking, (params) => checked.checking(params), engineOwns);
+  if (features?.input) {
+    const lines = [...features.input];
+    let next = 0;
+    engine.serve(
+      METHOD.input,
+      () => {
+        const line = lines[next++];
+        return line === undefined ? { eof: true as const } : { text: line };
+      },
+      engineOwns,
+    );
+  }
 
   let initialized: Infer<typeof METHOD.initialize.result>;
   try {
@@ -267,9 +394,19 @@ export async function startPackage(
       rootUri: null,
       locale,
       capabilities: {
-        experimental: { playground: { version: PROTOCOL_VERSION, kinds: [...PAGE_KINDS] } },
+        experimental: {
+          playground: {
+            version: PROTOCOL_VERSION,
+            kinds: [...PAGE_KINDS],
+            ...(engine.hostFeatures().length > 0 ? { features: engine.hostFeatures() } : {}),
+          },
+        },
       },
     };
+    if (engine.state.kind === "ready")
+      checked = new CheckedDiagnostics(
+        features?.checking === true && declaresChecking(manifest, engine.state.variant),
+      );
     initialized = await engine.initialize(params, timeoutMs);
   } catch (error) {
     await close();
@@ -307,20 +444,16 @@ export async function startPackage(
     open: (text: string, given: { uri?: string } = {}) => {
       const uri =
         own(given).uri ?? `playground:///check/document-${++opened}${manifest.extensions[0] ?? ""}`;
-      published.delete(uri);
+      const now = ++version;
+      checked.opened(uri, now);
       // Open or not as the engine's record says, which a `didClose` sent with `notify` updates.
       if (engine.text(uri) === undefined)
         engine.sync(METHOD.didOpen, {
-          textDocument: {
-            uri,
-            languageId: manifest.languageId ?? manifest.id,
-            version: ++version,
-            text,
-          },
+          textDocument: { uri, languageId: manifest.languageId ?? manifest.id, version: now, text },
         });
       else
         engine.sync(METHOD.didChange, {
-          textDocument: { uri, version: ++version },
+          textDocument: { uri, version: now },
           contentChanges: [{ text }],
         });
       return uri;
@@ -330,29 +463,39 @@ export async function startPackage(
         return Promise.reject(
           new PlaygroundError("cancelled", "the package's workers were stopped"),
         );
-      const now = published.get(uri);
+      const now = checked.now(uri);
       if (now) return Promise.resolve(now);
       const ms = own(given).timeoutMs ?? DIAGNOSTICS_MS;
       return new Promise<Diagnostic[]>((resolve, reject) => {
+        // Bound before `wait` can call back, which it does only once the document is checked.
+        let stop = () => {};
+        const end = () => {
+          clearTimeout(timer);
+          stop();
+          waiting.delete(waiter);
+        };
         const waiter: Waiter = {
-          heard: (d) => {
-            clearTimeout(timer);
-            resolve(d);
-          },
           fail: (error) => {
-            clearTimeout(timer);
+            end();
             reject(error);
           },
         };
         const timer = setTimeout(() => {
-          waiting.get(uri)?.delete(waiter);
+          end();
+          const why = checked.unchecked(uri)
+            ? "the worker said it had ranges left to check, and never that none were left"
+            : "none published";
           reject(
-            new PlaygroundError("timeout", `no diagnostics for ${uri} within ${ms} ms`, { ms }),
+            new PlaygroundError("timeout", `no diagnostics for ${uri} within ${ms} ms: ${why}`, {
+              ms,
+            }),
           );
         }, ms);
-        const set = waiting.get(uri) ?? new Set();
-        set.add(waiter);
-        waiting.set(uri, set);
+        stop = checked.wait(uri, (d) => {
+          end();
+          resolve(d);
+        });
+        waiting.add(waiter);
       });
     },
     produce: (params: ProduceParams, given: RunOptions = {}) =>
