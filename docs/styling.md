@@ -681,6 +681,7 @@ The keys:
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
 | `degraded` | `In this browser {name} runs without {features}.` | Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). |
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output. |
+| `filesLabel` | `Files beside the code` | Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. |
 | `exampleN` | `Example {n}` | Name of an example without a title: {n} is its place in the list. |
 | `packageNotLoaded` | `The package did not load.` | The language package could not be fetched or is not valid. |
 | `downloading` | `Downloading {name}…` | The language downloads: {name} is the language. |

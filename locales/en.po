@@ -196,6 +196,11 @@ msgstr "In this browser {name} runs without {features}."
 msgid "outputsLabel"
 msgstr "Outputs"
 
+#. Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text.
+#, max-length:32
+msgid "filesLabel"
+msgstr "Files beside the code"
+
 #. Name of an example without a title: {n} is its place in the list.
 #, max-length:40, placeholders:"{n}", python-brace-format
 msgid "exampleN"

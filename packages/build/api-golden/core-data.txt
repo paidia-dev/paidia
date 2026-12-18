@@ -86,6 +86,7 @@ catalogue engineFailed	key
 catalogue exampleN	key
 catalogue examples	key
 catalogue failed	key
+catalogue filesLabel	key
 catalogue format	key
 catalogue goToDefinition	key
 catalogue goalN	key
@@ -896,6 +897,9 @@ element paidia-playground part editor-scroller
 element paidia-playground part editor-tooltip	
 element paidia-playground part editor-view	
 element paidia-playground part examples	
+element paidia-playground part file	
+element paidia-playground part file-text	
+element paidia-playground part files	
 element paidia-playground part format	
 element paidia-playground part format-label	
 element paidia-playground part goal	

@@ -107,6 +107,7 @@ name . Messages.engineFailed	engineFailed: string;
 name . Messages.exampleN	exampleN: string;
 name . Messages.examples	examples: string;
 name . Messages.failed	failed: string;
+name . Messages.filesLabel	filesLabel: string;
 name . Messages.format	format: string;
 name . Messages.goToDefinition	goToDefinition: string;
 name . Messages.goalN	goalN: string;

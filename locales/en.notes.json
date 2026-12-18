@@ -221,6 +221,12 @@
     "placeholders": [],
     "flags": "max-length:18"
   },
+  "filesLabel": {
+    "note": "Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text.",
+    "max": 32,
+    "placeholders": [],
+    "flags": "max-length:32"
+  },
   "exampleN": {
     "note": "Name of an example without a title: {n} is its place in the list.",
     "max": 40,

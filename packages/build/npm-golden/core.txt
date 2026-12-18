@@ -35,6 +35,7 @@ cdn/element/element.bound-HASH.js
 cdn/element/element.common-HASH.js
 cdn/element/element.shells-HASH.js
 cdn/element/examples-HASH.js
+cdn/element/files-region-HASH.js
 cdn/element/follow-HASH.js
 cdn/element/follow.editor-HASH.js
 cdn/element/highlight-HASH.js
@@ -160,6 +161,7 @@ cdn/mapped/element.bound-HASH.js
 cdn/mapped/element.common-HASH.js
 cdn/mapped/element.shells-HASH.js
 cdn/mapped/examples-HASH.js
+cdn/mapped/files-region-HASH.js
 cdn/mapped/follow-HASH.js
 cdn/mapped/follow.editor-HASH.js
 cdn/mapped/highlight-HASH.js
@@ -506,6 +508,8 @@ dist/view/compare.js
 dist/view/controls.js
 dist/view/define-item-view.js
 dist/view/dom.js
+dist/view/files-region.css.js
+dist/view/files-region.js
 dist/view/indicator.js
 dist/view/input-fields.css.js
 dist/view/input-fields.js

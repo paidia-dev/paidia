@@ -1555,6 +1555,8 @@ name . NetworkOption.network	network?: readonly string[];
 name . NotesApi	interface NotesApi { }
 name . NotesApi.list	list(): readonly Note[];
 name . NotesApi.refresh	refresh(): Promise<void>;
+name . NotesKeys	interface NotesKeys { }
+name . NotesKeys.files	readonly files?: readonly Readonly<SiblingFile>[];
 name . PackageInfo	interface PackageInfo { }
 name . PackageInfo.base	readonly base: URL;
 name . PackageInfo.manifest	readonly manifest: Manifest;
@@ -2228,6 +2230,7 @@ name ./data Messages.engineFailed	engineFailed: string;
 name ./data Messages.exampleN	exampleN: string;
 name ./data Messages.examples	examples: string;
 name ./data Messages.failed	failed: string;
+name ./data Messages.filesLabel	filesLabel: string;
 name ./data Messages.format	format: string;
 name ./data Messages.goToDefinition	goToDefinition: string;
 name ./data Messages.goalN	goalN: string;
@@ -3101,6 +3104,7 @@ name ./i18n Messages.engineFailed	engineFailed: string;
 name ./i18n Messages.exampleN	exampleN: string;
 name ./i18n Messages.examples	examples: string;
 name ./i18n Messages.failed	failed: string;
+name ./i18n Messages.filesLabel	filesLabel: string;
 name ./i18n Messages.format	format: string;
 name ./i18n Messages.goToDefinition	goToDefinition: string;
 name ./i18n Messages.goalN	goalN: string;
