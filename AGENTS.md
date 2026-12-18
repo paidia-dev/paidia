@@ -38,7 +38,7 @@ and not built:
   `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
   refusing a rule a host's own pattern limits break (D142);
 - deferred on 2026-12-11 until after 1.0.0 (D108): the rare item views (table, tree, verdicts)
-  behind one shared chunk (D140); the snapshot seam (D100).
+  behind one shared chunk (D140).
 
 The catalogues ship in 27 languages besides English (`locales/<tag>.json`, in every built
 directory and the npm package's `locales/`; the module `@paidia/core/locales/<tag>`), each
@@ -132,7 +132,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/data/` | pure data over the protocol: the fence notation, the notes notation read in a language's line comment (`notes.ts`, D96), the elements' attributes and what content may set (`attributes.ts`, D139; also the twelve `disable` words and the session name's pattern, D150), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
 | `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines (until the first admitted start an engine's handle, `engine/handle.ts`, whose code is one lazy chunk, `engine/start.ts`, named by `engine/load.ts`, which also gives `prepareEngine`, D141), the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
-| `packages/frame/` | the sandbox frame and the worker's world (D5, D6) |
+| `packages/frame/` | the sandbox frame and the worker's world (D5, D6); the frame compiles its package's WebAssembly once for every worker it starts (D161) |
 | `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117; stepping and what follows the cursor, D95), the editor and its one extension point (`extend()`, D138; a part's `lines` also on the `plain` and `none` rungs, D152), the controls as data (`controls/`, D116; the outputs Run produces, `runs.ts`, D56), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
 | `packages/view/` | the views in plain DOM: parts that each watch their slice of the model, the regions and the item views as tables (the rare ones, table, tree and verdicts, in one chunk, `items/rare.ts`), the default sheets (D118, D126, D140, D157) |
 | `packages/element/` | the custom elements, a small surface over the model (D139): shells, implementations on `packages/view`, the API (`api.ts`) and the modules (`modules.ts`) as data, the build (`cdn/element/` for a page's own origin; `pinned.ts`'s `writeMapped`, the same chunks as `cdn/mapped/`, importing each other through the page's import map), the loader and the embed for a CDN (D69, D108, D88, D135, D151), the framed embed's client, page script and message table (`embed-frame.ts`, `embed-page.ts`, `embed-messages.ts`, D101); the notices of the code it bundles, as Markdown and JSON beside `element/` (`notices.ts`, D150) |
