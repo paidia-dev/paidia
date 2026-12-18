@@ -105,6 +105,7 @@
   "modCommand": "Command",
   "nothingYet": "尚無結果：語言伺服器未在執行。",
   "hoverNoServer": "此語言沒有語言伺服器。",
+  "hoverNothing": "此處沒有可顯示的資訊。",
   "hoverServerStarting": "語言伺服器正在啟動。",
   "phraseControlCharacter": "控制字元",
   "phraseCompletions": "自動完成",

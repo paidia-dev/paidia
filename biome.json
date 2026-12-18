@@ -2,7 +2,7 @@
   "plugins": [
     {
       "path": "./biome-plugins/no-literal-text.grit",
-      "includes": ["packages/view/**", "packages/element/**", "!**/*.test.ts"]
+      "includes": ["packages/view/**", "packages/element/**", "packages/core/**", "!**/*.test.ts"]
     },
     {
       "path": "./biome-plugins/no-built-key.grit",

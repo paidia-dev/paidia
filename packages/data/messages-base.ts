@@ -133,6 +133,7 @@ export const english: Readonly<Messages> = Object.freeze({
   modCommand: "Command",
   nothingYet: "Nothing yet: the language server is not running.",
   hoverNoServer: "This language has no language server.",
+  hoverNothing: "Nothing to say here.",
   hoverServerStarting: "The language server is starting.",
   phraseControlCharacter: "Control character",
   phraseCompletions: "Completions",

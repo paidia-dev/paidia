@@ -107,6 +107,7 @@
   "modCommand": "Komut",
   "nothingYet": "Henüz bir şey yok: dil sunucusu çalışmıyor.",
   "hoverNoServer": "Bu dilin dil sunucusu yok.",
+  "hoverNothing": "Burada söylenecek bir şey yok.",
   "hoverServerStarting": "Dil sunucusu başlatılıyor.",
   "phraseControlCharacter": "Denetim karakteri",
   "phraseCompletions": "Tamamlamalar",

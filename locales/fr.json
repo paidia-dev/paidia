@@ -109,6 +109,7 @@
   "modCommand": "Commande",
   "nothingYet": "Rien pour l’instant : le serveur de langage n’est pas lancé.",
   "hoverNoServer": "Ce langage n’a pas de serveur de langage.",
+  "hoverNothing": "Rien à signaler ici.",
   "hoverServerStarting": "Le serveur de langage démarre.",
   "phraseControlCharacter": "Caractère de contrôle",
   "phraseCompletions": "Complétions",

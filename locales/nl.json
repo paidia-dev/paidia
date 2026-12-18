@@ -107,6 +107,7 @@
   "modCommand": "Command",
   "nothingYet": "Nog niets: de taalserver draait niet.",
   "hoverNoServer": "Deze taal heeft geen taalserver.",
+  "hoverNothing": "Hier valt niets te melden.",
   "hoverServerStarting": "De taalserver wordt gestart.",
   "phraseControlCharacter": "Besturingsteken",
   "phraseCompletions": "Aanvullingen",

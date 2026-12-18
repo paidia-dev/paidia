@@ -107,6 +107,7 @@
   "modCommand": "Command",
   "nothingYet": "هنوز چیزی نیست: سرور زبان در حال اجرا نیست.",
   "hoverNoServer": "این زبان سرور زبان ندارد.",
+  "hoverNothing": "اینجا اطلاعاتی وجود ندارد.",
   "hoverServerStarting": "سرور زبان در حال راه‌اندازی است.",
   "phraseControlCharacter": "نویسهٔ کنترلی",
   "phraseCompletions": "تکمیل‌ها",

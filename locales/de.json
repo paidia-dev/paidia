@@ -107,6 +107,7 @@
   "modCommand": "Befehlstaste",
   "nothingYet": "Noch nichts: Der Sprachserver läuft nicht.",
   "hoverNoServer": "Diese Sprache hat keinen Sprachserver.",
+  "hoverNothing": "Zu dieser Stelle gibt es keine Angaben.",
   "hoverServerStarting": "Der Sprachserver wird gestartet.",
   "phraseControlCharacter": "Steuerzeichen",
   "phraseCompletions": "Vervollständigungen",

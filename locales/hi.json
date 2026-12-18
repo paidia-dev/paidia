@@ -107,6 +107,7 @@
   "modCommand": "कमांड",
   "nothingYet": "अभी कुछ नहीं: भाषा सर्वर नहीं चल रहा है।",
   "hoverNoServer": "इस भाषा का कोई भाषा सर्वर नहीं है।",
+  "hoverNothing": "यहाँ बताने को कुछ नहीं है।",
   "hoverServerStarting": "भाषा सर्वर शुरू हो रहा है।",
   "phraseControlCharacter": "नियंत्रण वर्ण",
   "phraseCompletions": "पूर्ण करने के सुझाव",

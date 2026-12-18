@@ -567,10 +567,14 @@ function keysDescription(run: boolean, t: Translator): string {
 }
 
 /** The language server's hover at the cursor, as plain text for a screen reader. */
-async function hoverText(view: EditorView, unavailable: () => string): Promise<string> {
+async function hoverText(
+  view: EditorView,
+  unavailable: () => string,
+  nothing: () => string,
+): Promise<string> {
   const read = view.state.facet(hoverReader);
   if (!read) return unavailable();
-  return (await read(view).catch(() => null)) ?? "Nothing to say here.";
+  return (await read(view).catch(() => null)) ?? nothing();
 }
 
 const SEVERITY = { error: 1, warning: 2, info: 3, hint: 4 } as const;
@@ -685,12 +689,14 @@ export function createEditor(options: EditorOptions): Editor {
           {
             key: "Mod-i",
             run: (view) => {
-              void hoverText(view, () => t(options.unavailable?.() ?? "nothingYet")).then(
-                (text) => {
-                  said.textContent = "";
-                  said.textContent = text;
-                },
-              );
+              void hoverText(
+                view,
+                () => t(options.unavailable?.() ?? "nothingYet"),
+                () => t("hoverNothing"),
+              ).then((text) => {
+                said.textContent = "";
+                said.textContent = text;
+              });
               return true;
             },
             preventDefault: true,

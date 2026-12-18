@@ -107,6 +107,7 @@
   "modCommand": "Command",
   "nothingYet": "Τίποτα ακόμη: ο διακομιστής γλώσσας δεν εκτελείται.",
   "hoverNoServer": "Αυτή η γλώσσα δεν έχει διακομιστή γλώσσας.",
+  "hoverNothing": "Δεν υπάρχουν πληροφορίες εδώ.",
   "hoverServerStarting": "Ο διακομιστής γλώσσας ξεκινά.",
   "phraseControlCharacter": "Χαρακτήρας ελέγχου",
   "phraseCompletions": "Συμπληρώσεις",

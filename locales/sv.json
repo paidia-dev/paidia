@@ -107,6 +107,7 @@
   "modCommand": "Kommando",
   "nothingYet": "Inget än: språkservern körs inte.",
   "hoverNoServer": "Det här språket har ingen språkserver.",
+  "hoverNothing": "Ingen information här.",
   "hoverServerStarting": "Språkservern startar.",
   "phraseControlCharacter": "Styrtecken",
   "phraseCompletions": "Kompletteringar",

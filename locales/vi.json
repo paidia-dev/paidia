@@ -105,6 +105,7 @@
   "modCommand": "Command",
   "nothingYet": "Chưa có gì: máy chủ ngôn ngữ chưa chạy.",
   "hoverNoServer": "Ngôn ngữ này không có máy chủ ngôn ngữ.",
+  "hoverNothing": "Không có thông tin ở đây.",
   "hoverServerStarting": "Máy chủ ngôn ngữ đang khởi động.",
   "phraseControlCharacter": "Ký tự điều khiển",
   "phraseCompletions": "Gợi ý hoàn thành",

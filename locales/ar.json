@@ -115,6 +115,7 @@
   "modCommand": "الأمر",
   "nothingYet": "لا شيء بعد: خادم اللغة لا يعمل.",
   "hoverNoServer": "لا يوجد خادم لغة لهذه اللغة.",
+  "hoverNothing": "لا توجد معلومات عن هذا الموضع.",
   "hoverServerStarting": "جارٍ بدء خادم اللغة.",
   "phraseControlCharacter": "محرف تحكم",
   "phraseCompletions": "الإكمالات",

@@ -107,6 +107,7 @@
   "modCommand": "Command",
   "nothingYet": "Одоохондоо юу ч алга: хэлний сервер ажиллаагүй байна.",
   "hoverNoServer": "Энэ хэлэнд хэлний сервер байхгүй.",
+  "hoverNothing": "Энд мэдээлэл байхгүй.",
   "hoverServerStarting": "Хэлний сервер эхэлж байна.",
   "phraseControlCharacter": "Удирдах тэмдэгт",
   "phraseCompletions": "Гүйцээлтүүд",

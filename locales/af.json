@@ -107,6 +107,7 @@
   "modCommand": "Command",
   "nothingYet": "Nog niks nie: die taalbediener loop nie.",
   "hoverNoServer": "Hierdie taal het geen taalbediener nie.",
+  "hoverNothing": "Geen inligting oor hierdie plek nie.",
   "hoverServerStarting": "Die taalbediener begin tans.",
   "phraseControlCharacter": "Beheerkarakter",
   "phraseCompletions": "Voltooiings",

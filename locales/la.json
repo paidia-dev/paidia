@@ -107,6 +107,7 @@
   "modCommand": "Command",
   "nothingYet": "Nihil adhuc: servitor linguae non currit.",
   "hoverNoServer": "Haec lingua servitorem linguae non habet.",
+  "hoverNothing": "Hic nihil notandum est.",
   "hoverServerStarting": "Servitor linguae initiatur.",
   "phraseControlCharacter": "Signum moderationis",
   "phraseCompletions": "Complementa",

@@ -107,6 +107,7 @@
   "modCommand": "Command",
   "nothingYet": "Ekkert enn: málþjónninn er ekki í gangi.",
   "hoverNoServer": "Þetta forritunarmál hefur engan málþjón.",
+  "hoverNothing": "Engar upplýsingar hér.",
   "hoverServerStarting": "Málþjónninn er að ræsast.",
   "phraseControlCharacter": "Stýritákn",
   "phraseCompletions": "Útfyllingar",

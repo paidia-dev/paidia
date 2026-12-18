@@ -105,6 +105,7 @@
   "modCommand": "Command",
   "nothingYet": "まだ何もありません。言語サーバーが動作していません。",
   "hoverNoServer": "この言語には言語サーバーがありません。",
+  "hoverNothing": "ここには情報がありません。",
   "hoverServerStarting": "言語サーバーを起動しています。",
   "phraseControlCharacter": "制御文字",
   "phraseCompletions": "補完候補",

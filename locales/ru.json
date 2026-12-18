@@ -111,6 +111,7 @@
   "modCommand": "Command",
   "nothingYet": "Пока ничего: языковой сервер не запущен.",
   "hoverNoServer": "У этого языка нет языкового сервера.",
+  "hoverNothing": "Здесь нет сведений.",
   "hoverServerStarting": "Языковой сервер запускается.",
   "phraseControlCharacter": "Управляющий символ",
   "phraseCompletions": "Варианты дополнения",

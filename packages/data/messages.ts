@@ -244,6 +244,8 @@ export interface Messages {
   nothingYet: string;
   /** What a screen reader hears when the type at the cursor is asked for in a language that has no language server. */
   hoverNoServer: string;
+  /** What a screen reader hears when the type at the cursor is asked for and the language server says nothing of that place. */
+  hoverNothing: string;
   /** What a screen reader hears when the type at the cursor is asked for while the language server starts. */
   hoverServerStarting: string;
   /** The editor's own phrase for a control character it shows as a symbol (a screen reader names it). @max 30 */
