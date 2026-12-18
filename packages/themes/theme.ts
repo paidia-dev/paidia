@@ -182,6 +182,8 @@ export function resolveAll(values: Values, scheme: "light" | "dark"): Record<str
 
 const HOSTS = ["paidia-playground", "paidia-output", "paidia-items"];
 const SCOPED = [".pg", ".pg-code", ".pg-static"];
+/** The page's own `<pre>` an `attach`ed element reads: its frame until the element mounts (D80). */
+const ATTACHED = "pre:has(+ paidia-playground[attach])";
 
 function block(selector: string, values: Values, names: readonly string[]): string {
   const lines = names.map((n) => `    --pgt-${n}: ${cssValue(values[n] as Pair)};`);
@@ -194,9 +196,14 @@ const namesOf = (values: Values): string[] => [
   ...ALL.map((t) => t.name).filter((n) => values[n] && !THEMED.includes(n)),
 ];
 
-/** A preset for a whole page: the elements and what they hold, and the subtree `.pg-theme-<name>`. */
+/**
+ * A preset for a whole page: the elements, what they hold and an attached block, and the subtree
+ * `.pg-theme-<name>`.
+ */
 export function themeCss(name: string | undefined, values: Values): string {
-  const selectors = [...HOSTS, ...SCOPED, ...(name ? [`.pg-theme-${name}`] : [])].join(", ");
+  const selectors = [...HOSTS, ...SCOPED, ATTACHED, ...(name ? [`.pg-theme-${name}`] : [])].join(
+    ", ",
+  );
   return block(`:where(${selectors})`, values, namesOf(values));
 }
 

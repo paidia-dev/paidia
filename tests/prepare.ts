@@ -46,6 +46,7 @@ import { pseudoLatin, pseudoRtl } from "../packages/core/testing-locales.ts";
 import { buildElement } from "../packages/element/build.ts";
 import { buildFrames } from "../packages/frame/build.ts";
 import { buildThemeBuilder } from "../packages/themes/builder/build.ts";
+import { customValues, themeCss } from "../packages/themes/theme.ts";
 import { ROWS } from "./markup-rows.ts";
 import { buildHarness } from "./pages/build.ts";
 import { LISTED, NETWORK, NETWORK_FULL, UNLISTED } from "./sites.ts";
@@ -863,6 +864,42 @@ await writeFile(
         { base: "/" },
       ),
     ),
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+// A preset on the static code (D80, D83): `nord` with another code font, as `paidia theme` writes
+// it, over the build's code on two rungs and an attached block.
+await writeFile(
+  join(out, "static-theme.css"),
+  themeCss(undefined, customValues("nord", { "font-mono": "Courier, monospace" })),
+);
+await writeFile(
+  join(out, "static-theme.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<title>Playgrounds static theme test</title>",
+    "<style>body { margin: 0 }</style>",
+    '<link rel="stylesheet" href="/static-theme.css">',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "themed"',
+        outputs: [outputRun([{ kind: "text/plain", data: "themed output" }])],
+        attributes: { id: "theme-full" },
+      },
+      { base: "/" },
+    ),
+    sheetsBlock("theme-plain", 'echo "themed plain"', { editor: "plain" }),
+    '<pre id="theme-attached-pre"><code>echo "themed attached"\n</code></pre>',
+    '<paidia-playground id="theme-attached" attach language="echo" base="/" tabs="none"></paidia-playground>',
     "</main></body>",
     "</html>",
     "",

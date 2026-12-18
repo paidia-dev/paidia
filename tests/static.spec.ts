@@ -9,7 +9,9 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { hex } from "../packages/core/contrast.ts";
 import { Fences } from "../packages/markdown/fences.ts";
+import { customValues, resolveAll } from "../packages/themes/theme.ts";
 import { FULL, servePage } from "./sites.ts";
 
 const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare", "after-trail"];
@@ -471,27 +473,41 @@ test("a page under idiomorph keeps the reader's edits, takes the site's new text
   expect(await page.locator("paidia-playground").count()).toBe(3);
 });
 
+/** When a page is read: with scripts off; mounted, the code drawn by the view; with the editors. */
+type Phase = "before" | "mounted" | "after";
+
+/** The height of each playground of the page. */
+const readHeights = (page: Page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll("paidia-playground")].map((e) => [
+        e.id,
+        e.getBoundingClientRect().height,
+      ]),
+    ),
+  );
+
+/** The height of each playground of `static-height.html` at a viewport width, in each phase. */
+const heights = (browser: Browser, width: number, path = "static-height.html") =>
+  phases(browser, width, path, readHeights);
+
 /**
- * The height of each playground of `static-height.html` at a viewport width: with scripts off;
- * mounted with the editors' chunks held, the code drawn by the view (`.pg-static`); and with the
- * editors. The viewport is tall enough for every playground to be seen, so each asks for its editor.
+ * `read` of a page at a viewport width: with scripts off; mounted with the editors' chunks held,
+ * the code drawn by the view (`.pg-static`); and with the editors. The viewport is tall enough for
+ * every playground to be seen, so each asks for its editor.
  */
-async function heights(browser: Browser, width: number, path = "static-height.html") {
-  const read = (page: Page) =>
-    page.evaluate(() =>
-      Object.fromEntries(
-        [...document.querySelectorAll("paidia-playground")].map((e) => [
-          e.id,
-          e.getBoundingClientRect().height,
-        ]),
-      ),
-    );
+async function phases<R>(
+  browser: Browser,
+  width: number,
+  path: string,
+  read: (page: Page, phase: Phase) => Promise<R>,
+): Promise<Record<Phase, R>> {
   const viewport = { width, height: 3000 };
   const off = await browser.newContext({ javaScriptEnabled: false, viewport });
   const before = await (async () => {
     const page = await off.newPage();
     await page.goto(`${FULL}/${path}`);
-    return read(page);
+    return read(page, "before");
   })();
   await off.close();
   const on = await browser.newContext({ viewport });
@@ -514,13 +530,13 @@ async function heights(browser: Browser, width: number, path = "static-height.ht
   await expect.poll(() => asked).toBe(true);
   const drawn = page.locator("paidia-playground .pg-editor > .pg-static");
   await expect(drawn).toHaveCount(await page.locator("paidia-playground").count());
-  const mounted = await read(page);
+  const mounted = await read(page, "mounted");
   release();
   await expect(
     page.locator('paidia-playground:not([editor="none"]) .pg-editor > .pg-static'),
   ).toHaveCount(0);
   await page.waitForTimeout(500);
-  const after = await read(page);
+  const after = await read(page, "after");
   await on.close();
   return { before, mounted, after };
 }
@@ -564,5 +580,55 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
 
   test("the toolbar in a narrow column", { tag: "@cross-browser" }, async ({ browser }) => {
     for (const width of [300, 240]) same(await heights(browser, width), [...LONG, "bar"]);
+  });
+
+  test("under a preset: its ground, text, radius and code font in every phase (D83)", {
+    tag: "@cross-browser",
+  }, async ({ browser }) => {
+    const ids = ["theme-full", "theme-plain", "theme-attached"];
+    const seen = await phases(browser, 800, "static-theme.html", async (page, phase) => {
+      const looks: Record<string, Record<string, string>> = {};
+      for (const id of ids) {
+        // An attached block is its own frame until the element mounts.
+        const block = page.locator(`#${id}-pre`);
+        const attached = (await block.count()) > 0;
+        const frame =
+          phase !== "before"
+            ? page.locator(`#${id} .pg`).first()
+            : attached
+              ? block
+              : page.locator(`#${id}`);
+        const code = {
+          before: attached ? block : page.locator(`#${id} > pre`),
+          mounted: page.locator(`#${id} .pg-editor > .pg-static`),
+          after: page.locator(`#${id}`).locator(".cm-content, textarea"),
+        }[phase];
+        const box = await frame.evaluate((e) => {
+          const s = getComputedStyle(e);
+          return { ground: s.backgroundColor, radius: s.borderTopLeftRadius };
+        });
+        const text = await code.evaluate((e) => {
+          const s = getComputedStyle(e);
+          return { font: s.fontFamily, text: s.color };
+        });
+        looks[id] = { ...box, ...text };
+      }
+      return { looks, heights: await readHeights(page) };
+    });
+    const values = customValues("nord", { "font-mono": "Courier, monospace" });
+    const all = resolveAll(values, "light");
+    const rgb = (value: string) => `rgb(${hex(value).join(", ")})`;
+    const want = {
+      ground: rgb(all["bg"] as string),
+      radius: all["radius"],
+      font: "Courier, monospace",
+      text: rgb(all["fg"] as string),
+    };
+    for (const phase of ["before", "mounted", "after"] as const)
+      for (const id of ids) expect(seen[phase].looks[id], `${id} ${phase}`).toEqual(want);
+    same(
+      { before: seen.before.heights, mounted: seen.mounted.heights, after: seen.after.heights },
+      ["theme-full", "theme-plain"],
+    );
   });
 });
