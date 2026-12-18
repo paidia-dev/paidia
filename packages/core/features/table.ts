@@ -43,7 +43,7 @@ export interface FeatureRow<N extends keyof FeatureApis = keyof FeatureApis> {
 export type AnyFeatureRow = { [N in keyof FeatureApis]: FeatureRow<N> }[keyof FeatureApis];
 
 /** A row the model loads from: one of the core's, or one of a site's features (D124). */
-export interface Row {
+export interface LoadableFeature {
   readonly name: string;
   readonly when: FeatureWhen;
   readonly load: () => Promise<Feature>;
@@ -183,7 +183,7 @@ export const FEATURES: readonly AnyFeatureRow[] = [
  * it loads it too; its `load()` is the site's own import, checked by a chunk only a page with some
  * loads.
  */
-export function siteRows(): Row[] {
+export function siteRows(): LoadableFeature[] {
   return siteSettings.features.map((site) => {
     const { option, manifest, placement } = site.when;
     return {

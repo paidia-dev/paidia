@@ -119,23 +119,31 @@ interface Read extends Directory {
 /** The check of a message catalogue: it holds the whole English one, for a page in another language (D130). */
 const check = { load: () => import("./catalogue-check.ts") };
 
+/**
+ * A catalogue whose facts of its directory `directory` gives (`catalog()`). It is asked at each
+ * use: `configure` may set a pin or list the directory after the catalogue was made (a playground
+ * above the site's script). Not a constructor parameter: the catalogue's public face takes its
+ * base alone, and `new Catalog(base)` is a directory the site named.
+ */
+export let directed: (base: string | URL, directory: () => Directory) => Catalog;
+
 export class Catalog {
   readonly #baseInput: string | URL;
   #base: URL | undefined;
-  readonly #directory: () => Directory;
+  #directory: () => Directory;
   #kept: Read | undefined;
 
-  /**
-   * `directory` is asked at each use: `configure` may set a pin or list the directory after the
-   * catalogue was made (a playground above the site's script). Without it the site named the
-   * directory.
-   */
-  constructor(
-    base: string | URL,
-    directory: () => Directory = () => ({ pin: pinOf(base), site: true, more: [] }),
-  ) {
+  constructor(base: string | URL) {
     this.#baseInput = base;
-    this.#directory = directory;
+    this.#directory = () => ({ pin: pinOf(base), site: true, more: [] });
+  }
+
+  static {
+    directed = (base, directory) => {
+      const made = new Catalog(base);
+      made.#directory = directory;
+      return made;
+    };
   }
 
   /** What was read of the directory; nothing once the page says something else of it. */
@@ -487,7 +495,7 @@ export function catalog(base: string | URL = defaultBase()): Catalog {
   const key = directoryOf(base);
   let c = catalogs.get(key);
   if (!c) {
-    c = new Catalog(base, () => {
+    c = directed(base, () => {
       const listed = [
         ...new Set(frameSettings().sources.map((source) => directoryOf(source.base))),
       ];

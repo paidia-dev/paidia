@@ -27,7 +27,17 @@ export {
   type FramesOption,
   type Handler,
   type Consent,
+  type FrameSource,
+  type GrammarSource,
   type HandlerContext,
+  type AutorunOption,
+  type AutorunToken,
+  type CatalogView,
+  type MarkupOption,
+  type NetworkOption,
+  type ReaderToken,
+  type RenderersOption,
+  type SwitchOptions,
   type Placement,
   type RemoteConfig,
   type SandboxOptions,
@@ -36,6 +46,8 @@ export {
   type Source,
 } from "../kernel/index.ts";
 export type { Catalogue } from "../data/messages.ts";
+export type { Prefix } from "../data/prefix.ts";
+export type { Position, Renderers } from "../protocol/index.ts";
 export type { RangeInput } from "../data/snapshot.ts";
 export type {
   EditorAdapter,
@@ -50,6 +62,7 @@ export type { Deferred } from "../protocol/index.ts";
 // The protocol package's own root: the rows as published (D159), not the layer's literal table.
 export { METHOD, type Published } from "../protocol/public.ts";
 export type {
+  PlaygroundEventArgs,
   PlaygroundEventDetailListener,
   PlaygroundEventForwarder,
   PlaygroundEventInit,
@@ -132,12 +145,31 @@ export {
 } from "./features/input-live.ts";
 export type {
   Asking,
+  AskingKeys,
+  Band,
+  CellsKeys,
   CodeAction,
+  CodeLocation,
+  CompletionItem,
+  DegradationsKeys,
+  DiffKeys,
+  DocumentHighlight,
+  FoldingRange,
+  InputKeys,
   InputKind,
   InputValues,
+  LspKeys,
+  MarksKeys,
+  ModelSnapshot,
+  SessionKeys,
+  SessionLost,
+  SessionState,
+  SignatureHelp,
   StaticLines,
+  StepsKeys,
 } from "./model/types.ts";
-export type { Cell, Cells } from "./cells.ts";
+export type { Capabilities } from "./queries/capabilities.ts";
+export type { Cell, Cells, Use } from "./cells.ts";
 export type { TextChange } from "./changes.ts";
 export type { DiffKind, DiffLine, LineDiff } from "./diff.ts";
 export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
@@ -163,8 +195,10 @@ export {
   noStorage,
   type Entry as StorageEntry,
   type Program,
+  type ProgramInput,
   type Provenance,
   type Storage,
   type WebStorageOptions,
+  type WebStore,
   webStorage,
 } from "./storage.ts";

@@ -22,6 +22,9 @@ import { type NetworkOption, network } from "./network/validate.ts";
 import { type RenderersOption, renderers } from "./renderers/validate.ts";
 import type { SwitchRules } from "./switch.ts";
 
+/** The keys of each switch, which `SwitchOptions` joins: named here for the public types. */
+export type { AutorunOption, MarkupOption, NetworkOption, RenderersOption };
+
 /** Every switch's rules, in the order their values are shown and recorded. */
 export const RULES = Object.freeze([network, renderers, autorun, markup] as const);
 

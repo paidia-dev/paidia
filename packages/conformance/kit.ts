@@ -61,6 +61,7 @@ import {
   METHODS,
   type OutputDecl,
   PAGE_KINDS,
+  type Position,
   type ProduceResult,
   REMOTE_PROTOCOL,
   remoteSpecSchema,
@@ -82,7 +83,7 @@ import { checkSteps } from "./checks/steps.ts";
 import {
   describeClose,
   probeClose,
-  type RemoteTarget,
+  type RemoteOptions,
   type RemoteWorker,
   startRemoteWorker,
 } from "./remote-host.ts";
@@ -155,18 +156,7 @@ export interface KitOptions {
   remote?: RemoteOptions;
 }
 
-export interface RemoteOptions {
-  /** The remote's URL (`ws://127.0.0.1:1234/`). */
-  url: string;
-  /** A fresh ticket for each connection, if the remote requires one. */
-  token?: () => Promise<string>;
-  /** Node's own by default. */
-  WebSocket?: typeof WebSocket;
-  /** A directory of `<id>.<build>/` holding the remote's `remote.json`: checked against the manifest. */
-  engines?: string;
-}
-
-type Position = { line: number; character: number };
+export type { RemoteOptions };
 
 /**
  * Answers a worker's `playground/input` (D97) with the next of `lines`, then the end of input,
@@ -510,11 +500,7 @@ async function checkRemote(
   note: (check: string, ok: boolean, message?: string) => void,
 ): Promise<void> {
   const build = await sha256Hex(await readFile(join(dir, "manifest.json")));
-  const target: RemoteTarget = {
-    url: remote.url,
-    ...(remote.token ? { token: remote.token } : {}),
-    ...(remote.WebSocket ? { WebSocket: remote.WebSocket } : {}),
-  };
+  const target = remote;
   if (remote.engines !== undefined) {
     try {
       const spec = validate(

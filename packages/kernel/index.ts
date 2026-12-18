@@ -8,7 +8,14 @@
  * Under Node, `node.ts` adds the engine with an injected launcher, for the conformance kit
  * and `@paidia/core/testing/node`; no browser chunk holds it.
  */
-export { type By, isAutorun, type Why, type WhyDocument } from "./admit.ts";
+export {
+  type AutorunToken,
+  type By,
+  isAutorun,
+  type ReaderToken,
+  type Why,
+  type WhyDocument,
+} from "./admit.ts";
 export {
   type Catalog,
   type CatalogEntry,
@@ -16,6 +23,14 @@ export {
   catalog,
   type Grammar,
 } from "./catalog.ts";
+export type { FrameSource } from "./frames.ts";
+export type {
+  AutorunOption,
+  MarkupOption,
+  NetworkOption,
+  RenderersOption,
+  SwitchOptions,
+} from "../sandbox/rules.ts";
 export {
   type ConfigureOptions,
   configure,

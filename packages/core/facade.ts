@@ -19,7 +19,7 @@ import type {
   PlaygroundEventListener,
 } from "./model/events.ts";
 import type { Disposer, FeatureApis } from "./model/feature.ts";
-import { Model } from "./model/model.ts";
+import { FACADE, type Facade, Model } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
 import type {} from "./features/examples.ts";
@@ -245,10 +245,16 @@ const EMPTY = {
 class PlaygroundFacade extends Model implements Playground {
   readonly #ready: Promise<void>;
 
+  /**
+   * The core's table and the site's features (D124), read at each playground made: what the
+   * options declare loads with the playground, and the first run waits for it.
+   */
+  static [FACADE](): Facade {
+    return { rows: [...FEATURES, ...siteRows()], empty: EMPTY };
+  }
+
   constructor(options: PlaygroundOptions) {
-    // The core's table and the site's features (D124): what the options declare loads with the
-    // playground, and the first run waits for it.
-    super(named(options), { rows: [...FEATURES, ...siteRows()], empty: EMPTY });
+    super(named(options));
     // After the package: a package with a worker on the site's remote loads that feature.
     this.#ready = super.ready.then(() => this.whenInstalled());
     // A rejection nobody reads is not an unhandled one: `ready` is what reports it.

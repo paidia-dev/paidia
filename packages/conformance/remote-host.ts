@@ -16,13 +16,19 @@ import {
 } from "../protocol/index.ts";
 import type { NodeWorker } from "./node-host.ts";
 
-/** Where a remote is and how to start a worker on it. */
-export interface RemoteTarget {
+/** Where a remote is and how to start a worker on it: `checkPackage`'s and `checkExercises`' `remote`. */
+export interface RemoteOptions {
+  /** The remote's URL (`ws://127.0.0.1:1234/`). */
   url: string;
-  /** A fresh ticket for each connection, if the remote wants one. */
+  /** A fresh ticket for each connection, if the remote requires one. */
   token?: () => Promise<string>;
-  /** Node's `WebSocket` by default. */
+  /** Node's own by default. */
   WebSocket?: typeof WebSocket;
+  /**
+   * A directory of `<id>.<build>/` holding the remote's `remote.json`: `checkPackage` checks it
+   * against the manifest. The exercises do not read it.
+   */
+  engines?: string;
 }
 
 export interface RemoteWorker extends NodeWorker {
@@ -38,7 +44,7 @@ export const describeClose = (code: number, reason: string): string =>
 
 /** Opens one worker: hello, then the welcome; its messages are the worker's own. */
 export function startRemoteWorker(
-  target: RemoteTarget,
+  target: RemoteOptions,
   worker: { package: string; build: string; worker: string },
 ): RemoteWorker {
   const Socket = target.WebSocket ?? WebSocket;
@@ -135,7 +141,7 @@ export function startRemoteWorker(
  * remote closed it: for the kit's refusal checks.
  */
 export function probeClose(
-  target: RemoteTarget,
+  target: RemoteOptions,
   first: string | undefined,
   timeoutMs = 10_000,
 ): Promise<{ code: number; reason: string } | undefined> {

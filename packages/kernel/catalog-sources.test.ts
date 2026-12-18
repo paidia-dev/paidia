@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 /** The modules as a new page has them: nothing is set yet. */
 let Catalog: typeof import("./catalog.ts").Catalog;
+let directed: typeof import("./catalog.ts").directed;
 let catalog: typeof import("./catalog.ts").catalog;
 let configure: typeof import("./config.ts").configure;
 beforeEach(async () => {
   vi.resetModules();
-  ({ Catalog, catalog } = await import("./catalog.ts"));
+  ({ Catalog, catalog, directed } = await import("./catalog.ts"));
   ({ configure } = await import("./config.ts"));
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -48,7 +49,7 @@ describe("several directories of packages (D88)", () => {
       return new Response("no", { status: 404 });
     });
     const more = [new Catalog("http://x.test/b/")];
-    const catalog = new Catalog("http://x.test/a/", () => ({ pin: undefined, site: true, more }));
+    const catalog = directed("http://x.test/a/", () => ({ pin: undefined, site: true, more }));
     expect((await catalog.index()).map((p) => p.id)).toEqual(["one", "dup", "two"]);
     expect((await catalog.find("two"))?.id).toBe("two");
     expect(await catalog.resolve("two")).toBe("two");

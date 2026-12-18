@@ -47,7 +47,12 @@ import type {
   RunServeContext,
   Trigger,
 } from "./feature.ts";
-import { type FeatureWhen, lackedFeatures, type Placement, type Row } from "../features/table.ts";
+import {
+  type FeatureWhen,
+  lackedFeatures,
+  type Placement,
+  type LoadableFeature,
+} from "../features/table.ts";
 import { invalidate, scheduleLive, sessionName } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
@@ -68,7 +73,7 @@ import type { PlaygroundOptions, RemoteState } from "./types.ts";
 /** A model's features: the rows it loads them from, what is installed, what follows the engine. */
 export class HostsState {
   /** The rows by name: the core's table and the site's features, from the facade; none for `createModel()`. */
-  readonly rows: ReadonlyMap<string, Row>;
+  readonly rows: ReadonlyMap<string, LoadableFeature>;
   /** The rows whose condition threw or whose load failed: not asked again. */
   readonly failed = new Set<string>();
   readonly features = new Map<string, unknown>();
@@ -109,7 +114,7 @@ export class HostsState {
   /** The feature that holds the language server's session (`CorePort.server`). */
   server: ServerClient | undefined;
 
-  constructor(rows: readonly Row[] = []) {
+  constructor(rows: readonly LoadableFeature[] = []) {
     this.rows = new Map(rows.map((row) => [row.name, row]));
   }
 }

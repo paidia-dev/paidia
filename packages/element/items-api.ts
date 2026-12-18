@@ -39,7 +39,7 @@ export {
 };
 /**
  * The schema builders (`schema.object({ text: schema.string() })`) for `defineItemView`'s
- * `schema` (D124); `Schema<T>` and `Infer` are their types.
+ * `schema` (D124); `Schema<T>`, `Optional<T>` (what `optional` returns) and `Infer` are their types.
  */
 export const schema = {
   string,
@@ -54,7 +54,7 @@ export const schema = {
   record,
   union,
 };
-export type { Infer, Schema } from "../protocol/schema.ts";
+export type { Infer, Optional, Schema } from "../protocol/schema.ts";
 export type { ItemsDetail, OutputSnapshot, RunInfo } from "../data/snapshot.ts";
 export type { Item } from "../protocol/index.ts";
 

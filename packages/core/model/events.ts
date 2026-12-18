@@ -48,7 +48,7 @@ export interface PlaygroundEventInit {
 }
 
 /** Each event as a listener's arguments: its name, its detail, then `Tail`. */
-type Each<Tail extends unknown[]> = {
+export type PlaygroundEventArgs<Tail extends unknown[]> = {
   [K in keyof PlaygroundEvents]: [name: K, detail: PlaygroundEvents[K], ...tail: Tail];
 }[keyof PlaygroundEvents];
 
@@ -57,10 +57,12 @@ type Each<Tail extends unknown[]> = {
  * it may be cancelled; a test of the name narrows the detail. Returning `false` cancels it for
  * the one that dispatched it.
  */
-export type PlaygroundEventListener = (...event: Each<[init: PlaygroundEventInit]>) => unknown;
+export type PlaygroundEventListener = (
+  ...event: PlaygroundEventArgs<[init: PlaygroundEventInit]>
+) => unknown;
 
 /** The same listener of the name and the detail alone. */
-export type PlaygroundEventDetailListener = (...event: Each<[]>) => unknown;
+export type PlaygroundEventDetailListener = (...event: PlaygroundEventArgs<[]>) => unknown;
 
 /**
  * The same listener written for any event by its name's type (a forwarder), or one of the name

@@ -53,7 +53,9 @@ import {
 import { hasProbe } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
-import { type RemoteTarget, startRemoteWorker } from "./remote-host.ts";
+import { type RemoteOptions, startRemoteWorker } from "./remote-host.ts";
+
+export type { RemoteOptions };
 
 export type ExerciseMode = "tests" | "gaps";
 
@@ -68,7 +70,7 @@ export interface ExerciseOptions {
    * Run every worker through a remote (docs/protocol.md §8) instead of in this process: what
    * `paidia exercises --engines` and `--remote` set. A worker with no browser variant runs only so.
    */
-  remote?: RemoteTarget;
+  remote?: RemoteOptions;
 }
 
 /** A worker of a session: what the router routes by, and how it starts. */
@@ -165,7 +167,8 @@ async function usedParts(
 
 // --- The verdicts on what the package answered ------------------------------
 
-interface Answer {
+/** What a package answered a run with: the `judge*` functions read it. */
+export interface Answer {
   status: string;
   items: Item[];
 }

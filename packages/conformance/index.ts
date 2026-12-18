@@ -7,6 +7,7 @@
  * kernel's engine, router, client and launcher are not part of it.
  */
 export type { Finding } from "../protocol/finding.ts";
+export type { Position, Role } from "../protocol/index.ts";
 export {
   checkPackage,
   hoverText,

@@ -76,7 +76,7 @@ import type {
   PlaygroundEventForwarder,
   PlaygroundEventListener,
 } from "./events.ts";
-import type { Row } from "../features/table.ts";
+import type { LoadableFeature } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
 import { feature, featureOptions, HostsState, heard, installed, loadWanted, use } from "./hosts.ts";
 import {
@@ -140,11 +140,25 @@ function checkSession(value: unknown): void {
  */
 export let optionsOf: (model: Model) => Readonly<PlaygroundOptions>;
 
+/** What a class built on `Model` installs from the start (`facade.ts`): its features' rows, and its snapshot's empty keys. */
+export interface Facade {
+  readonly rows: readonly LoadableFeature[];
+  readonly empty: object;
+}
+
+/**
+ * The static method of a class built on `Model` that gives its facade, read at each construction:
+ * not a constructor parameter, so the model's public face takes its options alone. The core's
+ * root does not export the key.
+ */
+export const FACADE: unique symbol = Symbol("facade");
+
 export class Model extends EventTarget {
   readonly #m: Parts;
 
-  constructor(given: PlaygroundOptions, facade?: { rows: readonly Row[]; empty: object }) {
+  constructor(given: PlaygroundOptions) {
     super();
+    const facade = (new.target as { [FACADE]?: () => Facade })[FACADE]?.();
     // Its own keys, read once, as they come in: nothing on `Object.prototype` is an option.
     const options = own(given);
     checkSession(options.session);
