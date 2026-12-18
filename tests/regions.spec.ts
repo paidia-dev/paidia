@@ -104,18 +104,23 @@ test("a foreign program's item of the site's kind never reaches the site's view"
   const link = await payload(page, 'echo "from the link"');
   await page.goto("about:blank");
   await page.goto(`${FULL}/site-view-test.html#pg.f=${link}`);
-  const rich = async (id: string) => {
+  // A press agrees only to the text it saw (D115): Run is pressed once the code is the one meant,
+  // the link's after its chunk has read it.
+  const rich = async (id: string, code: string) => {
     const p = page.locator(`#${id}`);
+    await expect
+      .poll(() => p.evaluate((el) => (el as unknown as { value: string }).value))
+      .toContain(code);
     await p.locator(".pg-run").click();
     await expect(p.locator(".pg-output")).toContainText("echo");
     await p.locator(".pg-tab", { hasText: "Rich" }).click();
     return p;
   };
   // The site's own code: its view draws the item, in the element's light DOM.
-  await rich("own");
+  await rich("own", 'echo "own"');
   await expect(page.locator("#own > [data-pg-item] .site-shout")).toHaveText('echo "own"');
   // The link's code: the built-in drawing, the item's text alternative; the site's view never runs.
-  const foreign = await rich("f");
+  const foreign = await rich("f", "from the link");
   await expect(foreign.locator(".pg-item-unknown")).toContainText("needs a renderer");
   await expect(page.locator(".site-shout")).toHaveCount(1);
 });
