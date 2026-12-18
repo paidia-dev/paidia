@@ -226,9 +226,30 @@ describe("the framed embed's page (D101)", () => {
     expect(detached).toContain("X-Frame-Options");
   });
 
-  it("refuses embedAncestors that would end the directive", () => {
-    for (const wrong of ["*; script-src *", "https://a.example, https://b.example", "a\nb", " "])
-      expect(() => rulesFor(embedded, { base: "/", embedAncestors: wrong })).toThrow(TypeError);
+  it("refuses a base that would end a line, a pattern or a block, or add a wildcard", () => {
+    for (const wrong of ["/a b/", "/a\nX-Evil: 1/", "/a*/", "/:x/", "/a;/", "/a{/", "/a'/"])
+      expect(() => rulesFor(data, { base: wrong }), wrong).toThrow(
+        expect.objectContaining({ name: "TypeError", message: expect.stringContaining("base") }),
+      );
+    for (const base of ["/", "paidia", "/chat/paidia/", "/p%C3%A9/", "/v1.2_x~y@z+w-/"])
+      expect(() => rulesFor(data, { base })).not.toThrow();
+  });
+
+  it("refuses ancestors that would end the directive, for the page and the frames alike", () => {
+    for (const key of ["embedAncestors", "frameAncestors"] as const)
+      for (const wrong of [
+        "*; script-src *",
+        "'self'; x",
+        "https://a.example, https://b.example",
+        "a\nb",
+        "a\rb",
+        "a\0b",
+        " ",
+      ])
+        for (const dir of [embedded, data])
+          expect(() => rulesFor(dir, { base: "/", [key]: wrong })).toThrow(
+            expect.objectContaining({ name: "TypeError", message: expect.stringContaining(key) }),
+          );
   });
 });
 
@@ -298,6 +319,21 @@ describe("cdnAdditions", () => {
     expect(more["style-src"]).toEqual(["https://cdn.example/npm/"]);
     expect(more["connect-src"]).toContain("wss://run.example/");
     expect(JSON.stringify(more)).not.toMatch(/unsafe-eval|blob:/);
+  });
+
+  it("refuses a source that would add another, or a directive", async () => {
+    const { cdnAdditions } = await import("./index.ts");
+    for (const cdn of [
+      "https://cdn.example/ 'unsafe-eval'",
+      "https://a.example/;x",
+      "'self'",
+      "/cdn/",
+    ])
+      expect(() => cdnAdditions({ cdn: [cdn] }), cdn).toThrow(TypeError);
+    for (const connect of ["wss://a.example b", "a;b", "a,b", "a\nb", ""])
+      expect(() => cdnAdditions({ cdn: ["https://cdn.example/"], connect: [connect] })).toThrow(
+        TypeError,
+      );
   });
 });
 

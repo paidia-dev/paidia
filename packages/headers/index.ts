@@ -98,17 +98,22 @@ export interface DataOptions {
 }
 
 export interface RenderOptions {
-  /** Where the playgrounds are served, with slashes at both ends: `/paidia/`. */
+  /**
+   * Where the playgrounds are served, with slashes at both ends: `/paidia/`. A segment of other
+   * characters than letters, digits and `-._~%@+` is a `TypeError` (`rulesFor`): the base is
+   * written into the hosts' files as it is.
+   */
   base: string;
   /**
    * Who may frame the frame documents (default `'self'`). With the framed embed's page, its
    * ancestors are added: a browser checks `frame-ancestors` against every ancestor, so the frames
-   * in the page must allow the page's own.
+   * in the page must allow the page's own. A `;`, a `,`, a line break or NUL is a `TypeError`: it
+   * would end the directive, the policy or the header.
    */
   frameAncestors?: string;
   /**
    * Who may frame the framed embed's page, as `frame-ancestors` sources (default `*`: any site,
-   * D101). A `;`, a `,` or a line break is a `TypeError`: it would end the directive.
+   * D101). Checked as `frameAncestors` is.
    */
   embedAncestors?: string;
   /** `detach` also removes `X-Frame-Options` from the frame documents (default `keep`, D18). */
@@ -248,18 +253,41 @@ export function validateHeadersData(value: unknown): HeadersData {
 }
 
 /**
+ * `value` if it is `frame-ancestors` sources separated by spaces, written into a header as it is:
+ * none of `;` (another directive), `,` (another policy), CR, LF (another header line) or NUL.
+ */
+function ancestors(name: "embedAncestors" | "frameAncestors", value: string): string {
+  if (value.trim() === "" || /[;,\r\n\0]/.test(value))
+    throw new TypeError(
+      `rulesFor: ${name} is ${JSON.stringify(value)}, not frame-ancestors sources separated by spaces`,
+    );
+  return value;
+}
+
+/**
+ * `base` with slashes at both ends, if each of its segments is unreserved URL characters or `%`,
+ * `@`, `+`: it is written into `_headers` lines and nginx and Caddy patterns as it is, where a
+ * space or a line break ends the line or the pattern, `*` and `:x` are wildcards, `;`, `{` and `}`
+ * end a directive or a block.
+ */
+function headerBase(base: string): string {
+  const normal = normaliseBase(base);
+  if (!/^\/(?:[\w.~%@+-]+\/)*$/.test(normal))
+    throw new TypeError(
+      `rulesFor: base is ${JSON.stringify(base)}, not a path of letters, digits and "-._~%@+" between slashes`,
+    );
+  return normal;
+}
+
+/**
  * The rules under a base: patterns absolute, the frames and the framed embed's page with their
  * `frame-ancestors`. Where the directory holds the embed page, the frames also allow its
  * ancestors (`*` alone when either list is `*`): every ancestor of a frame must match.
  */
 export function rulesFor(data: HeadersData, options: RenderOptions): Rule[] {
-  const base = normaliseBase(options.base);
-  const embedAncestors = options.embedAncestors ?? "*";
-  if (embedAncestors.trim() === "" || /[;,\r\n\0]/.test(embedAncestors))
-    throw new TypeError(
-      `rulesFor: embedAncestors is ${JSON.stringify(embedAncestors)}, not frame-ancestors sources separated by spaces`,
-    );
-  let frameAncestors = options.frameAncestors ?? "'self'";
+  const base = headerBase(options.base);
+  const embedAncestors = ancestors("embedAncestors", options.embedAncestors ?? "*");
+  let frameAncestors = ancestors("frameAncestors", options.frameAncestors ?? "'self'");
   if (data.rules.some((r) => r.embed)) {
     const sources = new Set(`${frameAncestors} ${embedAncestors}`.split(/\s+/).filter(Boolean));
     frameAncestors = sources.has("*") ? "*" : [...sources].join(" ");
@@ -371,9 +399,12 @@ export function pageAdditions(options: PageOptions = {}): Record<string, string[
 }
 
 export interface CdnOptions {
-  /** Where the elements and the languages are loaded from, as URL prefixes ending in `/`. */
+  /**
+   * Where the elements and the languages are loaded from, as http(s) URL prefixes ending in `/`.
+   * Whitespace, `;`, `,` or a quote is a `TypeError`: it would add a source or a directive.
+   */
   cdn: string[];
-  /** What `fetch()` may reach for data; default the same prefixes. */
+  /** What `fetch()` may reach for data, one source each (checked as `cdn` is); default the prefixes. */
   connect?: string[];
   /** The page serves the frame documents itself (`configure({ frames: <url> })`): adds `frame-src 'self'`. */
   servedFrames?: boolean;
@@ -402,6 +433,14 @@ export interface CdnOptions {
  * need.
  */
 export function cdnAdditions(options: CdnOptions): Record<string, string[]> {
+  for (const u of options.cdn)
+    if (typeof u !== "string" || !/^https?:\/\/[^\s;,'"\0]+$/.test(u) || !URL.canParse(u))
+      throw new TypeError(`cdnAdditions: cdn has ${JSON.stringify(u)}, not an http(s) URL prefix`);
+  for (const source of options.connect ?? [])
+    if (typeof source !== "string" || !/^[^\s;,\0]+$/.test(source))
+      throw new TypeError(
+        `cdnAdditions: connect has ${JSON.stringify(source)}, not one connect-src source`,
+      );
   const prefixes = options.cdn.map((u) => (u.endsWith("/") ? u : `${u}/`));
   const map = options.importMap === undefined ? [] : [options.importMap.hash];
   for (const hash of map)
