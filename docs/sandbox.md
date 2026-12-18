@@ -87,13 +87,19 @@ submits a form unless the key before it was in another field of that form, and n
 with a `<label>`. Enter and Space name nothing either on a button that has the focus from such a
 click, or from a link to its `id` (the page's address too), until a pointer goes down on it or
 the reader's own key brings the focus back: Tab away and back. Give a Run button of your own
-`type="button"`, its own text and no `<label>`: a label is also the name an assistive tool reads
-for the button, and a reader who presses a labelled Run with such a tool is refused a document
-from a link. A control
+`data-pg-act="run"` (or draw it inside `<paidia-control name="run">`, or give it
+`command="--run"`), `type="button"`, its own text and no `<label>`: a button that names no act
+runs your page's code but not a document from a link (`foreign-code`), and a label is also the
+name an assistive tool reads for the button, so a reader who presses a labelled Run with such a
+tool is refused a document from a link. A control
 the site defined (`defineControl`) names no act: `control()` drops `act` from its state. A click
 in the editor admits nothing. A site's feature is never handed a press: its `beforeRun` and `hold`
 are told the kind of the start (`"reader"`, `"host"`, `"auto"`), not the event. A site's own Run
-button passes its handler's event:
+button names the act and passes its handler's event:
+
+```html
+<button id="site-run" type="button" data-pg-act="run">Run</button>
+```
 
 ```ts
 button.addEventListener("click", (event) => pg.run(undefined, { by: event }));

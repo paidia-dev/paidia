@@ -186,9 +186,17 @@ A button of your own is a `<paidia-control>`:
 
 Empty, it draws the toolbar's button (`::part(run)`, the same states); with an element inside, that
 element is the control and the element keeps its `disabled`, `aria-busy` and `aria-pressed`.
-Give a Run button of your own `type="button"`, its own text and no `<label>`: a press that reaches
-a button through its label, or through Enter in a field of the form it submits, runs no code that
-came from a link ([sandbox.md](sandbox.md#programs-from-elsewhere)).
+A Run button of your own names the act: `data-pg-act="run"` on it, or the `<paidia-control
+name="run">` around it, or `command="--run"`; give it `type="button"`, its own text and no
+`<label>`. A button that names no act, or a press that reaches a button through its label or
+through Enter in a field of the form it submits, runs your page's code but no code that came from
+a link ([sandbox.md](sandbox.md#programs-from-elsewhere)):
+
+```html
+<paidia-control for="p" name="run"><button type="button">Run</button></paidia-control>
+<button type="button" commandfor="p" command="--run">Run</button>
+```
+
 `Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts the
 code on the clipboard, or an output's text for `<paidia-control name="copy" output="…">`, and says
 "Copied" for about 2 s; `Download` saves a ZIP of the
@@ -212,10 +220,20 @@ say it (D143):
 ```ts
 import { control, defineControl, isReaderPress, loadControl } from "@paidia/core/controls";
 
+const button = document.querySelector("#my-run");  // <button id="my-run" type="button">
 const run = control(pg, "run");     // also stop, reset, activate, refresh, keymap, edit, examples
 await loadControl("copy");          // the others load first: copy, download, format, rename, code-actions, diff, reset-session, rerun-session
-const draw = () => { button.textContent = run.state(translator).label; };
+const draw = () => {
+  const state = run.state(translator);
+  button.textContent = state.label;
+  button.disabled = state.disabled ?? false;
+  button.setAttribute("aria-busy", String(state.busy ?? false));
+  // The act makes the press the reader's Run, also of code from a link.
+  if (state.act) button.dataset.pgAct = state.act;
+  else delete button.dataset.pgAct;
+};
 run.subscribe(draw);
+draw();
 button.onclick = (event) => run.press(event);
 defineControl({ name: "acme.submit", state: () => ({ label: "Submit" }), press: (pg) => send(pg.code) });
 defineControl({

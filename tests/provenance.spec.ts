@@ -6,7 +6,7 @@
  * in an engine of its own at the default, beside the site's own engine for its own cells. A link's
  * text the reader edited is stored as foreign and read back foreign, after a reload without it.
  */
-import { FULL, NETWORK_FULL } from "./sites.ts";
+import { FULL, NETWORK_FULL, serveFile, servePage } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
 const SITES = { "a default page": FULL, "a page with sandbox.network": NETWORK_FULL } as const;
@@ -130,4 +130,77 @@ test("a link's text the reader edited is stored foreign: after a reload without 
   });
   expect(outcome).toBe("foreign-code");
   expect(await frames(page)).toEqual([]);
+});
+
+/**
+ * A site's own Run buttons as `docs/sandbox.md` and `docs/sites.md` draw them, their markup and
+ * script copied from there (`pg`, `translator` and `button` are what the docs leave to the site).
+ */
+const OWN_RUN = [
+  "<!doctype html>",
+  '<html lang="en"><head><meta charset="utf-8"><title>own run</title>',
+  '<link rel="stylesheet" href="/element/static.css">',
+  '<script type="module" src="/element/define.js"></script>',
+  '<script type="module" src="/own-run.js"></script></head>',
+  "<body><main>",
+  '<paidia-playground id="p" language="echo" base="/"><pre><code>page</code></pre></paidia-playground>',
+  '<button id="site-run" type="button" data-pg-act="run">Run</button>',
+  '<paidia-control for="p" name="run"><button type="button">Run</button></paidia-control>',
+  '<button type="button" commandfor="p" command="--run">Run</button>',
+  '<button id="my-run" type="button">Run</button>',
+  "</main></body></html>",
+].join("\n");
+
+const OWN_RUN_SCRIPT = `import { control } from "/element/controls.js";
+const translator = (key) => key;
+{
+  const pg = document.getElementById("p");
+  const button = document.getElementById("site-run");
+  button.addEventListener("click", (event) => pg.run(undefined, { by: event }));
+}
+const pg = await document.getElementById("p").ready;
+const button = document.querySelector("#my-run");  // <button id="my-run" type="button">
+const run = control(pg, "run");     // also stop, reset, activate, refresh, keymap, edit, examples
+const draw = () => {
+  const state = run.state(translator);
+  button.textContent = state.label;
+  button.disabled = state.disabled ?? false;
+  button.setAttribute("aria-busy", String(state.busy ?? false));
+  // The act makes the press the reader's Run, also of code from a link.
+  if (state.act) button.dataset.pgAct = state.act;
+  else delete button.dataset.pgAct;
+};
+run.subscribe(draw);
+draw();
+button.onclick = (event) => run.press(event);
+`;
+
+test("every Run of a site's own that the docs draw runs a document from a link on the reader's press", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await serveFile(page, `${FULL}/own-run.js`, "text/javascript", OWN_RUN_SCRIPT);
+  await servePage(page, `${FULL}/own-run.html`, OWN_RUN);
+  await page.goto(`${FULL}/own-run.html`);
+  const p = page.locator("#p");
+  await expect(p.locator(".pg-toolbar")).toBeVisible();
+  const buttons = {
+    "a handler's event (sandbox.md)": page.locator("#site-run"),
+    "in <paidia-control name=run> (sites.md)": page.locator("paidia-control button"),
+    'command="--run" (sites.md)': page.locator("[command]"),
+    "control(pg, 'run') drawn in script (sites.md)": page.locator("#my-run"),
+  };
+  for (const [name, button] of Object.entries(buttons))
+    await test.step(name, async () => {
+      const text = `echo "from a link, ${name}"`;
+      await p.evaluate(async (el, text) => {
+        type Pg = { loadText(text: string, options: { provenance: "foreign" }): void };
+        (await (el as unknown as { ready: Promise<Pg> }).ready).loadText(text, {
+          provenance: "foreign",
+        });
+      }, text);
+      await expect(p.locator(".cm-content")).toContainText(text);
+      await expect(button).toBeEnabled();
+      await button.click();
+      await expect(p.locator(".pg-output")).toContainText(text);
+    });
 });
