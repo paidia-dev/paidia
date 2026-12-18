@@ -76,6 +76,10 @@
       "includes": ["packages/**"]
     },
     {
+      "path": "./biome-plugins/no-floating-property.grit",
+      "includes": ["packages/**/*.test.ts", "tests/**/*.ts", "biome-plugins/*.test.ts"]
+    },
+    {
       "path": "./biome-plugins/no-html-sink.grit",
       "includes": [
         "**",

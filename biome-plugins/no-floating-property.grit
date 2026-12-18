@@ -1,0 +1,11 @@
+language js
+
+// `fc.assert` of an async property gives a promise, and a property that fails rejects it: a test
+// awaits it (or returns it), or it passes whatever the property finds. A sync property's
+// `fc.assert` throws at once and needs no await. It sees the property written in the call: one held
+// in a variable is not seen.
+`fc.assert($property, $...)` as $assert where {
+  $property <: contains `fc.asyncProperty($...)`,
+  ! $assert <: within or { `await $_`, `return $_` },
+  register_diagnostic(span = $assert, message = "Await `fc.assert` of an async property, or return it: a failing property rejects the promise, and an unawaited one fails no test.", severity = "error")
+}

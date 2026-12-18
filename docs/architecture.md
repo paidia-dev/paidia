@@ -86,6 +86,8 @@ Narrower rules inside the layers, each an error of `biome.json` or of a GritQL r
 - **Plain imports.** A path climbs only at its start and names its extension
   (`no-crooked-import.grit`); code imports no test (`no-test-import.grit`); an editor part
   changes its own compartment, never the whole configuration (`no-full-reconfigure.grit`, D138).
+- **Awaited properties.** A test awaits or returns `fc.assert` of an async property, whose failure
+  is a rejection (`no-floating-property.grit`, D157). Vitest fails a run on an unhandled rejection.
 
 ## The kernel's wall
 

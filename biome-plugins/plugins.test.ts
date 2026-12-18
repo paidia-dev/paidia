@@ -10,6 +10,8 @@ interface Rule {
   message: string;
   /** A file it reads. */
   file: string;
+  /** Other files it reads, given the same lines. */
+  also?: string[];
   passes: string[];
   refused: string[];
 }
@@ -85,6 +87,22 @@ const rules: Record<string, Rule> = {
     file: "packages/view/crooked-import.ts",
     passes: ['import "../core/x.ts";'],
     refused: ['import "../core/../core/x.ts";'],
+  },
+  "no-floating-property": {
+    message: "Await `fc.assert` of an async property",
+    file: "packages/core/floating-property.test.ts",
+    also: ["tests/floating-property.spec.ts"],
+    passes: [
+      "fc.assert(fc.property(fc.string(), (s) => s.length >= 0));",
+      "await fc.assert(fc.asyncProperty(fc.string(), async (s) => s.length >= 0));",
+      "const p = () => { return fc.assert(fc.asyncProperty(fc.nat(), async () => true)); };",
+      "await fc.assert(fc.asyncProperty(fc.nat(), async () => true), { numRuns: 5 });",
+    ],
+    refused: [
+      "fc.assert(fc.asyncProperty(fc.string(), async (s) => s.length >= 0));",
+      "fc.assert(fc.asyncProperty(fc.nat(), async () => true), { numRuns: 5 });",
+      "void fc.assert(fc.asyncProperty(fc.nat(), async () => true));",
+    ],
   },
   "no-full-reconfigure": {
     message: "A full reconfigure drops what extend() added",
@@ -242,10 +260,9 @@ let findings: Finding[];
 beforeAll(() => {
   findings = lint(
     Object.fromEntries(
-      Object.values(rules).map(({ file, passes, refused }) => [
-        file,
-        `${[...passes, ...refused].join("\n")}\n`,
-      ]),
+      Object.values(rules).flatMap(({ file, also = [], passes, refused }) =>
+        [file, ...also].map((path) => [path, `${[...passes, ...refused].join("\n")}\n`]),
+      ),
     ),
   );
 });
@@ -255,10 +272,10 @@ test("every rule is here", () => {
   expect(Object.keys(rules).map((name) => `${name}.grit`)).toEqual(files.sort());
 });
 
-describe.each(Object.entries(rules))("%s", (_, { message, file, passes, refused }) => {
-  test("refuses each line it is for, once, and no other", () => {
+describe.each(Object.entries(rules))("%s", (_, { message, file, also = [], passes, refused }) => {
+  test.each([file, ...also])("refuses each line it is for in %s, once, and no other", (path) => {
     const found = findings
-      .filter((finding) => finding.path === file && finding.message.includes(message))
+      .filter((finding) => finding.path === path && finding.message.includes(message))
       .map(({ line }) => [...passes, ...refused][line - 1]);
     expect(found.sort()).toEqual([...refused].sort());
   });
