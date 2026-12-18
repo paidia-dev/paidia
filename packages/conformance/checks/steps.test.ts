@@ -12,10 +12,17 @@ import { checkPackage, report } from "../kit.ts";
 
 const prover = join(import.meta.dirname, "..", "..", "..", "tests", "packages", "steps");
 
-/** A copy of the steps package, its worker and manifest changed by `edit`, assembled. */
-async function steps(edit: (worker: string, source: ManifestSource) => string = (w) => w) {
+/**
+ * A copy of the steps package, its worker and manifest changed by `edit` and `files` added,
+ * assembled.
+ */
+async function steps(
+  edit: (worker: string, source: ManifestSource) => string = (w) => w,
+  files: Record<string, string> = {},
+) {
   const dir = await mkdtemp(join(tmpdir(), "kit-steps-"));
   await cp(prover, dir, { recursive: true });
+  for (const [path, text] of Object.entries(files)) await writeFile(join(dir, path), text);
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
   await writeFile(
     join(dir, "worker.js"),
@@ -39,6 +46,28 @@ describe.concurrent("the kit's stepping section", () => {
       "inspect",
       "viewRange",
     ]);
+  });
+
+  it("finds a tag on a later example, inside it, from a worker that sends goals only to a host that lists the kind", async () => {
+    const dir = await steps(
+      (w, source) => {
+        source.examples.push({ name: "open", path: "examples/open.steps" });
+        return w
+          .replace("var documents = {};", "var documents = {};\nvar listed = [];")
+          .replace(
+            "named = (host && host.playground && host.playground.features) || [];",
+            "named = (host && host.playground && host.playground.features) || [];\n    listed = (host && host.playground && host.playground.kinds) || [];",
+          )
+          .replace(
+            'return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: items } });',
+            'if (!(listed.indexOf("application/vnd.playground.goals+json") >= 0 && text.indexOf("open.") >= 0 && m.params.range && m.params.range.start.line === 1)) items = [{ id: "plain", kind: "text/plain", data: "no goal" }];\n    return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: items } });',
+          );
+      },
+      { "examples/open.steps": "intro a.\nopen.\nqed.\n" },
+    );
+    const inspect = (await checks(dir)).find((f) => f.check.endsWith("steps: inspect"));
+    expect(inspect).toMatchObject({ ok: true });
+    expect(inspect?.message).toBeUndefined();
   });
 
   it("fails a step past the document, and checking ranges in a wrong shape", async () => {

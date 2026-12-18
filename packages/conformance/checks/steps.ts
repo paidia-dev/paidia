@@ -1,14 +1,18 @@
 /**
  * The kit's checks of stepping (docs/plan.md D95, docs/protocol.md §5.2.1), for a package whose
- * manifest declares `steps`, `checking`, `inspect` or `viewRange` in a variant. On workers of its own, initialized as a host that serves `checking`, on the first
- * example:
+ * manifest declares `steps`, `checking`, `inspect` or `viewRange` in a variant. On workers of its
+ * own, initialized as a host that serves `checking` and renders every kind (the protocol's and the
+ * package's), on the first example (the tag search alone tries the others, then puts the first back):
  *
  * - the worker names what the manifest declares, and declares what it names: a page loads the
  *   feature by the manifest, and the kernel sends only what the worker named;
  * - `playground/step`: on, on again, back and to the document's end, each answered with a position
  *   inside the document, never past where it was asked to go on from when it steps back;
  * - `playground/checking`: each notification fits its schema, and one came;
- * - `playground/inspect`: on the first tagged item of the outputs, an answer that fits its schema;
+ * - `playground/inspect`: on the first tagged item the outputs give, an answer that fits its
+ *   schema. The examples are tried in order, each output at the document's end and, for one that
+ *   needs a place, at the end of its lines too (a goal may be open only inside a proof), up to
+ *   `INSPECT_ASKS` produces; skipped when none gave a tag;
  * - `playground/viewRange`: sent, and the worker still steps after it.
  *
  * Each check is named `<label>: steps: <check>`.
@@ -23,6 +27,7 @@ import {
   formatIssues,
   type Item,
   inspectResult,
+  KINDS,
   type Manifest,
   METHOD,
   METHODS,
@@ -52,6 +57,25 @@ const DECLARED = new Set<string>([...ASKED, "checking"]);
 
 /** How long the kit waits for a `playground/checking`, in ms. */
 const CHECKING_WAIT_MS = 2000;
+
+/** The most produces the kit asks while it looks for a tagged item. */
+export const INSPECT_ASKS = 64;
+
+/** The most places in one example an output that needs a place is asked at. */
+const PLACES = 24;
+
+/** The end of each non-empty line from `from` on, at most `PLACES`, spread over the text. */
+function placesOf(text: string, from: number): Position[] {
+  const all = text
+    .split("\n")
+    .map((line, i) => ({ line: i, character: line.length }))
+    .filter((p) => p.line >= from && p.character > 0);
+  if (all.length <= PLACES) return all;
+  return Array.from(
+    { length: PLACES },
+    (_, i) => all[Math.floor((i * all.length) / PLACES)] as Position,
+  );
+}
 
 export async function checkSteps(
   dir: string,
@@ -101,7 +125,19 @@ export async function checkSteps(
           rootUri: null,
           locale: "en",
           capabilities: {
-            experimental: { playground: { version: 1, kinds: [], features: ["checking"] } },
+            experimental: {
+              playground: {
+                version: 1,
+                kinds: [
+                  ...new Set([
+                    ...Object.keys(KINDS),
+                    ...manifest.outputs.flatMap((o) => o.kinds),
+                    ...(manifest.renderers ?? []).map((r) => r.kind),
+                  ]),
+                ],
+                features: ["checking"],
+              },
+            },
           },
         },
         { timeoutMs: patience },
@@ -127,12 +163,15 @@ export async function checkSteps(
 
       const read = (path: string | undefined) =>
         path === undefined ? Promise.resolve(undefined) : readFile(join(dir, path), "utf8");
-      const [code, setup, prelude] = await Promise.all([
-        read(example.path),
-        read(example.setup),
-        read(example.prelude),
-      ]);
-      const doc = composeDocument({ setup, prelude, code: code ?? "" }, manifest);
+      const compose = async (ex: Manifest["examples"][number]) => {
+        const [code, setup, prelude] = await Promise.all([
+          read(ex.path),
+          read(ex.setup),
+          read(ex.prelude),
+        ]);
+        return composeDocument({ setup, prelude, code: code ?? "" }, manifest);
+      };
+      const doc = await compose(example);
       const uri = `playground:///conformance/steps${manifest.extensions[0] ?? ""}`;
       client.notify("textDocument/didOpen", {
         textDocument: {
@@ -206,20 +245,26 @@ export async function checkSteps(
         );
       }
 
-      // A tag's detail, on the first tagged item of the outputs.
+      // The document's version: the tag search may show the other examples.
+      let version = 1;
+
+      // A tag's detail, on the first tagged item the outputs give.
       if (named.has("inspect")) {
         let found: { output: string; item: string; tag: string } | undefined;
-        for (const output of manifest.outputs) {
-          if (found) break;
-          const trigger = output.triggers[0];
+        let asks = 0;
+        const tagged = async (
+          output: Manifest["outputs"][number],
+          shown: ReturnType<typeof composeDocument>,
+          place: Position | undefined,
+        ) => {
           const pending = client.request<ProduceResult>(
             METHODS.produce,
             {
               output: output.id,
               textDocument: { uri },
-              trigger,
-              ...(doc.firstLine ? { firstLine: doc.firstLine } : {}),
-              ...(output.needs ? { position: end } : {}),
+              trigger: place ? "demand" : output.triggers[0],
+              ...(shown.firstLine ? { firstLine: shown.firstLine } : {}),
+              ...(place ? { range: { start: place, end: place } } : {}),
             },
             { timeoutMs: patience },
           );
@@ -231,13 +276,36 @@ export async function checkSteps(
           }
           for (const item of items) {
             const tag = taggedTexts(item).find((t) => t.tags?.length)?.tags?.[0];
-            if (tag && item.id) {
-              found = { output: output.id, item: item.id, tag: tag.id };
-              break;
+            if (tag && item.id) return { output: output.id, item: item.id, tag: tag.id };
+          }
+          return undefined;
+        };
+        for (const [index, ex] of manifest.examples.entries()) {
+          if (found || asks >= INSPECT_ASKS) break;
+          const shown = index === 0 ? doc : await compose(ex);
+          if (index > 0)
+            client.notify("textDocument/didChange", {
+              textDocument: { uri, version: ++version },
+              contentChanges: [{ text: shown.text }],
+            });
+          const lines = shown.text.split("\n");
+          const last: Position = { line: lines.length - 1, character: (lines.at(-1) ?? "").length };
+          const places = [last, ...placesOf(shown.text, shown.firstLine ?? 0)];
+          for (const output of manifest.outputs) {
+            const placed = output.needs !== undefined && output.triggers.includes("demand");
+            for (const place of placed ? places : [undefined]) {
+              if (found || asks >= INSPECT_ASKS) break;
+              asks++;
+              found = await tagged(output, shown, place);
             }
           }
         }
-        if (!found) note(at("inspect"), true, "skipped: no output gave an item with tags");
+        if (!found)
+          note(
+            at("inspect"),
+            true,
+            `skipped: no output gave an item with tags, on any example (${asks} produces asked)`,
+          );
         else {
           try {
             const answer = await client.request(
@@ -252,6 +320,13 @@ export async function checkSteps(
           }
         }
       }
+
+      // The first example again, if the tag search showed another.
+      if (version > 1)
+        client.notify("textDocument/didChange", {
+          textDocument: { uri, version: ++version },
+          contentChanges: [{ text: doc.text }],
+        });
 
       // The lines in view: the worker still steps after it.
       if (named.has("viewRange")) {

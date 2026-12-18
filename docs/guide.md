@@ -260,7 +260,11 @@ It checks:
 - cancellation;
 - that the worker requested nothing outside its files;
 - for a package with a worker that does not serve `outputs`, the workers that do started alone:
-  the first example's outputs answer and Run prints what the example expects (`outputs alone`).
+  the first example's outputs answer and Run prints what the example expects (`outputs alone`);
+- for a package that declares `steps`, `checking`, `inspect` or `viewRange` (D95), as a host that
+  renders every kind: the features agree, steps on the first example, `checking`, the lines in
+  view, and a tag's detail on the first tagged item of any example, at its end or, for an output
+  that needs a place, at the end of its lines (checks named `steps: …`).
 
 | Option | Needs | Passes when |
 |---|---|---|

@@ -27,8 +27,8 @@
  *      the workers that do, as the host does for Run with no language server, and its first
  *      example's outputs answer as with every worker;
  *   9. stepping (D95): a package that declares `steps`, `checking`, `inspect` or `viewRange`
- *      steps, says what it checks and gives a tag's detail as the protocol says
- *      (`checks/steps.ts`).
+ *      steps, says what it checks and gives a tag's detail as the protocol says, the tag found on
+ *      any example and at any line's end (`checks/steps.ts`).
  *
  * `Probes` the Node.js running it lacks skip that variant, with a note.
  * With `update`, the expected files are written instead of compared.
