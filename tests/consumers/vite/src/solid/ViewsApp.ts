@@ -59,7 +59,11 @@ const Theme = createContext<string>("none");
 /** The echo package's own kind, drawn by a Solid component (`defineItemView` in `client.ts`). */
 function Shout(props: ItemViewProps<{ text: string }, SiteItemCtx>): JSX.Element {
   const theme = useContext(Theme);
-  return h("p", { id: "shout" }, () => `${theme}|${props.ctx.language}|${props.item.data.text}`);
+  return h(
+    "p",
+    { id: "shout" },
+    () => `${theme}|${props.ctx.language}|${props.ctx.output}|${props.item.data.text}`,
+  );
 }
 
 /** The view to register: `defineItemView({ kind, schema, view: shout })`. */

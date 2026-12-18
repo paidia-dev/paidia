@@ -69,9 +69,10 @@ marks, numbers, hides and describes lines on the `plain` and `none` rungs (`Code
 static code hands its lines to `attach(host, { lines })`. A feature's snapshot keys are typed by
 declaring them on `FeatureSlices`, as its API on `FeatureApis`. The built-in item views read a
 feature's frozen API with `ctx.feature(name)` (D152), and name their item to it by `ctx.output`
-and the item's `id` (D95). A site's item view (`defineItemView`, below) gets less, a
-`SiteItemCtx`: `language` (the package that produced the item), `translator`, `linker` and the
-item's actions (`act`); it reaches a feature through the site's own script, not its context.
+and the item's `id` (D95). A site's item view (`defineItemView`, below) gets the same but the
+catalogue and `foreign`, a `SiteItemCtx`: `language` (the package that produced the item),
+`translator`, `linker`, `output`, the item's actions (`act`) and `feature(name)`, so a view of its
+own tags kind calls `ctx.feature("steps")?.inspect(ctx.output, item.id, tag)`.
 
 ## Queries without a view
 

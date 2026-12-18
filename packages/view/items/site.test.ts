@@ -3,7 +3,10 @@ import { configure, siteSettings } from "../../kernel/index.ts";
 import { array, number, object } from "../../protocol/schema.ts";
 import { defineItemView } from "../define-item-view.ts";
 import { siteViews } from "../site-views.ts";
-import { gate } from "./site.ts";
+import type { StepsApi } from "../../core/features/steps.ts";
+import { frozenFeature } from "../item.ts";
+import { gate, siteCtx } from "./site.ts";
+import type { ItemCtx } from "./types.ts";
 
 const points = object({ points: array(number()) });
 const item = (kind: string, data: unknown) => ({ kind, data });
@@ -84,6 +87,39 @@ describe("the site's item views (D124)", () => {
     expect(gate(item(kind, null) as never, true)).toBeUndefined();
     expect(error).toHaveBeenCalledTimes(1);
     error.mockRestore();
+  });
+});
+
+describe("a site's view's context (D124, D152)", () => {
+  it("reads the item's output and a feature's frozen API as a built-in view does, and nothing of the catalogue", () => {
+    const steps = Object.freeze({ inspect: async () => null }) as unknown as StepsApi;
+    const apis: Record<string, unknown> = { steps, open: { inspect: async () => null } };
+    const playground = { installed: (name: string) => apis[name] };
+    let output = "run";
+    const ctx = {
+      catalog: {},
+      language: "echo",
+      foreign: false,
+      translator: () => "",
+      linker: undefined,
+      get output() {
+        return output;
+      },
+      act: undefined,
+      feature: (name: string) => frozenFeature(playground, name),
+    } as unknown as ItemCtx;
+    const site = siteCtx(ctx);
+    expect(site.feature("steps")).toBe(steps);
+    // An API that is not frozen, and a feature not installed: nothing.
+    expect(site.feature("open" as never)).toBeUndefined();
+    expect(site.feature("marks")).toBeUndefined();
+    expect(site.output).toBe("run");
+    output = "check";
+    expect(site.output).toBe("check");
+    expect(site.language).toBe("echo");
+    expect(Object.keys(site).sort()).toEqual(
+      ["act", "feature", "language", "linker", "output", "translator"].sort(),
+    );
   });
 });
 

@@ -1101,8 +1101,10 @@ defineItemView({
   \`schema\`, a \`view\` that is no function.
 - \`host\` is an element in the output's light DOM, slotted into its shadow tree: your stylesheet
   and your framework's contexts reach it. Make nodes with the DOM or with your framework, never
-  from a string of markup. \`ctx\` is \`{ language, translator, linker, act }\`: the words, the links
-  to the document and the item's actions. A view that throws is replaced by the built-in one.
+  from a string of markup. \`ctx\` is \`{ language, translator, linker, output, act, feature }\`: the
+  words, the links to the document, the item's output and actions, and \`feature(name)\`, the frozen
+  API of a feature the playground installed (\`ctx.feature("steps")?.inspect(ctx.output, item.id,
+  tag)\`). A view that throws is replaced by the built-in one.
 - An item of foreign code or a foreign package is never given to a view.
 
 **In a framework**, write the view as a component of it: \`itemView(Component)\` and

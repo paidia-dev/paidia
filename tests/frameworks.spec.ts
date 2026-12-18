@@ -223,8 +223,8 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
     await page.locator("#rich").click();
     const shout = page.locator("#shout");
-    // The site's own context reaches the component, with the item's language.
-    await expect(shout).toHaveText("ocean|echo|# setup <b>");
+    // The site's own context reaches the component, with the item's language and output.
+    await expect(shout).toHaveText("ocean|echo|rich|# setup <b>");
     // The host is in the light DOM, a child of the output element.
     expect(
       await shout.evaluate((el) => el.closest("[data-pg-item]")?.parentElement?.localName),
@@ -234,7 +234,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       (el as unknown as { setup: string }).setup = "# again";
     });
     await page.locator("#rich").click();
-    await expect(shout).toHaveText("ocean|echo|# again");
+    await expect(shout).toHaveText("ocean|echo|rich|# again");
     await expect(shout).toHaveCount(1);
     expect(found, found.join("\n")).toEqual([]);
   });
@@ -307,7 +307,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     ).toBe("paidia-control");
     await expect(page.locator("#shout")).toHaveCount(0);
     await button.click();
-    await expect(page.locator("#shout")).toHaveText("ocean|echo|# setup <b>");
+    await expect(page.locator("#shout")).toHaveText("ocean|echo|rich|# setup <b>");
     expect(found, found.join("\n")).toEqual([]);
   });
 }

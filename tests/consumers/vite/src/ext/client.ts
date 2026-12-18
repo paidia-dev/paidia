@@ -58,12 +58,27 @@ defineItemView({
   view(host, item, ctx) {
     const line = document.createElement("p");
     line.className = "acme-item";
-    host.append(line);
+    // The view reaches a feature of the playground through its context, as a built-in view does
+    // (D152): here the language server's hover at the start of the document.
+    const hover = document.createElement("p");
+    hover.className = "acme-hover";
+    host.append(line, hover);
     const draw = (text: string) => {
       line.textContent = `acme|${ctx.language}|${text}`;
     };
     draw(item.data.text);
-    return { update: (next) => draw(next.data.text), destroy: () => line.remove() };
+    const lsp = ctx.feature("lsp");
+    hover.textContent = lsp ? "" : "no lsp";
+    void lsp?.hover(0).then((answer) => {
+      hover.textContent = `${ctx.output}|${answer?.text ?? "none"}`;
+    });
+    return {
+      update: (next) => draw(next.data.text),
+      destroy: () => {
+        line.remove();
+        hover.remove();
+      },
+    };
   },
 });
 

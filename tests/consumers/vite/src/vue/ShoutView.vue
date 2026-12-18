@@ -9,5 +9,5 @@ const theme = inject("theme", "none");
 </script>
 
 <template>
-  <p id="shout">{{ theme }}|{{ ctx.language }}|{{ item.data.text }}</p>
+  <p id="shout">{{ theme }}|{{ ctx.language }}|{{ ctx.output }}|{{ item.data.text }}</p>
 </template>

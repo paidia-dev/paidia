@@ -1,6 +1,7 @@
-// A third party's control, feature, item view and words on a strict page, built from the npm package's
-// public entries (tests/consumers/vite/src/ext; docs/plan.md D124, D136), under Trusted Types enforced
-// with the framework's two policies only (D122): a violation is a console error, so it fails.
+// A third party's control, feature, item view (which calls a feature through its context) and
+// words on a strict page, built from the npm package's public entries
+// (tests/consumers/vite/src/ext; docs/plan.md D124, D136), under Trusted Types enforced with the
+// framework's two policies only (D122): a violation is a console error, so it fails.
 import { expect, type Page, test } from "@playwright/test";
 import { FRAMEWORKS } from "./sites.ts";
 
@@ -93,6 +94,10 @@ test("a third party's control, feature, item view and words work on a strict pag
     expect(
       await drawn.evaluate((el) => el.closest("[data-pg-item]")?.parentElement?.localName),
     ).toBe("paidia-output");
+    // The view names its output and calls a feature's frozen API through its context.
+    await expect(page.locator("paidia-output[for=marked] .acme-hover")).toHaveText(
+      `rich|echo: ${'# acme mark\necho "marked"'.length} characters`,
+    );
   });
 
   await test.step("the feature asks the language server a query through its host, by a row of METHOD; its event reaches the page from the element", async () => {

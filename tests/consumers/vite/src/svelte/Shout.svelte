@@ -8,4 +8,4 @@
   const theme = getContext<string | undefined>("theme") ?? "none";
 </script>
 
-<p id="shout">{theme}|{ctx.language}|{item.data.text}</p>
+<p id="shout">{theme}|{ctx.language}|{ctx.output}|{item.data.text}</p>

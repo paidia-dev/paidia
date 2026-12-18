@@ -9,7 +9,7 @@ export const THEME = new InjectionToken<string>("theme", { factory: () => "none"
 @Component({
   selector: "app-shout",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<p id="shout">{{ theme }}|{{ ctx().language }}|{{ item().data.text }}</p>`,
+  template: `<p id="shout">{{ theme }}|{{ ctx().language }}|{{ ctx().output }}|{{ item().data.text }}</p>`,
 })
 export class Shout {
   readonly item = input.required<SiteItem<{ text: string }>>();

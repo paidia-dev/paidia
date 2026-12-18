@@ -185,8 +185,11 @@ describe("what an item view asks of the playground that produced the item", () =
       expectTypeOf(ctx.output).toEqualTypeOf<string | undefined>();
     };
     expectTypeOf(tags).toBeFunction();
-    // A site's view reads none: its words, links and the item's actions.
-    expectTypeOf<keyof SiteItemCtx>().toEqualTypeOf<"language" | "translator" | "linker" | "act">();
+    // A site's view reads the same but the catalogue and `foreign` (D124).
+    expectTypeOf<keyof SiteItemCtx>().toEqualTypeOf<
+      "language" | "translator" | "linker" | "output" | "act" | "feature"
+    >();
+    expectTypeOf<SiteItemCtx["feature"]>().toEqualTypeOf<ItemCtx["feature"]>();
   });
 });
 
