@@ -38,7 +38,9 @@
 #   host-configs   `nginx -t' and `caddy validate' on the proxy snippets of docs/hosts.md as
 #               the page prints them, and on the nginx and Caddy files packages/headers renders
 #               (its golden files; the precompressed ones need ngx_brotli, which nixpkgs' nginx
-#               lacks), each inside the smallest server block (D102)
+#               lacks), each inside the smallest server block (D102); and the rows of
+#               packages/headers/golden/literal/ served by both on loopback: each sends every
+#               value as it is, under a base with a `%` escape (D75)
 #   workflows   actionlint (with shellcheck) and zizmor (offline, the pedantic persona) over
 #               .github/workflows/: no finding, or one suppressed in place with its reason (D102)
 #
@@ -299,6 +301,7 @@ in
             {
               nativeBuildInputs = [
                 pkgs.caddy
+                pkgs.curl
                 pkgs.nginx
               ];
             }
@@ -310,6 +313,7 @@ in
                     ../../docs/hosts.md
                     ../../packages/headers/golden/nginx.conf
                     ../../packages/headers/golden/Caddyfile
+                    ../../packages/headers/golden/literal
                   ];
                 }
               }
@@ -333,6 +337,29 @@ in
                 { echo ':8080 {'; cat "$part"; echo '}'; } > Caddyfile
                 caddy validate --config Caddyfile --adapter caddyfile
               done
+              # The literal rows: what each server sends at a path the rule covers.
+              lit=$src/packages/headers/golden/literal
+              mkdir -p www/café/lit t && echo x > www/café/lit/x
+              printf 'pid %s/nginx.pid;\nerror_log stderr;\ndaemon off;\nevents {}\nhttp {\n  access_log off;\n  client_body_temp_path %s/t;\n  proxy_temp_path %s/t;\n  fastcgi_temp_path %s/t;\n  uwsgi_temp_path %s/t;\n  scgi_temp_path %s/t;\n  server {\n    listen 127.0.0.1:8081;\n    root %s/www;\n    include %s/nginx.conf;\n  }\n}\n' \
+                "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$lit" > literal.conf
+              nginx -T -p "$PWD/nginx" -c "$PWD/literal.conf" > /dev/null
+              nginx -p "$PWD/nginx" -c "$PWD/literal.conf" & nginx=$!
+              printf '{\n\tadmin off\n\tauto_https off\n}\nhttp://127.0.0.1:8082 {\n\troot * %s/www\n\timport %s/Caddyfile\n\tfile_server\n}\n' \
+                "$PWD" "$lit" > Literal.caddy
+              caddy adapt --config Literal.caddy --adapter caddyfile > /dev/null
+              caddy run --config Literal.caddy --adapter caddyfile 2> caddy.log & caddy=$!
+              for port in 8081 8082; do
+                curl -sSf -I --retry 20 --retry-connrefused --retry-delay 1 \
+                  "http://127.0.0.1:$port/caf%C3%A9/lit/x" | tr -d '\r' > "sent-$port"
+              done
+              kill $nginx $caddy
+              fail=0
+              for port in 8081 8082; do
+                while IFS= read -r line; do
+                  grep -Fxq -- "$line" "sent-$port" || { echo "port $port does not send: $line" >&2; fail=1; }
+                done < $lit/expected
+              done
+              [ $fail = 0 ]
               touch $out
             '';
 

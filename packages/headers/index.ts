@@ -630,7 +630,52 @@ export function toHeadersFile(list: Rule[]): string {
   return `${lines.join("\n")}\n`;
 }
 
-const quote = (value: string) => `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+/** A string in a server's file, quoted, `\` and `"` escaped: nginx reads it as itself. */
+const nginxString = (text: string): string =>
+  `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+
+/**
+ * A header value as nginx sends it as it is. nginx reads `$` in an `add_header` value as a
+ * variable and has no escape for it, so a value with one is an error.
+ */
+function nginxValue(rule: Rule, name: string, value: string): string {
+  if (value.includes("$"))
+    throw new Error(
+      `nginx cannot send ${name} at ${rule.pattern}: ${JSON.stringify(value)} holds "$", which nginx reads as a variable`,
+    );
+  return nginxString(value);
+}
+
+/**
+ * A `location` prefix as nginx matches it: against the decoded path. A plain prefix is written as
+ * it is; one with `%` (from the base) is decoded and quoted.
+ */
+function nginxPrefix(prefix: string): string {
+  if (!prefix.includes("%")) return prefix;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(prefix);
+  } catch {
+    throw new Error(`nginx cannot match ${prefix}: its "%" escapes are not UTF-8`);
+  }
+  if ([...decoded].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f))
+    throw new Error(`nginx cannot match ${prefix}: it decodes to a control character`);
+  return nginxString(decoded);
+}
+
+/**
+ * A header value as Caddy sends it as it is: quoted, `"` escaped; a backslash stays itself, as
+ * the Caddyfile reads one inside quotes. Caddy replaces `{…}` in a value (a placeholder: the
+ * request, the environment, a file) and has no escape that holds in a header value, and it reads
+ * a backslash before a quote or at the end as an escape: a value with one of those is an error.
+ */
+function caddyValue(rule: Rule, name: string, value: string): string {
+  if (/[{}]|\\(?="|$)/.test(value))
+    throw new Error(
+      `Caddy cannot send ${name} at ${rule.pattern}: ${JSON.stringify(value)} holds "{" or "}", which Caddy reads as a placeholder, or a backslash before a quote or at the end`,
+    );
+  return `"${value.replaceAll('"', '\\"')}"`;
+}
 
 /**
  * nginx `location` blocks. nginx drops every inherited `add_header` in a
@@ -643,10 +688,10 @@ export function toNginx(list: Rule[]): string {
   return list
     .map((rule) => {
       const location = rule.pattern.endsWith("*")
-        ? `location ^~ ${rule.pattern.slice(0, -1)}`
-        : `location = ${rule.pattern}`;
+        ? `location ^~ ${nginxPrefix(rule.pattern.slice(0, -1))}`
+        : `location = ${nginxPrefix(rule.pattern)}`;
       const lines = Object.entries(rule.set).map(
-        ([name, value]) => `    add_header ${name} ${quote(value)} always;`,
+        ([name, value]) => `    add_header ${name} ${nginxValue(rule, name, value)} always;`,
       );
       if (rule.precompressed) lines.push("    brotli_static on;", "    gzip_vary on;");
       return `${location} {\n${lines.join("\n")}\n}`;
@@ -667,7 +712,9 @@ export function toNginx(list: Rule[]): string {
 export function toCaddy(list: Rule[]): string {
   return list
     .map((rule, i) => {
-      const lines = Object.entries(rule.set).map(([name, value]) => `\t>${name} ${quote(value)}`);
+      const lines = Object.entries(rule.set).map(
+        ([name, value]) => `\t>${name} ${caddyValue(rule, name, value)}`,
+      );
       // The one detach written: Caddy cannot defer a deletion (`->Name` reads as
       // a header named `>Name`), so it runs in its handler's order, not last.
       const detachFrameOptions = rule.detach.includes("X-Frame-Options")

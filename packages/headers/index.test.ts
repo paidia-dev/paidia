@@ -317,6 +317,56 @@ describe("headers", () => {
       toHeadersFile([{ pattern: "/x", detach: [], set: { "X-Long": "a".repeat(2000) } }]),
     ).toThrow(/2,000/);
   });
+
+  // nginx reads `$name` in a value as a variable and matches the decoded path; Caddy reads `{name}`
+  // as a placeholder, and `\"` in a quoted token as a quote (nginx 1.30, Caddy 2.11; the
+  // `host-configs` check sends these through both).
+  const valued = (value: string) => [{ pattern: "/x", detach: [], set: { "X-A": value } }];
+
+  it("write a value nginx sends as it is, and a location it matches, or refuse them", () => {
+    expect(toNginx(valued('a\\"b'))).toContain('add_header X-A "a\\\\\\"b" always;');
+    expect(() => toNginx(valued("a$host"))).toThrow(/nginx cannot send X-A at \/x/);
+    const encoded = [{ pattern: "/caf%C3%A9/blobs/*", detach: [], set: {} }];
+    expect(toNginx(encoded)).toContain('location ^~ "/caf\u00e9/blobs/" {');
+    expect(toNginx([{ pattern: "/a%20b/x", detach: [], set: {} }])).toContain(
+      'location = "/a b/x" {',
+    );
+    for (const [pattern, error] of [
+      ["/a%0A/blobs/*", /decodes to a control character/],
+      ["/a%7F/blobs/*", /decodes to a control character/],
+      ["/a%ff/blobs/*", /not UTF-8/],
+    ] as const)
+      expect(() => toNginx([{ pattern, detach: [], set: {} }]), pattern).toThrow(error);
+  });
+
+  // The rows the `host-configs` check serves through real nginx and Caddy (modules/dev/checks.nix):
+  // each server must send each value as it is, under a base with a `%` escape.
+  it("write the servers' rows as golden files", () => {
+    const set = {
+      "X-Back": "a\\b\\\\c",
+      "X-Quote": `q"q's`,
+      "X-Mix": "'self'; #c t\tb",
+      "X-Semi": "a; b, c # d",
+    };
+    const rules = rulesFor(
+      { headers: 1, page: pageAdditions(), rules: [{ pattern: "lit/*", detach: [], set }] },
+      { base: "/caf%C3%A9/" },
+    );
+    golden("literal/nginx.conf", toNginx(rules));
+    golden("literal/Caddyfile", toCaddy(rules));
+    golden(
+      "literal/expected",
+      Object.entries(set)
+        .map(([name, value]) => `${name}: ${value}\n`)
+        .join(""),
+    );
+  });
+
+  it("write a value Caddy sends as it is, or refuse it", () => {
+    expect(toCaddy(valued('a"b\\c'))).toContain('>X-A "a\\"b\\c"');
+    for (const value of ["{http.request.host}", "{env.HOME}", "a}", 'a\\"', "a\\"])
+      expect(() => toCaddy(valued(value)), value).toThrow(/Caddy cannot send X-A at \/x/);
+  });
 });
 
 describe("the framed embed's page (D101)", () => {

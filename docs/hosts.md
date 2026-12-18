@@ -190,13 +190,17 @@ help; Cloudflare reads only the header.
 ## nginx
 
 `headers/nginx.conf` has one `location` per rule (each frame policy, `blobs/`, `packages/`,
-`index.json`, `element/`); include it in the `server` block that serves the directory. With `precompress = true` it serves `<file>.br` (ngx_brotli).
+`index.json`, `element/`); include it in the `server` block that serves the directory. With `precompress = true` it serves `<file>.br` (ngx_brotli). nginx reads `$` in a
+header value as a variable and has no escape for it, so `paidia headers --for nginx` refuses a
+value that holds one.
 
 ## Caddy
 
 `headers/Caddyfile` is a snippet for the site block. Caddy cannot defer a deletion, so with
 `--x-frame-options detach` the frames' `-X-Frame-Options` runs before the site's own header:
-set the site's `X-Frame-Options` outside the frame paths.
+set the site's `X-Frame-Options` outside the frame paths. Each value is written so Caddy sends it as it is
+(quoted, `"` escaped); `--for caddy` refuses a value with `{` or `}` (a placeholder, which no
+escape keeps out of a header value) or with a backslash before a quote or at its end.
 
 ## Hosts without headers (GitHub Pages)
 

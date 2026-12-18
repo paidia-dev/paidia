@@ -1,0 +1,7 @@
+@paidia0 path /caf%C3%A9/lit/*
+header @paidia0 {
+	>X-Back "a\b\\c"
+	>X-Quote "q\"q's"
+	>X-Mix "'self'; #c t	b"
+	>X-Semi "a; b, c # d"
+}
