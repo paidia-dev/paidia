@@ -113,6 +113,19 @@ kept in it), the setup a cut hides (after a `setup` part fence's), and child tem
 `<template data-notes>`, the notes' places. A highlight is a word mark. `upgrade()` never reads
 notes.
 
+The element reads its templates while `notes` is on, and again when the page changes them. On
+every editor a box shows a note's text, as text, under its line (on `plain`, at the line's end,
+and a screen reader hears it with the field, after the line's number), a highlight marks its
+range, and a hidden span's lines are not shown, while the code keeps them: a run and the language
+server read the whole program, with the files beside the code and the text after it. No edit is
+cut or refused for a hidden span: one that touches it (enters it, crosses its edge, covers it or
+takes a line break beside it) is made whole and shows the span from then on, whether the reader,
+a format, a rename or the site made it. In CodeMirror the cursor steps over a hidden span, the
+gutter counts only the lines shown, and the files are folded above the code. The notes follow the
+reader's edits, and are drawn only for the page's own code: a stored or shared program draws
+none. A hover note is asked of the language server again once it runs and 500 ms after the reader
+stops typing. While the document is foreign (D109), no span is hidden.
+
 The answers come from the language's own workers, under Node, after the site is built:
 `paidia annotate <site> <playgrounds>`, `annotateSite(site, { playgrounds })` of
 `@paidia/core/build`, or the Astro integration's `annotate: true` (which also allows the flag in
