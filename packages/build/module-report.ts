@@ -16,11 +16,11 @@ import type { Manifest } from "../protocol/index.ts";
 /** The module that draws each built-in kind; a kind of a package's own is drawn by `view-frame`. */
 const VIEW_OF: Record<string, string> = {
   "application/vnd.playground.code+json": "view-code",
-  "application/vnd.playground.tree+json": "view-tree",
+  "application/vnd.playground.tree+json": "view-rare",
   "application/vnd.playground.graph+json": "view-graph",
-  "application/vnd.playground.table+json": "view-table",
+  "application/vnd.playground.table+json": "view-rare",
   "application/vnd.playground.diagnostics+json": "view-diagnostics",
-  "application/vnd.playground.verdicts+json": "view-verdicts",
+  "application/vnd.playground.verdicts+json": "view-rare",
   "text/html": "view-frame",
 };
 

@@ -52,7 +52,7 @@ const IN_DIRECTORY = /^\/(element|paidia\/cdn)\//;
  * A requested path with its hashes as `*`, as the golden lists of the tested configurations name
  * it, so a list survives a change of content. A site's bundler may add its own hash to a chunk's
  * name; a file of the directory has one, and the rest of its name stays whatever its length
- * (`view-verdicts-*.js`).
+ * (`view-diagnostics-*.js`).
  */
 export function normalisePath(path: string): string {
   return path

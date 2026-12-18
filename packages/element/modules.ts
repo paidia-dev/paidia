@@ -185,20 +185,13 @@ export const MODULES = {
     entry: "view/items/view-code.ts",
     reach: "page",
   },
-  "view-table": {
-    holds: "the view of a table item",
-    by: ["a table item"],
+  "view-rare": {
+    holds:
+      "the rare item views, one chunk (D157): a table; a tree, its nodes linked to the document; test verdicts",
+    by: ["a table item", "a tree item", "a verdicts item"],
     loads: "item",
     needs: ["playground"],
-    entry: "view/items/view-table.ts",
-    reach: "page",
-  },
-  "view-tree": {
-    holds: "the view of a tree item, its nodes linked to the document",
-    by: ["a tree item"],
-    loads: "item",
-    needs: ["playground"],
-    entry: "view/items/view-tree.ts",
+    entry: "view/items/rare.ts",
     reach: "page",
   },
   "view-tags": {
@@ -224,14 +217,6 @@ export const MODULES = {
     loads: "item",
     needs: ["playground"],
     entry: "view/items/view-diagnostics.ts",
-    reach: "page",
-  },
-  "view-verdicts": {
-    holds: "the view of a verdicts item",
-    by: ["a verdicts item"],
-    loads: "item",
-    needs: ["playground"],
-    entry: "view/items/view-verdicts.ts",
     reach: "page",
   },
   "view-graph": {

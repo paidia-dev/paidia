@@ -26,11 +26,11 @@ export const ITEM_VIEWS: readonly ItemViewRow[] = [
   },
   {
     kind: "application/vnd.playground.tree+json",
-    load: () => import("./view-tree.ts").then((m) => m.default),
+    load: () => import("./rare.ts").then((m) => m.tree),
   },
   {
     kind: "application/vnd.playground.table+json",
-    load: () => import("./view-table.ts").then((m) => m.default),
+    load: () => import("./rare.ts").then((m) => m.table),
   },
   {
     kind: "application/vnd.playground.diagnostics+json",
@@ -38,7 +38,7 @@ export const ITEM_VIEWS: readonly ItemViewRow[] = [
   },
   {
     kind: "application/vnd.playground.verdicts+json",
-    load: () => import("./view-verdicts.ts").then((m) => m.default),
+    load: () => import("./rare.ts").then((m) => m.verdicts),
   },
   {
     kind: "application/vnd.playground.graph+json",

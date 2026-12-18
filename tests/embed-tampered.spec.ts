@@ -24,7 +24,7 @@ const KINDS = {
   "a feature": "stored",
   "the editor": "editor",
   "a part of the editor": "editor-lsp",
-  "an item view": "view-table",
+  "an item view": "rare",
   "a region": "input-fields",
   "what every item view is given": "host",
   "the diagnosis of a frame": "diagnose",
