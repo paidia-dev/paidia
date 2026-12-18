@@ -117,6 +117,7 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D97](decisions/D97.md). Input during a run (2026-12-16)
 - [D98](decisions/D98.md). Sessions kept between runs (2026-12-16)
 - [D99](decisions/D99.md). Engines that run steps natively on a remote (W23, 2026-12-07)
+- [D100](decisions/D100.md). The snapshot seam is not built (2026-12-18)
 - [D101](decisions/D101.md). The framed embed: a page of the built directory, a client, one message table (2026-12-17)
 - [D102](decisions/D102.md). The release: the candidate's checks, the dry run, the notes and the account steps (2026-12-17)
 - [D103](decisions/D103.md). The translation rework (2026-12-05)
@@ -176,3 +177,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D157](decisions/D157.md). Fewer files, the reader's act from the control pressed, and wave 6's fixes (2026-12-18)
 - [D158](decisions/D158.md). A held key agrees to nothing, and the security fixes before 1.0.0 (2026-12-18)
 - [D159](decisions/D159.md). The public API before 1.0.0: open unions, policy typed widely, one name per thing (2026-12-18)
+- [D161](decisions/D161.md). A frame compiles its package's WebAssembly once, for every worker it starts (2026-12-18)
