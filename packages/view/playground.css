@@ -550,7 +550,12 @@
     direction: ltr;
     unicode-bidi: isolate;
   }
-  .pg-static {
+  /*
+   * The code as the view draws it before the editor is there. Inside `.pg` only, where the
+   * `--pgd-*` defaults are: a page's own `<pre class="pg-static">` is static.css's to draw, and a
+   * rule of this layer would beat that sheet's sublayer (D80, D106).
+   */
+  .pg .pg-static {
     margin: 0;
     padding: var(--pg-editor-padding-block, var(--pgd-editor-padding-block))
       var(--pg-pad, var(--pgd-pad));
@@ -558,11 +563,18 @@
     font-family: var(--pg-font-mono, var(--pgd-font-mono));
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
     line-height: var(--pg-line-height, var(--pgd-line-height));
-    white-space: pre-wrap;
+    white-space: pre;
     overflow-x: auto;
   }
+  /*
+   * Long lines wrap only where the editor that follows does (`none`, `plain`); CodeMirror
+   * (`basic`, `full`) scrolls them. So its arrival moves nothing (D106).
+   */
+  .pg .pg-static.pg-wrap {
+    white-space: pre-wrap;
+  }
   /* A cell that builds on others: the line its prelude toggle will take, kept free (D106). */
-  .pg-static.pg-reserve {
+  .pg .pg-static.pg-reserve {
     padding-top: calc(var(--pg-editor-padding-block, var(--pgd-editor-padding-block)) + 1lh);
   }
 

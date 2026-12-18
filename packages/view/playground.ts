@@ -428,7 +428,8 @@ export function mountPlayground(
       return;
     }
     if (!staticCode.parentNode) editor.append(staticCode);
-    set(staticCode, "class", slice.reserve ? "pg-static pg-reserve" : "pg-static");
+    staticCode.classList.toggle("pg-reserve", slice.reserve);
+    staticCode.classList.toggle("pg-wrap", slice.wrap);
     const { code, tokens } = slice;
     // One element per line, its line feed in it, so that a hidden line takes its feed with it.
     const lines: Node[][] = [[]];
@@ -448,8 +449,8 @@ export function mountPlayground(
       at = token.to;
     }
     add(code.slice(at));
-    // The last line's feed, which a `pre-wrap` box does not draw as a line: code ending in one
-    // keeps its last, empty line, as the editor shows it.
+    // The last line's feed, which a `<pre>` does not draw as a line, wrapping or not: code ending
+    // in one keeps its last, empty line, as the editor shows it.
     staticCode.replaceChildren(
       ...lines.map((nodes) => h("span", { class: "pg-line" }, ...nodes, "\n")),
     );

@@ -24,12 +24,17 @@ export interface CodeSlice {
   readonly tokens: readonly Token[];
   /** The cell builds on others: its box keeps room for their lines (D92). */
   readonly reserve: boolean;
+  /**
+   * Long lines wrap, as the editor that follows wraps them: the `none` and `plain` rungs do, and
+   * CodeMirror (`basic`, `full`) scrolls them, so the box keeps its height when it arrives (D106).
+   */
+  readonly wrap: boolean;
 }
 
 /**
  * The code before the editor is there: the code, its colouring (the page's while it holds, else
- * the highlighter's, which loads at the first read, D112) and whether the cell builds on others.
- * Nothing once the editor is drawn.
+ * the highlighter's, which loads at the first read, D112), whether the cell builds on others and
+ * whether its lines wrap. Nothing once the editor is drawn.
  */
 export const codeSlice =
   (
@@ -43,6 +48,7 @@ export const codeSlice =
       code: s.code,
       tokens: kept !== undefined && kept.code === s.code ? kept.tokens : pg.tokens(),
       reserve: pg.dependsOn.length > 0,
+      wrap: s.editorRung === "none" || s.editorRung === "plain",
     };
   };
 

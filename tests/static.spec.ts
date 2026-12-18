@@ -471,7 +471,11 @@ test("a page under idiomorph keeps the reader's edits, takes the site's new text
   expect(await page.locator("paidia-playground").count()).toBe(3);
 });
 
-/** The height of each playground of `static-height.html` at a viewport width, with scripts off and once mounted. */
+/**
+ * The height of each playground of `static-height.html` at a viewport width: with scripts off;
+ * mounted with the editors' chunks held, the code drawn by the view (`.pg-static`); and with the
+ * editors. The viewport is tall enough for every playground to be seen, so each asks for its editor.
+ */
 async function heights(browser: Browser, width: number, path = "static-height.html") {
   const read = (page: Page) =>
     page.evaluate(() =>
@@ -482,7 +486,7 @@ async function heights(browser: Browser, width: number, path = "static-height.ht
         ]),
       ),
     );
-  const viewport = { width, height: 800 };
+  const viewport = { width, height: 3000 };
   const off = await browser.newContext({ javaScriptEnabled: false, viewport });
   const before = await (async () => {
     const page = await off.newPage();
@@ -492,43 +496,73 @@ async function heights(browser: Browser, width: number, path = "static-height.ht
   await off.close();
   const on = await browser.newContext({ viewport });
   const page = await on.newPage();
+  // CodeMirror's chunk and the plain field's are held until the view's own drawing is measured.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let asked = false;
+  await page.route(/\/element\/(editor|plain)-[\w-]{8}\.js$/, async (route) => {
+    asked = true;
+    await held;
+    await route.continue();
+  });
   await page.goto(`${FULL}/${path}`);
   await expect(page.locator("paidia-playground .pg-run").first()).toBeVisible();
   for (const output of await page.locator("paidia-playground:has(> .pg-static-output)").all())
     await expect(output.locator(".pg-output")).toBeVisible();
+  await expect.poll(() => asked).toBe(true);
+  const drawn = page.locator("paidia-playground .pg-editor > .pg-static");
+  await expect(drawn).toHaveCount(await page.locator("paidia-playground").count());
+  const mounted = await read(page);
+  release();
+  await expect(
+    page.locator('paidia-playground:not([editor="none"]) .pg-editor > .pg-static'),
+  ).toHaveCount(0);
   await page.waitForTimeout(500);
   const after = await read(page);
   await on.close();
-  return { before, after };
+  return { before, mounted, after };
 }
 
 test.describe("a playground is as tall with scripts off as once mounted (D80)", () => {
-  const same = (before: Record<string, number>, after: Record<string, number>, ids: string[]) => {
+  // Within 1 px in every phase: the static view, the view's own drawing, the editor (D106).
+  const same = (phases: Awaited<ReturnType<typeof heights>>, ids: string[]) => {
+    const { before, mounted, after } = phases;
     for (const id of ids)
-      expect(
-        Math.abs((before[id] as number) - (after[id] as number)),
-        `${id}: ${before[id]} then ${after[id]}`,
-      ).toBeLessThanOrEqual(1);
+      for (const now of [mounted, after])
+        expect(
+          Math.abs((before[id] as number) - (now[id] as number)),
+          `${id}: ${before[id]}, then ${mounted[id]} drawn by the view, then ${after[id]}`,
+        ).toBeLessThanOrEqual(1);
   };
+  const LONG = ["long", "long-basic", "long-plain", "long-none"];
 
-  test("code wider than the box, an item that is a line feed, two outputs", {
+  test("code wider than the box on every rung, an item that is a line feed, two outputs", {
     tag: "@cross-browser",
   }, async ({ browser }) => {
-    const { before, after } = await heights(browser, 800);
-    same(before, after, ["long", "long-plain", "feed", "two", "bar"]);
+    same(await heights(browser, 800), [...LONG, "feed", "two", "bar"]);
   });
 
   test("a precomputed output under the site's own interface tokens", {
     tag: "@cross-browser",
   }, async ({ browser }) => {
-    const { before, after } = await heights(browser, 800, "static-tokens.html");
-    same(before, after, ["tok", "tok13", "tok12", "tok20"]);
+    same(await heights(browser, 800, "static-tokens.html"), ["tok", "tok13", "tok12", "tok20"]);
+  });
+
+  test("the build's code on a page that also links playground.css", {
+    tag: "@cross-browser",
+  }, async ({ browser }) => {
+    same(await heights(browser, 800, "static-sheets.html"), [
+      "sheets-full",
+      "sheets-plain",
+      "sheets-none",
+      "sheets-first",
+      "sheets-uses",
+    ]);
   });
 
   test("the toolbar in a narrow column", { tag: "@cross-browser" }, async ({ browser }) => {
-    for (const width of [300, 240]) {
-      const { before, after } = await heights(browser, width);
-      same(before, after, ["long", "long-plain", "bar"]);
-    }
+    for (const width of [300, 240]) same(await heights(browser, width), [...LONG, "bar"]);
   });
 });

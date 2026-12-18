@@ -718,7 +718,8 @@ await writeFile(
 );
 
 // Heights with scripts off against heights once mounted (D80, D106): a code line wider than the
-// box, an item that is only a line feed, two precomputed outputs, and a toolbar in a narrow column.
+// box on each rung, an item that is only a line feed, two precomputed outputs, and a toolbar in a
+// narrow column.
 const outputRun = (items: unknown[]) => ({
   snapshot: 1,
   output: "run",
@@ -739,6 +740,8 @@ await writeFile(
     "<body><main>",
     `<paidia-playground id="long" language="echo" base="/" tabs="none"><pre><code>echo "${"wide ".repeat(60)}"\n</code></pre></paidia-playground>`,
     `<paidia-playground id="long-plain" editor="plain" language="echo" base="/" tabs="none"><pre><code>echo "${"wide ".repeat(60)}"\n</code></pre></paidia-playground>`,
+    `<paidia-playground id="long-basic" editor="basic" language="echo" base="/" tabs="none"><pre><code>echo "${"wide ".repeat(60)}"\n</code></pre></paidia-playground>`,
+    `<paidia-playground id="long-none" editor="none" language="echo" base="/" tabs="none"><pre><code>echo "${"wide ".repeat(60)}"\n</code></pre></paidia-playground>`,
     renderStatic(
       {
         language: "echo",
@@ -772,6 +775,41 @@ await writeFile(
       { base: "/" },
     ),
     '<paidia-playground id="bar" language="echo" base="/" tabs="none"><pre><code>echo "bar"</code></pre></paidia-playground>',
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+// The same, on a page that links `playground.css` (for `highlight()`'s colours) beside
+// `static.css`: the build's `<pre class="pg-static">` on each rung, and a cell that builds on
+// another, whose reserved line static.css keeps.
+const sheetsBlock = (
+  id: string,
+  code: string,
+  more: { editor?: string; "depends-on"?: string } = {},
+) =>
+  renderStatic(
+    { language: "echo", code, attributes: { id, tabs: "none", ...more } },
+    { base: "/" },
+  );
+await writeFile(
+  join(out, "static-sheets.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<title>Playgrounds static sheets test</title>",
+    "<style>body { margin: 0 }</style>",
+    '<link rel="stylesheet" href="/element/playground.css">',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    sheetsBlock("sheets-full", `echo "${"wide ".repeat(60)}"`),
+    sheetsBlock("sheets-plain", `echo "${"wide ".repeat(60)}"`, { editor: "plain" }),
+    sheetsBlock("sheets-none", `echo "${"wide ".repeat(60)}"`, { editor: "none" }),
+    sheetsBlock("sheets-first", 'echo "first"'),
+    sheetsBlock("sheets-uses", 'echo "uses"', { "depends-on": "sheets-first" }),
     "</main></body>",
     "</html>",
     "",
