@@ -56,6 +56,12 @@ export interface Messages {
   rename: string;
   /** Button that lists the language server's fixes and refactorings at the cursor. @max 20 */
   codeActions: string;
+  /** Button that moves the checked code back by one step, for a language that checks a proof or program in steps. @max 16 */
+  stepBack: string;
+  /** Button that checks one more step of the code (a sentence, a tactic). @max 14 */
+  step: string;
+  /** Button that checks the code up to the cursor. @max 24 */
+  stepTo: string;
   /** Button that copies the code to the clipboard, for a site that offers it. @max 14 */
   copy: string;
   /** Button that copies an output's text to the clipboard, for a site that offers it. @max 20 */
@@ -188,6 +194,14 @@ export interface Messages {
   compareWaiting: string;
   /** The name of the result a reader pinned, in the pane that compares an output with it. @max 14 */
   comparePinned: string;
+  /** Heading of one goal of a proof when there are several: {n} is its place, {total} how many there are. */
+  goalN: string;
+  /** Shown in place of the goals of a proof when none is left. */
+  noGoals: string;
+  /** Button in the detail of a name in an output that marks the place in the code it stands for. @max 28 */
+  goToDefinition: string;
+  /** Name, for assistive technology, of an output's text whose terms open a detail when pressed (the arrow keys move between them). @max 40 */
+  tagged: string;
 
   // ---- The editor
   /** Name of the code field (screen readers). @max 18 */
