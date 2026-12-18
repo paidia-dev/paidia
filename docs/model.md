@@ -67,9 +67,11 @@ and the editor does not show, and files beside it, sent with a run to a worker t
 foreign, and a foreign one needs the reader's press as foreign code does. An editor part's `lines`
 marks, numbers, hides and describes lines on the `plain` and `none` rungs (`CodeLines`); a page with its own
 static code hands its lines to `attach(host, { lines })`. A feature's snapshot keys are typed by
-declaring them on `FeatureSlices`, as its API on `FeatureApis`; an item view reads a feature's
-frozen API with `ctx.feature(name)` (D152), and names its item to it by `ctx.output` and the
-item's `id` (D95).
+declaring them on `FeatureSlices`, as its API on `FeatureApis`. The built-in item views read a
+feature's frozen API with `ctx.feature(name)` (D152), and name their item to it by `ctx.output`
+and the item's `id` (D95). A site's item view (`defineItemView`, below) gets less, a
+`SiteItemCtx`: `language` (the package that produced the item), `translator`, `linker` and the
+item's actions (`act`); it reaches a feature through the site's own script, not its context.
 
 ## Queries without a view
 
