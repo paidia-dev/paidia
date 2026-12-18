@@ -1,5 +1,5 @@
-// A third party's control, feature, item view (which calls a feature through its context) and
-// words on a strict page, built from the npm package's public entries
+// A third party's control, feature, item view (which calls a feature through its context),
+// words and a playground's notes on a strict page, built from the npm package's public entries
 // (tests/consumers/vite/src/ext; docs/plan.md D124, D136), under Trusted Types enforced with the
 // framework's two policies only (D122): a violation is a console error, so it fails.
 import { expect, type Page, test } from "@playwright/test";
@@ -162,6 +162,20 @@ test("a third party's control, feature, item view and words work on a strict pag
     await expect(page.locator("paidia-output[for=late] .acme-item")).toHaveText(
       'acme|echo|echo "late"',
     );
+  });
+
+  await test.step("notes, files and the text after the code set from the script; the content's templates gated (D96)", async () => {
+    const noted = page.locator("paidia-playground#noted");
+    await expect(noted.locator(".pg-note-completion")).toHaveText("from-the-build");
+    await noted.locator(".pg-toolbar .pg-run").click();
+    await expect(noted.locator(".pg-output")).toContainText("# after the code");
+    await expect(noted.locator(".pg-output")).toContainText("[file lib.echo: 1]");
+    // Without the `notes` attribute a planted `data-file` template is not read, even with notes set.
+    const gated = page.locator("paidia-playground#gated");
+    await expect(gated.locator(".pg-note-completion")).toHaveText("gated");
+    await gated.locator(".pg-toolbar .pg-run").click();
+    await expect(gated.locator(".pg-output")).toContainText('echo "gated"');
+    await expect(gated.locator(".pg-output")).not.toContainText("[file planted.echo");
   });
 
   await test.step("the elements write only the documented exceptions to their light DOM (D118)", async () => {

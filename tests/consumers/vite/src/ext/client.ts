@@ -1,11 +1,11 @@
 // A third party's extensions on a strict page, written against the npm package's public entries
 // only: its own control (with a view of its own), its own item view and its own feature
-// (docs/plan.md D124), its own words in two languages (D136), and a shipped catalogue registered
-// from the package (D103). No framework, no markup written as a string: the DOM is made with the
-// DOM's own calls.
+// (docs/plan.md D124), its own words in two languages (D136), a shipped catalogue registered
+// from the package (D103), and a playground's notes set from the script (D96). No framework, no
+// markup written as a string: the DOM is made with the DOM's own calls.
 import { createPlayground } from "@paidia/core";
 import { defineControl } from "@paidia/core/controls";
-import { defineItemView } from "@paidia/core/element";
+import { defineItemView, type PaidiaPlaygroundElement } from "@paidia/core/element";
 import { configure } from "@paidia/core/element/define";
 import { registerLocale, registerMessages } from "@paidia/core/i18n";
 import { schema } from "@paidia/core/items";
@@ -103,5 +103,21 @@ Object.assign(window, {
       press: (pg, event) => void pg.run("rich", { by: event as Event }),
     }),
 });
+
+// Notes a build answered, a file beside the code and hidden text after it, set from the site's
+// script as properties (D96, D152): the element draws the note, and a run reads the rest.
+const at = { line: 0, character: 4 };
+const completion = (label: string) => [
+  { kind: "completion" as const, range: { start: at, end: at }, items: [label] },
+];
+const noted = document.querySelector<PaidiaPlaygroundElement>("paidia-playground#noted");
+if (noted) {
+  noted.noteList = completion("from-the-build");
+  noted.files = [{ name: "lib.echo", text: "x" }];
+  noted.afterCode = "# after the code";
+}
+// The page's notes without the `notes` attribute: the content's templates still do not count.
+const gated = document.querySelector<PaidiaPlaygroundElement>("paidia-playground#gated");
+if (gated) gated.noteList = completion("gated");
 
 document.documentElement.setAttribute("data-ready", "");

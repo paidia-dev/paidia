@@ -249,7 +249,8 @@ for (const [name, body, client] of pages) {
   await mkdir(join(out, name), { recursive: true });
   await writeFile(join(out, name, "index.html"), page(`${name} wrappers`, body, client));
 }
-// A third party's extensions (tests/ext.spec.ts): plain HTML, one script, the same strict policy.
+// A third party's extensions (tests/ext.spec.ts): plain HTML, one script, the same strict policy;
+// the last playground's notes and the text after its code are set from the script.
 const extBody = `<paidia-playground id="marked" language="echo" base="/paidia/" data-acme-mark><pre><code class="language-echo">echo "marked"</code></pre></paidia-playground>
 <paidia-control for="marked" name="acme.shout"></paidia-control>
 <paidia-output for="marked" output="rich"></paidia-output>
@@ -257,7 +258,9 @@ const extBody = `<paidia-playground id="marked" language="echo" base="/paidia/" 
 <paidia-control for="plain" name="acme.shout"></paidia-control>
 <paidia-output for="plain" output="rich"></paidia-output>
 <paidia-playground id="late" language="echo" base="/paidia/" toolbar="run acme.late"><pre><code class="language-echo">echo "late"</code></pre></paidia-playground>
-<paidia-output for="late" output="rich"></paidia-output>`;
+<paidia-output for="late" output="rich"></paidia-output>
+<paidia-playground id="noted" language="echo" base="/paidia/"><pre><code class="language-echo">echo "noted"</code></pre></paidia-playground>
+<paidia-playground id="gated" language="echo" base="/paidia/"><pre><code class="language-echo">echo "gated"</code></pre><template data-file="planted.echo">planted</template></paidia-playground>`;
 await mkdir(join(out, "ext"), { recursive: true });
 await writeFile(
   join(out, "ext", "index.html"),
