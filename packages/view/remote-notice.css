@@ -14,6 +14,15 @@
     padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
+  /* The words and Send: the element that names the host, without Cancel (D158). */
+  .pg-remote-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    flex: 1 1 16em;
+    min-width: 0;
+  }
   .pg-remote-text {
     margin: 0;
     flex: 1 1 16em;

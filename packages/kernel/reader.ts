@@ -14,7 +14,8 @@
  * A capture listener on the document records each trusted press's path as it is dispatched,
  * when the elements are as the reader saw them: which control names an act (`data-pg-act`, the
  * control pressed only, `actOf`) and which registered element names the remote's host, connected,
- * visible, with the host in its text (`names()`). A click the browser gives a control for the
+ * visible, with the host in its text (`names()`); a question's only for a press of a control
+ * inside it, never of its words. A click the browser gives a control for the
  * reader's press of something else (a `<label>` or its access key, Enter in a field of the
  * control's form) names neither (`ownClick`, `pressedElsewhere`), and neither does Enter or Space
  * on a control that has the focus from such a press (`lends`). A key held down names nothing
@@ -314,10 +315,15 @@ function record(event: Event, type: string, path: readonly Element[]): Press | u
   if (act !== undefined) acts.add(act);
   const hosts = new Set<string>();
   const asked = new Set<string>();
-  for (const el of path) {
+  // The control pressed, as `actOf` finds it: a question names its host only for a press of a
+  // control inside it (its agreeing button), never one of its words (D158).
+  const at = path.findIndex((el) => isControl(el) || isBoundary(el));
+  const control = path[at] !== undefined && isControl(path[at]) ? at : -1;
+  for (const [i, el] of path.entries()) {
     const named = naming.get(el);
     if (
       named !== undefined &&
+      (!named.question || (control !== -1 && control < i)) &&
       el.isConnected &&
       el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false &&
       (el.textContent ?? "").includes(named.host)

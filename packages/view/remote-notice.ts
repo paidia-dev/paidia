@@ -5,7 +5,9 @@
  * never above the code (D106). Shown when a press of Run was held back because the code would go
  * to the site's remote and the reader has not agreed; or, with only the language server on the
  * remote, to ask whether it may check the code (D125). It names the host, and the press of its
- * button is the only one that agrees (the `remote` feature's `nameRemoteHost`, D115).
+ * Send button is the only one that agrees (the `remote` feature's `nameRemoteHost`, D115): the
+ * element named holds the words and Send, not Cancel, and a press of its words names nothing
+ * (D158).
  *
  * Focus moves to the question only when a press raised it, so that a keyboard reader answers it
  * at once; raised otherwise (a foreign text the reader agreed to send, then typed in, needs a new
@@ -51,6 +53,8 @@ function draw(ctx: ViewContext, cancel: () => void, named: Promise<RemoteApi>) {
     part: "remote-cancel",
     onclick: cancel,
   });
+  // The words and Send, without Cancel: only a press of Send passes through what names the host.
+  const ask = h("div", { class: "pg-remote-ask" }, text, send);
   const node = h(
     "fieldset",
     {
@@ -62,16 +66,15 @@ function draw(ctx: ViewContext, cancel: () => void, named: Promise<RemoteApi>) {
         cancel();
       },
     },
-    text,
-    send,
+    ask,
     no,
   );
-  // The question names the host in its text: only a press through it agrees (D115).
+  // The question names the host in its text: only a press of Send agrees (D115, D158).
   let gone = false;
   let unname: (() => void) | undefined;
   void named.then(
     (api) => {
-      if (!gone) unname = api.nameRemoteHost(node, { question: true });
+      if (!gone) unname = api.nameRemoteHost(ask, { question: true });
     },
     () => {},
   );

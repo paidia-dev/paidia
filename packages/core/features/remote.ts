@@ -20,7 +20,9 @@ import type { RemoteState } from "../model/types.ts";
 export interface RemoteApi {
   /**
    * Registers an element that names the remote's host: a press through it may send code to the
-   * site's remote. The returned function unregisters it.
+   * site's remote. The returned function unregisters it. With `question`, the element is a consent
+   * question's: name the one that holds its words and its agreeing button, never one that also
+   * holds its cancel. Only a press of a button inside it agrees, not one of its words (D158).
    */
   nameRemoteHost(element: Element, options?: { question?: boolean }): () => void;
 }

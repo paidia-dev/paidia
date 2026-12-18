@@ -104,12 +104,30 @@ test("nothing is sent before the reader agrees; the notice names the host and Ca
   expect(await box()).toEqual(before);
   expect(sockets).toEqual([]);
   expect(server.sessions()).toBe(0);
-  // Pressing again asks again.
+  // Pressing again asks again. Only Send names the host (D158): the press of Cancel or of the
+  // question's words, which a script of the page passes on as a run's `by`, agrees to nothing.
+  await page.evaluate(() => {
+    type El = HTMLElement & { run(output?: string, options?: unknown): Promise<unknown> };
+    const el = document.getElementById("a") as El;
+    document.addEventListener("click", (event) => {
+      const path = event.composedPath() as Element[];
+      const passed = ["pg-remote-cancel", "pg-remote-text"];
+      if (path.some((node) => passed.some((name) => node.classList?.contains(name))))
+        void el.run(undefined, { by: event }).catch(() => {});
+    });
+  });
+  type State = HTMLElement & { playground: { state: { remote?: { status: string } } } };
+  const status = () =>
+    page.evaluate(() => (document.getElementById("a") as State).playground.state.remote?.status);
   await a.locator(".pg-run").click();
   await expect(notice).toBeVisible();
+  await notice.locator(".pg-remote-text").click();
   await notice.locator(".pg-remote-cancel").click();
-  await expect(notice).toHaveCount(0);
+  // The run is held back, so the question comes back.
+  await expect(notice).toBeVisible();
+  expect(await status()).toBe("consent");
   expect(sockets).toEqual([]);
+  expect(server.sessions()).toBe(0);
 });
 
 test("a key held since the press that raised the question answers nothing; a new press does", {
