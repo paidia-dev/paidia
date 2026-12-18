@@ -47,7 +47,7 @@ The catalogues ship in 27 languages besides English (`locales/<tag>.json`,
 `@paidia/core/locales/<tag>`), each translated and checked by two different agents; a language
 `Intl` lacks (Latin) is formatted as English (D103).
 
-Next: 1.0.0, after the reviews' fix-ups of security (D149) and of the public API (D150). The release candidate is checked
+Next: 1.0.0, after the fix-ups of security (D149, D158) and of the public API (D150, D159). The release candidate is checked
 (D102: `checks.api-diff`, the publish dry run in `checks.npm`); publishing is the author's. The
 npm packages are `@paidia/core`, one per framework and the four scoped ones (D148).
 
