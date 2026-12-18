@@ -577,6 +577,25 @@
   .pg .pg-static.pg-reserve {
     padding-top: calc(var(--pg-editor-padding-block, var(--pgd-editor-padding-block)) + 1lh);
   }
+  /*
+   * The files beside the code on `plain` and `none` (D164): one row of their names above the code,
+   * a control's height and a hairline. The place's host holds it (`data-held`) from the first paint
+   * until the region's chunk is in, as the static view does, so nothing moves (D106).
+   */
+  .pg-region[data-region="files"][data-held],
+  .pg-files-names {
+    box-sizing: content-box;
+    block-size: var(--pg-control-height, var(--pgd-control-height));
+    overflow: auto hidden;
+    border-bottom: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+  }
+  @media (pointer: coarse) {
+    .pg-region[data-region="files"][data-held],
+    .pg-files-names {
+      block-size: 44px;
+    }
+  }
 
   /* Tabs: text, the selected one underlined over the hairline below. */
   .pg-tabs {

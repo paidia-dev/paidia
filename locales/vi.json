@@ -36,6 +36,7 @@
   "missingFeatures": "Trình duyệt này thiếu {features}",
   "degraded": "Trên trình duyệt này, {name} chạy mà không có {features}.",
   "outputsLabel": "Đầu ra",
+  "filesLabel": "Các tệp bên cạnh mã",
   "exampleN": "Ví dụ {n}",
   "packageNotLoaded": "Không tải được gói ngôn ngữ.",
   "downloading": "Đang tải xuống {name}…",

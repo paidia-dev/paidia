@@ -121,7 +121,9 @@ server read the whole program, with the files beside the code and the text after
 cut or refused for a hidden span: one that touches it (enters it, crosses its edge, covers it or
 takes a line break beside it) is made whole and shows the span from then on, whether the reader,
 a format, a rename or the site made it. In CodeMirror the cursor steps over a hidden span, the
-gutter counts only the lines shown, and the files are folded above the code. The notes follow the
+gutter counts only the lines shown, and the files are folded above the code; on `plain` and
+`none` a row above the code holds a button per file, which shows that file's text, read only, and
+its place is kept from the first paint (D164). The notes follow the
 reader's edits, and are drawn only for the page's own code: a stored or shared program draws
 none. A hover note is asked of the language server again once it runs and 500 ms after the reader
 stops typing. While the document is foreign (D109), no span is hidden.

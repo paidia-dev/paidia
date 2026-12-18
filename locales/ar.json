@@ -36,6 +36,7 @@
   "missingFeatures": "يفتقر هذا المتصفح إلى {features}",
   "degraded": "في هذا المتصفح، تعمل {name} دون {features}.",
   "outputsLabel": "المخرجات",
+  "filesLabel": "ملفات بجانب الشيفرة",
   "exampleN": "مثال {n}",
   "packageNotLoaded": "تعذّر تحميل الحزمة.",
   "downloading": "جارٍ تنزيل {name}…",

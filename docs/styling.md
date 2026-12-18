@@ -264,6 +264,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `input`, `stdin`, `argv`, `option` | the fields below the code, for a playground with `inputs` and an output that takes input or has options (D91): the group, the standard input's text area, the arguments' field, and one option's group of choices |
 | `status` | one line below the code, only for why the package, the engine or the language server failed |
 | `uses`, `uses-link` | the toolbar's "Uses" label that links to the cells this one builds on (`depends-on`), and one link |
+| `files`, `file`, `file-text` | the files beside the code, above it, on `editor="plain"` and `"none"` with `notes` (D164): the row, one file's button, and the text of the file shown |
 | `editor` | the box that holds the editor |
 | `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`); the `plain` rung's `<textarea>` carries `editor-view`, `editor-scroller` and `editor-content` itself |
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |
@@ -271,7 +272,8 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-goals`, `item-custom`, `actions`, `action`, `graph-save` | items |
 | `goal`, `tag`, `tag-detail` | a proof's goals and the tags of a text (D95): one goal, a span the reader can point at, and what the language says about it |
 
-The notes (`notes`, D96) are no part: they are drawn inside the editor and the static code. Their
+The notes (`notes`, D96) are no part: they are drawn inside the editor and the static code (but
+the row of files on `plain` and `none`, above). Their
 tokens restyle them: `--pg-info` the box's left border, `--pg-muted` its text and a file beside
 the code, `--pg-mark` the highlight of the noted words.
 

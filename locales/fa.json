@@ -36,6 +36,7 @@
   "missingFeatures": "این مرورگر این قابلیت‌ها را ندارد: {features}",
   "degraded": "در این مرورگر {name} بدون این قابلیت‌ها اجرا می‌شود: {features}.",
   "outputsLabel": "خروجی‌ها",
+  "filesLabel": "فایل‌های کنار کد",
   "exampleN": "نمونهٔ {n}",
   "packageNotLoaded": "بسته بارگذاری نشد.",
   "downloading": "در حال دانلود {name}…",

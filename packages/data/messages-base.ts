@@ -57,6 +57,7 @@ export const english: Readonly<Messages> = Object.freeze({
   missingFeatures: "This browser lacks {features}",
   degraded: "In this browser {name} runs without {features}.",
   outputsLabel: "Outputs",
+  filesLabel: "Files beside the code",
   exampleN: "Example {n}",
 
   packageNotLoaded: "The package did not load.",

@@ -36,6 +36,7 @@
   "missingFeatures": "Hierdie blaaier het nie {features} nie",
   "degraded": "In hierdie blaaier loop {name} sonder {features}.",
   "outputsLabel": "Afvoere",
+  "filesLabel": "Lêers langs die kode",
   "exampleN": "Voorbeeld {n}",
   "packageNotLoaded": "Die pakket het nie gelaai nie.",
   "downloading": "Laai {name} af…",

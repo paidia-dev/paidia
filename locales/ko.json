@@ -36,6 +36,7 @@
   "missingFeatures": "이 브라우저에 없는 기능: {features}",
   "degraded": "이 브라우저에서는 {name}이(가) {features} 없이 실행됩니다.",
   "outputsLabel": "출력",
+  "filesLabel": "코드와 함께 있는 파일",
   "exampleN": "예제 {n}",
   "packageNotLoaded": "패키지를 불러오지 못했습니다.",
   "downloading": "{name} 다운로드 중…",

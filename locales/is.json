@@ -36,6 +36,7 @@
   "missingFeatures": "Þennan vafra vantar {features}",
   "degraded": "Í þessum vafra keyrir {name} án {features}.",
   "outputsLabel": "Úttök",
+  "filesLabel": "Skrár við hlið kóðans",
   "exampleN": "Dæmi {n}",
   "packageNotLoaded": "Ekki tókst að hlaða pakkanum.",
   "downloading": "Sækir {name}…",

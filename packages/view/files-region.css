@@ -1,0 +1,67 @@
+/*
+ * The files beside the code on `plain` and `none` (docs/plan.md D164): adopted with their chunk,
+ * after `playground.css` and in its cascade layer. The row's height is the base sheet's, which
+ * holds it before the chunk arrives. They read the tokens `playground.css` sets.
+ */
+@layer paidia {
+  /* The buttons fill the row's scrollport: a classic scrollbar shortens them, it clips none. */
+  .pg-files-names {
+    display: flex;
+    align-items: stretch;
+    gap: var(--pg-space-3, var(--pgd-space-3));
+    padding-inline: var(--pg-pad, var(--pgd-pad));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    white-space: nowrap;
+    scrollbar-width: thin;
+  }
+  .pg-file-name {
+    flex: none;
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--pg-muted, var(--pgd-muted));
+    font-family: var(--pg-font-mono, var(--pgd-font-mono));
+    font-size: inherit;
+    cursor: pointer;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .pg-file-name:hover,
+  .pg-file-name[aria-expanded="true"] {
+    color: var(--pg-fg, var(--pgd-fg));
+  }
+  .pg-file-name[aria-expanded="true"] {
+    border-bottom-color: currentColor;
+  }
+  .pg-file-name:focus-visible {
+    outline-offset: -2px;
+  }
+  /* A file's text: read only, wrapped as the code on these rungs is, so nothing scrolls sideways. */
+  .pg-file-text {
+    margin: 0;
+    padding: var(--pg-editor-padding-block, var(--pgd-editor-padding-block))
+      var(--pg-pad, var(--pgd-pad));
+    border-bottom: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+    background: var(--pg-editor-bg, var(--pgd-editor-bg));
+    color: var(--pg-muted, var(--pgd-muted));
+    font-family: var(--pg-font-mono, var(--pgd-font-mono));
+    font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
+    line-height: var(--pg-line-height, var(--pgd-line-height));
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .pg-file-text[hidden] {
+    display: none;
+  }
+  @media (forced-colors: active) {
+    .pg-file-name[aria-expanded="true"] {
+      border-bottom-color: Highlight;
+    }
+  }
+}

@@ -36,6 +36,7 @@
   "missingFeatures": "Deze browser mist {features}",
   "degraded": "In deze browser draait {name} zonder {features}.",
   "outputsLabel": "Uitvoer",
+  "filesLabel": "Bestanden naast de code",
   "exampleN": "Voorbeeld {n}",
   "packageNotLoaded": "Het pakket is niet geladen.",
   "downloading": "{name} downloaden…",

@@ -36,6 +36,7 @@
   "missingFeatures": "Энэ хөтөчид {features} байхгүй",
   "degraded": "Энэ хөтөч дээр {name} дараах боломжгүйгээр ажиллана: {features}.",
   "outputsLabel": "Гаралтууд",
+  "filesLabel": "Кодын хажуудах файлууд",
   "exampleN": "Жишээ {n}",
   "packageNotLoaded": "Багц ачаалагдсангүй.",
   "downloading": "{name} татаж байна…",

@@ -36,6 +36,7 @@
   "missingFeatures": "Tej przeglądarce brakuje: {features}",
   "degraded": "W tej przeglądarce {name} działa bez: {features}.",
   "outputsLabel": "Wyniki",
+  "filesLabel": "Pliki obok kodu",
   "exampleN": "Przykład {n}",
   "packageNotLoaded": "Nie udało się załadować pakietu.",
   "downloading": "Pobieranie: {name}…",

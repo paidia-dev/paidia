@@ -36,6 +36,7 @@
   "missingFeatures": "เบราว์เซอร์นี้ไม่มี {features}",
   "degraded": "ในเบราว์เซอร์นี้ {name} ทำงานโดยไม่มี {features}",
   "outputsLabel": "เอาต์พุต",
+  "filesLabel": "ไฟล์ข้างโค้ด",
   "exampleN": "ตัวอย่างที่ {n}",
   "packageNotLoaded": "โหลดแพ็กเกจไม่สำเร็จ",
   "downloading": "กำลังดาวน์โหลด {name}…",

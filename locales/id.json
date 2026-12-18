@@ -36,6 +36,7 @@
   "missingFeatures": "Browser ini tidak memiliki {features}",
   "degraded": "Di browser ini {name} berjalan tanpa {features}.",
   "outputsLabel": "Tab output",
+  "filesLabel": "Berkas di samping kode",
   "exampleN": "Contoh {n}",
   "packageNotLoaded": "Paket tidak dapat dimuat.",
   "downloading": "Mengunduh {name}…",

@@ -36,6 +36,7 @@
   "missingFeatures": "Huic navigatro desunt: {features}",
   "degraded": "In hoc navigatro {name} sine {features} operatur.",
   "outputsLabel": "Exitus",
+  "filesLabel": "Fasciculi iuxta codicem",
   "exampleN": "Exemplum {n}",
   "packageNotLoaded": "Fasciculus oneratus non est.",
   "downloading": "{name} depromitur…",

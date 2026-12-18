@@ -94,6 +94,8 @@ export interface Messages {
   degraded: string;
   /** Name of the row of tabs, one per output. @max 18 */
   outputsLabel: string;
+  /** Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. @max 32 */
+  filesLabel: string;
   /** Name of an example without a title: {n} is its place in the list. */
   exampleN: string;
 

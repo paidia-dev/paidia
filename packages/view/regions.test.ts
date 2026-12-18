@@ -27,6 +27,7 @@ const snapshot = (over: Partial<Record<string, unknown>> = {}) =>
     state: {},
     degraded: [],
     asking: null,
+    editorRung: "full",
     ...over,
   }) as unknown as PlaygroundSnapshot;
 
@@ -36,12 +37,13 @@ const regions = createRegions(
   () => {},
 );
 const names = REGIONS.map((row) => row.name);
-const at = (s: PlaygroundSnapshot, output?: string) =>
-  Object.fromEntries(regions.pick(s, { output }).map((value, i) => [names[i], value]));
+const at = (s: PlaygroundSnapshot, output?: string, page?: Element) =>
+  Object.fromEntries(regions.pick(s, { output, page }).map((value, i) => [names[i], value]));
 
 describe("the regions' rows", () => {
-  it("are the input fields below the code, the line a program asks for below the output, the remote's question at an output's start, the session chip at the toolbar's end", () => {
+  it("are the files above the code, the input fields below it, the line a program asks for below the output, the remote's question at an output's start, the session chip at the toolbar's end", () => {
     expect(REGIONS.map((row) => [row.name, row.place])).toEqual([
+      ["files", "above-code"],
       ["input-fields", "below-code"],
       ["input-line", "below-output"],
       ["remote-notice", "output-start"],
@@ -65,13 +67,39 @@ describe("the regions' rows", () => {
       undefined,
       undefined,
       undefined,
+      undefined,
     ]);
     expect(at(snapshot(), "run")).toEqual({
+      files: undefined,
       "input-fields": undefined,
       "input-line": undefined,
       "remote-notice": undefined,
       "session-chip": undefined,
     });
+  });
+
+  it("show the files beside the code on the rungs without CodeMirror, and hold their row while the page's markup promises them", () => {
+    const files = [{ name: "lib.echo", text: "lib" }];
+    expect(at(snapshot({ files, editorRung: "plain" }))["files"]).toBe(files);
+    expect(at(snapshot({ files, editorRung: "none" }))["files"]).toBe(files);
+    // CodeMirror draws them in the editor; an empty list is none.
+    expect(at(snapshot({ files, editorRung: "basic" }))["files"]).toBeUndefined();
+    expect(at(snapshot({ files: [], editorRung: "plain" }))["files"]).toBeUndefined();
+    /** An element with the attribute `notes` or not, with a file's template or not. */
+    const page = (notes: boolean, file: boolean) =>
+      ({
+        hasAttribute: (name: string) => notes && name === "notes",
+        querySelector: (selector: string) =>
+          file && selector === ":scope > template[data-file]" ? {} : null,
+      }) as unknown as Element;
+    const held = (s: PlaygroundSnapshot, el: Element) => at(s, undefined, el)["files"];
+    const plain = snapshot({ editorRung: "plain" });
+    expect(held(plain, page(true, true))).toBeTypeOf("symbol");
+    expect(held(plain, page(false, true))).toBeUndefined();
+    expect(held(plain, page(true, false))).toBeUndefined();
+    expect(held(snapshot(), page(true, true))).toBeUndefined();
+    // The feature read them and found none: nothing is held.
+    expect(held(snapshot({ editorRung: "plain", files: [] }), page(true, true))).toBeUndefined();
   });
 
   it("show the fields of the output the place shows, once the feature holds its values", () => {

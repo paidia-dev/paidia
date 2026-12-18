@@ -36,6 +36,7 @@
   "missingFeatures": "Este navegador não tem {features}",
   "degraded": "Neste navegador, {name} funciona sem {features}.",
   "outputsLabel": "Saídas",
+  "filesLabel": "Ficheiros ao lado do código",
   "exampleN": "Exemplo {n}",
   "packageNotLoaded": "Não foi possível carregar o pacote.",
   "downloading": "A transferir {name}…",

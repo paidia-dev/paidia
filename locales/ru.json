@@ -36,6 +36,7 @@
   "missingFeatures": "В этом браузере нет: {features}",
   "degraded": "В этом браузере {name} работает без функций: {features}.",
   "outputsLabel": "Вкладки вывода",
+  "filesLabel": "Файлы рядом с кодом",
   "exampleN": "Пример {n}",
   "packageNotLoaded": "Пакет не загрузился.",
   "downloading": "Скачивается {name}…",

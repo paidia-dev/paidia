@@ -36,6 +36,7 @@
   "missingFeatures": "此瀏覽器缺少 {features}",
   "degraded": "在此瀏覽器中，{name} 執行時缺少 {features}。",
   "outputsLabel": "輸出",
+  "filesLabel": "程式碼旁的檔案",
   "exampleN": "範例 {n}",
   "packageNotLoaded": "無法載入語言套件。",
   "downloading": "正在下載 {name}…",

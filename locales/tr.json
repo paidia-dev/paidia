@@ -36,6 +36,7 @@
   "missingFeatures": "Bu tarayıcıda şunlar yok: {features}",
   "degraded": "{name} bu tarayıcıda şunlar olmadan çalışıyor: {features}.",
   "outputsLabel": "Çıktılar",
+  "filesLabel": "Kodun yanındaki dosyalar",
   "exampleN": "Örnek {n}",
   "packageNotLoaded": "Paket yüklenemedi.",
   "downloading": "{name} indiriliyor…",

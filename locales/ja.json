@@ -36,6 +36,7 @@
   "missingFeatures": "このブラウザーには {features} がありません",
   "degraded": "このブラウザーでは {name} は {features} なしで動作します。",
   "outputsLabel": "出力",
+  "filesLabel": "コードと並ぶファイル",
   "exampleN": "サンプル {n}",
   "packageNotLoaded": "パッケージを読み込めませんでした。",
   "downloading": "{name} をダウンロード中…",

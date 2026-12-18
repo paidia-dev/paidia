@@ -126,6 +126,18 @@
   pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted)))::before {
     margin-top: calc(-1 * (var(--_py) + 1lh));
   }
+  /*
+   * The files beside the code on `none` and `plain` (D164): their row above the code is a control's
+   * height and a hairline, kept free from the start, as the playground's place holds it until the
+   * row is drawn. An attached block cannot see its element's templates (`:has()` does not nest).
+   */
+  paidia-playground[notes]:is([editor="none"], [editor="plain"]):not([chrome="none"]):has(
+      > template[data-file]
+    ):not(:state(mounted))
+    > pre {
+    margin-top: var(--_ctl);
+    border-top: var(--_line);
+  }
   /* Marks (docs/fences.md) and precomputed outputs, as a build writes them. */
   .pg-static .pg-line-mark,
   .pg-static .pg-line-ins,

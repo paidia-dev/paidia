@@ -36,6 +36,7 @@
   "missingFeatures": "इस ब्राउज़र में ये सुविधाएँ नहीं हैं: {features}",
   "degraded": "इस ब्राउज़र में {name} {features} के बिना चलता है।",
   "outputsLabel": "आउटपुट",
+  "filesLabel": "कोड के साथ वाली फ़ाइलें",
   "exampleN": "उदाहरण {n}",
   "packageNotLoaded": "पैकेज लोड नहीं हुआ।",
   "downloading": "{name} डाउनलोड हो रहा है…",

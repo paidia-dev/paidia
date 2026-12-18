@@ -36,6 +36,7 @@
   "missingFeatures": "Σε αυτό το πρόγραμμα περιήγησης λείπουν: {features}",
   "degraded": "Σε αυτό το πρόγραμμα περιήγησης η γλώσσα {name} εκτελείται χωρίς: {features}.",
   "outputsLabel": "Έξοδοι",
+  "filesLabel": "Αρχεία δίπλα στον κώδικα",
   "exampleN": "Παράδειγμα {n}",
   "packageNotLoaded": "Το πακέτο δεν φορτώθηκε.",
   "downloading": "Λήψη {name}…",

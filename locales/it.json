@@ -36,6 +36,7 @@
   "missingFeatures": "Questo browser non supporta {features}",
   "degraded": "In questo browser {name} funziona senza {features}.",
   "outputsLabel": "Schede di output",
+  "filesLabel": "File accanto al codice",
   "exampleN": "Esempio {n}",
   "packageNotLoaded": "Il pacchetto non è stato caricato.",
   "downloading": "Download di {name}…",

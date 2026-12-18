@@ -36,6 +36,7 @@
   "missingFeatures": "Den här webbläsaren saknar {features}",
   "degraded": "I den här webbläsaren körs {name} utan {features}.",
   "outputsLabel": "Utdata",
+  "filesLabel": "Filer bredvid koden",
   "exampleN": "Exempel {n}",
   "packageNotLoaded": "Paketet kunde inte läsas in.",
   "downloading": "Laddar ner {name}…",

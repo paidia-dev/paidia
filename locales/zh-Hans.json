@@ -36,6 +36,7 @@
   "missingFeatures": "此浏览器缺少 {features}",
   "degraded": "在此浏览器中，{name} 运行时缺少 {features}。",
   "outputsLabel": "输出",
+  "filesLabel": "代码旁的文件",
   "exampleN": "示例 {n}",
   "packageNotLoaded": "语言包未能加载。",
   "downloading": "正在下载 {name}…",

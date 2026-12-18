@@ -490,6 +490,15 @@ export const MODULES = {
     entry: "core/features/notes.lines.ts",
     reach: "page",
   },
+  "files-region": {
+    holds:
+      "a region: the files beside the code above it on the `plain` and `none` rungs, a button per file that shows its text, and their look (D140, D164)",
+    by: ["the `notes` feature with files, on the `plain` and `none` rungs"],
+    loads: "mount",
+    needs: ["playground", "notes"],
+    entry: "view/files-region.ts",
+    reach: "page",
+  },
   "editor-markers": {
     holds:
       "the editor's marks (D90): line and word marks, labels, deleted lines, band colours and the gutter column, mapped through edits",

@@ -36,6 +36,7 @@
   "missingFeatures": "Ce navigateur ne prend pas en charge : {features}",
   "degraded": "Dans ce navigateur, {name} s’exécute sans {features}.",
   "outputsLabel": "Sorties",
+  "filesLabel": "Fichiers à côté du code",
   "exampleN": "Exemple {n}",
   "packageNotLoaded": "Le paquet n’a pas pu être chargé.",
   "downloading": "Téléchargement : {name}…",
