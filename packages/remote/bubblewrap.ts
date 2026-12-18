@@ -211,48 +211,56 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
       const scratch = await mkdtemp(join(tmpdir(), "paidia-args-"));
       let seccompFd = -1;
       let argsFd = -1;
-      let child: ChildProcess;
+      let child: ChildProcess | undefined;
+      let closed: Promise<[number | null, NodeJS.Signals | null]>;
       try {
-        const argsPath = join(scratch, "args");
-        await writeFile(argsPath, `${bubblewrapArgs(spec, options, 3, landlock).join("\0")}\0`);
-        argsFd = openSync(argsPath, "r");
-        seccompFd = openSync(options.seccomp, "r");
-        // The shell puts itself in the cgroup, then becomes prlimit, then bubblewrap:
-        // every process of the jail is counted from its first instruction.
-        child = spawn(
-          sh,
-          [
-            "-c",
-            'echo $$ > "$0/cgroup.procs" && exec "$@"',
-            cgroup.dir,
-            prlimit,
-            `--fsize=${(options.fileMiB ?? 64) * MiB}`,
-            `--nofile=${options.openFiles ?? 256}`,
-            "--core=0",
-            "--",
-            bwrap,
-            "--args",
-            "4",
-            "--",
-            ...jailCommand(spec, 3, landlock),
-          ],
-          {
-            // fd 3 is the filter (bubblewrap's `--seccomp 3`, or the launcher's), fd 4 the arguments.
-            stdio: ["pipe", "pipe", "pipe", seccompFd, argsFd],
-            env: { PATH: process.env["PATH"] ?? "" },
-          },
-        );
-        await new Promise<void>((resolve, reject) => {
-          child.once("spawn", resolve);
-          child.once("error", reject);
-        });
+        try {
+          const argsPath = join(scratch, "args");
+          await writeFile(argsPath, `${bubblewrapArgs(spec, options, 3, landlock).join("\0")}\0`);
+          argsFd = openSync(argsPath, "r");
+          seccompFd = openSync(options.seccomp, "r");
+          // The shell puts itself in the cgroup, then becomes prlimit, then bubblewrap:
+          // every process of the jail is counted from its first instruction.
+          const shell = spawn(
+            sh,
+            [
+              "-c",
+              'echo $$ > "$0/cgroup.procs" && exec "$@"',
+              cgroup.dir,
+              prlimit,
+              `--fsize=${(options.fileMiB ?? 64) * MiB}`,
+              `--nofile=${options.openFiles ?? 256}`,
+              "--core=0",
+              "--",
+              bwrap,
+              "--args",
+              "4",
+              "--",
+              ...jailCommand(spec, 3, landlock),
+            ],
+            {
+              // fd 3 is the filter (bubblewrap's `--seccomp 3`, or the launcher's), fd 4 the arguments.
+              stdio: ["pipe", "pipe", "pipe", seccompFd, argsFd],
+              env: { PATH: process.env["PATH"] ?? "" },
+            },
+          );
+          child = shell;
+          // Heard at once: a jail that ends during the awaits below must still settle `exited`.
+          closed = new Promise((resolve) => shell.once("close", (...status) => resolve(status)));
+          await new Promise<void>((resolve, reject) => {
+            shell.once("spawn", resolve);
+            shell.once("error", reject);
+          });
+        } finally {
+          if (seccompFd >= 0) closeSync(seccompFd);
+          if (argsFd >= 0) closeSync(argsFd);
+          await rm(scratch, { recursive: true, force: true });
+        }
       } catch (error) {
+        // A jail that did not start, or whose scratch would not go: nothing of it stays.
+        child?.kill("SIGKILL");
         await cgroup.remove();
         throw error;
-      } finally {
-        if (seccompFd >= 0) closeSync(seccompFd);
-        if (argsFd >= 0) closeSync(argsFd);
-        await rm(scratch, { recursive: true, force: true });
       }
 
       let hit: Limit | undefined;
@@ -271,14 +279,12 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
       const watch = setInterval(() => void check().catch(() => {}), options.pollMs ?? 500);
       watch.unref();
 
-      const exited = new Promise<JailExit>((resolve) => {
-        child.once("close", async (code, signal) => {
-          clearInterval(watch);
-          // The reason is in the cgroup's counters, which `remove` deletes.
-          await check().catch(() => {});
-          await end().catch(() => {});
-          resolve({ code, signal, ...(hit === undefined ? {} : { limit: hit }) });
-        });
+      const exited = closed.then(async ([code, signal]): Promise<JailExit> => {
+        clearInterval(watch);
+        // The reason is in the cgroup's counters, which `remove` deletes.
+        await check().catch(() => {});
+        await end().catch(() => {});
+        return { code, signal, ...(hit === undefined ? {} : { limit: hit }) };
       });
       child.stdin?.on("error", () => {});
       return {
