@@ -12,8 +12,23 @@
  *   files the page sent.
  * - It relays strings between page and worker, and says what happened to
  *   each worker. Every message from the page is checked (./messages.ts).
+ * - It compiles the WebAssembly its workers ask for from the files it holds,
+ *   and keeps each Module under the sha256 of its bytes for as long as the
+ *   frame lives (docs/plan.md D161): a worker started again compiles nothing
+ *   twice. One frame serves one engine (D113), so no package reaches another's.
  */
-import { is } from "../protocol/schema.ts";
+import {
+  array,
+  type Infer,
+  instance,
+  is,
+  literal,
+  number,
+  object,
+  optional,
+  string,
+  union,
+} from "../protocol/schema.ts";
 import { bootstrap } from "./bootstrap.ts";
 import { connect, FRAME_PROTOCOL, type FromFrame, policyOf, toFrame } from "./messages.ts";
 import { networkOf } from "../sandbox/network/policy.ts";
@@ -21,20 +36,182 @@ import { installWorld } from "./world.ts";
 
 const WORKER_SOURCE = `(${bootstrap.toString()})(${installWorld.toString()});\n`;
 
+/** A request's number on a worker's control port: its bootstrap counts them. */
+const askId = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+
+/** Any request for a Module: each is answered, with `null` when the frame cannot serve it. */
+const moduleAsk = object({ type: literal("module"), id: askId });
+
+/**
+ * A request for the frame's compilation of the worker's `bytes` (transferred, and given back with
+ * the answer) with these `WebAssemblyCompileOptions`. The frame hashes the bytes itself: a worker
+ * of a sandboxed frame is no secure context in every browser, so it may have no `crypto.subtle`.
+ */
+const moduleRequest = object(
+  {
+    type: literal("module"),
+    id: askId,
+    bytes: instance(ArrayBuffer, "ArrayBuffer"),
+    options: optional(
+      object(
+        {
+          builtins: optional(array(string({ maxLength: 64 }), { maxItems: 16 })),
+          importedStringConstants: optional(union([string({ maxLength: 1024 }), literal(null)])),
+        },
+        { strict: true },
+      ),
+    ),
+  },
+  { strict: true },
+);
+type ModuleRequest = Infer<typeof moduleRequest>;
+type CompileOptions = ModuleRequest["options"];
+
+/** The most requests of one worker the frame serves at once; more are answered `null`. */
+const MAX_ASKED = 64;
+
+/** A policy that lets the frame compile WebAssembly: `wasm` and `eval`, not `plain`. */
+const COMPILES = /(?:^|;)\s*script-src\s[^;]*'(?:wasm-)?unsafe-eval'/;
+
+/** One Module the frame compiled from a file it holds, filed under the sha256 of its bytes. */
+interface Compiled {
+  size: number;
+  /** The compile options it was made with, as `optionsKey` writes them. */
+  options: string;
+  module: WebAssembly.Module;
+}
+
 interface Running {
   worker: Worker;
   ready: boolean;
   url: string;
+  /** The files the worker got, each once: the only bytes the frame compiles for it. */
+  files: Blob[];
+  /** The files the frame compiled for it, with the options' key: each once per options. */
+  tried: Map<Blob, string>;
+  /** The sha256 of each file the frame hashed for it. */
+  hashes: Map<Blob, Promise<string>>;
+  /** Its requests the frame serves now. */
+  asking: number;
 }
+
+const optionsKey = (options: CompileOptions): string =>
+  JSON.stringify([options?.builtins ?? [], options?.importedStringConstants ?? null]);
+
+const hex = (digest: ArrayBuffer): string =>
+  Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 
 export function serve(frame: Window): void {
   // Not sandboxed, or not in a page: run nothing.
   if (frame.origin !== "null" || frame.parent === frame) return;
   const parent = frame.parent;
   // What the frame's own document lets its programs reach: the world passes `fetch` on for these.
-  const network = networkOf(policyOf(frame.document));
+  const policy = policyOf(frame.document);
+  const network = networkOf(policy);
+  // Whether this frame may compile WebAssembly, and hash what it compiles (a secure context).
+  const compiles = COMPILES.test(policy) && globalThis.crypto?.subtle !== undefined;
   const workers = new Map<string, Running>();
   let port: MessagePort | undefined;
+
+  // The frame's compilations (D161): one per file, the last options it was asked with. They go
+  // with the frame: the page removes it when the engine closes or needs another policy.
+  const compiled = new Map<string, Compiled>();
+  /** Compilations under way, by size and options: a request for the same waits for them. */
+  const compiling = new Map<string, Promise<void>>();
+
+  /** The sha256 (hex) of a held file's bytes, hashed once per worker. */
+  const hashOf = (running: Running, blob: Blob) => {
+    let hash = running.hashes.get(blob);
+    if (hash === undefined) {
+      hash = blob.arrayBuffer().then(async (b) => hex(await crypto.subtle.digest("SHA-256", b)));
+      running.hashes.set(blob, hash);
+    }
+    return hash;
+  };
+
+  /**
+   * Compiles the worker's files of `size` that the frame has not compiled for it with these
+   * options, each filed under the sha256 of its bytes; one that does not compile files nothing.
+   * With `wanted`, only a file whose bytes hash to it, after hashing; without, the hash and the
+   * compilation run side by side.
+   */
+  const compileHeld = async (
+    running: Running,
+    size: number,
+    options: CompileOptions,
+    key: string,
+    wanted?: string,
+  ) => {
+    const todo = running.files.filter((b) => b.size === size && running.tried.get(b) !== key);
+    await Promise.all(
+      todo.map(async (blob) => {
+        try {
+          if (wanted !== undefined && (await hashOf(running, blob)) !== wanted) return;
+          if (running.tried.get(blob) === key) return;
+          running.tried.set(blob, key);
+          const [sha256, module] = await Promise.all([
+            hashOf(running, blob),
+            WebAssembly.compileStreaming(
+              new Response(blob, { headers: { "Content-Type": "application/wasm" } }),
+              options,
+            ),
+          ]);
+          compiled.set(sha256, { size, options: key, module });
+        } catch {
+          // Not WebAssembly, or not with these options: the worker compiles its bytes itself.
+        }
+      }),
+    );
+  };
+
+  /**
+   * The Module for a worker's bytes: the one filed under their sha256, compiled from the worker's
+   * own files if need be. Meanwhile, unless one of that size is filed already (a worker started
+   * again), the frame compiles what it holds of that size: a first start waits for no hash.
+   */
+  const moduleFor = async (running: Running, request: ModuleRequest) => {
+    const { bytes, options } = request;
+    const size = bytes.byteLength;
+    const key = optionsKey(options);
+    const found = (sha256: string) => {
+      const c = compiled.get(sha256);
+      return c !== undefined && c.size === size && c.options === key ? c.module : undefined;
+    };
+    const under = `${size} ${key}`;
+    const filed = [...compiled.values()].some((c) => c.size === size && c.options === key);
+    let begun = filed ? undefined : compiling.get(under);
+    if (!filed && begun === undefined) {
+      const made = compileHeld(running, size, options, key);
+      compiling.set(under, made);
+      void made.then(() => {
+        if (compiling.get(under) === made) compiling.delete(under);
+      });
+      begun = made;
+    }
+    const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
+    await begun;
+    if (found(sha256) === undefined) await compileHeld(running, size, options, key, sha256);
+    return found(sha256);
+  };
+
+  /** A worker's request for a Module, from its bootstrap (./bootstrap.ts): always answered. */
+  const onAsk = async (running: Running, data: unknown, control: MessagePort) => {
+    if (!is(moduleAsk, data)) return;
+    const bytes = (data as { bytes?: unknown }).bytes;
+    const answer = (module: WebAssembly.Module | null) =>
+      bytes instanceof ArrayBuffer
+        ? control.postMessage({ type: "module", id: data.id, module, bytes }, [bytes])
+        : control.postMessage({ type: "module", id: data.id, module });
+    if (!compiles || !is(moduleRequest, data) || running.asking >= MAX_ASKED) return answer(null);
+    running.asking++;
+    try {
+      answer((await moduleFor(running, data)) ?? null);
+    } catch {
+      answer(null);
+    } finally {
+      running.asking--;
+    }
+  };
 
   const tell = (message: FromFrame) => port?.postMessage(message);
 
@@ -57,13 +234,22 @@ export function serve(frame: Window): void {
       tell({ type: "unavailable", worker: id, message: String(error) });
       return;
     }
-    const running: Running = { worker, ready: false, url };
+    const running: Running = {
+      worker,
+      ready: false,
+      url,
+      files: [...new Set(Object.values(files))],
+      tried: new Map(),
+      hashes: new Map(),
+      asking: 0,
+    };
     workers.set(id, running);
     const control = new MessageChannel();
     control.port1.onmessage = (event: MessageEvent) => {
       if (workers.get(id) !== running) return;
       const said = event.data as { type?: unknown; message?: unknown; what?: unknown };
-      if (said.type === "ready") {
+      if (said.type === "module") void onAsk(running, event.data, control.port1);
+      else if (said.type === "ready") {
         running.ready = true;
         tell({ type: "started", worker: id });
       } else if (said.type === "unavailable" && !running.ready) {
@@ -89,9 +275,10 @@ export function serve(frame: Window): void {
         stop(id);
       }
     };
-    worker.postMessage({ type: "boot", files, entry, module, network, control: control.port2 }, [
-      control.port2,
-    ]);
+    worker.postMessage(
+      { type: "boot", files, entry, module, network, compiles, control: control.port2 },
+      [control.port2],
+    );
   };
 
   const onPage = (event: MessageEvent) => {
@@ -116,8 +303,5 @@ export function serve(frame: Window): void {
     port = event.ports[0] as MessagePort;
     port.onmessage = onPage;
   });
-  parent.postMessage(
-    { type: "listening", protocol: FRAME_PROTOCOL, policy: policyOf(frame.document) },
-    "*",
-  );
+  parent.postMessage({ type: "listening", protocol: FRAME_PROTOCOL, policy }, "*");
 }

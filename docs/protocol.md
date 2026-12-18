@@ -193,6 +193,12 @@ The frame's origin is opaque, and its policy allows no request.
 
   `self.location` and `import.meta.url` are `blob:` URLs. Never build a file's URL from
   them; use `fetch(path)` or `playground.url(path)`.
+- **Compiled once.** Where the frame's policy allows WebAssembly, `WebAssembly.compile`,
+  `instantiate`, `compileStreaming` and `instantiateStreaming` give the bytes of one of your files
+  a Module the frame compiled from that file, and keeps for as long as it lives: a worker
+  restarted (§4.4), and another worker of your package, compiles it no more. Any other bytes
+  compile in your worker, as does `new WebAssembly.Module`, which cannot wait for the frame. A
+  file compiled with other options (`builtins`, `importedStringConstants`) compiles again.
 - **Messages.** Every message you receive is one JSON-RPC 2.0 message as a string. Every
   message you send must be one too, sent with `self.postMessage(string)`. Anything else you
   post is dropped. Messages that arrive before your entry has added its `message` listener

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { installWorld, type WorldScope } from "./world.ts";
 
 /** A worker scope as `installWorld` sees it, and what the world refused. */
@@ -58,5 +58,126 @@ describe("the worker's world", () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     reject(new Error("no module"));
     await expect(waiting).rejects.toThrow("no module");
+  });
+});
+
+/** `answer`, a module that returns `value`: 39 bytes whatever the value. */
+const answerWasm = (value: number) =>
+  new Uint8Array([
+    0,
+    97,
+    115,
+    109,
+    1,
+    0,
+    0,
+    0,
+    1,
+    5,
+    1,
+    96,
+    0,
+    1,
+    127,
+    3,
+    2,
+    1,
+    0,
+    7,
+    10,
+    1,
+    6,
+    97,
+    110,
+    115,
+    119,
+    101,
+    114,
+    0,
+    0,
+    10,
+    6,
+    1,
+    4,
+    0,
+    65,
+    value,
+    11,
+  ]);
+const answerOf = (instance: WebAssembly.Instance) => (instance.exports["answer"] as () => number)();
+
+/** A worker scope with the platform's WebAssembly, whose own compilations are counted. */
+function wasmWorld(frame: WebAssembly.Module | undefined) {
+  const platform = {
+    Module: WebAssembly.Module,
+    compile: vi.fn(WebAssembly.compile),
+    instantiate: WebAssembly.instantiate,
+    compileStreaming: vi.fn(WebAssembly.compileStreaming),
+    instantiateStreaming: WebAssembly.instantiateStreaming,
+  };
+  const asked: { bytes: number[]; options: unknown }[] = [];
+  const scope = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    onmessage: null,
+    WebAssembly: { ...platform },
+  } as unknown as WorldScope & { WebAssembly: typeof platform };
+  installWorld(scope, {
+    files: new Map([["answer.wasm", new Blob([answerWasm(42)])]]),
+    url: (path) => `blob:test/${path}`,
+    refused: () => {},
+    compiled: async (bytes, options) => {
+      asked.push({ bytes: [...new Uint8Array(bytes)], options });
+      return frame === undefined ? { bytes } : { module: frame, bytes };
+    },
+  });
+  return { scope, platform, asked };
+}
+
+describe("the world's WebAssembly (D161)", () => {
+  it("takes the frame's Module for a package file's bytes and compiles none of them itself", async () => {
+    const frame = await WebAssembly.compile(answerWasm(42));
+    const { scope, platform, asked } = wasmWorld(frame);
+    const wasm = scope.WebAssembly;
+    const bytes = answerWasm(42);
+    const compiled = wasm.compile(bytes);
+    // The bytes as they were at the call, as the platform takes them.
+    bytes[37] = 7;
+    expect(await compiled).toBe(frame);
+    const streamed = await wasm.instantiateStreaming(
+      scope.fetch("answer.wasm"),
+      {},
+      {
+        builtins: ["js-string"],
+      },
+    );
+    expect(streamed.module).toBe(frame);
+    expect(answerOf(streamed.instance)).toBe(42);
+    expect(platform.compile).not.toHaveBeenCalled();
+    expect(platform.compileStreaming).not.toHaveBeenCalled();
+    expect(asked).toEqual([
+      { bytes: [...answerWasm(42)], options: undefined },
+      { bytes: [...answerWasm(42)], options: { builtins: ["js-string"] } },
+    ]);
+  });
+
+  it("compiles here what the frame does not give, and asks nothing for bytes of no file's size", async () => {
+    const { scope, platform, asked } = wasmWorld(undefined);
+    const wasm = scope.WebAssembly;
+    const own = await wasm.instantiate(answerWasm(7));
+    expect(answerOf((own as WebAssembly.WebAssemblyInstantiatedSource).instance)).toBe(7);
+    expect(platform.compile).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveLength(1);
+    const longer = new Uint8Array([...answerWasm(42), 0, 0]);
+    await expect(wasm.compile(longer)).rejects.toThrow(WebAssembly.CompileError);
+    expect(asked).toHaveLength(1);
+    // A Response from the network streams into the platform's compiler.
+    const remote = new Response(answerWasm(42), {
+      headers: { "Content-Type": "application/wasm" },
+    });
+    Object.defineProperty(remote, "url", { value: "https://example.org/a.wasm" });
+    await wasm.compileStreaming?.(remote);
+    expect(platform.compileStreaming).toHaveBeenCalledTimes(1);
+    expect(asked).toHaveLength(1);
   });
 });

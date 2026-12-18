@@ -1,0 +1,63 @@
+// A worker that compiles two WebAssembly files before it says it is ready (D161): `answer.wasm`
+// streamed from `fetch`, `seven.wasm` from its bytes, the two ways a package compiles. Each
+// exports `answer`; Run prints their sum. Run of a document that says `die` answers, then fails
+// with an error it does not catch, so the host starts the worker again. Written without this
+// repo's libraries.
+var documents = {};
+var modules = Promise.all([
+  WebAssembly.instantiateStreaming(fetch("answer.wasm")).then(function (r) {
+    return r.instance;
+  }),
+  fetch("seven.wasm")
+    .then(function (r) {
+      return r.arrayBuffer();
+    })
+    .then(function (bytes) {
+      return WebAssembly.instantiate(bytes);
+    })
+    .then(function (r) {
+      return r.instance;
+    }),
+]);
+self.playground.starting(modules);
+function send(message) {
+  postMessage(JSON.stringify(message));
+}
+var OUTPUTS = [{ id: "run", title: "Output", triggers: ["run"], kinds: ["text/x-ansi"] }];
+addEventListener("message", function (event) {
+  var m = JSON.parse(event.data);
+  if (m.method === "textDocument/didOpen") {
+    documents[m.params.textDocument.uri] = m.params.textDocument.text;
+    return;
+  }
+  if (m.method === "textDocument/didChange") {
+    documents[m.params.textDocument.uri] = m.params.contentChanges[0].text;
+    return;
+  }
+  if (m.id === undefined) return;
+  if (m.method === "initialize")
+    return send({
+      jsonrpc: "2.0",
+      id: m.id,
+      result: {
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS, features: [] } } },
+        serverInfo: { name: "wasm-restart" },
+      },
+    });
+  if (m.method === "shutdown") return send({ jsonrpc: "2.0", id: m.id, result: null });
+  if (m.method === "playground/produce")
+    return modules.then(function (instances) {
+      var dying = documents[m.params.textDocument.uri].trim() === "die";
+      var sum = instances[0].exports.answer() + instances[1].exports.answer();
+      send({
+        jsonrpc: "2.0",
+        id: m.id,
+        result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: dying ? "dying" : "sum " + sum } }] },
+      });
+      if (dying)
+        setTimeout(function () {
+          throw new Error("asked to die");
+        });
+    });
+  send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "no such method" } });
+});

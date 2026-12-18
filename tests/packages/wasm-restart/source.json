@@ -1,0 +1,26 @@
+{
+  "id": "wasm-restart",
+  "name": "Wasm restart",
+  "version": "1.0.0",
+  "description": "A worker that compiles two WebAssembly files before it is ready, adds their answers on Run, and dies on Run of the word `die`.",
+  "aliases": [],
+  "extensions": [".wasmrestart"],
+  "grammar": { "scopeName": "source.wasmrestart", "path": "wasm-restart.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "main",
+      "serves": ["outputs"],
+      "variants": [
+        {
+          "runtime": "wasm",
+          "entry": "worker.js",
+          "files": ["worker.js", "answer.wasm", "seven.wasm"],
+          "policy": "wasm"
+        }
+      ]
+    }
+  ],
+  "outputs": [{ "id": "run", "title": "Output", "triggers": ["run"], "kinds": ["text/x-ansi"] }],
+  "examples": [],
+  "license": "MIT OR Apache-2.0"
+}

@@ -1,8 +1,9 @@
 /**
  * The world a package's worker runs in (docs/protocol.md §3.1), installed
  * before its entry: `fetch` of its own files and nothing else, `importScripts`
- * of its own scripts, `self.playground.{files,url,starting}`, and its first
- * messages kept until it listens. Shared by the sandbox frame's bootstrap (a blob:
+ * of its own scripts, `self.playground.{files,url,starting}`, its first
+ * messages kept until it listens, and, in the sandbox frame, the frame's
+ * compiled WebAssembly for the package's files (docs/plan.md D161). Shared by the sandbox frame's bootstrap (a blob:
  * worker in the browser) and the conformance kit (a Node worker thread), so
  * that the kit checks a package in the world it will have.
  *
@@ -10,8 +11,31 @@
  * it uses nothing from outside its own body.
  */
 
+/** The asynchronous half of the `WebAssembly` namespace, as the world replaces it. */
+export interface WorldWasm {
+  Module: typeof WebAssembly.Module;
+  compile(bytes: BufferSource, options?: CompileOptions): Promise<WebAssembly.Module>;
+  instantiate(
+    source: BufferSource | WebAssembly.Module,
+    imports?: WebAssembly.Imports,
+    options?: CompileOptions,
+  ): Promise<WebAssembly.WebAssemblyInstantiatedSource | WebAssembly.Instance>;
+  compileStreaming?(
+    source: Response | PromiseLike<Response>,
+    options?: CompileOptions,
+  ): Promise<WebAssembly.Module>;
+  instantiateStreaming?(
+    source: Response | PromiseLike<Response>,
+    imports?: WebAssembly.Imports,
+    options?: CompileOptions,
+  ): Promise<WebAssembly.WebAssemblyInstantiatedSource>;
+}
+
+type CompileOptions = WebAssembly.WebAssemblyCompileOptions;
+
 export interface WorldScope {
   fetch: (input: unknown, init?: unknown) => Promise<Response>;
+  WebAssembly?: WorldWasm;
   importScripts?: (...urls: string[]) => void;
   addEventListener(type: string, listener: unknown, options?: unknown): void;
   removeEventListener(type: string, listener: unknown, options?: unknown): void;
@@ -42,6 +66,15 @@ export interface WorldOptions {
    * (`connect-src`) is what holds the line; the world only passes a listed origin on.
    */
   network?: readonly string[];
+  /**
+   * The frame's compilation of bytes that may be one of the package's files (D161): the bytes go
+   * to the frame (transferred) with the compile options, and come back with its Module for them,
+   * if it has one. Absent where the frame compiles nothing: the `plain` policy, the conformance kit.
+   */
+  compiled?: (
+    bytes: ArrayBuffer,
+    options: CompileOptions | undefined,
+  ) => Promise<{ module?: WebAssembly.Module; bytes?: ArrayBuffer }>;
 }
 
 /**
@@ -156,6 +189,103 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     },
     ...(options.node ? { node: options.node } : {}),
   });
+
+  // WebAssembly (D161): bytes that are one of the package's files come compiled from the frame,
+  // which compiled them from the file it holds and keeps the Module for as long as it lives, so a
+  // worker started again compiles nothing twice. Other bytes compile here, as does
+  // `new WebAssembly.Module`, which cannot wait for the frame. The frame tells them apart by
+  // their sha256.
+  const wasm = scope.WebAssembly;
+  const ask = options.compiled;
+  if (wasm !== undefined && ask !== undefined) {
+    const platform = {
+      Module: wasm.Module,
+      compile: wasm.compile,
+      instantiate: wasm.instantiate,
+      compileStreaming: wasm.compileStreaming,
+    };
+    const sizes = new Set([...files.values()].map((blob) => blob.size));
+    /** The options as the platform reads them (a WebIDL dictionary); throws where it would. */
+    const read = (given: unknown): CompileOptions | undefined => {
+      if (given === undefined || given === null) return undefined;
+      if (Object(given) !== given) throw new TypeError("the compile options are not an object");
+      const { builtins, importedStringConstants: constants } = given as CompileOptions;
+      return {
+        ...(builtins === undefined ? {} : { builtins: Array.from(builtins, String) }),
+        ...(constants === undefined
+          ? {}
+          : { importedStringConstants: constants === null ? null : String(constants) }),
+      };
+    };
+    /** A copy of a BufferSource's bytes, taken at the call as the platform takes its own. */
+    const copy = (source: unknown): Uint8Array<ArrayBuffer> | undefined =>
+      source instanceof ArrayBuffer
+        ? new Uint8Array(source).slice()
+        : ArrayBuffer.isView(source)
+          ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength).slice()
+          : undefined;
+    /**
+     * The frame's Module for `bytes` if they are a file it holds, else the platform's. `bytes` is
+     * the world's own copy, whole: it goes to the frame and comes back.
+     */
+    const moduleOf = async (bytes: Uint8Array<ArrayBuffer>, opts: CompileOptions | undefined) => {
+      if (!sizes.has(bytes.byteLength)) return platform.compile(bytes, opts);
+      const answer = await ask(bytes.buffer, opts);
+      if (answer.module !== undefined) return answer.module;
+      if (answer.bytes === undefined) throw new TypeError("the frame did not give the bytes back");
+      return platform.compile(answer.bytes, opts);
+    };
+    const compile = (source: BufferSource, given?: CompileOptions) => {
+      let bytes: Uint8Array<ArrayBuffer> | undefined;
+      let opts: CompileOptions | undefined;
+      try {
+        bytes = copy(source);
+        opts = read(given);
+      } catch {
+        bytes = undefined;
+      }
+      // Not bytes, or options the platform refuses: its own answer, its own error.
+      return bytes === undefined ? platform.compile(source, given) : moduleOf(bytes, opts);
+    };
+    const instantiated = async (module: WebAssembly.Module, imports?: WebAssembly.Imports) => ({
+      module,
+      instance: (await platform.instantiate(module, imports)) as WebAssembly.Instance,
+    });
+    wasm.compile = compile;
+    wasm.instantiate = (source, imports, given) =>
+      source instanceof platform.Module
+        ? platform.instantiate(source, imports)
+        : compile(source, given).then((module) => instantiated(module, imports));
+    const streamed = platform.compileStreaming;
+    if (streamed !== undefined) {
+      const fromResponse = async (
+        source: Response | PromiseLike<Response>,
+        given?: CompileOptions,
+      ) => {
+        const response = await source;
+        const type = response instanceof Response ? response.headers.get("Content-Type") : null;
+        let opts: CompileOptions | undefined;
+        try {
+          opts = read(given);
+        } catch {
+          return streamed(response, given);
+        }
+        // Bytes in memory (a Response the worker made, or `fetch` of a package file) can be one of
+        // the package's files; one from the network streams into the platform's own compiler, as
+        // does one the platform refuses, for its own error.
+        return response instanceof Response &&
+          response.url === "" &&
+          response.ok &&
+          !response.bodyUsed &&
+          /^application\/wasm\s*(;|$)/i.test(type ?? "")
+          ? moduleOf(new Uint8Array(await response.arrayBuffer()), opts)
+          : streamed(response, given);
+      };
+      wasm.compileStreaming = fromResponse;
+      wasm.instantiateStreaming = (source, imports, given) =>
+        fromResponse(source, given).then((module) => instantiated(module, imports));
+    }
+  }
 
   // Messages: only strings (JSON-RPC) reach the worker's listeners, and those
   // that arrive before it listens wait for it.

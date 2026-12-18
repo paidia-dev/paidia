@@ -12,6 +12,12 @@
  * `refused` for each request the world turned down. The port is
  * the bootstrap's alone: the package's code cannot reach it, so it cannot
  * speak for the frame.
+ *
+ * Where the frame compiles WebAssembly (`compiles`, docs/plan.md D161), the
+ * world asks it for the Module of bytes that may be one of the package's
+ * files, on the same port: `module` with a number, the bytes (transferred)
+ * and the compile options. The frame answers `module` with the number, its
+ * Module or `null`, and the bytes given back.
  */
 import type { installWorld as InstallWorld } from "./world.ts";
 
@@ -23,6 +29,8 @@ export interface Boot {
   control: MessagePort;
   /** The origins the frame's own policy lists for `connect-src` (D105); none by default. */
   network?: string[];
+  /** Whether the frame compiles the package's WebAssembly for the world (D161). */
+  compiles?: boolean;
 }
 
 export function bootstrap(install: typeof InstallWorld): void {
@@ -42,10 +50,45 @@ export function bootstrap(install: typeof InstallWorld): void {
       error instanceof Error ? (error.stack ?? error.message) : String(error);
     let ready = false;
 
+    // The world's requests for a Module and the frame's answers, by number (D161).
+    let asked = 0;
+    type Answer = { module?: WebAssembly.Module; bytes?: ArrayBuffer };
+    const answers = new Map<number, (answer: Answer) => void>();
+    const Module = (boot as Boot).compiles ? WebAssembly.Module : undefined;
+    if (Module)
+      control.onmessage = (event: MessageEvent) => {
+        const said = event.data as {
+          type?: unknown;
+          id?: unknown;
+          module?: unknown;
+          bytes?: unknown;
+        };
+        const answer = typeof said?.id === "number" ? answers.get(said.id) : undefined;
+        if (said?.type !== "module" || answer === undefined) return;
+        answers.delete(said.id as number);
+        answer({
+          ...(said.module instanceof Module ? { module: said.module } : {}),
+          ...(said.bytes instanceof ArrayBuffer ? { bytes: said.bytes } : {}),
+        });
+      };
+    const compiled = (
+      bytes: ArrayBuffer,
+      options: WebAssembly.WebAssemblyCompileOptions | undefined,
+    ) => {
+      const id = ++asked;
+      const answer = new Promise<Answer>((resolve) => answers.set(id, resolve));
+      control.postMessage(
+        { type: "module", id, bytes, ...(options === undefined ? {} : { options }) },
+        [bytes],
+      );
+      return answer;
+    };
+
     const native = scope.importScripts?.bind(scope);
     const started = install(scope, {
       files,
       network: (boot as Boot).network ?? [],
+      ...(Module ? { compiled } : {}),
       url: (path) => URL.createObjectURL(files.get(path) as Blob),
       ...(native ? { importScripts: (url: string) => native(url) } : {}),
       refused: (what) => say({ type: "refused", what }),
