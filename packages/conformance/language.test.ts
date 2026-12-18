@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
+import { writeEngine } from "../build/engines.ts";
+import { startEngines } from "./engines.ts";
 import type { HostFeature } from "../protocol/index.ts";
 import {
   checkPackage,
@@ -139,6 +141,39 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
     const dir = await mkdtemp(join(tmpdir(), "language-"));
     await writeFile(join(dir, "manifest.json"), JSON.stringify({ id: "x" }));
     await expect(startPackage(dir)).rejects.toThrow(/manifest\.json: /);
+  });
+
+  it("runs every worker through a remote, as paidia check --engines does", async () => {
+    const dir = await echo();
+    const engines = await mkdtemp(join(tmpdir(), "language-engines-"));
+    const cli = join(import.meta.dirname, "..", "build", "cli.ts");
+    await writeEngine(dir, engines, { hosted: [process.execPath, cli] });
+    const started = await startEngines(engines);
+    const { remote } = started;
+    try {
+      const pkg = await startPackage(dir, { remote });
+      try {
+        expect(pkg.initialized).toHaveProperty("serverInfo.name", "echo");
+        const uri = pkg.open("world");
+        const run = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
+        expect(printedText(run.items)).toBe("hello, world");
+      } finally {
+        await pkg.close();
+      }
+      // The remote refuses a build it lacks: the start fails with its reason, and runs nothing here.
+      const other = await built(join(import.meta.dirname, "fixtures", "echo"), (source) => ({
+        ...source,
+        version: "2.0.0",
+      }));
+      await expect(startPackage(other, { remote })).rejects.toMatchObject({
+        code: "remote-refused",
+      });
+      await expect(startPackage(dir, { remote, variant: 0 })).rejects.toThrow(
+        /^startPackage: options: variant chooses/,
+      );
+    } finally {
+      await started.close();
+    }
   });
 });
 

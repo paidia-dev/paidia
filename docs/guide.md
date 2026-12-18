@@ -339,7 +339,7 @@ try {
 
 | Name | What |
 |---|---|
-| `startPackage(dir, { variant?, roles?, locale?, timeoutMs? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold and whose probes pass, with the page's fallback) |
+| `startPackage(dir, { variant?, roles?, locale?, timeoutMs?, remote? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold and whose probes pass, with the page's fallback); `remote` (`{ url, token? }`, as the kit's) runs every worker through that remote instead (a loopback one over an engines directory: `startEngineServer` of `@paidia/remote/testing`, `{ url, token: () => server.ticket() }`); a worker with no browser variant runs only so |
 | `pkg.open(text, { uri? })` | opens a document and returns its URI; under a URI already open, replaces its text |
 | `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first |
 | `pkg.diagnostics(uri)` | the diagnostics published since the document was opened, or the next |
@@ -520,7 +520,9 @@ checks.my-language-remote = inputs.paidia.lib.checkLanguageRemote pkgs config.pa
 - **`closure`** lists the packages the jail may read, read-only; nothing else of the host is
   there. The jail has no network, and its limits are the operator's (`limits` asks for less).
 - `paidia check <dir> --engines <dir>` and `checkLanguageRemote` run the kit through a loopback remote
-  over the engine (`paidia engines <dir> <engines> --native <entries.json>` writes it). A package
+  over the engine (`paidia engines <dir> <engines> --native <entries.json>` writes it), and
+  `startPackage(dir, { remote })` the package's own checks, with `startEngineServer` of
+  `@paidia/remote/testing` over the engines directory. A package
   with no browser variant runs only on a remote, so a site must configure one (D93).
 
 Your program runs as the worker's child, in the same jail, and cannot see the host, the network or

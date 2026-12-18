@@ -1,22 +1,26 @@
 /**
- * A package's worker on a remote, as a `NodeWorker` (./node-host.ts): the kit
- * runs its checks through the wire of docs/protocol.md §8 with Node's own
- * `WebSocket`. The page's core does the same in a browser; this is the kit's
- * client, so that a remote is held to the protocol by the same checks as a
- * local worker.
+ * A package's workers on a remote (docs/protocol.md §8), under Node.js with its own `WebSocket`:
+ * one as a `NodeWorker` (./node-host.ts), for the kit's checks, and all of them as an engine's
+ * launcher, for `startPackage` (./language.ts). The page's core does the same in a browser; this is
+ * the kit's client, so that a remote is held to the protocol by the same checks as a local worker.
  */
-import { Listeners } from "../kernel/node.ts";
+import { type Launched, type Launcher, Listeners } from "../kernel/node.ts";
 import {
   beforeSchema,
   type Hello,
+  PlaygroundError,
   parseCloseReason,
   REMOTE_PROTOCOL,
   REMOTE_SUBPROTOCOL,
   validate,
 } from "../protocol/index.ts";
+import { make, object, optional, string } from "../protocol/schema.ts";
 import type { NodeWorker } from "./node-host.ts";
 
-/** Where a remote is and how to start a worker on it: `checkPackage`'s and `checkExercises`' `remote`. */
+/**
+ * Where a remote is and how to start a worker on it: `checkPackage`'s, `checkExercises`' and
+ * `startPackage`'s `remote`.
+ */
 export interface RemoteOptions {
   /** The remote's URL (`ws://127.0.0.1:1234/`). */
   url: string;
@@ -26,10 +30,28 @@ export interface RemoteOptions {
   WebSocket?: typeof WebSocket;
   /**
    * A directory of `<id>.<build>/` holding the remote's `remote.json`: `checkPackage` checks it
-   * against the manifest. The exercises do not read it.
+   * against the manifest. The exercises and `startPackage` do not read it.
    */
   engines?: string;
 }
+
+/** A function, such as `remote.token` or `remote.WebSocket`. */
+const fn = make("function", (value, path, issues) => {
+  if (typeof value === "function") return true;
+  issues.push({ path, message: "expected a function" });
+  return false;
+});
+
+/** `RemoteOptions`, checked where an option names one: every key it has, and no other. */
+export const remoteOptions = object(
+  {
+    url: string(),
+    token: optional(fn),
+    WebSocket: optional(fn),
+    engines: optional(string()),
+  },
+  { strict: true },
+);
 
 export interface RemoteWorker extends NodeWorker {
   /** How the remote ended the worker, once it has. */
@@ -161,4 +183,66 @@ export function probeClose(
     });
     socket.addEventListener("error", () => {});
   });
+}
+
+/** A launcher whose workers run on a remote, and the end of every worker it stopped. */
+export interface RemoteLauncher extends Launcher {
+  /** Resolves once every worker this launcher stopped has closed its socket. */
+  stopped(): Promise<void>;
+  /** Why the remote last refused a worker, if it did. */
+  refusal(): unknown;
+}
+
+/**
+ * The engine's launcher for a remote under Node.js (D162), as the page's is in a browser: each
+ * worker the engine places there is one socket (`startRemoteWorker`) for the package's build, the
+ * hash of the `manifest.json` the caller read. A worker the remote ends by itself is a failure
+ * the engine hears of, with the remote's reason; the engine's restart asks the remote again.
+ */
+export function remoteLauncher(
+  target: RemoteOptions,
+  build: { package: string; build: string },
+): RemoteLauncher {
+  const ending = new Set<Promise<void>>();
+  let refusal: unknown;
+  return {
+    start(id): Launched {
+      const worker = startRemoteWorker(target, { ...build, worker: id });
+      let stopped = false;
+      return {
+        channel: worker.channel,
+        // As the page's launcher says it: a close the remote chose is a refusal, any other a failure.
+        ready: worker.ready.catch((error: unknown) => {
+          const ended = worker.closedWith();
+          refusal = new PlaygroundError(
+            ended && ended.code >= 4000 ? "remote-refused" : "remote-failed",
+            error instanceof Error ? error.message : String(error),
+            {},
+            { cause: error },
+          );
+          throw refusal;
+        }),
+        onFailed: (handler) =>
+          void worker.exited.then(() => {
+            if (stopped) return;
+            const ended = worker.closedWith();
+            handler(
+              ended ? `the remote ${describeClose(ended.code, ended.reason)}` : "the worker ended",
+            );
+          }),
+        refused: worker.refused,
+        stop: () => {
+          stopped = true;
+          const end = worker.terminate().catch(() => {});
+          ending.add(end);
+          void end.finally(() => ending.delete(end));
+        },
+      };
+    },
+    close: () => {},
+    stopped: async () => {
+      await Promise.all(ending);
+    },
+    refusal: () => refusal,
+  };
 }

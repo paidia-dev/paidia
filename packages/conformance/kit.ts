@@ -80,12 +80,13 @@ import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { checkSession } from "./session.ts";
 import { checkFiles } from "./checks/files.ts";
 import { checkSteps } from "./checks/steps.ts";
-import { array, make, number, object, optional, string } from "../protocol/schema.ts";
+import { array, number, object, optional, string } from "../protocol/schema.ts";
 import {
   describeClose,
   probeClose,
   type RemoteOptions,
   type RemoteWorker,
+  remoteOptions,
   startRemoteWorker,
 } from "./remote-host.ts";
 
@@ -159,12 +160,6 @@ export interface KitOptions {
 
 export type { RemoteOptions };
 
-/** A function, such as `remote.token` or `remote.WebSocket`. */
-const fn = make("function", (value, path, issues) => {
-  if (typeof value === "function") return true;
-  issues.push({ path, message: "expected a function" });
-  return false;
-});
 const strict = <S extends Parameters<typeof object>[0]>(shape: S) =>
   object(shape, { strict: true });
 const place = { text: string(), line: number({ integer: true, minimum: 0 }) };
@@ -195,14 +190,7 @@ export const kitOptions = strict({
   invalid: optional(strict({ text: string() })),
   input: optional(array(string())),
   patienceMs: optional(number({ minimum: 0 })),
-  remote: optional(
-    strict({
-      url: string(),
-      token: optional(fn),
-      WebSocket: optional(fn),
-      engines: optional(string()),
-    }),
-  ),
+  remote: optional(remoteOptions),
 });
 
 /**

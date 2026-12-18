@@ -338,7 +338,9 @@ a program that floods its output is cut by the worker with the session alive, an
 afterwards. The native template (the λ-calculus tool, a checker and a runner) runs through nginx too.
 
 The check uses the framework's echo fixture and test packages, not a language, so a language
-package's own checks decide that it runs hosted (`paidia check <dir> --engines`).
+package's own checks decide that it runs hosted (`paidia check <dir> --engines`, and
+`startPackage(dir, { remote })` for the checks it writes itself, with `startEngineServer` of
+`@paidia/remote/testing`).
 
 ## Running it well
 

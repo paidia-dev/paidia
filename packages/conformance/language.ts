@@ -37,12 +37,13 @@ import {
   PROTOCOL_VERSION,
   ROLES,
   type Role,
+  sha256Hex,
   validate,
   variantCount,
 } from "../protocol/index.ts";
 import { array, number, object, oneOf, optional } from "../protocol/schema.ts";
 import { nodeLauncher } from "./node-host.ts";
-import type { RemoteOptions } from "./remote-host.ts";
+import { type RemoteOptions, remoteLauncher, remoteOptions } from "./remote-host.ts";
 
 export { RpcError };
 
@@ -157,6 +158,7 @@ const startOptions = object({
   roles: optional(array(oneOf(ROLES))),
   locale: optional(localeTag),
   timeoutMs: optional(number({ minimum: 0 })),
+  remote: optional(remoteOptions),
 });
 
 /** One `diagnostics()` call that waits. */
@@ -181,8 +183,15 @@ export async function startPackage(
   const given = validate(startOptions, options);
   if (!given.ok) throw new TypeError(`startPackage: options: ${formatIssues(given.issues)}`);
   const { variant, roles = ROLES, locale = "en", timeoutMs } = given.value;
+  // Its functions as given: the schema checked that they are functions.
+  const { remote } = options;
+  if (variant !== undefined && remote !== undefined)
+    throw new TypeError(
+      "startPackage: options: variant chooses what runs in this process; through a remote, the remote chooses",
+    );
   const path = join(dir, "manifest.json");
-  const read = validate(manifestSchema, JSON.parse(await readFile(path, "utf8")));
+  const bytes = await readFile(path);
+  const read = validate(manifestSchema, JSON.parse(bytes.toString("utf8")));
   if (!read.ok) throw new Error(`${path}: ${formatIssues(read.issues)}`);
   const manifest = read.value;
   const count = variantCount(manifest);
@@ -190,11 +199,31 @@ export async function startPackage(
     throw new TypeError(
       `startPackage: variant must be an integer from 0 to ${count - 1}, the package's variants`,
     );
-  const launcher = nodeLauncher(dir, manifest);
+  // Through a remote, every worker goes there (`prefer: "remote"`) and none starts here.
+  const target = remote;
+  const away = target
+    ? remoteLauncher(target, { package: manifest.id, build: await sha256Hex(bytes) })
+    : undefined;
+  const launcher = away ?? nodeLauncher(dir, manifest);
   const engine = new Engine({
     manifest,
     base: pathToFileURL(resolve(dir) + sep),
-    launch: async () => launcher,
+    // The engine falls back here when the remote refuses: the start fails with the remote's reason.
+    launch: async () => {
+      if (!away) return launcher;
+      throw away.refusal() ?? new Error("through a remote, no worker runs in this process");
+    },
+    ...(target
+      ? {
+          remote: {
+            name: "check",
+            host: new URL(target.url).host,
+            prefer: "remote" as const,
+            launcher: async () => launcher,
+            allowed: () => true,
+          },
+        }
+      : {}),
     fetch: async (url) => new Response(await readFile(fileURLToPath(url))),
     // A variant asked for runs whatever this Node.js lacks, or the start fails: no fallback.
     ...(variant === undefined ? {} : { variant }),

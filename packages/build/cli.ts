@@ -33,13 +33,6 @@ import { WORKER_COMMANDS } from "./worker-commands.ts";
 
 export type { Io } from "./cli-table.ts";
 
-/** What `check --engines` and `serve --engines` need of the remote package. */
-interface EngineServer {
-  url: string;
-  ticket(): Promise<string>;
-  close(): Promise<void>;
-}
-
 /** The part of `packages/remote` that the engine server of `serve` uses. */
 interface Listening {
   remote: { drain(ms: number): Promise<void> };
@@ -49,7 +42,6 @@ interface Listening {
 }
 
 interface RemoteModule {
-  startEngineServer(options: { engines: string[] }): Promise<EngineServer>;
   listen(options: {
     engines: string[];
     origins: string[];
@@ -79,23 +71,6 @@ interface RemoteModule {
   readLimits(file: string): Promise<unknown>;
   readSecretFile(file: string): Promise<Uint8Array>;
   isLoopbackHost(host: string): boolean;
-}
-
-/**
- * `packages/remote`, which is AGPL-3.0-or-later while the rest is MIT OR Apache-2.0, and so is
- * not in `@paidia/core` (it is `@paidia/remote`). The specifier is computed so that the npm build, which
- * leaves it out, does not pull it in.
- */
-async function loadRemote(flag: string): Promise<RemoteModule> {
-  const extension = import.meta.url.endsWith(".js") ? ".js" : ".ts";
-  const specifier = new URL(`../remote/index${extension}`, import.meta.url).href;
-  try {
-    return (await import(specifier)) as RemoteModule;
-  } catch {
-    throw new Error(
-      `${flag} needs packages/remote, which @paidia/core does not include (it is AGPL-3.0-or-later): run it from the repository, or run paidia-remote of @paidia/remote${flag === "--engines" ? " and use --remote" : ""}`,
-    );
-  }
 }
 
 async function manifestOf(dir: string): Promise<Manifest> {
@@ -185,13 +160,12 @@ async function throughRemote<T>(
     });
   }
   if (values.engines === undefined) return use(undefined);
-  const server = await (await loadRemote("--engines")).startEngineServer({
-    engines: [values.engines],
-  });
+  const { startEngines } = await import("../conformance/engines.ts");
+  const started = await startEngines(values.engines);
   try {
-    return await use({ url: server.url, token: () => server.ticket(), engines: values.engines });
+    return await use(started.remote);
   } finally {
-    await server.close();
+    await started.close();
   }
 }
 
@@ -885,7 +859,11 @@ const SERVE = command({
     const at = (values.listen ?? `127.0.0.1:${values.port ?? 8080}`).match(/^(.*):(\d+)$/);
     if (!at) throw new UsageError("--listen takes <host>:<port>");
     const host = (at[1] as string).replace(/^\[(.*)\]$/, "$1");
-    const remote = await loadRemote("--engines");
+    const { loadRemote } = await import("../conformance/engines.ts");
+    const remote = await loadRemote<RemoteModule>(
+      "index",
+      "--engines needs packages/remote, which @paidia/core does not include (it is AGPL-3.0-or-later): run it from the repository, or run paidia-remote of @paidia/remote",
+    );
     if (values.sandbox === "unsafe-process" && !remote.isLoopbackHost(host))
       throw new UsageError(
         `--sandbox unsafe-process listens on loopback only, not on ${host}: it contains nothing`,
