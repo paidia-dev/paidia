@@ -3,7 +3,7 @@
  * Hosts an item view (docs/plan.md D108, D126, D140): gives it its context and loads its chunk,
  * with the first item of its kind, through the loader's hash guard. Which view draws a kind is the
  * table's (`table.ts`): the framework's row, else the site's view through its gate, else the
- * renderer in a frame. Text and ANSI are the base's (`../item.ts`).
+ * renderer in a frame. Text without tags and ANSI are the base's (`../item.ts`).
  *
  * A part of the item that links to the document (a tree node, a diagnostic) speaks to the item's
  * linker, which tells the editor the part's ranges while one is hovered or focused, else the

@@ -198,6 +198,18 @@ const itemParts = (): Member[] => [
   m("item-verdicts", "", "A list of verdicts."),
   m("item-graph", "", "A graph, drawn as SVG."),
   m("item-svg", "", "An SVG image."),
+  m("item-goals", "", "The goals of a proof (D95)."),
+  m("goal", "", "One goal: its hypotheses, a rule and its conclusion."),
+  m(
+    "tag",
+    "",
+    "A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags.",
+  ),
+  m(
+    "tag-detail",
+    "",
+    "What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`).",
+  ),
   m("item-compare", "", "The line diff of a pane that compares two outputs (`compare`)."),
   m("item-custom", "", "An item the language's renderer draws."),
   m("actions", "", "The row of an item's action buttons."),

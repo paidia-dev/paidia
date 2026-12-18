@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The framework's item views as a table (docs/plan.md D126, D140): a row for each kind it draws
- * with a view of its own, and the chunk that holds the view. Text and ANSI are the base's
- * (`../item.ts`). The table holds kinds and loads only, no view code.
+ * with a view of its own, and the chunk that holds the view. Text without tags and ANSI are the
+ * base's (`../item.ts`). The table holds kinds and loads only, no view code.
  *
  * The site's views (`defineItemView`, D124) are a list of their own, behind `gate()` in
  * `site.ts`. `host.ts` tries these rows first, then the site's view, then `FRAME_VIEW`: a kind
@@ -45,6 +45,16 @@ export const ITEM_VIEWS: readonly ItemViewRow[] = [
     load: () => import("./view-graph.ts").then((m) => m.default),
   },
   { kind: "image/svg+xml", load: () => import("./view-svg.ts").then((m) => m.default) },
+  {
+    kind: "application/vnd.playground.goals+json",
+    load: () => import("./view-goals.ts").then((m) => m.default),
+  },
+  // Text with tags (D95): the base draws any other text.
+  {
+    kind: "text/plain",
+    when: (item) => (item.tags?.length ?? 0) > 0,
+    load: () => import("./view-tags.ts").then((m) => m.default),
+  },
 ];
 
 /** A kind with no view of its own (`text/html`, a package's own): its renderer, in a frame. */

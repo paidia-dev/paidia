@@ -1,0 +1,48 @@
+/*
+ * Tags on an item's text and their detail (docs/plan.md D95): adopted with the chunk of the first
+ * view that draws tags, after `playground.css` and in its cascade layer.
+ */
+@layer paidia {
+  .pg-tag {
+    text-decoration: underline dotted transparent;
+    text-underline-offset: 0.2em;
+    cursor: help;
+  }
+  .pg-tag:hover,
+  .pg-tag:focus-visible,
+  .pg-tag-on {
+    text-decoration-color: currentColor;
+    background: var(--pg-hover, var(--pgd-hover));
+  }
+  .pg-tag-detail {
+    margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
+    padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-2, var(--pgd-space-2));
+    border: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  }
+  /* The live region stays in the page, and takes no room while it says nothing. */
+  .pg-tag-detail:empty {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .pg-tag-text > :first-child {
+    margin-block-start: 0;
+  }
+  .pg-tag-text > :last-child {
+    margin-block-end: 0;
+  }
+  .pg-tag-text pre {
+    white-space: pre-wrap;
+  }
+  /* The underline says it where colours are the system's. */
+  @media (forced-colors: active) {
+    .pg-tag:hover,
+    .pg-tag:focus-visible,
+    .pg-tag-on {
+      text-decoration-color: Highlight;
+      background: transparent;
+    }
+  }
+}

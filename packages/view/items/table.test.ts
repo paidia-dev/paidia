@@ -6,7 +6,8 @@ describe("the item views' table", () => {
   const item = (kind: string, data: unknown = {}) => ({ kind, data });
 
   it("has a row per kind the framework draws, none for text/html or a package's own kind", () => {
-    const kinds = ITEM_VIEWS.map((row) => row.kind);
+    // One row a kind, but for a row that takes some items of a kind the base draws (`when`).
+    const kinds = ITEM_VIEWS.filter((row) => !row.when).map((row) => row.kind);
     expect(new Set(kinds).size).toBe(kinds.length);
     expect(builtInView(item("application/vnd.playground.table+json"))?.kind).toBe(
       "application/vnd.playground.table+json",
@@ -23,5 +24,14 @@ describe("the item views' table", () => {
     ];
     expect(builtInView(item("image/svg+xml", { big: true }), rows)).toBe(rows[0]);
     expect(builtInView(item("image/svg+xml", {}), rows)).toBe(rows[1]);
+  });
+
+  it("draws goals, and text with tags, with views of their own; other text is the base's (D95)", () => {
+    expect(builtInView(item("application/vnd.playground.goals+json"))?.kind).toBe(
+      "application/vnd.playground.goals+json",
+    );
+    const tagged = { ...item("text/plain", "x y"), tags: [{ id: "t", from: 0, to: 1 }] };
+    expect(builtInView(tagged)?.kind).toBe("text/plain");
+    expect(builtInView({ ...tagged, tags: [] })).toBeUndefined();
   });
 });

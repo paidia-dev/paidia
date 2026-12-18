@@ -3,13 +3,16 @@
  * Code, highlighted by its language's grammar (docs/protocol.md §5.3, docs/plan.md D112, D126),
  * shown as plain text while the grammar loads. Its `mappings` link ranges of this text with
  * ranges of the document, both ways: hovering a mapped piece marks its document range (a click
- * scrolls to it), and the pointer over the document marks the pieces mapped from there.
+ * scrolls to it), and the pointer over the document marks the pieces mapped from there. Its tags
+ * (D95) are pointed at as a tagged text's are, by `view-tags.ts`, fetched with the first code item
+ * that has tags.
  */
 import { offsetIn } from "../../core/ranges.ts";
-import type { KindData } from "../../protocol/index.ts";
+import type { Item, KindData } from "../../protocol/index.ts";
 import { h } from "../dom.ts";
 import { linkState, paintBand } from "../linker.ts";
 import type { ItemViewFactory } from "./types.ts";
+import type { Tagger } from "./view-tags.ts";
 
 /** The highlighter, a chunk of its own, fetched with the first code item (D112). */
 const HIGHLIGHT = {
@@ -17,6 +20,9 @@ const HIGHLIGHT = {
 };
 
 type Code = KindData<"application/vnd.playground.code+json">;
+
+/** The tags' module (D95), fetched with the first code item that has tags. */
+const TAGS = { load: () => import("./view-tags.ts") };
 
 /**
  * Splits the text nodes under `root` at the mappings' ranges (offsets in the text `root` shows)
@@ -55,12 +61,15 @@ export function wrapMappings(root: Element, ranges: readonly { from: number; to:
   }
 }
 
-const view: ItemViewFactory = (host, _first, ctx) => {
+const view: ItemViewFactory = (host, first, ctx) => {
   const code = h("code");
   const pre = h("pre", { class: "pg-item pg-item-code", part: "item-code" }, code);
   host.replaceChildren(pre);
+  let current: Item = first;
   let data: Code | undefined;
   let linked = false;
+  let tags: Item["tags"];
+  let tagging: Tagger | undefined;
   /** The mappings hovered here, as indices; none when the pointer is elsewhere. */
   let here: number[] = [];
 
@@ -101,6 +110,13 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         })),
       );
     refresh();
+    if (tags?.length && code.textContent === now.text)
+      void TAGS.load().then((m) => {
+        if (data !== now || !m.taggable(ctx, current)) return;
+        m.wrapTags(code, tags ?? []);
+        tagging ??= m.tagger(host, pre, ctx, () => current);
+        tagging.drawn();
+      });
   }
 
   async function highlight(now: Code): Promise<void> {
@@ -144,10 +160,13 @@ const view: ItemViewFactory = (host, _first, ctx) => {
 
   return {
     update(item) {
+      current = item;
+      tagging?.translated();
       const now = item.data as Code;
-      if (now !== data || linked !== !!ctx.linker) {
+      if (now !== data || linked !== !!ctx.linker || item.tags !== tags) {
         data = now;
         linked = !!ctx.linker;
+        tags = item.tags;
         here = [];
         put(document.createTextNode(now.text));
         void highlight(now).catch(() => {});
@@ -156,6 +175,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     },
     destroy() {
       data = undefined;
+      tagging?.destroy();
       pre.remove();
     },
   };

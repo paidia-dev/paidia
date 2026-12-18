@@ -201,6 +201,23 @@ export const MODULES = {
     entry: "view/items/view-tree.ts",
     reach: "page",
   },
+  "view-tags": {
+    holds:
+      "tags on an item's text (D95): the view of a text item with tags, the tags of goals and code, their detail through `inspect`, the keys between them",
+    by: ["a text item with tags, a goals item, a code item with tags"],
+    loads: "item",
+    needs: ["pane"],
+    entry: "view/items/view-tags.ts",
+    reach: "kernel",
+  },
+  "view-goals": {
+    holds: "the view of a goals item (D95): hypotheses over a rule and the conclusion of each goal",
+    by: ["a goals item"],
+    loads: "item",
+    needs: ["pane", "view-tags"],
+    entry: "view/items/view-goals.ts",
+    reach: "page",
+  },
   "view-diagnostics": {
     holds: "the view of a diagnostics item, each linked to the document",
     by: ["a diagnostics item"],

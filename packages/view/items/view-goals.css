@@ -1,0 +1,28 @@
+/*
+ * The goals of a proof (docs/plan.md D95): adopted with the goals view's chunk, after
+ * `playground.css` and in its cascade layer.
+ */
+@layer paidia {
+  .pg-item-goals {
+    font-family: var(--pg-font-mono, var(--pgd-font-mono));
+  }
+  .pg-goal {
+    margin-block: 0 var(--pg-space-2, var(--pgd-space-2));
+  }
+  .pg-goal-title {
+    margin: 0;
+    color: var(--pg-muted, var(--pgd-muted));
+    font: inherit;
+  }
+  .pg-goal pre {
+    margin: 0;
+    font: inherit;
+    white-space: pre-wrap;
+  }
+  .pg-goal-rule {
+    border: 0;
+    border-block-start: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+    margin-block: var(--pg-space-1, var(--pgd-space-1));
+  }
+}

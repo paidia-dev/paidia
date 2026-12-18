@@ -3,8 +3,9 @@
  * One item in its frame (docs/plan.md D40, D65, D69, D118, D126): what an output pane and
  * `<paidia-items>` draw for each item. The frame keeps what every kind shares: hover and focus
  * on the item mark its source in the editor, `pg-linked` and `pg-marked` follow the document,
- * the item's buttons (`act`). Text and ANSI are drawn here, in the base; any other kind is a
- * view of its own (`items/`), loaded with the first item of its kind.
+ * the item's buttons (`act`). Text without tags and ANSI are drawn here, in the base; any other
+ * kind, and text with tags (D95), is a view of its own (`items/`), loaded with the first item of
+ * its kind.
  */
 import { parseAnsi } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
@@ -53,11 +54,15 @@ export function frozenFeature(pg: object, name: string): unknown {
 
 const PLAIN = new Set(["text/plain", "text/x-ansi"]);
 
+/** Whether the base draws `item` itself: ANSI, and plain text without tags (D95). */
+const asText = (item: Item): boolean =>
+  PLAIN.has(item.kind) && !(item.kind === "text/plain" && item.tags?.length);
+
 /** The host of every other kind's view, with the table that picks it: one chunk (D126, D140). */
 const HOST = { load: () => import("./items/host.ts").then((m) => m.mountItemView) };
 
 /** Whether every item is of a kind the base draws. */
-export const plain = (items: readonly Item[]): boolean => items.every((i) => PLAIN.has(i.kind));
+export const plain = (items: readonly Item[]): boolean => items.every(asText);
 
 export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   const frame = h("div", { part: "item", class: "pg-item-frame" });
@@ -136,7 +141,8 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   }
 
   function drawView(item: Item): void {
-    if (kind !== item.kind) {
+    // A kind's view replaces what was drawn, the base's text too (a text that gained tags).
+    if (kind !== item.kind || text) {
       view?.destroy();
       view = undefined;
       text?.sink?.destroy();
@@ -162,7 +168,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
       )
       .then(
         (mounted) => {
-          if (destroyed || loading !== wanted || current.kind !== wanted) {
+          if (destroyed || loading !== wanted || current.kind !== wanted || asText(current)) {
             mounted.destroy();
             return;
           }
@@ -180,7 +186,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     node: frame,
     update(item) {
       current = item;
-      if (PLAIN.has(item.kind)) {
+      if (asText(item)) {
         if (kind !== item.kind || !text) {
           view?.destroy();
           view = undefined;
