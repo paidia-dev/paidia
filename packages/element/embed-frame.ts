@@ -21,8 +21,9 @@
  * navigation) fails it with `origin`; after it, the message is dropped. The page's `ready` names
  * its version (another fails the handshake with `version`); the client then makes one `getCode`,
  * which pins the client's origin on the page's side, and `ready` resolves: the page tells its
- * events only after that. A call made before then waits for it, and fails with the handshake's
- * error if the handshake fails. Every call ends: it fails with `EmbedError` code `timeout` 10 s
+ * events only after that. A page that says no `ready` in 10 s fails the handshake with
+ * `timeout`. A call made before then waits for it, and fails with the handshake's error if the
+ * handshake fails. Every call ends: it fails with `EmbedError` code `timeout` 10 s
  * after it was made (`timeoutMs` changes it), with the page's code (`foreign-code`, …) when the
  * page refuses it, and with `closed` after `destroy()`.
  */
@@ -159,6 +160,8 @@ class Handle extends EventTarget implements EmbedFrame {
   readonly #warn = dropper("embed-frame");
   readonly #listener = (event: MessageEvent) => this.#receive(event);
   #settle!: { resolve(): void; reject(error: EmbedError): void };
+  /** Ends the handshake with `timeout` when the page says no `ready` in 10 s. */
+  readonly #mute: ReturnType<typeof setTimeout>;
 
   /** `origin` is the page's, from its URL that `embedFrame()` checked. */
   constructor(frame: HTMLIFrameElement, origin: string) {
@@ -171,6 +174,12 @@ class Handle extends EventTarget implements EmbedFrame {
     // A page that never answers: nobody may be awaiting `ready`, and that is no error.
     this.ready.catch(() => {});
     addEventListener("message", this.#listener);
+    // A wrong `page`, a directory built without the page, a policy without `frame-src`: no `ready`.
+    this.#mute = setTimeout(() => {
+      this.#fail(
+        new EmbedError("timeout", `the embed's page did not say ready in ${CALL_TIMEOUT_MS} ms`),
+      );
+    }, CALL_TIMEOUT_MS);
   }
 
   run(output?: string | readonly string[], options?: EmbedCallOptions): Promise<EmbedRunResult> {
@@ -249,6 +258,7 @@ class Handle extends EventTarget implements EmbedFrame {
   /** The handshake failed: `ready` and every call still waiting fail with `error`. */
   #fail(error: EmbedError): void {
     if (this.#failure) return;
+    clearTimeout(this.#mute);
     this.#failure = error;
     this.#state = "failed";
     this.#settle.reject(error);
@@ -293,6 +303,7 @@ class Handle extends EventTarget implements EmbedFrame {
         return;
       }
       this.#handshaking = true;
+      clearTimeout(this.#mute);
       // The handshake: a first call, which pins this page's origin on the page's side.
       this.#call("getCode", {}, {}, true).then(
         () => {

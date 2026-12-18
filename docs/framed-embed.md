@@ -62,7 +62,9 @@ await pg.run(); // EmbedError "foreign-code" until the reader pressed Run on tha
   in a URL. Give a long program with `setCode` once the frame is ready.
 - `ready` resolves once the page listens, speaks this client's version, and both sides know each
   other's origin. It fails with `EmbedError` `origin` when the frame is on another origin than the
-  URL of `page` (a redirect), `version` when the page is of another release, or `timeout`.
+  URL of `page` (a redirect), `version` when the page is of another release, or `timeout` when
+  the page said no `ready` within 10 s of `embedFrame()` (a wrong `page`, a directory built without
+  `--embed-page`, a framing page's policy without `frame-src`) or did not answer the handshake.
 - `run(output?)`, `setCode(code)`, `getCode()` each end, and each takes `{ timeoutMs }` as its last
   argument (default 10 000, counted from the call, before `ready` too). `run(output)` runs one output
   or several by id, as the element's `run(output)`, and answers each output's `status` and `error`.

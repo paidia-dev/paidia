@@ -174,6 +174,13 @@ describe("the framed embed's client (D101)", () => {
     vi.advanceTimersByTime(150);
     await expect(slow).rejects.toMatchObject({ code: "timeout" });
     expect(sent).toEqual([]);
+    // `ready` itself fails 10 s after embedFrame(): a wrong URL, a directory without the page.
+    const waiting = mute.getCode({ timeoutMs: 60_000 });
+    vi.advanceTimersByTime(9_750);
+    await expect(Promise.race([mute.ready, Promise.resolve("pending")])).resolves.toBe("pending");
+    vi.advanceTimersByTime(50);
+    await expect(mute.ready).rejects.toMatchObject({ code: "timeout" });
+    await expect(waiting).rejects.toMatchObject({ code: "timeout" });
   });
 
   it("fails every waiting call with the handshake's timeout, and what waits when destroyed", async () => {
