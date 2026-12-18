@@ -285,6 +285,8 @@ function read(type: AttributeRow["type"], raw: string | null): AttributeValue<ty
   if (raw === null) return undefined;
   if (type === "words") return raw.split(/\s+/).filter(Boolean);
   if (type === "string") return raw;
+  // An empty or blank value is absent, not `Number("")`'s 0.
+  if (raw.trim() === "") return undefined;
   const n = Number(raw);
   return Number.isFinite(n) && (type === "number" || n > 0) ? n : undefined;
 }

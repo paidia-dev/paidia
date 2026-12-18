@@ -139,6 +139,10 @@ test("an attribute is read by its row's type, and named by its property and opti
   expect(parseAttribute("words", null)).toBeUndefined();
   expect(parseAttribute("number", "-2.5")).toBe(-2.5);
   expect(parseAttribute("number", "x")).toBeUndefined();
+  // `follow-delay=""` is absent, not 0 (at once).
+  expect(parseAttribute("number", "")).toBeUndefined();
+  expect(parseAttribute("number", " ")).toBeUndefined();
+  expect(parseAttribute("number", "0")).toBe(0);
   expect(parseAttribute("duration-ms", "500")).toBe(500);
   expect(parseAttribute("duration-ms", "0")).toBeUndefined();
   expect(parseAttribute("string", "")).toBe("");

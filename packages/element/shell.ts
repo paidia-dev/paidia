@@ -495,6 +495,14 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
           },
           set(this: HTMLElement, value: unknown) {
             check(spec.tag, name, spec.checks[name], value);
+            // A number row's property takes a number: a string is its attribute's to parse.
+            if (
+              (type === "number" || type === "duration-ms") &&
+              value !== null &&
+              value !== undefined &&
+              (typeof value !== "number" || !Number.isFinite(value))
+            )
+              throw new TypeError(`<${spec.tag}>.${name}: expected a finite number`);
             if (type === "boolean") this.toggleAttribute(attribute, Boolean(value));
             else if (value === null || value === undefined) this.removeAttribute(attribute);
             else
