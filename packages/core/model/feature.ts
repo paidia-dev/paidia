@@ -224,9 +224,9 @@ export interface CodeLines {
   elements(): readonly HTMLElement[];
   /**
    * Hides lines `from` to `to` (from 0, both included) from the reader: their text stays in the
-   * code, which a run and the language server read. On `plain` the reader cannot edit them or the
-   * line breaks around them. They follow edits around them; an edit into them shows them again.
-   * The disposer shows them again.
+   * code, which a run and the language server read. They follow edits around them; an edit that
+   * reaches them or the line breaks around them is made and shows them from then on. The disposer
+   * shows them again.
    */
   hide(from: number, to: number): Disposer;
   /** The number the reader sees for line `line` (from 0): counted from 1 over the lines shown; none for a hidden line. */

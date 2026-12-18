@@ -22,8 +22,10 @@
  * - **Lines** (`lines`, D152): a layer over the field, one element per line of the code, that a
  *   feature's `lines` part marks and numbers; made when a part first asks. A hidden line is not
  *   in the field: the field holds the lines shown, `text()` and every offset the adapter gives
- *   or takes are the whole code's. The reader's edit of a hidden line or the line breaks around
- *   it is undone; a site's shows the line again.
+ *   or takes are the whole code's. No change is split or undone for a hidden line: the reader's
+ *   edit is of the lines shown, so the hidden lines between them keep their text, and a site's is
+ *   made as it is; lines an edit reaches, their line breaks too, are shown from then on (the field
+ *   is written again: the browser may drop its undo steps).
  */
 import { applyTextChanges, checkChanges, diffText, type TextChange } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
@@ -171,6 +173,27 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     while (i > 0 && (starts[i] as number) > at) i--;
     return i < 0 ? full.length : (code[i] as number) + at - (starts[i] as number);
   };
+  /**
+   * A change of the field as changes of the code. The field holds the lines shown alone: what it
+   * replaced is their text, a range of the code for each run of them, and the hidden lines between
+   * two runs keep theirs. What it inserted goes where the first range starts.
+   */
+  const toCodeChanges = (c: TextChange): TextChange[] => {
+    if (!shownAt || c.to === c.from)
+      return [{ from: toCode(c.from), to: toCode(c.to), insert: c.insert }];
+    const { code, field: starts } = shownAt;
+    const out: TextChange[] = [];
+    starts.forEach((start, i) => {
+      const from = Math.max(c.from, start);
+      const to = Math.min(c.to, starts[i + 1] ?? c.to);
+      if (from >= to) return;
+      const at = (code[i] as number) + from - start;
+      const last = out.at(-1);
+      if (last?.to === at) last.to += to - from;
+      else out.push({ from: at, to: at + to - from, insert: out.length === 0 ? c.insert : "" });
+    });
+    return out;
+  };
   /** An offset of the code in the field: a place in hidden lines is the start of the next line shown. */
   const toField = (at: number): number => {
     if (!shownAt) return at;
@@ -287,21 +310,16 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       changed(was, typed, true);
       return;
     }
-    const changes = diffText(before, field.value).map((c) => ({
-      from: toCode(c.from),
-      to: toCode(c.to),
-      insert: c.insert,
-    }));
-    if (hidden?.reached(changes)) {
-      // Hidden lines and the breaks around them are not the reader's to edit (D152).
-      const at = changes[0]?.from ?? 0;
-      field.value = before;
-      field.setSelectionRange(toField(at), toField(at));
-      return;
-    }
+    const changes = diffText(before, field.value).flatMap(toCodeChanges);
     full = applyTextChanges(full, changes);
-    hidden?.map(changes);
-    shownText();
+    if (hidden?.map(changes)) {
+      // The edit reached hidden lines (it took a line break beside them): they are in the field
+      // from now on, the caret after what was typed (D152).
+      const first = changes[0] as TextChange;
+      const at = first.from + first.insert.length;
+      field.value = shownText();
+      field.setSelectionRange(toField(at), toField(at));
+    } else shownText();
     changed(was, typed, true, changes);
   });
   field.addEventListener("scroll", () => {
@@ -387,7 +405,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       return at + shift;
     };
     if (hidden && hiding()) {
-      // A change into hidden lines shows them again; the field shows the lines shown after it.
+      // A change that reaches hidden lines shows them; the field shows the lines shown after it.
       const code = { from: map(toCode(field.selectionStart)), to: map(toCode(field.selectionEnd)) };
       full = applyTextChanges(full, changes);
       hidden.map(changes);
@@ -480,11 +498,14 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     insert: (text, at) => {
       if (field.readOnly) return false;
       const before = full;
-      const end = at === "end";
-      const from = end ? before.length : toCode(field.selectionStart);
-      const to = end ? before.length : toCode(field.selectionEnd);
+      // What the reader selected is text of the lines shown, as what they type over is.
+      const changes =
+        at === "end"
+          ? [{ from: before.length, to: before.length, insert: text }]
+          : toCodeChanges({ from: field.selectionStart, to: field.selectionEnd, insert: text });
+      const { from, to } = changes[0] as TextChange;
       if (hiding()) {
-        apply([{ from, to, insert: text }]);
+        apply(changes);
         const caret = toField(from + text.length);
         field.setSelectionRange(caret, caret);
       } else {

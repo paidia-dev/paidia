@@ -58,13 +58,12 @@ export class HiddenLines {
     return () => this.#spans.delete(span);
   }
 
-  /** Whether one of `changes` reaches a hidden line or the line breaks around it. */
-  reached(changes: readonly TextChange[]): boolean {
-    return [...this.#spans].some((s) => changes.some((c) => reaches(c, s)));
-  }
-
-  /** The lines follow `changes` (against the text before them); lines a change reaches are shown again. */
-  map(changes: readonly TextChange[]): void {
+  /**
+   * The lines follow `changes` (against the text before them). Lines a change reaches are shown
+   * from then on: true if there were some.
+   */
+  map(changes: readonly TextChange[]): boolean {
+    const before = this.#spans.size;
     for (const span of [...this.#spans]) {
       if (changes.some((c) => reaches(c, span))) this.#spans.delete(span);
       else {
@@ -72,6 +71,7 @@ export class HiddenLines {
         span.to = mapped(span.to, changes);
       }
     }
+    return this.#spans.size < before;
   }
 
   /** The numbers of the hidden lines of `text`. */
