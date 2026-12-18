@@ -38,7 +38,9 @@ and not built:
   `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
   refusing a rule a host's own pattern limits break (D142);
 - deferred on 2026-12-11 until after 1.0.0 (D108): the rare item views (table, tree, verdicts)
-  behind one shared chunk (D140).
+  behind one shared chunk (D140);
+- threads in the browser: cross-origin-isolated frames for a variant that `requires` them, and
+  overrides that narrow; the conformance kit and build tools passing `NODE_REQUIREMENTS` (D160).
 
 The catalogues ship in 27 languages besides English (`locales/<tag>.json`, in every built
 directory and the npm package's `locales/`; the module `@paidia/core/locales/<tag>`), each
@@ -131,9 +133,9 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 |---|---|
 | `flake.nix`, `modules/` | the Nix flake, one concern per module; `modules/templates/` and `modules/dev/` are the partition `full` (D70, `.claude/rules/nix.md`) |
 | `nix/inputs/` | the partition's inputs and their lock (D70) |
-| `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items, their kinds and tags (D95); `schema.ts`, the one validator library; what a language package depends on (D77, D133); the root `@paidia/protocol` is `public.ts`, its names listed by hand, and `internal.ts` the rest, `@paidia/protocol/internal`, outside semver (D150) |
+| `packages/protocol/` | the wire: the manifest, JSON-RPC, every method as a frozen row (`methods.ts`), the items, their kinds and tags (D95); `schema.ts`, the one validator library; what a language package depends on (D77, D133); a variant's `requires` and `lacks`, a worker's features wherever it runs (`declaredFeatures` in `roles.ts`, D160); the root `@paidia/protocol` is `public.ts`, its names listed by hand, and `internal.ts` the rest, `@paidia/protocol/internal`, outside semver (D150) |
 | `packages/data/` | pure data over the protocol: the fence notation, the notes notation read in a language's line comment (`notes.ts`, D96), the elements' attributes and what content may set (`attributes.ts`, D139; also the twelve `disable` words and the session name's pattern, D150), snapshots, items as Markdown and HTML, the composed document, the message catalogue; also the npm package `@paidia/data` (D67, D132, D135) |
-| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines (until the first admitted start an engine's handle, `engine/handle.ts`, whose code is one lazy chunk, `engine/start.ts`, named by `engine/load.ts`, which also gives `prepareEngine`, D141), the peer that sends and serves each method by its row, the router, connections, the catalogue (D133) |
+| `packages/kernel/` | all that touches an engine, a frame, a setting or markup, behind a wall: outside code imports only `index.ts` (D111, D141); engines (until the first admitted start an engine's handle, `engine/handle.ts`, whose code is one lazy chunk, `engine/start.ts`, named by `engine/load.ts`, which also gives `prepareEngine`, D141), the peer that sends and serves each method by its row, the router, connections, the catalogue (D133); the variant chosen by requirement from one table (`engine/requirements.ts`; under Node `NODE_REQUIREMENTS` in `node.ts`, D160) |
 | `packages/sandbox/` | the default sandbox (`frame/`), a directory per switch that changes it, and the lists the kernel and the build loop over (D119, D134) |
 | `packages/frame/` | the sandbox frame and the worker's world (D5, D6); the frame compiles its package's WebAssembly once for every worker it starts (D161) |
 | `packages/core/` | the model without a framework (`model/`, D137), the features and their table (`features/`, D117; stepping and what follows the cursor, D95), the editor and its one extension point (`extend()`, D138; a part's `lines` also on the `plain` and `none` rungs, D152), the controls as data (`controls/`, D116; the outputs Run produces, `runs.ts`, D56), the highlighter (D112), the language-server session (D114), `createPlayground()`, translation (D103, D136) |
