@@ -1,9 +1,18 @@
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
-import { checkPackage, hoverText, printedText, RpcError, startPackage } from "./index.ts";
+import type { HostFeature } from "../protocol/index.ts";
+import {
+  checkPackage,
+  hoverText,
+  printedText,
+  type RemoteOptions,
+  RpcError,
+  type StartOptions,
+  startPackage,
+} from "./index.ts";
 
 /** A copy of the package sources in `from`, assembled as a build does, after `change`. */
 async function built(
@@ -130,5 +139,17 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
     const dir = await mkdtemp(join(tmpdir(), "language-"));
     await writeFile(join(dir, "manifest.json"), JSON.stringify({ id: "x" }));
     await expect(startPackage(dir)).rejects.toThrow(/manifest\.json: /);
+  });
+});
+
+describe("startPackage's options", () => {
+  it("name a remote as the kit does, and the host features a page serves", () => {
+    expectTypeOf<StartOptions["remote"]>().toEqualTypeOf<RemoteOptions | undefined>();
+    expectTypeOf<StartOptions>().not.toHaveProperty("engines");
+    // Each host feature of the protocol, and no other.
+    expectTypeOf<keyof NonNullable<StartOptions["features"]>>().toEqualTypeOf<HostFeature>();
+    expectTypeOf<NonNullable<StartOptions["features"]>["input"]>().toEqualTypeOf<
+      readonly string[] | undefined
+    >();
   });
 });

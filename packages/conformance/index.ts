@@ -20,6 +20,7 @@ export {
   type Produced,
   RpcError,
   type RunOptions,
+  type StartFeatures,
   type StartOptions,
   startPackage,
 } from "./language.ts";

@@ -27,6 +27,7 @@ import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { mergeCsp, trustedTypesAdditions } from "../headers/index.ts";
+import type { RemoteOptions } from "../conformance/remote-host.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 
 export type Mode = "full" | "none" | "site";
@@ -45,6 +46,13 @@ export interface TestServerOptions {
    * names are the page's own scripts' policies, listed beside the framework's.
    */
   trustedTypes?: readonly string[] | true;
+  /**
+   * A remote the page's playgrounds may run on (D93), as the kit's `remote` names one: its URL
+   * and a fresh ticket for each connection. The server tells the harness page
+   * (`packages.test-harness`) of it at `/__remote`, signs each ticket at `/__ticket`, and adds the
+   * remote's origin to `full`'s `connect-src`; the remote must take the server's origin.
+   */
+  remote?: Pick<RemoteOptions, "url" | "token">;
 }
 
 export interface TestServer {

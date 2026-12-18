@@ -42,6 +42,7 @@ import {
 } from "../protocol/index.ts";
 import { array, number, object, oneOf, optional } from "../protocol/schema.ts";
 import { nodeLauncher } from "./node-host.ts";
+import type { RemoteOptions } from "./remote-host.ts";
 
 export { RpcError };
 
@@ -50,7 +51,8 @@ export interface StartOptions {
   /**
    * The variant they run: an index into each worker's `variants` (a worker with fewer runs its
    * last), whatever this Node.js lacks; if it does not start, no other does. By default the first
-   * whose probes this Node.js passes, with the page's fallback.
+   * whose probes this Node.js passes, with the page's fallback. Not with `remote`, where the
+   * remote chooses what runs.
    */
   variant?: number;
   /** The roles whose workers start (by default every role). */
@@ -59,6 +61,34 @@ export interface StartOptions {
   locale?: string;
   /** How long `initialize` may take, in ms (default the protocol's 120 000). */
   timeoutMs?: number;
+  /**
+   * Every worker runs through this remote (docs/protocol.md §8), as `paidia check --remote` runs
+   * them, and none in this process: a worker with no browser variant runs only so. A remote on
+   * loopback for a package's own checks: `startEngineServer` of `@paidia/remote/testing`
+   * (`{ url, token: () => server.ticket() }`). `engines` is not read here.
+   */
+  remote?: RemoteOptions;
+  /**
+   * The host features `initialize` names, each served as a page serves it (docs/protocol.md
+   * §4.1). Without it the host names none.
+   */
+  features?: StartFeatures;
+}
+
+/** `StartOptions.features`: the host features a language's own checks name, as a page would. */
+export interface StartFeatures {
+  /**
+   * `playground/checking`, the ranges a worker has still to check. Only for a variant that
+   * declares `checking` (`variants[].features`): `diagnostics()` then waits while the last
+   * `playground/checking` of the document names ranges left. A worker with no browser variant
+   * declares none (D162), so for it this names the feature and changes nothing else.
+   */
+  checking?: boolean;
+  /**
+   * `playground/input`: each request is answered with the next of these lines, then with the end
+   * of input. One list for the client, shared in order by every run of it.
+   */
+  input?: readonly string[];
 }
 
 /** How a run goes. */
