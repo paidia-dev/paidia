@@ -9,7 +9,7 @@ import { type ChainPart, composeChain, usedDocuments } from "../../data/chain.ts
 import { documentHash, type Prefix } from "../../data/prefix.ts";
 import type { By, Why, WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
-import { type ContextFile, contextKey, PlaygroundError } from "../../protocol/index.ts";
+import { type ContextFile, contextKey, isFilePath, PlaygroundError } from "../../protocol/index.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import type { PlaygroundCore } from "../facade.ts";
@@ -264,19 +264,12 @@ const FILES = "files";
  * the document, and a run that sends other text is refused.
  */
 /**
- * A file's name as a run sends it: a relative path (D152). One that is absolute, climbs out with
- * `..`, or holds a backslash or NUL is refused, so a worker that resolves it in its own directory
- * stays there.
+ * A file's name as a run sends it: a relative path (`isFilePath`, D96, D152). One that is absolute,
+ * climbs out with `..`, holds a backslash or NUL, or is longer than 256 characters is refused, so a
+ * worker that resolves it in its own directory stays there.
  */
 function fileName(name: string): string {
-  if (
-    name === "" ||
-    name.startsWith("/") ||
-    name.includes("\\") ||
-    name.includes("\0") ||
-    /^[A-Za-z]:/.test(name) ||
-    name.split("/").includes("..")
-  )
+  if (!isFilePath(name))
     throw new PlaygroundError(
       "protocol",
       `a file beside the code has a name that is no relative path: ${JSON.stringify(name)}`,
