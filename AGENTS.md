@@ -34,22 +34,21 @@ and not built:
 
 - `frameSite`, the frames on another site (D105, D109);
 - lazy files: a worker's file fetched when it is first read (D69);
-- `notes` narrowed to the notes feature's `Note` type before 1.0.0 (D152; `features` is read
-  since D153; `notes`, `after` and `files` since D96's editor half; `followDelay` since D95's
-  `follow` feature);
 - for a remote: resume, warm pools, tickets in the page, gVisor, an OCI image,
   `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
   refusing a rule a host's own pattern limits break (D142);
 - deferred on 2026-12-11 until after 1.0.0 (D108): the rare item views (table, tree, verdicts)
   behind one shared chunk (D140); the snapshot seam (D100).
 
-The catalogues ship in 27 languages besides English (`locales/<tag>.json`,
-`@paidia/core/locales/<tag>`), each translated and checked by two different agents; a language
-`Intl` lacks (Latin) is formatted as English (D103).
+The catalogues ship in 27 languages besides English (`locales/<tag>.json`, in every built
+directory and the npm package's `locales/`; the module `@paidia/core/locales/<tag>`), each
+translated and checked by two different agents; a language `Intl` lacks (Latin) is formatted as
+English (D103).
 
-Next: 1.0.0, after the fix-ups of security (D149, D158) and of the public API (D150, D159). The release candidate is checked
-(D102: `checks.api-diff`, the publish dry run in `checks.npm`); publishing is the author's. The
-npm packages are `@paidia/core`, one per framework and the four scoped ones (D148).
+Next: 1.0.0. The fix-ups of security (D149, D158) and of the public API (D150, D159) are built.
+The release candidate is checked (D102: `checks.api-diff`, the publish dry run in `checks.npm`);
+publishing is the author's. The npm packages are `@paidia/core`, one per framework and the four
+scoped ones (D148).
 
 ## Hard rules
 
@@ -146,7 +145,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/remote/` | the server that runs a site's engines in jails (D71, D142, D156): `server.ts` the remote, `session.ts` one connection, `bubblewrap.ts` the jail, `jail/` its seccomp filter's and Landlock launcher's C sources; `public.ts`, the root's names by hand, and `testing.ts`, `@paidia/remote/testing`, outside semver (D150). AGPL-3.0-or-later |
 | `packages/build/` | the `paidia` command (`cli.ts`: `COMMANDS`, a row per command, read by `cli-table.ts`; `worker-commands.ts`, the `worker` rows the remote's jail programs share, D142) and what it runs: packages, playgrounds directories, engines, a page's notes answered by its package's workers under Node (`annotate.ts`, D96); the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders (`npm-mapped.ts` writes the core's `cdn/mapped/`, D151) and `npm-check.ts`; `api-surface.ts`, the public API against `api-golden/`; `release-notes.ts` (D67, D68, D82, D102, D135, D148) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
-| `packages/conformance/` | the conformance kit (D20; stepping is its section 9, D95) and `startPackage`, a language's own checks on its workers behind the page's engine: `@paidia/core/conformance`, under semver (D155); a run with a file beside the code and text after it, for a worker that names `files` (`checks/files.ts`, D96); its echo fixture is 0BSD |
+| `packages/conformance/` | the conformance kit (D20; stepping is its section 9, D95) and `startPackage`, a language's own checks on its workers behind the page's engine: `@paidia/core/conformance`, under semver (D155); the kit refuses options it does not know (`kitOptionsProblem`, D159); a run with a file beside the code and text after it, for a worker that names `files` (`checks/files.ts`, D96); its echo fixture is 0BSD |
 | `locales/` | the translators' files and the 27 shipped catalogues (`<tag>.json`); a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
 | `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`: the configurations, the sandbox's default, what content may set, D108, D109, D139), and the sites that install the npm packages (`consumer/`, `consumers/`); a spec serves its own page with `servePage` of `tests/sites.ts`, which keeps the server's headers |
