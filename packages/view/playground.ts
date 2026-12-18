@@ -73,7 +73,10 @@ export interface PlaygroundViewOptions {
   title?: string | undefined;
   /** The controls are unavailable, as a disabled form control's are (D118). */
   disabled?: boolean | undefined;
-  /** The element whose light DOM may hold a copy of an output the page wrote beside its code (D86). */
+  /**
+   * The element whose light DOM may hold a copy of an output the page wrote beside its code (D86),
+   * and what a region's `holds` reads of the page's markup (D140).
+   */
   host?: Element | undefined;
 }
 
@@ -85,11 +88,11 @@ export interface PlaygroundView {
 
 const DEFAULT_TOOLBAR = ["run", "stop", "reset"] as const;
 
-/** The places of the regions the playground draws; the pane draws those of its start. */
 /** The toolbar's names that no control can have, each warned of once per page. */
 const unknownNames = new Set<string>();
 
-const PLACES: readonly RegionPlace[] = ["toolbar-end", "below-code", "below-output"];
+/** The places of the regions the playground draws; the pane draws those of its start. */
+const PLACES: readonly RegionPlace[] = ["toolbar-end", "above-code", "below-code", "below-output"];
 
 let nextId = 0;
 
@@ -549,6 +552,7 @@ export function mountPlayground(
     const nodes = [
       sr,
       bare() ? undefined : toolbar,
+      ...regions.hosts("above-code"),
       editor,
       shown.chain ? usesError : undefined,
       shown.failure ? failure : undefined,
@@ -645,7 +649,7 @@ export function mountPlayground(
     ),
     tabs: part(tabsSlice, drawTabs),
     regions: part(
-      (s) => regions.pick(s, bare() ? undefined : { output: current() }),
+      (s) => regions.pick(s, bare() ? undefined : { output: current(), page: options.host }),
       (values) => regions.draw(values),
     ),
     status: part(statusSlice, drawStatus),

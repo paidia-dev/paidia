@@ -3,9 +3,16 @@
  * loop that loads, keeps and places their views, over a DOM of plain objects. The views themselves
  * are drawn in the browser (`tests/input.spec.ts`, `tests/remote.spec.ts`, `tests/regions.spec.ts`).
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 import type { PlaygroundSnapshot } from "../core/facade.ts";
-import { createRegions, REGIONS, type RegionRow, type ViewContext } from "./regions.ts";
+import {
+  createRegions,
+  REGIONS,
+  type RegionAt,
+  type RegionPlace,
+  type RegionRow,
+  type ViewContext,
+} from "./regions.ts";
 
 const values = { kinds: ["stdin"], stdin: "", argv: "", options: {} } as const;
 const snapshot = (over: Partial<Record<string, unknown>> = {}) =>
@@ -24,7 +31,7 @@ const snapshot = (over: Partial<Record<string, unknown>> = {}) =>
   }) as unknown as PlaygroundSnapshot;
 
 const regions = createRegions(
-  ["toolbar-end", "below-code", "output-start", "below-output"],
+  ["toolbar-end", "above-code", "below-code", "output-start", "below-output"],
   {} as ViewContext,
   () => {},
 );
@@ -40,6 +47,16 @@ describe("the regions' rows", () => {
       ["remote-notice", "output-start"],
       ["session-chip", "toolbar-end"],
     ]);
+  });
+
+  it("go to five places, and may hold theirs from what the page's element holds", () => {
+    expectTypeOf<RegionPlace>().toEqualTypeOf<
+      "toolbar-end" | "above-code" | "below-code" | "output-start" | "below-output"
+    >();
+    expectTypeOf<RegionAt["page"]>().toEqualTypeOf<Element | undefined>();
+    expectTypeOf<RegionRow<unknown>["holds"]>().toEqualTypeOf<
+      ((s: PlaygroundSnapshot, at: RegionAt) => boolean) | undefined
+    >();
   });
 
   it("show nothing without a place, and nothing on a snapshot that asks for nothing", () => {
@@ -180,6 +197,43 @@ describe("the regions' loop", () => {
     expect(r.counts()).toMatchObject({ loads: 1, destroyed: 0 });
     r.regions.destroy();
     expect(r.counts().destroyed).toBe(1);
+  });
+
+  it("holds a place the page's markup promises, until the view is there or nothing shows", async () => {
+    let loads = 0;
+    let finish = () => {};
+    const row: RegionRow<unknown> = {
+      name: "held",
+      place: "above-code",
+      when: (s) => (s as unknown as { v?: unknown }).v,
+      holds: (s) => (s as unknown as { promised?: boolean }).promised === true,
+      load: () => {
+        loads++;
+        return new Promise((resolve) => {
+          finish = () => resolve(() => ({ update() {}, destroy() {} }));
+        });
+      },
+    };
+    const regions = createRegions(["above-code"], {} as ViewContext, () => {}, [row]);
+    const draw = (s: object) =>
+      regions.draw(regions.pick(s as unknown as PlaygroundSnapshot, { output: undefined }));
+    const host = () => regions.hosts("above-code")[0] as unknown as FakeElement | undefined;
+    draw({ promised: true });
+    expect(host()?.hasAttribute("data-held")).toBe(true);
+    expect(loads).toBe(0);
+    // The value comes, the chunk loads: the place stays held meanwhile.
+    draw({ promised: false, v: 1 });
+    expect(loads).toBe(1);
+    expect(host()?.hasAttribute("data-held")).toBe(true);
+    finish();
+    await settle();
+    expect(host()?.hasAttribute("data-held")).toBe(false);
+    // A promise the snapshot does not keep: the place goes.
+    const other = createRegions(["above-code"], {} as ViewContext, () => {}, [row]);
+    other.draw(other.pick({ promised: true } as unknown as PlaygroundSnapshot, { output: "x" }));
+    expect(other.hosts("above-code")).toHaveLength(1);
+    other.draw(other.pick({} as unknown as PlaygroundSnapshot, { output: "x" }));
+    expect(other.hosts("above-code")).toHaveLength(0);
   });
 
   it("makes no view once destroyed", async () => {

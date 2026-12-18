@@ -2,7 +2,8 @@
 /**
  * Regions (docs/plan.md D140): the parts of a playground's view that only some pages draw, one
  * row each of `REGIONS`. A row says where its region goes, when it shows (a pick of the snapshot)
- * and how its chunk loads; the chunk loads the first time the region shows. The views run one
+ * and how its chunk loads; the chunk loads the first time the region shows. A row whose region the
+ * page's markup announces (`holds`) keeps its place from the view's first paint (D106). The views run one
  * loop over the rows of their places (`createRegions`); nothing else imports a region's module.
  *
  * A region's view has an item view's contract (D126): `view(host, ctx)` draws into `host`, an
@@ -20,12 +21,22 @@ import type { CatalogView } from "../kernel/index.ts";
 import type { OutputDecl } from "../protocol/index.ts";
 import { h } from "./dom.ts";
 
-/** Where a region goes: at the end of the toolbar, below the code, at the start of an output's pane, below the output. */
-export type RegionPlace = "toolbar-end" | "below-code" | "output-start" | "below-output";
+/**
+ * Where a region goes: at the end of the toolbar, above the code, below the code, at the start of
+ * an output's pane, below the output.
+ */
+export type RegionPlace =
+  | "toolbar-end"
+  | "above-code"
+  | "below-code"
+  | "output-start"
+  | "below-output";
 
-/** What the place knows that the snapshot does not: the output it shows. */
+/** What the place knows that the snapshot does not: the output it shows, and the page's element. */
 export interface RegionAt {
   readonly output: string | undefined;
+  /** The element whose light DOM holds what the page wrote with its code; none in an output's pane. */
+  readonly page?: Element | undefined;
 }
 
 /** What a region's view reads of where it is drawn. Read at each `update`, never kept: they change. */
@@ -60,6 +71,13 @@ export interface RegionRow<T> {
   /** What the region draws now, or `undefined`: nothing, and its chunk is not fetched. */
   readonly when: (s: PlaygroundSnapshot, at: RegionAt) => T | undefined;
   readonly load: () => Promise<RegionView<T>>;
+  /**
+   * The region will show, as the page's markup says before the snapshot can (D106): while `when`
+   * gives nothing yet and `holds` is true, the place keeps the region's host, empty and marked
+   * `data-held`, and the base sheet gives it the view's size. Once `when` gives a value it stays
+   * held until the view is there; once both give nothing, it goes.
+   */
+  readonly holds?: (s: PlaygroundSnapshot, at: RegionAt) => boolean;
 }
 
 /** The fields of an output that asks the reader for input up front (D91). */
@@ -137,6 +155,9 @@ export function regionContext(pg: Playground, translator: () => Translator): Vie
   };
 }
 
+/** What `pick` gives for a row whose place is held: nothing to draw yet. */
+const HELD: unique symbol = Symbol("held");
+
 /** The regions of some places: what their rows give now, and their hosts drawn from it. */
 export interface Regions {
   /** What each row's `when` gives: the slice the place watches. Nothing without `at`. */
@@ -162,31 +183,57 @@ export function createRegions(
   interface Drawn {
     readonly host: HTMLElement;
     value: unknown;
+    /** The place is kept for the view (`holds`), until it is there or nothing shows. */
+    held: boolean;
     view?: ReturnType<RegionView<unknown>>;
     loading?: boolean;
   }
   const drawn = new Map<RegionRow<unknown>, Drawn>();
   let destroyed = false;
 
-  const showing = (d: Drawn | undefined): boolean => d?.value !== undefined;
+  /** Shown: its view with a value, or its place held. */
+  const shown = (d: Drawn): boolean => (d.view ? d.value !== undefined : d.held);
+  /** Marks the host held or not. */
+  const hold = (d: Drawn, held: boolean): void => {
+    if (d.held === held) return;
+    d.held = held;
+    if (held) d.host.setAttribute("data-held", "");
+    else d.host.removeAttribute("data-held");
+  };
 
   return {
-    pick: (s, at) => rows.map((row) => (at ? row.when(s, at) : undefined)),
+    pick: (s, at) =>
+      rows.map((row) => {
+        if (!at) return undefined;
+        const value = row.when(s, at);
+        return value === undefined && row.holds?.(s, at) ? HELD : value;
+      }),
     draw(values) {
       let moved = false;
       rows.forEach((row, index) => {
-        const value = values[index];
+        const given = values[index];
         let d = drawn.get(row);
         if (!d) {
-          if (value === undefined) return;
-          d = { host: h("div", { class: "pg-region", "data-region": row.name }), value: undefined };
+          if (given === undefined) return;
+          d = {
+            host: h("div", { class: "pg-region", "data-region": row.name }),
+            value: undefined,
+            held: false,
+          };
           drawn.set(row, d);
         }
+        const value = given === HELD ? undefined : given;
+        const before = shown(d);
+        // Held while the page says so, and from then on until the view is there.
+        hold(d, !d.view && (given === HELD || (value !== undefined && d.held)));
         const was = d.value;
         const next = share(was, value, true);
-        if (next === was && (d.view || d.loading)) return;
-        moved ||= (was === undefined) !== (next === undefined);
+        if (next === was && (d.view || d.loading)) {
+          moved ||= before !== shown(d);
+          return;
+        }
         d.value = next;
+        moved ||= before !== shown(d);
         if (d.view) d.view.update(next);
         else if (next !== undefined && !d.loading) {
           const at = d;
@@ -195,6 +242,7 @@ export function createRegions(
             (view) => {
               at.loading = false;
               if (destroyed) return;
+              hold(at, false);
               at.view = view(at.host, ctx);
               at.view.update(at.value);
               placed();
@@ -207,13 +255,13 @@ export function createRegions(
       });
       if (moved) placed();
     },
-    // A region shows once its view is there.
+    // A region shows once its view is there; a held one before.
     hosts: (place) =>
       rows
         .filter((row) => row.place === place)
         .flatMap((row) => {
           const d = drawn.get(row);
-          return d && showing(d) && d.view ? [d.host] : [];
+          return d && shown(d) ? [d.host] : [];
         }),
     destroy() {
       destroyed = true;

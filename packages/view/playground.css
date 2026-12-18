@@ -228,8 +228,8 @@
   ::slotted(:is(span, div)[slot]) {
     display: contents;
   }
-  /* A region's host adds no box: its view's element is the region (D140). */
-  .pg-region {
+  /* A region's host adds no box: its view's element is the region (D140); a held one is the box. */
+  .pg-region:not([data-held]) {
     display: contents;
   }
   /*! required:end */
