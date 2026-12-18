@@ -16,6 +16,7 @@ import {
 } from "../../kernel/index.ts";
 import {
   isLocaleTag,
+  lacksAt,
   PAGE_KINDS,
   PlaygroundError,
   PROTOCOL_VERSION,
@@ -29,12 +30,12 @@ import type { RemoteNow, ServerEngine } from "./core-port.ts";
 import { composedDocument, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import type { Disposer } from "./feature.ts";
+import type { Disposer, Slice } from "./feature.ts";
 import { installed, loadWanted } from "./hosts.ts";
 import { holds, produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
-import { refresh } from "./state.ts";
-import type { LanguageInfo } from "./types.ts";
+import { featureSlice, refresh } from "./state.ts";
+import type { LanguageInfo, VariantState } from "./types.ts";
 
 /** The engine's side of a model: its connection and where that is being placed, the language server's state. */
 export class SessionState {
@@ -73,6 +74,8 @@ export class SessionState {
   told: number | undefined;
   /** The elements that name the site's remote's host (`RemoteLink.names`), registered with each connection in turn. */
   readonly named = new Set<{ element: Element; question: boolean; off: Disposer | undefined }>();
+  /** The snapshot's `variant` key, from the first connection on (`variantState`). */
+  variant: Slice<{ variant: VariantState | undefined }> | undefined;
 }
 
 /**
@@ -151,6 +154,13 @@ export function remoteUnknown(me: Parts): PlaygroundError | undefined {
 
 function bind(me: Parts, conn: Connection): void {
   me.session.conn = conn;
+  // The snapshot's `variant` (D160): a slice of its own, read again whenever the model moves.
+  me.session.variant ??= featureSlice<{ variant: VariantState | undefined }>(
+    me,
+    { name: "variant", own: true },
+    { variant: undefined },
+    () => ({ variant: variantState(me) }),
+  );
   // The rows that ask for the package or the engine's placement (a remote, input fields).
   void loadWanted(me);
   // The elements that name the host name it to this connection now.
@@ -279,6 +289,24 @@ export function askServerAgain(me: Parts): void {
 export function asksServer(me: Parts): boolean {
   const l = me.session.conn;
   return wantsServer(me) && !(me.session.serverGivenUp && l && reachesRemote(l, "lsp"));
+}
+
+/**
+ * The variant the engine runs, once it is ready (D160): its index, where the code a run evaluates
+ * goes, what it lacks in the package's words, and each better one passed over with why. The
+ * runtime and the first variant's fallback stay `state.variant`'s.
+ */
+export function variantState(me: Parts): VariantState | undefined {
+  const l = me.session.conn;
+  const engine = me.disposed ? undefined : l?.state;
+  if (!l || engine?.kind !== "ready") return undefined;
+  const where = reachesRemote(l, "outputs") ? "remote" : "browser";
+  return {
+    index: engine.variant,
+    where,
+    lacks: where === "remote" ? [] : lacksAt(l.package.manifest, engine.variant),
+    skipped: engine.skipped ?? [],
+  };
 }
 
 export function language(me: Parts): LanguageInfo | undefined {

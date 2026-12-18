@@ -56,6 +56,16 @@ export function createPane(options: PaneOptions): Pane {
   const status = h("p", { part: "status" });
   const slot = h("slot", { name: `output-${output}` });
   const degraded = h("p", { class: "pg-note-line", part: "degraded" });
+  const lead = h("span");
+  const list = h("ul");
+  const lacking = h("div", { class: "pg-note-line", part: "lacks" }, lead, list);
+  /** Each word as its own item, kept while it stays: the live region says a word once. */
+  const lacked = keyedList<string>(
+    list,
+    null,
+    (word) => word,
+    (word) => ({ node: h("li", {}, word), update: () => {} }),
+  );
   const placeholder = h("p", { class: "pg-placeholder", part: "placeholder" });
   let slotted = false;
   slot.addEventListener("slotchange", () => {
@@ -147,6 +157,15 @@ export function createPane(options: PaneOptions): Pane {
       setText(degraded, t("degraded", { name: language.name, features: t.list(lacks) }));
       if (!degraded.parentNode) root.insertBefore(degraded, slot);
     } else degraded.remove();
+    // What the variant that runs lacks, in the package's own words: a list after a sentence of the
+    // catalogue, each word as the package wrote it, never one within that sentence (D160). The
+    // variant is known when the engine is ready, a move of the state this pane follows.
+    const words = pg.snapshot.variant?.lacks ?? [];
+    if (words.length > 0 && triggers.includes("run") && language) {
+      setText(lead, t("variantLacks", { name: language.name }));
+      lacked.set(words);
+      if (!lacking.parentNode) root.insertBefore(lacking, slot);
+    } else lacking.remove();
     slot.hidden = !empty;
     const showPlaceholder =
       empty &&

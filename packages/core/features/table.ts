@@ -9,7 +9,7 @@
  */
 import { type FeatureDeclarations, type Placement, siteSettings } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
-import type { Manifest } from "../../protocol/index.ts";
+import { declaredFeatures, type Manifest } from "../../protocol/index.ts";
 import { stepsIn, variantsAt } from "../../protocol/roles.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
@@ -112,10 +112,10 @@ export const FEATURES: readonly AnyFeatureRow[] = [
   },
   {
     name: "input-live",
-    // A variant of the package's workers asks the reader while it runs (D97). In before the first
-    // start, so the host names `input` at `initialize`.
+    // A worker of the package asks the reader while it runs, in a variant or on the remote (D97,
+    // D160). In before the first start, so the host names `input` at `initialize`.
     when: {
-      manifest: (m) => m.workers.some((w) => w.variants.some((v) => v.features?.includes("input"))),
+      manifest: (m) => m.workers.some((w) => declaredFeatures(w).includes("input")),
     },
     load: () => import("./input-live.ts").then((m) => m.inputLive),
   },

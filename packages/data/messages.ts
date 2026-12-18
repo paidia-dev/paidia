@@ -92,6 +92,8 @@ export interface Messages {
   missingFeatures: string;
   /** Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). */
   degraded: string;
+  /** Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser. */
+  variantLacks: string;
   /** Name of the row of tabs, one per output. @max 18 */
   outputsLabel: string;
   /** Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. @max 32 */
@@ -120,6 +122,8 @@ export interface Messages {
   restartingUnnamed: string;
   /** The engine did not start. */
   engineFailed: string;
+  /** Said beside Run and in the output when the engine cannot start because no build of the language runs here (each needs something this page, its settings or the browser lacks, such as threads) and no server of the site takes it. "Here" names no cause: do not blame the browser, which is often not why. */
+  noVariant: string;
   /** The language server (the part that gives hints and errors) starts. */
   serverStarting: string;
   /** The language server stopped working. */

@@ -637,6 +637,11 @@ export const API: ElementApi[] = [
         "",
         "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94).",
       ),
+      m(
+        "lacks",
+        "",
+        "A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160).",
+      ),
       m("remote", "", "The question whether the code may go to the site's remote, in an output."),
       m("remote-text", "", "Its words, with the host's name."),
       m("remote-send", "", "Its button that agrees and runs."),
@@ -828,6 +833,11 @@ export const API: ElementApi[] = [
         "degraded",
         "",
         "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94).",
+      ),
+      m(
+        "lacks",
+        "",
+        "A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160).",
       ),
       m("remote", "", "The question whether the code may go to the site's remote, in an output."),
       m("remote-text", "", "Its words, with the host's name."),

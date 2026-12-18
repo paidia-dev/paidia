@@ -24,7 +24,8 @@
  *   switch says so (D122).
  *
  * The table loads it, before the first start (so the host names `checking` at `initialize`), for a
- * package whose workers have a variant that declares `steps`, `checking` or `inspect`; a page
+ * package whose workers declare `steps`, `checking` or `inspect`, in a variant or for the remote
+ * (`declaredFeatures`); a page
  * whose package declares none downloads none of it. Its parts draw it in the editor
  * (`editor/stepper.ts`) and over the lines of `plain` and `none` (`editor/stepper-lines.ts`); the
  * controls and the item views call its API (D95). While the reader steps, what follows the cursor

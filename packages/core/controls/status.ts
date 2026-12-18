@@ -56,6 +56,7 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
     case "restarting":
       return name ? t("restarting", { name }) : t("restartingUnnamed");
     case "failed":
+      if (state.error?.code === "no-variant") return t("noVariant");
       return state.error?.message ?? t("engineFailed");
   }
   if (state.engine === "ready" && state.server === "starting") return t("serverStarting");
@@ -82,10 +83,12 @@ export function runningStatus(
 export function failureText(
   snapshot: {
     status: string;
-    error?: { message: string; step?: string; ms?: number };
+    error?: { code?: string; message: string; step?: string; ms?: number };
   },
   t: Translator = pageLanguage(),
 ): string | undefined {
+  // No variant of the package runs in this browser (D160): the reader's words, not the developer's.
+  if (snapshot.error?.code === "no-variant") return t("noVariant");
   if (snapshot.status === "timeout") {
     const step = snapshot.error?.step;
     const ms = snapshot.error?.ms;

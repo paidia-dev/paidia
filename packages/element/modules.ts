@@ -595,7 +595,7 @@ export const MODULES = {
     holds:
       "the `input-live` feature (D97): a running program's request for a line, `snapshot.asking`, `playground-ask`, `answer()`",
     by: [
-      "a package whose workers have a variant that declares the feature `input`, once its connection is made",
+      "a package whose workers declare the feature `input`, in a variant or for the remote, once its connection is made",
     ],
     loads: "near",
     needs: ["playground"],
@@ -606,7 +606,7 @@ export const MODULES = {
     holds:
       "the `steps` feature (D95): stepping, what the worker still checks, the lines in view, a tag's detail; `snapshot.checked`, `snapshot.checking`",
     by: [
-      "a package whose workers have a variant that declares `steps`, `checking` or `inspect`, once its connection is made",
+      "a package whose workers declare `steps`, `checking` or `inspect`, in a variant or for the remote, once its connection is made",
     ],
     loads: "near",
     needs: ["playground"],

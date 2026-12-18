@@ -3,17 +3,19 @@
  * engine as it restarts, over an engine whose states the test sets.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SkippedVariant } from "../../data/snapshot.ts";
 import type { EngineState } from "../../kernel/engine.ts";
 import type { Manifest } from "../../protocol/index.ts";
+import { createPlayground } from "../facade.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
-import { createModel, type Model } from "./model.ts";
+import { createModel } from "./model.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.get(scope),
 }));
 
-const models: Model[] = [];
+const models: { dispose(): void }[] = [];
 afterEach(() => {
   for (const m of models.splice(0)) m.dispose();
 });
@@ -104,5 +106,104 @@ describe("the engine's error", () => {
     engine.failure = undefined;
     engine.set({ kind: "ready", variant: 0 });
     expect(error()).toBeUndefined();
+  });
+});
+
+describe("the variant the engine runs (D160)", () => {
+  const variant = (extra: object) => ({
+    runtime: "js",
+    entry: "w.js",
+    files: [],
+    policy: "eval",
+    ...extra,
+  });
+  const twoVariants = {
+    ...toy,
+    workers: [
+      {
+        id: "w",
+        serves: ["outputs"],
+        variants: [
+          variant({ runtime: "wasm", requires: ["threads"] }),
+          variant({ lacks: ["one core"] }),
+        ],
+      },
+    ],
+  } as unknown as Manifest;
+
+  it("is in the state once the engine is ready: its index, where it runs, what it lacks and what it passed over", async () => {
+    const engine = new FakeEngine();
+    fakes.set(
+      "variant",
+      fakeRegistry(async () => fakeLanguage({ manifest: twoVariants, engine })),
+    );
+    const model = createModel({ language: "toy", code: "a", scope: "variant" });
+    models.push(model);
+    const seen: unknown[] = [];
+    const selected = model.select((s) => s.variant);
+    selected.subscribe(() => seen.push(selected.get()));
+    await model.ready;
+    expect(model.snapshot.variant).toBeUndefined();
+    const skipped: SkippedVariant = {
+      index: 0,
+      kind: "unmet",
+      requires: ["threads"],
+      reason: "threads: none",
+    };
+    const { index: _, ...fallback } = skipped;
+    engine.set({ kind: "ready", variant: 1, fallbackInfo: fallback, skipped: [skipped] });
+    const expected = {
+      index: 1,
+      where: "browser",
+      lacks: ["one core"],
+      skipped: [skipped],
+    };
+    expect(model.snapshot.variant).toEqual(expected);
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual(expected));
+    // Why the first did not run is the state's too, as for a probe or a refusal.
+    expect(model.snapshot.state.variant).toMatchObject({ fallback });
+  });
+
+  it("runs on the remote with nothing lacking", async () => {
+    const engine = new FakeEngine();
+    (engine.remoteWorkers as string[]).push("w");
+    fakes.set(
+      "variant-remote",
+      fakeRegistry(async () => fakeLanguage({ manifest: twoVariants, engine })),
+    );
+    const model = createModel({ language: "toy", code: "a", scope: "variant-remote" });
+    models.push(model);
+    await model.ready;
+    engine.set({ kind: "ready", variant: 1 });
+    expect(model.snapshot.variant).toMatchObject({
+      index: 1,
+      where: "remote",
+      lacks: [],
+      skipped: [],
+    });
+  });
+
+  it("loads the steps feature for a worker that steps on the remote only", async () => {
+    const remoteOnly = {
+      ...toy,
+      workers: [
+        {
+          id: "w",
+          serves: ["outputs"],
+          variants: [],
+          remote: { build: "a".repeat(64), features: ["steps"] },
+        },
+      ],
+    } as unknown as Manifest;
+    const engine = new FakeEngine();
+    fakes.set(
+      "remote-steps",
+      fakeRegistry(async () => fakeLanguage({ manifest: remoteOnly, engine })),
+    );
+    // The playground, with the core's table of features: `steps` is in once the package is.
+    const pg = createPlayground({ language: "toy", code: "a", scope: "remote-steps" });
+    models.push(pg);
+    await pg.ready;
+    expect(pg.snapshot).toHaveProperty("checking", []);
   });
 });
