@@ -568,6 +568,15 @@ requests(), close() }`: `requests()` is what the page fetched since the last cal
 fetches nothing). The handle calls the element's public members only (docs/elements.md), so a
 test written with it survives changes inside the framework.
 
+A package that runs on a remote is tested through one: `startTestServer({ dir, remote: { url,
+token } })` names it (a loopback remote: `startEngineServer` of `@paidia/remote/testing`, which
+must take the test server's origin). The server adds the remote to the page's `connect-src`, and
+tells the harness page (`packages.test-harness`, served beside the directory) where it is at
+`/__remote`, with a fresh ticket at each `/__ticket`. `window.harness.playground(id, host, {
+code, remote: true })` draws a playground of the package into a new `#<host>` that runs there,
+every worker on the remote first: its Run names the remote's host, and a press of it is the
+reader's consent (D118). The page names the remote from its server, never from its URL.
+
 ## In your own repository
 
 A language of your own lives in your project: its workers, grammar and examples, a flake

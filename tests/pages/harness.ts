@@ -24,6 +24,7 @@ import { FEATURES } from "../../packages/core/features/table.ts";
 import { createModel, type Model } from "../../packages/core/model/model.ts";
 import type { PlaygroundUpdate } from "../../packages/core/model/types.ts";
 import { createTranslator } from "../../packages/core/i18n.ts";
+import { mountPlayground } from "../../packages/view/playground.ts";
 import { regionContext } from "../../packages/view/regions.ts";
 import { frozenFeature } from "../../packages/view/item.ts";
 import {
@@ -56,7 +57,7 @@ interface Index {
 
 const engines = new Map<string, { engine: Engine; client: Client }>();
 /** The playgrounds `editorPart` made, by the id of their editor's host. */
-const playgrounds = new Map<string, Model>();
+const playgrounds = new Map<string, Pick<Model, "update">>();
 const editors = new Map<string, Editor>();
 const sessions = new Map<string, LspSession>();
 /** What the page sent each engine, by method: for tests. */
@@ -132,6 +133,18 @@ function get(id: string) {
   const found = engines.get(id);
   if (!found) throw new Error(`${id} is not loaded`);
   return found;
+}
+
+/** The remote the test server names, once the page has named it (`harness.playground`). */
+let remoteNamed: Promise<void> | undefined;
+
+/** Names the remote the test server says, as `test`: its URL, and its tickets from the server. */
+async function nameRemote(): Promise<void> {
+  const told = (await (await fetch("/__remote")).json()) as { url: string; ticket: boolean };
+  const ticket = async () => (await fetch("/__ticket")).text();
+  configure({
+    remotes: { test: { url: told.url, prefer: "remote", ...(told.ticket ? { ticket } : {}) } },
+  });
 }
 
 /** What `editorPart`'s feature draws at the start of the code: the rung it was made for. */
@@ -327,6 +340,28 @@ const harness = {
     document.body.append(element);
     playgrounds.set(host, pg);
     await pg.attach(element);
+  },
+  /**
+   * A playground of the package, drawn with its whole view (toolbar, outputs) into a new element
+   * `#<host>`, as the element draws one. With `remote`, it runs on the remote the test server names (`/__remote`,
+   * `startTestServer({ remote })`), every worker there first: the page configures it from its
+   * server, never from its URL. Run then asks the reader before it sends the code.
+   */
+  async playground(id: string, host: string, options: { code?: string; remote?: boolean } = {}) {
+    const { code = "", remote = false } = options;
+    configure({ base: "/" });
+    // The page names its remotes once, before a playground runs (D93).
+    if (remote) {
+      remoteNamed ??= nameRemote();
+      await remoteNamed;
+    }
+    // The documented playground, with every feature its view draws, as the element makes it.
+    const pg = createPlayground({ language: id, code, ...(remote ? { remote: "test" } : {}) });
+    const element = document.createElement("div");
+    element.id = host;
+    document.body.append(element);
+    playgrounds.set(host, pg);
+    mountPlayground(element, pg, {});
   },
   update(host: string, changes: PlaygroundUpdate) {
     playgrounds.get(host)?.update(changes);

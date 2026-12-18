@@ -14,7 +14,11 @@
  *
  * The directory at `base` (default `/`) is the playgrounds directory; one at
  * `chat/paidia/` (a nested base, precompressed) is served too when there.
- * `GET /__requests` returns the log and clears it.
+ * `GET /__requests` returns the log and clears it. With `remote`, `GET /__remote` says where it
+ * is (`{ url, ticket }`, the harness page reads it) and `GET /__ticket` gives a fresh ticket; the
+ * log holds none of the three. Those two answer only a GET for the server's own host
+ * (`127.0.0.1:<port>`) from its own pages or from no page: another site, or a name rebound to
+ * loopback, gets no ticket.
  *
  * As a command (a Playwright `webServer`), the bin `paidia-test-server` of `@paidia/core`
  * (`serve-cli.ts`), or this file run by Node:
@@ -24,7 +28,7 @@
  * It reads nothing but the directory it serves.
  */
 import { existsSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server } from "node:http";
 import { join } from "node:path";
 import { mergeCsp, trustedTypesAdditions } from "../headers/index.ts";
 import type { RemoteOptions } from "../conformance/remote-host.ts";
@@ -76,11 +80,16 @@ const common = {
 };
 
 export function startTestServer(options: TestServerOptions): Promise<TestServer> {
-  const { dir, port = 0, mode = "full", base = "/", trustedTypes } = options;
+  const { dir, port = 0, mode = "full", base = "/", trustedTypes, remote } = options;
+  // The page connects to the remote: its origin, as `paidia headers --connect` adds it.
+  const connected =
+    remote === undefined
+      ? PAGE_CSP
+      : mergeCsp(PAGE_CSP, { "connect-src": [new URL(remote.url).origin] });
   const pageCsp =
     trustedTypes === undefined
-      ? PAGE_CSP
-      : `${PAGE_CSP}; ${mergeCsp("", trustedTypesAdditions(trustedTypes === true ? [] : trustedTypes))}`;
+      ? connected
+      : `${connected}; ${mergeCsp("", trustedTypesAdditions(trustedTypes === true ? [] : trustedTypes))}`;
   const siteHeaders = (): Record<string, string> =>
     mode === "none"
       ? {}
@@ -97,12 +106,45 @@ export function startTestServer(options: TestServerOptions): Promise<TestServer>
   ].map(toNodeHandler);
 
   let log: string[] = [];
+  // `127.0.0.1:<port>` once it listens.
+  let self = "";
+  // A request for the remote's endpoints from this server's own pages, or from no page.
+  const ours = (request: IncomingMessage): number =>
+    request.method !== "GET"
+      ? 405
+      : request.headers.host !== self ||
+          (request.headers.origin !== undefined && request.headers.origin !== `http://${self}`)
+        ? 403
+        : 200;
+  const fresh = { ...common, "Cache-Control": "no-store" };
   const server: Server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     if (url.pathname === "/__requests") {
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(JSON.stringify(log));
       log = [];
+      return;
+    }
+    const token = remote?.token;
+    if (remote && (url.pathname === "/__remote" || (token && url.pathname === "/__ticket"))) {
+      const status = ours(request);
+      if (status !== 200) {
+        response.writeHead(status, { ...fresh, "Content-Type": "text/plain" });
+        response.end(status === 405 ? "GET only" : "not this server's page");
+      } else if (!token || url.pathname === "/__remote") {
+        response.writeHead(200, { ...fresh, "Content-Type": "application/json" });
+        response.end(JSON.stringify({ url: remote.url, ticket: token !== undefined }));
+      } else
+        token().then(
+          (ticket) => {
+            response.writeHead(200, { ...fresh, "Content-Type": "text/plain" });
+            response.end(ticket);
+          },
+          () => {
+            response.writeHead(500, { ...fresh, "Content-Type": "text/plain" });
+            response.end("no ticket");
+          },
+        );
       return;
     }
     log.push(`${request.method} ${url.pathname}`);
@@ -121,6 +163,7 @@ export function startTestServer(options: TestServerOptions): Promise<TestServer>
     server.listen(port, "127.0.0.1", () => {
       const address = server.address();
       const bound = typeof address === "object" && address ? address.port : port;
+      self = `127.0.0.1:${bound}`;
       resolve({
         url: `http://127.0.0.1:${bound}`,
         requests: () => {
