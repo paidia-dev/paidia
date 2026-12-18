@@ -480,8 +480,9 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   (a click on its text, or its `accesskey`) and their `<input form>` (Enter in it, when the site's
   button submits that form) press the site's own button too: the browser clicks the button, and
   that click names no act (so it runs no foreign document) but runs the page's own code as the
-  button would. Such a site strips `data-pg-act`, `command`, `commandfor`, `for`, `form` and
-  `accesskey` from that markup, and gives `command: true` only to a control whose press may come
-  from anyone. `commandfor` also opens the site's `<dialog>`, which gives its first button the
-  focus: Enter or Space there is the reader's press, as after the site's own script moved the
-  focus.
+  button would. Such a site strips `data-pg-act`, `command`, `commandfor`, `popovertarget`,
+  `for`, `form` and `accesskey` from that markup, and gives `command: true` only to a control
+  whose press may come from anyone. `commandfor` also opens the site's `<dialog>`, which gives its
+  first button the focus, and `popovertarget` opens the site's popover, which gives the focus to
+  an `autofocus` element in it: Enter or Space there is the reader's press, as after the site's
+  own script moved the focus.
