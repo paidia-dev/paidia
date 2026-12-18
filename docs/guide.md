@@ -115,6 +115,17 @@ by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of thes
 `application/vnd.playground.<name>+json`), `image/svg+xml`. The host draws them in the page's
 style. Prefer them to a renderer of your own.
 
+**Stepping and goals** (D95, protocol §5.2.1). A language that checks its document a step at a
+time (a sentence, a tactic), as a proof assistant does, answers `playground/step` with where the
+checked text ends, says what it is still checking (`playground/checking`), hears the lines the
+reader sees (`playground/viewRange`) and gives a tag's detail (`playground/inspect`). Its items
+show goals (the kind `application/vnd.playground.goals+json`) and `tags` on `text/plain` and
+`code` items: spans the reader points at, each by an `id` of its item, which then needs an `id`.
+Declare `steps`, `checking` and `inspect` in the `features` of the variants that have them (§3).
+In TypeScript, `serve()` takes `step`, `inspect` and `viewRange` handlers and returns a
+`Serving`, whose `checking(document, ranges)` sends what is still checked; the page draws the
+Step controls (`toolbar="step-back step step-to"`).
+
 **In TypeScript**, `serve()` does all of this: you write the handlers
 (`templates/typescript/src/server.ts`). Import it from `@paidia/worker`, and the protocol's
 types from `@paidia/protocol`: npm packages, installed as
