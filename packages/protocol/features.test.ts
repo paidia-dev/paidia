@@ -81,7 +81,7 @@ describe("features lists", () => {
     expect(is(serverCapability, { ...out, features: Array(65).fill("a") })).toBe(false);
   });
 
-  it("the kinds the host renders are read from initialize, and a list with a bad name is none", () => {
+  it("the kinds the host renders are read from initialize, each one this version can read", () => {
     const params = (kinds: unknown) => ({
       capabilities: { experimental: { playground: { version: 1, kinds, features: [] } } },
     });
@@ -89,7 +89,11 @@ describe("features lists", () => {
     const goals = "application/vnd.playground.goals+json";
     const listed = ["text/plain", goals, "application/vnd.acme.plot+json"];
     expect(hostKinds(params(listed))).toEqual(listed);
-    expect(hostKinds(params(["text/plain", "not a kind"]))).toEqual([]);
+    // A later version's kinds, or a name that is none, are left out; the rest are kept.
+    expect(hostKinds(params(["text/plain", "text/markdown", goals, "image/png", 3]))).toEqual([
+      "text/plain",
+      goals,
+    ]);
     expect(hostKinds(params("text/plain"))).toEqual([]);
     expect(hostKinds(null)).toEqual([]);
   });

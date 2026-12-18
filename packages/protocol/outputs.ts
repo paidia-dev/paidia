@@ -556,12 +556,15 @@ export function hostNegotiation(params: unknown): { features: string[]; locale?:
 }
 
 /**
- * The item kinds the host renders, from `initialize`'s params; none if the list is not valid.
- * Apart from `hostNegotiation`, which the kernel reads too: only a worker needs the kinds.
+ * The item kinds the host renders, from `initialize`'s params: each entry of the list that names a
+ * kind this version knows or a package's own (`application/vnd.<name>+json`); a later version's
+ * kind is left out, and the rest kept (version 1 adds kinds, docs/protocol.md section 7). None if
+ * there is no list. Apart from `hostNegotiation`, which the kernel reads too: only a worker needs
+ * the kinds.
  */
 export function hostKinds(params: unknown): string[] {
   const kinds = member(params, "capabilities", "experimental", "playground", "kinds");
-  return is(array(kind), kinds) ? kinds : [];
+  return Array.isArray(kinds) ? kinds.filter((k): k is string => is(kind, k)) : [];
 }
 
 /** The features the worker named in its `initialize` result; none if the list is not valid. */
