@@ -312,6 +312,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       return `${location.pathname}${location.search}${name ? `#${name}` : ""}`;
     },
     runTimeout: (ms) => ms,
+    followDelay: (ms) => ms,
     // The attached `<pre>`'s text is the page's; the next model watches it.
     attach: () => {},
     unstyled: () => refreshStyles(),

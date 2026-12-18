@@ -568,7 +568,7 @@ export interface PlaygroundOptions {
    * page's own text, like `argv`.
    */
   files?: readonly { readonly name: string; readonly text: string }[];
-  /** How long the cursor rests before what follows it (a checked step, D95) moves there, in ms. */
+  /** How long the cursor rests before an output that follows it is produced again, in ms (D95): 250 by default, 0 at once. */
   followDelay?: number;
   /** A ceiling for a whole `run()`, in ms (default none). */
   runTimeout?: number;

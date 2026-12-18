@@ -30,6 +30,7 @@ describe("what content may set", () => {
       "attach",
       "base",
       "chrome",
+      "follow-delay",
       "language",
       "load",
       "name",

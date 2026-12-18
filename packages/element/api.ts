@@ -258,6 +258,8 @@ export const API: ElementApi[] = [
       storage: "Where edits are kept: `none` (default), `local`, `session`, `indexeddb`.",
       "storage-key": "The key edits are kept under; by default the page and the share name.",
       "run-timeout": "Milliseconds before a run is stopped.",
+      "follow-delay":
+        'Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps (D95), it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content.',
       precompute:
         "Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing.",
       autorun:
@@ -348,6 +350,11 @@ export const API: ElementApi[] = [
         "runTimeout",
         "number | undefined",
         "As the `run-timeout` attribute: undefined when absent or not a number above zero.",
+      ),
+      m(
+        "followDelay",
+        "number | undefined",
+        "As the `follow-delay` attribute: undefined when absent or not a number; below 0 counts as 0.",
       ),
       m("unstyled", "boolean", "As the `unstyled` attribute."),
       m("autorun", "boolean", "As the `autorun` attribute."),
