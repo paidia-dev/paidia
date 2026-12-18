@@ -13,6 +13,7 @@ import {
   REMOTE_PROTOCOL,
   REMOTE_SUBPROTOCOL,
   type RemoteWorker,
+  sha256Hex,
   signRemoteToken,
   workerBuild,
 } from "../protocol/index.ts";
@@ -730,6 +731,21 @@ describe("setup", () => {
     const found = await loadEngines([relative(process.cwd(), engines)]);
     expect([...found.values()].every((e) => isAbsolute(e.dir))).toBe(true);
     expect(found.size).toBe(2);
+  });
+
+  it("loads an engine whose variant names a requirement this remote does not know, as a page does (D160)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "remote-requires-"));
+    const from = join(engines, `echo.${echoBuild}`);
+    const manifest = JSON.parse(await readFile(join(from, "manifest.json"), "utf8"));
+    manifest.workers[0].variants[0].requires = ["gpu"];
+    const bytes = JSON.stringify(manifest);
+    const build = await sha256Hex(new TextEncoder().encode(bytes));
+    const name = `echo.${build}`;
+    await cp(from, join(dir, name), { recursive: true });
+    await writeFile(join(dir, name, "manifest.json"), bytes);
+    const spec = JSON.parse(await readFile(join(dir, name, "remote.json"), "utf8"));
+    await writeFile(join(dir, name, "remote.json"), JSON.stringify({ ...spec, build }));
+    expect([...(await loadEngines([dir])).keys()]).toEqual([name]);
   });
 
   it("refuses an engine whose manifest is not its build", async () => {

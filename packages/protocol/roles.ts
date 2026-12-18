@@ -4,8 +4,10 @@
  * workers a role needs, and what a reader downloads for it. One module for the build (the
  * index's `variants[].roles`) and the host (Run's size label, the engine's fetch), so both
  * count the same: a file two workers list is stored once under `blobs/<hash>` and counts once.
+ * Also what the workers declare beside their files, read the same way by the page and the kit:
+ * the variants at an index, what they lack, and the features a worker uses wherever it runs.
  */
-import type { FileEntry, Manifest, Variant } from "./manifest.ts";
+import type { FileEntry, Manifest, Variant, WorkerDecl } from "./manifest.ts";
 
 /** What a worker does for the page: `outputs` runs Run and the other outputs, `lsp` answers the editor. */
 export type Role = "outputs" | "lsp";
@@ -71,14 +73,12 @@ export function variantCount(manifest: Pick<Manifest, "workers">): number {
 }
 
 /**
- * The package steps: a variant of its workers steps, says what it checks or gives a tag's detail
- * (D95). The `steps` feature loads for it, and the step controls are there.
+ * The package steps: a worker steps, says what it checks or gives a tag's detail, in a variant or
+ * on the remote (D95, D160). The `steps` feature loads for it, and the step controls are there.
  */
 export function stepsIn(manifest: Pick<Manifest, "workers">): boolean {
   return manifest.workers.some((w) =>
-    w.variants.some((v) =>
-      v.features?.some((f) => f === "steps" || f === "checking" || f === "inspect"),
-    ),
+    declaredFeatures(w).some((f) => f === "steps" || f === "checking" || f === "inspect"),
   );
 }
 
@@ -91,6 +91,25 @@ export function variantsAt(
   index: number,
 ): (Variant | undefined)[] {
   return manifest.workers.map((w) => w.variants[Math.min(index, w.variants.length - 1)]);
+}
+
+/**
+ * The features a worker declares wherever it runs (D84, D160): each variant's `features` and its
+ * remote's, each once. What a page loads before the first start and what the kit checks read
+ * this, so that a worker that runs only on a remote is served as a variant is.
+ */
+export function declaredFeatures(worker: Pick<WorkerDecl, "variants" | "remote">): string[] {
+  return [
+    ...new Set([
+      ...worker.variants.flatMap((v) => v.features ?? []),
+      ...(worker.remote?.features ?? []),
+    ]),
+  ];
+}
+
+/** What the variants at `index` lack, in the package's words (`lacks`, D160): each word once. */
+export function lacksAt(manifest: Pick<Manifest, "workers">, index: number): string[] {
+  return [...new Set(variantsAt(manifest, index).flatMap((v) => v?.lacks ?? []))];
 }
 
 /**

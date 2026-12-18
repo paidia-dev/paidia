@@ -80,6 +80,7 @@ export {
   type Probe,
   type ProjectDecl,
   type RemoteDecl,
+  type Requirement,
   type Variant,
   type WorkerDecl,
 } from "./manifest.ts";

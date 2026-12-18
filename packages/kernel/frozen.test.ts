@@ -63,7 +63,7 @@ describe("what the kernel checks with (D111)", () => {
   });
 
   it("is found in the sources: what is imported, and the parts of it", () => {
-    for (const name of ["manifestSchema", "directoryIndex", "readBefore", "ROLES"])
+    for (const name of ["hostManifestSchema", "directoryIndex", "readBefore", "ROLES"])
       expect(names).toContain(name);
     for (const name of ["variant", "PROBES", "POLICIES", "outputDecl", "KINDS", "beforeSchema"])
       expect(used).toContain(name);
@@ -72,7 +72,7 @@ describe("what the kernel checks with (D111)", () => {
   });
 
   it("refuses a new check for a manifest or an index", () => {
-    for (const schema of [protocol.manifestSchema, protocol.directoryIndex])
+    for (const schema of [protocol.hostManifestSchema, protocol.directoryIndex])
       expect(() => Object.assign(schema, { check: () => true })).toThrow(TypeError);
   });
 });

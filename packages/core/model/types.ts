@@ -16,6 +16,7 @@ import type {
   RangeInput,
   RunInfo,
   RunResult,
+  SkippedVariant,
 } from "../../data/snapshot.ts";
 import {
   type OutputDecl,
@@ -172,6 +173,24 @@ export interface PlaygroundState {
 }
 
 /**
+ * The variant the engine chose (D8, D160), the snapshot's `variant`: chosen once, at its first
+ * start, by the requirements and probes of each variant in the package's order, and kept across
+ * restarts. Its runtime, and why the first did not run, are `state.variant`'s. With no variant
+ * possible there is none: the engine is `failed` with the error `no-variant`, whose `requires`
+ * names what was unmet.
+ */
+export interface VariantState {
+  /** Its index in each worker's `variants` (a worker with fewer runs its last). */
+  index: number;
+  /** Where the code a run evaluates goes: the reader's browser, or the site's remote (D93). */
+  where: "browser" | "remote";
+  /** What it lacks, in the package's words (`variants[].lacks`); none on the remote. */
+  lacks: readonly string[];
+  /** Each better variant the engine passed over, in order, and why. */
+  skipped: readonly SkippedVariant[];
+}
+
+/**
  * This playground and the remote the site operates (D93): where its code runs, and whether the
  * reader has agreed that it goes there. Present only when the playground has a remote.
  */
@@ -228,6 +247,8 @@ export interface ModelSnapshot {
   readonly prelude: string | undefined;
   readonly tests: string | undefined;
   readonly state: PlaygroundState;
+  /** The variant of the package's workers that runs, once the engine is ready (D160). */
+  readonly variant?: VariantState | undefined;
   /**
    * The states the playground is in, sorted, for `:state()` (D137): the model's own (`loading`,
    * `failed`, `idle`, `activating`, `ready`, `restarting`, `running`, `stale`, `server-starting`,

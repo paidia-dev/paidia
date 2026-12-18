@@ -168,7 +168,11 @@ export function unknown(): Schema<unknown> {
   return make("unknown", () => true);
 }
 
-export function array<T>(item: Schema<T>, options: { maxItems?: number } = {}): Schema<T[]> {
+/** An array of `item`: at most `maxItems`, and with `unique` no item twice (compared by `===`). */
+export function array<T>(
+  item: Schema<T>,
+  options: { maxItems?: number; unique?: boolean } = {},
+): Schema<T[]> {
   return make(
     "array",
     (value, path, issues) => {
@@ -178,6 +182,10 @@ export function array<T>(item: Schema<T>, options: { maxItems?: number } = {}): 
       }
       if (options.maxItems !== undefined && value.length > options.maxItems) {
         issues.push({ path, message: `more than ${options.maxItems} items` });
+        return false;
+      }
+      if (options.unique && new Set(value).size !== value.length) {
+        issues.push({ path, message: "an item appears twice" });
         return false;
       }
       let ok = true;

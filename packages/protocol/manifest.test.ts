@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
 import { toyManifest } from "./fixtures.ts";
-import { downloadSize, MAX_LICENSE_LENGTH, manifestSchema } from "./manifest.ts";
+import {
+  downloadSize,
+  hostManifestSchema,
+  MAX_LACKS,
+  MAX_LICENSE_LENGTH,
+  MAX_REQUIRES,
+  manifestSchema,
+} from "./manifest.ts";
 import { formatIssues, validate } from "./schema.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: these tests break manifests on purpose, into shapes no type allows.
@@ -53,6 +60,57 @@ describe("manifest", () => {
     expect(check(m)).toBe("ok");
     m.workers[0].variants = [];
     expect(check(m)).toBe("ok");
+  });
+
+  it("accepts a variant's requirements and what it lacks, and a remote's features (D160)", () => {
+    const m = toyManifest() as Loose;
+    m.workers[0].variants[0].requires = ["threads"];
+    m.workers[0].variants[0].lacks = Array.from({ length: MAX_LACKS }, (_, i) => `lack ${i}`);
+    m.workers[0].remote = { build: "a".repeat(64), features: ["steps"] };
+    expect(check(m)).toBe("ok");
+  });
+
+  it("lets a host read a requirement it does not know, which a package may not name (D160)", () => {
+    const m = toyManifest() as Loose;
+    m.workers[0].variants[0].requires = ["gpu"];
+    expect(validate(hostManifestSchema, m).ok).toBe(true);
+    expect(check(m)).toContain('"gpu" is not a requirement');
+  });
+
+  it("keeps what a variant lacks to visible words of one line, a bidirectional run inside one (D160)", () => {
+    const m = toyManifest() as Loose;
+    m.workers[0].variants[0].lacks = ["بدون\u200cرشته", "no 👩\u200d💻", "one core"];
+    expect(check(m)).toBe("ok");
+  });
+
+  type Case = [string, (v: Loose) => unknown, string];
+  const lackWith = (c: string): Case => [
+    `a lack with U+${c.codePointAt(0)?.toString(16).padStart(4, "0")}`,
+    (v) => (v.lacks = [`one${c}core`]),
+    "lacks",
+  ];
+  it.each<Case>([
+    ["a requirement named twice", (v: Loose) => (v.requires = ["threads", "threads"]), "requires"],
+    ["a requirement that is no word", (v: Loose) => (v.requires = ["two words"]), "requires"],
+    [
+      "too many requirements",
+      (v: Loose) => (v.requires = Array.from({ length: MAX_REQUIRES + 1 }, (_, i) => `r${i}`)),
+      "requires",
+    ],
+    ["more lacks than eight", (v: Loose) => (v.lacks = Array(MAX_LACKS + 1).fill("x")), "lacks"],
+    ["a lack longer than a label", (v: Loose) => (v.lacks = ["x".repeat(65)]), "lacks"],
+    ["an empty lack", (v: Loose) => (v.lacks = [""]), "lacks"],
+    ...["\n", "\r", "\u0000", "\u0085", "\u2028", "\u2029", "\u202e", "\u2067"].map(lackWith),
+    ["a lack of invisible characters only", (v: Loose) => (v.lacks = ["\u200b \u00a0"]), "lacks"],
+    ["a lack of a filler only", (v: Loose) => (v.lacks = ["\u3164"]), "lacks"],
+    ["a lack of the blank Braille pattern only", (v: Loose) => (v.lacks = ["\u2800 "]), "lacks"],
+    ["a lack of a combining mark only", (v: Loose) => (v.lacks = ["\u0301"]), "lacks"],
+    ["a lack with a tag character", (v: Loose) => (v.lacks = ["a\u{E0041}"]), "lacks"],
+  ])("refuses a variant with %s (D160)", (_, change, expected) => {
+    const m = toyManifest() as Loose;
+    change(m.workers[0].variants[0]);
+    expect(validate(hostManifestSchema, m).ok).toBe(false);
+    expect(check(m)).toContain(expected);
   });
 
   describe("a file in parts", () => {

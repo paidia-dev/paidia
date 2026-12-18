@@ -157,7 +157,15 @@ export function validateSnapshot(value: unknown): SnapshotCheck {
   return errors.length === 0 ? { ok: true, snapshot, errors: [] } : { ok: false, snapshot, errors };
 }
 
-/** Why a package's first variant did not run: no variant's probes pass, or the frame refused it. */
+/**
+ * Why a package's first variant did not run: a requirement does not hold here (`unmet`, with the
+ * reason in a developer's words, D160; a word the host does not know is unmet too), its probes
+ * fail (`missing`), or the frame refused it.
+ */
 export type Fallback =
+  | { kind: "unmet"; requires: string[]; reason: string }
   | { kind: "missing"; probes: Probe[] }
   | { kind: "refused"; error: PlaygroundError };
+
+/** A variant better than the one in use that the engine did not run, by index, and why (D160). */
+export type SkippedVariant = Fallback & { index: number };

@@ -250,3 +250,15 @@ describe("expand", () => {
     await expect(expand(dir, "*.wasm")).rejects.toThrow(/matches no file/);
   });
 });
+
+describe("assemble's requirements", () => {
+  it("refuses a requirement this version does not know, which a host would skip (D160)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "assemble-"));
+    await cp(echo, dir, { recursive: true });
+    const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+    const first = source.workers[0]?.variants[0];
+    if (!first) throw new Error("the echo fixture has a variant");
+    first.requires = ["gpu"];
+    await expect(assemble(dir, source)).rejects.toThrow(/"gpu" is not a requirement/);
+  });
+});

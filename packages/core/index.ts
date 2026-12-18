@@ -167,6 +167,7 @@ export type {
   SignatureHelp,
   StaticLines,
   StepsKeys,
+  VariantState,
 } from "./model/types.ts";
 export type { Capabilities } from "./queries/capabilities.ts";
 export type { Cell, Cells, Use } from "./cells.ts";

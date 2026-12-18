@@ -41,11 +41,12 @@ const PRINT: Record<string, (args: Args) => JsonSchema> = {
   instance: ([name]) => ({ description: `a ${name} (not JSON: structured clone only)` }),
   unknown: () => ({}),
   array: ([item, options]) => {
-    const { maxItems } = options as { maxItems?: number };
+    const { maxItems, unique } = options as { maxItems?: number; unique?: boolean };
     return {
       type: "array",
       items: json(item as Schema<unknown>),
       ...(maxItems !== undefined ? { maxItems } : {}),
+      ...(unique ? { uniqueItems: true } : {}),
     };
   },
   tuple: ([items]) => {

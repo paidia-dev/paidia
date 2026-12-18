@@ -25,7 +25,7 @@ import {
   formatIssues,
   type IndexPackage,
   type Manifest,
-  manifestSchema,
+  hostManifestSchema,
   PlaygroundError,
   validate,
 } from "../protocol/index.ts";
@@ -423,7 +423,7 @@ export class Catalog {
     const base = new URL(found.path.endsWith("/") ? found.path : `${found.path}/`, this.base);
     const manifestUrl = new URL("manifest.json", base);
     const loaded = await this.#manifest(manifestUrl, found.hash, pin !== undefined);
-    const result = validate(manifestSchema, loaded.json);
+    const result = validate(hostManifestSchema, loaded.json);
     if (!result.ok)
       throw new PlaygroundError("package-invalid", `${found.id}: ${formatIssues(result.issues)}`, {
         url: manifestUrl.href,

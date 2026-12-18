@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import type { FileEntry, Manifest } from "./manifest.ts";
-import { distinctBytes, roleBytes, rolesServed, workersFor } from "./roles.ts";
+import type { FileEntry, Manifest, Variant } from "./manifest.ts";
+import {
+  declaredFeatures,
+  distinctBytes,
+  lacksAt,
+  roleBytes,
+  rolesServed,
+  workersFor,
+} from "./roles.ts";
 
 const hash = (n: number) => String(n).repeat(64).slice(0, 64);
 const file = (path: string, n: number, compressed: number, extra: Partial<FileEntry> = {}) =>
@@ -54,5 +61,34 @@ describe("roles", () => {
     expect(distinctBytes([a])).toEqual({ bytes: 360, runBytes: 310 });
     // The lazy file is fetched at start as soon as one worker needs it then.
     expect(distinctBytes([a, b])).toEqual({ bytes: 380, runBytes: 380 });
+  });
+});
+
+describe("what the workers declare (D160)", () => {
+  it("gives a worker's features wherever it runs, each once (D160)", () => {
+    const only = { variants: [], remote: { build: "a".repeat(64), features: ["steps", "input"] } };
+    expect(declaredFeatures(only)).toEqual(["steps", "input"]);
+    const both = {
+      variants: [{ features: ["input"] } as Variant],
+      remote: { build: "a".repeat(64), features: ["input", "inspect"] },
+    };
+    expect(declaredFeatures(both)).toEqual(["input", "inspect"]);
+    expect(declaredFeatures({ variants: [] })).toEqual([]);
+  });
+
+  it("says what a variant lacks across the workers, the last variant standing for a shorter list (D160)", () => {
+    const worker = (...lacks: (string[] | undefined)[]) => ({
+      variants: lacks.map((l) => ({ ...(l ? { lacks: l } : {}) }) as Variant),
+    });
+    const m = {
+      workers: [
+        worker(undefined, ["one core"]),
+        worker(undefined, ["one core", "no fs"]),
+        worker(undefined),
+      ],
+    } as unknown as Pick<Manifest, "workers">;
+    expect(lacksAt(m, 0)).toEqual([]);
+    expect(lacksAt(m, 1)).toEqual(["one core", "no fs"]);
+    expect(lacksAt(m, 5)).toEqual(["one core", "no fs"]);
   });
 });

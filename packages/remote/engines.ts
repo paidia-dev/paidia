@@ -12,7 +12,7 @@ import {
   checkRemoteSpec,
   formatIssues,
   type Manifest,
-  manifestSchema,
+  hostManifestSchema,
   type RemoteSpec,
   remoteSpecSchema,
   sha256Hex,
@@ -127,7 +127,7 @@ export async function loadEngines(
       if ((await sha256Hex(manifestBytes)) !== build)
         throw new Error(`${dir}: the sha256 of manifest.json is not the directory's build`);
       const manifest = validate(
-        manifestSchema,
+        hostManifestSchema,
         JSON.parse(new TextDecoder().decode(manifestBytes)),
       );
       if (!manifest.ok) throw new Error(`${dir}/manifest.json:\n${formatIssues(manifest.issues)}`);

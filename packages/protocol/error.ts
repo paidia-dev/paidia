@@ -33,6 +33,7 @@ export const ERROR_CODES = [
   "remote-consent",
   "remote-refused",
   "remote-failed",
+  "no-variant",
 ] as const;
 export type PlaygroundErrorCode = (typeof ERROR_CODES)[number];
 
@@ -42,6 +43,8 @@ export interface PlaygroundErrorDetails {
   step?: string;
   ms?: number;
   probes?: Probe[];
+  /** `no-variant`: the requirements no variant could meet here (D160). */
+  requires?: string[];
 }
 
 /**
@@ -55,6 +58,7 @@ export class PlaygroundError extends Error {
   readonly step?: string;
   readonly ms?: number;
   readonly probes?: Probe[];
+  readonly requires?: string[];
 
   constructor(
     code: PlaygroundErrorCode,
@@ -70,6 +74,7 @@ export class PlaygroundError extends Error {
     if (details.step !== undefined) this.step = details.step;
     if (details.ms !== undefined) this.ms = details.ms;
     if (details.probes !== undefined) this.probes = details.probes;
+    if (details.requires !== undefined) this.requires = details.requires;
   }
 
   toJSON(): { code: PlaygroundErrorCode; message: string } & PlaygroundErrorDetails {
@@ -81,6 +86,7 @@ export class PlaygroundError extends Error {
       ...(this.step === undefined ? {} : { step: this.step }),
       ...(this.ms === undefined ? {} : { ms: this.ms }),
       ...(this.probes === undefined ? {} : { probes: this.probes }),
+      ...(this.requires === undefined ? {} : { requires: this.requires }),
     };
   }
 }

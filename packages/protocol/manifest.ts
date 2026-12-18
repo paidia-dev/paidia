@@ -22,7 +22,7 @@ import {
   string,
   tuple,
 } from "./schema.ts";
-import { featureList, isLocaleTag } from "./features.ts";
+import { featureList, featureName, isLocaleTag } from "./features.ts";
 import { outputDecl, ownKind } from "./outputs.ts";
 
 /**
@@ -59,6 +59,43 @@ export const PROBES = [
   "multi-memory",
 ] as const;
 export type Probe = (typeof PROBES)[number];
+
+/**
+ * What a variant may need beyond WebAssembly's features (docs/plan.md D160): `threads`, workers
+ * that share memory (`SharedArrayBuffer`, `Atomics.wait`), which only a cross-origin isolated
+ * frame has. One list per kind of need: a WebAssembly feature is a probe, never a requirement.
+ * The host judges each by feature, once, when the engine starts. A package names only these
+ * (`manifestSchema`); a host reads any well-formed word and counts one it does not know as unmet
+ * (`hostManifestSchema`), so that a package with a word a later version adds still runs its other
+ * variants on an earlier host.
+ */
+export const REQUIREMENTS = ["threads"] as const;
+export type Requirement = (typeof REQUIREMENTS)[number];
+
+/** Whether `word` is a requirement of this version's vocabulary. */
+const isRequirement = (word: string): word is Requirement =>
+  (REQUIREMENTS as readonly string[]).includes(word);
+
+/** At most this many requirements a variant names (`requires`). */
+export const MAX_REQUIRES = 8;
+
+/** At most this many words a variant says it lacks (`lacks`). */
+export const MAX_LACKS = 8;
+
+/**
+ * One of a variant's `lacks`: one line, drawn as text where the reader sees it. Something in it
+ * is visible: not only spaces, format characters, combining marks, characters that draw nothing
+ * (`Default_Ignorable_Code_Point`: U+3164 and the other fillers) or the blank Braille pattern
+ * U+2800. No control character (NUL, CR, LF, U+0085), line or paragraph separator (U+2028,
+ * U+2029), bidirectional embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), or
+ * tag character (U+E0000 to U+E007F).
+ */
+const lackWord = string({
+  minLength: 1,
+  maxLength: 64,
+  pattern:
+    /^(?=.*[^\p{Z}\p{Cf}\p{M}\p{Default_Ignorable_Code_Point}\u2800])[^\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]+$/u,
+});
 
 /**
  * The frame policies (D6): `wasm` allows compiling WebAssembly, `eval`
@@ -160,6 +197,19 @@ export const variant = refine(
     entry: packagePath,
     files: array(fileEntry, { maxItems: 4096 }),
     probes: optional(array(oneOf(PROBES))),
+    /**
+     * What the variant needs beyond its probes (D160): the host runs it only where each holds,
+     * and takes the next variant elsewhere. Each requirement once, at most `MAX_REQUIRES`; a word
+     * of `REQUIREMENTS` in a package, any well-formed one on a host (unmet if unknown).
+     */
+    requires: optional(array(featureName, { maxItems: MAX_REQUIRES, unique: true })),
+    /**
+     * What this variant lacks beside the ones before it, in the package's own short words ("one
+     * core", "no Domain.spawn"; D160): a reader shown the variant is shown them as they are, as a
+     * list. At most `MAX_LACKS`, each one line of at most 64, with something visible and no
+     * control, line or paragraph separator, or bidirectional embedding, override or isolate.
+     */
+    lacks: optional(array(lackWord, { maxItems: MAX_LACKS })),
     policy: oneOf(POLICIES),
     /** A module worker (`type: "module"`), or classic. */
     module: optional(boolean()),
@@ -167,8 +217,8 @@ export const variant = refine(
      * Features this variant uses (D84; `input`: it asks the reader for a line
      * while it runs, which a variant without it does not; `steps`, `checking`,
      * `inspect`, `viewRange`: it checks in steps, D95). The host picks
-     * the variant by probes as before; the list says what the variant does
-     * with the features the host names.
+     * the variant by probes and requirements; the list says what the variant
+     * does with the features the host names.
      */
     features: optional(featureList(16)),
   }),
@@ -205,6 +255,12 @@ export const remoteDecl = object({
    * which this does not change.
    */
   startMs: optional(number({ integer: true, minimum: 1000 })),
+  /**
+   * The features the worker uses on the remote, as a variant's `features` (D84, D160): what a
+   * worker with no browser variant declares, so that a page loads for it what a variant's list
+   * loads. At most 16 names.
+   */
+  features: optional(featureList(16)),
 });
 export type RemoteDecl = Infer<typeof remoteDecl>;
 
@@ -214,8 +270,8 @@ export const workerDecl = refine(
     /** Which methods the router sends to this worker (D4). */
     serves: array(oneOf(SERVES)),
     /**
-     * Tried in order; the first whose probes pass is used (D8). Empty only
-     * with `remote`: a worker that runs nowhere but on a remote.
+     * In order of preference: the first whose requirements hold and whose probes pass is used
+     * (D8, D160). Empty only with `remote`: a worker that runs nowhere but on a remote.
      */
     variants: array(variant, { maxItems: 8 }),
     remote: optional(remoteDecl),
@@ -287,7 +343,11 @@ export type L10nFile = Infer<typeof l10nFile>;
 
 const bracketPair = tuple([string({ maxLength: 8 }), string({ maxLength: 8 })]);
 
-export const manifestSchema = refine(
+/**
+ * A manifest as a host reads it (D2): what every page, frame and remote validates before using a
+ * package. A requirement it does not know rules out only its variant (D160).
+ */
+export const hostManifestSchema = refine(
   object({
     manifest: number({ integer: true, minimum: 1, maximum: 1 }) as Schema<1>,
     id: identifier,
@@ -420,7 +480,22 @@ export const manifestSchema = refine(
   },
 );
 
-export type Manifest = Infer<typeof manifestSchema>;
+/**
+ * A manifest as a package must be written (D2): the host's schema, and each requirement one of
+ * `REQUIREMENTS` (D160). `assemble`, the conformance kit and the build tools refuse a package
+ * against it, so that its author hears of a misspelt word.
+ */
+export const manifestSchema = refine(hostManifestSchema, (m) => {
+  for (const w of m.workers)
+    for (const v of w.variants) {
+      const unknown = v.requires?.find((need) => !isRequirement(need));
+      if (unknown !== undefined)
+        return `worker ${w.id}: ${JSON.stringify(unknown)} is not a requirement (${REQUIREMENTS.join(", ")})`;
+    }
+  return undefined;
+});
+
+export type Manifest = Infer<typeof hostManifestSchema>;
 
 /** What the reader would download for a variant, compressed. */
 export const downloadSize = (v: Variant): number =>

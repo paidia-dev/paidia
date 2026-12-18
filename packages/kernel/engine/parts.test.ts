@@ -6,9 +6,10 @@ const kernel = join(import.meta.dirname, "..");
 
 /**
  * The modules of the directory that other files of the kernel may import: they hold no record. The
- * handle holds an engine, whose public members a connection reaches through admission (D141).
+ * handle holds an engine, whose public members a connection reaches through admission (D141); the
+ * requirements are a table of judgments (D160).
  */
-const OPEN = ["handle.ts", "load.ts", "rows.ts"];
+const OPEN = ["handle.ts", "load.ts", "requirements.ts", "rows.ts"];
 
 // The record holds the launchers, the router and the peer: who has it starts workers and speaks to
 // them past a connection's admission (D111, D133). Outside the kernel, the wall refuses the path.

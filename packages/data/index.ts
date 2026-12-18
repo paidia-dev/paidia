@@ -91,6 +91,7 @@ export {
   type RangeInput,
   type RunInfo,
   type RunResult,
+  type SkippedVariant,
   type SnapshotCheck,
   toStorable,
   validateSnapshot,
