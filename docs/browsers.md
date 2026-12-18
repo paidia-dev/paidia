@@ -7,14 +7,23 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
 ## How the host chooses
 
 - **Variants.** A worker lists its variants in order (`docs/protocol.md`); each names the
-  WebAssembly features it needs (`probes`). The host takes the first variant whose probes this
-  browser passes, or the last when none does (`chooseVariant`, `packages/kernel/engine/files.ts`).
+  WebAssembly features it needs (`probes`) and what else it needs of the page (`requires`:
+  `threads`). The host takes the first variant whose requirements hold and whose probes this
+  browser passes, or the last whose requirements hold when no probes pass (`chooseVariant`,
+  `packages/kernel/engine/placement.ts`; D160). It judges once, at the engine's first start, by
+  feature, never by the browser's name. `threads` holds in no browser yet: no frame the page opens
+  is cross-origin isolated.
   A browser that skips the first one runs the next. A variant whose worker fails to start gives
   way to the next one for the rest of the page's life.
 - **What the fallback lacks.** A variant also lists the features it uses (`features`: `input`,
   `steps`, `checking`). When the variant that runs lacks one the first variant declares, the
   output's pane says it once, below the code: "In this browser Lang runs without input." The code
   does not move. The snapshot's `degraded` lists the same names.
+  A variant's `lacks` (the package's words: "one core") is listed below that sentence, as
+  written; `snapshot.variant.lacks` holds them.
+- **No variant at all.** When every variant needs what the page lacks, the site's remote runs
+  the workers it takes, at the reader's consent; with none, the reader reads "This language
+  cannot run here." and nothing is downloaded.
 - **No WebAssembly at all** (a browser mode that turns it off): every probe fails, so the host
   takes the first variant that names none, or the last.
 - **The language server.** The editor and the toolbar's `format`, `rename` and `code-actions`

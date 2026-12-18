@@ -113,7 +113,7 @@ added without a new version.
 ## 3. Workers
 
 ```ts
-{ id: "server", serves: ["lsp", "outputs"], variants: [wasmVariant, jsVariant], remote?: { build, startMs? } }
+{ id: "server", serves: ["lsp", "outputs"], variants: [wasmVariant, jsVariant], remote?: { build, startMs?, features? } }
 ```
 
 - **`serves`** tells the host's router (§4.3) which methods go to the worker. One worker
@@ -124,16 +124,26 @@ added without a new version.
   downloads only the files of the workers it starts. A worker serving `outputs` therefore must
   work without the `lsp` worker having run, and a file both list is fetched once. A role no
   worker serves is answered by the first worker.
-- **`variants`** are tried in order. The host takes the first whose `probes` (WebAssembly
-  features: `gc`, `exceptions`, `exnref`, `tail-calls`, `jspi`, `simd`, `memory64`,
-  `multi-memory`) all validate in the reader's browser. If that variant then fails to
-  start, the host takes the next one for the rest of the page's life.
-- **`remote?`** `{ build, startMs? }` says the worker can also run on a remote with a program of
+- **`variants`** are tried in order. The host takes the first whose `requires` all hold and
+  whose `probes` (WebAssembly features: `gc`, `exceptions`, `exnref`, `tail-calls`, `jspi`,
+  `simd`, `memory64`, `multi-memory`) all validate in the reader's browser. A requirement is
+  judged once, when the engine first starts, by feature and never by the browser's name; a
+  variant whose requirement does not hold is never tried. When no variant's probes pass, the last
+  whose requirements hold is tried. If that variant then fails to start, the host takes the next
+  one for the rest of the page's life; a worker that fails later restarts on the same variant
+  (§4.4). When no variant's requirements hold, the site's remote takes the workers it runs, at the
+  reader's consent (§3.2); without one the engine does not start: it fails with the `PlaygroundError`
+  `no-variant`, its `requires` naming what is missing, before anything is fetched. The host reports the variant it runs, where, and
+  each better one it passed over with why (the snapshot's `variant`, docs/model.md; D160).
+- **`remote?`** `{ build, startMs?, features? }` says the worker can also run on a remote with a program of
   its own (§3.2). With it, `variants` may be empty. `build` is the sha256 (hex) of the worker's
   entry in `remote.json` (§8.2). `startMs` (at least 1000) is how long a host waits for the
   remote's `welcome` (§8.1) from the socket's open, the queue included, in place of its default
   (30 s): an engine that is slow to start. It does not change how long a variant in the browser
-  may take to start (§3.1). A worker with no `remote` needs at least one variant.
+  may take to start (§3.1). `features` (at most 16) are the features of §4.1 the worker uses there,
+  as a variant's are: a worker with no variant declares them here, and the host and the
+  conformance kit read a worker's features from its variants and its `remote` together. A worker
+  with no `remote` needs at least one variant.
 - **A variant** has these fields:
   - `runtime`: `wasm` or `js`.
   - `entry`: the worker script.
@@ -146,7 +156,7 @@ added without a new version.
     bundle to one file and load asynchronously; the world queues early messages.
   - `features?`: the features of §4.1 this variant uses (`input`: it asks the reader for a line
     while it runs, which a fallback variant without it does not; `steps`, `checking`, `inspect`,
-    `viewRange`: it checks in steps, §5.2.1). The host still chooses by `probes`; the list says
+    `viewRange`: it checks in steps, §5.2.1). The host still chooses by `requires` and `probes`; the list says
     what the variant does with the features the host names, and a host that does not know it
     ignores it. At most 16 names. A host that finds `input` in a variant's list loads what
     answers `playground/input` before the first start, so it names `input` at `initialize`
@@ -155,6 +165,23 @@ added without a new version.
     conformance kit checks that the two agree. When the host runs a variant
     after the first, it says once, in the output's pane below the code, which features the
     first declares that the one it runs lacks (docs/plan.md D94).
+  - `requires?`: what the variant needs of the page beyond WebAssembly, from a list that grows
+    with this protocol: `threads` (SharedArrayBuffer and workers that share it, which only a
+    cross-origin isolated frame has). Each at most once, at most 8. A package names only the
+    list's words: the conformance kit and `assemble` refuse another. A host takes any word of a
+    feature name's form and counts one it does not know as unmet: that variant is passed over, and
+    the others run. Until a host gives its frames cross-origin isolation, `threads` never holds in
+    a browser, and a package lists a variant without it after the one that needs it. A host that
+    predates `requires` tries the variant anyway and moves on only if it fails while starting, so
+    a variant that needs shared memory checks for it in its first lines (or before it answers
+    `initialize`) and throws where there is none.
+  - `lacks?`: what this variant does without, in the package's own words, at most 8 texts of at
+    most 64 characters on one line ("one core", "no Domain.spawn"): something visible (not only
+    spaces, format characters, combining marks, fillers or the blank Braille pattern), and no
+    control character, line or paragraph separator, bidirectional embedding, override or
+    isolate, or tag character. The output's pane shows the running variant's `lacks` (the first's too, if it lists
+    any) as a list after a sentence of its own, as the package wrote them: they are not
+    translated (D160).
   - `policy`:
     - `wasm` if it compiles WebAssembly;
     - `eval` if it also evaluates JavaScript at run time (a js_of_ocaml toplevel, a compiler
@@ -730,8 +757,9 @@ waits for its end only as long as §4.4 says.
 
 For a worker that checks its document in steps of its own (a sentence, a tactic), as a proof
 assistant does. All four are optional and negotiated (§4.1): a side sends none until the other
-named its feature. Declare the features in the variants that use them (§3) as well, so a page
-loads stepping before the first start. Their schemas are in `methods.v1.json`.
+named its feature. Declare the features in the manifest as well, in the variants that use them or
+in `remote.features` for a worker that runs only on a remote (§3), so a page loads stepping
+before the first start. Their schemas are in `methods.v1.json`.
 
 **`playground/step`** (request, host → worker; worker feature `steps`)
 
@@ -857,8 +885,9 @@ the same package. `itemsToMarkdown` (Markdown for a host's own document), `valid
 `OutputSnapshot` is one output's items and status (`OutputStatus`), (a `RunResult` is the run's `RunInfo` and its snapshots by output; a `CodeRange` is a range of the reader's code, or of a `HiddenPart`, `setup` or `prelude`, with offsets
 and positions; a `RangeInput` is one with either); `validateSnapshot`
 gives a `SnapshotCheck` and `toStorable` drops what a stored snapshot may not hold. `Fallback` is
-why a package's first variant did not run: no variant's probes pass (`missing`), or the frame
-refused it (`refused`).
+why a package's first variant did not run: a requirement does not hold (`unmet`, with `requires`
+and the reason), its probes fail (`missing`), or the frame refused it (`refused`). A
+`SkippedVariant` is one variant passed over, a `Fallback` with its `index`.
 
 ### 5.4 Renderers of your own
 
@@ -1003,15 +1032,16 @@ none. Each later addition adds its row.
 | wire `.2` | the subprotocol `paidia-remote.2`; `hello.limits?`, `welcome.limits.memoryMiB?`, `cpuSeconds?`; close 4503 `maintenance` (§8.4) | the subprotocol, offered beside `.1` | speaks `.1` | speaks `.1` |
 | manifest hash | `index.json` entries' `hash?`, the sha256 of `manifest.json` (§1) | declared | does not check the manifest | has none: the host reads the manifest unchecked, as before |
 | sessions | `outputs[].session?: true`; `produce.session`, the context role `document`, `reset { session? }`, `release { sessions? }` (§5.1, §5.2) | declared | sends no session: every run is fresh, and its `reset` (no parameters) forgets every session | declares none, is sent none |
-| interactive input | the request `playground/input` (worker to host, during a produce; §5.2); `variants[].features: ["input"]` (§3) | host feature `input` | names none: the worker reads its `stdin` | never asks |
+| interactive input | the request `playground/input` (worker to host, during a produce; §5.2); `input` in `variants[].features` or `remote.features` (§3) | host feature `input` | names none: the worker reads its `stdin` | never asks |
 | compiled grammar | manifest `grammar.compiled` (§2, §6) | declared | ignores it, fetches the grammar and translates it | has none: the host translates the grammar |
-| stepping | the request `playground/step` (§5.2.1); `steps` in `variants[].features` (§3) | worker feature `steps` | sends no step | is asked none |
-| checking | the notification `playground/checking`, worker to host (§5.2.1); `checking` in `variants[].features` | host feature `checking` | names none: the worker says nothing | sends none |
+| stepping | the request `playground/step` (§5.2.1); `steps` in `variants[].features` or `remote.features` (§3) | worker feature `steps` | sends no step | is asked none |
+| checking | the notification `playground/checking`, worker to host (§5.2.1); `checking` in `variants[].features` or `remote.features` | host feature `checking` | names none: the worker says nothing | sends none |
 | lines in view | the notification `playground/viewRange`, host to worker (§5.2.1) | worker feature `viewRange` | tells nothing | is told nothing |
-| tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
+| tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` or `remote.features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
+| variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |
 
 ## 8. The wire to a remote
 

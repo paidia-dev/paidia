@@ -37,7 +37,12 @@ it; `flakeModules.default` puts it on a site.
 
 Your code runs in a Web Worker inside a sandboxed frame: no network, no storage, no
 SharedArrayBuffer and so no threads. A WebAssembly feature that not every browser has (JSPI,
-say) needs a variant without it to fall back to (protocol §3).
+say) needs a variant without it to fall back to (protocol §3). A build that needs threads
+declares `requires: ["threads"]` and comes first, before one that runs on one core; that one
+says what it does without in `lacks` (`["one core"]`), which the reader sees as you wrote it.
+The threaded build checks for shared memory in its first lines (`typeof SharedArrayBuffer`) and
+throws where there is none: a host that predates `requires` then takes the next variant.
+Until a host gives its frames cross-origin isolation, a browser always runs the second.
 
 - **WebAssembly** if your toolchain compiles to it: Rust (`wasm32-unknown-unknown`,
   wasm-bindgen), OCaml (wasm_of_ocaml), Haskell (GHC's WebAssembly backend), C and C++
@@ -334,7 +339,7 @@ try {
 
 | Name | What |
 |---|---|
-| `startPackage(dir, { variant?, roles?, locale?, timeoutMs? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose probes pass, with the page's fallback) |
+| `startPackage(dir, { variant?, roles?, locale?, timeoutMs? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold and whose probes pass, with the page's fallback) |
 | `pkg.open(text, { uri? })` | opens a document and returns its URI; under a URI already open, replaces its text |
 | `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first |
 | `pkg.diagnostics(uri)` | the diagnostics published since the document was opened, or the next |

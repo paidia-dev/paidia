@@ -31,6 +31,31 @@ errors.subscribe(() => show(errors.get()));
 `static`, `mounted`, `active`, `running` or `ended`. `createPlayground({ load })` says when
 `attach()` makes the editor: `eager` (default), `visible`, `idle` or `click`.
 
+## The variant that runs
+
+A package may come in variants, each needing more of the browser than the next (protocol §3).
+Once the engine is ready, `snapshot.variant` (a `VariantState`) says which runs:
+
+```ts
+const variant = pg.select((s) => s.variant);
+variant.subscribe(() => {
+  const v = variant.get(); // { index, where, lacks, skipped }
+  if (v && v.skipped.length > 0) note(`variant ${v.index}, without ${v.lacks.join(", ")}`);
+});
+```
+
+`index` is the variant's place in the manifest, `where` `browser` or `remote` (where a run's
+code goes), `lacks` what it does without in the package's own words (nothing on the remote),
+and `skipped` each better variant passed over (a `SkippedVariant`: its `index`, and `kind`
+`unmet` with the `requires` that do not hold here and why, `missing` with the failed `probes`,
+or `refused` with the error). `state.variant` keeps the runtime (`wasm` or `js`) and, as
+`fallback`, why the first variant did not run. The choice is made once, at the engine's first
+start; a restart keeps it. When no variant runs here and the site's remote takes none of the
+workers, the engine fails before anything is fetched: `state.error.code` is `no-variant`,
+`state.error.requires` names what is missing, and the element says so to the reader in their
+language. The element draws the variant's `lacks` above the output, beside the `degradations`
+feature's `degraded` (the first variant's features the one that runs lacks; D94, D160).
+
 ## Features
 
 `createModel()` is the same model with no feature in the bundle: the language server's
