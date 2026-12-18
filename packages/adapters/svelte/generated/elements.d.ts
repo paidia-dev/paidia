@@ -3,7 +3,7 @@
 // Do not edit: `node packages/adapters/gen/write.ts --write`.
 
 import type { HTMLAttributes } from "svelte/elements";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaItemsElement, PaidiaItemsAttributes, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaItemsElement, PaidiaItemsAttributes, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
 
 declare module "svelte/elements" {
   interface SvelteHTMLElements {

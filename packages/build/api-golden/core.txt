@@ -397,7 +397,7 @@ name . Consent	type Consent = "ask" | "notice" | "site";
 name . Contribution	interface Contribution { }
 name . Contribution.invalidate	invalidate(): void;
 name . Contribution.remove	remove(): void;
-name . CoreSnapshot	type CoreSnapshot = ModelSnapshot;
+name . CoreSnapshot	type CoreSnapshot = PlaygroundCoreSnapshot;
 name . Defaults	interface Defaults { }
 name . Defaults.autorun	autorun?: boolean;
 name . Defaults.editor	editor?: "none" | "plain" | "basic" | "full";
@@ -2510,6 +2510,11 @@ name ./element ItemsDetail.run	run: RunInfo;
 name ./element Live	type Live = "shown" | "all" | "none" | readonly string[];
 name ./element Marker	type Marker = { lines: [ number, number ]; type?: "ins" | "del"; label?: string; } | { text: string | RegExp; type?: "ins" | "del"; };
 name ./element MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
+name ./element Note	interface Note { }
+name ./element Note.items	items?: string[] | undefined;
+name ./element Note.kind	kind: NoteKind;
+name ./element Note.range	range: Range;
+name ./element Note.text	text?: string | undefined;
 name ./element OutputSnapshot	interface OutputSnapshot { }
 name ./element OutputSnapshot.code	code?: string;
 name ./element OutputSnapshot.documentHash	documentHash?: string;
@@ -2646,6 +2651,7 @@ name ./element PaidiaPlaygroundAttributes."unstyled"	"unstyled"?: boolean;
 name ./element PaidiaPlaygroundElement	interface PaidiaPlaygroundElement extends HTMLElement { }
 name ./element PaidiaPlaygroundElement.activate	activate(): Promise<void>;
 name ./element PaidiaPlaygroundElement.addEventListener	addEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+name ./element PaidiaPlaygroundElement.afterCode	afterCode: string | undefined;
 name ./element PaidiaPlaygroundElement.attach	attach: boolean;
 name ./element PaidiaPlaygroundElement.autorun	autorun: boolean;
 name ./element PaidiaPlaygroundElement.bands	bands: boolean;
@@ -2658,6 +2664,7 @@ name ./element PaidiaPlaygroundElement.disable	disable: string;
 name ./element PaidiaPlaygroundElement.editor	editor: string;
 name ./element PaidiaPlaygroundElement.editorExtensions	editorExtensions: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name ./element PaidiaPlaygroundElement.examples	examples: readonly ExampleItem[];
+name ./element PaidiaPlaygroundElement.files	files: readonly SiblingFile[] | undefined;
 name ./element PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
 name ./element PaidiaPlaygroundElement.followDelay	followDelay: number | undefined;
 name ./element PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
@@ -2670,6 +2677,7 @@ name ./element PaidiaPlaygroundElement.load	load: string;
 name ./element PaidiaPlaygroundElement.markers	markers: string | readonly Marker[];
 name ./element PaidiaPlaygroundElement.messages	messages: MessageOverrides | undefined;
 name ./element PaidiaPlaygroundElement.name	name: string;
+name ./element PaidiaPlaygroundElement.noteList	noteList: readonly Note[] | undefined;
 name ./element PaidiaPlaygroundElement.notes	notes: boolean;
 name ./element PaidiaPlaygroundElement.playground	readonly playground: PlaygroundModel | undefined;
 name ./element PaidiaPlaygroundElement.precompute	precompute: boolean;
@@ -2686,6 +2694,7 @@ name ./element PaidiaPlaygroundElement.session	session: string;
 name ./element PaidiaPlaygroundElement.setup	setup: string | undefined;
 name ./element PaidiaPlaygroundElement.share	share: string;
 name ./element PaidiaPlaygroundElement.start	start: string;
+name ./element PaidiaPlaygroundElement.stdin	stdin: string | undefined;
 name ./element PaidiaPlaygroundElement.stop	stop(): void;
 name ./element PaidiaPlaygroundElement.storage	storage: StorageOption;
 name ./element PaidiaPlaygroundElement.storageKey	storageKey: string;
@@ -2707,7 +2716,7 @@ name ./element PaidiaPlaygroundEventMap."playground-link"	"playground-link": Cus
 name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
-name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
+name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
 name ./element Placement	interface Placement { }
 name ./element Placement.lacks	readonly lacks: readonly string[];
 name ./element Placement.remote	readonly remote: boolean;
@@ -2753,6 +2762,9 @@ name ./element RunResult.outputs	outputs: Record<string, OutputSnapshot>;
 name ./element RunResult.run	run: RunInfo;
 name ./element SandboxOptions	interface SandboxOptions extends SwitchOptions { }
 name ./element SandboxOptions.consent	consent?: Consent;
+name ./element SiblingFile	interface SiblingFile { }
+name ./element SiblingFile.name	name: string;
+name ./element SiblingFile.text	text: string;
 name ./element SiteFeatureOptions	interface SiteFeatureOptions { }
 name ./element SiteFeatureOptions.load	load(): Promise<unknown>;
 name ./element SiteFeatureOptions.when	when?: SiteFeatureWhen;
@@ -2761,7 +2773,7 @@ name ./element SiteFeatureWhen.manifest	manifest?(manifest: Manifest, declaratio
 name ./element SiteFeatureWhen.option	option?(declarations: FeatureDeclarations): boolean;
 name ./element SiteFeatureWhen.placement	placement?(placement: Placement, declarations: FeatureDeclarations): boolean;
 name ./element SiteItem	type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T>; };
-name ./element SiteItemCtx	type SiteItemCtx = Pick<ItemCtx, "language" | "translator" | "linker" | "act">;
+name ./element SiteItemCtx	type SiteItemCtx = Pick<ItemCtx, "language" | "translator" | "linker" | "output" | "act" | "feature">;
 name ./element SiteItemViewHandle	interface SiteItemViewHandle<T> extends Omit<ItemView, "update"> { }
 name ./element SiteItemViewHandle.update	update(item: SiteItem<T>): void;
 name ./element Source	interface Source { }
@@ -2864,6 +2876,7 @@ name ./element/define PaidiaOutputEventMap."playground-render".width	width: numb
 name ./element/define PaidiaPlaygroundElement	interface PaidiaPlaygroundElement extends HTMLElement { }
 name ./element/define PaidiaPlaygroundElement.activate	activate(): Promise<void>;
 name ./element/define PaidiaPlaygroundElement.addEventListener	addEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+name ./element/define PaidiaPlaygroundElement.afterCode	afterCode: string | undefined;
 name ./element/define PaidiaPlaygroundElement.attach	attach: boolean;
 name ./element/define PaidiaPlaygroundElement.autorun	autorun: boolean;
 name ./element/define PaidiaPlaygroundElement.bands	bands: boolean;
@@ -2876,6 +2889,7 @@ name ./element/define PaidiaPlaygroundElement.disable	disable: string;
 name ./element/define PaidiaPlaygroundElement.editor	editor: string;
 name ./element/define PaidiaPlaygroundElement.editorExtensions	editorExtensions: readonly unknown[] | (() => Promise<unknown>) | undefined;
 name ./element/define PaidiaPlaygroundElement.examples	examples: readonly ExampleItem[];
+name ./element/define PaidiaPlaygroundElement.files	files: readonly SiblingFile[] | undefined;
 name ./element/define PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
 name ./element/define PaidiaPlaygroundElement.followDelay	followDelay: number | undefined;
 name ./element/define PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
@@ -2888,6 +2902,7 @@ name ./element/define PaidiaPlaygroundElement.load	load: string;
 name ./element/define PaidiaPlaygroundElement.markers	markers: string | readonly Marker[];
 name ./element/define PaidiaPlaygroundElement.messages	messages: MessageOverrides | undefined;
 name ./element/define PaidiaPlaygroundElement.name	name: string;
+name ./element/define PaidiaPlaygroundElement.noteList	noteList: readonly Note[] | undefined;
 name ./element/define PaidiaPlaygroundElement.notes	notes: boolean;
 name ./element/define PaidiaPlaygroundElement.playground	readonly playground: PlaygroundModel | undefined;
 name ./element/define PaidiaPlaygroundElement.precompute	precompute: boolean;
@@ -2904,6 +2919,7 @@ name ./element/define PaidiaPlaygroundElement.session	session: string;
 name ./element/define PaidiaPlaygroundElement.setup	setup: string | undefined;
 name ./element/define PaidiaPlaygroundElement.share	share: string;
 name ./element/define PaidiaPlaygroundElement.start	start: string;
+name ./element/define PaidiaPlaygroundElement.stdin	stdin: string | undefined;
 name ./element/define PaidiaPlaygroundElement.stop	stop(): void;
 name ./element/define PaidiaPlaygroundElement.storage	storage: StorageOption;
 name ./element/define PaidiaPlaygroundElement.storageKey	storageKey: string;

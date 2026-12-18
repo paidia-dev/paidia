@@ -16,7 +16,7 @@ import {
 } from "@angular/core";
 import type { FormValueControl } from "@angular/forms/signals";
 import { ownElement } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
 
 let defined: Promise<unknown> | undefined;
 
@@ -202,6 +202,18 @@ export class Playground implements FormValueControl<string> {
   /** Checks run with the program. */
   readonly tests = input<string | undefined>();
 
+  /** The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template. */
+  readonly stdin = input<string | undefined>();
+
+  /** Hidden text after the code, which a run and the language server read and the editor does not show, as `<template data-after>` gives it while `notes` is on (D96). Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`. */
+  readonly afterCode = input<string | undefined>();
+
+  /** The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. */
+  readonly files = input<readonly SiblingFile[] | undefined>();
+
+  /** The notes a build answered (`paidia annotate`), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. */
+  readonly noteList = input<readonly Note[] | undefined>();
+
   /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
   readonly examples = input<readonly ExampleItem[]>();
 
@@ -255,6 +267,22 @@ export class Playground implements FormValueControl<string> {
     afterRenderEffect(() => {
       const value = this.tests();
       if (value !== undefined) this.element.tests = value;
+    });
+    afterRenderEffect(() => {
+      const value = this.stdin();
+      if (value !== undefined) this.element.stdin = value;
+    });
+    afterRenderEffect(() => {
+      const value = this.afterCode();
+      if (value !== undefined) this.element.afterCode = value;
+    });
+    afterRenderEffect(() => {
+      const value = this.files();
+      if (value !== undefined) this.element.files = value;
+    });
+    afterRenderEffect(() => {
+      const value = this.noteList();
+      if (value !== undefined) this.element.noteList = value;
     });
     afterRenderEffect(() => {
       const value = this.examples();

@@ -823,6 +823,7 @@ element paidia-playground event playground-items	ItemsDetail
 element paidia-playground event playground-link	{ ranges: CodeRange[] | null; origin: "hover" | "mark" }
 element paidia-playground event playground-state	PlaygroundState
 element paidia-playground member activate	method
+element paidia-playground member afterCode	field string | undefined
 element paidia-playground member attach	field boolean
 element paidia-playground member autorun	field boolean
 element paidia-playground member bands	field boolean
@@ -835,6 +836,7 @@ element paidia-playground member disable	field string
 element paidia-playground member editor	field string
 element paidia-playground member editorExtensions	field readonly unknown[] | (() => Promise<unknown>) | undefined
 element paidia-playground member examples	field readonly Example[]
+element paidia-playground member files	field readonly SiblingFile[] | undefined
 element paidia-playground member focus	method
 element paidia-playground member followDelay	field number | undefined
 element paidia-playground member form	field HTMLFormElement | null
@@ -847,6 +849,7 @@ element paidia-playground member load	field string
 element paidia-playground member markers	field string | readonly Marker[]
 element paidia-playground member messages	field MessageOverrides | undefined
 element paidia-playground member name	field string
+element paidia-playground member noteList	field readonly Note[] | undefined
 element paidia-playground member notes	field boolean
 element paidia-playground member playground	field Playground | undefined
 element paidia-playground member precompute	field boolean
@@ -862,6 +865,7 @@ element paidia-playground member session	field string
 element paidia-playground member setup	field string | undefined
 element paidia-playground member share	field string
 element paidia-playground member start	field string
+element paidia-playground member stdin	field string | undefined
 element paidia-playground member stop	method
 element paidia-playground member storage	field StorageOption
 element paidia-playground member storageKey	field string

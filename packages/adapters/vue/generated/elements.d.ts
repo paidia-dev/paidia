@@ -3,7 +3,7 @@
 // Do not edit: `node packages/adapters/gen/write.ts --write`.
 
 import type { DefineComponent } from "vue";
-import type { PaidiaPlaygroundAttributes, PaidiaPlaygroundProperties, PaidiaControlAttributes, PaidiaControlProperties, PaidiaOutputAttributes, PaidiaOutputProperties, PaidiaItemsAttributes, PaidiaItemsProperties, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundAttributes, PaidiaPlaygroundProperties, PaidiaControlAttributes, PaidiaControlProperties, PaidiaOutputAttributes, PaidiaOutputProperties, PaidiaItemsAttributes, PaidiaItemsProperties, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
 
 declare module "vue" {
   interface GlobalComponents {

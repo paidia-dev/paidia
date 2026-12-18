@@ -310,6 +310,26 @@
                 "type": "string | undefined"
               },
               {
+                "name": "stdin",
+                "description": "The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "afterCode",
+                "description": "Hidden text after the code, which a run and the language server read and the editor does not show, as `<template data-after>` gives it while `notes` is on (D96). Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "files",
+                "description": "The files beside the code, `{ name, text }` with a relative path, as the `<template data-file=\"<path>\">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.",
+                "type": "readonly SiblingFile[] | undefined"
+              },
+              {
+                "name": "noteList",
+                "description": "The notes a build answered (`paidia annotate`), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here.",
+                "type": "readonly Note[] | undefined"
+              },
+              {
                 "name": "examples",
                 "description": "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`.",
                 "type": "readonly Example[]"

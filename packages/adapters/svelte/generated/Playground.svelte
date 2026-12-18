@@ -46,6 +46,10 @@
     setup,
     prelude,
     tests,
+    stdin,
+    afterCode,
+    files,
+    noteList,
     examples,
     messages,
     editorExtensions,
@@ -142,7 +146,7 @@
   // Properties that are not text, written only when they differ.
   const given: Record<string, unknown> = {};
   $effect(() => {
-    if (element) assign(element, given, { setup, prelude, tests, examples, messages, editorExtensions });
+    if (element) assign(element, given, { setup, prelude, tests, stdin, afterCode, files, noteList, examples, messages, editorExtensions });
   });
   // The value: written when it changed, never over what the reader typed.
   $effect(() => {

@@ -5,7 +5,7 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef, watchPostEffect } from "vue";
 import type { PropType, SlotsType, VNode } from "vue";
 import { adopt, drawPortals, newPortals } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
 
 /** An element's wiring, named by its component's declared props `P`: a name they lack does not compile. */
 interface Spec<P = Record<string, unknown>> {
@@ -229,6 +229,14 @@ const playgroundProps = {
     prelude: null as unknown as PropType<string | undefined>,
     /** Checks run with the program. */
     tests: null as unknown as PropType<string | undefined>,
+    /** The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template. */
+    stdin: null as unknown as PropType<string | undefined>,
+    /** Hidden text after the code, which a run and the language server read and the editor does not show, as `<template data-after>` gives it while `notes` is on (D96). Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`. */
+    afterCode: null as unknown as PropType<string | undefined>,
+    /** The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. */
+    files: null as unknown as PropType<readonly SiblingFile[] | undefined>,
+    /** The notes a build answered (`paidia annotate`), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. */
+    noteList: null as unknown as PropType<readonly Note[] | undefined>,
     /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
     examples: null as unknown as PropType<readonly ExampleItem[]>,
     /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
@@ -285,7 +293,7 @@ const playgroundSpec = {
     load: "load",
   },
   booleans: ["readonly", "notes", "precompute", "autorun", "bands", "diff", "attach", "unstyled"],
-  properties: ["setup", "prelude", "tests", "examples", "messages", "editorExtensions"],
+  properties: ["setup", "prelude", "tests", "stdin", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions"],
   slots: ["toolbar", "run-icon", "run-label", "stop-icon", "stop-label", "reset-icon", "reset-label", "edit-icon", "edit-label", "activate-icon", "activate-label", "diff-icon", "diff-label", "format-icon", "format-label", "rename-icon", "rename-label", "code-actions-icon", "code-actions-label", "copy-icon", "copy-label", "download-icon", "download-label", "step-back-icon", "step-back-label", "step-icon", "step-label", "step-to-icon", "step-to-label"],
   events: {
     change: "playground-change",
