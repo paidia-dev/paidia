@@ -176,6 +176,33 @@ test("an edit that touches a hidden span is made whole and shows the span from t
   });
 });
 
+test("select all, then type: CodeMirror replaces the hidden line with the code, plain keeps and shows it (D96)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${FULL}/notes.html`);
+  const code = (id: string) => page.locator(`#${id}`).evaluate((el) => (el as Pg).playground.code);
+
+  await test.step("basic: the selection is the code, the folded line in it, as a fold's", async () => {
+    const el = page.locator("#noted-basic");
+    await basic(el);
+    await el.locator(".cm-line", { hasText: "gamma" }).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("z");
+    await expect.poll(() => code("noted-basic")).toBe("z");
+  });
+
+  await test.step("plain: the selection is the lines shown; the hidden line keeps its text, shown", async () => {
+    const el = page.locator("#noted-plain");
+    const field = el.locator("textarea");
+    await expect(field).toHaveValue("alpha\nbeta e\ngamma");
+    await field.focus();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("z");
+    await expect.poll(() => code("noted-plain")).toBe("zhidden\n");
+    await expect(field).toHaveValue("zhidden\n");
+  });
+});
+
 test("a foreign document hides nothing, another program draws no notes, and the attribute is live (D96)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
