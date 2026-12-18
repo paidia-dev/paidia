@@ -7,6 +7,7 @@
 import type { By, EditorExtensionsSource } from "../../kernel/index.ts";
 import type { RemovedLine } from "../../data/diff-fence.ts";
 import type { Marker } from "../../data/fence.ts";
+import type { Note, SiblingFile } from "../../data/notes.ts";
 import type {
   CodeRange,
   Fallback,
@@ -554,9 +555,9 @@ export interface PlaygroundOptions {
    * The notes the page's build answered beside the code (D96, D152): hover, completions,
    * highlights, hidden spans, as the build wrote them; the `notes` feature checks the list with its
    * schema, and a list it refuses is no notes. Loads the `notes` feature, as `after` and `files`
-   * do. The page's own text, like `argv`. Its type narrows to the feature's `Note` before 1.0.0.
+   * do. The page's own text, like `argv`.
    */
-  notes?: readonly unknown[];
+  notes?: readonly Note[];
   /**
    * Hidden text after the code (D152), which a run and the language server read and the editor does
    * not show. Loads the `notes` feature. The page's own text, like `argv`.
@@ -567,7 +568,7 @@ export interface PlaygroundOptions {
    * refuses is none): a relative path each, the first of a name. Loads the `notes` feature. The
    * page's own text, like `argv`.
    */
-  files?: readonly { readonly name: string; readonly text: string }[];
+  files?: readonly SiblingFile[];
   /** How long the cursor rests before an output that follows it is produced again, in ms (D95): 250 by default, 0 at once. */
   followDelay?: number;
   /** A ceiling for a whole `run()`, in ms (default none). */

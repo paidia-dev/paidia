@@ -4,6 +4,7 @@
  * notes it keeps for which code, and the hover asked again.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Note } from "../../data/notes.ts";
 import { applyTextChanges } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
@@ -95,12 +96,12 @@ function siteEditor() {
 }
 
 const at = (line: number, character: number) => ({ line, character });
-const hover = (line: number, character: number, text?: string) => ({
+const hover = (line: number, character: number, text?: string): Note => ({
   kind: "hover",
   range: { start: at(line, character), end: at(line, character) },
   ...(text === undefined ? {} : { text }),
 });
-const hidden = (from: number, to: number) => ({
+const hidden = (from: number, to: number): Note => ({
   kind: "hidden",
   range: { start: at(from, 0), end: at(to, 0) },
 });
@@ -202,6 +203,7 @@ describe("the notes feature (D96)", () => {
     await model.reset();
     expect(api.list().map((n) => n.range.start)).toEqual([at(1, 1), at(2, 0)]);
     // Notes the schema refuses are none.
+    // @ts-expect-error a script without types may give any value.
     model.update({ notes: [{ kind: "hover", range: "nowhere" }] });
     expect(api.list()).toEqual([]);
   }, 30000);

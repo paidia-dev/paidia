@@ -37,6 +37,7 @@ import {
   SESSION_NAME,
 } from "../data/attributes.ts";
 import type { Marker } from "../data/fence.ts";
+import { type Note, readNotes, type SiblingFile } from "../data/notes.ts";
 import { documentHash } from "../data/prefix.ts";
 import {
   mountPlayground,
@@ -64,18 +65,12 @@ import type { PlaygroundMembers } from "./specs.ts";
 type Table = typeof ATTRIBUTES;
 
 /**
- * The notes of the page's `<template data-notes>` (D96): its JSON, a list for the feature to check;
+ * The notes of the page's `<template data-notes>` (D96): its JSON, checked by the notes' schema;
  * anything else is none.
  */
-function notesOf(host: Element): readonly unknown[] {
+function notesOf(host: Element): readonly Note[] {
   const template = host.querySelector(":scope > template[data-notes]");
-  if (!(template instanceof HTMLTemplateElement)) return [];
-  try {
-    const value: unknown = JSON.parse(templateContent(template));
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
+  return template instanceof HTMLTemplateElement ? readNotes(templateContent(template)) : [];
 }
 
 /**
@@ -86,7 +81,7 @@ function notesOf(host: Element): readonly unknown[] {
 function notePartsOf(
   host: Element,
   on: boolean,
-): { after: string | undefined; files: { name: string; text: string }[] | undefined } {
+): { after: string | undefined; files: SiblingFile[] | undefined } {
   const after = host.querySelector(":scope > template[data-after]");
   const files = [...host.querySelectorAll(":scope > template[data-file]")].flatMap((t) =>
     t instanceof HTMLTemplateElement
@@ -389,7 +384,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (option === "dependsOn") model.dependsOn = (value ?? []) as readonly string[];
     else if (option === "notes")
       model.update({
-        notes: value as unknown[] | undefined,
+        notes: value as readonly Note[] | undefined,
         ...this.#noteParts(value !== undefined),
       });
     else model.update({ [option]: value } as PlaygroundUpdate);

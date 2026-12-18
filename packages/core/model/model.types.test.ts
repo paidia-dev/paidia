@@ -6,7 +6,13 @@ import { describe, expectTypeOf, it } from "vitest";
 import type { createPlayground, Playground } from "../facade.ts";
 import type { createModel, Model } from "./model.ts";
 import type { EditorAdapter } from "../editor.ts";
-import type { PlaygroundOptions, PlaygroundSnapshot, StaticLines } from "./types.ts";
+import type { Note, SiblingFile } from "../../data/notes.ts";
+import type {
+  PlaygroundOptions,
+  PlaygroundSnapshot,
+  PlaygroundUpdate,
+  StaticLines,
+} from "./types.ts";
 
 // A site's feature's keys in the snapshot, declared as a site does: on the package's entry.
 declare module "@paidia/core" {
@@ -45,6 +51,16 @@ describe("a script's playground (D152)", () => {
       });
     expectTypeOf(make).returns.toEqualTypeOf<Playground>();
     expectTypeOf<PlaygroundOptions["features"]>().toEqualTypeOf<readonly string[] | undefined>();
+  });
+
+  it("takes notes and files of their published types, and nothing else", () => {
+    expectTypeOf<PlaygroundOptions["notes"]>().toEqualTypeOf<readonly Note[] | undefined>();
+    expectTypeOf<PlaygroundUpdate["notes"]>().toEqualTypeOf<readonly Note[] | undefined>();
+    expectTypeOf<PlaygroundOptions["files"]>().toEqualTypeOf<readonly SiblingFile[] | undefined>();
+    const wrong = (create: typeof createModel) =>
+      // @ts-expect-error a note is a `Note`, not any value.
+      create({ language: "toy", notes: [1] });
+    expectTypeOf(wrong).toBeFunction();
   });
 
   it("hands the core the static code's lines on none; it makes the CodeLines (D152)", () => {
