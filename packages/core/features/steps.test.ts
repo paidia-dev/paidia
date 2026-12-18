@@ -7,7 +7,7 @@
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readerToken } from "../../kernel/node.ts";
-import type * as CodeRanges from "../code-range.ts";
+import type * as CodeRanges from "../code-ranges.ts";
 import type * as Session from "../model/session.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
@@ -23,7 +23,7 @@ vi.mock("../../kernel/registry.ts", () => ({
 }));
 // The `checking` handler converts each set of ranges it is handed once: its calls are counted.
 const handed = vi.hoisted(() => ({ calls: 0 }));
-vi.mock("../code-range.ts", async (original) => {
+vi.mock("../code-ranges.ts", async (original) => {
   const real = await original<typeof CodeRanges>();
   return {
     ...real,

@@ -39,9 +39,9 @@ import {
   layoutOf,
   resolveRange,
   toCodeRange,
-  toCodeRanges,
   toDocumentRange,
 } from "../code-range.ts";
+import { toCodeRanges } from "../code-ranges.ts";
 import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { StepsKeys } from "../model/types.ts";

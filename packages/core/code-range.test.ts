@@ -5,9 +5,9 @@ import {
   firstLineOf,
   resolveRange,
   toCodeRange,
-  toCodeRanges,
   toDocumentRange,
 } from "./code-range.ts";
+import { toCodeRanges } from "./code-ranges.ts";
 
 const layout = {
   setup: "let a = 1",
