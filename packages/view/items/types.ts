@@ -24,6 +24,11 @@ export interface ItemCtx {
   readonly translator: Translator;
   /** What the item's parts link to in the document; none where the items belong to no playground. */
   readonly linker: Linker | undefined;
+  /**
+   * The output the item belongs to, as a feature's API names it (`inspect(output, item, tag)`,
+   * D95); none where the items belong to no output.
+   */
+  readonly output: string | undefined;
   /** Runs one of the item's actions; none while the item's buttons are off. */
   readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
   /**

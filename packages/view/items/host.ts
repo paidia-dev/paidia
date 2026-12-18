@@ -60,6 +60,9 @@ export async function mountItemView(
     get linker() {
       return outer() ? linker : undefined;
     },
+    get output() {
+      return env.output();
+    },
     feature: ((name: string) => {
       const pg = env.playground();
       return pg ? frozenFeature(pg, name) : undefined;

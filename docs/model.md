@@ -65,7 +65,8 @@ foreign, and a foreign one needs the reader's press as foreign code does. An edi
 marks, numbers, hides and describes lines on the `plain` and `none` rungs (`CodeLines`); a page with its own
 static code hands its lines to `attach(host, { lines })`. A feature's snapshot keys are typed by
 declaring them on `FeatureSlices`, as its API on `FeatureApis`; an item view reads a feature's
-frozen API with `ctx.feature(name)` (D152).
+frozen API with `ctx.feature(name)` (D152), and names its item to it by `ctx.output` and the
+item's `id` (D95).
 
 ## Queries without a view
 

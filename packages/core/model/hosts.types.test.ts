@@ -180,6 +180,8 @@ describe("what an item view asks of the playground that produced the item", () =
       expectTypeOf(ctx.feature("lsp")).toEqualTypeOf<FeatureApis["lsp"] | undefined>();
       // @ts-expect-error a name no feature declares.
       ctx.feature("acme.nothing");
+      // The output the item belongs to, which a feature's API names (D95).
+      expectTypeOf(ctx.output).toEqualTypeOf<string | undefined>();
     };
     expectTypeOf(tags).toBeFunction();
     // A site's view reads none: its words, links and the item's actions.

@@ -25,6 +25,8 @@ export interface ItemEnv {
   translator(): Translator;
   /** What items link to; none where there is no playground. */
   linker(): Linker | undefined;
+  /** The output the items belong to; none where they belong to none. */
+  output(): string | undefined;
   /** Whether the item's buttons work now (its snapshot is live and it has an id). */
   live(item: Item): boolean;
   /** Runs an action of an item. */

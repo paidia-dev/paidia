@@ -83,6 +83,7 @@ export function createPane(options: PaneOptions): Pane {
     act: (item, action, args, event) =>
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "host" }).catch(() => {}),
     siteOwner: () => (pg.foreign ? undefined : options.owner),
+    output: () => output,
     playground: () => pg,
   };
   const items = keyedList<Item>(
