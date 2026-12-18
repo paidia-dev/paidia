@@ -212,8 +212,11 @@ jobs:
           [ "$(ls -- *.tgz)" = "$(awk '{ print $2 }' SHA512SUMS | sort)" ] \
             || { echo "the tarballs are not those SHA512SUMS lists" >&2; exit 1; }
 
-      # npm runs from an empty directory outside the artifact, with no configuration file but the
-      # command line's, so nothing the artifact holds reaches its settings.
+      # npm's settings are the command line's and npm's defaults alone. It runs from an empty
+      # directory outside the artifact, which is also its prefix (no project .npmrc above it). Its
+      # user and global configuration are two empty files of its own, and every npm_config_*
+      # variable is removed from its environment, so no .npmrc of the runner, the home directory
+      # or the artifact is read.
       - name: Stage each package
         env:
           # The dev shell's Node.js and npm (flake.lock), held equal by release-workflow.test.ts.
@@ -226,17 +229,30 @@ jobs:
             *) echo "not a dist-tag: $DIST_TAG" >&2; exit 1 ;;
           esac
           /nix/var/nix/profiles/default/bin/nix-store --realise "$NODE_STORE" "$NPM_STORE" > /dev/null
+          # No npm_config_* variable reaches npm, in any case and spelling (npm reads them so):
+          # `env -u' removes a name bash cannot unset (`npm_config_init-license').
+          drop=()
+          while IFS= read -r -d '' v; do
+            v=${v%%=*}
+            if [[ ${v,,} == npm_config_* ]]; then drop+=(-u "$v"); fi
+          done < <(env -0)
+          # Two files, both empty: npm refuses one file as both ("double-loading config").
+          : > "$RUNNER_TEMP/npm-user"
+          : > "$RUNNER_TEMP/npm-global"
+          mkdir -- "$RUNNER_TEMP/stage"
+          cd -- "$RUNNER_TEMP/stage"
+          # The prefix is the empty directory: npm looks for no project .npmrc above it.
           npm() {
-            "$NODE_STORE/bin/node" "$NPM_STORE/lib/node_modules/npm/bin/npm-cli.js" \
-              --userconfig=/dev/null --globalconfig=/dev/null \
+            env "${drop[@]}" \
+              "$NODE_STORE/bin/node" "$NPM_STORE/lib/node_modules/npm/bin/npm-cli.js" \
+              --userconfig="$RUNNER_TEMP/npm-user" --globalconfig="$RUNNER_TEMP/npm-global" \
+              --prefix="$RUNNER_TEMP/stage" \
               --registry=https://registry.npmjs.org/ --ignore-scripts "$@"
           }
           have=$(npm --version)
           [ "$(printf '%s\n' 11.5.1 "$have" | sort -V | head -n 1)" = 11.5.1 ] \
             || { echo "npm $have is older than 11.5.1" >&2; exit 1; }
           npm stage --help > /dev/null
-          mkdir -- "$RUNNER_TEMP/stage"
-          cd -- "$RUNNER_TEMP/stage"
           while read -r _ f; do
             npm stage publish "$GITHUB_WORKSPACE/release/$f" --tag="$DIST_TAG" --access=public
           done < "$GITHUB_WORKSPACE/release/SHA512SUMS"
