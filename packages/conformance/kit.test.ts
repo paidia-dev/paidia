@@ -1,9 +1,18 @@
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
-import { checkPackage, hoverText, printedText, report } from "./kit.ts";
+import type { Infer } from "../protocol/schema.ts";
+import {
+  checkPackage,
+  hoverText,
+  type KitOptions,
+  type kitOptions,
+  printedText,
+  type RemoteOptions,
+  report,
+} from "./kit.ts";
 
 const fixture = join(import.meta.dirname, "fixtures", "echo");
 
@@ -36,6 +45,36 @@ async function roles() {
   await assemble(dir, source);
   return dir;
 }
+
+describe("the kit's options", () => {
+  it("are checked by a schema of every key KitOptions names, and no other", () => {
+    type Checked = Infer<typeof kitOptions>;
+    // A key added to one side alone fails here; the remote's functions are checked as functions.
+    expectTypeOf<keyof Checked>().toEqualTypeOf<keyof KitOptions>();
+    expectTypeOf<keyof NonNullable<Checked["remote"]>>().toEqualTypeOf<keyof RemoteOptions>();
+    type Probes<T> = Omit<T, "remote" | "input">;
+    expectTypeOf<Probes<Checked>>().toEqualTypeOf<Probes<KitOptions>>();
+    // The schema's list is mutable, the option's read-only: the same lines.
+    expectTypeOf<NonNullable<Checked["input"]>[number]>().toEqualTypeOf<
+      NonNullable<KitOptions["input"]>[number]
+    >();
+  });
+
+  it("are refused with a TypeError naming an unknown key or a value of the wrong shape", async () => {
+    const dir = "/nonexistent";
+    // A misspelt probe would otherwise go unchecked, and the check pass.
+    await expect(checkPackage(dir, { hovr: { text: "a" } } as never)).rejects.toThrow(
+      /^checkPackage: the options: hovr: unexpected key/,
+    );
+    await expect(
+      checkPackage(dir, { hover: { text: "a", line: "0", character: 1, contains: "x" } } as never),
+    ).rejects.toThrow(/hover\.line: expected a finite number/);
+    await expect(checkPackage(dir, { input: "one line" } as never)).rejects.toThrow(TypeError);
+    await expect(
+      checkPackage(dir, { remote: { url: "ws://127.0.0.1:1/", token: "t" } } as never),
+    ).rejects.toThrow(/remote\.token: expected a function/);
+  });
+});
 
 describe.concurrent("the conformance kit", () => {
   it("starts the outputs worker alone and checks Run (outputs alone, D113)", async () => {

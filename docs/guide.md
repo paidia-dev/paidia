@@ -241,6 +241,8 @@ To offer the package to other flakes as a module, see "From your project's flake
 [options.json]` runs it on a built package, with the same options as JSON. `lib.checkLanguageRemote`
 and `paidia check <package-dir> --engines <dir>` run the same checks with every worker hosted
 by a remote (`docs/protocol.md` §8); `--remote <url>` does it against a remote that is running.
+An option the kit does not know, or one of the wrong shape, is refused: `checkPackage` throws a
+`TypeError` naming it, and `paidia check` exits 2.
 It checks:
 - the manifest, the files, the `l10n` files and the grammar (a warning for each `markup.*`
   scope);

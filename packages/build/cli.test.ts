@@ -140,6 +140,12 @@ describe("the paidia command", () => {
     const c = capture();
     expect(await run(["frobnicate"], c.io)).toBe(2);
     expect(c.err.join("")).toContain("unknown command frobnicate");
+    // An options file with a key the kit does not know is a usage error, not a passing check.
+    const misspelt = join(pkg, "options.json");
+    await writeFile(misspelt, JSON.stringify({ hovr: { text: "abc" } }));
+    const wrong = capture();
+    expect(await run(["check", pkg, misspelt], wrong.io)).toBe(2);
+    expect(wrong.err.join("")).toContain("hovr: unexpected key");
     const d = capture();
     expect(await run(["exercises", pkg, pkg, "--mode", "both"], d.io)).toBe(2);
     // What the environment lacks is no usage error.

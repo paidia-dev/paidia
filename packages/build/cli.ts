@@ -355,9 +355,14 @@ const CHECK = command({
   async run({ positionals, values }, io) {
     const [dir, optionsFile] = positionals;
     if (!dir) throw new UsageError("check needs a package directory");
-    const options = optionsFile
-      ? (JSON.parse((await read(optionsFile)) as string) as KitOptions)
-      : {};
+    let options: KitOptions = {};
+    if (optionsFile) {
+      const given: unknown = JSON.parse((await read(optionsFile)) as string);
+      const { kitOptionsProblem } = await import("../conformance/kit.ts");
+      const problem = kitOptionsProblem(given);
+      if (problem !== undefined) throw new UsageError(`${optionsFile}: ${problem}`);
+      options = given as KitOptions;
+    }
     return throughRemote(values, async (remote) => {
       const { checkPackage, report } = await import("../conformance/kit.ts");
       const findings = await checkPackage(dir, {

@@ -453,3 +453,4 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `createPlayground({ notes })`, `update({ notes })`: `readonly unknown[]` | `readonly Note[]` of `@paidia/core/data`; a list from JSON goes through `readNotes(json)` or `checkNotes(value)`, which give no notes for one the schema refuses (D159) | none |
 | `new RpcError({ code, message, data })` of `@paidia/core/conformance` | `new RpcError(code, message, data)`, as `@paidia/worker`'s, which now carries `data` too and sends it from `serve()` (D159) | none |
 | `METHOD.<row>.limits.<limit>` and a request's `METHOD.<row>.admits` typed as their values (`30000`, `"check"`) | typed `number` and `"none" \| "check"` (a run's row keeps `"run"`); code that needs a value reads it at run time (D159) | none |
+| a kit option `checkPackage` does not know (a misspelt probe), ignored | refused: a `TypeError` naming it; `paidia check` exits 2 (D159) | none: fix the option's name |

@@ -80,6 +80,7 @@ import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { checkSession } from "./session.ts";
 import { checkFiles } from "./checks/files.ts";
 import { checkSteps } from "./checks/steps.ts";
+import { array, make, number, object, optional, string } from "../protocol/schema.ts";
 import {
   describeClose,
   probeClose,
@@ -157,6 +158,62 @@ export interface KitOptions {
 }
 
 export type { RemoteOptions };
+
+/** A function, such as `remote.token` or `remote.WebSocket`. */
+const fn = make("function", (value, path, issues) => {
+  if (typeof value === "function") return true;
+  issues.push({ path, message: "expected a function" });
+  return false;
+});
+const strict = <S extends Parameters<typeof object>[0]>(shape: S) =>
+  object(shape, { strict: true });
+const place = { text: string(), line: number({ integer: true, minimum: 0 }) };
+const at = { ...place, character: number({ integer: true, minimum: 0 }) };
+const position = strict({ line: at.line, character: at.character });
+
+/** What `checkPackage` takes: every key `KitOptions` names, of its shape, and no other. */
+export const kitOptions = strict({
+  diagnostic: optional(strict({ text: string() })),
+  hover: optional(strict({ ...at, contains: string() })),
+  completion: optional(strict({ ...at, label: string() })),
+  inlayHints: optional(
+    strict({
+      text: string(),
+      range: optional(strict({ start: position, end: position })),
+      contains: string(),
+    }),
+  ),
+  signatureHelp: optional(strict({ ...at, contains: string() })),
+  definition: optional(
+    strict({
+      ...at,
+      target: optional(strict({ line: at.line, character: optional(at.character) })),
+    }),
+  ),
+  wordCompletion: optional(strict({ ...at, label: string() })),
+  update: optional(string()),
+  invalid: optional(strict({ text: string() })),
+  input: optional(array(string())),
+  patienceMs: optional(number({ minimum: 0 })),
+  remote: optional(
+    strict({
+      url: string(),
+      token: optional(fn),
+      WebSocket: optional(fn),
+      engines: optional(string()),
+    }),
+  ),
+});
+
+/**
+ * What is wrong with `options` as `KitOptions`: an unknown key (a misspelt probe) or a value of
+ * the wrong shape, named by its path; `undefined` if nothing is. `checkPackage` throws it as a
+ * `TypeError`, and `paidia check` exits 2 with it.
+ */
+export function kitOptionsProblem(options: unknown): string | undefined {
+  const result = validate(kitOptions, options);
+  return result.ok ? undefined : formatIssues(result.issues);
+}
 
 /**
  * Answers a worker's `playground/input` (D97) with the next of `lines`, then the end of input,
@@ -246,6 +303,8 @@ export function printedText(items: Item[]): string {
 }
 
 export async function checkPackage(dir: string, options: KitOptions = {}): Promise<Finding[]> {
+  const problem = kitOptionsProblem(options);
+  if (problem !== undefined) throw new TypeError(`checkPackage: the options: ${problem}`);
   const findings: Finding[] = [];
   const note = (check: string, ok: boolean, message?: string) =>
     findings.push(message === undefined ? { check, ok } : { check, ok, message });
