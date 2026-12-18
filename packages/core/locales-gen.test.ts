@@ -62,12 +62,16 @@ describe("the translator's files (locales/)", () => {
     expect(po).not.toContain("graphLabel_one");
   });
 
-  test("a catalogue in the directory is sound, and its file name is its language", () => {
+  test("a catalogue in the directory is sound, complete and named, and its file name is its language", () => {
     for (const file of readdirSync(dir).filter(
       (f) => f.endsWith(".json") && !f.includes(".notes."),
     )) {
       const catalogue = JSON.parse(readFileSync(join(dir, file), "utf8")) as Catalogue;
       expect(checkCatalogue(catalogue, { maxLength: maxLengths() }), file).toEqual([]);
+      // A shipped catalogue has every key and its own name; a text equal to English's is its
+      // checker's call (D103).
+      const gaps = catalogueWarnings(catalogue).filter((w) => w.endsWith(": missing"));
+      expect(gaps, file).toEqual([]);
       expect(catalogue.$lang, file).toBe(file.slice(0, -5));
     }
   });
