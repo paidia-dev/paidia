@@ -921,6 +921,19 @@ colours, if your server offers them.
 
 - **This is version 1.** Optional fields and new kinds or probes may be added within it; a
   host ignores what it does not know.
+- **Every union and record is open.** A list of words (an item kind, a trigger, a status, a
+  probe, a policy, a role, an error code, a feature) or of keys may gain a member in version 1,
+  and in a minor release of `@paidia/protocol` and `@paidia/worker`: their TypeScript unions name
+  the members there are now. Code that reads one keeps a default branch: a `switch` has a
+  `default`, a reader skips a key or a kind it does not know.
+- **The wire's limits are fixed for version 1.** The bounds the schemas set (a message's
+  length, a field's size, a list's length) are part of the wire, raised or lowered: lowering one
+  refuses what an older sender sends, raising one lets a newer sender send what an older receiver
+  refuses. Changing one is version 2, or a negotiated feature (§4.1). The kernel's own policy is
+  not: a method's rate, timeout and waiting answers, and whether a request needs a check
+  (`METHOD`'s `limits` and `admits`), may change in a minor release. Their published types are
+  `number` and `"none" | "check"`, not the values; a request that runs the document stays
+  `"run"` (D159).
 - **A breaking change** becomes version 2: `manifest: 2`, `experimental.playground.version:
   2` and methods under `playground/v2/`. A host may speak both. The wire's version is these
   three alone: the major of `@paidia/protocol` and `@paidia/worker` counts breaks of their

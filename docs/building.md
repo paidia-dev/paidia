@@ -109,6 +109,11 @@ packages pin theirs, and `npm-check.ts` fails any other range.
 | `@paidia/protocol/internal` | every module of the protocol layer whole | nothing: the framework's own packages import it; a language package imports `@paidia/protocol` |
 | `@paidia/remote/testing` | a remote on a loopback port with the unsafe sandbox | a package's own tests, never a public listener |
 
+Within the guarantee, a minor release may add a member to a union or a record (an item kind, a
+trigger, a status, a feature) and change the kernel's policy (`METHOD`'s `limits` and
+`admits`): code that reads one keeps a default branch, and reads a limit at run time. The wire's
+own limits are fixed for its version 1, raised or lowered ([protocol.md](protocol.md#7-versioning), D159).
+
 A language package's own checks use `@paidia/core/conformance`, which the guarantee covers
 ([guide.md](guide.md#a-languages-own-checks)); a test that drives the kernel's engine itself uses
 `@paidia/core/testing/node`.

@@ -113,7 +113,8 @@ and as validators of untrusted data. It imports nothing and depends on nothing. 
 package's own build installs it, and so does a program that reads a package or its items; output
 snapshots, the fence notation and items as Markdown are \`@paidia/data\`. \`schemas/*.json\` are the
 JSON Schemas, one subpath each. \`@paidia/protocol/internal\` is the framework's own packages' and
-outside the semver guarantee.
+outside the semver guarantee. A minor release may add a member to a union or a record (an item
+kind, a trigger, a status): keep a default branch. The wire's limits are fixed for its version 1.
 
 MIT OR Apache-2.0 (\`LICENSES/\`).
 `,
@@ -131,7 +132,8 @@ MIT OR Apache-2.0 (\`LICENSES/\`).
 
 \`serve()\` and \`stdioEndpoint()\`, for a language package's worker written in TypeScript
 ([Paidia](https://github.com/paidia-dev/paidia)). Depends on
-\`@paidia/protocol\`.
+\`@paidia/protocol\`. A minor release may add a member to a union or a record (an item kind, a
+trigger, a context's key): keep a default branch.
 
 MIT OR Apache-2.0 (\`LICENSES/\`).
 `,
