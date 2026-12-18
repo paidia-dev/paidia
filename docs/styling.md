@@ -708,6 +708,7 @@ The keys:
 | `keysIndent` | `Tab indents; Escape, then Tab, leaves the editor.` | Instruction read with the code field: the keys that leave it. |
 | `keysType` | `{mod}+I reads the type at the cursor.` | Instruction: {mod} is the name of the modifier key. |
 | `keysRun` | `{mod}+Enter runs the code.` | Instruction: {mod} is the name of the modifier key. |
+| `lineNote` | `Line {line}: {text}.` | Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop. |
 | `modControl` | `Control` | The Control key's name. |
 | `modCommand` | `Command` | The Command key's name (Apple keyboards). |
 | `nothingYet` | `Nothing yet: the language server is not running.` | What a screen reader hears when the type at the cursor is asked for and the language server is not running. |

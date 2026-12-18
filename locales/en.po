@@ -465,6 +465,11 @@ msgstr "{mod}+I reads the type at the cursor."
 msgid "keysRun"
 msgstr "{mod}+Enter runs the code."
 
+#. Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop.
+#, max-length:40, placeholders:"{line}":"{text}", python-brace-format
+msgid "lineNote"
+msgstr "Line {line}: {text}."
+
 #. The Control key's name.
 #, max-length:14
 msgid "modControl"

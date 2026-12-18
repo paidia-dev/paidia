@@ -125,6 +125,7 @@ name . Messages.keysIndent	keysIndent: string;
 name . Messages.keysRun	keysRun: string;
 name . Messages.keysType	keysType: string;
 name . Messages.layingOutGraph	layingOutGraph: string;
+name . Messages.lineNote	lineNote: string;
 name . Messages.loadingLanguage	loadingLanguage: string;
 name . Messages.markDeleted	markDeleted: string;
 name . Messages.markInserted	markInserted: string;

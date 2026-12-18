@@ -18,6 +18,7 @@ cdn/element/controls.js
 cdn/element/copy-HASH.js
 cdn/element/core.argv-HASH.js
 cdn/element/core.controls.hold-HASH.js
+cdn/element/core.features.notes.css.raw-HASH.js
 cdn/element/core.graph-HASH.js
 cdn/element/core.highlight-translate-HASH.js
 cdn/element/core.queries.markup-HASH.js
@@ -64,6 +65,9 @@ cdn/element/markers-HASH.js
 cdn/element/marks-HASH.js
 cdn/element/marks-sheet-HASH.js
 cdn/element/marks.editor-HASH.js
+cdn/element/notes-HASH.js
+cdn/element/notes.editor-HASH.js
+cdn/element/notes.lines-HASH.js
 cdn/element/output-HASH.js
 cdn/element/pane-HASH.js
 cdn/element/pane-toolbar-HASH.js
@@ -136,6 +140,7 @@ cdn/mapped/controls.js
 cdn/mapped/copy-HASH.js
 cdn/mapped/core.argv-HASH.js
 cdn/mapped/core.controls.hold-HASH.js
+cdn/mapped/core.features.notes.css.raw-HASH.js
 cdn/mapped/core.graph-HASH.js
 cdn/mapped/core.highlight-translate-HASH.js
 cdn/mapped/core.queries.markup-HASH.js
@@ -182,6 +187,9 @@ cdn/mapped/markers-HASH.js
 cdn/mapped/marks-HASH.js
 cdn/mapped/marks-sheet-HASH.js
 cdn/mapped/marks.editor-HASH.js
+cdn/mapped/notes-HASH.js
+cdn/mapped/notes.editor-HASH.js
+cdn/mapped/notes.lines-HASH.js
 cdn/mapped/output-HASH.js
 cdn/mapped/pane-HASH.js
 cdn/mapped/pane-toolbar-HASH.js
@@ -316,6 +324,10 @@ dist/core/features/lsp.editor.js
 dist/core/features/lsp.js
 dist/core/features/marks.editor.js
 dist/core/features/marks.js
+dist/core/features/notes.css.js
+dist/core/features/notes.editor.js
+dist/core/features/notes.js
+dist/core/features/notes.lines.js
 dist/core/features/remote.js
 dist/core/features/session.js
 dist/core/features/share.js

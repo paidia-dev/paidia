@@ -100,6 +100,7 @@ catalogue keysIndent	key
 catalogue keysRun	key
 catalogue keysType	key
 catalogue layingOutGraph	key
+catalogue lineNote	key
 catalogue loadingLanguage	key
 catalogue markDeleted	key
 catalogue markInserted	key

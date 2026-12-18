@@ -551,6 +551,12 @@
     "placeholders": ["mod"],
     "flags": "max-length:55, placeholders:\"{mod}\""
   },
+  "lineNote": {
+    "note": "Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop.",
+    "max": 40,
+    "placeholders": ["line", "text"],
+    "flags": "max-length:40, placeholders:\"{line}\":\"{text}\""
+  },
   "modControl": {
     "note": "The Control key's name.",
     "max": 14,
