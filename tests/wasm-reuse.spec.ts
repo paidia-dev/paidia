@@ -6,12 +6,16 @@
  * and none for the second, and hands the worker its Modules each time; the worker gives the same
  * answers. The counts are taken in the frame's own realm (Playwright runs the script below in
  * every frame before its own scripts), around the platform's functions the frame calls.
+ *
+ * The same package's `steal` holds that the package never reaches its control port, where the
+ * module requests go, through a method of the port or its events that it replaced.
  */
 import { expect, type Frame, type Page, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
 const main = "playground:///wasm-restart/main.wasmrestart";
 const dying = "playground:///wasm-restart/die.wasmrestart";
+const stealing = "playground:///wasm-restart/steal.wasmrestart";
 
 interface Counts {
   compiled: number;
@@ -84,4 +88,20 @@ test("a worker started again in its frame compiles none of its WebAssembly again
   expect(await run(page, main)).toContain("sum 49");
   expect(await counts(frame)).toEqual({ compiled: 2, posted: 4, bytes: 2 });
   expect(page.frames().filter((f) => f.url().includes("/frame/"))).toHaveLength(1);
+});
+
+test("the package reaches no control port through a method it replaces @cross-browser", async ({
+  page,
+}) => {
+  // The worker replaces `MessagePort.prototype.postMessage` and `MessageEvent.prototype.data`,
+  // then makes its bootstrap send and receive on the control port: it sees no port.
+  await page.goto(`${FULL}/`);
+  await expect(page.locator("html[data-ready=true]")).toBeAttached();
+  await page.evaluate(() => window.harness.load("wasm-restart"));
+  expect((await page.evaluate(() => window.harness.activate("wasm-restart"))).kind).toBe("ready");
+  await page.evaluate(
+    ([u]) => window.harness.open("wasm-restart", u as string, "steal"),
+    [stealing],
+  );
+  expect(await run(page, stealing)).toContain("ports 0");
 });

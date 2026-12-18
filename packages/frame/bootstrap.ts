@@ -10,8 +10,8 @@
  * it gave `playground.starting` resolved, `unavailable` if it threw or
  * rejected before that, `failed` for an unhandled rejection after, and
  * `refused` for each request the world turned down. The port is
- * the bootstrap's alone: the package's code cannot reach it, so it cannot
- * speak for the frame.
+ * the bootstrap's alone: the package's code cannot reach it, even through a
+ * method it replaces, so it cannot speak for the frame.
  *
  * Where the frame compiles WebAssembly (`compiles`, docs/plan.md D161), the
  * world asks it for the Module of one of the package's files, on the same
@@ -45,7 +45,13 @@ export function bootstrap(install: typeof InstallWorld): void {
     scope.removeEventListener("message", onBoot);
     const { control, entry, module } = boot as Boot;
     const files = new Map(Object.entries((boot as Boot).files));
-    const say = (message: object) => control.postMessage(message);
+    // Taken once, before the package runs: a call goes through no method the package can replace
+    // (`MessagePort.prototype.postMessage`, `MessageEvent.prototype.data`, `Function.prototype.call`),
+    // so none of them is ever handed the port.
+    const post = control.postMessage.bind(control) as (m: unknown, t: Transferable[]) => void;
+    const dataOf = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data")?.get;
+    const apply = Reflect.apply;
+    const say = (message: object) => post(message, []);
     const reason = (error: unknown) =>
       error instanceof Error ? (error.stack ?? error.message) : String(error);
     let ready = false;
@@ -57,7 +63,7 @@ export function bootstrap(install: typeof InstallWorld): void {
     const Module = (boot as Boot).compiles ? WebAssembly.Module : undefined;
     if (Module)
       control.onmessage = (event: MessageEvent) => {
-        const said = event.data as {
+        const said = (dataOf === undefined ? undefined : apply(dataOf, event, [])) as {
           type?: unknown;
           id?: unknown;
           module?: unknown;
@@ -77,7 +83,7 @@ export function bootstrap(install: typeof InstallWorld): void {
     ) => {
       const id = ++asked;
       const answer = new Promise<Answer>((resolve) => answers.set(id, resolve));
-      control.postMessage(
+      post(
         { type: "module", id, ...of, ...(options === undefined ? {} : { options }) },
         "bytes" in of ? [of.bytes] : [],
       );
