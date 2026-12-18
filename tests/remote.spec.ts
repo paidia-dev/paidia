@@ -184,6 +184,23 @@ test("a key held since the press that raised the question answers nothing; a new
       await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
       await unsent();
     });
+  // Inside one shadow root the document sees no `focusin`, so only the browser keeps this: none
+  // clicks a control the focus came to after Space went down (D158).
+  await test.step("Space down on Cancel, the site's script moves the focus to Send: no press", async () => {
+    await send.evaluate((el: HTMLElement) => {
+      const move = (event: KeyboardEvent) => {
+        if (event.key !== " ") return;
+        removeEventListener("keydown", move, true);
+        el.focus();
+      };
+      addEventListener("keydown", move, true);
+    });
+    await notice.locator(".pg-remote-cancel").focus();
+    await page.keyboard.down(" ");
+    await expect(send).toBeFocused();
+    await page.keyboard.up(" ");
+    await unsent();
+  });
   await test.step("one short Enter on Run leaves the question; Space held on Send agrees", async () => {
     await notice.locator(".pg-remote-cancel").click();
     await a.locator(".pg-run").focus();
