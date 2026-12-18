@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { colour, hex, over, ratio } from "./contrast.ts";
 import { ALL } from "./tokens-all.ts";
-import { CHECKED_SHARE } from "./tokens.ts";
+import { CHECKED_SHARE, LINKED_SHARE } from "./tokens.ts";
 import {
   readBy,
   sameCss,
@@ -76,8 +76,9 @@ describe("contrast", () => {
   const TEXT =
     /^(muted|gutter|error|warning|ok|info|accent|token-(?!variable|punctuation).*|ansi-\d+|red|orange|yellow|green|cyan|blue|purple)$/;
   /**
-   * What the editor also draws on the current line's tint and on the checked code's (D95); on a
-   * line with checked code the current line's tint gives way (`stepper.css`), so they never stack.
+   * What the editor also draws on the current line's tint, on the checked code's (D95) and on the
+   * linked code's (D90); on a line with checked code the current line's tint gives way
+   * (`stepper.css`), so they never stack.
    */
   const EDITOR = /^(muted|gutter|token-.*)$/;
 
@@ -89,6 +90,12 @@ describe("contrast", () => {
       const green = ALL.find((t) => t.name === "green");
       const tint = hex((page.dark ? green?.dark : green?.light) as string);
       const checked = over(tint, ground, CHECKED_SHARE);
+      const yellow = ALL.find((t) => t.name === "yellow");
+      const linked = over(
+        hex((page.dark ? yellow?.dark : yellow?.light) as string),
+        ground,
+        LINKED_SHARE,
+      );
       const low: string[] = [];
       let seen = 0;
       for (const t of ALL) {
@@ -99,6 +106,7 @@ describe("contrast", () => {
               [ground, "ground"],
               [line, "current line"],
               [checked, "checked code"],
+              [linked, "linked code"],
             ] as const)
           : ([[ground, "ground"]] as const);
         for (const [on, label] of grounds) {

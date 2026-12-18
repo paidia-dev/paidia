@@ -57,7 +57,7 @@
     --pgt-linked,
     color-mix(
       in oklab,
-      var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 32%,
+      var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%,
       transparent
     )
   );

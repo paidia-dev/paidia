@@ -14,7 +14,7 @@
  */
 import { hex, luminance, over, type Rgb, ratio, toHex } from "../core/contrast.ts";
 import { ALL } from "../core/tokens-all.ts";
-import { CHECKED_SHARE, type Token } from "../core/tokens.ts";
+import { CHECKED_SHARE, LINKED_SHARE, type Token } from "../core/tokens.ts";
 import { PRESETS, type Preset, type Scheme } from "./presets.ts";
 import { refusal } from "./values.ts";
 
@@ -87,18 +87,27 @@ function schemeValues(s: Scheme, preset: Preset): Record<string, string> {
   const fg = s.exact
     ? hex(s.fg)
     : nudge(hex(s.fg), extreme, [grounds(bg, hex(s.fg))[1]], target + 0.1);
-  // The editor's grounds: its own, the current line's and the checked code's (D95), a tint of
-  // the green that reads on all three, found again until it holds still.
+  // The editor's grounds: its own, the current line's, the checked code's (D95), a tint of the
+  // green, and the linked code's (D90), a tint of the yellow; the two hues read on all four, found
+  // again until they hold still.
   const [ground, line] = grounds(bg, fg);
-  const given = hex(s.hues[3] as string);
-  const onChecked = (green: Rgb) => [ground, line, over(green, ground, CHECKED_SHARE)];
-  let green = given;
+  const given = { green: hex(s.hues[3] as string), yellow: hex(s.hues[2] as string) };
+  const onTints = (green: Rgb, yellow: Rgb) => [
+    ground,
+    line,
+    over(green, ground, CHECKED_SHARE),
+    over(yellow, ground, LINKED_SHARE),
+  ];
+  let { green, yellow } = given;
   for (let i = 0; i < 8 && !s.exact; i++) {
-    const next = nudge(given, fg, onChecked(green), target);
-    if (toHex(next) === toHex(green)) break;
-    green = next;
+    const next = {
+      green: nudge(given.green, fg, onTints(green, yellow), target),
+      yellow: nudge(given.yellow, fg, onTints(green, yellow), target),
+    };
+    if (toHex(next.green) === toHex(green) && toHex(next.yellow) === toHex(yellow)) break;
+    ({ green, yellow } = next);
   }
-  const on = onChecked(green);
+  const on = onTints(green, yellow);
   const out: Record<string, string> = { bg: s.bg, fg: toHex(fg), radius };
   const hues = s.hues.map((h) => (s.exact ? hex(h) : nudge(hex(h), fg, on, target)));
   HUE_NAMES.forEach((name, i) => {

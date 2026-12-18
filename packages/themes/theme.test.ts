@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { colour, hex, over, ratio } from "../core/contrast.ts";
 import { sameCss } from "../core/tokens-gen.ts";
 import { ALL } from "../core/tokens-all.ts";
-import { CHECKED_SHARE } from "../core/tokens.ts";
+import { CHECKED_SHARE, LINKED_SHARE } from "../core/tokens.ts";
 import { files } from "./generate.ts";
 import {
   customValues,
@@ -112,11 +112,15 @@ describe("presets", () => {
             const green = colour(all["green"] as string, fg, ground);
             if (!green) throw new Error("no green");
             const checked = over(green, ground, CHECKED_SHARE);
+            // The linked code (D90): 6 % of the preset's yellow.
+            const yellow = colour(all["yellow"] as string, fg, ground);
+            if (!yellow) throw new Error("no yellow");
+            const linked = over(yellow, ground, LINKED_SHARE);
             const low: string[] = [];
             let seen = 0;
             for (const t of ALL) {
               if (!TEXT.test(t.name)) continue;
-              const on = EDITOR.test(t.name) ? [ground, line, checked] : [ground];
+              const on = EDITOR.test(t.name) ? [ground, line, checked, linked] : [ground];
               for (const g of on) {
                 const c = colour(all[t.name] as string, fg, g);
                 if (!c) continue;

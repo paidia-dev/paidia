@@ -30,6 +30,12 @@ export interface Token {
 /** How much of the green the checked code's tint is (the token `checked`, D95). */
 export const CHECKED_SHARE = 0.07;
 
+/**
+ * How much of the yellow the tint of code linked to a hovered item is (the token `linked`, D90):
+ * the code's text reads on it at 4.5:1 (D157).
+ */
+export const LINKED_SHARE = 0.06;
+
 /** The hues every other colour is derived from: calm, of one perceived lightness (OKLCH). */
 export const HUES: Token[] = [
   { name: "red", light: "#97423e", dark: "#eea099", doc: "Red: errors, deletions." },
@@ -141,7 +147,7 @@ export const TOKENS: Token[] = [
   { name: "info", light: "#2e61a0", dark: "#8ebaf4", from: "blue", doc: "Information." },
   {
     name: "linked",
-    light: `color-mix(in oklab, ${YELLOW} 32%, transparent)`,
+    light: `color-mix(in oklab, ${YELLOW} ${Math.round(LINKED_SHARE * 100)}%, transparent)`,
     doc: "Code linked to a hovered item.",
   },
   {
