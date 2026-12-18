@@ -14,7 +14,8 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   frame document is the elements' own (the default base's `frame/`, or the copies the loader
   pins); a language package's `index.json` never chooses it, whoever serves the package. A frame
   serves one engine, and keeps the WebAssembly it compiled from that package's files for its
-  workers until the engine closes; a worker never hands it a compiled module.
+  workers until the page removes it (the engine closes, or needs another policy); a worker never
+  hands it a compiled module.
 - **With no network.** The frame and its workers have a policy of `default-src 'none'`, sent
   as a header and written in the document. The world a program sees answers `fetch` only
   with the package's own files. A remote engine (docs/remote.md) is the one way code leaves
