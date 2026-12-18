@@ -51,13 +51,13 @@ import type { Selection } from "../store.ts";
 import {
   applyChanges,
   DocumentState,
-  documentChanged,
   documentLayout,
   hidden,
   insertText,
   loadStored,
   loadText,
   provenanceIs,
+  setCode,
   trust,
 } from "./document.ts";
 import {
@@ -447,12 +447,14 @@ export class Model extends EventTarget {
     if (l && l.state.kind === "ready" && session !== undefined)
       await l.call(METHOD.reset, { session }).catch(() => {});
     clearOutputs(this.#m);
-    if (this.#m.attach.editor) this.#m.attach.editor.setText(this.#m.document.original);
-    else {
-      this.#m.document.code = this.#m.document.original;
-      documentChanged(this.#m, "host");
+    // The site's change, as one undo step in an editor: the code is the page's again.
+    const original = this.#m.document.original;
+    this.#m.document.nextBy = "host";
+    try {
+      setCode(this.#m, "host", original, (editor) => editor.setText(original));
+    } finally {
+      this.#m.document.nextBy = undefined;
     }
-    // After the editor's own change event, which counts as the reader's.
     provenanceIs(this.#m, "page");
     await Promise.all(
       [...this.#m.hosts.hooks.reset].map(async (reset) => {

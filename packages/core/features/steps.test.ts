@@ -9,7 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readerToken } from "../../kernel/node.ts";
+import { applyTextChanges } from "../changes.ts";
 import type * as CodeRanges from "../code-ranges.ts";
+import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import type * as Session from "../model/session.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
@@ -122,6 +124,38 @@ describe("the steps feature", () => {
     expect(keys(model).checked?.to).toBe(5);
     api.leave();
     expect(keys(model).checked).toBeUndefined();
+  }, 30000);
+
+  it("moves the step back for code set while an editor holds it: the site's and a collaborator's", async () => {
+    const { model, api } = await stepping();
+    let text = "";
+    let given: EditorOptions | undefined;
+    const editor: Partial<EditorAdapter> = {
+      text: () => text,
+      selection: () => ({ from: 0, to: 0 }),
+      destroy: () => {},
+      applyRemote: (changes) => {
+        text = applyTextChanges(text, changes);
+        given?.onChange?.(text, true);
+      },
+    };
+    const make = (options: EditorOptions) => {
+      given = options;
+      text = options.doc;
+      return editor as EditorAdapter;
+    };
+    await model.attach({} as HTMLElement, { editor: make });
+    const at17 = async () => {
+      await api.step(20);
+      expect(keys(model).checked?.to).toBe(17);
+    };
+    await at17();
+    model.applyChanges([{ from: 5, to: 5, insert: "x" }]);
+    expect(keys(model).checked?.to).toBeLessThanOrEqual(5);
+    model.loadText(CODE);
+    await at17();
+    model.loadText(`${CODE.slice(0, 5)}y${CODE.slice(5)}`);
+    expect(keys(model).checked?.to).toBeLessThanOrEqual(5);
   }, 30000);
 
   it("tells the worker the document before it steps, with no run before it", async () => {

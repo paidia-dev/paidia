@@ -430,7 +430,11 @@ export interface EditorOptions {
    * action (D115). With it, the editor's description says Ctrl/⌘+Enter runs.
    */
   onKey?: (event: KeyboardEvent) => boolean;
-  /** After each update that changed the code; `remote` when only remote changes did. */
+  /**
+   * After each update that changed the code; `remote` when only remote changes did. A change
+   * that `applyRemote`, `applyLocal` or `setText` makes is reported before that call returns:
+   * the model names who made it only then, and takes a later report for a remote one.
+   */
   onChange?: (text: string, remote: boolean) => void;
   /** The prefix changed in place (`setPrefix`): the offset in the document where the code starts now. */
   onPrefix?: (codeStart: number) => void;

@@ -55,9 +55,17 @@ export interface Slice<T extends object> {
 /** A change of the code, or of what the document is made of, that a feature may follow. */
 export interface CodeChange {
   readonly code: string;
-  /** Who made it: the reader typing, the site's call, or a remote source (a link, a collaborator, a store). */
+  /**
+   * Who made it: the reader typing; the site (`code`, `loadText()`, `reset()`, an edit made for
+   * the reader); or a remote source (a collaborator's `applyChanges()`, a link, the store). The
+   * same with an editor or without.
+   */
   readonly by: "reader" | "host" | "remote";
-  /** `editor`: the editor reported it (typing, a paste, an applied change); `model`: set with no editor. */
+  /**
+   * `editor`: an edit, made in the editor or as the editor would make it (typing, a paste, Format,
+   * `insertText()`, `applyChanges(…, { as: "reader" })`); `model`: code set whole, or a remote
+   * change. The same with an editor or without.
+   */
   readonly from: "editor" | "model";
   /**
    * The edits that made it, as one set on the code of the change before (D157): applying them to

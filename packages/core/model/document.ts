@@ -12,6 +12,7 @@ import { own } from "../../protocol/freeze.ts";
 import { type ContextFile, contextKey, isFilePath, PlaygroundError } from "../../protocol/index.ts";
 import { applyTextChanges, composeChanges, diffText, type TextChange } from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
+import type { EditorAdapter } from "../editor.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import type { Provenance } from "../storage.ts";
 import { linesTrustChanged, needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
@@ -58,6 +59,8 @@ export class DocumentState {
   /** Stored or shared code is looked up: the editor waits for it. */
   loaded!: Promise<void>;
   nextBy: "host" | undefined;
+  /** Who sets the code whole through the editor now (`setCode`): the editor's report is their change. */
+  setBy: "host" | "remote" | undefined;
   readonly codeListeners = new Set<(change: CodeChange) => void>();
   readonly contributions = new Set<() => DocumentContribution | undefined>();
   /** An editor takes what the contributions give a moment after it last changed (`prefixSoon`). */
@@ -176,10 +179,35 @@ export function loadText(
     provenanceIs(me, "foreign");
   else provenanceIs(me, "page");
   me.session.conn?.admission.dropCarry();
-  if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), next));
-  else {
+  setCode(me, "host", next);
+}
+
+/**
+ * Makes `next` the code, set by `by` (`host`: the site; `remote`: a link, a store, a
+ * collaborator). With an editor, `write` puts it there (by default as a remote change) and the
+ * editor's report tells the code's listeners; without one, the model does. Either way they hear
+ * it once, from the model.
+ */
+export function setCode(
+  me: Parts,
+  by: "host" | "remote",
+  next: string,
+  write: (editor: EditorAdapter) => void = (editor) =>
+    editor.applyRemote(diffText(editor.text(), next)),
+): void {
+  const editor = me.attach.editor;
+  if (!editor) {
+    if (next === me.document.code) return;
     me.document.code = next;
-    documentChanged(me, "host");
+    documentChanged(me, by);
+    return;
+  }
+  const was = me.document.setBy;
+  me.document.setBy = by;
+  try {
+    write(editor);
+  } finally {
+    me.document.setBy = was;
   }
 }
 
@@ -355,7 +383,7 @@ export function prefixNow(me: Parts): void {
 }
 
 /** The code changed with no editor to report it: a call of the site's, or a remote source's. */
-export function documentChanged(me: Parts, by: "host" | "remote"): void {
+function documentChanged(me: Parts, by: "host" | "remote"): void {
   codeIs(me, me.document.code, by, "model");
   touched(me);
   void syncHeadless(me).catch(() => {});
@@ -392,11 +420,9 @@ export function applyChanges(
     provenanceIs(me, "foreign");
     me.session.conn?.admission.dropCarry();
   }
-  if (me.attach.editor) me.attach.editor.applyRemote(changes);
-  else {
-    me.document.code = applyTextChanges(me.document.code, changes);
-    documentChanged(me, "remote");
-  }
+  setCode(me, "remote", applyTextChanges(me.document.code, changes), (editor) =>
+    editor.applyRemote(changes),
+  );
 }
 
 export async function insertText(
@@ -443,6 +469,7 @@ function madeFrom(code: string, changes: readonly TextChange[]): string | undefi
 /**
  * The editor's text changed: the document takes it, and says who wrote it. The caller tells the
  * listeners (`touched`) once what follows an edit has started (`followEdit`, `./outputs.ts`).
+ * `remote`: only remote changes made it (the model's own, or the prefix's, which leaves the code).
  */
 export function codeChanged(me: Parts, code: string, remote: boolean): void {
   const was = me.document.code;
@@ -455,23 +482,27 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   const typed = me.document.lastTyped && me.document.nextBy !== "host";
   me.document.lastTyped = false;
   const { before, after } = trackText(me);
-  if (!remote) {
-    me.document.edited = true;
-    // The reader's own typing, pasting or fix makes the code theirs, unless it is foreign: a
-    // foreign document stays foreign through edits (D115). Typing after their first press
-    // carries the admission to the new text; any other edit stops it. The site's
-    // `insertText()` does not make the code theirs (D105).
-    if (me.document.nextBy !== "host") readerWrote(me);
-    if (typed) me.session.conn?.admission.carry(before, after);
-    else me.session.conn?.admission.dropCarry();
-    codeIs(
-      me,
-      code,
-      me.document.nextBy === "host" ? "host" : "reader",
-      "editor",
-      edits && Object.freeze(edits.map((change) => Object.freeze({ ...change }))),
-    );
+  const set = me.document.setBy;
+  if (set !== undefined || remote) {
+    // The code set whole (`setCode`): its listeners hear it once, as the setter's.
+    if (code !== was) codeIs(me, code, set ?? "remote", "model");
+    return;
   }
+  me.document.edited = true;
+  // The reader's own typing, pasting or fix makes the code theirs, unless it is foreign: a
+  // foreign document stays foreign through edits (D115). Typing after their first press
+  // carries the admission to the new text; any other edit stops it. The site's
+  // `insertText()` does not make the code theirs (D105).
+  if (me.document.nextBy !== "host") readerWrote(me);
+  if (typed) me.session.conn?.admission.carry(before, after);
+  else me.session.conn?.admission.dropCarry();
+  codeIs(
+    me,
+    code,
+    me.document.nextBy === "host" ? "host" : "reader",
+    "editor",
+    edits && Object.freeze(edits.map((change) => Object.freeze({ ...change }))),
+  );
 }
 
 /**
@@ -507,8 +538,7 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
   me.session.conn?.admission.dropCarry();
   // What the sources gave is the code now: the reader has not edited it yet.
   me.document.edited = false;
-  me.document.code = found.text;
-  if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), found.text));
+  setCode(me, "remote", found.text);
   // The reader's input that came with it (D91).
   me.model.installed("input")?.take(found.input);
   touched(me);
@@ -527,8 +557,7 @@ export function fallbackText(me: Parts, text: string): void {
   }
   provenanceIs(me, "page");
   me.document.edited = false;
-  if (me.attach.editor) me.attach.editor.applyRemote(diffText(me.attach.editor.text(), text));
-  else me.document.code = text;
+  setCode(me, "host", text);
   touched(me);
 }
 

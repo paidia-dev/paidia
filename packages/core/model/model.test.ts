@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineState } from "../../kernel/engine.ts";
 import type { Item, Manifest } from "../../protocol/index.ts";
 import { Cells } from "../cells.ts";
+import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { cells } from "../features/cells.ts";
 import { lsp } from "../features/lsp.ts";
@@ -14,6 +15,7 @@ import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
 import { textSince } from "./since.ts";
+import type { CodeChange } from "./feature.ts";
 import type { CellsKeys, LspKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -109,14 +111,27 @@ class FakeEngine {
   }
 }
 
-/** An editor of the site's own, with no page: it holds the text, and `type` is the reader's typing. */
+/**
+ * An editor of the site's own, with no page: it holds the text, and `type` is the reader's typing.
+ * It reports a change as the CodeMirror rungs do: a local one (`applyLocal`, `setText`) with its
+ * edits, a remote one (`applyRemote`) as remote.
+ */
 function siteEditor() {
   let text = "";
   let options: EditorOptions | undefined;
+  const write = (changes: readonly TextChange[], local: boolean) => {
+    if (changes.length === 0) return;
+    text = applyTextChanges(text, changes);
+    if (local) options?.onLocalChange?.([...changes], text, false);
+    options?.onChange?.(text, !local);
+  };
   const editor: Partial<EditorAdapter> = {
     text: () => text,
     selection: () => ({ from: text.length, to: text.length }),
     destroy: () => {},
+    applyRemote: (changes) => write(changes, false),
+    applyLocal: (changes) => write(changes, true),
+    setText: (next) => write(diffText(text, next), true),
   };
   return {
     make(given: EditorOptions): EditorAdapter {
@@ -391,6 +406,37 @@ describe("a change applied for the reader with no editor", () => {
     await vi.waitFor(() =>
       expect(sent.filter((m) => m.includes("textDocument/didChange")).join()).toContain('"ab"'),
     );
+  });
+});
+
+describe("a change of the code", () => {
+  it("reaches the code's listeners once, by the same one with an editor or without", async () => {
+    const heard = async (editor: boolean) => {
+      const { model } = rig({ code: "a" });
+      if (editor) await model.attach({} as HTMLElement, { editor: siteEditor().make });
+      const told: [string, CodeChange["by"], CodeChange["from"], boolean][] = [];
+      model.use({
+        name: "acme.listen",
+        install: (host) =>
+          host.document.onCode((c) => told.push([c.code, c.by, c.from, c.changes !== undefined])),
+      });
+      model.applyChanges([{ from: 1, to: 1, insert: "R" }]);
+      model.loadText("zz");
+      model.code = "zz";
+      model.code = "y";
+      model.applyChanges([{ from: 0, to: 0, insert: "x" }], { as: "reader" });
+      await model.reset();
+      return told;
+    };
+    const told = [
+      ["aR", "remote", "model", false],
+      ["zz", "host", "model", false],
+      ["y", "host", "model", false],
+      ["xy", "host", "editor", true],
+      ["a", "host", "model", false],
+    ];
+    expect(await heard(true)).toEqual(told);
+    expect(await heard(false)).toEqual(told);
   });
 });
 
