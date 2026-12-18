@@ -196,6 +196,20 @@ describe("the paidia command", () => {
     expect(c.err.join("")).not.toContain("loopback");
   });
 
+  it("wants the jail's Landlock launcher", async () => {
+    const c = capture();
+    const saved = process.env["PAIDIA_LANDLOCK"];
+    delete process.env["PAIDIA_LANDLOCK"];
+    try {
+      const engines = await mkdtemp(join(tmpdir(), "engines-"));
+      const args = ["serve", "--engines", engines, "--sandbox", "bubblewrap"];
+      expect(await run([...args, "--seccomp", "/dev/null", "--listen", "0.0.0.0:0"], c.io)).toBe(1);
+    } finally {
+      if (saved !== undefined) process.env["PAIDIA_LANDLOCK"] = saved;
+    }
+    expect(c.err.join("")).toContain("needs the Landlock launcher");
+  });
+
   it("renders no headers for a host that sends none", async () => {
     const c = capture();
     const dir = await echoDirectory();

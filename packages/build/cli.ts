@@ -56,6 +56,7 @@ interface RemoteModule {
     host: string;
     port: number;
     token?: { secret: Uint8Array; required: boolean };
+    mounts?: string[];
     trustedProxies?: string[];
     publicUrl?: string;
     limits?: unknown;
@@ -72,6 +73,7 @@ interface RemoteModule {
     seccomp: string | undefined;
     bwrap: string | undefined;
     cgroup: string | undefined;
+    landlock: string | undefined;
   }): unknown;
   readLimits(file: string): Promise<unknown>;
   readSecretFile(file: string): Promise<Uint8Array>;
@@ -267,12 +269,25 @@ const ENGINE_OPTIONS = {
     type: "string",
     value: "bubblewrap|unsafe-process",
     description:
-      "How a worker is held: `bubblewrap` is the jail (docs/remote.md), which needs --seccomp and a delegated cgroup; `unsafe-process` contains nothing and listens on loopback only.",
+      "How a worker is held: `bubblewrap` is the jail (docs/remote.md), which needs --seccomp, --landlock and a delegated cgroup; `unsafe-process` contains nothing and listens on loopback only.",
   },
   seccomp: {
     type: "string",
     value: "<file>",
     description: "The jail's seccomp filter (`packages.remote-seccomp`).",
+  },
+  landlock: {
+    type: "string",
+    value: "<file>",
+    description:
+      "The jail's Landlock launcher (default `$PAIDIA_LANDLOCK`); on a kernel without Landlock the remote says so once and jails run without it.",
+  },
+  mount: {
+    type: "string",
+    multiple: true,
+    value: "<path>",
+    description:
+      "Where a jail may mount its closure from (default the Nix store): absolute, no symlink; checked at start.",
   },
   bwrap: { type: "string", value: "<path>", description: "The bubblewrap program." },
   cgroup: { type: "string", value: "<dir>", description: "The delegated cgroup the jails go in." },
@@ -857,7 +872,7 @@ const SERVE = command({
     // The engine server (D71): `--listen` is the address of the whole server.
     if (values.sandbox !== "unsafe-process" && values.sandbox !== "bubblewrap")
       throw new UsageError(
-        "--engines needs --sandbox bubblewrap (the jail, with --seccomp) or unsafe-process (a plain process, loopback only)",
+        "--engines needs --sandbox bubblewrap (the jail, with --seccomp and --landlock) or unsafe-process (a plain process, loopback only)",
       );
     if (values.listen !== undefined && values.port !== undefined)
       throw new UsageError("--listen and --port exclude each other");
@@ -880,12 +895,14 @@ const SERVE = command({
         seccomp: values.seccomp,
         bwrap: values.bwrap,
         cgroup: values.cgroup,
+        landlock: values.landlock,
       }),
       host,
       port: Number(at[2]),
       ...(secret ? { token: { secret, required: true } } : {}),
       ...(values["public-url"] ? { publicUrl: values["public-url"] } : {}),
       ...(values["trusted-proxy"] ? { trustedProxies: values["trusted-proxy"] } : {}),
+      ...(values.mount ? { mounts: values.mount } : {}),
       ...(values["limits-file"] ? { limits: await remote.readLimits(values["limits-file"]) } : {}),
       ...(values.control ? { control: values.control } : {}),
       ...(values.maintenance ? { maintenance: true } : {}),

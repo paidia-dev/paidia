@@ -1109,7 +1109,8 @@ owes: a hello that is not one (4400) and a build it does not hold (4404). `--eng
 starts a remote of its own on loopback over an engines directory and does the same.
 
 `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap|unsafe-process [--origin <origin>]…
-[--listen <host:port>] [--secret-file <file>] [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>]
+[--listen <host:port>] [--secret-file <file>] [--seccomp <file>] [--landlock <file>] [--mount <path>]…
+[--bwrap <path>] [--cgroup <dir>]
 [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--control <socket>]
 [--maintenance]` runs a remote over engines directories on one
 port: the upgrade and `GET /info` are the remote's, every other request is the built directory's
