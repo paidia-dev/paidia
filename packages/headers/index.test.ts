@@ -177,6 +177,11 @@ describe("headers", () => {
     ["a name that starts with #", at(2, { set: { "#b": "v" } }), /rules\[2\]\.set/],
     ["a name that starts with !", at(2, { set: { "!X-Frame-Options": "v" } }), /rules\[2\]\.set/],
     [
+      "a name set twice in two cases",
+      at(1, { set: { ...data.rules[1]?.set, "content-security-policy": "frame-ancestors *" } }),
+      /rules\[1\]\.set: "Content-Security-Policy" and "content-security-policy" name one header/,
+    ],
+    [
       "a line break in a value",
       at(2, { set: { "X-A": "1\r\nX-B: 2" } }),
       /rules\[2\]\.set\.X-A: .* not printable ASCII/,
@@ -199,6 +204,21 @@ describe("headers", () => {
       "a frame rule with frame-ancestors last",
       at(1, { set: { "Content-Security-Policy": `${csp}; frame-ancestors *` } }),
       /rules\[1\]: .* has frame-ancestors/,
+    ],
+    [
+      "a frame rule with frame-ancestors after a comma",
+      at(1, { set: { "Content-Security-Policy": `${csp}, frame-ancestors *` } }),
+      /rules\[1\]: .* has frame-ancestors/,
+    ],
+    [
+      "an embed rule with frame-ancestors after a comma",
+      plus({
+        pattern: "embed/*",
+        embed: true,
+        detach: [],
+        set: { "Content-Security-Policy": `${csp},frame-ancestors *` },
+      }),
+      /rules\[6\]: .* has frame-ancestors/,
     ],
     [
       "a frame rule elsewhere",
@@ -290,13 +310,47 @@ describe("headers", () => {
     expect(validateHeadersData(JSON.parse(JSON.stringify(all)))).toEqual(all);
   });
 
-  it("take further connect-src sources as data", () => {
+  it("take further connect-src sources as data, only origins", () => {
     expect(pageAdditions({ connectSrc: ["https://run.example.org"] })["connect-src"]).toEqual([
       "'self'",
       "https://run.example.org",
     ]);
     expect(headersData({ frames, connectSrc: ["https://run.example.org"] }).page).toEqual(
       pageAdditions({ connectSrc: ["https://run.example.org"] }),
+    );
+    // A source is written into the policy as it is, and `headers.json` holds only origins.
+    const form = "an http(s) or ws(s) origin (lower case, no default port)";
+    for (const source of [
+      "https://run.example.org/api",
+      "https://x; script-src *",
+      "*",
+      "'self'",
+      "https:",
+      "https://Run.example.org",
+      "https://run.example.org:443",
+      "https://run.example.org:99999",
+      "https://[:]",
+    ]) {
+      expect(() => pageAdditions({ connectSrc: [source] }), source).toThrow(
+        new TypeError(`pageAdditions: connectSrc holds ${JSON.stringify(source)}, not ${form}`),
+      );
+      expect(() => headersData({ frames, connectSrc: [source] }), source).toThrow(
+        new TypeError(`headersData: connectSrc holds ${JSON.stringify(source)}, not ${form}`),
+      );
+    }
+    const local = ["http://localhost:8080", "wss://run.example.org:8443", "https://[::1]:8443"];
+    expect(pageAdditions({ connectSrc: local })["connect-src"]).toEqual(["'self'", ...local]);
+    expect(() => pageAdditions({ connectSrc: "https://run.example.org" as never })).toThrow(
+      new TypeError(`pageAdditions: connectSrc is "https://run.example.org", not an array`),
+    );
+  });
+
+  it("never write a headers.json its reader refuses", () => {
+    expect(() =>
+      headersData({ frames: { eval: { header: "default-src 'none', frame-ancestors *" } } }),
+    ).toThrow(/^headersData: rules\[0\]: .* has frame-ancestors/);
+    expect(() => headersData({ frames, embed: { header: "default-src 'none'\nX-A: 1" } })).toThrow(
+      /^headersData: rules\[\d\]\.set\.Content-Security-Policy: .* not printable ASCII/,
     );
   });
 

@@ -37,12 +37,12 @@ site's `_headers` holds those forms: `paidia serve` serves `headers.json`, which
 refuses anything else, naming the rule and the field. A pattern is a path in the directory
 (letters, digits and `-._~@+` between slashes, no `.` or `..` segment, `*` only at the end,
 which every host reads alike), and no two match one path; a header name is letters, digits and
-`-`; a value is printable ASCII and tabs; a frame's rule is at `frame/<policy>/*` and the embed
-page's at `embed/*`, each setting a `Content-Security-Policy` without `frame-ancestors`; `page`
-asks for what `pageAdditions` writes. A directory may come from elsewhere (a store path, a
-package), and each host's file takes these strings as they are. `verify` also holds each frame's
-and the embed page's served policy to the one the build gives it, on every host that sends
-headers, whatever `headers.json` says.
+`-`, once in a rule whatever its case; a value is printable ASCII and tabs; a frame's rule is at
+`frame/<policy>/*` and the embed page's at `embed/*`, each setting a `Content-Security-Policy`
+without `frame-ancestors`; `page` asks for what `pageAdditions` writes. A directory may come
+from elsewhere (a store path, a package), and each host's file takes these strings as they are.
+`verify` also holds each frame's and the embed page's served policy to the one the build gives
+it, on every host that sends headers, whatever `headers.json` says.
 
 Two options change what the frames' headers say:
 

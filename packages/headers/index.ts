@@ -90,7 +90,10 @@ export interface DataOptions {
   frames: Record<string, { header: string }>;
   /** The directory has brotli siblings (`site.ts --precompress`). */
   precompressed?: boolean;
-  /** Further `connect-src` sources a page needs (a server the site operates). */
+  /**
+   * Further `connect-src` sources a page needs (a server the site operates), as
+   * `pageAdditions` takes them.
+   */
   connectSrc?: string[];
   /**
    * The framed embed's page, when the directory holds it (`paidia site --embed-page`, D101):
@@ -179,7 +182,10 @@ export function normaliseBase(base: string): string {
   return withLeading.endsWith("/") ? withLeading : `${withLeading}/`;
 }
 
-/** The rules of a playgrounds directory, relative to it. */
+/**
+ * The rules of a playgrounds directory, relative to it. Options that would write what
+ * `validateHeadersData` refuses are a `TypeError`.
+ */
 export function headersData(options: DataOptions): HeadersData {
   const common = {
     "X-Content-Type-Options": "nosniff",
@@ -226,11 +232,16 @@ export function headersData(options: DataOptions): HeadersData {
           },
         ]),
   ];
-  return {
+  const data: HeadersData = {
     headers: 1,
     rules: options.precompressed ? list.map((rule) => ({ ...rule, precompressed: true })) : list,
-    page: pageAdditions(options.connectSrc === undefined ? {} : { connectSrc: options.connectSrc }),
+    page: pageSources("headersData", options.connectSrc),
   };
+  // A frame's or the embed page's policy is written as given: one `headers.json` refuses
+  // (`frame-ancestors`, a line break, non-ASCII) is refused here as well.
+  const result = validate(dataSchema, data);
+  if (!result.ok) throw new TypeError(`headersData: ${formatIssues(result.issues)}`);
+  return data;
 }
 
 /**
@@ -258,14 +269,36 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
  * above U+00FF, and how a `_headers` host splits U+2028 is not documented).
  */
 const VALUE = /^[\t -~]*$/;
-/** A source a page may need to reach a server the site operates: an http(s) or ws(s) origin. */
-const ORIGIN =
-  /^(?:https?|wss?):\/\/(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;
+/** An http(s) or ws(s) origin, as the URL standard writes one. */
+const ORIGIN = /^(?:https?|wss?):\/\/(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])(?::\d{1,5})?$/;
+/**
+ * A source a page may need to reach a server the site operates: an http(s) or ws(s) origin, lower
+ * case and without its scheme's default port, exactly as `new URL(source).origin` writes it. A
+ * browser drops a source it cannot parse (`https://[:]`, a port over 65535).
+ */
+const isOrigin = (source: string): boolean =>
+  ORIGIN.test(source) && URL.canParse(source) && new URL(source).origin === source;
+const ORIGIN_FORM = "an http(s) or ws(s) origin (lower case, no default port)";
 
 const headerName = (name: string): string | undefined =>
   NAME.test(name)
     ? undefined
     : `${JSON.stringify(name)} is not a header name: letters, digits and "-", a letter or digit first`;
+
+/**
+ * Two names in one `set` that are one header: every host reads a name ignoring case, and Caddy
+ * keeps only the later value, so `content-security-policy` would replace a frame's policy.
+ */
+function namedTwice(names: readonly string[]): string | undefined {
+  const seen = new Map<string, string>();
+  for (const name of names) {
+    const first = seen.get(name.toLowerCase());
+    if (first !== undefined)
+      return `${JSON.stringify(first)} and ${JSON.stringify(name)} name one header`;
+    seen.set(name.toLowerCase(), name);
+  }
+  return undefined;
+}
 
 /** Whether some path matches both patterns, each exact or ending in `*`. */
 function overlap(a: string, b: string): boolean {
@@ -287,10 +320,12 @@ function placement(rule: Rule): string | undefined {
   if (rule.embed && rule.pattern !== EMBED_PATTERN)
     return `${JSON.stringify(rule.pattern)} is not "${EMBED_PATTERN}"`;
   if (!rule.frame && !rule.embed) return undefined;
-  // `rulesFor` adds `frame-ancestors` to the policy the rule sets; a browser keeps the first of two.
+  // `rulesFor` adds `frame-ancestors` to the end of the policy the rule sets. A browser keeps the
+  // first of two in one policy, and after a comma the added one joins the second policy, leaving
+  // the first without any: so the name is refused anywhere in the value.
   const policy = rule.set["Content-Security-Policy"];
   if (policy === undefined) return `its set has no "Content-Security-Policy"`;
-  if (/(?:^|;)\s*frame-ancestors\b/i.test(policy))
+  if (/frame-ancestors/i.test(policy))
     return `its Content-Security-Policy has frame-ancestors, which rulesFor adds`;
   return undefined;
 }
@@ -314,7 +349,7 @@ const ruleSchema = refine(
       (set) =>
         Object.keys(set)
           .map(headerName)
-          .find((problem) => problem !== undefined),
+          .find((problem) => problem !== undefined) ?? namedTwice(Object.keys(set)),
     ),
     precompressed: optional(boolean()),
     frame: optional(boolean()),
@@ -334,9 +369,9 @@ const pageSchema = object(
   {
     "frame-src": exactly("'self'"),
     "connect-src": refine(array(string()), (sources) =>
-      sources[0] === "'self'" && sources.slice(1).every((source) => ORIGIN.test(source))
+      sources[0] === "'self'" && sources.slice(1).every(isOrigin)
         ? undefined
-        : `${JSON.stringify(sources)} is not "'self'" and http(s) or ws(s) origins`,
+        : `${JSON.stringify(sources)} is not "'self'" and http(s) or ws(s) origins (lower case, no default port)`,
     ),
     "script-src": exactly("'self'"),
     "img-src": exactly("blob:"),
@@ -359,7 +394,8 @@ const dataSchema = refine(
 /**
  * A `headers.json`'s content, or an error naming the rule and the field that is wrong: a pattern
  * that is not a plain path in the directory or that matches a path another one matches, a header
- * name (set or detached) other than letters, digits and `-`, a value that is not printable ASCII
+ * name (set or detached) other than letters, digits and `-`, a name set twice in a rule (in any
+ * case), a value that is not printable ASCII
  * and tabs, a frame's or the embed page's rule that is not where the build puts it or whose
  * `Content-Security-Policy` is missing or has `frame-ancestors`, a `page` other than what
  * `pageAdditions` writes.
@@ -502,15 +538,30 @@ export function headersAt(
 }
 
 export interface PageOptions {
-  /** Further `connect-src` sources: a server the site operates, as `https://run.example.org`. */
+  /**
+   * Further `connect-src` sources: a server the site operates, as `https://run.example.org`.
+   * Each is an http(s) or ws(s) origin, lower case and without its scheme's default port; any
+   * other value is a `TypeError`, since a source is written into the policy as it is and
+   * `headers.json` holds only origins there (`validateHeadersData`).
+   */
   connectSrc?: string[];
 }
 
 /** The sources a page with playgrounds adds to its own CSP (same origin as the page, and the given ones). */
 export function pageAdditions(options: PageOptions = {}): Record<string, string[]> {
+  return pageSources("pageAdditions", options.connectSrc);
+}
+
+/** `pageAdditions`, with the caller's name in its errors. */
+function pageSources(caller: string, connectSrc: unknown = []): Record<string, string[]> {
+  if (!Array.isArray(connectSrc))
+    throw new TypeError(`${caller}: connectSrc is ${JSON.stringify(connectSrc)}, not an array`);
+  const wrong = connectSrc.find((source) => typeof source !== "string" || !isOrigin(source));
+  if (wrong !== undefined)
+    throw new TypeError(`${caller}: connectSrc holds ${JSON.stringify(wrong)}, not ${ORIGIN_FORM}`);
   return {
     "frame-src": ["'self'"],
-    "connect-src": ["'self'", ...(options.connectSrc ?? [])],
+    "connect-src": ["'self'", ...connectSrc],
     "script-src": ["'self'"],
     "img-src": ["blob:"],
   };
