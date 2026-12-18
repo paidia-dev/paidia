@@ -41,7 +41,10 @@ and not built:
   `verify --online` (D71); the jail's check of a native language server (D99); `paidia verify`
   refusing a rule a host's own pattern limits break (D142);
 - deferred on 2026-12-11 until after 1.0.0 (D108): the rare item views (table, tree, verdicts)
-  behind one shared chunk (D140); the catalogues in 19 languages (D103); the snapshot seam (D100).
+  behind one shared chunk (D140); the snapshot seam (D100).
+
+The catalogues ship in 19 languages besides English (`locales/<tag>.json`,
+`@paidia/core/locales/<tag>`), each translated and checked by two different agents (D103).
 
 Next: 1.0.0, after the reviews' fix-ups of security (D149) and of the public API (D150). The release candidate is checked
 (D102: `checks.api-diff`, the publish dry run in `checks.npm`); publishing is the author's. The
@@ -143,7 +146,7 @@ adds rows to are in `docs/architecture.md` and `.claude/rules/typescript.md`. Th
 | `packages/build/` | the `paidia` command (`cli.ts`: `COMMANDS`, a row per command, read by `cli-table.ts`; `worker-commands.ts`, the `worker` rows the remote's jail programs share, D142) and what it runs: packages, playgrounds directories, engines, a page's notes answered by its package's workers under Node (`annotate.ts`, D96); the twelve npm packages from one table (`PACKAGES` in `npm-common.ts`), their builders (`npm-mapped.ts` writes the core's `cdn/mapped/`, D151) and `npm-check.ts`; `api-surface.ts`, the public API against `api-golden/`; `release-notes.ts` (D67, D68, D82, D102, D135, D148) |
 | `packages/headers/`, `packages/serve/` | headers as data, rendered per host; a built directory served with them (D68, D75, D142) |
 | `packages/conformance/` | the conformance kit (D20; stepping is its section 9, D95) and `startPackage`, a language's own checks on its workers behind the page's engine: `@paidia/core/conformance`, under semver (D155); a run with a file beside the code and text after it, for a worker that names `files` (`checks/files.ts`, D96); its echo fixture is 0BSD |
-| `locales/` | the translators' files and the catalogues; a locale ships once an agent other than its translator checked it (D103) |
+| `locales/` | the translators' files and the 19 shipped catalogues (`<tag>.json`); a locale ships once an agent other than its translator checked it (D103) |
 | `schemas/` | JSON Schemas printed from `packages/protocol` |
 | `tests/` | the Playwright specs, their pages and packages, the golden files (`golden/`: the configurations, the sandbox's default, what content may set, D108, D109, D139), and the sites that install the npm packages (`consumer/`, `consumers/`) |
 | `templates/` | the λ-calculus as three complete packages to copy: `typescript/`, `rust/` and `native/` (D32, D99). 0BSD |
