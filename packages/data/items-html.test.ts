@@ -186,7 +186,14 @@ describe("itemsToHtml", () => {
             ["pre", "span", "ul", "li", "details", "summary"].includes(t as string),
           ),
         ).toBe(true);
-        expect(html).not.toMatch(/\s(?:on|style)[a-z]*=/i);
+        // Each opening tag is a name and quoted attributes; none of their names is a handler or a
+        // style. Text that reads like one (` oN=`) is text: only a tag's own attributes count.
+        const opening = [...html.matchAll(/<[a-z0-9]+((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*>/g)];
+        expect(opening.length).toBe([...html.matchAll(/<[a-z]/g)].length);
+        const names = opening.flatMap((m) =>
+          [...(m[1] ?? "").matchAll(/\s+([a-z-]+)(?:="[^"]*")?/g)].map((a) => a[1] as string),
+        );
+        expect(names.filter((n) => /^(?:on|style$)/.test(n))).toEqual([]);
       }),
     );
   });
