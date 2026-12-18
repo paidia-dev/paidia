@@ -6,6 +6,7 @@ import { dedent } from "../core/dedent.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Live } from "../core/model/types.ts";
+import type { SiblingFile } from "../data/notes.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 
 /** An example a page offers in the toolbar's menu. */
@@ -46,6 +47,27 @@ export function templateText(host: Element, role: string): string | undefined {
   const template = host.querySelector(`:scope > template[data-${role}]`);
   if (!(template instanceof HTMLTemplateElement)) return undefined;
   return dedent(templateContent(template)) || undefined;
+}
+
+/**
+ * The page's `<template data-after>` and each `<template data-file="<path>">` (D96), as they are,
+ * while the attribute `notes` is on (`on`): they hide code a run evaluates, so content gives them
+ * only with the flag the site's build allows. Off, or with no such template, none.
+ */
+export function notePartsOf(
+  host: Element,
+  on: boolean,
+): { after: string | undefined; files: SiblingFile[] | undefined } {
+  const after = host.querySelector(":scope > template[data-after]");
+  const files = [...host.querySelectorAll(":scope > template[data-file]")].flatMap((t) =>
+    t instanceof HTMLTemplateElement
+      ? [{ name: t.getAttribute("data-file") ?? "", text: templateContent(t) }]
+      : [],
+  );
+  return {
+    after: on && after instanceof HTMLTemplateElement ? templateContent(after) : undefined,
+    files: on && files.length > 0 ? files : undefined,
+  };
 }
 
 /** The `<template data-example data-label="…">` children, as a menu's entries. */

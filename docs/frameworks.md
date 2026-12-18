@@ -32,8 +32,15 @@ import { Playground, PlaygroundOutput } from "@paidia/react";
 
 A wrapper renders the element with its attributes and the code as a `<pre><code>` child (the static
 view, made once from the first value, so the server's HTML has it). It sets the properties that are
-not text (`messages`, `setup`, `prelude`, `tests`, `examples`) and listens to the events in an
-effect, so it works while hydrating and before the element is defined; it loads the elements'
+not text (`messages`, `setup`, `prelude`, `tests`, `stdin`, `afterCode`, `files`, `noteList`,
+`examples`) and listens to the events in an effect, so it works while hydrating and before the
+element is defined. Each option the element alone reads from a `<template>` child is such a prop,
+and a set prop wins over the template: `setup`, `prelude`, `tests`, `stdin` (the input text),
+`afterCode` (hidden text after the code; `after` is the DOM's own method), `files` (`{ name, text
+}[]`, beside the code) and `noteList` (a build's notes). The templates `data-after`, `data-file`
+and `data-notes` count only with the attribute `notes`; the props count without it. A prop set
+back to `undefined` leaves the last value on the element; pass `null` to clear it. The wrapper
+writes no `<template>` of its own; it loads the elements'
 definition in the browser, so a page need not import `@paidia/core/element/define`
 (`defineElements()`, in every package, loads it and resolves once the elements are defined). `value` with
 `onChange` binds the code both ways: the wrapper writes the element only when the prop changed,

@@ -16,6 +16,12 @@
 
   const messages = { downloadSize: "[{size}]" };
   const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
+  // Lists from `$state` reach the element as Svelte's Proxies, set before it is defined.
+  const at = { line: 0, character: 4 };
+  const files = $state([{ name: "lib.echo", text: "x" }]);
+  const notes = $state([
+    { kind: "completion" as const, range: { start: at, end: at }, items: ["from-svelte"] },
+  ]);
 
   let code = $state('echo "svelte"');
   let events = $state<string[]>([]);
@@ -35,6 +41,9 @@
     bind:value={code}
     {messages}
     setup="# setup <b>"
+    stdin="|piped"
+    {files}
+    noteList={notes}
     {examples}
     onchange={(_value, detail) => heard(`code:${detail.by}`)}
     onstate={() => heard("state")}

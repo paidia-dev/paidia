@@ -241,8 +241,9 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
 }
 
 // The rest of each package's exports on its views page (docs/plan.md D154): `PlaygroundItems`
-// follows an output of the playground, and `defineElements()` resolves once the elements are
-// defined. React's page also reads a bare model of `createModel()` with the hook, and Preact's the
+// follows an output of the playground, which the page's `stdin` prop reaches (Vue's and Svelte's
+// pages also pass `files` and `noteList` from the framework's state), and
+// `defineElements()` resolves once the elements are defined. React's page also reads a bare model of `createModel()` with the hook, and Preact's the
 // phase through `@paidia/preact/signals`.
 for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
   test(`${framework}: PlaygroundItems and defineElements, as a page uses them`, async ({
@@ -254,6 +255,15 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     await expect(page.locator("html")).toHaveAttribute("data-defined", "true");
     await page.locator("#run").click();
     await expect(page.locator("paidia-items#items")).toContainText(framework);
+    // The page's `stdin` prop reaches the run: echo prints it after the code.
+    await expect(page.locator("paidia-items#items")).toContainText("|piped");
+    if (framework === "vue" || framework === "svelte")
+      await test.step("lists from the framework's state, set before the element is defined, reach it", async () => {
+        await expect(page.locator("paidia-items#items")).toContainText("[file lib.echo: 1]");
+        await expect(page.locator("paidia-playground#lesson .pg-note-completion")).toHaveText(
+          `from-${framework}`,
+        );
+      });
     if (framework === "react")
       await test.step("the hook reads a bare model, and renders when its slice changes", async () => {
         await expect(page.locator("#bare")).toHaveText('echo "bare"');

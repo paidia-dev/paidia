@@ -7,7 +7,7 @@ import {
   PlaygroundOutput,
   useElementPlayground,
 } from "@paidia/vue";
-import { provide, ref } from "vue";
+import { provide, reactive, ref } from "vue";
 import PhaseReader from "./PhaseReader.vue";
 
 // The site's own context, read by the item view.
@@ -15,6 +15,12 @@ provide("theme", "ocean");
 
 const messages = { downloadSize: "[{size}]" };
 const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
+// Lists from reactive state reach the element as Vue's Proxies, set before it is defined.
+const at = { line: 0, character: 4 };
+const files = reactive([{ name: "lib.echo", text: "x" }]);
+const notes = reactive([
+  { kind: "completion" as const, range: { start: at, end: at }, items: ["from-vue"] },
+]);
 
 const code = ref('echo "vue"');
 const events = ref<string[]>([]);
@@ -35,6 +41,9 @@ const heard = (name: string) => events.value.push(name);
       v-model="code"
       :messages="messages"
       setup="# setup <b>"
+      stdin="|piped"
+      :files="files"
+      :note-list="notes"
       :examples="examples"
       @change="(_value, detail) => heard(`code:${detail.by}`)"
       @state="heard('state')"

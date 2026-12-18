@@ -37,6 +37,8 @@ const TYPES: Record<string, { name: string; from?: string }> = {
   OutputInfo: { name: "OutputDecl", from: "../../protocol/index.ts" },
   Change: { name: "TextChange" },
   Marker: { name: "Marker", from: "../../data/fence.ts" },
+  Note: { name: "Note", from: "../../data/notes.ts" },
+  SiblingFile: { name: "SiblingFile", from: "../../data/notes.ts" },
   Example: { name: "ExampleItem" },
   Progress: { name: "{ step?: string; since?: number }" },
 };

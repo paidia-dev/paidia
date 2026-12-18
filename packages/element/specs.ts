@@ -24,6 +24,7 @@ import {
   SESSION_NAME,
 } from "../data/attributes.ts";
 import type { Marker } from "../data/fence.ts";
+import type { Note, SiblingFile } from "../data/notes.ts";
 import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
 import type { Item } from "../protocol/outputs.ts";
 import {
@@ -51,6 +52,7 @@ import {
   isModel,
   liveOf,
   noteParsed,
+  notePartsOf,
   storageOf,
   templateText,
 } from "./early.ts";
@@ -85,6 +87,14 @@ export interface PlaygroundMembers {
   set prelude(value: unknown);
   get tests(): string | undefined;
   set tests(value: unknown);
+  get stdin(): string | undefined;
+  set stdin(value: unknown);
+  get afterCode(): string | undefined;
+  set afterCode(value: unknown);
+  get files(): readonly SiblingFile[] | undefined;
+  set files(value: unknown);
+  get noteList(): readonly Note[] | undefined;
+  set noteList(value: unknown);
   get examples(): readonly ExampleItem[];
   set examples(value: unknown);
   get live(): Live;
@@ -156,6 +166,10 @@ const CHECK = {
         : `expected one of ${ATTRIBUTES.storage.values.join(", ")}, or a Storage (list, load, save, delete)`,
     ),
   ]),
+  // The shape of the files and the notes: the `notes` feature checks each in full and drops what
+  // does not fit, as it does with `createPlayground()`'s.
+  files: array(object({ name: string(), text: string() })),
+  notes: array(object({ kind: string(), range: object({}) })),
   examples: array(
     object({
       id: optional(union([string(), number()])),
@@ -230,6 +244,10 @@ function observe<T extends AttributeTable>(
   };
 }
 
+/** The attribute `notes`: the templates of notes, the text after the code and the files count (D96). */
+const notesOn = (host: HTMLElement): boolean =>
+  parseAttribute(ATTRIBUTES.notes.type, host.getAttribute("notes"));
+
 /** `<paidia-playground>`'s members before its chunk is there. */
 const playgroundEarly = {
   value: codeOf,
@@ -237,6 +255,10 @@ const playgroundEarly = {
   setup: (host) => templateText(host, "setup"),
   prelude: (host) => templateText(host, "prelude"),
   tests: (host) => templateText(host, "tests"),
+  stdin: (host) => templateText(host, "stdin"),
+  afterCode: (host) => notePartsOf(host, notesOn(host)).after,
+  files: (host) => notePartsOf(host, notesOn(host)).files,
+  noteList: none,
   examples: exampleTemplates,
   live: (host) => liveOf(parseAttribute("words", host.getAttribute("live"))),
   storage: (host) => storageOf(host.getAttribute("storage")),
@@ -256,6 +278,10 @@ export const paidiaPlayground: ShellSpec = {
     "setup",
     "prelude",
     "tests",
+    "stdin",
+    "afterCode",
+    "files",
+    "noteList",
     "examples",
     "live",
     "storage",
@@ -267,6 +293,10 @@ export const paidiaPlayground: ShellSpec = {
     setup: CHECKS.text,
     prelude: CHECKS.text,
     tests: CHECKS.text,
+    stdin: CHECKS.text,
+    afterCode: CHECKS.text,
+    files: CHECKS.files,
+    noteList: CHECKS.notes,
     examples: CHECKS.examples,
     live: CHECKS.live,
     storage: CHECKS.storage,

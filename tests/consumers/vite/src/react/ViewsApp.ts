@@ -144,6 +144,8 @@ export function App() {
         onLink: () => heard("link"),
         messages: MESSAGES,
         setup: "# setup <b>",
+        // The standard input of each run, a prop as `setup` is.
+        stdin: "|piped",
         examples: [{ id: "one", label: "One", code: 'echo "one"' }],
         runIcon: h("b", null, "R"),
       }),

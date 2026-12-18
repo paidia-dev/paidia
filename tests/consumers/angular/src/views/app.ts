@@ -32,6 +32,7 @@ import { THEME } from "../app/shout";
         [(value)]="code"
         [messages]="messages"
         [setup]="setup"
+        [stdin]="stdin"
         [examples]="examples"
         (edited)="heard('code:' + $event.by)"
         (state)="heard('state')"
@@ -72,6 +73,8 @@ import { THEME } from "../app/shout";
 export class App {
   readonly messages = { downloadSize: "[{size}]" };
   readonly setup = "# setup <b>";
+  /** The standard input of each run, an input as `setup` is. */
+  readonly stdin = "|piped";
   readonly examples = [{ id: "one", label: "One", code: 'echo "one"' }];
 
   readonly first = 'echo "angular"';

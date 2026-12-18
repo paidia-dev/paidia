@@ -299,6 +299,26 @@ export const API: ElementApi[] = [
       m("prelude", "string | undefined", "Code shown before the program."),
       m("tests", "string | undefined", "Checks run with the program."),
       m(
+        "stdin",
+        "string | undefined",
+        "The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template.",
+      ),
+      m(
+        "afterCode",
+        "string | undefined",
+        "Hidden text after the code, which a run and the language server read and the editor does not show, as `<template data-after>` gives it while `notes` is on (D96). Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`.",
+      ),
+      m(
+        "files",
+        "readonly SiblingFile[] | undefined",
+        'The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy.',
+      ),
+      m(
+        "noteList",
+        "readonly Note[] | undefined",
+        "The notes a build answered (`paidia annotate`), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here.",
+      ),
+      m(
         "examples",
         "readonly Example[]",
         "The page's own examples; the package's are the model's: `(await element.ready).feature(\"examples\")`.",
@@ -1001,7 +1021,7 @@ data (\`custom-elements.json\`, \`html-custom-data.json\`, \`web-types.json\`). 
 attribute is the camelCase DOM property (\`storageKey\`, \`readOnly\`, \`htmlFor\`, \`className\`); in the Solid, Vue and Svelte
 wrappers and in Angular's inputs it is the attribute's own name, camelCased (\`readonly\`, \`storageKey\`, \`for\`,
 \`class\`). In the React, Preact and Solid wrappers the code is \`value\` and
-\`defaultValue\`, \`setup\`, \`prelude\`, \`tests\` and \`examples\` are props set as properties, a slot is a prop
+\`defaultValue\`, \`setup\`, \`prelude\`, \`tests\`, \`stdin\`, \`afterCode\`, \`files\`, \`noteList\` and \`examples\` are props set as properties, a slot is a prop
 (\`runIcon\`), and an event \`playground-x\` is the prop \`onX\` (\`playground-change\` is \`onChange(value, detail)\`).
 A Vue event is \`@x\` (\`@change\`, \`v-model\`) and a Svelte one the prop \`onx\` (\`onchange\`, \`bind:value\`; Svelte 5.7 or later). The
 handler of a cancelable event (\`playground-ask\`) is given the event beside the detail, in every wrapper.

@@ -54,6 +54,7 @@ import {
   languageClass,
   languageOf,
   liveOf,
+  notePartsOf,
   preOf,
   storageOf,
   templateContent,
@@ -73,26 +74,25 @@ function notesOf(host: Element): readonly Note[] {
   return template instanceof HTMLTemplateElement ? readNotes(templateContent(template)) : [];
 }
 
+/** A text property's value: `undefined` and `null` unset it. */
+const textOf = (value: unknown): string | undefined =>
+  value === undefined || value === null ? undefined : String(value);
+
 /**
- * The page's `<template data-after>` and each `<template data-file="<path>">` (D96), as they are,
- * while the attribute `notes` is on (`on`): they hide code a run evaluates, so content gives them
- * only with the flag the site's build allows. Off, or with no such template, none.
+ * JSON data as a plain, deeply frozen copy. `structuredClone` refuses a Proxy, which is what a
+ * framework's state is (Vue's `reactive`, Svelte's `$state`, a Solid store); JSON reads through it.
+ * Frozen, so that a caller who reads the value back cannot change the element's state unseen.
  */
-function notePartsOf(
-  host: Element,
-  on: boolean,
-): { after: string | undefined; files: SiblingFile[] | undefined } {
-  const after = host.querySelector(":scope > template[data-after]");
-  const files = [...host.querySelectorAll(":scope > template[data-file]")].flatMap((t) =>
-    t instanceof HTMLTemplateElement
-      ? [{ name: t.getAttribute("data-file") ?? "", text: templateContent(t) }]
-      : [],
-  );
-  return {
-    after: on && after instanceof HTMLTemplateElement ? templateContent(after) : undefined,
-    files: on && files.length > 0 ? files : undefined,
+const plainCopy = <T>(value: T): T => {
+  const freeze = (v: unknown): void => {
+    if (typeof v !== "object" || v === null) return;
+    for (const inner of Object.values(v)) freeze(inner);
+    Object.freeze(v);
   };
-}
+  const copy = JSON.parse(JSON.stringify(value)) as T;
+  freeze(copy);
+  return copy;
+};
 
 /** What a `diff` host needs (D90): a chunk of its own, loaded with the first. */
 const DIFF_HOST = { load: () => import("./diff-host.ts") };
@@ -199,6 +199,16 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #foreign = false;
   #parts: { setup?: string | undefined; prelude?: string | undefined; tests?: string | undefined } =
     {};
+  /**
+   * What the page set as `stdin`, `afterCode`, `files` and `noteList` (D152): each, while it is
+   * set, wins over its template.
+   */
+  #own: {
+    stdin?: string | undefined;
+    after?: string | undefined;
+    files?: readonly SiblingFile[] | undefined;
+    notes?: readonly Note[] | undefined;
+  } = {};
   #storage: PgStorage | undefined;
   /** The last `session` attribute dropped, warned of once. */
   #warnedSession: string | undefined;
@@ -288,7 +298,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     // What a build answered of the notes (D96), as the page's `<template data-notes>` holds them:
     // the feature checks them. With the attribute, the text after the code and the files count
     // (`#update`).
-    notes: (on) => (on ? notesOf(this.#host) : undefined),
+    notes: (on) => ("notes" in this.#own ? this.#own.notes : on ? notesOf(this.#host) : undefined),
     // The form submits under the attribute's name as it is: the platform reads it.
     name: () => {},
     language: (value) => value ?? languageClass(preOf(this.#host)) ?? "",
@@ -385,7 +395,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     else if (option === "notes")
       model.update({
         notes: value as readonly Note[] | undefined,
-        ...this.#noteParts(value !== undefined),
+        ...this.#noteParts(this.#value("notes")),
       });
     else model.update({ [option]: value } as PlaygroundUpdate);
     this.#redraw();
@@ -397,8 +407,27 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    */
   #noteParts(on: boolean): Pick<PlaygroundUpdate, "after" | "files"> {
     const page = notePartsOf(this.#host, true);
-    if (page.after === undefined && page.files === undefined) return {};
-    return notePartsOf(this.#host, on);
+    const own = "after" in this.#own || "files" in this.#own;
+    if (!own && page.after === undefined && page.files === undefined) return {};
+    return this.#beside(on);
+  }
+
+  /**
+   * The text after the code and the files beside it (D96): what the page set as `afterCode` and
+   * `files`, else the templates while the attribute `notes` is on (`on`).
+   */
+  #beside(on: boolean): { after: string | undefined; files: readonly SiblingFile[] | undefined } {
+    const own = this.#own;
+    const page = notePartsOf(this.#host, on);
+    return {
+      after: "after" in own ? own.after : page.after,
+      files: "files" in own ? own.files : page.files,
+    };
+  }
+
+  /** The input text (D152): what the page set as `stdin`, else its `<template data-stdin>`. */
+  #stdin(): string | undefined {
+    return "stdin" in this.#own ? this.#own.stdin : templateText(this.#host, "stdin");
   }
 
   /** A `remake` row changed: a new model, if what the model was made with changed. */
@@ -427,10 +456,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const prelude = "prelude" in parts ? parts.prelude : templateText(host, "prelude");
     const tests = "tests" in parts ? parts.tests : templateText(host, "tests");
     // A part fence's `stdin` (D152): the input's first text, the reader's from there.
-    const stdin = templateText(host, "stdin");
+    const stdin = this.#stdin();
     const removed = this.#removed();
     // The text after the code and the files beside it (D96), with the attribute `notes`.
-    const { after, files } = notePartsOf(host, this.#give("notes") !== undefined);
+    const { after, files } = this.#beside(this.#value("notes"));
     return {
       ...(given as Pick<PlaygroundOptions, "language">),
       locale: resolveLanguage(host),
@@ -572,9 +601,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    */
   #watchLight(): void {
     this.#watcher?.disconnect();
-    let stdin = templateText(this.#host, "stdin");
-    const on = () => this.#give("notes") !== undefined;
-    const noted = () => JSON.stringify([this.#give("notes"), notePartsOf(this.#host, on())]);
+    let stdin = this.#stdin();
+    const on = () => this.#value("notes");
+    const noted = () => JSON.stringify([this.#give("notes"), this.#beside(on())]);
     let notes = noted();
     const init = { childList: true, subtree: true, characterData: true } as const;
     // Observing a node again only renews its options: each call takes in a template added since.
@@ -584,7 +613,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     };
     const watcher = new MutationObserver(() => {
       templates();
-      const input = templateText(this.#host, "stdin");
+      const input = this.#stdin();
       if (input !== stdin) {
         stdin = input;
         this.#model?.update({ stdin: input });
@@ -592,8 +621,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       const now = noted();
       if (now !== notes) {
         notes = now;
-        const { after, files } = notePartsOf(this.#host, on());
-        this.#model?.update({ notes: this.#give("notes"), after, files });
+        this.#model?.update({ notes: this.#give("notes"), ...this.#beside(on()) });
       }
       const text = this.#pageCode();
       if (text === this.#pageText) return;
@@ -908,13 +936,60 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#setPart("tests", value);
   }
 
+  get stdin(): string | undefined {
+    return this.#stdin();
+  }
+
+  set stdin(value: unknown) {
+    const stdin = textOf(value);
+    this.#own = { ...this.#own, stdin };
+    this.#model?.update({ stdin });
+  }
+
+  get afterCode(): string | undefined {
+    return this.#beside(this.#value("notes")).after;
+  }
+
+  set afterCode(value: unknown) {
+    const after = textOf(value);
+    this.#own = { ...this.#own, after };
+    this.#model?.update({ after });
+  }
+
+  get files(): readonly SiblingFile[] | undefined {
+    return this.#beside(this.#value("notes")).files;
+  }
+
+  /** Checked by the shell: a list of `{ name, text }`, kept as a frozen copy; the `notes` feature checks each file. */
+  set files(value: unknown) {
+    const files =
+      value === undefined || value === null
+        ? undefined
+        : plainCopy(value as readonly SiblingFile[]);
+    this.#own = { ...this.#own, files };
+    this.#model?.update({ files });
+  }
+
+  /** The page's own list: the template's notes are read for the model, not back here. */
+  get noteList(): readonly Note[] | undefined {
+    return this.#own.notes;
+  }
+
+  /** Checked by the shell for its shape, kept as a frozen copy; the `notes` feature checks each note. */
+  set noteList(value: unknown) {
+    const notes =
+      value === undefined || value === null ? undefined : plainCopy(value as readonly Note[]);
+    this.#own = { ...this.#own, notes };
+    this.#model?.update({ notes });
+  }
+
   #part(name: "setup" | "prelude" | "tests"): string | undefined {
     if (this.#model) return this.#model[name];
     return name in this.#parts ? this.#parts[name] : templateText(this.#host, name);
   }
 
   #setPart(name: "setup" | "prelude" | "tests", value: unknown): void {
-    const text = value === undefined || value === null ? undefined : String(value);
+    const text = textOf(value);
     this.#parts = { ...this.#parts, [name]: text };
     if (this.#model) this.#model[name] = text;
   }
