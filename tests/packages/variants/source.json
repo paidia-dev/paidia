@@ -1,0 +1,28 @@
+{
+  "id": "variants",
+  "name": "Variants",
+  "version": "1.0.0",
+  "description": "One worker in two variants: the first needs threads, the second lacks them and says so in its own words.",
+  "aliases": [],
+  "extensions": [".variants"],
+  "grammar": { "scopeName": "source.variants", "path": "variants.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "main",
+      "serves": ["outputs"],
+      "variants": [
+        { "runtime": "wasm", "entry": "worker.js", "files": ["worker.js"], "policy": "wasm", "requires": ["threads"] },
+        {
+          "runtime": "js",
+          "entry": "worker.js",
+          "files": ["worker.js"],
+          "policy": "wasm",
+          "lacks": ["one core", "no shared memory"]
+        }
+      ]
+    }
+  ],
+  "outputs": [{ "id": "run", "title": "Output", "triggers": ["run"], "kinds": ["text/x-ansi"] }],
+  "examples": [],
+  "license": "MIT OR Apache-2.0"
+}
