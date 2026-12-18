@@ -123,6 +123,8 @@
             ../../packages/build
           ]
         ))
+        # The shipped catalogues the translation tests serve and read (tests/i18n.spec.ts).
+        ../../locales
         # The notes page answers its notes as `paidia annotate` does (D96).
         ../../packages/build/annotate.ts
         ../../packages/build/assemble.ts

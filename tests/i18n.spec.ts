@@ -1,10 +1,13 @@
 /**
  * The elements in other languages (docs/plan.md D81): the page's `lang`, an
- * ancestor's, a catalogue fetched from the built directory (German, a few
- * texts) and a pseudo right-to-left one, a page that switches language, and an
- * element's own `messages`. Under the strict policy: a catalogue is read as
- * data, so nothing breaks it.
+ * ancestor's, a catalogue fetched from the built directory (German) and a
+ * pseudo right-to-left one, a page that switches language, and an element's own
+ * `messages`; whether every toolbar fits in the pseudo-locales and in every
+ * shipped catalogue. Under the strict policy: a catalogue is read as data, so
+ * nothing breaks it.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
@@ -22,12 +25,12 @@ test("English by default, German from an ancestor's lang, fetched from the direc
   await expect(page.locator("#page .pg-run")).toHaveText(/^Run \(\d+ [kK]?B\)$/);
   await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
 
-  await expect(page.locator("#de .pg-run")).toHaveText(/^Ausführen \(\d+ [kK]?B\)$/);
+  await expect(page.locator("#de .pg-run")).toHaveText(/^Ausführen \(\d+\s[kK]?B\)$/);
   await expect(page.locator("#de .pg-reset")).toHaveText("Zurücksetzen");
-  // A key the catalogue lacks is English.
+  // The language's own name is not translated.
   await expect(page.locator("#de .pg-language")).toHaveText("Echo");
   expect(asked).toContain("/messages/de.js");
-  expect(asked).not.toContain("/messages/fr.js");
+  expect(asked).not.toContain("/messages/qaa.js");
   expect(violations, violations.join("\n")).toEqual([]);
 
   // The result of a run speaks German too.
@@ -127,7 +130,7 @@ test("the texts' own language: lang and dir only where it differs from the page'
   expect(await attrs("de")).toEqual([null, null]);
   expect(await attrs("page")).toEqual([null, null]);
   expect(await attrs("ar")).toEqual([null, null]);
-  // French asked, no catalogue: the texts are English, and say so.
+  // A language with no catalogue (`qaa`, reserved for local use): the texts are English, and say so.
   await expect(page.locator("#own .pg-run")).toHaveText(/^Run/);
   expect(await attrs("own")).toEqual(["en", "ltr"]);
 });
@@ -175,3 +178,38 @@ for (const [id, pattern] of [
       expect(await el.evaluate(overflowing)).toEqual([]);
     });
   }
+
+// Every shipped catalogue at the narrow width (D103). In three browsers: Arabic (right to left)
+// and the widest Latin texts of each row, counted in characters: German (Run's row), European
+// Portuguese (stepping), Spanish (the language server).
+const locales = join(import.meta.dirname, "..", "locales");
+const shipped = readdirSync(locales)
+  .filter((f) => f.endsWith(".json") && !f.includes(".notes.") && f !== "en.json")
+  .map((f) => f.slice(0, -".json".length));
+const everyBrowser = new Set(["ar", "de", "pt-PT", "es"]);
+for (const lang of shipped)
+  test(`shipped catalogue ${lang}: no toolbar or status text is clipped or overflows at 420px`, {
+    tag: everyBrowser.has(lang) ? "@cross-browser" : [],
+  }, async ({ page }) => {
+    const catalogue = JSON.parse(readFileSync(join(locales, `${lang}.json`), "utf8")) as Record<
+      string,
+      string
+    >;
+    const text = (key: string) => catalogue[key] ?? `(no ${key})`;
+    await page.setViewportSize({ width: 420, height: 800 });
+    await page.goto(`${FULL}/fit-${lang}.html`);
+    const main = page.locator("#fit");
+    const steps = page.locator("#fit-steps");
+    const server = page.locator("#fit-server");
+    await expect(main.locator("[part=reset]")).toHaveText(text("reset"));
+    await main.locator(".pg-run").click();
+    await expect(main.locator(".pg-output")).toContainText("fit");
+    for (const key of ["stepBack", "step", "stepTo"])
+      await expect(steps.getByRole("button", { name: text(key), exact: true })).toBeVisible();
+    // A playground loads near the viewport (D110).
+    await server.scrollIntoViewIfNeeded();
+    await server.locator(".cm-content").click();
+    for (const key of ["format", "rename", "codeActions"])
+      await expect(server.getByRole("button", { name: text(key), exact: true })).toBeVisible();
+    for (const el of [main, steps, server]) expect(await el.evaluate(overflowing)).toEqual([]);
+  });
