@@ -55,12 +55,49 @@ import {
   liveOf,
   preOf,
   storageOf,
+  templateContent,
   templateText,
 } from "./early.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
 import type { PlaygroundMembers } from "./specs.ts";
 
 type Table = typeof ATTRIBUTES;
+
+/**
+ * The notes of the page's `<template data-notes>` (D96): its JSON, a list for the feature to check;
+ * anything else is none.
+ */
+function notesOf(host: Element): readonly unknown[] {
+  const template = host.querySelector(":scope > template[data-notes]");
+  if (!(template instanceof HTMLTemplateElement)) return [];
+  try {
+    const value: unknown = JSON.parse(templateContent(template));
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The page's `<template data-after>` and each `<template data-file="<path>">` (D96), as they are,
+ * while the attribute `notes` is on (`on`): they hide code a run evaluates, so content gives them
+ * only with the flag the site's build allows. Off, or with no such template, none.
+ */
+function notePartsOf(
+  host: Element,
+  on: boolean,
+): { after: string | undefined; files: { name: string; text: string }[] | undefined } {
+  const after = host.querySelector(":scope > template[data-after]");
+  const files = [...host.querySelectorAll(":scope > template[data-file]")].flatMap((t) =>
+    t instanceof HTMLTemplateElement
+      ? [{ name: t.getAttribute("data-file") ?? "", text: templateContent(t) }]
+      : [],
+  );
+  return {
+    after: on && after instanceof HTMLTemplateElement ? templateContent(after) : undefined,
+    files: on && files.length > 0 ? files : undefined,
+  };
+}
 
 /** What a `diff` host needs (D90): a chunk of its own, loaded with the first. */
 const DIFF_HOST = { load: () => import("./diff-host.ts") };
@@ -253,8 +290,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       }
       return undefined;
     },
-    // The static view draws what a build answered of the notes (D96); the model gets none of them.
-    notes: () => undefined,
+    // What a build answered of the notes (D96), as the page's `<template data-notes>` holds them:
+    // the feature checks them. With the attribute, the text after the code and the files count
+    // (`#update`).
+    notes: (on) => (on ? notesOf(this.#host) : undefined),
     // The form submits under the attribute's name as it is: the platform reads it.
     name: () => {},
     language: (value) => value ?? languageClass(preOf(this.#host)) ?? "",
@@ -347,8 +386,23 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (!model) return;
     // The cells it builds on are the model's own member (D92), not an option of `update()`.
     if (option === "dependsOn") model.dependsOn = (value ?? []) as readonly string[];
+    else if (option === "notes")
+      model.update({
+        notes: value as unknown[] | undefined,
+        ...this.#noteParts(value !== undefined),
+      });
     else model.update({ [option]: value } as PlaygroundUpdate);
     this.#redraw();
+  }
+
+  /**
+   * The text after the code and the files as the attribute `notes` gives them now, for an update
+   * of `notes`: nothing to say when the page has no such template (D96).
+   */
+  #noteParts(on: boolean): Pick<PlaygroundUpdate, "after" | "files"> {
+    const page = notePartsOf(this.#host, true);
+    if (page.after === undefined && page.files === undefined) return {};
+    return notePartsOf(this.#host, on);
   }
 
   /** A `remake` row changed: a new model, if what the model was made with changed. */
@@ -379,6 +433,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     // A part fence's `stdin` (D152): the input's first text, the reader's from there.
     const stdin = templateText(host, "stdin");
     const removed = this.#removed();
+    // The text after the code and the files beside it (D96), with the attribute `notes`.
+    const { after, files } = notePartsOf(host, this.#give("notes") !== undefined);
     return {
       ...(given as Pick<PlaygroundOptions, "language">),
       locale: resolveLanguage(host),
@@ -389,6 +445,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       ...(prelude ? { prelude } : {}),
       ...(tests ? { tests } : {}),
       ...(stdin ? { stdin } : {}),
+      ...(after !== undefined ? { after } : {}),
+      ...(files !== undefined ? { files } : {}),
       ...(host.id ? { id: host.id } : {}),
       // The cells of this root: `id`s and `depends-on` look in the root the element is in (D92).
       cells: cellsOf(host.getRootNode()),
@@ -511,16 +569,26 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * The page's text is live (D118): after start, a change of the code in the light DOM (the
    * `<pre><code>`, the `<template>` parts, the attached `<pre>`) is the site's new text, as a write
    * of `value`. An observer on the element's own subtree, and on the attached `<pre>`; never the
-   * document. A changed `<template data-stdin>` is the page's new input (D152).
+   * document. A changed `<template data-stdin>` is the page's new input (D152), and a changed
+   * `<template data-notes>`, `data-after` or `data-file` the page's new notes (D96).
    */
   #watchLight(): void {
     this.#watcher?.disconnect();
     let stdin = templateText(this.#host, "stdin");
+    const on = () => this.#give("notes") !== undefined;
+    const noted = () => JSON.stringify([this.#give("notes"), notePartsOf(this.#host, on())]);
+    let notes = noted();
     const watcher = new MutationObserver(() => {
       const input = templateText(this.#host, "stdin");
       if (input !== stdin) {
         stdin = input;
         this.#model?.update({ stdin: input });
+      }
+      const now = noted();
+      if (now !== notes) {
+        notes = now;
+        const { after, files } = notePartsOf(this.#host, on());
+        this.#model?.update({ notes: this.#give("notes"), after, files });
       }
       const text = this.#pageCode();
       if (text === this.#pageText) return;

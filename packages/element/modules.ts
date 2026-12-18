@@ -461,6 +461,33 @@ export const MODULES = {
     entry: "core/features/marks.editor.ts",
     reach: "page",
   },
+  notes: {
+    holds:
+      "the `notes` feature (D96): the notes a build answered, kept where the reader's edits move them, the text after the code and the files beside it in the document, the hover asked again",
+    by: ["a playground with `notes` (the attribute, or a fence's flag where the build allows it)"],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/notes.ts",
+    reach: "page",
+  },
+  "notes-editor": {
+    holds:
+      "the `notes` feature's part of the editor (D96): boxes after their lines, highlights, hidden spans the cursor steps over, the gutter's numbers past them, the files folded above the code",
+    by: ["the `notes` feature, with an editor above `plain`"],
+    loads: "edit",
+    needs: ["notes", "editor-basic"],
+    entry: "core/features/notes.editor.ts",
+    reach: "page",
+  },
+  "notes-lines": {
+    holds:
+      "the `notes` feature's part on the `plain` field and the static code (D96): boxes, highlights, hidden spans",
+    by: ["the `notes` feature, on the `plain` and `none` rungs"],
+    loads: "mount",
+    needs: ["notes", "editor-lines"],
+    entry: "core/features/notes.lines.ts",
+    reach: "page",
+  },
   "editor-markers": {
     holds:
       "the editor's marks (D90): line and word marks, labels, deleted lines, band colours and the gutter column, mapped through edits",

@@ -19,7 +19,7 @@ export interface ExampleItem {
  * A template's text: its content when parsed from HTML, its own text when a framework made it
  * with a text child (the React and Preact wrappers, which use no HTML sink).
  */
-const templateContent = (template: HTMLTemplateElement) =>
+export const templateContent = (template: HTMLTemplateElement) =>
   template.content.textContent || template.textContent || "";
 
 /** The code each element had when it was first seen, by element (D123). */
