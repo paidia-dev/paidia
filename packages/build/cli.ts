@@ -946,7 +946,8 @@ const SITE = command({
     messages: {
       type: "string",
       value: "<dir>",
-      description: "A directory of message catalogues, `<tag>.json` each (D81).",
+      description:
+        "A directory of message catalogues, `<tag>.json` each (D81): added to the shipped ones, which the directory holds anyway, or in place of one of the same tag.",
     },
     "embed-page": {
       type: "boolean",

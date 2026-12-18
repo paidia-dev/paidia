@@ -56,7 +56,7 @@ const pick = (keep: (name: string) => boolean) =>
 
 // Message catalogues, `@paidia/core/locales/<tag>` (D81, D103): English, as the one to copy, and
 // each reviewed catalogue, all in locales/<tag>.json (not the notes file). A bundler imports one
-// and passes it to `registerLocale`.
+// and passes it to `registerLocale`; `paidia site` writes the JSON files into a directory.
 const catalogues: Record<string, unknown> = {};
 for (const name of await readdir(join(root, "locales")))
   if (name.endsWith(".json") && !name.endsWith(".notes.json"))
@@ -129,6 +129,7 @@ for (const [tag, catalogue] of Object.entries(catalogues)) {
     join(dir, "locales", `${tag}.js`),
     `export default ${JSON.stringify(catalogue, null, 2)};\n`,
   );
+  await writeFile(join(dir, "locales", `${tag}.json`), `${JSON.stringify(catalogue, null, 2)}\n`);
   await writeFile(
     join(dir, "locales", `${tag}.d.ts`),
     'import type { Catalogue } from "../dist/data/messages.js";\ndeclare const catalogue: Catalogue;\nexport default catalogue;\n',
@@ -165,7 +166,9 @@ editor and a site's own extensions); npm installs them.
 - \`${names.core}\`: the framework-free model (\`createPlayground\`, \`configure\`, the features).
 - \`/data\`: pure data, no DOM (the fence notation, output snapshots, items as Markdown and HTML,
   the message catalogue and its checks); the same names as \`${names.data}\`.
-- \`/i18n\`, and \`/locales/<tag>\` for each catalogue (${tags.map((t) => `\`/locales/${t}\``).join(", ")}).
+- \`/i18n\`, and \`/locales/<tag>\` for each catalogue (${tags.map((t) => `\`/locales/${t}\``).join(", ")}),
+  to pass to \`registerLocale\`; \`paidia site\` writes each but English (\`locales/<tag>.json\`) into the
+  directory it builds.
 - \`/element\` (the classes, \`configure\`, \`upgrade()\`) and \`/element/define\` (the elements defined).
 - \`/highlight\`, \`/items\` (items checked and printed, no DOM), \`/controls\` (the toolbar's
   buttons as data).

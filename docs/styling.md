@@ -531,10 +531,19 @@ Angola, Mozambique and the other non-Brazilian regions to `pt-PT`, `zh-HK` and `
 `zh-Hant`, `no` to `nb`, `iw` to `he`. Ship `zh-Hans`, `zh-Hant`, `pt-BR` and `pt-PT` as files of
 their own.
 
-`@paidia/core` ships `@paidia/core/locales/<tag>` for `en` and for 27 translations, each translated
-and checked by two different agents (docs/plan.md D103): `af`, `ar`, `de`, `el`, `es`, `fa`, `fr`,
-`hi`, `id`, `is`, `it`, `ja`, `ko`, `la`, `mn`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ru`, `sv`, `th`,
-`tr`, `uk`, `vi`, `zh-Hans` and `zh-Hant`; register any other catalogue as an object.
+`@paidia/core` ships a catalogue for `en` and for 27 translations, each translated and checked by
+two different agents (docs/plan.md D103): `af`, `ar`, `de`, `el`, `es`, `fa`, `fr`, `hi`, `id`,
+`is`, `it`, `ja`, `ko`, `la`, `mn`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ru`, `sv`, `th`, `tr`, `uk`,
+`vi`, `zh-Hans` and `zh-Hant`, as `locales/<tag>.js` (the module `@paidia/core/locales/<tag>`) and
+`locales/<tag>.json`. How a page gets one depends on how it loads the elements:
+
+| The page loads the elements | A shipped language |
+|---|---|
+| from a playgrounds directory (`paidia site`, `lib.mkPlaygrounds`, the Astro integration), or in the framed embed | built in: the directory holds every one but English, and a playground fetches the one its language needs |
+| in its own bundle | `registerLocale(de)`, `de` imported from `@paidia/core/locales/de` |
+| from a CDN, with the import map | `configure({ messages: { de } })`, `de` imported from `@paidia/core/locales/de.js` |
+
+Register any other catalogue as an object.
 
 ```js
 import { registerLocale } from "@paidia/core/i18n";
@@ -563,11 +572,12 @@ one that breaks a rule, other words under a name that is taken and a key that do
 a `TypeError` at the call. The same call again changes nothing, so a module may run twice, as a
 development server does. To change a built-in text, use `messages` or a catalogue instead.
 
-**From the built directory.** `paidia site --messages <dir>` (or `assembleSite({ messages })`)
-writes each `<dir>/<tag>.json` as `messages/<tag>.js` and lists it, with its hash, in
-`index.json`. A playground whose language has no registered catalogue fetches that file, checks
-the hash and registers it; the file is read as data, never run. `paidia verify` checks
-every listed catalogue.
+**From the built directory.** `paidia site` (and `assembleSite()`) writes each shipped catalogue
+but English as `messages/<tag>.js` and lists it, with its hash, in `index.json`; `--messages <dir>`
+(`assembleSite({ messages })`) adds each `<dir>/<tag>.json`, in place of a shipped one of its tag,
+and a directory with no catalogue is an error. A playground whose language has no registered
+catalogue fetches that file, checks the hash and registers it; the file is read as data, never
+run. `paidia verify` checks every listed catalogue.
 
 **Format.** A catalogue is a flat record from a key to a text (`Messages`, in
 `@paidia/core/data`). A text has `{name}` placeholders and no markup. A plural is a

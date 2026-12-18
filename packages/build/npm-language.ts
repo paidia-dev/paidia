@@ -46,6 +46,8 @@ export async function writeLanguageNpm(options: LanguageNpmOptions): Promise<voi
     frames: options.frames,
     packages: [options.packageDir],
     headers: false,
+    // The framework's catalogues are the site's directory's, of the framework's version.
+    messages: false,
   });
   const name = options.name ?? `@paidia/lang-${manifest.id}`;
   const version = options.version ?? manifest.version;

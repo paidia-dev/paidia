@@ -64,9 +64,10 @@ documents and elements:
 paidia site dist/paidia --base /paidia/ <package>…
 ```
 
-`--precompress` writes the brotli files, `--messages <dir>` adds message catalogues for the
-elements to fetch, and `--network`, `--renderers`, `--autorun` and `--markup` build for a lowered
-sandbox ([sandbox.md](sandbox.md#the-sandbox-setting)). `--modules` prints, for each package, the
+The directory holds every shipped message catalogue. `--precompress` writes the brotli files,
+`--messages <dir>` adds the site's own catalogues (one of a shipped tag replaces it), and
+`--network`, `--renderers`, `--autorun` and `--markup` build for a lowered sandbox
+([sandbox.md](sandbox.md#the-sandbox-setting)). `--modules` prints, for each package, the
 modules of the elements a playground loads and their sizes. `paidia precompute <site> <playgrounds>`
 fills a built site's `<paidia-playground precompute>` elements with their outputs.
 

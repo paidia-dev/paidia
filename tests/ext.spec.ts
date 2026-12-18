@@ -66,13 +66,22 @@ test("a third party's control, feature, item view and words work on a strict pag
     ).toBe(null);
   });
 
-  await test.step("the control says the site's own words, in the page's language", async () => {
+  await test.step("the control says the site's own words, and the toolbar the shipped catalogue the page registered, in the page's language", async () => {
     const html = page.locator("html");
     const button = page.locator("paidia-control[for=marked] button");
+    const run = plain.locator(".pg-toolbar .pg-run");
+    const fetched: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/messages/")) fetched.push(request.url());
+    });
     await html.evaluate((el) => el.setAttribute("lang", "de"));
     await expect(button).toHaveText("Rufen");
+    await expect(run).toContainText("Ausführen");
+    // The registered catalogue, from the bundle: the directory's copy is not fetched.
+    expect(fetched).toEqual([]);
     await html.evaluate((el) => el.setAttribute("lang", "en"));
     await expect(button).toHaveText("Shout");
+    await expect(run).toContainText("Run");
   });
 
   await test.step("its press runs the output, and the item view draws the item in the light DOM", async () => {

@@ -150,8 +150,8 @@ Every word of the controls and messages is a key of a catalogue; English
 is built in. A playground speaks its own `lang`, else an ancestor's, else `<html lang>` (watched;
 never the browser's language). `registerLocale(catalogue)` from `@paidia/core/i18n` adds a
 language for the page, `el.messages = { run: "Go" }` overrides texts for one element, and
-`paidia site --messages <dir>` puts catalogues in the built directory for the elements to
-fetch. `registerMessages()` adds the words of your own controls and views, in each language you
+a directory `paidia site` builds holds every shipped catalogue for the elements to fetch
+(`--messages <dir>` adds the site's own). `registerMessages()` adds the words of your own controls and views, in each language you
 have. The catalogue is found by CLDR's rules (`zh-TW` reads `zh-Hant`, `es-MX` reads `es-419`).
 The format, the keys, right-to-left, the files a translator starts from (`locales/`) and how to
 contribute a translation are in [styling.md](styling.md#strings-and-languages).

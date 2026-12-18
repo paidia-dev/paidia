@@ -74,6 +74,8 @@ let
           ../packages/headers
           ../packages/sandbox
           ../packages/conformance/findings.ts
+          # The catalogues the framework ships, which `paidia site` writes into every directory.
+          ../locales
           ../package.json
         ])
         (

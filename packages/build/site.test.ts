@@ -57,26 +57,33 @@ describe("a site's message catalogues", () => {
     return { from, out };
   };
 
-  it("writes messages/<tag>.js as an export default, and lists it with its hash", async () => {
-    const { from, out } = await prepare({ "de.json": { $lang: "de", run: "Ausführen" } });
-    const listed = await writeMessages(from, out);
-    const text = await readFile(join(out, "messages", "de.js"), "utf8");
-    expect(text).toBe('export default {"$lang":"de","run":"Ausführen"};\n');
-    expect(listed).toEqual({
-      de: {
-        path: "messages/de.js",
-        hash: createHash("sha256").update(text).digest("hex"),
-      },
+  it("adds the site's, in place of a shipped one of its tag, as an export default with its hash", async () => {
+    const { from, out } = await prepare({
+      "de.json": { $lang: "de", run: "Los" },
+      "eo.json": { $lang: "eo", run: "Ruli" },
     });
+    const listed = await writeMessages(out, from);
+    const text = await readFile(join(out, "messages", "de.js"), "utf8");
+    expect(text).toBe('export default {"$lang":"de","run":"Los"};\n');
+    expect(listed["de"]).toEqual({
+      path: "messages/de.js",
+      hash: createHash("sha256").update(text).digest("hex"),
+    });
+    expect(Object.keys(listed)).toHaveLength(28);
+    expect(listed).toHaveProperty("eo");
   });
 
-  it("refuses a catalogue that is not sound, or whose language is not its file name", async () => {
+  it("refuses a directory with no catalogue, one that is not sound, or whose language is not its file name", async () => {
+    const empty = await prepare({ "de.notes.json": {} });
+    await expect(writeMessages(empty.out, empty.from)).rejects.toThrow(
+      `${empty.from}: no message catalogue`,
+    );
     const wrongKey = await prepare({ "de.json": { $lang: "de", nope: "x" } });
-    await expect(writeMessages(wrongKey.from, wrongKey.out)).rejects.toThrow(/nope: no such key/);
+    await expect(writeMessages(wrongKey.out, wrongKey.from)).rejects.toThrow(/nope: no such key/);
     const wrongName = await prepare({ "fr.json": { $lang: "de" } });
-    await expect(writeMessages(wrongName.from, wrongName.out)).rejects.toThrow(/not "fr"/);
+    await expect(writeMessages(wrongName.out, wrongName.from)).rejects.toThrow(/not "fr"/);
     const placeholders = await prepare({ "de.json": { $lang: "de", downloadSize: "Ausführen" } });
-    await expect(writeMessages(placeholders.from, placeholders.out)).rejects.toThrow(
+    await expect(writeMessages(placeholders.out, placeholders.from)).rejects.toThrow(
       /placeholders/,
     );
   });
@@ -210,6 +217,9 @@ describe("the framed embed's page (D101)", () => {
     expect(await read(embedded, "embed/index.html")).toBe(embedPageDocument().html);
     expect(await read(embedded, "embed/page.js")).toBe("page\n");
     expect(await read(embedded, "index.json")).toBe(await read(plain, "index.json"));
+    // Every catalogue the framework ships but English, with no `messages` given (D103).
+    const index = JSON.parse(await read(plain, "index.json")) as { messages: object };
+    expect(Object.keys(index.messages)).toHaveLength(27);
     const after = await rules(embedded);
     expect(after.slice(0, -1)).toEqual(await rules(plain));
     expect(after.at(-1)).toMatchObject({ pattern: "embed/*", embed: true });
