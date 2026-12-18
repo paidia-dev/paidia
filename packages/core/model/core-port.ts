@@ -185,6 +185,15 @@ export interface CorePort {
    */
   server(client: ServerClient): ServerLink;
   /**
+   * Tells the workers the document before a row that admits `check` (`playground/step`, D95), as
+   * a run does: the host's `initialize` answered, then the composed text, through the language
+   * server's session where it holds the document, else opened or changed by the model. A foreign
+   * text is admitted for a check under `by` first (the reader's press, as the kernel judges it),
+   * so that the sync passes; refused, it rejects with `foreign-code` and sends nothing. A text the
+   * site's remote may not have yet stays unsent. Nothing while no engine is ready.
+   */
+  sync(by: By): Promise<void>;
+  /**
    * `FeatureHost.hold` with who asks: the remote's consent records the reader's press it was given
    * (`RemoteLink.allow`), and autorun weighs again only the run it started (D115, D123). `true`
    * holds the start back; admission still decides.

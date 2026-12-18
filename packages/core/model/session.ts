@@ -575,6 +575,18 @@ export function sync(me: Parts, l: Connection, message: DocumentSync): boolean {
   }
 }
 
+/**
+ * Tells the workers the document before a row that admits `check` (`CorePort.sync`, D95): a foreign
+ * text is admitted for a check under `by` first, so that the sync after it passes; a refusal
+ * throws `foreign-code` before anything is sent.
+ */
+export async function syncForCheck(me: Parts, by: By): Promise<void> {
+  const l = me.session.conn;
+  if (l?.state.kind !== "ready") return;
+  l.admission.check(makeWhy(me, by));
+  await syncHeadless(me);
+}
+
 export function closeHeadless(me: Parts): void {
   const l = me.session.conn;
   if (!me.session.headless || !l) return;

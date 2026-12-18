@@ -59,6 +59,7 @@ import {
   nameHost,
   remoteNow,
   sessionIs,
+  syncForCheck,
   syncHeadless,
 } from "./session.ts";
 import { featureSlice, refresh, touched } from "./state.ts";
@@ -584,6 +585,7 @@ function port(me: Parts): CorePort {
         foreign: () => me.session.conn?.foreign === true,
       });
     },
+    sync: (by) => syncForCheck(me, by),
     hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
   };
 }
