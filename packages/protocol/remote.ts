@@ -258,6 +258,14 @@ const NO_NUL = /^[^\0]*$/;
 const STORE_PATH = /^\/nix\/store\/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+$/;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/**
+ * The processes and threads a jail may hold (`pids`), each counted. At least 8: bubblewrap's
+ * monitor and init and a runtime's own threads come before a worker's first. At most 2^22, the
+ * kernel's `PID_MAX_LIMIT` on a 64-bit machine: the most a cgroup's `pids.max` takes, and the
+ * most tasks there can be.
+ */
+export const JAIL_PIDS = { minimum: 8, maximum: 2 ** 22 } as const;
+
 /** What a worker asks of its jail; the operator's caps win. */
 export const limitsSchema = object({
   memoryMiB: optional(number({ integer: true, minimum: 16 })),
@@ -266,6 +274,11 @@ export const limitsSchema = object({
   idleSeconds: optional(number({ integer: true, minimum: 1 })),
   /** A jail with more than half a CPU busy this long and no frame sent is ended. */
   busyMs: optional(number({ integer: true, minimum: 1000 })),
+  /**
+   * The processes and threads the worker needs. A remote whose cap is lower refuses the session
+   * (4507 `processes`): fewer would fail inside the jail.
+   */
+  pids: optional(number({ integer: true, ...JAIL_PIDS })),
 });
 export type LimitsDecl = Infer<typeof limitsSchema>;
 
@@ -494,4 +507,4 @@ export const isRemoteCloseCode = (code: number): boolean => Object.hasOwn(CLOSE_
 
 // What the page checks a remote's close reasons and subprotocols with: no script of the page may
 // change it. The schemas are frozen as they are made.
-freeze([CLOSE_WORDS, REMOTE_SUBPROTOCOLS]);
+freeze([CLOSE_WORDS, REMOTE_SUBPROTOCOLS, JAIL_PIDS]);

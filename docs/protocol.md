@@ -1011,6 +1011,7 @@ none. Each later addition adds its row.
 | tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
+| a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 
 ## 8. The wire to a remote
 
@@ -1070,7 +1071,8 @@ handshake's status, and a wrong origin is the commonest setup error. A client th
 The remote pings every 25 s and closes a socket that missed two pongs; by default a session ends
 after 10 minutes with no frame either way (4507 `idle`), after 30 minutes in all, and after 60 s
 of more than half a CPU with no frame sent (`busyMs`; both 4507 `time`). Limits an engine asks
-for in `remote.json` are held to the operator's caps. A remote closes a worker that writes a frame over `down`, that breaks
+for in `remote.json` are held to the operator's caps, except `pids`: a need above the cap is
+refused (4507 `processes`). A remote closes a worker that writes a frame over `down`, that breaks
 the framing, or that writes too much (4507 `output`). Disk and open-file limits end no session:
 a write or an open past them fails inside the jail, and the session goes on (`docs/remote.md`,
 "Limits").
@@ -1090,7 +1092,9 @@ files, as a site serves them, and `remote.json`:
   it. A client's `Hello.build` must equal it, or the remote closes 4404.
 - **A worker's `command`** is an argv; `{engine}` in an argument stands for the build's
   directory. `closure` lists the store paths a sandbox binds read-only, each `/nix/store/<hash>-<name>`; an `env` name matches `[A-Za-z_][A-Za-z0-9_]*`, and no argument or value holds a NUL. `limits` (`memoryMiB`,
-  `cpuSeconds`, `wallSeconds`, `idleSeconds`, `busyMs`) is what the worker asks for.
+  `cpuSeconds`, `wallSeconds`, `idleSeconds`, `busyMs`, `pids`) is what the worker asks for;
+  `pids`, 8 to 2^22, is the processes and threads it needs, and a remote whose cap is lower closes
+  4507 `processes` before a jail starts.
 - **`workers[].remote.build`** in the manifest is the sha256 of the worker's own entry in this
   file (its JSON with sorted keys and no whitespace), not of the file, so the manifest's hash,
   which holds it, and `remote.json`'s `build`, which is the manifest's, are not circular.

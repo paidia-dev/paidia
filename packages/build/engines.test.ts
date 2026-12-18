@@ -55,7 +55,7 @@ describe("writeEngine", () => {
     const entry = {
       command: ["/bin/run", "{engine}"],
       closure: ["/nix/store/00000000000000000000000000000000-x"],
-      limits: { memoryMiB: 256 },
+      limits: { memoryMiB: 256, pids: 512 },
     };
     // No build in the source: it holds no store path (D74), the entry's hash comes from the builder.
     (source.workers[0] as ManifestSource["workers"][number]).remote = { startMs: 5000 };
@@ -67,5 +67,11 @@ describe("writeEngine", () => {
     expect(spec.workers.server).toEqual(entry);
     // Without the entry the builder cannot say what the worker runs by.
     await expect(assemble(dir, source)).rejects.toThrow(/no native entry/);
+    // Fewer tasks than a jail starts with is no count a remote could give.
+    const few = { ...entry, limits: { pids: 4 } };
+    await assemble(dir, source, { native: { server: few } });
+    await expect(writeEngine(dir, out, { hosted: ["n"], native: { server: few } })).rejects.toThrow(
+      "workers.server.limits.pids: less than 8",
+    );
   });
 });
