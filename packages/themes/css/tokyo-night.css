@@ -9,6 +9,7 @@
     .pg,
     .pg-code,
     .pg-static,
+    pre:has(+ paidia-playground[attach]),
     .pg-theme-tokyo-night
   ) {
     --pgt-red: light-dark(#a0315f, #f7768e);

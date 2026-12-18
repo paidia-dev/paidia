@@ -9,6 +9,7 @@
     .pg,
     .pg-code,
     .pg-static,
+    pre:has(+ paidia-playground[attach]),
     .pg-theme-nord
   ) {
     --pgt-red: light-dark(#a04550, #f7939a);

@@ -9,6 +9,7 @@
     .pg,
     .pg-code,
     .pg-static,
+    pre:has(+ paidia-playground[attach]),
     .pg-theme-gruvbox
   ) {
     --pgt-red: light-dark(#9d0006, #f58064);

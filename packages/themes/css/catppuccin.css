@@ -9,6 +9,7 @@
     .pg,
     .pg-code,
     .pg-static,
+    pre:has(+ paidia-playground[attach]),
     .pg-theme-catppuccin
   ) {
     --pgt-red: light-dark(#c5153e, #f38ba8);

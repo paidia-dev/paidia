@@ -9,6 +9,7 @@
     .pg,
     .pg-code,
     .pg-static,
+    pre:has(+ paidia-playground[attach]),
     .pg-theme-contrast
   ) {
     --pgt-red: light-dark(#8c0000, #ff9d94);

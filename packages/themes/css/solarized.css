@@ -9,6 +9,7 @@
     .pg,
     .pg-code,
     .pg-static,
+    pre:has(+ paidia-playground[attach]),
     .pg-theme-solarized
   ) {
     --pgt-red: light-dark(#cc1c20, #ff685c);
