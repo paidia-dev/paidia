@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { validateHeadersData } from "../headers/index.ts";
 import type { Manifest } from "../protocol/index.ts";
+import { assemble } from "./assemble.ts";
 import { echoPackage, fakeFrames } from "./fixtures.ts";
 import {
   assembleSite,
@@ -15,6 +16,7 @@ import {
   precompress,
   writeMessages,
 } from "./site.ts";
+import { verifySite } from "./verify.ts";
 
 describe("a site's package names", () => {
   it("accept distinct ids and aliases, and a package's alias equal to its own id", () => {
@@ -181,6 +183,27 @@ describe("a package's index entry (D113)", () => {
       "packages/p/",
     );
     expect(checkOnly.variants[0]?.roles).toEqual({ lsp: 10 });
+  });
+});
+
+describe("a package whose workers run only on a remote (D162)", () => {
+  it("has its place in a site: listed with no variant and no blob, and the site verifies", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "site-remote-only-"));
+    await cp(join(import.meta.dirname, "..", "..", "tests", "packages", "remote-only"), dir, {
+      recursive: true,
+    });
+    await assemble(dir, JSON.parse(await readFile(join(dir, "source.json"), "utf8")));
+    const out = await mkdtemp(join(tmpdir(), "site-remote-only-out-"));
+    await assembleSite({ out, frames: await fakeFrames(), packages: [dir] });
+    const index = JSON.parse(await readFile(join(out, "index.json"), "utf8")) as {
+      packages: { id: string; path: string; variants: unknown[] }[];
+    };
+    expect(index.packages).toMatchObject([{ id: "remote-only", variants: [] }]);
+    expect(await readdir(join(out, "blobs"))).toEqual([]);
+    // Its page offers the remote's question on Run (tests/testing.spec.ts); the files a host
+    // serves hold it as any other.
+    const findings = await verifySite(out, { base: "/", host: "none" });
+    expect(findings.filter((f) => !f.ok)).toEqual([]);
   });
 });
 

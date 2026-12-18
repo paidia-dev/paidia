@@ -73,6 +73,7 @@ const packages: Record<string, string> = {
   degrade: join(root, "tests", "packages", "degrade"),
   steps: join(root, "tests", "packages", "steps"),
   "wasm-restart": join(root, "tests", "packages", "wasm-restart"),
+  "remote-only": join(root, "tests", "packages", "remote-only"),
 };
 const dirs: string[] = [];
 for (const [id, dir] of Object.entries(packages)) {

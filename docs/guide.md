@@ -530,7 +530,9 @@ checks.my-language-remote = inputs.paidia.lib.checkLanguageRemote pkgs config.pa
   over the engine (`paidia engines <dir> <engines> --native <entries.json>` writes it), and
   `startPackage(dir, { remote })` the package's own checks, with `startEngineServer` of
   `@paidia/remote/testing` over the engines directory. A package
-  with no browser variant runs only on a remote, so a site must configure one (D93).
+  with no browser variant runs only on a remote, so a site must configure one (D93). `paidia site`
+  and `lib.mkPlaygrounds` take it like any other (its index entry lists no variant and its
+  directory no blob), and its page's Run asks the reader before the code goes to the remote.
 
 Your program runs as the worker's child, in the same jail, and cannot see the host, the network or
 another session (`docs/remote.md`, "What a jail cannot do"). Keep a tool's diagnostics in

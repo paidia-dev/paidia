@@ -12,6 +12,9 @@
 #   checks.playgrounds-sandbox       mkPlaygrounds { sandbox } builds the frames
 #                           for a network list and records the sandbox in index.json
 #   checks.playgrounds-sandbox-site  that build passes `paidia verify` (host none)
+#   checks.playgrounds-remote-only   a directory of the native template, whose
+#                           workers run only on a remote, passes `paidia verify`
+#                           (host none): such a package has its place (D162)
 #   checks.flake-module     a consumer flake that enables languages through
 #                           flakeModules.default and `paidia.engines'
 #                           gets the same packages, locks only nixpkgs and
@@ -117,6 +120,11 @@ in
           [ ! -e ${directory}/element/sandbox.js ]
           touch $out
         '';
+      checks.playgrounds-remote-only = self.lib.checkSite pkgs {
+        site = self.lib.mkPlaygrounds pkgs { packages = [ config.packages.native-template ]; };
+        base = "/";
+        host = "none";
+      };
       checks.playgrounds-sandbox-site = self.lib.checkSite pkgs {
         site = self.lib.mkPlaygrounds pkgs {
           packages = [ echo ];

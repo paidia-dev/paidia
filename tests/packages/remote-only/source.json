@@ -1,0 +1,20 @@
+{
+  "id": "remote-only",
+  "name": "Remote only",
+  "version": "1.0.0",
+  "description": "One worker with no browser variant: it runs only on a remote the site operates. Its build names no engine, so a remote holds none for it: a page asks the reader before it sends the code, and the remote then refuses the build.",
+  "aliases": [],
+  "extensions": [".remote"],
+  "grammar": { "scopeName": "source.remote-only", "path": "remote-only.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "main",
+      "serves": ["outputs", "lsp"],
+      "variants": [],
+      "remote": { "build": "0000000000000000000000000000000000000000000000000000000000000000" }
+    }
+  ],
+  "outputs": [{ "id": "run", "title": "Output", "triggers": ["run"], "kinds": ["text/plain"] }],
+  "examples": [{ "name": "Hello", "path": "examples/hello.remote" }],
+  "license": "MIT OR Apache-2.0"
+}
