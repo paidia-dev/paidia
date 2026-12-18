@@ -43,7 +43,7 @@ name . DocumentParts.setup	setup?: string | undefined;
 name . DocumentRules	interface DocumentRules { }
 name . DocumentRules.document	document?: { terminator?: string | undefined; } | undefined;
 name . FENCE_ATTRIBUTES	const FENCE_ATTRIBUTES: readonly FenceAttribute[]
-name . Fallback	type Fallback = { kind: "missing"; probes: Probe[]; } | { kind: "refused"; error: PlaygroundError; };
+name . Fallback	type Fallback = { kind: "unmet"; requires: string[]; reason: string; } | { kind: "missing"; probes: Probe[]; } | { kind: "refused"; error: PlaygroundError; };
 name . Fence	interface Fence { }
 name . Fence.attributes	attributes: Record<string, string>;
 name . Fence.autorun	autorun: boolean;
@@ -139,6 +139,7 @@ name . Messages.modCommand	modCommand: string;
 name . Messages.modControl	modControl: string;
 name . Messages.needsRenderer	needsRenderer: string;
 name . Messages.noGoals	noGoals: string;
+name . Messages.noVariant	noVariant: string;
 name . Messages.nothingYet	nothingYet: string;
 name . Messages.outputsLabel	outputsLabel: string;
 name . Messages.packageNotLoaded	packageNotLoaded: string;
@@ -207,6 +208,7 @@ name . Messages.timedOutOver	timedOutOver: string;
 name . Messages.timedOutStep	timedOutStep: string;
 name . Messages.timedOutStepOver	timedOutStepOver: string;
 name . Messages.uses	uses: string;
+name . Messages.variantLacks	variantLacks: string;
 name . Messages.vimKeys	vimKeys: string;
 name . Notation	interface Notation { }
 name . Notation.after	after?: string;
@@ -270,6 +272,7 @@ name . RunResult.run	run: RunInfo;
 name . SiblingFile	interface SiblingFile { }
 name . SiblingFile.name	name: string;
 name . SiblingFile.text	text: string;
+name . SkippedVariant	type SkippedVariant = Fallback & { index: number; };
 name . SnapshotCheck	type SnapshotCheck = { ok: true; snapshot: OutputSnapshot; errors: [ ]; } | { ok: false; snapshot?: OutputSnapshot; errors: ItemIssue[]; };
 name . SplitDiff	interface SplitDiff { }
 name . SplitDiff.code	code: string;

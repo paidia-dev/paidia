@@ -680,6 +680,7 @@ The keys:
 | `jsFallback` | `JavaScript fallback` | Note: the engine runs as plain JavaScript because this browser lacks something. |
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
 | `degraded` | `In this browser {name} runs without {features}.` | Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). |
+| `variantLacks` | `Here {name} runs a build that lacks:` | Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser. |
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output. |
 | `filesLabel` | `Files beside the code` | Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. |
 | `exampleN` | `Example {n}` | Name of an example without a title: {n} is its place in the list. |
@@ -693,6 +694,7 @@ The keys:
 | `restarting` | `Restarting {name}…` | The engine starts again after a stop: {name} is the language. |
 | `restartingUnnamed` | `Restarting the language…` | The engine starts again after a stop, before the language's name is known. |
 | `engineFailed` | `The engine could not start.` | The engine did not start. |
+| `noVariant` | `This language cannot run here.` | Said beside Run and in the output when the engine cannot start because no build of the language runs here (each needs something this page, its settings or the browser lacks, such as threads) and no server of the site takes it. "Here" names no cause: do not blame the browser, which is often not why. |
 | `serverStarting` | `Starting the language server…` | The language server (the part that gives hints and errors) starts. |
 | `serverFailed` | `The language server failed.` | The language server stopped working. |
 | `remoteTitle` | `Run on the site's server` | Accessible name of the box that asks before the code goes to the site's server. |

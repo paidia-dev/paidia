@@ -177,6 +177,7 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D157](decisions/D157.md). Fewer files, the reader's act from the control pressed, and wave 6's fixes (2026-12-18)
 - [D158](decisions/D158.md). A held key agrees to nothing, and the security fixes before 1.0.0 (2026-12-18)
 - [D159](decisions/D159.md). The public API before 1.0.0: open unions, policy typed widely, one name per thing (2026-12-18)
+- [D160](decisions/D160.md). A language's variants chosen by requirement, once, and reported to the site (2026-12-18)
 - [D161](decisions/D161.md). A frame compiles its package's WebAssembly once, for every worker it starts (2026-12-18)
 - [D163](decisions/D163.md). A worker's limits by one name each, kept by serve(), and named goals (2026-12-18)
 - [D164](decisions/D164.md). The files beside the code, seen on every rung (2026-12-18)

@@ -191,6 +191,11 @@ msgstr "This browser lacks {features}"
 msgid "degraded"
 msgstr "In this browser {name} runs without {features}."
 
+#. Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser.
+#, max-length:75, placeholders:"{name}", python-brace-format
+msgid "variantLacks"
+msgstr "Here {name} runs a build that lacks:"
+
 #. Name of the row of tabs, one per output.
 #, max-length:18
 msgid "outputsLabel"
@@ -255,6 +260,11 @@ msgstr "Restarting the language…"
 #, max-length:55
 msgid "engineFailed"
 msgstr "The engine could not start."
+
+#. Said beside Run and in the output when the engine cannot start because no build of the language runs here (each needs something this page, its settings or the browser lacks, such as threads) and no server of the site takes it. "Here" names no cause: do not blame the browser, which is often not why.
+#, max-length:60
+msgid "noVariant"
+msgstr "This language cannot run here."
 
 #. The language server (the part that gives hints and errors) starts.
 #, max-length:60

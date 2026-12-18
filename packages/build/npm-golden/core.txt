@@ -450,6 +450,7 @@ dist/kernel/engine/handle.js
 dist/kernel/engine/load.js
 dist/kernel/engine/parts.js
 dist/kernel/engine/placement.js
+dist/kernel/engine/requirements.js
 dist/kernel/engine/rows.js
 dist/kernel/engine/runs.js
 dist/kernel/engine/start.js

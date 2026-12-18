@@ -118,6 +118,7 @@ catalogue modCommand	key
 catalogue modControl	key
 catalogue needsRenderer	key
 catalogue noGoals	key
+catalogue noVariant	key
 catalogue nothingYet	key
 catalogue outputsLabel	key
 catalogue packageNotLoaded	key
@@ -186,6 +187,7 @@ catalogue timedOutOver	key
 catalogue timedOutStep	key
 catalogue timedOutStepOver	key
 catalogue uses	key
+catalogue variantLacks	key
 catalogue vimKeys	key
 element paidia-control attribute for	string
 element paidia-control attribute load	string
@@ -641,6 +643,7 @@ element paidia-output part item-table
 element paidia-output part item-text	
 element paidia-output part item-tree	
 element paidia-output part item-verdicts	
+element paidia-output part lacks	
 element paidia-output part output	
 element paidia-output part placeholder	
 element paidia-output part refresh	
@@ -927,6 +930,7 @@ element paidia-playground part item-text
 element paidia-playground part item-tree	
 element paidia-playground part item-verdicts	
 element paidia-playground part keymap	
+element paidia-playground part lacks	
 element paidia-playground part language	
 element paidia-playground part note	
 element paidia-playground part option	

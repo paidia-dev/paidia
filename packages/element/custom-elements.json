@@ -1094,6 +1094,10 @@
               "description": "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94)."
             },
             {
+              "name": "lacks",
+              "description": "A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160)."
+            },
+            {
               "name": "remote",
               "description": "The question whether the code may go to the site's remote, in an output."
             },
@@ -2904,6 +2908,10 @@
             {
               "name": "degraded",
               "description": "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94)."
+            },
+            {
+              "name": "lacks",
+              "description": "A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160)."
             },
             {
               "name": "remote",

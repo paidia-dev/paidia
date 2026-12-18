@@ -235,7 +235,7 @@ internal ResolvedConfig.build.outDir	outDir: string;
 internal ResolvedConfig.root	root: string;
 internal Rule	type Rule = (tokens: Token[], index: number, options: unknown, env: Env, self: unknown) => string;
 internal SourceVariant	type SourceVariant = Omit<Manifest["workers"][number]["variants"][number], "files"> & { files: string[]; };
-internal SourceWorker	type SourceWorker = Omit<Manifest["workers"][number], "variants" | "remote"> & { variants: SourceVariant[]; remote?: { build?: string; startMs?: number; }; };
+internal SourceWorker	type SourceWorker = Omit<Manifest["workers"][number], "variants" | "remote"> & { variants: SourceVariant[]; remote?: Omit<RemoteDecl, "build"> & { build?: string; }; };
 internal SwitchRules	interface SwitchRules<S, H extends Hook = Hook> { }
 internal SwitchRules.at	readonly at: "engine" | "use";
 internal SwitchRules.default	readonly default: S;
@@ -1549,6 +1549,7 @@ name . ModelSnapshot.setup	readonly setup: string | undefined;
 name . ModelSnapshot.state	readonly state: PlaygroundState;
 name . ModelSnapshot.states	readonly states: readonly string[];
 name . ModelSnapshot.tests	readonly tests: string | undefined;
+name . ModelSnapshot.variant	readonly variant?: VariantState | undefined;
 name . ModelSnapshot.version	readonly version: number;
 name . NetworkOption	interface NetworkOption { }
 name . NetworkOption.network	network?: readonly string[];
@@ -1633,6 +1634,7 @@ name . PlaygroundError.ms	readonly ms?: number;
 name . PlaygroundError.new()	constructor(code: PlaygroundErrorCode, message: string, details?: PlaygroundErrorDetails, options?: { cause?: unknown; });
 name . PlaygroundError.output	readonly output?: string;
 name . PlaygroundError.probes	readonly probes?: Probe[];
+name . PlaygroundError.requires	readonly requires?: string[];
 name . PlaygroundError.step	readonly step?: string;
 name . PlaygroundError.toJSON	toJSON(): { code: PlaygroundErrorCode; message: string; } & PlaygroundErrorDetails;
 name . PlaygroundError.url	readonly url?: string;
@@ -1871,6 +1873,11 @@ name . Trigger	type Trigger = "change" | "demand" | "run";
 name . Use	interface Use { }
 name . Use.id	id: string;
 name . Use.label	label: string;
+name . VariantState	interface VariantState { }
+name . VariantState.index	index: number;
+name . VariantState.lacks	lacks: readonly string[];
+name . VariantState.skipped	skipped: readonly SkippedVariant[];
+name . VariantState.where	where: "browser" | "remote";
 name . WebStorageOptions	interface WebStorageOptions { }
 name . WebStorageOptions.prefix	prefix?: string;
 name . WebStorageOptions.read	read?(value: string, key: string): Program | undefined;
@@ -2109,7 +2116,7 @@ name ./controls controlNames	function controlNames(): string[];
 name ./controls controlSnapshot	function controlSnapshot(pg: PlaygroundCore, view?: ViewFacts): ControlSnapshot;
 name ./controls createHold	function createHold(show: (activity: Activity) => void, { delay, minimum }?: { delay?: number | undefined; minimum?: number | undefined; }): Hold;
 name ./controls defineControl	function defineControl(control: Control): void;
-name ./controls failureText	function failureText(snapshot: { status: string; error?: { message: string; step?: string; ms?: number; }; }, t?: Translator): string | undefined;
+name ./controls failureText	function failureText(snapshot: { status: string; error?: { code?: string; message: string; step?: string; ms?: number; }; }, t?: Translator): string | undefined;
 name ./controls formatBytes	function formatBytes(bytes: number, t?: Translator): string;
 name ./controls formatSeconds	function formatSeconds(ms: number, t?: Translator): string;
 name ./controls isBuiltIn	const isBuiltIn: (name: string) => boolean
@@ -2166,7 +2173,7 @@ name ./data DocumentParts.setup	setup?: string | undefined;
 name ./data DocumentRules	interface DocumentRules { }
 name ./data DocumentRules.document	document?: { terminator?: string | undefined; } | undefined;
 name ./data FENCE_ATTRIBUTES	const FENCE_ATTRIBUTES: readonly FenceAttribute[]
-name ./data Fallback	type Fallback = { kind: "missing"; probes: Probe[]; } | { kind: "refused"; error: PlaygroundError; };
+name ./data Fallback	type Fallback = { kind: "unmet"; requires: string[]; reason: string; } | { kind: "missing"; probes: Probe[]; } | { kind: "refused"; error: PlaygroundError; };
 name ./data Fence	interface Fence { }
 name ./data Fence.attributes	attributes: Record<string, string>;
 name ./data Fence.autorun	autorun: boolean;
@@ -2262,6 +2269,7 @@ name ./data Messages.modCommand	modCommand: string;
 name ./data Messages.modControl	modControl: string;
 name ./data Messages.needsRenderer	needsRenderer: string;
 name ./data Messages.noGoals	noGoals: string;
+name ./data Messages.noVariant	noVariant: string;
 name ./data Messages.nothingYet	nothingYet: string;
 name ./data Messages.outputsLabel	outputsLabel: string;
 name ./data Messages.packageNotLoaded	packageNotLoaded: string;
@@ -2330,6 +2338,7 @@ name ./data Messages.timedOutOver	timedOutOver: string;
 name ./data Messages.timedOutStep	timedOutStep: string;
 name ./data Messages.timedOutStepOver	timedOutStepOver: string;
 name ./data Messages.uses	uses: string;
+name ./data Messages.variantLacks	variantLacks: string;
 name ./data Messages.vimKeys	vimKeys: string;
 name ./data Notation	interface Notation { }
 name ./data Notation.after	after?: string;
@@ -2393,6 +2402,7 @@ name ./data RunResult.run	run: RunInfo;
 name ./data SiblingFile	interface SiblingFile { }
 name ./data SiblingFile.name	name: string;
 name ./data SiblingFile.text	text: string;
+name ./data SkippedVariant	type SkippedVariant = Fallback & { index: number; };
 name ./data SnapshotCheck	type SnapshotCheck = { ok: true; snapshot: OutputSnapshot; errors: [ ]; } | { ok: false; snapshot?: OutputSnapshot; errors: ItemIssue[]; };
 name ./data SplitDiff	interface SplitDiff { }
 name ./data SplitDiff.code	code: string;
@@ -3152,6 +3162,7 @@ name ./i18n Messages.modCommand	modCommand: string;
 name ./i18n Messages.modControl	modControl: string;
 name ./i18n Messages.needsRenderer	needsRenderer: string;
 name ./i18n Messages.noGoals	noGoals: string;
+name ./i18n Messages.noVariant	noVariant: string;
 name ./i18n Messages.nothingYet	nothingYet: string;
 name ./i18n Messages.outputsLabel	outputsLabel: string;
 name ./i18n Messages.packageNotLoaded	packageNotLoaded: string;
@@ -3220,6 +3231,7 @@ name ./i18n Messages.timedOutOver	timedOutOver: string;
 name ./i18n Messages.timedOutStep	timedOutStep: string;
 name ./i18n Messages.timedOutStepOver	timedOutStepOver: string;
 name ./i18n Messages.uses	uses: string;
+name ./i18n Messages.variantLacks	variantLacks: string;
 name ./i18n Messages.vimKeys	vimKeys: string;
 name ./i18n Params	type Params = Readonly<Record<string, string | number>>;
 name ./i18n RegisteredKey	type RegisteredKey<N extends string = string, K extends string = string> = `${N}.${K}` & { readonly [registered]: true; };
