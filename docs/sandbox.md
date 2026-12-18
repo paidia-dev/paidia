@@ -262,7 +262,10 @@ What runs, and when:
   - the language server there does not start;
   - a program that asks for a line while it runs reads the end of input, and no line is drawn:
     nobody started that run, and what a reader typed would go to the remote. Their own Run asks
-    to send, then runs the program with the line.
+    to send, then runs the program with the line;
+  - a marked cell of a session whose earlier cells have not run draws nothing: the session would
+    run those first, as the page's call, and that call is refused (`remote-consent`). The
+    reader's Run asks, then runs them in order. Mark the first cell of a session, or none.
 
   Each reader who scrolls to one starts a session there.
 - **When it is seen.** Within one viewport of the visible area and while the document is
