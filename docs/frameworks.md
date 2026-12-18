@@ -133,8 +133,8 @@ names to import for what they hold.
 
 The flake builds each: `packages.npm-core` is `@paidia/core`, `packages.npm-<name>` each other
 package (`npm-react`, …, `npm-astro`, `npm-protocol`, `npm-worker`, `npm-data`, `npm-remote`), and
-`packages.npm-tarballs` holds all twelve as `npm pack` tarballs. `packages.cdn` is the core's
-`cdn/` alone, to self-host.
+`packages.npm-tarballs` holds all twelve as `npm pack` tarballs, the files `lib.npmOverrides`
+installs. `packages.cdn` is the core's `cdn/` alone, to self-host.
 
 `@paidia/core` holds the framework twice, and a page uses one of the two (D135):
 
@@ -208,7 +208,9 @@ React):
      "@paidia/worker": "file:.paidia-worker"
    }
    ```
-2. Build `node_modules` with the store paths in place of those entries:
+2. Build `node_modules` with the packages' tarballs in place of those entries (`lib.npmOverrides`
+   gives each package's tarball, the file of `packages.npm-tarballs`; an entry the lock lacks is
+   ignored):
 
    ```nix
    pkgs.importNpmLock.buildNodeModules {
@@ -217,14 +219,8 @@ React):
      derivationArgs = {
        npmDeps = pkgs.importNpmLock {
          npmRoot = ./site;
-         packageSourceOverrides = {
-           "node_modules/@paidia/core" = inputs'.paidia.packages.npm-core;
-           "node_modules/@paidia/react" = inputs'.paidia.packages.npm-react;
-           "node_modules/@paidia/protocol" = inputs'.paidia.packages.npm-protocol;
-           "node_modules/@paidia/worker" = inputs'.paidia.packages.npm-worker;
-         };
+         inherit (inputs.paidia.lib.npmOverrides pkgs) packageSourceOverrides;
        };
-       env.npm_config_install_links = "true";
      };
    }
    ```

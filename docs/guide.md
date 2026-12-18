@@ -424,10 +424,11 @@ nodeModules = inputs.paidia.lib.mkNodeModules pkgs { npmRoot = ./.; };
 
 where `npmRoot` holds the site's `package.json` and `package-lock.json`. `lib.npmOverrides
 pkgs` is `{ packageSourceOverrides; env; }` for nixpkgs' `importNpmLock`, if the site builds
-`node_modules` itself: it replaces the lock's `node_modules/@paidia/core` by `packages.npm-core`,
-and each other `node_modules/@paidia/<name>` the lock names by `packages.npm-<name>` (D82, D148),
-installed as copies (`npm_config_install_links`; a link into the store would find no
-`node_modules` for the package's own imports).
+`node_modules` itself: it replaces the lock's `node_modules/@paidia/core` by the `npm pack`
+tarball of `packages.npm-core`, and each other `node_modules/@paidia/<name>` the lock names by
+that of `packages.npm-<name>` (D82, D148), the files of `packages.npm-tarballs`. The install
+unpacks each into `node_modules` (a link into the store would find no `node_modules` for the
+package's own imports); `env` is empty, to pass on as `derivationArgs.env`.
 `lib.npmWorkerOverrides pkgs` installs those two alone: build the `node_modules` that bundles a
 language's workers with it and a framework change to the UI leaves the language's derivation,
 and its binary-cache entry, as it was (docs/plan.md D77, D82).

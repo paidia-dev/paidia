@@ -3,7 +3,7 @@
 # the npm packages `@paidia/core', `@paidia/astro' and `@paidia/solid' as
 # `file:.paidia-core', `file:.paidia-astro' and `file:.paidia-solid' (D148). Its
 # node_modules come from nixpkgs' importNpmLock, with those entries taken from
-# `packages.npm-<name>' (`packageSourceOverrides', `lib.npmOverrides'). The check
+# the tarballs of `packages.npm-<name>' (`packageSourceOverrides', `lib.npmOverrides'). The check
 # builds the site with the Astro integration and the echo fixture's playgrounds,
 # then looks at the output.
 #

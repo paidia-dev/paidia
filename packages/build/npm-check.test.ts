@@ -235,10 +235,7 @@ describe("the table of packages (D148)", () => {
     }
   });
 
-  it("is lib.npmOverrides' list of packages (modules/consumer-lib.nix)", () => {
-    const nix = readFileSync(join(root, "modules", "consumer-lib.nix"), "utf8");
-    const list = /packageNames = \[([^\]]*)\];/.exec(nix)?.[1] ?? "";
-    expect([...list.matchAll(/"([a-z-]+)"/g)].map((m) => m[1])).toEqual(PACKAGES.map((p) => p.id));
+  it("builds each package as the flake output npm-<id>, which modules/npm.nix reads", () => {
     for (const p of PACKAGES) expect(p.output).toBe(`npm-${p.id}`);
   });
 

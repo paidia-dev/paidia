@@ -3,8 +3,8 @@
 # the pure data, the worker library and the remote as packages of their own. The table
 # of the twelve is PACKAGES in packages/build/npm-common.ts; each row's output is here
 # (npm-check.ts fails for a row with no tarball, and for a tarball with no row). A site
-# installs them from the store through nixpkgs' importNpmLock (`lib.npmOverrides',
-# consumer-lib.nix); the registry gets the tarballs.
+# installs their tarballs from the store through nixpkgs' importNpmLock (`lib.npmOverrides',
+# consumer-lib.nix); the registry gets the same tarballs.
 #
 #   packages.npm-core       `@paidia/core' (MIT OR Apache-2.0), two trees (D135): `dist/' for a
 #                           bundler (packages/build/npm-dist.ts, one file for each source,
@@ -25,10 +25,14 @@
 #   packages.npm-remote     `@paidia/remote' (AGPL-3.0-or-later), for
 #                           operators; nothing a site installs depends on it
 #   packages.cdn            `cdn/' of packages.npm-core alone, to self-host
-#   packages.npm-tarballs   every package as an `npm pack' tarball, with SHA512SUMS
+#   npmTarballs             (an option) each package as an `npm pack' tarball, by id, packed
+#                           from a copy: npm's packer can wait forever on a file with more
+#                           than one hard link, as `nix-store --optimise' leaves store files
+#   packages.npm-tarballs   the twelve tarballs, with SHA512SUMS
 #   checks.npm              publint on each package and are-the-types-wrong on
 #                           each tarball (the esm-only profile: the packages
-#                           are ESM alone), two `npm pack' runs with equal
+#                           are ESM alone), a second `npm pack' run, of each package as
+#                           `nix-store --optimise' leaves it, with equal
 #                           bytes, and packages/build/npm-check.ts: golden file
 #                           lists, licences, `reuse lint' per tarball, no store
 #                           path, size budgets, each package's boundaries, a consumer
@@ -183,11 +187,49 @@
         npm-data = config.packages.npm-data;
         npm-remote = config.packages.npm-remote;
       };
-      packEach = lib.concatStringsSep "\n" (
-        lib.mapAttrsToList (
-          _: p: ''npm pack --ignore-scripts --pack-destination "$1" ${p} > /dev/null''
-        ) packages
-      );
+      # `pack <dir> <dest>': `npm pack' of a package directory into `dest', printing the
+      # tarball's file name. npm packs a copy: its packer (node-tar 7.5) can wait forever on a
+      # file with more than one hard link, as `nix-store --optimise' leaves store files, and npm
+      # then fails with "Exit handler never called!". `cp -r' makes a copy without links.
+      pack = ''
+        pack() {
+          local copy
+          copy=$(mktemp -d)
+          cp -r "$1" "$copy/package"
+          npm pack --ignore-scripts --pack-destination "$2" "$copy/package"
+        }
+      '';
+      # The file name `npm pack' gives `@paidia/<id>', at its train's version (D82; PACKAGES in
+      # packages/build/npm-common.ts holds the trains). The tarball's build fails if npm names it
+      # otherwise.
+      repo = lib.importJSON ../package.json;
+      tarballName =
+        id:
+        let
+          version =
+            if
+              lib.elem id [
+                "protocol"
+                "worker"
+              ]
+            then
+              repo.paidia.protocolVersion
+            else
+              repo.paidia.version;
+        in
+        "paidia-${id}-${version}.tgz";
+      tarball =
+        id: dir:
+        pkgs.runCommand (tarballName id) { nativeBuildInputs = [ config.nodejs ]; } ''
+          export HOME=$TMPDIR
+          ${pack}
+          packed=$(pack ${dir} .)
+          if [ "$packed" != ${tarballName id} ]; then
+            echo "npm packs @paidia/${id} as $packed, not ${tarballName id}" >&2
+            exit 1
+          fi
+          mv "$packed" $out
+        '';
       # The entry points are-the-types-wrong leaves out, by package, each for a reason: a sheet
       # or editor data has no types (the theme presets too); the embed is a page's script, loaded
       # by its URL; Svelte's components are source its compiler reads; the Angular components
@@ -215,76 +257,103 @@
       };
     in
     {
-      packages = {
-        npm-core = fromBuild "core";
-        npm-protocol = scoped "protocol" "tsconfig.npm-workers.json";
-        npm-data = scoped "data" "tsconfig.npm-data.json";
-        npm-worker = scoped "worker" "tsconfig.npm-workers.json";
-        npm-remote = scoped "remote" "tsconfig.npm-remote.json";
-
-        cdn = pkgs.runCommand "paidia-cdn" { } ''
-          cp -r ${config.packages.npm-core}/cdn $out
+      options.npmTarballs = lib.mkOption {
+        type = lib.types.lazyAttrsOf lib.types.package;
+        readOnly = true;
+        default = lib.mapAttrs' (
+          name: dir:
+          let
+            id = lib.removePrefix "npm-" name;
+          in
+          lib.nameValuePair id (tarball id dir)
+        ) packages;
+        defaultText = lib.literalMD "each of `packages.npm-<id>`, packed";
+        description = ''
+          Each npm package by its id (`core`, `react`, …, `remote`) as the tarball `npm pack`
+          writes, named as npm names it: what `packages.npm-tarballs` holds, and what
+          `lib.npmOverrides` installs.
         '';
-
-        npm-tarballs =
-          pkgs.runCommand "paidia-tarballs"
-            {
-              nativeBuildInputs = [ config.nodejs ];
-            }
-            ''
-              export HOME=$TMPDIR
-              mkdir $out
-              set -- $out
-              ${packEach}
-              (cd $out && sha512sum *.tgz > SHA512SUMS)
-            '';
-      }
-      // lib.genAttrs (map (id: "npm-${id}") frameworks) (name: fromBuild (lib.removePrefix "npm-" name));
-
-      # A removed or changed name fails, as an added one does: the baseline moves on purpose
-      # (`node packages/build/api-surface.ts <tarballs> --update`).
-      checks.api-diff = config.npmTask {
-        name = "api-diff";
-        sources = lib.fileset.unions [
-          config.fileSets.npm
-          config.fileSets.packages
-          ../locales/en.json
-          ../packages/build/api-golden
-        ];
-        script = "node packages/build/api-surface.ts ${config.packages.npm-tarballs}";
       };
 
-      checks.npm = config.npmTask {
-        name = "npm-lint";
-        # npm-check.ts, its golden lists and budgets.
-        sources = lib.fileset.unions [
-          config.fileSets.npm
-          config.fileSets.packages
-        ];
-        nativeBuildInputs = [ pkgs.reuse ];
-        script = ''
-          export HOME=$TMPDIR
-          ${lib.concatMapStringsSep "\n" (p: "publint ${p} --strict") (lib.attrValues packages)}
-          for t in ${config.packages.npm-tarballs}/*.tgz; do
-            case $t in
-              ${lib.concatStrings (
-                lib.mapAttrsToList (id: e: ''
-                  */paidia-${id}-[0-9]*) extra="--exclude-entrypoints ${e}" ;;
-                '') attwExclude
-              )}
-              *) extra="" ;;
-            esac
-            attw "$t" --profile esm-only $extra
-          done
-          # Packing is deterministic: two runs, one set of bytes.
-          mkdir again
-          set -- again
-          ${packEach}
-          for t in again/*.tgz; do
-            cmp "$t" ${config.packages.npm-tarballs}/"$(basename "$t")"
-          done
-          node packages/build/npm-check.ts ${config.packages.npm-tarballs} node_modules
-        '';
+      config = {
+        packages = {
+          npm-core = fromBuild "core";
+          npm-protocol = scoped "protocol" "tsconfig.npm-workers.json";
+          npm-data = scoped "data" "tsconfig.npm-data.json";
+          npm-worker = scoped "worker" "tsconfig.npm-workers.json";
+          npm-remote = scoped "remote" "tsconfig.npm-remote.json";
+
+          cdn = pkgs.runCommand "paidia-cdn" { } ''
+            cp -r ${config.packages.npm-core}/cdn $out
+          '';
+
+          npm-tarballs = pkgs.runCommand "paidia-tarballs" { } ''
+            mkdir $out
+            ${lib.concatMapStrings (t: "cp ${t} $out/${t.name}\n") (lib.attrValues config.npmTarballs)}
+            (cd $out && sha512sum *.tgz > SHA512SUMS)
+          '';
+        }
+        // lib.genAttrs (map (id: "npm-${id}") frameworks) (name: fromBuild (lib.removePrefix "npm-" name));
+
+        # A removed or changed name fails, as an added one does: the baseline moves on purpose
+        # (`node packages/build/api-surface.ts <tarballs> --update`).
+        checks.api-diff = config.npmTask {
+          name = "api-diff";
+          sources = lib.fileset.unions [
+            config.fileSets.npm
+            config.fileSets.packages
+            ../locales/en.json
+            ../packages/build/api-golden
+          ];
+          script = "node packages/build/api-surface.ts ${config.packages.npm-tarballs}";
+        };
+
+        checks.npm = config.npmTask {
+          name = "npm-lint";
+          # npm-check.ts, its golden lists and budgets.
+          sources = lib.fileset.unions [
+            config.fileSets.npm
+            config.fileSets.packages
+          ];
+          nativeBuildInputs = [
+            pkgs.reuse
+            pkgs.util-linux
+          ];
+          script = ''
+            export HOME=$TMPDIR
+            ${lib.concatMapStringsSep "\n" (p: "publint ${p} --strict") (lib.attrValues packages)}
+            for t in ${config.packages.npm-tarballs}/*.tgz; do
+              case $t in
+                ${lib.concatStrings (
+                  lib.mapAttrsToList (id: e: ''
+                    */paidia-${id}-[0-9]*) extra="--exclude-entrypoints ${e}" ;;
+                  '') attwExclude
+                )}
+                *) extra="" ;;
+              esac
+              attw "$t" --profile esm-only $extra
+            done
+            # Packing is deterministic, also of a package as `nix-store --optimise' leaves it:
+            # files of equal content share an inode, and every file has a second link (the
+            # store's `.links/'). The second run packs such a copy of each package.
+            ${pack}
+            mkdir again
+            ${lib.concatStrings (
+              lib.mapAttrsToList (name: p: ''
+                cp -r ${p} ${name}
+                chmod -R u+w ${name}
+                hardlink --ignore-time ${name} > /dev/null
+                cp -al ${name} ${name}.links
+                [ -z "$(find ${name} -type f -links 1)" ]
+                pack ${name} again > /dev/null
+              '') packages
+            )}
+            for t in again/*.tgz; do
+              cmp "$t" ${config.packages.npm-tarballs}/"$(basename "$t")"
+            done
+            node packages/build/npm-check.ts ${config.packages.npm-tarballs} node_modules
+          '';
+        };
       };
     };
 }

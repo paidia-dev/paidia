@@ -12,15 +12,15 @@
 #       there and not on a site.
 #   lib.npmOverrides pkgs
 #       `{ packageSourceOverrides; env; }' for nixpkgs' `importNpmLock':
-#       each npm package `@paidia/<name>' from `packages.npm-<name>' (D148:
-#       `core', the framework packages, `protocol', `worker', `data',
-#       `remote'), installed as a copy (`npm_config_install_links'), which a
-#       store link would break: its imports would find no node_modules. A
-#       site's lock names each package it installs `file:.paidia-<name>'
+#       each npm package `@paidia/<name>' (D148: `core', the framework
+#       packages, `protocol', `worker', `data', `remote') as the tarball `npm
+#       pack' makes of `packages.npm-<name>' (`npmTarballs', npm.nix), which the
+#       install unpacks; `env' is empty, for the caller to pass on. A site's
+#       lock names each package it installs `file:.paidia-<name>'
 #       (docs/guide.md); an entry the lock lacks is ignored.
 #   lib.npmWorkerOverrides pkgs
 #       The scoped packages alone (D82): `@paidia/protocol' and
-#       `/worker' from `packages.npm-protocol' and `npm-worker', the node_modules
+#       `/worker' (from `packages.npm-protocol' and `npm-worker'), the node_modules
 #       a language's workers are built with, so that a change to the element,
 #       a wrapper or the stylesheet leaves the language package as it
 #       was (and its place in a binary cache). Anything else that imports the
@@ -38,49 +38,23 @@
 let
   self = inputs.self;
 
-  scopedOverrides = config: {
-    "node_modules/@paidia/protocol" = config.packages.npm-protocol;
-    "node_modules/@paidia/worker" = config.packages.npm-worker;
+  # `{ packageSourceOverrides; env; }' for some of the tarballs by id.
+  overridesOf = tarballs: {
+    packageSourceOverrides = lib.mapAttrs' (
+      id: lib.nameValuePair "node_modules/@paidia/${id}"
+    ) tarballs;
+    env = { };
   };
 
-  # The npm packages by name, as PACKAGES lists them (packages/build/npm-common.ts).
-  packageNames = [
-    "core"
-    "react"
-    "preact"
-    "vue"
-    "svelte"
-    "solid"
-    "angular"
-    "astro"
-    "protocol"
-    "worker"
-    "data"
-    "remote"
-  ];
-
   npmOverrides =
-    pkgs:
-    withSystem pkgs.stdenv.hostPlatform.system (
-      { config, ... }:
-      {
-        packageSourceOverrides = lib.listToAttrs (
-          map (name: {
-            name = "node_modules/@paidia/${name}";
-            value = config.packages."npm-${name}";
-          }) packageNames
-        );
-        env.npm_config_install_links = "true";
-      }
-    );
+    pkgs: withSystem pkgs.stdenv.hostPlatform.system ({ config, ... }: overridesOf config.npmTarballs);
   # The scoped protocol and worker packages alone (D82).
   npmWorkerOverrides =
     pkgs:
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
-      {
-        packageSourceOverrides = scopedOverrides config;
-        env.npm_config_install_links = "true";
+      overridesOf {
+        inherit (config.npmTarballs) protocol worker;
       }
     );
 

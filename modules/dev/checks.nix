@@ -120,10 +120,8 @@ in
         ../../biome.json
         ../../vitest.config.ts
         ../../playwright.config.ts
-        # The release workflow and lib.npmOverrides' list, which tests hold to the table of npm
-        # packages (D148).
+        # The release workflow, which a test holds to the table of npm packages (D148).
         ../../.github/workflows/release.yml
-        ../../modules/consumer-lib.nix
       ];
     in
     {
