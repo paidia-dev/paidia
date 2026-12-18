@@ -512,8 +512,9 @@ await writeFile(
   ].join("\n"),
 );
 
-// Sessions kept between runs (D98): two playgrounds of one session, one without a session, and one
-// with a share name, whose link's code is foreign; a press that names the reader's act runs it.
+// Sessions kept between runs (D98): two playgrounds of one session, one without a session, one
+// with a share name, whose link's code is foreign, and a chain of two more with share names (D157);
+// a press that names the reader's act runs it.
 await writeFile(
   join(out, "sessions.html"),
   [
@@ -533,6 +534,12 @@ await writeFile(
     "</paidia-playground>",
     '<paidia-playground id="f" language="echo" base="/" session="nb" share="f" tabs="run">',
     "  use w",
+    "</paidia-playground>",
+    '<paidia-playground id="g" language="echo" base="/" session="nb" share="g" tabs="run">',
+    "  def v",
+    "</paidia-playground>",
+    '<paidia-playground id="h" language="echo" base="/" session="nb" share="h" depends-on="g" tabs="run">',
+    "  use v",
     "</paidia-playground>",
     '<button id="press" type="button" data-pg-act="run">Run</button>',
     "</main></body>",

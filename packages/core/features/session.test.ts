@@ -297,6 +297,23 @@ describe("a session and who wrote the code (D98, D145)", () => {
     expect(state(a.model)).toMatchObject({ runs: 1, run: 1 });
   }, 30000);
 
+  it("sends a foreign chain whole with the reader's press, and runs none of it without one", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", id: "a", session: "nb" });
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
+    // A share link's code in both, there before the package: both are in `nb:foreign`.
+    a.model.loadText("def a", { provenance: "foreign" });
+    b.model.loadText("use a", { provenance: "foreign" });
+    await Promise.all([a.model.ready, b.model.ready]);
+    // The site's call admits no foreign text: neither cell runs.
+    await expect(b.model.run("session")).rejects.toMatchObject({ code: "foreign-code" });
+    expect(state(a.model)).toEqual({ name: "nb", runs: 0, edited: false });
+    // The press runs `b` with `a`'s text before it, in one run: `a` never ran by itself.
+    expect(await said(b.model, readerToken())).toBe("session nb:foreign: run 1\na: defined");
+    expect(state(b.model)).toMatchObject({ runs: 1, run: 1 });
+    expect(state(a.model)?.run).toBeUndefined();
+  }, 30000);
+
   it("runs again, on Run all again, only the pressed foreign playground: the others are refused", async () => {
     const cell = page();
     const f1 = cell({ code: "def a", session: "nb" });

@@ -2,9 +2,9 @@
  * Sessions kept between runs (docs/plan.md D98): playgrounds with one `session` name run in one
  * environment of the worker, the toolbar's chip says so, Reset session forgets it, and a run that
  * passes its limit ends it with the reason said. A share link's code runs in an environment of its
- * own (`nb:foreign`). The echo fixture's `session` output names the session it ran in, counts its
- * runs and the words its runs defined (`def w`, `use w`); a document that starts with "hang" never
- * answers. The chip, its controls and the feature are downloaded only by a playground with
+ * own (`nb:foreign`), and a foreign chain goes whole with the reader's press. The echo fixture's
+ * `session` output names the session it ran in, counts its runs and the words its runs defined
+ * (`def w`, `use w`); a document that starts with "hang" never answers. The chip, its controls and the feature are downloaded only by a playground with
  * `session`.
  */
 import AxeBuilder from "@axe-core/playwright";
@@ -145,6 +145,46 @@ test("a share link's code runs in an environment of its own: it sees none of the
   const ours = await run(page.locator("#b"));
   expect(ours).toContain("session nb: run 1");
   expect(ours).toContain("w: undefined");
+});
+
+test("a foreign chain runs whole on the reader's press, and not at all without it", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${FULL}/sessions.html`);
+  const [g, h] = [await payload(page, "def v"), await payload(page, "use v")];
+  await page.goto("about:blank");
+  await page.goto(`${FULL}/sessions.html#pg.g=${g}&pg.h=${h}`);
+  await expect(page.locator("#h .cm-content")).toContainText("use v");
+  // The site's calls run none of it: each refusal names foreign code.
+  for (const id of ["#g", "#h"]) {
+    const refused = await page.locator(id).evaluate((e) =>
+      (e as Pg).run("session").then(
+        () => "ran",
+        (error: Error) => error.message,
+      ),
+    );
+    expect(refused).toContain("share link");
+  }
+  // `g` joins the environment its code names, where nothing ran: a reset of the session does.
+  await chip(page.locator("#g")).getByRole("button", { name: "Reset session" }).click();
+  await page.evaluate(() => {
+    document.getElementById("press")?.addEventListener(
+      "click",
+      (event) => {
+        const pg = document.getElementById("h") as Pg;
+        (window as unknown as { ran: Promise<string> }).ran = pg
+          .run("session", { by: event })
+          .then((r) => JSON.stringify(r));
+      },
+      { once: true },
+    );
+  });
+  await page.locator("#press").click();
+  // The press runs `h` with the text of `g`, which never ran by itself.
+  const ran = await page.evaluate(() => (window as unknown as { ran: Promise<string> }).ran);
+  expect(ran).toContain("session nb:foreign: run 1");
+  expect(ran).toContain("v: defined");
+  await expect(chip(page.locator("#g"))).not.toContainText("Run 1");
 });
 
 test("a run past its limit ends the session, says why, and Run all again starts a new one", {

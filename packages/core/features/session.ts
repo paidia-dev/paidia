@@ -11,8 +11,10 @@
  * session's runs, this playground's own run and whether its code changed since, and why the
  * environment is gone). A restart ends the environment: its outputs turn stale, and the next run
  * starts a fresh one. With `depends-on` (D92), the cells of this run's environment that this one
- * builds on run first, those not run there since their last edit; the `cells` feature asks
- * `ran()` which of them the run's text leaves out (`DocumentPart.inSession`).
+ * builds on run first, those not run there since their last edit; in a foreign environment none
+ * runs by itself, and those go whole in the run's text, which the reader's press admits (D157).
+ * The `cells` feature asks `ran()` which of them the run's text leaves out
+ * (`DocumentPart.inSession`).
  *
  * A plain feature on `FeatureHost`: it holds no power of the kernel's. The table loads it for a
  * playground with `session`, so a page without one downloads none of it, nor the chip
@@ -265,9 +267,12 @@ export const session = coreFeature<SessionApi>({
 
     // The cells this one builds on that are in this run's environment run first, unless they ran
     // there since their last edit. An output that follows the code waits for the reader's run.
+    // In a foreign environment none runs by itself: the site may not run foreign code, so what has
+    // not run there goes whole in this run's text (`ran()` leaves it in), which the press that
+    // runs this one admits with it.
     host.run.beforeRun(async (kind) => {
       join();
-      if (!env || kind === "auto") return;
+      if (!env || kind === "auto" || host.document.composed().provenance === "foreign") return;
       for (const c of chainOf(cell, registry).cells) {
         const member = c === cell ? undefined : env.members.get(c);
         if (!member) continue;
