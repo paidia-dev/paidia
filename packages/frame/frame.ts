@@ -237,6 +237,8 @@ export function serve(frame: Window): void {
    */
   const moduleOfBytes = async (running: Running, bytes: ArrayBuffer, options: CompileOptions) => {
     const size = bytes.byteLength;
+    // No file of the worker's has that size: nothing to hash.
+    if (!running.files.some((b) => b.size === size)) return undefined;
     const key = optionsKey(options);
     const under = `${size} ${key}`;
     const filed = [...compiled.values()].some((c) => c.size === size && c.options === key);

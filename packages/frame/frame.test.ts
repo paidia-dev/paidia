@@ -177,6 +177,10 @@ describe("the frame's compiled WebAssembly (D161)", () => {
     // A path it was not given, and other bytes of the same size, are no file of the worker's.
     expect(await frame.ask(other.control, "answer.wasm")).toBeNull();
     expect(await frame.ask(other.control, answerWasm(7))).toBeNull();
+    // Bytes of no file's size are not even hashed.
+    const digest = vi.spyOn(crypto.subtle, "digest");
+    expect(await frame.ask(other.control, new Uint8Array(5))).toBeNull();
+    expect(digest).not.toHaveBeenCalled();
 
     // A new frame (the engine closed, or another policy) starts with nothing.
     const next = connectedFrame(WASM_POLICY);

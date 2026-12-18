@@ -219,6 +219,7 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
       Response: scope.Response,
       /** Every Response's class, `clone()`'s too: a subclass's instances are its instances. */
       AnyResponse: Response,
+      Blob,
     };
     if (platform.Response !== undefined) {
       // A WeakMap holds no primitive: `get` of one is undefined.
@@ -238,10 +239,13 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
         kept(this, made);
         return made;
       };
+      // A Proxy, so that every Response the worker makes of a package file's Blob is known.
+      // `Response.prototype.constructor` stays the platform's class: no package was seen to care.
       scope.Response = new Proxy(platform.Response, {
         construct(target, args, newTarget) {
           const made = Reflect.construct(target, args, newTarget) as Response;
-          kept(args[0], made);
+          // Only a Blob holds the file's bytes as they are; a Response body is its text.
+          if (args[0] instanceof platform.Blob) kept(args[0], made);
           return made;
         },
       });
@@ -281,12 +285,14 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
       let bytes: Uint8Array<ArrayBuffer> | undefined;
       let opts: CompileOptions | undefined;
       try {
-        bytes = copy(source);
+        // Only bytes of a file's size are copied: a program compiled at each Run is not.
+        const size = (source as { byteLength?: unknown } | null)?.byteLength;
+        bytes = typeof size === "number" && sizes.has(size) ? copy(source) : undefined;
         opts = read(given);
       } catch {
         bytes = undefined;
       }
-      // Not bytes, or options the platform refuses: its own answer, its own error.
+      // Not bytes of a file's size, or options the platform refuses: its own answer and error.
       return bytes === undefined ? platform.compile(source, given) : moduleOf(bytes, opts);
     };
     const instantiated = async (module: WebAssembly.Module, imports?: WebAssembly.Imports) => ({
@@ -312,12 +318,14 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
         } catch {
           return streamed(response, given);
         }
-        // Only a Response the platform would compile; any other streams into it, for its error.
+        // Only a Response the platform would compile (a type of exactly `application/wasm`, in
+        // any case; a body neither read nor locked); any other streams into it, for its error.
         if (
           !(response instanceof Platform) ||
           !response.ok ||
           response.bodyUsed ||
-          !/^application\/wasm\s*(;|$)/i.test(response.headers.get("Content-Type") ?? "")
+          response.body?.locked === true ||
+          !/^application\/wasm$/i.test(response.headers.get("Content-Type") ?? "")
         )
           return streamed(response, given);
         const file = held.get(response);

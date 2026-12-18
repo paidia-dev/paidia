@@ -197,20 +197,32 @@ describe("the world's WebAssembly (D161)", () => {
     const file = await (await scope.fetch("answer.wasm")).blob();
     const used = await scope.fetch("answer.wasm");
     await used.arrayBuffer();
+    const locked = await scope.fetch("answer.wasm");
+    locked.body?.getReader();
+    const typed = (type: string) => new scope.Response(file, { headers: { "Content-Type": type } });
     for (const refused of [
-      new scope.Response(file, { headers: { "Content-Type": "text/plain" } }),
+      typed("text/plain"),
+      typed("application/wasm; charset=utf-8"),
+      typed("application/wasm;"),
       new scope.Response(file, { ...wasmType, status: 404 }),
       used,
+      locked,
     ])
       await expect(wasm.compileStreaming?.(refused)).rejects.toThrow(TypeError);
+    // A Response made of a Response holds its text, not the file.
+    const fetched = (await scope.fetch("answer.wasm")) as unknown as BodyInit;
+    const wrapped = new scope.Response(fetched, wasmType);
+    await expect(wasm.compileStreaming?.(wrapped)).rejects.toThrow(WebAssembly.CompileError);
     expect(asked).toHaveLength(2);
+    // Bytes of no file's size go to the platform as they are, not copied.
     const longer = new Uint8Array([...answerWasm(42), 0, 0]);
     await expect(wasm.compile(longer)).rejects.toThrow(WebAssembly.CompileError);
+    expect(platform.compile.mock.calls.at(-1)?.[0]).toBe(longer);
     // A Response from the network streams into the platform's compiler.
     const remote = new scope.Response(answerWasm(42), wasmType);
     Object.defineProperty(remote, "url", { value: "https://example.org/a.wasm" });
     await wasm.compileStreaming?.(remote);
-    expect(platform.compileStreaming).toHaveBeenCalledTimes(5);
+    expect(platform.compileStreaming).toHaveBeenCalledTimes(8);
     expect(asked).toHaveLength(2);
   });
 });
