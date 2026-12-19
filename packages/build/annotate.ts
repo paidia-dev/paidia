@@ -1,8 +1,8 @@
 /**
  * Notes answered at build time (docs/plan.md D96, docs/fences.md "Notes"): for each
  * `<paidia-playground notes>` in a built site's HTML, asks the package's own workers, under
- * Node.js with `startPackage` (D155) as `precompute` does (D41), what its notes ask, and writes
- * the answers:
+ * Node.js with `startPackage` (D155; through a remote with `remote`) as `precompute` does (D41),
+ * what its notes ask, and writes the answers:
  *
  * - into the element's `<template data-notes>` (a list of `Note`s: `{ kind, range, text | items }`,
  *   ranges in the code, hidden spans included), where the editor reads them, and
@@ -303,7 +303,7 @@ export async function annotateSite(
 ): Promise<{ pages: number; playgrounds: number }> {
   const timeoutMs = options.timeoutMs ?? 60_000;
   const warn = options.warn ?? ((m: string) => console.warn(m));
-  const packages = new Packages(options.playgrounds, timeoutMs);
+  const packages = new Packages({ ...options, timeoutMs });
   const problems: string[] = [];
   let pages = 0;
   let playgrounds = 0;

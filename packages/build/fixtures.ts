@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { documentFor, NESTED_FRAME, policies, renderPolicy } from "../frame/build.ts";
 import type { Rule } from "../headers/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
+import { writeEngine } from "./engines.ts";
 import { assembleSite, type SiteOptions } from "./site.ts";
 
 const sha256 = (text: string, encoding: "base64" | "hex") =>
@@ -53,6 +54,14 @@ export async function echoPackage(
   change(source);
   await assemble(dir, source);
   return dir;
+}
+
+/** An engines directory of the package in `dir`, its worker hosted; the directory's path. */
+export async function echoEngines(dir: string): Promise<string> {
+  const engines = await mkdtemp(join(tmpdir(), "engines-"));
+  const cli = join(import.meta.dirname, "cli.ts");
+  await writeEngine(dir, engines, { hosted: [process.execPath, cli] });
+  return engines;
 }
 
 /** A playgrounds directory of the echo package; the directory's path. */

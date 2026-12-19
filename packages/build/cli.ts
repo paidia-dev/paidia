@@ -112,7 +112,10 @@ const directives = (additions: Record<string, string[]>): string =>
 
 // ---- Option groups that several commands share ------------------------------------------------
 
-/** Where `check` and `exercises` run the workers: in this process, or through a remote. */
+/**
+ * Where `check`, `exercises`, `annotate` and `precompute` run the workers: in this process, or
+ * through a remote.
+ */
 const REMOTE_OPTIONS = {
   remote: {
     type: "string",
@@ -167,6 +170,28 @@ async function throughRemote<T>(
   } finally {
     await started.close();
   }
+}
+
+/** How long `annotate` and `precompute` wait for a package's workers. */
+const TIMEOUT_OPTIONS = {
+  timeout: {
+    type: "string",
+    value: "<ms>",
+    description:
+      "How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000).",
+  },
+} as const satisfies Options;
+
+/** The longest delay a timer of Node's takes; a longer one fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/** The milliseconds the option `--<name>` gives, or `undefined` without it. */
+function milliseconds(name: string, value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const ms = /^[0-9]+$/.test(value) ? Number(value) : 0;
+  if (ms < 1 || ms > MAX_TIMER_MS)
+    throw new UsageError(`--${name} takes milliseconds, 1 to ${MAX_TIMER_MS}, not ${value}`);
+  return ms;
 }
 
 /** What the frames' headers say of their embedding: `headers` and `verify`. */
@@ -729,16 +754,25 @@ const PRECOMPUTE = command({
   name: "precompute",
   summary: "Fills each `<paidia-playground precompute>` of a built site with its outputs.",
   args: ["<site-dir> <playgrounds-dir>"],
-  details: "",
-  options: {},
-  async run({ positionals }, io) {
+  details:
+    "A package whose workers do not start, or an output that fails or takes too long, is said on standard error, and the playground or the output is left out. A playground that has outputs keeps them: for a site with packages only a remote runs, run it again with --engines or --remote.",
+  options: { ...REMOTE_OPTIONS, ...TIMEOUT_OPTIONS },
+  async run({ positionals, values }, io) {
     const [site, playgrounds] = positionals;
     if (!site || !playgrounds)
       throw new UsageError("precompute needs a site and a playgrounds directory");
-    const { precomputeSite } = await import("./precompute.ts");
-    const { pages, playgrounds: n } = await precomputeSite(site, { playgrounds });
-    io.out(`precomputed ${n} playgrounds on ${pages} pages`);
-    return 0;
+    const timeoutMs = milliseconds("timeout", values.timeout);
+    return throughRemote(values, async (remote) => {
+      const { precomputeSite } = await import("./precompute.ts");
+      const { pages, playgrounds: n } = await precomputeSite(site, {
+        playgrounds,
+        warn: io.err,
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        ...(remote ? { remote } : {}),
+      });
+      io.out(`precomputed ${n} playgrounds on ${pages} pages`);
+      return 0;
+    });
   },
 });
 
@@ -748,16 +782,35 @@ const ANNOTATE = command({
     "Answers the notes of each `<paidia-playground notes>` of a built site, from its package's workers.",
   args: ["<site-dir> <playgrounds-dir>"],
   details:
-    'Run it before `precompute`. It fails, naming the page, the playground and the line, for an error the notes do not expect, a note with no answer, or files beside the code with a package whose workers do not name `files` (docs/fences.md, "Notes").',
-  options: {},
-  async run({ positionals }, io) {
+    'Run it before `precompute`. It fails, naming the page, the playground and the line, for an error the notes do not expect, a note with no answer, or files beside the code with a package whose workers do not name `files` (docs/fences.md, "Notes"). A package whose workers do not start is said on standard error, and its notes stay as they are. A playground whose notes are answered stays as it is: for a site with packages only a remote runs, run it again with --engines or --remote.',
+  options: {
+    ...REMOTE_OPTIONS,
+    ...TIMEOUT_OPTIONS,
+    "diagnostics-ms": {
+      type: "string",
+      value: "<ms>",
+      description:
+        "How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error.",
+    },
+  },
+  async run({ positionals, values }, io) {
     const [site, playgrounds] = positionals;
     if (!site || !playgrounds)
       throw new UsageError("annotate needs a site and a playgrounds directory");
-    const { annotateSite } = await import("./annotate.ts");
-    const { pages, playgrounds: n } = await annotateSite(site, { playgrounds });
-    io.out(`annotated ${n} playgrounds on ${pages} pages`);
-    return 0;
+    const timeoutMs = milliseconds("timeout", values.timeout);
+    const diagnosticsMs = milliseconds("diagnostics-ms", values["diagnostics-ms"]);
+    return throughRemote(values, async (remote) => {
+      const { annotateSite } = await import("./annotate.ts");
+      const { pages, playgrounds: n } = await annotateSite(site, {
+        playgrounds,
+        warn: io.err,
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        ...(diagnosticsMs === undefined ? {} : { diagnosticsMs }),
+        ...(remote ? { remote } : {}),
+      });
+      io.out(`annotated ${n} playgrounds on ${pages} pages`);
+      return 0;
+    });
   },
 });
 

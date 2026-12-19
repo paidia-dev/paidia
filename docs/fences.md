@@ -140,7 +140,10 @@ reaches the page as markup. The build fails, naming the page, the playground and
 code, for an error the notes do not expect (only severity 1; `@errors` is exact, `@noErrors`
 allows any), an `@errors` code not reported, a note with no answer, and files beside the code with
 a package whose workers do not name the feature `files`. A page whose notes all have answers is
-left as it is.
+left as it is. With `--engines <dir>` or `--remote <url>` (`remote` of `annotateSite`) the workers
+run through a remote ([remote.md](remote.md)), as a package with no browser variant must; `--timeout
+<ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagnosticsMs`) give a slow server longer
+([cli.md](cli.md#paidia-annotate)).
 
 ## `allow` and `defaults`
 

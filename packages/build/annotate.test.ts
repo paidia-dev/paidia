@@ -1,10 +1,12 @@
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderStatic } from "../static/index.ts";
 import { annotatePage, annotateSite, withBoxes } from "./annotate.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
+import { run } from "./cli.ts";
+import { echoEngines } from "./fixtures.ts";
 
 /** A playgrounds directory with the echo fixture as its one package, and a site of one page. */
 type Block = string | { code: string; language?: string; attributes?: Record<string, string> };
@@ -147,6 +149,45 @@ describe("notes answered at build time (D96)", () => {
     await annotateSite(files.out, { playgrounds: files.dir, ...quiet });
     expect(await readFile(files.page, "utf8")).toContain('data-text="2 documents"');
   });
+
+  it("paidia annotate takes --engines, --timeout and --diagnostics-ms", async () => {
+    const annotate = async (at: { dir: string; out: string }, ...options: string[]) => {
+      const said: string[] = [];
+      const io = { out: (t: string) => said.push(t), err: (t: string) => said.push(t) };
+      const exit = await run(["annotate", at.out, at.dir, ...options], io);
+      return { exit, said: said.join("\n") };
+    };
+    // The worker's file is only in the engine: nothing but the remote can run it.
+    const away = await site(["alpha\n// ^?"]);
+    const pkg = join(away.dir, "packages", "echo");
+    const engines = await echoEngines(pkg);
+    await rm(join(pkg, "server.js"));
+    expect((await annotate(away)).said).toMatch(/annotated 0 playgrounds/);
+    expect(await annotate(away, "--engines", engines)).toEqual({
+      exit: 0,
+      said: "annotated 1 playgrounds on 1 pages",
+    });
+    expect(await readFile(away.page, "utf8")).toContain('data-text="echo: 5 characters"');
+    // A hover never answered: the default would wait for 60 s.
+    const silent = await site(["abc\n// ^?"], (text) =>
+      text.replace("if (m.id === undefined)", 'if (m.method === "textDocument/hover")'),
+    );
+    const late = await annotate(silent, "--timeout", "1500");
+    expect(late.said).toMatch(/1500 ms/);
+    // An error published after 2 s: within the default of 3 s, past 50 ms.
+    const slow = await site(["!bang\n// ^?"], (text) =>
+      text.replace(
+        'send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics"',
+        'setTimeout(send, 2000, { jsonrpc: "2.0", method: "textDocument/publishDiagnostics"',
+      ),
+    );
+    expect((await annotate(slow, "--diagnostics-ms", "50")).exit).toBe(0);
+    for (const option of ["--timeout", "--diagnostics-ms"]) {
+      const wrong = await annotate(slow, option, "1s");
+      expect(wrong.exit).toBe(2);
+      expect(wrong.said).toContain(`${option} takes milliseconds, 1 to 2147483647, not 1s`);
+    }
+  }, 30_000);
 
   it("puts a box after the closers of a marked line, and takes the old boxes out", () => {
     const inner =

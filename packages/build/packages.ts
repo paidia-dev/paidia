@@ -7,7 +7,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type PackageClient, startPackage } from "../conformance/index.ts";
+import { type PackageClient, type RemoteOptions, startPackage } from "../conformance/index.ts";
 import { materialize } from "./blobs.ts";
 
 /** A package of the directory's `index.json`. */
@@ -17,18 +17,27 @@ export interface Entry {
   path: string;
 }
 
+/** Whose packages, and how their workers start. */
+export interface PackagesOptions {
+  /** The built playgrounds directory. */
+  playgrounds: string;
+  /** How long the workers may take to start, in ms. */
+  timeoutMs: number;
+  /** The remote they run through, instead of in this process. */
+  remote?: RemoteOptions;
+}
+
 export class Packages {
   readonly #playgrounds: string;
-  readonly #timeoutMs: number;
+  readonly #start: Pick<PackagesOptions, "remote" | "timeoutMs">;
   #index: Promise<Entry[]> | undefined;
   readonly #clients = new Map<string, Promise<PackageClient>>();
   /** Packages unpacked from `blobs/` for the workers, removed by `close`. */
   readonly #unpacked: string[] = [];
 
-  /** `timeoutMs`: how long a step may take (`startPackage`'s). */
-  constructor(playgrounds: string, timeoutMs: number) {
+  constructor({ playgrounds, timeoutMs, remote }: PackagesOptions) {
     this.#playgrounds = playgrounds;
-    this.#timeoutMs = timeoutMs;
+    this.#start = { timeoutMs, ...(remote ? { remote } : {}) };
   }
 
   /** The package of `language` (its id or an alias), or undefined. */
@@ -55,9 +64,7 @@ export class Packages {
   start(entry: Entry): Promise<PackageClient> {
     let client = this.#clients.get(entry.id);
     if (!client) {
-      client = this.#directory(entry).then((dir) =>
-        startPackage(dir, { timeoutMs: this.#timeoutMs }),
-      );
+      client = this.#directory(entry).then((dir) => startPackage(dir, this.#start));
       this.#clients.set(entry.id, client);
     }
     return client;

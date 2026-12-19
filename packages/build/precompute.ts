@@ -2,7 +2,7 @@
  * Outputs computed at build time (docs/plan.md D41): for each
  * `<paidia-playground precompute>` in a built site's HTML, runs its code once
  * under Node.js, with the package's own workers (`startPackage` of the conformance kit,
- * D155), and writes the outputs into the element as
+ * D155; through a remote with `remote`), and writes the outputs into the element as
  * `<template data-outputs>{ "<output>": [items…] }</template>` and a static copy
  * of each in a slotted `<div class="pg-static-output">`, as `renderStatic` writes it (D86), so
  * the box does not grow when the element mounts. The element shows them as seeded outputs at once, before any engine downloads; a
@@ -29,7 +29,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { dedent } from "../core/dedent.ts";
-import type { PackageClient } from "../conformance/index.ts";
+import type { PackageClient, RemoteOptions } from "../conformance/index.ts";
 import { type ChainPart, composeChain, dependencyOrder } from "../data/chain.ts";
 import { itemsToHtml } from "../data/items-html.ts";
 import type { SiblingFile } from "../data/notes.ts";
@@ -48,8 +48,16 @@ export type Outputs = Record<string, Item[]>;
 export interface PrecomputeOptions {
   /** The built playgrounds directory (`packages.playgrounds`): its index.json and packages. */
   playgrounds: string;
-  /** How long each step of one output may take, in ms, as on a page (default 60 s). */
+  /**
+   * How long a package's workers may take to start, and each step of one output as on a page, in
+   * ms (default 60 s).
+   */
   timeoutMs?: number;
+  /**
+   * The remote every package's workers run through (`startPackage`'s `remote`), none in this
+   * process: a worker with no browser variant runs only so.
+   */
+  remote?: RemoteOptions;
   /** Where to say what could not be computed (default `console.warn`). */
   warn?: (message: string) => void;
 }
@@ -296,14 +304,14 @@ async function outputsOf(
 
 /** Computes outputs by language, one package's workers each, kept until `close`. */
 export class Precomputer {
-  readonly #options: Required<PrecomputeOptions>;
+  readonly #options: PrecomputeOptions & Required<Pick<PrecomputeOptions, "timeoutMs" | "warn">>;
   readonly #packages: Packages;
   /** Results by language and code: a block twice on a site is run once. */
   readonly #done = new Map<string, Promise<Outputs | undefined>>();
 
   constructor(options: PrecomputeOptions) {
     this.#options = { timeoutMs: 60_000, warn: (m) => console.warn(m), ...options };
-    this.#packages = new Packages(this.#options.playgrounds, this.#options.timeoutMs);
+    this.#packages = new Packages(this.#options);
   }
 
   /**

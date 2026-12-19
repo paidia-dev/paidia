@@ -1,9 +1,10 @@
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { assemble, type ManifestSource } from "./assemble.ts";
-import { echoDirectory } from "./fixtures.ts";
+import { run } from "./cli.ts";
+import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
 import { composeDocument } from "../data/prefix.ts";
 import { outputsTemplate, partsOf, precomputePage, precomputeSite, textOf } from "./precompute.ts";
 
@@ -156,6 +157,35 @@ describe("outputs computed at build time", () => {
     },
     30_000,
   );
+
+  it("paidia precompute takes --engines and --timeout", async () => {
+    const page = '<paidia-playground language="echo" precompute>built</paidia-playground>';
+    const precompute = async (dir: string, ...options: string[]) => {
+      const site = await mkdtemp(join(tmpdir(), "site-"));
+      await writeFile(join(site, "index.html"), page);
+      const said: string[] = [];
+      const io = { out: (t: string) => said.push(t), err: (t: string) => said.push(t) };
+      const exit = await run(["precompute", site, dir, ...options], io);
+      const html = await readFile(join(site, "index.html"), "utf8");
+      return { exit, said: said.join("\n"), html };
+    };
+    // The worker's file is only in the engine: nothing but the remote can run it.
+    const dir = await echoDirectory();
+    const engines = await echoEngines(await echoPackage());
+    for (const blob of await readdir(join(dir, "blobs")))
+      if (blob.endsWith(".js")) await writeFile(join(dir, "blobs", blob), "");
+    expect((await precompute(dir, "--timeout", "1500")).said).toMatch(/precomputed 0 playgrounds/);
+    const done = await precompute(dir, "--engines", engines);
+    expect(done).toMatchObject({ exit: 0, said: "precomputed 1 playgrounds on 1 pages" });
+    expect(done.html).toContain("data-outputs");
+    // A run never answered: the default would wait for 60 s.
+    const silent = await playgrounds(undefined, (text) =>
+      text.replace("if (m.id === undefined)", 'if (m.method === "playground/produce")'),
+    );
+    const late = await precompute(silent, "--timeout", "1500");
+    expect(late.said).toMatch(/1500 ms[\s\S]*precomputed 0 playgrounds/);
+    expect((await precompute(dir, "--timeout", "0")).exit).toBe(2);
+  }, 30_000);
 
   it("compose the document by the package's terminator, as the editor does (D67)", async () => {
     const dir = await playgrounds(";;");
