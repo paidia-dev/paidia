@@ -9,7 +9,7 @@ are in [model.md](model.md).
 
 The code can be a `<pre><code>`, the static view: the text is in the page for a reader, a crawler
 and a browser with scripts off, and `element/static.css` (link it before the script) draws it in
-the box the playground will have, with the place of the toolbar, one row of tabs
+the box the playground will have, its tokens coloured, with the place of the toolbar, one row of tabs
 and the empty output pane reserved, so mounting the playground moves nothing. `tabs="none"` and
 `chrome="none"` reserve no tabs and no pane; set `tabs="none"` for a package that has no outputs,
 which the sheet cannot know. Tabs that wrap to a second row and the input fields (`inputs`) still

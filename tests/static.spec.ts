@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { hex } from "../packages/core/contrast.ts";
+import { TOKENS } from "../packages/core/tokens.ts";
 import { Fences } from "../packages/markdown/fences.ts";
 import { customValues, resolveAll } from "../packages/themes/theme.ts";
 import { FULL, servePage } from "./sites.ts";
@@ -45,6 +46,11 @@ test.describe("with scripts off", () => {
       (await page.locator(selector).boundingBox())?.height ?? 0;
     expect((await box("#wrap")) - (await box("#wrap pre"))).toBeGreaterThanOrEqual(40);
     expect((await box("#bare")) - (await box("#bare pre"))).toBeLessThan(2);
+    // The code's tokens have their colours, with no preset too (one under a preset: below).
+    const keyword = TOKENS.find((t) => t.name === "token-keyword")?.light as string;
+    await expect(page.locator("#classed .pg-t-keyword")).toHaveCSS("color", rgb(keyword));
+    // The page's other code keeps the colour the site gives it, in an earlier layer too.
+    await expect(page.locator("#site-pre .pg-t-keyword")).toHaveCSS("color", "rgb(9, 9, 9)");
     // The element that attached to a block draws nothing of its own, and the block is shown.
     expect(await box("#attached")).toBe(0);
     expect(await box("#attached-pre")).toBeGreaterThan(70);
@@ -639,7 +645,12 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
           const s = getComputedStyle(e);
           return { font: s.fontFamily, text: s.color };
         });
-        looks[id] = { ...box, ...text };
+        // The plain field's text has one colour: no tokens are read there.
+        const keyword = id === "theme-plain" ? undefined : code.locator(".pg-t-keyword").first();
+        const token = keyword && {
+          token: await keyword.evaluate((e) => getComputedStyle(e).color),
+        };
+        looks[id] = { ...box, ...text, ...token };
       }
       return { looks, heights: await readHeights(page) };
     });
@@ -652,7 +663,10 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
       text: rgb(all["fg"] as string),
     };
     for (const phase of ["before", "mounted", "after"] as const)
-      for (const id of ids) expect(seen[phase].looks[id], `${id} ${phase}`).toEqual(want);
+      for (const id of ids)
+        expect(seen[phase].looks[id], `${id} ${phase}`).toEqual(
+          id === "theme-plain" ? want : { ...want, token: rgb(all["token-keyword"] as string) },
+        );
     same(
       { before: seen.before.heights, mounted: seen.mounted.heights, after: seen.after.heights },
       ids,

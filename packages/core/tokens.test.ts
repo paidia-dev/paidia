@@ -41,13 +41,14 @@ describe("tokens", () => {
   });
 
   test("the editor's and the static view's sheets hold the defaults of what they read, and the roles' colours", () => {
-    const editor = read("packages/core/editor.css");
-    expect(sameCss(withHostDefaults(withRoles(editor)), editor)).toBe(true);
+    for (const file of ["packages/core/editor.css", "packages/element/static.css"]) {
+      const css = read(file);
+      expect(sameCss(withHostDefaults(withRoles(css)), css), file).toBe(true);
+    }
     for (const file of [
       "packages/core/editor/plain.css",
       "packages/core/editor/markers.css",
       "packages/core/editor/stepper.css",
-      "packages/element/static.css",
     ]) {
       const css = read(file);
       expect(sameCss(withHostDefaults(css), css), file).toBe(true);

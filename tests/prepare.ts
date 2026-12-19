@@ -901,10 +901,10 @@ await writeFile(
         outputs: [outputRun([{ kind: "text/plain", data: "themed output" }])],
         attributes: { id: "theme-full" },
       },
-      { base: "/" },
+      { base: "/", highlight: () => [{ from: 0, to: 4, classes: "pg-t-keyword" }] },
     ),
     sheetsBlock("theme-plain", 'echo "themed plain"', { editor: "plain" }),
-    '<pre id="theme-attached-pre"><code>echo "themed attached"\n</code></pre>',
+    '<pre id="theme-attached-pre"><code><span class="pg-t-keyword">echo</span> "themed attached"\n</code></pre>',
     '<paidia-playground id="theme-attached" attach language="echo" base="/"></paidia-playground>',
     "</main></body>",
     "</html>",
@@ -1060,15 +1060,22 @@ await writeFile(
   ].join("\n"),
 );
 
+// The site colours the code outside `static.html`'s playgrounds in a layer before the framework's.
+await writeFile(
+  join(out, "static-site.css"),
+  "@layer site { .pg-t-keyword { color: rgb(9, 9, 9) } }\n",
+);
 // The static view (D80): a page's own `<pre><code>` as the wrap, `attach` and the language
 // class give it, drawn by static.css before and without scripts. Each is followed by a
 // paragraph whose position the tests watch. The attached and the classed one show their outputs.
+// The last block is the page's other code.
 await writeFile(
   join(out, "static.html"),
   [
     "<!doctype html>",
     '<html lang="en">',
     '<head><meta charset="utf-8"><title>Playgrounds static view test</title>',
+    '<link rel="stylesheet" href="/static-site.css">',
     '<link rel="stylesheet" href="/element/static.css">',
     '<script type="module" src="/element/define.js"></script></head>',
     "<body><main>",
@@ -1080,7 +1087,7 @@ await writeFile(
     '<paidia-playground id="attached" attach base="/"></paidia-playground>',
     '<p id="after-attached">after the attach</p>',
     '<paidia-playground id="classed" base="/">',
-    '<pre><code class="language-echo">echo "static three"</code></pre>',
+    '<pre><code class="language-echo"><span class="pg-t-keyword">echo</span> "static three"</code></pre>',
     "</paidia-playground>",
     '<p id="after-classed">after the class</p>',
     '<paidia-playground id="bare" language="echo" base="/" chrome="none">',
@@ -1092,6 +1099,7 @@ await writeFile(
     '<pre><code>echo "trail"\n\n</code></pre>',
     "</paidia-playground>",
     '<p id="after-trail">after the trailing line</p>',
+    '<pre id="site-pre"><code><span class="pg-t-keyword">echo</span> "no playground"</code></pre>',
     "</main></body>",
     "</html>",
     "",
