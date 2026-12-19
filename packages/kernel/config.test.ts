@@ -31,6 +31,7 @@ const DEFAULT = {
   renderers: "built-in",
   autorun: "marked",
   markup: "html",
+  threads: "auto",
   consent: "notice",
 };
 
@@ -234,7 +235,13 @@ describe("configure({ sandbox }) (D105)", () => {
   it("accepts the default spelled out, and an empty object", () => {
     configure({ sandbox: {} });
     configure({
-      sandbox: { network: [], renderers: "built-in", autorun: "marked", markup: "html" },
+      sandbox: {
+        network: [],
+        renderers: "built-in",
+        autorun: "marked",
+        markup: "html",
+        threads: "auto",
+      },
     });
     expect(sandboxSettings()).toEqual(DEFAULT);
   });

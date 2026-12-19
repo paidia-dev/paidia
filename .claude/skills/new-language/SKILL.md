@@ -11,8 +11,9 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 
 ## 1. Find the route
 
-1. Find what runs the language in a browser, with no network and no SharedArrayBuffer (so no
-   threads), and with no WebAssembly feature some browser lacks (JSPI, say) unless a variant
+1. Find what runs the language in a browser, with no network, on one core (a build that
+   needs threads runs in some places only, so it needs a second variant without them:
+   `requires` in the protocol), and with no WebAssembly feature some browser lacks (JSPI, say) unless a variant
    without it falls back: a WebAssembly build (preferred) or a JavaScript build. Check the toolchain's current
    docs and releases; never rely on memory.
 2. Find what can answer the editor: the language's own server built the same way, or its

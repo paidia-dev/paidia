@@ -86,8 +86,12 @@ export interface HeadersData {
 }
 
 export interface DataOptions {
-  /** The frame documents' policies without `frame-ancestors`, by policy name. */
-  frames: Record<string, { header: string }>;
+  /**
+   * The frame documents' policies without `frame-ancestors`, by policy name; `headers`: what a
+   * switch's own documents carry besides, in place of the rule's value of that name (the threads
+   * switch, D160).
+   */
+  frames: Record<string, { header: string; headers?: Readonly<Record<string, string>> }>;
   /** The directory has brotli siblings (`site.ts --precompress`). */
   precompressed?: boolean;
   /**
@@ -123,6 +127,11 @@ export interface RenderOptions {
   embedAncestors?: string;
   /** `detach` also removes `X-Frame-Options` from the frame documents (default `keep`, D18). */
   xFrameOptions?: "keep" | "detach";
+  /**
+   * `"off"`: no frame document is isolated (D160), whatever the directory was built with: a
+   * variant that needs threads does not run, and its package's next one does.
+   */
+  threads?: "auto" | "off";
 }
 
 /**
@@ -201,12 +210,17 @@ export function headersData(options: DataOptions): HeadersData {
   const list: Rule[] = [
     ...Object.entries(options.frames).map(([policy, frame]) => ({
       pattern: `frame/${policy}/*`,
-      detach: ["Content-Security-Policy", ...detach],
+      // What a switch's frame sets itself replaces the site's, as CORP does: `require-corp` twice is
+      // no valid policy either, and the frame would not load (D160).
+      detach: [
+        ...new Set(["Content-Security-Policy", ...detach, ...Object.keys(frame.headers ?? {})]),
+      ],
       set: {
         ...common,
         "Content-Security-Policy": frame.header,
         "Permissions-Policy": PERMISSIONS_POLICY,
         "Cache-Control": IMMUTABLE,
+        ...frame.headers,
       },
       frame: true,
     })),
@@ -433,6 +447,9 @@ function headerBase(base: string): string {
   return normal;
 }
 
+/** The headers that isolate a frame document (D160). */
+const ISOLATING = ["Document-Isolation-Policy", "Cross-Origin-Embedder-Policy"];
+
 /**
  * The rules under a base: patterns absolute, the frames and the framed embed's page with their
  * `frame-ancestors`. Where the directory holds the embed page, the frames also allow its
@@ -448,12 +465,18 @@ export function rulesFor(data: HeadersData, options: RenderOptions): Rule[] {
   }
   return data.rules.map(({ frame, embed, ...r }) => {
     if (!frame && !embed) return { ...r, pattern: `${base}${r.pattern}` };
+    const set = { ...r.set };
+    // Off, an isolated frame's rule is the default's, and still takes away what the site sends.
+    if (options.threads === "off" && ISOLATING.some((name) => name in set)) {
+      for (const name of ISOLATING) delete set[name];
+      set["Cross-Origin-Resource-Policy"] = "same-origin";
+    }
     return {
       ...r,
       pattern: `${base}${r.pattern}`,
       detach: [...r.detach, ...(options.xFrameOptions === "detach" ? ["X-Frame-Options"] : [])],
       set: {
-        ...r.set,
+        ...set,
         "Content-Security-Policy": `${r.set["Content-Security-Policy"]}; frame-ancestors ${embed ? embedAncestors : frameAncestors}`,
       },
     };
@@ -766,13 +789,15 @@ export function toCaddy(list: Rule[]): string {
       const lines = Object.entries(rule.set).map(
         ([name, value]) => `\t>${name} ${caddyValue(rule, name, value)}`,
       );
-      // The one detach written: Caddy cannot defer a deletion (`->Name` reads as
-      // a header named `>Name`), so it runs in its handler's order, not last.
-      const detachFrameOptions = rule.detach.includes("X-Frame-Options")
-        ? `\nheader @paidia${i} -X-Frame-Options`
-        : "";
+      // Caddy replaces what a rule sets, so only a name it does not set is detached. It cannot
+      // defer a deletion (`->Name` reads as a header named `>Name`), so that runs in its handler's
+      // order, not last.
+      const detached = rule.detach
+        .filter((name) => !(name in rule.set))
+        .map((name) => `\nheader @paidia${i} -${name}`)
+        .join("");
       const serve = rule.precompressed ? `\nfile_server @paidia${i} {\n\tprecompressed br\n}` : "";
-      return `@paidia${i} path ${rule.pattern}\nheader @paidia${i} {\n${lines.join("\n")}\n}${detachFrameOptions}${serve}`;
+      return `@paidia${i} path ${rule.pattern}\nheader @paidia${i} {\n${lines.join("\n")}\n}${detached}${serve}`;
     })
     .join("\n\n")
     .concat("\n");

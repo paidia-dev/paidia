@@ -55,6 +55,8 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import type { Finding } from "../protocol/finding.ts";
+import type { FrameHeaders } from "../sandbox/node.ts";
+import { ISOLATION_HEADERS } from "../sandbox/threads/build.ts";
 import {
   type HeadersData,
   type Host,
@@ -87,7 +89,7 @@ import { MAX_FILE_BYTES } from "./assemble.ts";
 import { embedPageDocument, pieces } from "./site.ts";
 
 export interface VerifyOptions
-  extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors"> {
+  extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> {
   /** The URL path under which the site serves the playgrounds directory. */
   base: string;
   /**
@@ -317,12 +319,21 @@ const blobsCheck: Check = async ({ dir, site, index, manifests }) => {
 };
 
 /**
- * Every frame document `index.json` lists: the default ones by policy, and the ones made
- * for the recorded network list, whose policy is its directory under `frame/`: `network/wasm`.
+ * Every frame document `index.json` lists: the default ones by policy, the ones made for variants
+ * that need threads (D160) and the ones made for the recorded network list, whose policy is its
+ * directory under `frame/`: `threads/wasm`, `network/wasm`.
  */
-function listedFrames(index: DirectoryIndex): { policy: string; path: string; network: boolean }[] {
+function listedFrames(
+  index: DirectoryIndex,
+): { policy: string; path: string; network: boolean; isolated?: true }[] {
   return [
     ...Object.entries(index.frames).map(([policy, path]) => ({ policy, path, network: false })),
+    ...Object.entries(index.isolatedFrames ?? {}).map(([kind, path]) => ({
+      policy: `threads/${kind}`,
+      path,
+      network: false,
+      isolated: true as const,
+    })),
     ...Object.entries(index.sandbox?.frames ?? {}).map(([kind, path]) => ({
       policy: `network/${kind}`,
       path,
@@ -352,9 +363,11 @@ const framesCheck: Check = async ({ dir, index }) => {
     findings.push(
       ok(
         "frames",
-        index.sandbox?.frames
-          ? "four frame documents and three for the network list, one directory each"
-          : "four frame documents, one directory each",
+        `${[
+          "four frame documents",
+          ...(index.isolatedFrames ? ["three for variants that need threads"] : []),
+          ...(index.sandbox?.frames ? ["three for the network list"] : []),
+        ].join(" and ")}, one directory each`,
       ),
     );
   return findings;
@@ -446,7 +459,7 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
   for (const { policy, path, network: listed } of listedFrames(index)) {
     const bytes = await readFile(join(dir, path)).catch(() => undefined);
     if (bytes === undefined) continue; // framesCheck says so
-    const kind = policy.replace(/^network\//, "") as FrameKind;
+    const kind = policy.replace(/^(?:network|threads)\//, "") as FrameKind;
     const html = bytes.toString("utf8");
     const problems: string[] = [];
     const named = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
@@ -578,6 +591,7 @@ const pick = (options: VerifyOptions): Omit<RenderOptions, "base"> => ({
   ...(options.frameAncestors === undefined ? {} : { frameAncestors: options.frameAncestors }),
   ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
   ...(options.embedAncestors === undefined ? {} : { embedAncestors: options.embedAncestors }),
+  ...(options.threads === undefined ? {} : { threads: options.threads }),
 });
 
 /**
@@ -588,11 +602,15 @@ const pick = (options: VerifyOptions): Omit<RenderOptions, "base"> => ({
  */
 async function builtRules(loaded: Loaded): Promise<Rule[]> {
   const { dir, index, base, options } = loaded;
-  const frames: Record<string, { header: string }> = {};
-  for (const { policy, path } of listedFrames(index)) {
+  const frames: FrameHeaders = {};
+  for (const { policy, path, isolated } of listedFrames(index)) {
     const html = await readFile(join(dir, path), "utf8").catch(() => undefined);
     const meta = html === undefined ? undefined : firstMetaPolicy(html);
-    if (meta !== undefined) frames[policy] = { header: `${meta}; sandbox allow-scripts` };
+    if (meta !== undefined)
+      frames[policy] = {
+        header: `${meta}; sandbox allow-scripts`,
+        ...(isolated ? { headers: ISOLATION_HEADERS } : {}),
+      };
   }
   const embedded = (await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile();
   const built = headersData({
@@ -603,7 +621,17 @@ async function builtRules(loaded: Loaded): Promise<Rule[]> {
 }
 
 /** The headers a frame or the embed page must be sent with, by name. */
-const GUARDED = ["Content-Security-Policy", "Permissions-Policy"] as const;
+const GUARDED = [
+  "Content-Security-Policy",
+  "Permissions-Policy",
+  "Document-Isolation-Policy",
+] as const;
+/** An isolated frame's besides (D160): sent wrong, a page isolated whole does not load it. */
+const ISOLATED_GUARDED = [
+  ...GUARDED,
+  "Cross-Origin-Embedder-Policy",
+  "Cross-Origin-Resource-Policy",
+] as const;
 
 /**
  * Each frame document and the embed page, as the host serves them: `_headers` applied as the host
@@ -622,13 +650,18 @@ const frameHeadersCheck: Check = async (loaded) => {
   }
   const expected = await builtRules(loaded);
   const findings: Finding[] = [];
-  const documents = listedFrames(index).map(({ policy, path }) => ({
+  const documents = listedFrames(index).map(({ policy, path, isolated }) => ({
     name: `frame ${policy}`,
+    guarded: isolated ? ISOLATED_GUARDED : GUARDED,
     paths: [`${base}${path}`, `${base}${path}`.replace(/\.html$/, "")],
   }));
   if ((await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile())
-    documents.push({ name: "embed page", paths: [`${base}embed/`, `${base}embed/index.html`] });
-  for (const { name: document, paths } of documents)
+    documents.push({
+      name: "embed page",
+      guarded: GUARDED,
+      paths: [`${base}embed/`, `${base}embed/index.html`],
+    });
+  for (const { name: document, guarded, paths } of documents)
     for (const at of paths) {
       const headers = headersAt(at, served);
       const want = headersAt(at, expected);
@@ -637,7 +670,7 @@ const frameHeadersCheck: Check = async (loaded) => {
       if (csp === undefined) findings.push(fail(name, "is served with no Content-Security-Policy"));
       else if ((csp.match(/default-src/g) ?? []).length !== 1)
         findings.push(fail(name, `is served with more than one policy: ${csp.slice(0, 80)}…`));
-      for (const header of GUARDED)
+      for (const header of guarded)
         if (csp !== undefined && headers[header] !== want[header])
           findings.push(
             fail(

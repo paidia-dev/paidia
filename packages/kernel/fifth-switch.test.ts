@@ -146,6 +146,7 @@ describe("the switches there are", () => {
       renderers: "package",
       autorun: "off",
       markup: "text",
+      threads: "off",
     };
     expect(Object.keys(lowered)).toEqual(RULES.map((s) => s.id));
     type Schema = { properties: Record<string, Schema> };

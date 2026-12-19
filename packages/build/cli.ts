@@ -214,17 +214,26 @@ const RENDER_OPTIONS = {
     description:
       "Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too.",
   },
+  threads: {
+    type: "string",
+    value: "off",
+    description:
+      "`off`: no frame document is isolated (D160), also where the directory was built with them: a variant that needs threads does not run, and its package's next one does.",
+  },
 } as const satisfies Options;
 
-/** `--frame-ancestors`, `--x-frame-options` and `--embed-ancestors` as render options. */
+/** `--frame-ancestors`, `--x-frame-options`, `--embed-ancestors` and `--threads` as render options. */
 function renderOptions(values: {
   "frame-ancestors"?: string | undefined;
   "x-frame-options"?: string | undefined;
   "embed-ancestors"?: string | undefined;
+  threads?: string | undefined;
 }): Omit<RenderOptions, "base"> {
   const frameOptions = values["x-frame-options"];
   if (frameOptions !== undefined && frameOptions !== "keep" && frameOptions !== "detach")
     throw new UsageError(`unknown --x-frame-options ${frameOptions}`);
+  if (values.threads !== undefined && values.threads !== "off")
+    throw new UsageError(`unknown --threads ${values.threads}`);
   return {
     ...(values["frame-ancestors"] === undefined
       ? {}
@@ -233,6 +242,7 @@ function renderOptions(values: {
     ...(values["embed-ancestors"] === undefined
       ? {}
       : { embedAncestors: values["embed-ancestors"] }),
+    ...(values.threads === undefined ? {} : { threads: "off" as const }),
   };
 }
 

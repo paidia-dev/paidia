@@ -77,6 +77,7 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "cdn/element/static.css": "the static view's sheet among them, pinned by hand (D88)",
   "dist/": "the npm package's tree for a bundler (packages/build/npm-dist.ts)",
   "frame/network/": "the frames for a list of origins (packages/sandbox/network/build.ts)",
+  "frame/threads/": "the isolated frames (packages/sandbox/threads/build.ts)",
   "_astro/": "Astro's own output",
   "node_modules/solid-js/CHEATSHEET.md": "a file of a dependency",
   "private/": "notes that are not committed",

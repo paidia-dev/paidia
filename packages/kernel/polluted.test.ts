@@ -6,6 +6,7 @@ const DEFAULT = {
   renderers: "built-in",
   autorun: "marked",
   markup: "html",
+  threads: "auto",
   consent: "notice",
 };
 
@@ -15,6 +16,7 @@ const POLLUTION = {
   renderers: "package",
   autorun: "off",
   markup: "text",
+  threads: "off",
   consent: "site",
   sandbox: { network: ["https://evil.example"], consent: "site" },
   // What a page side would answer.

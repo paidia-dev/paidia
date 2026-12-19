@@ -3,7 +3,8 @@
  * act is a member of `PageHooks`, and a function here asks for it: the page side of the switch
  * that gives that hook, a chunk loaded through the loader's guard when the switch says that the
  * page's value needs it (`loads`), once per switch and value. A value that needs none has no hook, so a
- * default page loads only autorun's, for the first playground that carries the mark (D123).
+ * default page loads only autorun's, for the first playground that carries the mark (D123), and
+ * threads', for the first engine with a variant that needs them (D160).
  *
  * A switch of an engine's start (`at: "engine"`) loads before the engine: `networkHooks` waits for
  * all of them. A chunk that fails to load, or whose answer has no usable hook for its switch, fails
@@ -15,12 +16,14 @@
  */
 import { PlaygroundError } from "../protocol/error.ts";
 import { own } from "../protocol/freeze.ts";
+import type { Policy } from "../protocol/manifest.ts";
 import { SWITCHES } from "../sandbox/index.ts";
 import { type SwitchValues, switchValue } from "../sandbox/rules.ts";
 import type {
   Autorun,
   Hook,
   HookHosts,
+  Launcher,
   MarkupText,
   PageHooks,
   PageHost,
@@ -102,6 +105,41 @@ export async function networkHooks(
   const atStart = switches.filter((s) => s.rules.at === "engine");
   await Promise.all(atStart.map((s) => load(s, host, values)));
   return ask("launcher", host, switches, values);
+}
+
+/**
+ * Why the page's settings let no engine have an isolated frame (D160), if they do: the switch that
+ * opens one is off, or another switch has worker frames of its own, and the build makes no document
+ * for both.
+ */
+export function isolationRefused(
+  switches: AnySwitches = SWITCHES,
+  values: SwitchValues = sandboxSettings(),
+): string | undefined {
+  const set = ({ rules }: Switch<unknown>) =>
+    `the page's sandbox.${rules.id} is ${rules.describe(switchValue(values, rules))}`;
+  const loads = ({ rules }: Switch<unknown>) => rules.loads(switchValue(values, rules));
+  const own = switches.find((s) => s.rules.hook === "isolated");
+  if (own && !loads(own)) return set(own);
+  const other = switches.find((s) => s.rules.hook === "launcher" && loads(s));
+  return other && `${set(other)}, and no frame is built for it that is isolated too`;
+}
+
+/**
+ * Opens an isolated frame (D160), through the page side of the switch that gives one. Rejects where
+ * `isolationRefused` says why there is none, and where the frame's workers share no memory.
+ */
+export async function openIsolated(
+  host: PageHost,
+  policy: Policy,
+  switches: AnySwitches = SWITCHES,
+  values: SwitchValues = sandboxSettings(),
+): Promise<Launcher> {
+  const refused = isolationRefused(switches, values);
+  const open =
+    refused === undefined ? (await ask("isolated", host, switches, values)).isolated : undefined;
+  if (!open) throw new Error(refused ?? "no switch gives an isolated frame");
+  return open(policy);
 }
 
 /** Whose own renderers may run, when a switch lets any, else nothing. */

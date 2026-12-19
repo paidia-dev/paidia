@@ -52,7 +52,10 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   holds a page that enforces them.
 - **Nothing runs by itself.** Not on load, not from a URL, not from a shared or loaded
   program. Running needs the reader's action.
-- **No cross-origin isolation.** No package may need SharedArrayBuffer (D7).
+- **No cross-origin isolation in the default's frames, and no header on the page.** Only a site
+  package's variant that needs threads gets an isolated frame (`frame/threads/`, D109 row 31, D160):
+  still `sandbox="allow-scripts"`, opaque, with the default's policy; foreign code never does. A package
+  has a variant without threads, or runs nowhere in browsers that isolate no frame.
 - **A remote is opened by the page's kernel (`kernel/launch-remote.ts`), on the reader's
   action or a marked block's autorun (D123).** Never from a frame or a worker; never before
   `activate()` or `run()`.
@@ -143,13 +146,17 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 The design is `docs/decisions/D105.md`, amended by `D108.md` and `D109.md` there (levels became switches, each a directory
 of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key are gone); the page for a site's author is
 `docs/sandbox.md`. Waves 1 and 2 built the groundwork, the default and the `network` and
-`renderers`, `autorun` and `markup` switches; `frameSite` is not built. `markup` (D122) has a page chunk, `markup/page.ts`, which shows a server's Markdown as text; the default page asks the kernel and loads nothing. `autorun` (D123) is
+`renderers`, `autorun` and `markup` switches, D160 `threads`; `frameSite` is not built. `markup` (D122) has a page chunk, `markup/page.ts`, which shows a server's Markdown as text; the default page asks the kernel and loads nothing. `autorun` (D123) is
   the page's own code starting itself: its admission is the kernel's internal `AutorunToken`, never a public `by`.
 - `network` is exact origins validated by `sandbox/network/validate.ts` (never `*`); the
   frames for a list are separate documents (`frame/network/`) and the default's stay, for
   foreign code. A change to them keeps `network/expected.json` and `frame/expected.json` passing;
   the CORS test server must see only the listed origin, with no cookie and no referrer.
 
+- `threads` (D160) is `"auto"` by default, and its page side loads for the first engine with a variant that
+  needs them. It opens the isolated frame and proves shared memory in a worker there, never by the
+  frame's flag or the browser's name. `kernel/registry.ts` refuses it for foreign code,
+  `kernel/switches.ts` beside `network`. Its table runs in `tests/isolation.spec.ts`.
 - The switches and their exact deltas are D105's and D108's; nothing else changes with a
   switch.
 - With every switch: no `allow-same-origin`; renderers and `text/html` in sandboxed frames; both

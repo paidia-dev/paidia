@@ -9,7 +9,7 @@
  */
 import type { Finding } from "../protocol/finding.ts";
 import { own } from "../protocol/freeze.ts";
-import type { Manifest } from "../protocol/manifest.ts";
+import type { Manifest, Policy } from "../protocol/manifest.ts";
 import { autorunBuild } from "./autorun/build.ts";
 import { autorun } from "./autorun/validate.ts";
 import { markupBuild } from "./markup/build.ts";
@@ -20,7 +20,16 @@ import { networkVerify } from "./network/verify.ts";
 import { renderersBuild } from "./renderers/build.ts";
 import { renderers } from "./renderers/validate.ts";
 import { type AnyRules, RULES, type SwitchValues, switchValue } from "./rules.ts";
-import type { FrameTarget, SwitchBuild, SwitchRules, SwitchVerify } from "./switch.ts";
+import type {
+  BuiltFrame,
+  FrameTarget,
+  PackageFrames,
+  SwitchBuild,
+  SwitchRules,
+  SwitchVerify,
+} from "./switch.ts";
+import { threadsBuild } from "./threads/build.ts";
+import { threads } from "./threads/validate.ts";
 
 /** A switch, as the Node tools have it. */
 export interface Tool<S> {
@@ -38,6 +47,7 @@ export const TOOLS = Object.freeze([
   tool(renderers, renderersBuild),
   tool(autorun, autorunBuild),
   tool(markup, markupBuild),
+  tool(threads, threadsBuild),
 ] as const);
 
 /** Any list of switches with their Node sides: the one above, or a test's. */
@@ -96,9 +106,18 @@ export function recordOf(from: SwitchValues, tools: AnyTools = TOOLS): Record<st
 export interface BuiltSwitches {
   /** The `sandbox` of `index.json`: `recordOf`, with the paths of the frames; none for the default. */
   readonly record: Record<string, unknown> | undefined;
-  /** The policy a host sends with each document made, by its directory under `frame/`. */
-  readonly headers: Record<string, { header: string }>;
+  readonly headers: FrameHeaders;
 }
+
+/** What a host sends with each frame document made, by its directory under `frame/`. */
+export type FrameHeaders = Record<string, Pick<BuiltFrame, "header" | "headers">>;
+
+const addHeaders = (to: FrameHeaders, id: string, frames: Record<string, BuiltFrame>): void => {
+  for (const [policy, { path: _, ...sent }] of Object.entries(frames)) to[`${id}/${policy}`] = sent;
+};
+
+const pathsOf = (frames: Record<string, BuiltFrame>): Record<string, string> =>
+  Object.fromEntries(Object.entries(frames).map(([policy, { path }]) => [policy, path]));
 
 /** Writes the frame documents that the values ask for, beside the default's, and returns the record. */
 export async function buildSwitches(
@@ -108,16 +127,43 @@ export async function buildSwitches(
 ): Promise<BuiltSwitches> {
   const recorded = recordOf(from, tools);
   const record: Record<string, unknown> = {};
-  const headers: Record<string, { header: string }> = {};
+  const headers: FrameHeaders = {};
   for (const { rules, build } of tools) {
     if (!Object.hasOwn(recorded, rules.id)) continue;
     record[rules.id] = recorded[rules.id];
     if (!build.frames) continue;
-    const made = Object.entries(await build.frames(switchValue(from, rules), target));
-    record["frames"] = Object.fromEntries(made.map(([policy, { path }]) => [policy, path]));
-    for (const [policy, { header }] of made) headers[`${rules.id}/${policy}`] = { header };
+    const made = await build.frames(switchValue(from, rules), target);
+    record["frames"] = pathsOf(made);
+    addHeaders(headers, rules.id, made);
   }
   return { record: Object.keys(record).length > 0 ? record : undefined, headers };
+}
+
+/** The frame documents made because a package of the directory needs them: what `index.json` lists of them, and their headers. */
+export interface BuiltForPackages {
+  readonly listed: { [K in PackageFrames["listed"]]?: Record<Policy, string> };
+  readonly headers: FrameHeaders;
+}
+
+/** Writes the frame documents that the directory's packages need at these values, beside the default's (D160). */
+export async function buildForPackages(
+  from: SwitchValues,
+  packages: readonly Pick<Manifest, "workers">[],
+  target: FrameTarget,
+  tools: AnyTools = TOOLS,
+): Promise<BuiltForPackages> {
+  const listed: BuiltForPackages["listed"] = {};
+  const headers: FrameHeaders = {};
+  // Where a switch's value has worker frames of its own, no page opens these (`isolationRefused`).
+  if (tools.some(({ rules, build }) => build.frames && rules.loads(switchValue(from, rules))))
+    return { listed, headers };
+  for (const { rules, build } of tools) {
+    const made = await build.packageFrames?.(switchValue(from, rules), packages, target);
+    if (!made) continue;
+    listed[made.listed] = pathsOf(made.frames) as Record<Policy, string>;
+    addHeaders(headers, rules.id, made.frames);
+  }
+  return { listed, headers };
 }
 
 /** What the author of a site with these values should know of a package. */

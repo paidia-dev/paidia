@@ -16,10 +16,20 @@ vi.mock("../sandbox/autorun/page.ts", () => ({
   page: () => ({ autorun: { permits: () => true, enlist: () => () => {} } }),
 }));
 
-const { autorunGate, networkHooks, rendererAllowed } = await import("./switches.ts");
+vi.mock("../sandbox/threads/page.ts", () => ({
+  page: () => ({ isolated: async (policy: string) => ({ isolated: policy }) }),
+}));
+
+const { autorunGate, isolationRefused, networkHooks, openIsolated, rendererAllowed } = await import(
+  "./switches.ts"
+);
 const host = {} as never;
 
-afterEach(() => configure({ sandbox: { network: [], renderers: "built-in", autorun: "marked" } }));
+afterEach(() =>
+  configure({
+    sandbox: { network: [], renderers: "built-in", autorun: "marked", threads: "auto" },
+  }),
+);
 
 describe("the page's side of the switches (D119)", () => {
   it("loads nothing for the default", async () => {
@@ -55,6 +65,22 @@ describe("the page's side of the switches (D119)", () => {
     expect((await autorunGate(host))?.permits).toBeTypeOf("function");
     configure({ sandbox: { autorun: "off" } });
     expect(await autorunGate(host)).toBeUndefined();
+  });
+
+  it("opens an isolated frame by default, and none with threads off or a network list, naming the switch (D160)", async () => {
+    expect(isolationRefused()).toBeUndefined();
+    expect(await openIsolated(host, "wasm")).toEqual({ isolated: "wasm" });
+    for (const [sandbox, reason] of [
+      [{ threads: "off" }, /sandbox\.threads is off/],
+      [
+        { threads: "auto", network: ["https://api.example.org"] },
+        /sandbox\.network is .*api\.example/,
+      ],
+    ] as const) {
+      configure({ sandbox: { network: [], ...sandbox } });
+      expect(isolationRefused()).toMatch(reason);
+      await expect(openIsolated(host, "wasm")).rejects.toThrow(reason);
+    }
   });
 
   it("fails the start when a switch's chunk does not load, and tries again at the next", async () => {

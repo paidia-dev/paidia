@@ -21,12 +21,13 @@ import { type MarkupOption, markup } from "./markup/validate.ts";
 import { type NetworkOption, network } from "./network/validate.ts";
 import { type RenderersOption, renderers } from "./renderers/validate.ts";
 import type { SwitchRules } from "./switch.ts";
+import { type ThreadsOption, threads } from "./threads/validate.ts";
 
 /** The keys of each switch, which `SwitchOptions` joins: named here for the public types. */
-export type { AutorunOption, MarkupOption, NetworkOption, RenderersOption };
+export type { AutorunOption, MarkupOption, NetworkOption, RenderersOption, ThreadsOption };
 
 /** Every switch's rules, in the order their values are shown and recorded. */
-export const RULES = Object.freeze([network, renderers, autorun, markup] as const);
+export const RULES = Object.freeze([network, renderers, autorun, markup, threads] as const);
 
 /**
  * The switches' keys, as `configure({ sandbox })` and the build's options take them: a key left
@@ -36,7 +37,8 @@ export interface SwitchOptions
   extends NetworkOption,
     RenderersOption,
     AutorunOption,
-    MarkupOption {}
+    MarkupOption,
+    ThreadsOption {}
 
 declare const values: unique symbol;
 

@@ -30,6 +30,7 @@ export type {
   NetworkOption,
   RenderersOption,
   SwitchOptions,
+  ThreadsOption,
 } from "../sandbox/rules.ts";
 export {
   type ConfigureOptions,

@@ -28,6 +28,7 @@ import {
   ROLES,
   type Role,
   roleBytes,
+  type Variant,
   variantCount,
   variantsAt,
   workersFor,
@@ -93,6 +94,13 @@ export async function detectUnmet(
   );
   return (need) => known(need) ?? detected.get(need);
 }
+
+/** Whether these variants run in an isolated frame: one requires what only such a frame gives (D160). */
+export const runsIsolated = (
+  variants: readonly Variant[],
+  rows: RequirementRows = REQUIREMENT_ROWS,
+): boolean =>
+  variants.some((v) => v.requires?.some((need) => rowOf(rows, need)?.isolated === true));
 
 /** What the variants at `index` require, together: each worker's, or its last's. */
 export function requiresAt(manifest: Manifest, index: number): string[] {

@@ -38,6 +38,7 @@ export {
   type ReaderToken,
   type RenderersOption,
   type SwitchOptions,
+  type ThreadsOption,
   type Placement,
   type RemoteConfig,
   type SandboxOptions,

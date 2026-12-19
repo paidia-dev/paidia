@@ -33,7 +33,8 @@ its own), and the host fetches it from there. `index.json` lists the packages, `
 `blobs`; a package's path holds the manifest, grammar and examples. Every path in it is
 relative and stays inside its directory (no scheme, no leading `/`, no `.` or `..` segment): a
 host refuses an index with another (D51). A host opens only its own elements' frame documents,
-never the `frames` of a package's index (D68).
+never the `frames` of a package's index (D68). `isolatedFrames` lists the documents for variants that
+need threads, when a package of the directory has one (D160).
 
 An `index.json` entry may carry `hash`, the sha256 (hex) of the package's `manifest.json`: a
 host that checked the index (`configure({ integrity })`, `data-sources` of the embed) then checks
@@ -170,8 +171,12 @@ added without a new version.
     cross-origin isolated frame has). Each at most once, at most 8. A package names only the
     list's words: the conformance kit and `assemble` refuse another. A host takes any word of a
     feature name's form and counts one it does not know as unmet: that variant is passed over, and
-    the others run. Until a host gives its frames cross-origin isolation, `threads` never holds in
-    a browser, and a package lists a variant without it after the one that needs it. A host that
+    the others run. `threads` holds in a browser only for the site's own packages, where the frame can be
+    isolated (docs/sandbox.md, "Threads"), never for foreign code: a package lists a variant without
+    it after the one that needs it. In such a frame `new Worker(url, { type: "module" })` starts a module
+    of the package, and `new URL(path, import.meta.url)` names a file beside the module, as an
+    Emscripten `-pthread` build that is an ES module (`-sEXPORT_ES6`) expects; a classic one is given
+    its own file, `mainScriptUrlOrBlob: playground.url("lib/x.js")` (docs/plan.md D160). A host that
     predates `requires` tries the variant anyway and moves on only if it fails while starting, so
     a variant that needs shared memory checks for it in its first lines (or before it answers
     `initialize`) and throws where there is none.

@@ -2357,7 +2357,8 @@ describe("a worker's faults and the restarts (D147)", () => {
     rig.answers = true;
     fail("out of memory");
     await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
-    expect(log).toEqual(["start", "start", "start"]);
+    // The second start never got ready: the third has a new frame, and one only.
+    expect(log).toEqual(["start", "start", "close", "start"]);
   });
 
   it("holds a query asked during a restart until the replay, then sends it to the new worker, or fails it with the restart's failure", async () => {
@@ -2594,6 +2595,103 @@ describe("a variant chosen by requirement (D160)", () => {
     expect(engine.state).toMatchObject({ kind: "ready", variant: 0 });
     expect(engine.state).not.toHaveProperty("skipped");
     expect(log).toEqual(["open wasm", "start server wasm/server.js wasm/server.js"]);
+  });
+
+  /** An engine on the threaded toy, whose frames are isolated as `isolation` says; each frame asked for. */
+  const isolating = (probe: string | undefined, extra: object = {}, isolatedFails = false) => {
+    const { log, launch } = launcher(() => ({ name: "toy" }));
+    const asked: boolean[] = [];
+    const engine = new Engine({
+      manifest: threaded(),
+      base,
+      launch: async (policy, isolated) => {
+        asked.push(isolated);
+        if (isolated && isolatedFails) throw new Error("its workers share no memory");
+        return launch(policy);
+      },
+      fetch: fetchFiles,
+      missing: () => [],
+      isolation: { refused: () => undefined, probe: async () => probe },
+      ...extra,
+    });
+    return { engine, asked, log };
+  };
+
+  it("runs the threaded variant in an isolated frame, and every other in the default's", async () => {
+    const shares = isolating(undefined);
+    await shares.engine.activate();
+    expect(shares.engine.state).toMatchObject({ kind: "ready", variant: 0 });
+    expect(shares.asked).toEqual([true]);
+    const none = isolating("this browser has none");
+    await none.engine.activate();
+    expect(none.engine.state).toMatchObject({
+      variant: 1,
+      skipped: [{ index: 0, kind: "unmet", reason: "threads: this browser has none" }],
+    });
+    expect(none.asked).toEqual([false]);
+  });
+
+  it("falls to the next variant, in the default's frame, when the isolated one gives no shared memory", async () => {
+    const { engine, asked } = isolating(undefined, {}, true);
+    await engine.activate();
+    expect(engine.state).toMatchObject({ kind: "ready", variant: 1 });
+    expect(asked).toEqual([true, false]);
+  });
+
+  it("replaces a frame that died, and keeps one that works through a restart", async () => {
+    const { launch, log } = launcher(() => ({ name: "toy" }));
+    /** The frames opened: a dead one's workers never say they started. */
+    const frames: { dead: boolean; closed: boolean }[] = [];
+    const { engine } = isolating(undefined, {
+      launch: async (policy: Policy) => {
+        const inner = await launch(policy);
+        const frame = { dead: false, closed: false };
+        frames.push(frame);
+        return {
+          start: (...args: Parameters<Launcher["start"]>) => {
+            const started = inner.start(...args);
+            return frame.dead ? { ...started, ready: new Promise<void>(() => {}) } : started;
+          },
+          close: () => {
+            frame.closed = true;
+            inner.close();
+          },
+        };
+      },
+    });
+    await engine.activate();
+    await engine.restart("asked");
+    expect([engine.state.kind, frames.length]).toEqual(["ready", 1]);
+    (frames[0] as { dead: boolean }).dead = true;
+    vi.useFakeTimers();
+    try {
+      const starts = log.length;
+      const restart = engine.restart("no answer");
+      await vi.waitUntil(() => log.length > starts + 1);
+      await vi.advanceTimersByTimeAsync(WORKER_START_MS);
+      await restart;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(engine.state.kind).toBe("failed");
+    await engine.activate();
+    expect(engine.state).toMatchObject({ kind: "ready", variant: 0 });
+    expect(frames).toEqual([
+      { dead: true, closed: true },
+      { dead: false, closed: false },
+    ]);
+  });
+
+  it("never asks for an isolated frame for foreign code, nor probes one", async () => {
+    let probed = 0;
+    const isolation = { refused: () => undefined, probe: async () => void probed++ };
+    const { engine, asked } = isolating(undefined, { foreign: true, isolation });
+    await engine.activate();
+    expect(engine.state).toMatchObject({
+      variant: 1,
+      fallbackInfo: { reason: expect.stringContaining("foreign code") },
+    });
+    expect([asked, probed]).toEqual([[false], 0]);
   });
 
   it("detects once, at the first start; a worker that crashes restarts on the variant it ran", async () => {

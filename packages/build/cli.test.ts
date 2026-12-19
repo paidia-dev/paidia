@@ -9,7 +9,7 @@ import { assemble, type ManifestSource } from "./assemble.ts";
 import { parseCommand, usageOf } from "./cli-table.ts";
 import { COMMANDS, run } from "./cli.ts";
 import { writeEngine } from "./engines.ts";
-import { echoDirectory } from "./fixtures.ts";
+import { echoDirectory, echoPackage } from "./fixtures.ts";
 import { importMap } from "./inline-scripts.ts";
 
 /** The echo package, with a terminator, and an exercise beside it. */
@@ -276,6 +276,22 @@ describe("the paidia command", () => {
     const c = capture();
     expect(await run(["headers", dir, "--base", "/p/", "--for", "iis"], c.io)).toBe(2);
     expect(await run(["headers", dir, "--base", "/p/"], capture().io)).toBe(2);
+  });
+
+  it("leaves the isolating headers out with --threads off (D160)", async () => {
+    const threaded = await echoPackage((source) => {
+      for (const variant of source.workers[0]?.variants ?? []) variant.requires = ["threads"];
+    });
+    const dir = await echoDirectory({ packages: [threaded] });
+    const printed = async (...flags: string[]) => {
+      const c = capture();
+      const args = ["headers", dir, "--base", "/p/", "--for", "nginx", ...flags];
+      expect(await run(args, c.io)).toBe(0);
+      return c.out.join("");
+    };
+    const isolating = /Document-Isolation-Policy|Cross-Origin-Embedder-Policy/;
+    expect(await printed()).toMatch(isolating);
+    expect(await printed("--threads", "off")).not.toMatch(isolating);
   });
 
   it("prints the import map and its hash, alone or with a CDN page's additions (D151)", async () => {

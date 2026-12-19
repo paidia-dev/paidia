@@ -4,16 +4,17 @@ import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { validateHeadersData } from "../headers/index.ts";
+import { headersAt, renderFor, rulesFor, validateHeadersData } from "../headers/index.ts";
 import type { Manifest } from "../protocol/index.ts";
 import { assemble } from "./assemble.ts";
-import { echoPackage, fakeFrames } from "./fixtures.ts";
+import { echoDirectory, echoPackage, fakeFrames } from "./fixtures.ts";
 import {
   assembleSite,
   checkNames,
   embedPageDocument,
   indexEntry,
   precompress,
+  type SiteOptions,
   writeMessages,
 } from "./site.ts";
 import { verifySite } from "./verify.ts";
@@ -204,6 +205,103 @@ describe("a package whose workers run only on a remote (D162)", () => {
     // serves hold it as any other.
     const findings = await verifySite(out, { base: "/", host: "none" });
     expect(findings.filter((f) => !f.ok)).toEqual([]);
+  });
+});
+
+describe("a package with a variant that needs threads (D160)", () => {
+  /** A directory of echo, whose first variant needs threads when `threaded`. */
+  const build = async (threaded: boolean, options: Partial<SiteOptions> = {}) => {
+    const out = await echoDirectory({
+      packages: [
+        await echoPackage((source) => {
+          const variants = source.workers[0]?.variants ?? [];
+          if (threaded && variants[0]) variants.unshift({ ...variants[0], requires: ["threads"] });
+        }),
+      ],
+      ...options,
+    });
+    const json = async (name: string) => JSON.parse(await readFile(join(out, name), "utf8"));
+    return {
+      out,
+      index: await json("index.json"),
+      data: validateHeadersData(await json("headers.json")),
+    };
+  };
+  const ISOLATING = "Document-Isolation-Policy";
+
+  it("gets frame documents of its own, the default's bytes, isolated by their header; nothing else changes", async () => {
+    const plain = await build(false);
+    const { out, index, data } = await build(true);
+    const isolated = index.isolatedFrames as Record<string, string>;
+    expect(Object.keys(isolated)).toEqual(["wasm", "eval", "plain"]);
+    for (const [kind, path] of Object.entries(isolated)) {
+      expect(path).toMatch(new RegExp(`^frame/threads/${kind}/[0-9a-f]{12}\\.html$`));
+      expect(await readFile(join(out, path))).toEqual(
+        await readFile(join(out, index.frames[kind])),
+      );
+    }
+    // The default records no sandbox, and every rule it had is as it was.
+    expect(index.sandbox).toBeUndefined();
+    expect(index.frames).toEqual(plain.index.frames);
+    const own = (rule: { pattern: string }) => rule.pattern.startsWith("frame/threads/");
+    expect(data.rules.filter((rule) => !own(rule))).toEqual(plain.data.rules);
+    const rules = rulesFor(data, { base: "/" });
+    for (const [kind, path] of Object.entries(isolated)) {
+      const headers = headersAt(`/${path}`, rules);
+      const usual = headersAt(`/${index.frames[kind]}`, rules);
+      expect(headers).toEqual({
+        ...usual,
+        [ISOLATING]: "isolate-and-require-corp",
+        "Cross-Origin-Embedder-Policy": "require-corp",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+      });
+      expect(usual).not.toHaveProperty(ISOLATING);
+    }
+  });
+
+  it("makes none for a directory with no such package, or built with threads off", async () => {
+    for (const { out, index, data } of [
+      await build(false),
+      await build(true, { threads: "off" }),
+    ]) {
+      expect(index.isolatedFrames).toBeUndefined();
+      expect(await readdir(join(out, "frame"))).toEqual(["eval", "plain", "render", "wasm"]);
+      expect(JSON.stringify(data)).not.toContain(ISOLATING);
+    }
+  });
+
+  it("verifies as a host serves it, beside a site isolated whole too, and not where a header is lost", async () => {
+    const { out, data } = await build(true);
+    const COEP = "Cross-Origin-Embedder-Policy";
+    const serve = (threads: "auto" | "off", sites = "", edit = (text: string) => text) =>
+      writeFile(
+        join(out, "_headers"),
+        sites + edit(renderFor("cloudflare", rulesFor(data, { base: "/", threads }))),
+      );
+    const failed = async (options: object = {}) =>
+      (await verifySite(out, { base: "/", ...options })).filter((f) => !f.ok).map((f) => f.message);
+    await serve("auto");
+    expect(await failed()).toEqual([]);
+    await serve("off");
+    expect((await failed()).join()).toContain(`${ISOLATING} other than its own: none`);
+    expect(await failed({ threads: "off" })).toEqual([]);
+    // The site's own header is replaced, not joined, on these frames.
+    await serve("auto", `/*\n  ${COEP}: require-corp\n`);
+    expect(await failed()).toEqual([]);
+    for (const [name, from, to] of [
+      [COEP, `  ${COEP}: require-corp\n`, ""],
+      ["Cross-Origin-Resource-Policy", "cross-origin\n", "same-origin\n"],
+    ] as const) {
+      await serve("auto", "", (text) => text.replaceAll(from, to));
+      expect((await failed()).join(), name).toContain(
+        `is served with a ${name} other than its own`,
+      );
+    }
+  });
+
+  it("makes none beside a network list, whose frames every variant runs in", async () => {
+    const { index } = await build(true, { network: ["https://api.example.com"] });
+    expect(index.isolatedFrames).toBeUndefined();
   });
 });
 

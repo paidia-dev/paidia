@@ -5,14 +5,15 @@
  *
  * Each `import()` is a chunk the build puts behind the loader's guard, loaded for the values
  * that the switch's `loads` names: a default page loads none but autorun's, at the first
- * playground that carries the mark (`checks.sandbox-default` holds that no chunk imports one
- * statically). The list and its rows are frozen and nothing adds to it at run time.
+ * playground that carries the mark, and threads', at the first engine with a variant that needs
+ * them (`checks.sandbox-default` holds that no chunk imports one statically). The list and its rows are frozen and nothing adds to it at run time.
  */
 import { autorun } from "./autorun/validate.ts";
 import { markup } from "./markup/validate.ts";
 import { network } from "./network/validate.ts";
 import { renderers } from "./renderers/validate.ts";
 import type { Hook, Switch } from "./switch.ts";
+import { threads } from "./threads/validate.ts";
 
 const row = <S, H extends Hook>(s: Switch<S, H>): Switch<S, H> => Object.freeze(s);
 
@@ -22,4 +23,5 @@ export const SWITCHES = Object.freeze([
   row({ rules: renderers, load: () => import("./renderers/page.ts") }),
   row({ rules: autorun, load: () => import("./autorun/page.ts") }),
   row({ rules: markup, load: () => import("./markup/page.ts") }),
+  row({ rules: threads, load: () => import("./threads/page.ts") }),
 ] as const);

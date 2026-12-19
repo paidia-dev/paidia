@@ -97,6 +97,18 @@ export const directoryIndex = object({
     render: string({ minLength: 1 }),
   }),
   /**
+   * The worker frames for a variant that needs threads (D160), under `frame/threads/`, when a
+   * package of the directory has one and the build did not turn threads off. A host serves them with
+   * `Document-Isolation-Policy`; foreign code never runs in them.
+   */
+  isolatedFrames: optional(
+    object({
+      wasm: string({ minLength: 1 }),
+      eval: string({ minLength: 1 }),
+      plain: string({ minLength: 1 }),
+    }),
+  ),
+  /**
    * The message catalogues (D81), by language tag: `messages/<tag>.js`, each an
    * `export default` of one JSON object, with the sha256 of the file.
    */
@@ -120,6 +132,7 @@ export const directoryIndex = object({
       renderers: optional(union([literal("package"), array(string({ minLength: 1 }))])),
       autorun: optional(literal("off")),
       markup: optional(literal("text")),
+      threads: optional(literal("off")),
       frames: optional(
         object({
           wasm: string({ minLength: 1 }),

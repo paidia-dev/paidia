@@ -257,6 +257,27 @@ For a site on Astro with `security.csp`, the policy is already a meta element at
 the head; add `frame-src 'self'`, `connect-src 'self'` and `img-src blob:` to its `directives`
 and `'self'` to `scriptDirective.resources`.
 
+## Threads
+
+A directory with a package that has a threaded build also holds `frame/threads/`
+([sandbox.md](sandbox.md#threads)). The rendered rules send those documents, and no other file,
+`Document-Isolation-Policy: isolate-and-require-corp`, `Cross-Origin-Embedder-Policy: require-corp`
+and `Cross-Origin-Resource-Policy: cross-origin`. There is nothing to set up. On a host without headers
+the package's next variant runs.
+
+Firefox and WebKit run threads only on a page that your site isolates whole, which the elements find
+out by themselves: send the page `Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: require-corp`. It costs that page:
+
+- Its own process, perhaps: there Firefox and WebKit may run the threads beside the page, with a
+  precise clock ([sandbox.md](sandbox.md#threads)). A site that shows strangers' Markdown sets
+  `threads: "off"`.
+- The default's frames, which send no `Cross-Origin-Embedder-Policy`: variants that need no threads,
+  foreign code and renderers do not run there.
+- Files from another origin without `Cross-Origin-Resource-Policy: cross-origin` or CORS, and frames
+  from another site (a video, a payment form) without `Cross-Origin-Embedder-Policy`.
+- `window.opener` between it and windows of another origin: sign-in popups may stop working.
+
 ## A remote behind the proxy
 
 The page's policy needs the remote's address in `connect-src` (`connect-src 'self'

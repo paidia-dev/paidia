@@ -61,8 +61,10 @@ import {
   fallbackOf,
   missingHere,
   placementOf,
+  runsIsolated,
   takenByRemote,
 } from "./placement.ts";
+import { requirementFacts } from "./requirements.ts";
 
 /** The code of an error that says no worker runs for this. */
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
@@ -96,6 +98,8 @@ export class WorkersState {
   readonly listeners = new Listeners();
   launcher: Launcher | undefined;
   launcherPolicy: Policy | undefined;
+  /** Whether its frame is isolated (D160). */
+  launcherIsolated = false;
   /** The workers that run together now, and the router over them: another one after each restart and `close()`. */
   generation = new Generation();
   /** The workers that ran since the engine was last closed: a restart starts these again, or asks the remote to. */
@@ -316,8 +320,10 @@ async function judgeVariants(me: EngineParts, mine: Generation): Promise<void> {
     me.placement.detected = true;
     return;
   }
-  const facts = { foreign: options.foreign === true };
-  const unmet = await until(mine.signal, detectUnmet(engine.manifest, facts, options.requirements));
+  const unmet = await until(
+    mine.signal,
+    detectUnmet(engine.manifest, requirementFacts(options), options.requirements),
+  );
   mine.signal.throwIfAborted();
   me.placement.unmet = unmet;
   me.placement.detected = true;
@@ -349,6 +355,7 @@ function isRemoteError(error: unknown): error is PlaygroundError {
 
 /** A first start failed: the state says so, and the caller gets the error. */
 function failStart(me: EngineParts, error: unknown): never {
+  closeLauncher(me);
   me.failure = error;
   setState(me, { kind: "failed", reason: error instanceof Error ? error.message : String(error) });
   throw error;
@@ -400,16 +407,20 @@ async function startWorkers(
     : here.every((v) => v.policy === "plain")
       ? "plain"
       : "wasm";
+  // Only a variant that needs threads gets an isolated frame: any other stays in the default's.
+  const isolated = runsIsolated(here, me.options.requirements);
   if (wanted.some((i) => !placement[i])) {
-    if (me.workers.launcher && me.workers.launcherPolicy !== policy) {
+    const same = me.workers.launcherPolicy === policy && me.workers.launcherIsolated === isolated;
+    if (me.workers.launcher && !same) {
       // The frame goes, and a worker of this start that waits in it with it.
       for (const i of wanted) if (!placement[i]) mine.drop(i);
       closeLauncher(me);
     }
     if (!me.workers.launcher)
-      await opened(mine, me.options.launch(policy), (launcher) => {
+      await opened(mine, me.options.launch(policy, isolated), (launcher) => {
         me.workers.launcher = launcher;
         me.workers.launcherPolicy = policy;
+        me.workers.launcherIsolated = isolated;
       });
   }
   // The remote's code loads here, when a worker goes there: a page with no remote never has it.
@@ -542,6 +553,7 @@ export function closeLauncher(me: EngineParts): void {
   me.workers.launcher?.close();
   me.workers.launcher = undefined;
   me.workers.launcherPolicy = undefined;
+  me.workers.launcherIsolated = false;
 }
 
 function connectWorkers(me: EngineParts, mine: Generation): void {
@@ -576,14 +588,17 @@ function receive(me: EngineParts, message: Message, from?: Speaker, length?: num
 /**
  * Restarts the workers, whatever the state: `Engine.restart` says when one may begin. A state
  * listener that closes the engine, or starts it anew, at `restarting` ends this restart there.
+ * The frame is kept, with what it compiled (D161), unless the last start in it never got ready: a
+ * frame whose process died answers nothing, and an isolated one has a process of its own (D160).
  * Never rejects: a failure is the state `failed`.
  */
 export async function restartEngine(me: EngineParts, reason: string): Promise<void> {
   const before = me.workers.generation;
   me.workers.readySince = undefined;
+  const ran = me.state.kind === "ready";
   setState(me, { kind: "restarting", reason });
   if (me.workers.generation !== before) return;
-  const done = restartWorkers(me, reason);
+  const done = restartWorkers(me, reason, !ran);
   me.workers.restarting = done;
   await done;
   if (me.workers.restarting === done) me.workers.restarting = undefined;
@@ -643,12 +658,13 @@ function stopWorkers(me: EngineParts, reason: Error): Generation {
  * Starts the workers that ran again, then replays `initialize` (under the limit the page gave its
  * own) and the open documents. Until the replay is done nothing else reaches the new workers
  * (`Generation.replaying`): a query waits for it, and a document's change is in the replay.
- * Never rejects: a failure is the state `failed`.
+ * `reopen`: in a new frame. Never rejects: a failure is the state `failed`.
  */
-async function restartWorkers(me: EngineParts, reason: string): Promise<void> {
+async function restartWorkers(me: EngineParts, reason: string, reopen: boolean): Promise<void> {
   // The workers that ran start again; roles that never started stay so.
   const running = [...me.workers.ran].sort((a, b) => a - b);
   const mine = stopWorkers(me, new Restarted(reason));
+  if (reopen) closeLauncher(me);
   mine.replaying = true;
   try {
     // Each where its start placed it, or here: a restart moves none to the remote. One that the

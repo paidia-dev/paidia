@@ -66,7 +66,7 @@ paidia site dist/paidia --base /paidia/ <package>…
 
 The directory holds every shipped message catalogue. `--precompress` writes the brotli files,
 `--messages <dir>` adds the site's own catalogues (one of a shipped tag replaces it), and
-`--network`, `--renderers`, `--autorun` and `--markup` build for a lowered sandbox
+`--network`, `--renderers`, `--autorun`, `--markup` and `--threads` build for a sandbox other than the default
 ([sandbox.md](sandbox.md#the-sandbox-setting)). `--modules` prints, for each package, the
 modules of the elements a playground loads and their sizes. `paidia precompute <site> <playgrounds>`
 fills a built site's `<paidia-playground precompute>` elements with their outputs; `--engines <dir>` or
@@ -88,7 +88,7 @@ export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
 | Option | What | Default |
 |---|---|---|
 | `dir` | the built playgrounds directory | required |
-| `sandbox` | the sandbox the site expects: `network`, `renderers`, `autorun` and `markup`, the values the directory was built for (`mkPlaygrounds { sandbox }`, or the flags of `paidia site`); a difference or any other key fails the build ([sandbox.md](sandbox.md#the-sandbox-setting)) | none |
+| `sandbox` | the sandbox the site expects: `network`, `renderers`, `autorun`, `markup` and `threads`, the values the directory was built for (`mkPlaygrounds { sandbox }`, or the flags of `paidia site`); a difference or any other key fails the build ([sandbox.md](sandbox.md#the-sandbox-setting)) | none |
 | `base` | where the site serves the directory, below Vite's own `base` | `/paidia/` |
 | `headers` | render the header rules for the site: `_headers`, or nginx's and Caddy's file | `true` |
 | `host` | the host that serves the site: `cloudflare`, `netlify`, `nginx`, `caddy` or `none` ([hosts.md](hosts.md)) | `cloudflare` |

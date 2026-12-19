@@ -35,14 +35,14 @@ it; `flakeModules.default` puts it on a site.
 
 ## 1. Choose a runtime
 
-Your code runs in a Web Worker inside a sandboxed frame: no network, no storage, no
-SharedArrayBuffer and so no threads. A WebAssembly feature that not every browser has (JSPI,
+Your code runs in a Web Worker inside a sandboxed frame: no network, no storage, and
+shared memory (`SharedArrayBuffer`, threads) only in some places. A WebAssembly feature that not every browser has (JSPI,
 say) needs a variant without it to fall back to (protocol §3). A build that needs threads
 declares `requires: ["threads"]` and comes first, before one that runs on one core; that one
 says what it does without in `lacks` (`["one core"]`), which the reader sees as you wrote it.
 The threaded build checks for shared memory in its first lines (`typeof SharedArrayBuffer`) and
 throws where there is none: a host that predates `requires` then takes the next variant.
-Until a host gives its frames cross-origin isolation, a browser always runs the second.
+The first runs in Chromium and on pages isolated whole; elsewhere, and for foreign code, the second.
 
 - **WebAssembly** if your toolchain compiles to it: Rust (`wasm32-unknown-unknown`,
   wasm-bindgen), OCaml (wasm_of_ocaml), Haskell (GHC's WebAssembly backend), C and C++

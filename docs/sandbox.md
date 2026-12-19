@@ -140,10 +140,11 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value or an unknown key is a `TypeError` naming it)
 and frozen at the first admitted start, before the engine's code loads (D141): a later call may only make a setting stricter (a
-shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, which the build
+shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `threads: "off"`, which the build
 must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
 which no build records), and any other change throws `sandbox-frozen`. A shorter `network`
-applies from the next engine (one that runs keeps its frame's list until it stops); the others from the next time they are asked. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
+applies from the next engine (one that runs keeps its frame's list until it stops), and so does
+`threads: "off"`; the others from the next time they are asked. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
 `frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
 and the settings the page reads back are frozen snapshots, never the live values. A directory
 `sources` lists is matched by its resolved URL, never by prefix, and fetched with that source's
@@ -159,9 +160,38 @@ The setting holds these keys:
 | `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. `"default"` is gone. See "Renderers". |
 | `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers. `false` is gone. |
 | `markup` | `"html"` (default), `"text"` | `"html"`: a language server's Markdown (hover, completion, signature help) becomes nodes in the one sanitiser. `"text"`: it is shown as the Markdown text it is, for every package, and the Markdown renderer is never downloaded. See "Markup". |
+| `threads` | `"auto"` (default), `"off"` | `"auto"`: a package's variant that needs threads runs where its frame can be isolated. `"off"`: no frame is isolated, and the package's next variant runs. See "Threads". |
 
 No setting is read from the page's URL: `?pg-lsp=session` once chose a language-server client, and
 there is one client now (D114).
+
+## Threads
+
+A package may hold a build that needs threads (`requires: ["threads"]`,
+[protocol.md](protocol.md)) before one that does not. Threads need shared memory, which a browser
+gives only to a cross-origin isolated document. So that build runs in a frame document of its own,
+`frame/threads/`, which your host sends with `Document-Isolation-Policy: isolate-and-require-corp`. The
+page itself gets no header and does not change.
+
+- **Containment is the default's.** The frame is `sandbox="allow-scripts"` with an opaque origin,
+  the same policy and no network. The escape tests run in it
+  (`packages/sandbox/threads/expected.json`). Shared memory cannot leave it: posted to the page, it
+  is refused.
+- **What it adds.** Workers that share memory can build a precise clock, which timing attacks on
+  the same process use. Chromium gives each frame isolated by its header a process of its own. On a
+  page your site isolates whole, Firefox and WebKit may run the frame in the page's own process, so
+  the program could time what the page does there.
+- **Text from strangers.** A site that shows other people's Markdown sets `threads: "off"` beside
+  `autorun: "off"`: a fence of the page's is the page's code, and runs in these frames.
+- **Where it runs.** In Chromium, which implements the policy, and in every browser on a page that your
+  site isolates whole ([hosts.md](hosts.md#threads)). Elsewhere, for foreign code and on a page with a
+  `network` list, the package's next variant runs, and `snapshot.variant` says why. Frames written into the
+  page (`srcdoc`) and the elements loaded from a CDN have no isolated frame: `paidia frames` writes none,
+  and only a directory that holds a package with a threaded build lists them.
+- **Turning it off.** `configure({ sandbox: { threads: "off" } })`, and the directory built with
+  `paidia site --threads off` (or `mkPlaygrounds { sandbox = { threads = "off"; }; }`).
+  `paidia headers --threads off` leaves the header out for a directory built without the flag. An
+  engine that runs keeps its frame until it stops.
 
 ## Network
 
@@ -449,7 +479,9 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
 - **Processor and memory.** The watchdog and the limits end a run; until then a program uses the
   reader's processor and memory.
 - **The page's process.** In Firefox, and possibly WebKit, the frame shares the page's process,
-  with no shared memory and coarse timers (`frameSite`, above, is the plan for a site that asks).
+  with no shared memory and coarse timers (`frameSite`, above, is the plan for a site that asks). On a
+  page isolated whole, a threaded variant's frame has both shared memory and a precise clock
+  ("Threads").
 - **What a link carries.** A site package's Markdown can put in a link what its server saw, in a
   query and fragment of up to 64 characters.
 - **Words around a control.** A content author can place a control among misleading words; a

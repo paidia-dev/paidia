@@ -837,6 +837,17 @@ export const MODULES = {
     entry: "sandbox/autorun/page.ts",
     reach: "kernel",
   },
+  "sandbox-threads": {
+    holds:
+      "the `threads` switch's page side (D160): a frame whose workers share memory, opened for a variant that needs threads, and the check that they do",
+    by: [
+      'a package with a variant that needs threads, unless `configure({ sandbox: { threads: "off" } })`',
+    ],
+    loads: "active",
+    needs: ["playground"],
+    entry: "sandbox/threads/page.ts",
+    reach: "kernel",
+  },
   dagre: {
     holds: "dagre: the layout of a graph item",
     by: ["a graph item without positions"],

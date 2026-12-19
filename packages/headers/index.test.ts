@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { HOST_READING } from "../build/fixtures.ts";
+import { ISOLATION_HEADERS } from "../sandbox/threads/build.ts";
 import {
   DENY_ALL_FEATURES,
   headersAt,
@@ -9,6 +10,7 @@ import {
   mergeCsp,
   pageAdditions,
   patternMatches,
+  type RenderOptions,
   renderFor,
   rulesFor,
   toCaddy,
@@ -49,6 +51,48 @@ describe("headers", () => {
     expect(
       fixture.some((r) => "X-Frame-Options" in r.set || r.detach.includes("X-Frame-Options")),
     ).toBe(false);
+  });
+
+  it("give an isolated frame's headers to its own directory alone, for every host, and none when threads are off (D160)", () => {
+    const headers = { "Document-Isolation-Policy": "isolate-and-require-corp" };
+    const isolated = headersData({
+      frames: { ...frames, "threads/wasm": { ...frames.wasm, headers } },
+    });
+    const carry = (threads?: "off") =>
+      rulesFor(isolated, { base: "/paidia", ...(threads ? { threads } : {}) })
+        .filter((rule) => "Document-Isolation-Policy" in rule.set)
+        .map((rule) => rule.pattern);
+    expect(carry()).toEqual(["/paidia/frame/threads/wasm/*"]);
+    expect(carry("off")).toEqual([]);
+    const rules = rulesFor(isolated, { base: "/paidia" });
+    for (const host of ["cloudflare", "netlify", "nginx", "caddy"] as const)
+      expect(renderFor(host, rules).match(/isolate-and-require-corp/g), host).toHaveLength(1);
+    expect(renderFor("none", rules)).toBe("");
+  });
+
+  it("replace what the site sends of an isolated frame's headers, and leave none when threads are off (D160)", () => {
+    const COEP = "Cross-Origin-Embedder-Policy";
+    const CORP = "Cross-Origin-Resource-Policy";
+    const data = headersData({
+      frames: { ...frames, "threads/wasm": { ...frames.wasm, headers: ISOLATION_HEADERS } },
+    });
+    const sites = {
+      pattern: "/*",
+      detach: [],
+      set: { [COEP]: "require-corp", [CORP]: "same-site" },
+    };
+    const sent = (options: Partial<RenderOptions> = {}) =>
+      headersAt("/frame/threads/wasm/a.html", [
+        sites,
+        ...rulesFor(data, { base: "/", ...options }),
+      ]);
+    expect(sent()).toMatchObject(ISOLATION_HEADERS);
+    expect(sent({ threads: "off" })).toEqual({
+      ...headersAt("/frame/wasm/a.html", rulesFor(data, { base: "/" })),
+    });
+    const off = rulesFor(data, { base: "/", threads: "off" });
+    expect(renderFor("caddy", off)).toContain(`\nheader @paidia2 -${COEP}\n`);
+    expect(renderFor("nginx", off)).not.toContain(COEP);
   });
 
   it("deny every feature to a frame document, and only to those (D105)", () => {

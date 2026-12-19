@@ -58,7 +58,7 @@ import {
   placementOf,
   remoteWorkers,
 } from "./engine/placement.ts";
-import type { RequirementRows } from "./engine/requirements.ts";
+import { type Isolation, requirementFacts, type RequirementRows } from "./engine/requirements.ts";
 import { callWorkers, RunsState, runRequest, watchRequest } from "./engine/runs.ts";
 import {
   activateRoles,
@@ -130,13 +130,18 @@ export interface EngineOptions {
    * file is fetched as `blobName(hash, path)` there. Without it, from `base`.
    */
   blobs?: URL;
-  /** Opens a sandbox for a policy (`openFrame` with that policy's frame document). */
-  launch(policy: Policy): Promise<Launcher>;
+  /**
+   * Opens a sandbox for a policy (`openFrame` with that policy's frame document); with `isolated`,
+   * one whose workers share memory (D160), or rejects.
+   */
+  launch(policy: Policy, isolated: boolean): Promise<Launcher>;
   fetch?: (url: URL) => Promise<Response>;
   /** Which of these probes fail here (default: `missingProbes`). */
   missing?: (probes: readonly string[]) => readonly string[];
   /** The engine runs foreign code (D105): what a requirement is judged on (D160). */
   foreign?: boolean;
+  /** How this engine gets an isolated frame (D160); absent: it gets none. */
+  isolation?: Isolation | undefined;
   /**
    * How each requirement is judged where these workers run (D160); default: in the frames a page
    * opens (`REQUIREMENT_ROWS`). The Node entry's launcher starts worker threads, which share
@@ -225,7 +230,7 @@ export class Engine {
       runs: new RunsState(),
     };
     this.#m = me;
-    me.placement.unmet = knownUnmet({ foreign: options.foreign === true }, options.requirements);
+    me.placement.unmet = knownUnmet(requirementFacts(options), options.requirements);
     const first = firstPlacement(
       options.manifest,
       options.remote,

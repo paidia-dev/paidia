@@ -308,11 +308,11 @@ near. None of it needs configuration.
 
 **Lowering it.** A site lowers a protection only from its own script, with
 `configure({ sandbox })`, and builds the directory with the matching flag
-(`paidia site --network <origin>`, `--renderers package`, `--autorun off`, `--markup text`, or
+(`paidia site --network <origin>`, `--renderers package`, `--autorun off`, `--markup text`, `--threads off`, or
 `mkPlaygrounds { sandbox = { … }; }`); a page and a build that disagree fail with
 `sandbox-mismatch`. The keys: `consent`, `network` (origins your own programs reach),
-`renderers` (a package's own renderers), `autorun` (`"off"` refuses every mark) and `markup`
-(`"text"` shows a language server's Markdown as text). Markdown, an attribute, a manifest, an
+`renderers` (a package's own renderers), `autorun` (`"off"` refuses every mark), `markup`
+(`"text"` shows a language server's Markdown as text) and `threads` (`"off"` isolates no frame). Markdown, an attribute, a manifest, an
 index, a message or the URL never set it ([below](#content-and-configuration)). The setting
 freezes at the first admitted start, before the engine's code loads; [sandbox.md](sandbox.md#the-sandbox-setting) has each key.
 

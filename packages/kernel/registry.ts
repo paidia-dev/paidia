@@ -31,7 +31,15 @@ import { type RemoteSettings, sandboxSettings } from "./config.ts";
 import { type EngineCode, EngineHandle } from "./engine/handle.ts";
 import { ENGINE_CODE } from "./engine/load.ts";
 import { frameSource } from "./frames.ts";
-import { autorunGate as gate, networkHooks, rendererAllowed, rendererHooks } from "./switches.ts";
+import type { Isolation } from "./engine/requirements.ts";
+import {
+  autorunGate as gate,
+  isolationRefused,
+  networkHooks,
+  openIsolated,
+  rendererAllowed,
+  rendererHooks,
+} from "./switches.ts";
 import type { PageHost } from "../sandbox/switch.ts";
 
 useRendererGate(rendererAllowed);
@@ -53,6 +61,22 @@ const host: PageHost = {
 
 /** The autorun switch's rules for a playground that carries the mark, or none when the site turned autorun off (D123). */
 export const autorunGate = (): ReturnType<typeof gate> => gate(host);
+
+/**
+ * How an engine of the site's own code gets a frame whose workers share memory (D160): refused by the
+ * page's settings, else tried in a frame that is closed again. Foreign code's registry gives none.
+ */
+const ISOLATION: Isolation = Object.freeze({
+  refused: () => isolationRefused(),
+  probe: () =>
+    openIsolated(host, "wasm").then(
+      (launcher) => {
+        launcher.close();
+        return undefined;
+      },
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    ),
+});
 
 /** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
 export interface Language extends CatalogEntry {
@@ -259,6 +283,7 @@ export class Registry {
         const e = new EngineHandle({
           manifest,
           foreign: isForeign,
+          ...(isForeign ? {} : { isolation: ISOLATION }),
           ...(remote
             ? {
                 remote: {
@@ -291,9 +316,13 @@ export class Registry {
         manifest,
         base,
         foreign: isForeign,
+        ...(isForeign ? {} : { isolation: ISOLATION }),
         ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
-        launch: async (policy) => {
+        launch: async (policy, isolated) => {
           await this.#current(entry);
+          // Whatever the engine asks: foreign code has the default's frames and no other (D160).
+          if (isolated && isForeign)
+            throw new Error("foreign code never runs in an isolated frame");
           // The elements' own frame documents, whatever directory lists the package (D68).
           const byDefault: FrameOpener = async (kind) => {
             const source = await frameSource(kind, await releaseFrames());
@@ -307,6 +336,7 @@ export class Registry {
           // A switch that cannot load stops the start, never runs it without (D119).
           await rendererHooks();
           const { launcher } = await networkHooks(host);
+          if (isolated) return openIsolated(host, policy);
           return (launcher ? launcher(byDefault) : byDefault)(policy);
         },
         ...(remote

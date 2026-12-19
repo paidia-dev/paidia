@@ -11,8 +11,9 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
   `threads`). The host takes the first variant whose requirements hold and whose probes this
   browser passes, or the last whose requirements hold when no probes pass (`chooseVariant`,
   `packages/kernel/engine/placement.ts`; D160). It judges once, at the engine's first start, by
-  feature, never by the browser's name. `threads` holds in no browser yet: no frame the page opens
-  is cross-origin isolated.
+  feature, never by the browser's name. `threads` holds in Chromium, whose
+  `Document-Isolation-Policy` isolates the variant's own frame, and in every browser on a page its site
+  isolates whole ([hosts.md](hosts.md#threads)); for foreign code and in an inline frame (a CDN page) it never does.
   A browser that skips the first one runs the next. A variant whose worker fails to start gives
   way to the next one for the rest of the page's life.
 - **What the fallback lacks.** A variant also lists the features it uses (`features`: `input`,
@@ -40,7 +41,7 @@ by hand: no test asks again, so a later build may differ.
 |---|---|---|---|---|
 | WebAssembly probes: `gc`, `exceptions`, `exnref`, `tail-calls`, `simd`, `memory64`, `multi-memory` | pass | pass | pass | the variant that names it is skipped |
 | JSPI (`WebAssembly.Suspending`), the `jspi` probe | present | present | present | the variant that names it is skipped |
-| `SharedArrayBuffer` without cross-origin isolation | absent | absent | absent | none: the host sends no isolation headers and needs none, so no package may require threads |
+| `SharedArrayBuffer` without cross-origin isolation | absent | absent | absent | a variant that needs threads is skipped, unless its frame is isolated ([sandbox.md](sandbox.md#threads)) |
 | `:state()` in selectors (the static view, parts' states) | yes | yes | yes | the static view does not hand over to the element's own styling |
 | `command` events and `commandForElement` (`commandfor`, `command="--run"`) | yes | yes | yes | a site's own button needs a click handler that calls the model |
 | `ElementInternals` states and form association | yes | yes | yes | no `:state()` styling, `<paidia-playground>` is not form-associated |

@@ -100,6 +100,11 @@ export interface PageHooks {
   launcher?(inner: FrameOpener): FrameOpener;
   /** Whether a site package's own renderers run (never asked of a foreign package). */
   renderer?(packageId: string): boolean;
+  /**
+   * Opens a frame whose workers share memory, for a variant that needs threads (the threads
+   * switch, D160); rejects, saying why, where none does. Never asked for foreign code.
+   */
+  isolated?: FrameOpener;
 }
 
 /** A member of `PageHooks`: a place where the kernel asks a switch's page side. */
@@ -115,6 +120,7 @@ export interface HookHosts {
   autorun: PageHost;
   launcher: PageHost;
   renderer: PageHost | undefined;
+  isolated: PageHost;
 }
 
 /** A switch's `validate.ts`: all of it but its page side, with no `import()`. */
@@ -169,6 +175,21 @@ export interface FrameTarget {
   readonly prefix: string;
 }
 
+/** A frame document a switch's `build.ts` wrote. */
+export interface BuiltFrame {
+  readonly path: string;
+  /** The policy its header carries, without `frame-ancestors`. */
+  readonly header: string;
+  /** Further headers of its response; one of the rule's own names replaces the rule's value. */
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+/** The frame documents a switch made for a directory's packages, and the key of `index.json` that lists them. */
+export interface PackageFrames {
+  readonly listed: "isolatedFrames";
+  readonly frames: Readonly<Record<Policy, BuiltFrame>>;
+}
+
 /** A switch's `build.ts`: what `paidia site` does with a value. Node only. */
 export interface SwitchBuild<S> {
   /** The flag `--<id>`: what it takes, for the usage line, and whether it may be repeated. */
@@ -181,7 +202,13 @@ export interface SwitchBuild<S> {
   /** What `index.json` records of the value, as JSON; `undefined` for the default. */
   record(value: S): unknown;
   /** Writes a frame document per worker policy for the value: its path, and the policy its header carries. */
-  frames?(value: S, at: FrameTarget): Promise<Record<Policy, { path: string; header: string }>>;
+  frames?(value: S, at: FrameTarget): Promise<Record<Policy, BuiltFrame>>;
+  /** Writes the frame documents that some of the directory's packages need at the value, the default too; none when none does. */
+  packageFrames?(
+    value: S,
+    packages: readonly Pick<Manifest, "workers">[],
+    at: FrameTarget,
+  ): Promise<PackageFrames | undefined>;
   /** What the author of a site with this value and this package should know, if anything. */
   note?(manifest: Pick<Manifest, "id" | "renderers">, value: S): string | undefined;
 }

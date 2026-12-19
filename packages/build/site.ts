@@ -11,6 +11,7 @@
  *   packages/<id>.<hash>/…       each package without its worker files: manifest,
  *                                grammar, renderers, examples (named by the manifest's hash)
  *   frame/<policy>/<hash>.html   from packages/frame/build.ts
+ *   frame/threads/<policy>/…     copies for variants that need threads (D160), if a package has one
  *   element/…                    from packages/element/build.ts
  *   embed/index.html, page.js    the framed embed's page (D101), only with `embedPage`
  *   headers.json                 the rules as data (packages/headers)
@@ -58,7 +59,7 @@ import {
   toNginx,
   trustedTypesAdditions,
 } from "../headers/index.ts";
-import { buildSwitches, notesOn, recordOf } from "../sandbox/node.ts";
+import { buildForPackages, buildSwitches, notesOn, recordOf } from "../sandbox/node.ts";
 import { checkSwitches, type SwitchOptions, type SwitchValues } from "../sandbox/rules.ts";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
 import {
@@ -340,9 +341,12 @@ const scriptFor = (value: Record<string, unknown>): string =>
 
 /**
  * The packages of a built directory from npm (`<dir>/cdn/index.json`, or `<dir>/index.json`):
- * their directories and blobs copied to `out`, their index entries returned.
+ * their directories and blobs copied to `out`, their index entries and manifests returned.
  */
-async function addBuilt(dir: string, out: string): Promise<IndexPackage[]> {
+async function addBuilt(
+  dir: string,
+  out: string,
+): Promise<{ added: IndexPackage[]; read: Manifest[] }> {
   const root = (await stat(join(dir, "cdn", "index.json")).catch(() => undefined))
     ? join(dir, "cdn")
     : dir;
@@ -353,12 +357,14 @@ async function addBuilt(dir: string, out: string): Promise<IndexPackage[]> {
   } catch (error) {
     throw new Error(`${root}/${error instanceof Error ? error.message : String(error)}`);
   }
+  const read: Manifest[] = [];
   for (const entry of index.packages) {
     const path = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
     await cp(join(root, path), join(out, path), { recursive: true, dereference: true });
     const text = await readFile(join(root, path, "manifest.json"), "utf8");
     const result = validate(manifestSchema, JSON.parse(text));
     if (!result.ok) throw new Error(`${root}/${path}: ${formatIssues(result.issues)}`);
+    read.push(result.value);
     for (const piece of pieces(result.value)) {
       const name = blobName(piece.hash, piece.file);
       const target = join(out, "blobs", name);
@@ -366,7 +372,7 @@ async function addBuilt(dir: string, out: string): Promise<IndexPackage[]> {
         await copyFile(join(root, index.blobs, name), target);
     }
   }
-  return index.packages;
+  return { added: index.packages, read };
 }
 
 /** Writes the directory; throws a `TypeError` for a switch's value that is none. */
@@ -380,7 +386,8 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
   await mkdir(join(out, "packages"), { recursive: true });
   await mkdir(join(out, "blobs"), { recursive: true });
   const frameEntries = await copyFrames(options.frames, out);
-  const switches = await buildSwitches(sandbox, { out, frames: frameEntries, prefix: "frame/" });
+  const target = { out, frames: frameEntries, prefix: "frame/" };
+  const switches = await buildSwitches(sandbox, target);
   if (options.embedPage !== undefined && (switches.record || !options.element))
     throw new TypeError(
       "embedPage: the framed embed's page needs the elements (element) and runs at the default sandbox (no sandbox setting)",
@@ -401,15 +408,17 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
   }
 
   const entries: IndexPackage[] = [];
+  const manifests: Manifest[] = [];
   for (const dir of options.packages) {
     if (
       !(await stat(join(dir, "manifest.json")).catch(() => undefined)) &&
       ((await stat(join(dir, "cdn", "index.json")).catch(() => undefined)) ||
         (await stat(join(dir, "index.json")).catch(() => undefined)))
     ) {
-      const added = await addBuilt(dir, out);
+      const { added, read } = await addBuilt(dir, out);
       checkNames([...entries, ...added]);
       entries.push(...added);
+      manifests.push(...read);
       continue;
     }
     const text = await readFile(join(dir, "manifest.json"), "utf8");
@@ -417,6 +426,7 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
     if (!result.ok) throw new Error(`${dir}: ${formatIssues(result.issues)}`);
     const manifest = result.value;
     checkNames([...entries, manifest]);
+    manifests.push(manifest);
     const stored = pieces(manifest);
     const hash = createHash("sha256").update(text).digest("hex").slice(0, 12);
     const path = `packages/${manifest.id}.${hash}/`;
@@ -447,6 +457,8 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
     for (const note of notesOn(manifest, sandbox)) console.warn(`note: ${note}`);
   }
 
+  // The frames that the packages need besides (D160): only where one does.
+  const needed = await buildForPackages(sandbox, manifests, target);
   const messages = options.messages === false ? {} : await writeMessages(out, options.messages);
 
   const frames = Object.fromEntries(
@@ -460,6 +472,7 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
     packages: entries,
     ...(Object.keys(messages).length > 0 ? { messages } : {}),
     frames,
+    ...needed.listed,
     ...(switches.record ? { sandbox: switches.record } : {}),
     ...(base === undefined ? {} : { headers: { base } }),
   };
@@ -475,6 +488,7 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
         Object.entries(frameEntries).map(([policy, f]) => [policy, { header: f.header }]),
       ),
       ...switches.headers,
+      ...needed.headers,
     },
     ...(options.embedPage === undefined ? {} : { embed: { header: embedPageDocument().policy } }),
     ...(options.precompress ? { precompressed: true } : {}),

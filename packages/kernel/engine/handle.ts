@@ -42,6 +42,7 @@ import {
   placementOf,
   remoteWorkers,
 } from "./placement.ts";
+import { type Isolation, requirementFacts } from "./requirements.ts";
 import {
   type Disposer,
   type Handler,
@@ -63,6 +64,8 @@ export interface HandleOptions {
   readonly missing?: Missing | undefined;
   /** The engine runs foreign code (D105): what a requirement is judged on (D160). */
   readonly foreign?: boolean | undefined;
+  /** How the engine gets an isolated frame (D160); absent: it gets none. */
+  readonly isolation?: Isolation | undefined;
   /** Makes the engine, once its code is here. */
   make(code: EngineCode): Engine;
 }
@@ -98,7 +101,7 @@ export class EngineHandle {
       options.manifest,
       options.remote,
       options.missing ?? missingHere,
-      knownUnmet({ foreign: options.foreign === true }),
+      knownUnmet(requirementFacts(options)),
     );
   }
 

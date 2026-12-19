@@ -22,6 +22,10 @@
  * side (`sandbox/network/page.ts`) asks for them through a `FrameVariant`. Either way the
  * release's recorded sandbox must equal the page's (`checkIndexSandbox`).
  *
+ * A variant that needs threads runs in documents of its own (`index.isolatedFrames`, D160), which
+ * the threads switch's page side (`sandbox/threads/page.ts`) asks for the same way: served only,
+ * since an inline frame has no header to isolate it.
+ *
  * The inline form needs `configure({ frameDocument })`, the source of its text
  * (`embed.js` and `defineFrom` set it, each checking the text against a hash).
  */
@@ -37,7 +41,7 @@ export type FrameSource = { url: string } | { srcdoc: string };
 /** The elements' own frame documents: the index of the page's default base, and its URL. */
 export interface Release {
   /** What it lists of frames, and the sandbox its build recorded (D105). */
-  index: Pick<DirectoryIndex, "frames" | "sandbox">;
+  index: Pick<DirectoryIndex, "frames" | "isolatedFrames" | "sandbox">;
   /** The URL of that `index.json`. */
   root: URL;
 }

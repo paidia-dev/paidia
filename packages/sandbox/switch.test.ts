@@ -8,6 +8,8 @@ import type * as networkPage from "./network/page.ts";
 import { network } from "./network/validate.ts";
 import type * as renderersPage from "./renderers/page.ts";
 import { renderers } from "./renderers/validate.ts";
+import type * as threadsPage from "./threads/page.ts";
+import { threads } from "./threads/validate.ts";
 import type { Hook, HookHosts, PageHooks, PageHost, Switch, SwitchPage } from "./switch.ts";
 
 describe("the shape of a switch (D134)", () => {
@@ -16,7 +18,9 @@ describe("the shape of a switch (D134)", () => {
     expectTypeOf<keyof PageHost>().toEqualTypeOf<
       "frameSource" | "openFrame" | "openInlineFrame" | "autorunBy"
     >();
-    expectTypeOf<keyof PageHooks>().toEqualTypeOf<"markup" | "autorun" | "launcher" | "renderer">();
+    expectTypeOf<keyof PageHooks>().toEqualTypeOf<
+      "markup" | "autorun" | "launcher" | "renderer" | "isolated"
+    >();
     expectTypeOf<keyof HookHosts>().toEqualTypeOf<Hook>();
   });
 
@@ -27,6 +31,7 @@ describe("the shape of a switch (D134)", () => {
     >();
     expectTypeOf<typeof markupPage>().toExtend<SwitchPage<"html" | "text", "markup">>();
     expectTypeOf<typeof autorunPage>().toExtend<SwitchPage<"marked" | "off", "autorun">>();
+    expectTypeOf<typeof threadsPage>().toExtend<SwitchPage<"auto" | "off", "isolated">>();
 
     // What the kernel lends none, or not always, is not there to use.
     expectTypeOf<HookHosts["markup"]>().toBeUndefined();
@@ -45,15 +50,19 @@ describe("the shape of a switch (D134)", () => {
       ["renderers", "engine", "renderer", false],
       ["autorun", "use", "autorun", true],
       ["markup", "use", "markup", false],
+      ["threads", "use", "isolated", true],
     ]);
     expect(network.loads(["https://api.example.org"])).toBe(true);
     expect(renderers.loads("package") && renderers.loads(["toy"])).toBe(true);
     expect(autorun.loads("off")).toBe(false);
     expect(markup.loads("text")).toBe(true);
+    expect(threads.loads("off")).toBe(false);
   });
 
   it("is made stricter by value: every package is not a package of that name", () => {
     expect(renderers.stricter(["package"], "package")).toBe(true);
     expect(renderers.stricter("package", ["package"])).toBe(false);
+    expect(threads.stricter("off", "auto")).toBe(true);
+    expect(threads.stricter("auto", "off")).toBe(false);
   });
 });

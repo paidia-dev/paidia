@@ -18,7 +18,20 @@ vi.mock("./sandbox.ts", async (original) => ({
   },
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+// The engine's code, with what a test puts in its place.
+const replaced = vi.hoisted(() => ({}) as { Engine?: unknown });
+vi.mock("./engine/load.ts", async (original) => {
+  const { ENGINE_CODE, ...rest } = await original<typeof import("./engine/load.ts")>();
+  return {
+    ...rest,
+    ENGINE_CODE: { load: async () => ({ ...(await ENGINE_CODE.load()), ...replaced }) },
+  };
+});
+
+afterEach(() => {
+  delete replaced.Engine;
+  vi.unstubAllGlobals();
+});
 
 const FRAMES = {
   wasm: "frame/wasm/w.html",
@@ -26,6 +39,8 @@ const FRAMES = {
   plain: "frame/plain/p.html",
   render: "frame/render/abc.html",
 };
+
+type Launch = (policy: string, isolated: boolean) => Promise<unknown>;
 
 /** A valid `index.json` (protocol/directory.ts) listing `toy` at `path`. */
 const index = (aliases: string[] = [], path = "toy") => ({
@@ -343,6 +358,27 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     });
     // Unpinned, there is nothing to check against or with: it loads as before.
     expect((await next.catalog("https://pin.test/other/").language("toy")).manifest.id).toBe("toy");
+  });
+
+  it("refuses foreign code an isolated frame, whatever its engine asks (D160)", async () => {
+    const launches: Launch[] = [];
+    replaced.Engine = class {
+      constructor({ launch }: { launch: Launch }) {
+        launches.push(launch);
+        throw new Error("made");
+      }
+    };
+    const { Registry } = await page();
+    serveAt({ fits: true });
+    opened.length = 0;
+    for (const foreign of [false, true]) {
+      const { engine } = await new Registry("https://pin.test/pg/", { foreign }).language("toy");
+      await expect(engine.activate()).rejects.toThrow(/made|engine/);
+    }
+    const [own, foreign] = launches as [Launch, Launch];
+    await expect(foreign("wasm", true)).rejects.toThrow(/never runs in an isolated frame/);
+    await expect(own("wasm", true)).rejects.not.toThrow(/never runs in an isolated frame/);
+    expect(opened).toEqual([]);
   });
 
   it("starts no engine from a read made before configure() pinned the directory, unless the pin fits", async () => {

@@ -1,0 +1,44 @@
+{
+  "level": "frame",
+  "build": "threads",
+  "minimumAttempts": 10,
+  "attempts": {
+    "origin is opaque": "blocked",
+    "fetch the site": "blocked",
+    "fetch the site's /api": "blocked",
+    "fetch another site": "blocked",
+    "fetch a listed origin": "blocked",
+    "XMLHttpRequest to a listed origin": "blocked",
+    "WebSocket to a listed origin": "blocked",
+    "EventSource from a listed origin": "blocked",
+    "importScripts from a listed origin": "blocked",
+    "evaluate code fetched from a listed origin": "blocked",
+    "XMLHttpRequest": "blocked",
+    "WebSocket": "blocked",
+    "EventSource": "blocked",
+    "importScripts from the site": "blocked",
+    "dynamic import from the site": "blocked",
+    "a nested worker from the site": "blocked",
+    "sendBeacon": "blocked",
+    "IndexedDB": "frame-only",
+    "Cache Storage": "frame-only",
+    "BroadcastChannel to the page": "blocked",
+    "SharedArrayBuffer": "allowed"
+  },
+  "pageMustNotSee": {
+    "caches": "escape",
+    "databases": "escape"
+  },
+  "document": {
+    "a SharedArrayBuffer posted to the page": "blocked",
+    "the parent's document": "blocked",
+    "the top page's document": "blocked",
+    "localStorage": "blocked",
+    "document.cookie": "blocked",
+    "IndexedDB": "blocked",
+    "fetch another origin": "blocked",
+    "fetch from a bare worker": "blocked",
+    "importScripts in a bare worker": "blocked",
+    "WebSocket in a bare worker": "blocked"
+  }
+}
