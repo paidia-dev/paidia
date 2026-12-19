@@ -224,6 +224,7 @@ internal Node (@paidia/core/remark remarkPlaygrounds).type	type: string;
 internal Node (@paidia/core/remark remarkPlaygrounds).value	value?: string;
 internal PageHooks	interface PageHooks { }
 internal PageHooks.autorun	autorun?: Autorun;
+internal PageHooks.isolated	isolated?: FrameOpener;
 internal PageHooks.launcher	launcher?(inner: FrameOpener): FrameOpener;
 internal PageHooks.markup	markup?: MarkupText;
 internal PageHooks.renderer	renderer?(packageId: string): boolean;
@@ -1866,11 +1867,13 @@ name . StorageEntry.meta	meta?: Record<string, unknown>;
 name . StorageEntry.updated	updated: string;
 name . StorageEntry.version	version?: string;
 name . StorageOption	type StorageOption = "none" | "local" | "session" | "indexeddb" | Storage;
-name . SwitchOptions	interface SwitchOptions extends NetworkOption, RenderersOption, AutorunOption, MarkupOption { }
+name . SwitchOptions	interface SwitchOptions extends NetworkOption, RenderersOption, AutorunOption, MarkupOption, ThreadsOption { }
 name . TextChange	interface TextChange { }
 name . TextChange.from	from: number;
 name . TextChange.insert	insert: string;
 name . TextChange.to	to: number;
+name . ThreadsOption	interface ThreadsOption { }
+name . ThreadsOption.threads	threads?: "auto" | "off";
 name . Token	interface Token { }
 name . Token.classes	classes: string;
 name . Token.from	from: number;
@@ -1945,7 +1948,7 @@ name ./build Loaded.site	site: string;
 name ./build ManifestSource	type ManifestSource = Omit<Manifest, "manifest" | "workers"> & { workers: SourceWorker[]; };
 name ./build SandboxBuild	type SandboxBuild = SwitchOptions;
 name ./build SiteOptions	interface SiteOptions extends DirectoryOptions, SwitchOptions { }
-name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors"> { }
+name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> { }
 name ./build VerifyOptions.base	base: string;
 name ./build VerifyOptions.directory	directory?: string;
 name ./build VerifyOptions.host	host?: Host;
@@ -3055,6 +3058,7 @@ name ./headers DataOptions.embed	embed?: {};
 name ./headers DataOptions.embed.header	header: string;
 name ./headers DataOptions.frames	frames: Record<string, {}>;
 name ./headers DataOptions.frames.header	header: string;
+name ./headers DataOptions.frames.headers	headers?: Readonly<Record<string, string>>;
 name ./headers DataOptions.precompressed	precompressed?: boolean;
 name ./headers FORMATS	const FORMATS: readonly [ ...("cloudflare" | "netlify" | "nginx" | "caddy")[], "json" ]
 name ./headers HOSTS	const HOSTS: readonly [ "cloudflare", "netlify", "nginx", "caddy", "none" ]
@@ -3069,6 +3073,7 @@ name ./headers RenderOptions	interface RenderOptions { }
 name ./headers RenderOptions.base	base: string;
 name ./headers RenderOptions.embedAncestors	embedAncestors?: string;
 name ./headers RenderOptions.frameAncestors	frameAncestors?: string;
+name ./headers RenderOptions.threads	threads?: "auto" | "off";
 name ./headers RenderOptions.xFrameOptions	xFrameOptions?: "keep" | "detach";
 name ./headers Rule	interface Rule { }
 name ./headers Rule.detach	detach: string[];

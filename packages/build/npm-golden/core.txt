@@ -90,6 +90,7 @@ cdn/element/sandbox-autorun-HASH.js
 cdn/element/sandbox-markup-HASH.js
 cdn/element/sandbox-network-HASH.js
 cdn/element/sandbox-renderers-HASH.js
+cdn/element/sandbox-threads-HASH.js
 cdn/element/sandbox.frame.policy-HASH.js
 cdn/element/server-HASH.js
 cdn/element/session-HASH.js
@@ -215,6 +216,7 @@ cdn/mapped/sandbox-autorun-HASH.js
 cdn/mapped/sandbox-markup-HASH.js
 cdn/mapped/sandbox-network-HASH.js
 cdn/mapped/sandbox-renderers-HASH.js
+cdn/mapped/sandbox-threads-HASH.js
 cdn/mapped/sandbox.frame.policy-HASH.js
 cdn/mapped/server-HASH.js
 cdn/mapped/session-HASH.js
@@ -481,6 +483,7 @@ dist/markdown/vite.js
 dist/sandbox/autorun/build.js
 dist/sandbox/autorun/page.js
 dist/sandbox/autorun/validate.js
+dist/sandbox/frame/copies.js
 dist/sandbox/frame/policy.js
 dist/sandbox/index.js
 dist/sandbox/markup/build.js
@@ -496,6 +499,9 @@ dist/sandbox/renderers/build.js
 dist/sandbox/renderers/page.js
 dist/sandbox/renderers/validate.js
 dist/sandbox/rules.js
+dist/sandbox/threads/build.js
+dist/sandbox/threads/page.js
+dist/sandbox/threads/validate.js
 dist/serve/index.js
 dist/static/index.js
 dist/testing/index.js

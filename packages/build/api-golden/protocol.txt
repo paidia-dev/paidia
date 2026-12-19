@@ -110,6 +110,10 @@ name . DirectoryIndex.frames.render	render: string;
 name . DirectoryIndex.frames.wasm	wasm: string;
 name . DirectoryIndex.headers	headers?: {};
 name . DirectoryIndex.headers.base	base: string;
+name . DirectoryIndex.isolatedFrames	isolatedFrames?: {};
+name . DirectoryIndex.isolatedFrames.eval	eval: string;
+name . DirectoryIndex.isolatedFrames.plain	plain: string;
+name . DirectoryIndex.isolatedFrames.wasm	wasm: string;
 name . DirectoryIndex.messages	messages?: Record<string, {}>;
 name . DirectoryIndex.messages.hash	hash: string;
 name . DirectoryIndex.messages.path	path: string;
@@ -144,6 +148,7 @@ name . DirectoryIndex.sandbox.frames.wasm	wasm: string;
 name . DirectoryIndex.sandbox.markup	markup?: "text";
 name . DirectoryIndex.sandbox.network	network?: string[];
 name . DirectoryIndex.sandbox.renderers	renderers?: "package" | string[];
+name . DirectoryIndex.sandbox.threads	threads?: "off";
 name . DirectoryIndex.version	version?: string;
 name . Encoding	type Encoding = "gzip";
 name . ErrorCodes	const ErrorCodes: Readonly<{}>

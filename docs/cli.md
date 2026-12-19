@@ -183,6 +183,7 @@ scripts that use a sink add their policies by hand; an inline frame cannot run u
 | `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
 | `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |
 | `--embed-ancestors <sources>` | Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too. |
+| `--threads off` | `off`: no frame document is isolated (D160), also where the directory was built with them: a variant that needs threads does not run, and its package's next one does. |
 | `--cdn <url>…` | A CDN prefix the page loads the elements and languages from. |
 | `--connect <source>…` | With --cdn: another source for `connect-src`. |
 | `--served-frames` | With --cdn: the frames are copied to the site (`frame-src 'self'`). |
@@ -319,6 +320,7 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 | `--renderers package\|<ids>` | The pages' `sandbox.renderers`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
 | `--autorun off` | The pages' `sandbox.autorun`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
 | `--markup text` | The pages' `sandbox.markup`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
+| `--threads off` | The pages' `sandbox.threads`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
 | `--sandbox <json>` | Every switch's value as one JSON object, as `configure({ sandbox })` takes it, a default spelled out too (what `lib.mkPlaygrounds` passes, D134); not with a switch's flag. |
 | `--modules` | Also print, for each package, the modules of the elements a playground loads and their sizes (D124). |
 | `--json` | With --modules: print them as JSON. |
@@ -365,6 +367,7 @@ missing blob, and a rule the host would refuse.
 | `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
 | `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |
 | `--embed-ancestors <sources>` | Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too. |
+| `--threads off` | `off`: no frame document is isolated (D160), also where the directory was built with them: a variant that needs threads does not run, and its package's next one does. |
 
 ## paidia worker exec
 
