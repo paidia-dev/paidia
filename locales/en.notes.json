@@ -437,6 +437,12 @@
     "placeholders": [],
     "flags": "max-length:40"
   },
+  "outputTooLong": {
+    "note": "A run was stopped because it printed too much, as a loop that prints without end does. What it printed until then stays below.",
+    "max": 70,
+    "placeholders": [],
+    "flags": "max-length:70"
+  },
   "srRunning": {
     "note": "What a screen reader hears while a run is in progress.",
     "max": 40,

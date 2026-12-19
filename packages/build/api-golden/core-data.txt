@@ -120,6 +120,7 @@ catalogue needsRenderer	key
 catalogue noGoals	key
 catalogue noVariant	key
 catalogue nothingYet	key
+catalogue outputTooLong	key
 catalogue outputsLabel	key
 catalogue packageNotLoaded	key
 catalogue passed	key

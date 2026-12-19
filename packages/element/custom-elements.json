@@ -2825,7 +2825,7 @@
             },
             {
               "name": "failed",
-              "description": "The last run did not finish: the package or the engine failed."
+              "description": "The last run did not finish: the package or the engine failed, or it printed too much."
             },
             {
               "name": "cancelled",

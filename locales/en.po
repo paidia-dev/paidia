@@ -376,6 +376,11 @@ msgstr "Could not run: {message}"
 msgid "stopped"
 msgstr "Stopped."
 
+#. A run was stopped because it printed too much, as a loop that prints without end does. What it printed until then stays below.
+#, max-length:70
+msgid "outputTooLong"
+msgstr "Stopped: the output was too long."
+
 #. What a screen reader hears while a run is in progress.
 #, max-length:40
 msgid "srRunning"

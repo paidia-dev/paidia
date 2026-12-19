@@ -719,6 +719,7 @@ The keys:
 | `couldNotRun` | `Could not run.` | A run could not start or crashed. |
 | `couldNotRunWhy` | `Could not run: {message}` | The same with the reason: {message} is what went wrong. |
 | `stopped` | `Stopped.` | The reader stopped a run. |
+| `outputTooLong` | `Stopped: the output was too long.` | A run was stopped because it printed too much, as a loop that prints without end does. What it printed until then stays below. |
 | `srRunning` | `Running…` | What a screen reader hears while a run is in progress. |
 | `srTimedOut` | `Stopped: it ran too long.` | What a screen reader hears when a run was stopped for taking too long. |
 | `srError` | `Finished with an error.` | What a screen reader hears when a run ended with an error. |

@@ -605,7 +605,7 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `ok` | The last run ended well. |
 | `error` | The last run ended with the program's error. |
 | `timeout` | The last run took longer than its limit. |
-| `failed` | The last run did not finish: the package or the engine failed. |
+| `failed` | The last run did not finish: the package or the engine failed, or it printed too much. |
 | `cancelled` | The last run was stopped. |
 | `stale` | It shows an earlier version of the code. |
 | `seeded` | It shows a seeded output. |

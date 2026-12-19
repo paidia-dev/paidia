@@ -141,6 +141,7 @@ name . Messages.needsRenderer	needsRenderer: string;
 name . Messages.noGoals	noGoals: string;
 name . Messages.noVariant	noVariant: string;
 name . Messages.nothingYet	nothingYet: string;
+name . Messages.outputTooLong	outputTooLong: string;
 name . Messages.outputsLabel	outputsLabel: string;
 name . Messages.packageNotLoaded	packageNotLoaded: string;
 name . Messages.passed	passed: string;
