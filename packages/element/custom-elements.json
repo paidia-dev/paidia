@@ -126,7 +126,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, like the tabs row; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
+              "description": "Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one."
             },
             {
               "name": "depends-on",

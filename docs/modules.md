@@ -12,7 +12,7 @@ What each weighs: [`sizes.md`](sizes.md).
 | Module | Holds | Declared by | Loads | Needs | Entry | Reach |
 |---|---|---|---|---|---|---|
 | `define` | the four elements as shells, `configure`, the style registry | the page's script | parse | – | `packages/element/define.ts` | kernel |
-| `static-sheet` | the static view: the page's `<pre>` in the code's box, the toolbar's reserved row | the page's `<link>` | parse | – | `packages/element/static.css` | data |
+| `static-sheet` | the static view: the page's `<pre>` in the code's box, its tokens' colours, the reserved place of the toolbar, the tabs and the pane | the page's `<link>` | parse | – | `packages/element/static.css` | data |
 | `upgrade` | `upgrade()`: plain code blocks, and generators' blocks, wrapped as playgrounds; the observer | `data-upgrade` on the script, `upgrade()` | parse | `define` | `packages/element/upgrade.ts` | page |
 | `controls` | `@paidia/core/controls`: what the toolbar's buttons show and do as data, `defineControl`, the indicator's words and hold (D116) | a view with controls (`<paidia-playground>`, `<paidia-output controls>`), a page's script that imports `controls.js` | near | – | `packages/element/controls.ts` | page |
 | `snapshot` | what an output holds: the snapshot's and the items' validators | `<paidia-playground>`, `<paidia-output>`, `<paidia-items>`, a page's script that imports `items.js` | near | `define` | `packages/data/snapshot.ts` | page |
