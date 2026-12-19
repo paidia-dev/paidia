@@ -16,11 +16,13 @@ import { customValues, resolveAll } from "../packages/themes/theme.ts";
 import { FULL, servePage } from "./sites.ts";
 
 // Tall enough for every playground of static.html to be seen, so each asks for its editor.
-test.use({ viewport: { width: 1280, height: 1000 } });
+test.use({ viewport: { width: 1280, height: 1100 } });
 
 const rgb = (value: string) => `rgb(${hex(value).join(", ")})`;
 
-const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare", "after-trail"];
+/** The playgrounds of static.html. */
+const FORMS = ["wrap", "attached", "classed", "bare", "trail", "attached-bare"];
+const AFTER = FORMS.map((id) => `after-${id}`);
 
 test.describe("with scripts off", () => {
   test.use({ javaScriptEnabled: false });
@@ -46,6 +48,14 @@ test.describe("with scripts off", () => {
       (await page.locator(selector).boundingBox())?.height ?? 0;
     expect((await box("#wrap")) - (await box("#wrap pre"))).toBeGreaterThanOrEqual(40);
     expect((await box("#bare")) - (await box("#bare pre"))).toBeLessThan(2);
+    // So has a bare attached block; with a frame or not, its text has the size of the wrap's.
+    const look = (selector: string, property: string) =>
+      page.locator(selector).evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), property);
+    expect(await look("#attached-bare-pre", "border-top-width")).toBe("0px");
+    for (const id of ["attached", "attached-bare"])
+      expect(await look(`#${id}-pre code`, "font-size")).toBe(
+        await look("#wrap pre code", "font-size"),
+      );
     // The code's tokens have their colours, with no preset too (one under a preset: below).
     const keyword = TOKENS.find((t) => t.name === "token-keyword")?.light as string;
     await expect(page.locator("#classed .pg-t-keyword")).toHaveCSS("color", rgb(keyword));
@@ -130,13 +140,12 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
     await route.continue();
   });
   await page.goto(`${FULL}/static.html`);
-  await expect(page.locator("paidia-playground:state(mounted)")).toHaveCount(5);
+  await expect(page.locator("paidia-playground:state(mounted)")).toHaveCount(FORMS.length);
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
   release();
-  for (const id of ["wrap", "attached", "classed", "bare", "trail"])
-    await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
+  for (const id of FORMS) await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
   await page.waitForTimeout(500);
   const seen = await page.evaluate(
     () => (window as unknown as { tops: Record<string, number[]> }).tops,

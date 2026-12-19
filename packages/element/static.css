@@ -157,18 +157,17 @@
     border-bottom: var(--_line);
     box-sizing: border-box;
   }
-  paidia-playground:not(:state(mounted)) > pre > code {
+  paidia-playground:not(:state(mounted)) > pre > code,
+  pre:has(+ paidia-playground[attach]:not(:state(mounted))) > code {
     font: inherit;
   }
   /* An attached block carries the frame and the toolbar's place itself. */
   pre:has(+ paidia-playground[attach]:not(:state(mounted))) {
-    border: var(--_line);
-    border-radius: var(--pg-radius, var(--pgd-radius));
     background:
       linear-gradient(var(--_code-bg), var(--_code-bg)) 0 var(--_bar) / 100%
       calc(100% - var(--_bar) - var(--_out, 0px)) no-repeat var(--_ground);
   }
-  pre:has(+ paidia-playground[attach]:not(:state(mounted)))::before {
+  pre:has(+ paidia-playground[attach]:not(:state(mounted)):not([chrome="none"]))::before {
     content: "";
     display: block;
     box-sizing: border-box;
@@ -188,7 +187,15 @@
   paidia-playground[depends-on]:not(:state(mounted)) > pre {
     padding-top: calc(var(--_py) + 1lh);
   }
-  /* The same two for an attached block, whose selectors weigh one class more. */
+  /* Its frame; a bare one has none, nor the toolbar's place. */
+  pre:has(+ paidia-playground[attach]:not(:state(mounted)):not([chrome="none"])) {
+    border: var(--_line);
+    border-radius: var(--pg-radius, var(--pgd-radius));
+  }
+  pre:has(+ paidia-playground[attach][chrome="none"]:not(:state(mounted))) {
+    --_bar: 0px;
+  }
+  /* The wrapping rungs and the free line, for an attached block: its selectors weigh one class more. */
   pre:has(+ paidia-playground[attach]:is([editor="none"], [editor="plain"]):not(:state(mounted))) {
     white-space: pre-wrap;
   }

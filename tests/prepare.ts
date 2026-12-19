@@ -1068,6 +1068,7 @@ await writeFile(
 // The static view (D80): a page's own `<pre><code>` as the wrap, `attach` and the language
 // class give it, drawn by static.css before and without scripts. Each is followed by a
 // paragraph whose position the tests watch. The attached and the classed one show their outputs.
+// The bare ones have no frame, toolbar or tabs.
 // The last block is the page's other code.
 await writeFile(
   join(out, "static.html"),
@@ -1099,6 +1100,9 @@ await writeFile(
     '<pre><code>echo "trail"\n\n</code></pre>',
     "</paidia-playground>",
     '<p id="after-trail">after the trailing line</p>',
+    '<pre id="attached-bare-pre"><code class="language-echo">echo "static five"</code></pre>',
+    '<paidia-playground id="attached-bare" attach base="/" chrome="none"></paidia-playground>',
+    '<p id="after-attached-bare">after the bare attach</p>',
     '<pre id="site-pre"><code><span class="pg-t-keyword">echo</span> "no playground"</code></pre>',
     "</main></body>",
     "</html>",
