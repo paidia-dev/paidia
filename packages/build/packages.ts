@@ -7,7 +7,12 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type PackageClient, type RemoteOptions, startPackage } from "../conformance/index.ts";
+import {
+  type PackageClient,
+  type RemoteOptions,
+  type StartFeatures,
+  startPackage,
+} from "../conformance/index.ts";
 import { materialize } from "./blobs.ts";
 
 /** A package of the directory's `index.json`. */
@@ -25,19 +30,21 @@ export interface PackagesOptions {
   timeoutMs: number;
   /** The remote they run through, instead of in this process. */
   remote?: RemoteOptions;
+  /** The host features they are named (none by default). */
+  features?: StartFeatures;
 }
 
 export class Packages {
   readonly #playgrounds: string;
-  readonly #start: Pick<PackagesOptions, "remote" | "timeoutMs">;
+  readonly #start: Pick<PackagesOptions, "features" | "remote" | "timeoutMs">;
   #index: Promise<Entry[]> | undefined;
   readonly #clients = new Map<string, Promise<PackageClient>>();
   /** Packages unpacked from `blobs/` for the workers, removed by `close`. */
   readonly #unpacked: string[] = [];
 
-  constructor({ playgrounds, timeoutMs, remote }: PackagesOptions) {
+  constructor({ playgrounds, timeoutMs, remote, features }: PackagesOptions) {
     this.#playgrounds = playgrounds;
-    this.#start = { timeoutMs, ...(remote ? { remote } : {}) };
+    this.#start = { timeoutMs, ...(remote ? { remote } : {}), ...(features ? { features } : {}) };
   }
 
   /** The package of `language` (its id or an alias), or undefined. */

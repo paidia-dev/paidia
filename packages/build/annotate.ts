@@ -19,7 +19,8 @@
  * `precompute` composes them; each file beside the code is a document of its own in the same
  * directory (`playground:///annotate/<n>/<path>`, the code `main<ext>` there). It is asked `textDocument/hover` for a
  * `^?` note and `textDocument/completion` for a `^|` note (the five labels that start with the word
- * before the caret, by `sortText`), and its diagnostics are awaited (`diagnosticsMs`). The build
+ * before the caret, by `sortText`), and its diagnostics are awaited (`diagnosticsMs`; while the
+ * server says it has ranges left to check, `playground/checking`, up to `timeoutMs`). The build
  * fails, naming the page, the playground and the line of the code, for an error the notes do not
  * expect (only severity 1 counts; `@errors` lists the codes exactly, `@noErrors` allows any), for
  * `@errors` codes the package did not report, for a note with no answer, and for files beside the
@@ -46,7 +47,11 @@ import {
 } from "./precompute.ts";
 
 export interface AnnotateOptions extends PrecomputeOptions {
-  /** How long to wait for a package's diagnostics after it has the document (default 3 s). */
+  /**
+   * How long to wait for a package's diagnostics once its notes are answered (default 3 s): one that
+   * says nothing by then has no error. While it says it has ranges left to check
+   * (`playground/checking`), the wait goes on; `timeoutMs` bounds it whole.
+   */
   diagnosticsMs?: number;
 }
 
@@ -121,6 +126,34 @@ const inCode = (range: Range, firstLine: number): Range => ({
 });
 
 /**
+ * The diagnostics of `uri` as the conformance kit takes them (D162): the first list, or, while the
+ * worker says it has ranges left to check, the last one once it has none. A package that publishes
+ * nothing within `diagnosticsMs`, and does not say it is still checking, reports no error. One that
+ * still checks after `timeoutMs` fails: its list is not that of the whole code.
+ */
+async function diagnosticsOf(
+  pkg: PackageClient,
+  uri: string,
+  { timeoutMs, diagnosticsMs }: { timeoutMs: number; diagnosticsMs: number },
+  where: string,
+): Promise<Diagnostic[]> {
+  const until = performance.now() + timeoutMs;
+  for (;;) {
+    const left = Math.max(1, until - performance.now());
+    try {
+      return await pkg.diagnostics(uri, { timeoutMs: Math.min(diagnosticsMs, left) });
+    } catch (error) {
+      if (!(error instanceof PlaygroundError && error.code === "timeout")) throw error;
+      if (!pkg.unchecked(uri)) return [];
+      if (performance.now() >= until)
+        throw new Error(
+          `${where}: the package was still checking the code after ${timeoutMs} ms, so its errors are not known (--timeout gives it longer, @noErrors does without them)`,
+        );
+    }
+  }
+}
+
+/**
  * Answers the notes of one element: asks the package's workers, checks the diagnostics, returns
  * the notes with their answers. Throws an `Error` that says what and where.
  */
@@ -130,9 +163,10 @@ async function answer(
   parts: ElementParts,
   uses: readonly Used[],
   notes: readonly Note[],
-  { timeoutMs, diagnosticsMs }: { timeoutMs: number; diagnosticsMs: number },
+  limits: { timeoutMs: number; diagnosticsMs: number },
   where: string,
 ): Promise<Note[]> {
+  const { timeoutMs } = limits;
   const { manifest } = pkg;
   const features = workerFeatures(pkg.initialized);
   if (parts.files && !features.includes("files"))
@@ -190,14 +224,10 @@ async function answer(
     // The diagnostics: an error the notes do not expect fails the build.
     const expected = notes.find((n) => n.kind === "expect" && n.items)?.items ?? [];
     const any = notes.some((n) => n.kind === "expect" && !n.items);
-    // A package that publishes nothing for the document within `diagnosticsMs` reports no error.
-    const published = await pkg.diagnostics(uri, { timeoutMs: diagnosticsMs }).catch((error) => {
-      if (error instanceof PlaygroundError && error.code === "timeout") return [] as Diagnostic[];
-      throw error;
-    });
-    const errors = published.filter((d) => (d.severity ?? 1) === 1);
-    const codes = errors.map((d) => (d.code === undefined ? "" : String(d.code)));
     if (!any) {
+      const published = await diagnosticsOf(pkg, uri, limits, where);
+      const errors = published.filter((d) => (d.severity ?? 1) === 1);
+      const codes = errors.map((d) => (d.code === undefined ? "" : String(d.code)));
       const first = errors.find((_, i) => !expected.includes(codes[i] as string));
       if (first) {
         const line = (first.range?.start.line ?? doc.firstLine) - doc.firstLine;
@@ -303,7 +333,7 @@ export async function annotateSite(
 ): Promise<{ pages: number; playgrounds: number }> {
   const timeoutMs = options.timeoutMs ?? 60_000;
   const warn = options.warn ?? ((m: string) => console.warn(m));
-  const packages = new Packages({ ...options, timeoutMs });
+  const packages = new Packages({ ...options, timeoutMs, features: { checking: true } });
   const problems: string[] = [];
   let pages = 0;
   let playgrounds = 0;

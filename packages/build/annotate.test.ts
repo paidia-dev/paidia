@@ -11,13 +11,18 @@ import { echoEngines } from "./fixtures.ts";
 /** A playgrounds directory with the echo fixture as its one package, and a site of one page. */
 type Block = string | { code: string; language?: string; attributes?: Record<string, string> };
 
-async function site(blocks: Block[], server?: (text: string) => string) {
+async function site(
+  blocks: Block[],
+  server?: (text: string) => string,
+  change: (source: ManifestSource) => void = () => {},
+) {
   const dir = await mkdtemp(join(tmpdir(), "annotate-"));
   const pkg = join(dir, "packages", "echo");
   await cp(join(import.meta.dirname, "..", "conformance", "fixtures", "echo"), pkg, {
     recursive: true,
   });
   const source = JSON.parse(await readFile(join(pkg, "source.json"), "utf8")) as ManifestSource;
+  change(source);
   if (server)
     await writeFile(join(pkg, "server.js"), server(await readFile(join(pkg, "server.js"), "utf8")));
   await assemble(pkg, source);
@@ -93,6 +98,41 @@ describe("notes answered at build time (D96)", () => {
     const missing = await site(["// @errors: E9\nfine\n// ^?"]);
     await expect(annotateSite(missing.out, { playgrounds: missing.dir, ...quiet })).rejects.toThrow(
       /@errors names E9, which the package did not report/,
+    );
+  });
+
+  it("waits for an error while the server says it has ranges left to check (D162)", async () => {
+    // Says the document is unchecked, publishes the empty list, then, unless it never ends, the
+    // whole list, later than `diagnosticsMs`.
+    const incremental = (block: string) =>
+      site(
+        [block],
+        (text) =>
+          text.replace(
+            "function diagnostics(uri) {",
+            `function checking(uri, ranges) {
+  send({ jsonrpc: "2.0", method: "playground/checking", params: { textDocument: { uri: uri }, ranges: ranges } });
+}
+function diagnostics(uri) {
+  checking(uri, [{ start: { line: 0, character: 0 }, end: { line: 1, character: 0 } }]);
+  send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: uri, diagnostics: [] } });
+  if (documents[uri].indexOf("endless") < 0) setTimeout(function () { whole(uri); checking(uri, []); }, 200);
+}
+function whole(uri) {`,
+          ),
+        (source) => {
+          const [variant] = source.workers[0]?.variants ?? [];
+          (variant as { features?: string[] }).features = ["checking"];
+        },
+      );
+    const limits = { warn: () => {}, diagnosticsMs: 50, timeoutMs: 1000 };
+    const late = await incremental("fine\n!bang\n// ^?");
+    await expect(annotateSite(late.out, { playgrounds: late.dir, ...limits })).rejects.toThrow(
+      /playground "p1", line 2 of the code: unexpected error: a bang/,
+    );
+    const never = await incremental("endless\n// ^?");
+    await expect(annotateSite(never.out, { playgrounds: never.dir, ...limits })).rejects.toThrow(
+      /playground "p1": the package was still checking the code after 1000 ms/,
     );
   });
 

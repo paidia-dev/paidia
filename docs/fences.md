@@ -143,7 +143,10 @@ a package whose workers do not name the feature `files`. A page whose notes all 
 left as it is. With `--engines <dir>` or `--remote <url>` (`remote` of `annotateSite`) the workers
 run through a remote ([remote.md](remote.md)), as a package with no browser variant must; `--timeout
 <ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagnosticsMs`) give a slow server longer
-([cli.md](cli.md#paidia-annotate)).
+([cli.md](cli.md#paidia-annotate)). A package that publishes no diagnostics within `--diagnostics-ms`
+has no error. One that declares `checking` and says it has ranges left to check
+([protocol.md](protocol.md), §5.2.1) is waited for until it has none, at most `--timeout`; the build
+fails if it is still checking then, unless the notes allow any error.
 
 ## `allow` and `defaults`
 

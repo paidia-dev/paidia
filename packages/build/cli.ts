@@ -790,7 +790,7 @@ const ANNOTATE = command({
       type: "string",
       value: "<ms>",
       description:
-        "How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error.",
+        "How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout in all; if it is not done by then, the command fails.",
     },
   },
   async run({ positionals, values }, io) {
