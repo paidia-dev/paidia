@@ -71,6 +71,19 @@ describe("the kernel's browser entry (D111)", () => {
     expect(error.message).toMatch(/a\.html never spoke, and why is not known: .*did not load/);
   });
 
+  it("says that a page isolated whole does not load a frame of the default's", async () => {
+    const policy = "sandbox allow-scripts; frame-ancestors 'self'";
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response("", { headers: { "Content-Security-Policy": policy } }),
+    );
+    vi.stubGlobal("crossOriginIsolated", true);
+    const error = await kernel.diagnoseSandbox("https://site.example/frame/wasm/a.html");
+    vi.unstubAllGlobals();
+    expect(error.code).toBe("frame-blocked");
+    expect(error.message).toMatch(/cross-origin isolated .*Isolate only the pages/);
+  });
+
   it("says that an output is not drawn when its frame has no document", async () => {
     const said = vi.spyOn(console, "error").mockImplementation(() => {});
     const missing = new Error("no index");

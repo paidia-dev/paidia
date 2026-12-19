@@ -621,17 +621,15 @@ async function builtRules(loaded: Loaded): Promise<Rule[]> {
 }
 
 /** The headers a frame or the embed page must be sent with, by name. */
-const GUARDED = [
+const GUARDED: readonly string[] = [
   "Content-Security-Policy",
   "Permissions-Policy",
   "Document-Isolation-Policy",
-] as const;
-/** An isolated frame's besides (D160): sent wrong, a page isolated whole does not load it. */
-const ISOLATED_GUARDED = [
-  ...GUARDED,
-  "Cross-Origin-Embedder-Policy",
-  "Cross-Origin-Resource-Policy",
-] as const;
+];
+/** A frame's besides: with the site's, WebKit gives its workers shared memory (D7). */
+const FRAME_GUARDED: readonly string[] = [...GUARDED, "Cross-Origin-Embedder-Policy"];
+/** An isolated frame's besides (D160): without it, a page isolated whole does not load it. */
+const ISOLATED_GUARDED: readonly string[] = [...FRAME_GUARDED, "Cross-Origin-Resource-Policy"];
 
 /**
  * Each frame document and the embed page, as the host serves them: `_headers` applied as the host
@@ -652,7 +650,7 @@ const frameHeadersCheck: Check = async (loaded) => {
   const findings: Finding[] = [];
   const documents = listedFrames(index).map(({ policy, path, isolated }) => ({
     name: `frame ${policy}`,
-    guarded: isolated ? ISOLATED_GUARDED : GUARDED,
+    guarded: isolated ? ISOLATED_GUARDED : FRAME_GUARDED,
     paths: [`${base}${path}`, `${base}${path}`.replace(/\.html$/, "")],
   }));
   if ((await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile())

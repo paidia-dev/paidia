@@ -189,6 +189,20 @@ test("on a page its site isolates whole, every browser runs the threads", {
   expect(await run(page, "#t", THREADED)).toMatchObject({ index: 0 });
 });
 
+test("foreign code does not run on a site that isolates every path, and the message says why", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${whole.url}/escape.html`);
+  const link = await sharePayload(page, "escape", `site=${whole.url}`);
+  await page.goto("about:blank");
+  await page.goto(`${whole.url}/escape.html#pg.x=${link}`);
+  await expect(page.locator("#x .cm-content")).toContainText("site=");
+  // Its frame, the default's, sends no header that would let the page load it: WebKit would give the
+  // frame's workers shared memory, in what may be the page's process.
+  expect(await escapeRows(page, "#x")).toEqual([]);
+  await expect(page.locator("#x .pg-output")).toContainText("cross-origin isolated");
+});
+
 for (const where of ["isolated by its own header", "on a page isolated whole"] as const)
   test(`a hostile package cannot get out of a frame ${where}: the threads table`, {
     tag: "@cross-browser",

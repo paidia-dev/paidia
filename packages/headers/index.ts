@@ -26,7 +26,8 @@
  * inline script and WebAssembly. So their rule detaches the site's CSP
  * where the host supports it (`_headers`' `! Content-Security-Policy`).
  * Every rule also detaches Cross-Origin-Resource-Policy before setting it,
- * so that a host that joins rules sends one valid value (see `headersData`).
+ * so that a host that joins rules sends one valid value (see `headersData`),
+ * and a frame's rule the headers that isolate a document (`ISOLATING`).
  * `X-Frame-Options` is left alone by default (`xFrameOptions: "keep"`):
  * `frame-ancestors` overrides it in every browser, and some hosts refuse to
  * let a site change it (D18). `"detach"` removes it from the frames.
@@ -192,6 +193,13 @@ export function normaliseBase(base: string): string {
 }
 
 /**
+ * The headers that isolate a document, so that its workers share memory. Every frame's rule takes
+ * away the site's (D7, D109 row 25): only the threads frames have them, from their own rule (D160),
+ * where the site's `require-corp` joined to it would be no valid policy.
+ */
+const ISOLATING = ["Cross-Origin-Embedder-Policy", "Document-Isolation-Policy"];
+
+/**
  * The rules of a playgrounds directory, relative to it. Options that would write what
  * `validateHeadersData` refuses are a `TypeError`.
  */
@@ -210,11 +218,7 @@ export function headersData(options: DataOptions): HeadersData {
   const list: Rule[] = [
     ...Object.entries(options.frames).map(([policy, frame]) => ({
       pattern: `frame/${policy}/*`,
-      // What a switch's frame sets itself replaces the site's, as CORP does: `require-corp` twice is
-      // no valid policy either, and the frame would not load (D160).
-      detach: [
-        ...new Set(["Content-Security-Policy", ...detach, ...Object.keys(frame.headers ?? {})]),
-      ],
+      detach: ["Content-Security-Policy", ...detach, ...ISOLATING],
       set: {
         ...common,
         "Content-Security-Policy": frame.header,
@@ -446,9 +450,6 @@ function headerBase(base: string): string {
     );
   return normal;
 }
-
-/** The headers that isolate a frame document (D160). */
-const ISOLATING = ["Document-Isolation-Policy", "Cross-Origin-Embedder-Policy"];
 
 /**
  * The rules under a base: patterns absolute, the frames and the framed embed's page with their
@@ -789,9 +790,9 @@ export function toCaddy(list: Rule[]): string {
       const lines = Object.entries(rule.set).map(
         ([name, value]) => `\t>${name} ${caddyValue(rule, name, value)}`,
       );
-      // Caddy replaces what a rule sets, so only a name it does not set is detached. It cannot
-      // defer a deletion (`->Name` reads as a header named `>Name`), so that runs in its handler's
-      // order, not last.
+      // Caddy replaces what a rule sets, so only a name it does not set is detached. It runs a
+      // deletion as the response is written, after the site's own `header`, unless that is deferred
+      // in a `route` around this snippet.
       const detached = rule.detach
         .filter((name) => !(name in rule.set))
         .map((name) => `\nheader @paidia${i} -${name}`)

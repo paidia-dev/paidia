@@ -1,6 +1,8 @@
 /paidia/frame/wasm/*
   ! Content-Security-Policy
   ! Cross-Origin-Resource-Policy
+  ! Cross-Origin-Embedder-Policy
+  ! Document-Isolation-Policy
   X-Content-Type-Options: nosniff
   Cross-Origin-Resource-Policy: same-origin
   Content-Security-Policy: default-src 'none'; script-src 'sha256-HASH' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'
@@ -9,6 +11,8 @@
 /paidia/frame/eval/*
   ! Content-Security-Policy
   ! Cross-Origin-Resource-Policy
+  ! Cross-Origin-Embedder-Policy
+  ! Document-Isolation-Policy
   X-Content-Type-Options: nosniff
   Cross-Origin-Resource-Policy: same-origin
   Content-Security-Policy: default-src 'none'; script-src 'sha256-HASH' blob: 'wasm-unsafe-eval' 'unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'
@@ -17,6 +21,8 @@
 /paidia/frame/plain/*
   ! Content-Security-Policy
   ! Cross-Origin-Resource-Policy
+  ! Cross-Origin-Embedder-Policy
+  ! Document-Isolation-Policy
   X-Content-Type-Options: nosniff
   Cross-Origin-Resource-Policy: same-origin
   Content-Security-Policy: default-src 'none'; script-src 'sha256-HASH' blob:; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'
@@ -25,6 +31,8 @@
 /paidia/frame/render/*
   ! Content-Security-Policy
   ! Cross-Origin-Resource-Policy
+  ! Cross-Origin-Embedder-Policy
+  ! Document-Isolation-Policy
   X-Content-Type-Options: nosniff
   Cross-Origin-Resource-Policy: same-origin
   Content-Security-Policy: default-src 'none'; script-src 'sha256-HASH' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'

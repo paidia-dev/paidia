@@ -196,9 +196,9 @@ value that holds one.
 
 ## Caddy
 
-`headers/Caddyfile` is a snippet for the site block. Caddy cannot defer a deletion, so with
-`--x-frame-options detach` the frames' `-X-Frame-Options` runs before the site's own header:
-set the site's `X-Frame-Options` outside the frame paths. Each value is written so Caddy sends it as it is
+`headers/Caddyfile` is a snippet for the site block. A header that it removes from the frames (`header
+@paidia0 -Cross-Origin-Embedder-Policy`) is gone whether the site's own `header` or a server behind
+`reverse_proxy` set it. Each value is written so Caddy sends it as it is
 (quoted, `"` escaped); `--for caddy` refuses a value with `{` or `}` (a placeholder, which no
 escape keeps out of a header value) or with a backslash before a quote or at its end.
 
@@ -267,16 +267,24 @@ the package's next variant runs.
 
 Firefox and WebKit run threads only on a page that your site isolates whole, which the elements find
 out by themselves: send the page `Cross-Origin-Opener-Policy: same-origin` and
-`Cross-Origin-Embedder-Policy: require-corp`. It costs that page:
+`Cross-Origin-Embedder-Policy: require-corp`. Isolate only the pages that need threads: ordinary playgrounds
+keep working on the others. It costs that page:
 
 - Its own process, perhaps: there Firefox and WebKit may run the threads beside the page, with a
   precise clock ([sandbox.md](sandbox.md#threads)). A site that shows strangers' Markdown sets
   `threads: "off"`.
-- The default's frames, which send no `Cross-Origin-Embedder-Policy`: variants that need no threads,
-  foreign code and renderers do not run there.
+- The default's frames: variants that need no threads, foreign code and renderers do not run there.
+  The rendered rules take the site's `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy` off
+  them, also where the site sends these on every path: in WebKit every program, foreign code too,
+  would otherwise share memory. `verify` fails a frame served with either.
 - Files from another origin without `Cross-Origin-Resource-Policy: cross-origin` or CORS, and frames
   from another site (a video, a payment form) without `Cross-Origin-Embedder-Policy`.
 - `window.opener` between it and windows of another origin: sign-in popups may stop working.
+
+The rules cannot take away what is added after them: by an edge function or a proxy in front, nginx's
+`add_header_inherit merge`, or a deferred `header` in a Caddy `route` around the snippet. Leave the
+directory's `frame/` out of each. A service worker that isolates the page does not reach the frames, so
+ordinary playgrounds stop there too.
 
 ## A remote behind the proxy
 

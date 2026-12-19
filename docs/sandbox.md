@@ -29,6 +29,9 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   denies each feature every tested browser knows (camera, microphone, geolocation, `sync-xhr`,
   payment and the rest; `DENY_ALL_FEATURES`). A host that sends no headers (docs/hosts.md) loses this header and
   keeps the rest.
+- **With no shared memory.** The rendered headers take the site's `Cross-Origin-Embedder-Policy` and
+  `Document-Isolation-Policy` off every frame document, so none shares memory or has the precise
+  clock that comes with it, but the ones made for threads ("Threads").
 - **Page-side code from a CDN checked by hash.** Through `embed.js` or `defineFrom()`, every
   module runs only with its SHA-384 from the pinned table, and modules import each other through
   the page's import map, never relative to the address a response came from: whatever a CDN
@@ -184,8 +187,8 @@ page itself gets no header and does not change.
 - **Text from strangers.** A site that shows other people's Markdown sets `threads: "off"` beside
   `autorun: "off"`: a fence of the page's is the page's code, and runs in these frames.
 - **Where it runs.** In Chromium, which implements the policy, and in every browser on a page that your
-  site isolates whole ([hosts.md](hosts.md#threads)). Elsewhere, for foreign code and on a page with a
-  `network` list, the package's next variant runs, and `snapshot.variant` says why. Frames written into the
+  site isolates whole, where no other variant runs ([hosts.md](hosts.md#threads)). Elsewhere, for
+  foreign code and on a page with a `network` list, the package's next variant runs, and `snapshot.variant` says why. Frames written into the
   page (`srcdoc`) and the elements loaded from a CDN have no isolated frame: `paidia frames` writes none,
   and only a directory that holds a package with a threaded build lists them.
 - **Turning it off.** `configure({ sandbox: { threads: "off" } })`, and the directory built with
@@ -482,6 +485,10 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   with no shared memory and coarse timers (`frameSite`, above, is the plan for a site that asks). On a
   page isolated whole, a threaded variant's frame has both shared memory and a precise clock
   ("Threads").
+- **Isolating headers added after the rules.** An edge function or proxy that puts
+  `Cross-Origin-Embedder-Policy` on every response puts it on the frame documents too, and WebKit then
+  gives every program shared memory, foreign code included: leave the directory's `frame/` out of it
+  ([hosts.md](hosts.md#threads)).
 - **What a link carries.** A site package's Markdown can put in a link what its server saw, in a
   query and fragment of up to 64 characters.
 - **Words around a control.** A content author can place a control among misleading words; a

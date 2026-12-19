@@ -266,7 +266,7 @@ describe("a package with a variant that needs threads (D160)", () => {
     ]) {
       expect(index.isolatedFrames).toBeUndefined();
       expect(await readdir(join(out, "frame"))).toEqual(["eval", "plain", "render", "wasm"]);
-      expect(JSON.stringify(data)).not.toContain(ISOLATING);
+      expect(JSON.stringify(data)).not.toContain(`"${ISOLATING}":`);
     }
   });
 
@@ -295,6 +295,13 @@ describe("a package with a variant that needs threads (D160)", () => {
       await serve("auto", "", (text) => text.replaceAll(from, to));
       expect((await failed()).join(), name).toContain(
         `is served with a ${name} other than its own`,
+      );
+    }
+    // Nor may a default frame keep the site's.
+    for (const name of [COEP, ISOLATING]) {
+      await serve("auto", `/*\n  ${name}: x\n`, (text) => text.replaceAll(`  ! ${name}\n`, ""));
+      expect(await failed(), name).toContainEqual(
+        expect.stringMatching(new RegExp(`${name} other than its own: x…$`)),
       );
     }
   });

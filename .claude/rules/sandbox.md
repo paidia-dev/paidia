@@ -54,7 +54,10 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   program. Running needs the reader's action.
 - **No cross-origin isolation in the default's frames, and no header on the page.** Only a site
   package's variant that needs threads gets an isolated frame (`frame/threads/`, D109 row 31, D160):
-  still `sandbox="allow-scripts"`, opaque, with the default's policy; foreign code never does. A package
+  still `sandbox="allow-scripts"`, opaque, with the default's policy; foreign code never does. Every
+  frame's rule detaches the site's `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy` (D109
+  row 25), and `verify` fails a frame served with the site's: on a page isolated whole only threaded
+  variants run. A package
   has a variant without threads, or runs nowhere in browsers that isolate no frame.
 - **A remote is opened by the page's kernel (`kernel/launch-remote.ts`), on the reader's
   action or a marked block's autorun (D123).** Never from a frame or a worker; never before

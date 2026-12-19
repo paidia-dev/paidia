@@ -45,7 +45,12 @@ describe("headers", () => {
     const [wasm, evaluates] = fixture;
     expect(wasm?.pattern).toBe("/paidia/frame/wasm/*");
     expect(evaluates?.pattern).toBe("/paidia/frame/eval/*");
-    expect(wasm?.detach).toEqual(["Content-Security-Policy", "Cross-Origin-Resource-Policy"]);
+    expect(wasm?.detach).toEqual([
+      "Content-Security-Policy",
+      "Cross-Origin-Resource-Policy",
+      "Cross-Origin-Embedder-Policy",
+      "Document-Isolation-Policy",
+    ]);
     expect(wasm?.set["Content-Security-Policy"]).toMatch(/; frame-ancestors 'self'$/);
     expect(wasm?.set["Content-Security-Policy"]).toContain("sandbox allow-scripts");
     expect(
@@ -93,6 +98,27 @@ describe("headers", () => {
     const off = rulesFor(data, { base: "/", threads: "off" });
     expect(renderFor("caddy", off)).toContain(`\nheader @paidia2 -${COEP}\n`);
     expect(renderFor("nginx", off)).not.toContain(COEP);
+  });
+
+  it("take the site's isolation away from every frame, and from nothing else (D7, D109 row 25)", () => {
+    const isolating = {
+      "Cross-Origin-Embedder-Policy": "require-corp",
+      "Document-Isolation-Policy": "isolate-and-require-corp",
+    };
+    const kinds = { ...frames, render: frames.wasm, "network/wasm": frames.wasm };
+    const all = rulesFor(headersData({ frames: kinds }), { base: "/" });
+    const sites = { pattern: "/*", detach: [], set: isolating };
+    for (const kind of Object.keys(kinds)) {
+      const sent = headersAt(`/frame/${kind}/a.html`, [sites, ...all]);
+      for (const name of Object.keys(isolating)) expect(sent, kind).not.toHaveProperty(name);
+    }
+    expect(headersAt("/blobs/a", [sites, ...all])).toMatchObject(isolating);
+    for (const name of Object.keys(isolating)) {
+      expect(toHeadersFile(all).split(`  ! ${name}\n`)).toHaveLength(5);
+      expect(toCaddy(all)).toContain(`\nheader @paidia0 -${name}\n`);
+      // A location that sets a header inherits none.
+      expect(toNginx(all)).not.toContain(name);
+    }
   });
 
   it("deny every feature to a frame document, and only to those (D105)", () => {

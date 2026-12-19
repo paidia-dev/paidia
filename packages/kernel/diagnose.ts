@@ -6,7 +6,7 @@ import { PlaygroundError } from "../protocol/error.ts";
 
 /**
  * What the page finds when it fetches a frame document itself (docs/plan.md
- * D69): `frame-blocked` when the fetch fails, `frame-headers` when the
+ * D69): `frame-blocked` when the fetch fails or the page is isolated whole, `frame-headers` when the
  * response lacks the frame's own policy or forbids the page, `frame-silent`
  * when the headers are right and the frame still never spoke.
  */
@@ -50,9 +50,15 @@ export async function diagnoseSandbox(url: string): Promise<PlaygroundError> {
       `the sandbox frame ${url} comes with Content-Security-Policy frame-ancestors 'none', which forbids the page; expected 'self'`,
       where,
     );
+  if (globalThis.crossOriginIsolated && !response.headers.has("cross-origin-embedder-policy"))
+    return new PlaygroundError(
+      "frame-blocked",
+      `the sandbox frame ${url} does not load on this page, which is cross-origin isolated (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy): only a variant that needs threads runs there. Isolate only the pages that need threads (docs/hosts.md, "Threads")`,
+      where,
+    );
   return new PlaygroundError(
     "frame-silent",
-    `the sandbox frame ${url} has the right headers and never spoke: a content blocker stopped it, or the embedder (an Electron webview, say) runs no script in a sandboxed frame`,
+    `the sandbox frame ${url} has the right headers and never spoke: a content blocker or the page's Cross-Origin-Embedder-Policy stopped it, or the embedder (an Electron webview, say) runs no script in a sandboxed frame`,
     where,
   );
 }
