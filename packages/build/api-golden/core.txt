@@ -1604,6 +1604,7 @@ name . PlaygroundCore.id	readonly id: string | undefined;
 name . PlaygroundCore.insertText	insertText(text: string, options?: { at?: "cursor" | "end"; }): Promise<boolean>;
 name . PlaygroundCore.isLive	isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
 name . PlaygroundCore.isStale	isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
+name . PlaygroundCore.label	readonly label: string | undefined;
 name . PlaygroundCore.language	readonly language: LanguageInfo | undefined;
 name . PlaygroundCore.live	live: Live;
 name . PlaygroundCore.load	readonly load: LoadMode;
