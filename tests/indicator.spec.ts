@@ -3,7 +3,7 @@
  * code's box is the same before Run, during the download, while running, after the output,
  * after a failure and after Reset; a fast download shows nothing; reduced motion slows the
  * turn; the live region says the status; the static and the mounted view lay out the toolbar
- * alike; and the recipe of docs/styling.md works on a page.
+ * alike; an output's own toolbar has its place from the pane's first paint; and the recipe of docs/styling.md works on a page.
  */
 import { expect, type Page, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
@@ -84,6 +84,42 @@ test("the code's box stays through download, run, output and Reset; the indicato
 
   await a.locator(".pg-reset").click();
   expect(await boxes(page, "a")).toEqual(before);
+});
+
+test("an output's own toolbar has its place before it loads: what is below never moves", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The pane is drawn before the package says which outputs it has, and before the toolbar's chunk.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/manifest.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`${FULL}/indicator.html`);
+  const pane = page.locator("#pane");
+  await expect(pane.locator(".pg-output")).toBeVisible();
+  // Every height of the pane from here on, in each frame.
+  await page.evaluate(() => {
+    const w = window as unknown as { heights: number[] };
+    w.heights = [];
+    const tick = () => {
+      const now = document.getElementById("pane")?.getBoundingClientRect().height ?? 0;
+      if (w.heights.at(-1) !== now) w.heights.push(now);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  release();
+  await expect(pane.locator(".pg-run")).toBeVisible();
+  await expect(pane.locator(".pg-placeholder")).toBeVisible();
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  const heights = await page.evaluate(() => (window as unknown as { heights: number[] }).heights);
+  expect(heights, JSON.stringify(heights)).toHaveLength(1);
 });
 
 test("a failure is words below the code and a cross on the indicator, and nothing moves", async ({

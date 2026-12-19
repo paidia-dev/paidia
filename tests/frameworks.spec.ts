@@ -221,11 +221,14 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     const element = page.locator("paidia-playground#lesson");
     await page.goto(`${FRAMEWORKS}/${framework}-views/`);
     await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
-    // By key: the button sits below the outputs, which grow once the package is loaded, and a
-    // pointer's press and release would fall on two places.
+    // From here on nothing above the button moves while the package loads (D106), so a press finds
+    // it. Vue's and Svelte's pages have files and a note, which the editor draws above and in the code.
+    for (const output of await page.locator("paidia-output").all())
+      await expect(output.locator(".pg-output")).toBeVisible();
+    if (framework === "vue" || framework === "svelte")
+      await expect(element.locator(".pg-note-completion")).toBeVisible();
     const rich = page.locator("#rich");
-    await expect(rich).toBeEnabled();
-    await rich.press("Enter");
+    await rich.click();
     const shout = page.locator("#shout");
     // The site's own context reaches the component, with the item's language and output.
     await expect(shout).toHaveText("ocean|echo|rich|# setup <b>");
@@ -237,7 +240,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     await element.evaluate((el) => {
       (el as unknown as { setup: string }).setup = "# again";
     });
-    await rich.press("Enter");
+    await rich.click();
     await expect(shout).toHaveText("ocean|echo|rich|# again");
     await expect(shout).toHaveCount(1);
     expect(found, found.join("\n")).toEqual([]);

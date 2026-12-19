@@ -282,12 +282,14 @@
       var(--pg-border, var(--pgd-border));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
-  /* The toolbar keeps a control's line while its controls load: the code does not move (D106, D140). */
-  .pg-toolbar {
+  /* A toolbar keeps a control's line while its controls load: nothing below it moves (D106, D140). */
+  .pg-toolbar,
+  .pg-pane-toolbar {
     min-block-size: var(--pg-control-height, var(--pgd-control-height));
   }
   @media (pointer: coarse) {
-    .pg-toolbar {
+    .pg-toolbar,
+    .pg-pane-toolbar {
       min-block-size: 44px;
     }
   }
@@ -636,6 +638,22 @@
   .pg-output {
     padding: var(--pg-space-3, var(--pgd-space-3)) var(--pg-pad, var(--pgd-pad));
     min-height: var(--pg-space-6, var(--pgd-space-6));
+  }
+  /* With a toolbar of its own, the empty pane keeps its height below it: "Press Run" moves nothing (D106). */
+  .pg-output:has(> .pg-pane-toolbar) {
+    --_ctl: var(--pg-control-height, var(--pgd-control-height));
+    min-height: calc(
+      2 *
+      var(--pg-space-2, var(--pgd-space-2)) +
+      var(--_ctl) +
+      var(--pg-border-width, var(--pgd-border-width)) +
+      var(--pg-space-6, var(--pgd-space-6))
+    );
+  }
+  @media (pointer: coarse) {
+    .pg-output:has(> .pg-pane-toolbar) {
+      --_ctl: 44px;
+    }
   }
   .pg-output.pg-bare,
   .pg-items.pg-bare {

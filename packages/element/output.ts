@@ -33,6 +33,11 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
   #toolbar: PaneToolbar | undefined;
   #stopMessages: (() => void) | undefined;
   #toolbarLoading = false;
+  /**
+   * The toolbar's place, a row of its height, from the pane's first paint until the toolbar is
+   * drawn in it: nothing moves when the package and the toolbar's chunk arrive (D106).
+   */
+  readonly #place = h("div", { class: "pg-pane-toolbar", part: "toolbar" });
   #stopSize: (() => void) | undefined;
   #off: (() => void) | undefined;
   #messages = createViewMessages();
@@ -134,13 +139,18 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
     set(pane.root, "lang", spoken.lang);
     set(pane.root, "dir", spoken.dir);
     pane.update();
-    // The toolbar is a module of its own, loaded when the output has one.
-    if (
-      this.host.hasAttribute("controls") &&
-      !this.#toolbar &&
-      !this.#toolbarLoading &&
-      pg.outputs.some((o) => o.id === this.#boundOutput)
-    ) {
+    if (this.host.hasAttribute("controls") && !this.#toolbar) this.#drawToolbar(pg, pane);
+    this.#toolbar?.update();
+  }
+
+  /** The toolbar's place, and the toolbar in it: a module of its own, loaded when the output has one. */
+  #drawToolbar(pg: Model, pane: Pane): void {
+    // Only the loaded package says which outputs it has: until then the place is kept.
+    const known = pg.language !== undefined;
+    const its = pg.outputs.some((o) => o.id === this.#boundOutput);
+    if (known && !its) this.#place.remove();
+    else if (this.#place.parentNode !== pane.root) pane.root.prepend(this.#place);
+    if (its && !this.#toolbarLoading) {
       this.#toolbarLoading = true;
       void TOOLBAR.load().then(
         (createPaneToolbar) => {
@@ -149,14 +159,13 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
           this.#toolbar = createPaneToolbar(pg, this.#boundOutput, () =>
             this.#messages.translator(),
           );
-          pane.root.prepend(this.#toolbar.node);
+          this.#place.replaceWith(this.#toolbar.node);
         },
         () => {
           this.#toolbarLoading = false;
         },
       );
     }
-    this.#toolbar?.update();
   }
 
   #sync(): void {
