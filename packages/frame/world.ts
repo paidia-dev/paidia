@@ -3,7 +3,9 @@
  * before its entry: `fetch` of its own files and nothing else, `importScripts`
  * of its own scripts, `self.playground.{files,url,starting}`, its first
  * messages kept until it listens, and, in the sandbox frame, the frame's
- * compiled WebAssembly for the package's files (docs/plan.md D161). Shared by
+ * compiled WebAssembly for the package's files (docs/plan.md D161); where
+ * workers share memory, what an Emscripten `-pthread` build starts its threads
+ * with (D160). Shared by
  * the sandbox frame's bootstrap (a blob: worker in the browser) and the
  * conformance kit (a Node worker thread), so that the kit checks a package in
  * the world it will have.
@@ -38,6 +40,8 @@ export interface WorldScope {
   fetch: (input: unknown, init?: unknown) => Promise<Response>;
   WebAssembly?: WorldWasm;
   Response?: typeof Response;
+  URL?: typeof URL;
+  Worker?: typeof Worker;
   importScripts?: (...urls: string[]) => void;
   addEventListener(type: string, listener: unknown, options?: unknown): void;
   removeEventListener(type: string, listener: unknown, options?: unknown): void;
@@ -68,6 +72,13 @@ export interface WorldOptions {
    * (`connect-src`) is what holds the line; the world only passes a listed origin on.
    */
   network?: readonly string[];
+  /**
+   * The workers here share memory (an isolated frame, D160): module workers start from the
+   * package's files, and `new URL(path, import.meta.url)` finds a file beside the module. The
+   * function is the first code of the classic worker that stands for a module worker: it is put there
+   * as source, so it uses nothing from outside its body, and runs the module at `url`.
+   */
+  threads?: (url: string) => void;
   /**
    * The frame's compilation of one of the package's files (D161), named by its path or by bytes
    * that may be one (transferred to the frame, and given back), with the compile options: its
@@ -202,6 +213,57 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     },
     ...(options.node ? { node: options.node } : {}),
   });
+
+  // Threads (D160): an Emscripten `-pthread` ES module names its own file with
+  // `new URL("x.mjs", import.meta.url)` and starts it as module workers. A `blob:` URL is no base for
+  // a path, and a browser refuses a module worker from one in an opaque origin: so the path is
+  // found beside the module among the package's files, and a classic worker imports the module.
+  const PlatformURL = scope.URL;
+  const PlatformWorker = scope.Worker;
+  const bootModule = options.threads;
+  if (bootModule && PlatformURL !== undefined && PlatformWorker !== undefined) {
+    /** The URL of the package's file that `path` names beside the file at `base`; undefined for anything else. */
+    const beside = (path: unknown, base: unknown): string | undefined => {
+      const from = byUrl.get(String(base));
+      if (from === undefined || /^[a-z][a-z0-9+.-]*:|^\//i.test(String(path))) return undefined;
+      // A host that is never asked: only the path's dots are resolved.
+      const { pathname } = new PlatformURL(String(path), `http://package.invalid/${from}`);
+      try {
+        const file = decodeURIComponent(pathname.slice(1));
+        return files.has(file) ? urlOf(file) : undefined;
+      } catch {
+        // A stray `%`: no file's name, so the platform answers, with its `TypeError`.
+        return undefined;
+      }
+    };
+    scope.URL = new Proxy(PlatformURL, {
+      construct(target, args, newTarget) {
+        const known = args.length > 1 ? beside(args[0], args[1]) : undefined;
+        return Reflect.construct(target, known === undefined ? args : [known], newTarget) as URL;
+      },
+    });
+    const boots = new Map<string, string>();
+    const bootOf = (url: string): string => {
+      let boot = boots.get(url);
+      if (boot === undefined) {
+        const source = `(${bootModule.toString()})(${JSON.stringify(url)});`;
+        boot = PlatformURL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+        boots.set(url, boot);
+      }
+      return boot;
+    };
+    scope.Worker = new Proxy(PlatformWorker, {
+      construct(target, args, newTarget) {
+        const [input, given] = args as [unknown, WorkerOptions | undefined];
+        const path = resolve(input);
+        const url = path === undefined ? String(input) : urlOf(path);
+        // Only a `blob:` URL: the frame's policy refuses any other, as it did.
+        const booted = given?.type === "module" && url.startsWith("blob:");
+        const started = booted ? [bootOf(url), { ...given, type: "classic" }] : [url, given];
+        return Reflect.construct(target, started, newTarget) as Worker;
+      },
+    });
+  }
 
   // WebAssembly (D161): one of the package's files comes compiled from the frame, which compiled
   // it from the file it holds and keeps the Module for as long as it lives, so a worker started

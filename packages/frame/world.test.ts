@@ -61,6 +61,67 @@ describe("the worker's world", () => {
   });
 });
 
+describe("the world of a worker that shares memory (D160)", () => {
+  /** The world of a package with a threaded ES module, and the workers it starts. */
+  function threaded(shares = true) {
+    const made: { url: string; options: WorkerOptions | undefined }[] = [];
+    class PlatformWorker {
+      constructor(url: string, options?: WorkerOptions) {
+        made.push({ url, options });
+      }
+    }
+    const scope = {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      onmessage: null,
+      URL,
+      Worker: PlatformWorker,
+    } as unknown as WorldScope & { URL: typeof URL; Worker: typeof Worker };
+    const paths = ["lib/engine.mjs", "lib/engine.worker.mjs"];
+    installWorld(scope, {
+      files: new Map(paths.map((path) => [path, new Blob([path])])),
+      url: (path) => `blob:null/${path.replaceAll("/", "-")}`,
+      refused: () => {},
+      ...(shares ? { threads: (url: string) => void url } : {}),
+    });
+    // As a module of the package reads it: the blob: URL it was imported from.
+    const meta = (scope as unknown as { playground: { url(path: string): string } }).playground.url(
+      "lib/engine.mjs",
+    );
+    return { scope, made, meta };
+  }
+
+  it("finds a file beside the module that names it, and leaves every other URL to the platform", () => {
+    const { scope, meta } = threaded();
+    const href = (path: string, base?: string) => new scope.URL(path, base).href;
+    expect(href("engine.worker.mjs", meta)).toBe("blob:null/lib-engine.worker.mjs");
+    expect(href("../lib/engine.mjs", meta)).toBe(meta);
+    expect(href("a", "https://example.org/b/")).toBe("https://example.org/b/a");
+    expect(href("https://example.org/x", meta)).toBe("https://example.org/x");
+    for (const none of ["absent.mjs", "100%.mjs"])
+      expect(() => href(none, meta), none).toThrow(TypeError);
+    expect(new scope.URL("https://example.org/")).toBeInstanceOf(URL);
+  });
+
+  it("starts a module worker as a classic one that imports the module, and a classic one as it is", async () => {
+    const { scope, made, meta } = threaded();
+    new scope.Worker(new scope.URL("engine.worker.mjs", meta), { type: "module", name: "t" });
+    new scope.Worker("lib/engine.worker.mjs");
+    expect(made[0]?.options).toEqual({ type: "classic", name: "t" });
+    expect(made[0]?.url).toMatch(/^blob:/);
+    const source = await (await fetch(made[0]?.url as string)).text();
+    expect(source).toContain('("blob:null/lib-engine.worker.mjs")');
+    expect(made[1]).toEqual({ url: "blob:null/lib-engine.worker.mjs", options: undefined });
+  });
+
+  it("changes neither where workers share no memory", () => {
+    const { scope, made } = threaded(false);
+    expect(scope.URL).toBe(URL);
+    new scope.Worker("x.js", { type: "module" });
+    expect(made).toEqual([{ url: "x.js", options: { type: "module" } }]);
+  });
+});
+
 /** `answer`, a module that returns `value`: 39 bytes whatever the value. */
 const answerWasm = (value: number) =>
   new Uint8Array([
