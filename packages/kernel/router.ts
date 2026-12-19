@@ -98,8 +98,8 @@ export class Router implements Channel {
   readonly #fromWorkers = new Map<string, { worker: RoutedWorker; id: Id }>();
   #nextServerId = 1;
   readonly #handlers = new Map<RoutedWorker, (m: string) => void>();
-  /** A message from the workers, for who drives them by objects. */
-  onMessage: (message: Message, from?: Speaker) => void = () => {};
+  /** A message from the workers, for who drives them by objects; `length`, its JSON's, if one worker said it. */
+  onMessage: (message: Message, from?: Speaker, length?: number) => void = () => {};
   /** Malformed messages, for the host to report. */
   onMalformed: (worker: string, reason: string) => void = () => {};
 
@@ -200,13 +200,13 @@ export class Router implements Channel {
     return this.#serving(row?.role === "outputs" ? "outputs" : "lsp");
   }
 
-  #emit(message: Message, worker?: RoutedWorker): void {
+  #emit(message: Message, worker?: RoutedWorker, length?: number): void {
     const from = worker && {
       id: worker.id,
       serves: worker.serves,
       initialized: this.#initResults.has(worker.id),
     };
-    this.onMessage(message, from);
+    this.onMessage(message, from, length);
     if (this.#listeners.size > 0) this.#listeners.emit(textOf(message));
   }
 
@@ -339,7 +339,7 @@ export class Router implements Channel {
       this.#routed.delete(id);
       this.#sent.delete(routed.id);
       const answer = routed.initialize ? this.#judged(worker, message) : message;
-      this.#emit({ ...answer, id: routed.id }, worker);
+      this.#emit({ ...answer, id: routed.id }, worker, text.length);
     } else if (isRequest(message)) {
       const asked = this.#during(worker, message);
       if (!asked) {
@@ -366,7 +366,7 @@ export class Router implements Channel {
       // Items and steps of a request the router no longer waits for are dropped. A late one names
       // a number; anything else is reported.
       const told = this.#during(worker, message);
-      if (told) this.#emit(told, worker);
+      if (told) this.#emit(told, worker, text.length);
       else if (typeof member(member(message, "params"), "request") !== "number")
         this.onMalformed(worker.id, `${message.method}: request is no id it was sent`);
     }

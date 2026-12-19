@@ -261,6 +261,35 @@ describe("what the peer sends", () => {
     expect(sent.slice(told).filter((m) => "method" in m)).toEqual([]);
   });
 
+  it("counts what a cancelled request prints, and stops its worker past the bound (D133)", async () => {
+    const { peer, says } = rig();
+    const stuck = vi.fn();
+    const shown = vi.fn();
+    const stop = new AbortController();
+    const { id, result } = peer.call(METHOD.produce, run, {
+      signal: stop.signal,
+      stuck,
+      during: [serve(METHOD.items, shown)],
+    });
+    const over = expect(result).rejects.toMatchObject({ name: "AbortError" });
+    const { runItems } = METHOD.produce.limits;
+    const print = (count: number) =>
+      says("playground/items", {
+        request: id,
+        items: Array.from({ length: count }, () => ({ kind: "text/plain", data: "x" })),
+      });
+    print(1);
+    stop.abort();
+    print(runItems - 1);
+    expect(stuck).not.toHaveBeenCalled();
+    print(1);
+    expect(stuck).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: "output-too-long" }),
+    );
+    await over;
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
   it("nothing that needs a feature the worker did not name", () => {
     const { peer, sent } = rig();
     expect(() => peer.call(step, { to: "next" })).toThrow(RpcError);
@@ -508,7 +537,7 @@ describe("what the peer serves", () => {
     // More waiting than one message may hold: the run fails, with what came before the cut.
     items.length = 0;
     const flood = peer.call(METHOD.produce, run, { during, timeoutMs: 60_000 });
-    const failed = expect(flood.result).rejects.toMatchObject({ code: "protocol" });
+    const failed = expect(flood.result).rejects.toMatchObject({ code: "output-too-long" });
     for (let n = 1; n <= 1000; n++)
       says("playground/items", { request: flood.id, items: [text(`${n}`)] });
     const long = text("x".repeat(1024 * 1024));
@@ -523,7 +552,7 @@ describe("what the peer serves", () => {
     // Data too deep to measure does not fit: the run fails cut, as above, and nothing is thrown.
     vi.advanceTimersByTime(1000);
     const deep = peer.call(METHOD.produce, run, { during, timeoutMs: 60_000 });
-    const cut = expect(deep.result).rejects.toMatchObject({ code: "protocol" });
+    const cut = expect(deep.result).rejects.toMatchObject({ code: "output-too-long" });
     for (let n = 1; n <= 1000; n++)
       says("playground/items", { request: deep.id, items: [text(`${n}`)] });
     const nested = JSON.parse(`${"[".repeat(100_000)}${"]".repeat(100_000)}`) as unknown;

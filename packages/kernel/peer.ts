@@ -21,7 +21,7 @@
  * | its parameters do not fit | `InvalidParams` | reported, dropped |
  * | the handler failed, or its answer does not fit | `InternalError` | reported to the console |
  * | more than `perSecond` | | reported once; the newest kept, or with `heldBytes` all of them, handed on together the next second |
- * | more than `heldBytes` waiting | | the request it belongs to fails (`protocol`), its output cut there |
+ * | more than `heldBytes` waiting, or than `runItems` or `runLength` in all | | the run it belongs to fails (`output-too-long`), its output cut there, and its worker counts as stuck; so does a cancelled run's, which still counts |
  */
 import {
   type Deferred,
@@ -88,10 +88,10 @@ export interface Sending {
   /** Who asks: for a message about this request, only their handlers and the engine's count. */
   readonly owner?: Owner | undefined;
   /**
-   * The worker did not answer the cancel within `GRACE_MS` of the limit. Without it the request
-   * fails at the limit.
+   * The worker did not answer the cancel within `GRACE_MS` of the limit, or it printed more than
+   * the request may: `why` the request failed. Without it the request fails at the limit.
    */
-  readonly stuck?: (() => void) | undefined;
+  readonly stuck?: ((why: Error) => void) | undefined;
 }
 
 /** The worker a message came from: what it may send depends on both. */
@@ -351,6 +351,13 @@ function merged(row: Method, held: readonly unknown[]): unknown {
   return { ...first, ...Object.fromEntries(joined) };
 }
 
+/** How many entries what a worker said has, in the lists `row` judges entry by entry. */
+const entriesIn = (row: Method, said: unknown): number =>
+  Object.keys(row.entries ?? {}).reduce((sum, list) => {
+    const entries = own(Object(said) as Record<string, unknown>)[list];
+    return sum + (Array.isArray(entries) ? entries.length : 0);
+  }, 0);
+
 /** A request that waits for its answer. */
 interface Waiting {
   readonly row: Method;
@@ -360,8 +367,12 @@ interface Waiting {
   readonly gone: AbortController;
   readonly clock: Clock;
   readonly notified: Sending["notified"];
-  /** The worker's answer, which `from` sent. */
-  answer(message: ResponseMessage, from?: Speaker): void;
+  /** Counts what a message of `length` adds to the output; the error if that is past the bound. */
+  past(row: Method, said: unknown, length: number): Error | undefined;
+  /** Fails with `error` at once, or as cancelled if it was, and stops the worker. */
+  cut(error: Error): void;
+  /** The worker's answer, which `from` sent, its JSON of `length`. */
+  answer(message: ResponseMessage, from?: Speaker, length?: number): void;
   fail(error: Error): void;
 }
 
@@ -421,20 +432,37 @@ export class Peer {
     const { signal, owner } = options;
     const gone = new AbortController();
     const during = new Map<Method, Served>();
-    // Past what a row may hold back, the request fails with its output cut there.
-    const cut = (its: Method) => () =>
-      fail(
-        new PlaygroundError(
-          "protocol",
-          `${its.name}: more than ${its.limits?.heldBytes} bytes waited past ${its.limits?.perSecond} in a second, so the output stops here`,
-        ),
+    // Past what a row may hold back, or a run may print, the request fails with its output cut there.
+    const tooLong = (why: string) =>
+      new PlaygroundError("output-too-long", `${why}, so the output stops here`);
+    const cut = (error: Error) => {
+      cancel();
+      fail(signal?.aborted ? aborted() : error);
+      options.stuck?.(error);
+    };
+    const held = ({ name, limits }: Method) =>
+      tooLong(
+        `${name}: more than ${limits?.heldBytes} bytes waited past ${limits?.perSecond} in a second`,
       );
+    const { runItems = Infinity, runLength = Infinity } = row.limits ?? {};
+    let items = 0;
+    let length = 0;
+    const past = (its: Method, said: unknown, more: number): Error | undefined => {
+      items += entriesIn(its, said);
+      length += more;
+      return items <= runItems && length <= runLength
+        ? undefined
+        : tooLong(`${row.name}: more than ${runItems} items or ${runLength} characters in one run`);
+    };
     for (const it of options.during ?? []) {
       this.#own(it.row, "worker");
       if (!it.row.during?.includes(row.name))
         throw new TypeError(`${it.row.name} is not sent during ${row.name}`);
       if (during.has(it.row)) throw new TypeError(`${it.row.name} has two handlers in one call`);
-      during.set(it.row, this.#entry(it, owner, gone, cut(it.row)));
+      during.set(
+        it.row,
+        this.#entry(it, owner, gone, () => cut(held(it.row))),
+      );
     }
     signal?.throwIfAborted();
     if (!this.#negotiated(row as Method))
@@ -473,15 +501,17 @@ export class Peer {
     const clock = new Clock(ms, () => {
       // The page gave it up before: the worker had the rest of the limit to answer the cancel.
       if (signal?.aborted) {
-        fail(aborted());
-        options.stuck?.();
+        const error = aborted();
+        fail(error);
+        options.stuck?.(error);
         return;
       }
       cancel();
       if (!options.stuck) return fail(late());
       grace = setTimeout(() => {
-        fail(late());
-        options.stuck?.();
+        const error = late();
+        fail(error);
+        options.stuck?.(error);
       }, GRACE_MS);
     });
     this.#waiting.set(id, {
@@ -491,13 +521,18 @@ export class Peer {
       gone,
       clock,
       notified: options.notified,
+      past,
+      cut,
       fail: (error) => fail(signal?.aborted ? aborted() : error),
-      answer: ({ result: value, error }, from) => {
+      answer: ({ result: value, error }, from, more = 0) => {
         if (error && grace) return fail(late());
         if (signal?.aborted) return fail(aborted());
         if (error) return fail(new RpcError(error.code, error.message, error.data));
         const read = this.#result(row as Method, value, from);
         if (read instanceof Error) return fail(read);
+        const over = past(row as Method, read.value, more);
+        // It answered: nothing to stop.
+        if (over) return fail(over);
         settle();
         resolve(read.value as R);
       },
@@ -545,12 +580,13 @@ export class Peer {
 
   /**
    * A worker's message. False for an answer to a request this peer did not send. Without the worker
-   * it came `from`, a request is refused and a notification dropped.
+   * it came `from`, a request is refused and a notification dropped. `length` is its JSON's, which
+   * counts toward what a run may print.
    */
-  receive(message: Message, from?: Speaker): boolean {
+  receive(message: Message, from?: Speaker, length = 0): boolean {
     if (isResponse(message)) {
       const waiting = message.id === null ? undefined : this.#waiting.get(message.id);
-      waiting?.answer(own(message), from);
+      waiting?.answer(own(message), from, length);
       return waiting !== undefined;
     }
     const { method, params: said } = own(message);
@@ -582,6 +618,11 @@ export class Peer {
       const id = own(Object(said) as { request: Id }).request;
       of = this.#waiting.get(id);
       if (!of || of.gone.signal.aborted || !row.during.includes(of.row.name)) {
+        // What a cancelled run prints still counts: a loop does not hear the cancel.
+        if (of && row.entries && row.during.includes(of.row.name)) {
+          const over = of.past(row, said, length);
+          if (over) of.cut(over);
+        }
         // A worker that was cancelled may still say what it had to say: no fault.
         if (asks === undefined && typeof id !== "string" && typeof id !== "number")
           this.#options.malformed(`${row.name}: request: expected the id of a request`, from);
@@ -594,6 +635,11 @@ export class Peer {
       const reason = told(params.issues);
       if (!asks) this.#options.malformed(`${row.name}: ${reason}`, from);
       refuse(ErrorCodes.InvalidParams, reason);
+      return true;
+    }
+    const over = row.entries && of?.past(row, params.value, length);
+    if (over) {
+      of?.cut(over);
       return true;
     }
     const handlers = this.#handlers(row, of, params.value);

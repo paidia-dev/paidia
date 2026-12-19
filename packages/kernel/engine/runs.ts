@@ -7,9 +7,11 @@
  *   never ends (a macro, a splice, a slow document) would otherwise hold the
  *   editor until the page reloads.
  * - **Outputs.** `produce` and `action` stream items, time out (cancel, wait
- *   250 ms, restart), and fail with `Timeout` when they do. A worker that
+ *   250 ms, restart), and fail with `Timeout` when they do. One that prints past its bound (D133)
+ *   fails with `output-too-long`, and the workers restart at once in a new frame: what a loop sent
+ *   meanwhile waits in the old one, before any message that would stop it. A worker that
  *   announces its steps (`playground/progress`, D57) is timed per step. A cancelled one has the
- *   rest of its limit to end, or the workers restart too. The session
+ *   rest of its limit to end, and of its bound to print, or the workers restart too. The session
  *   batches document changes: `session.flush()` before `produce`, so the worker has the
  *   text the reader sees.
  */
@@ -35,7 +37,7 @@ import type { Sending, Sent } from "../peer.ts";
 import { RpcError, Timeout } from "./rows.ts";
 import { until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
-import { NOT_RUNNING, serves, workersFaulted } from "./workers.ts";
+import { closeLauncher, NOT_RUNNING, serves, workersFaulted } from "./workers.ts";
 
 /** The roles whose workers take a message of `row`. */
 const rolesOf = ({ role }: Method): readonly Role[] => (role === "every" ? ROLES : [role]);
@@ -192,8 +194,11 @@ export async function runRequest<P extends { output: string }>(
       sent.restart();
       return { ...progress, step };
     },
-    stuck: () => {
-      if (me.state.kind === "ready") workersFaulted(me, "an output timed out");
+    stuck: (why) => {
+      if (me.state.kind !== "ready") return;
+      const tooLong = why instanceof PlaygroundError && why.code === "output-too-long";
+      if (tooLong) closeLauncher(me);
+      workersFaulted(me, tooLong ? "an output was too long" : "an output timed out");
     },
   };
   const sent: Sent<ProduceResult> = await onceRunning(me, row as Method, params, options, () =>

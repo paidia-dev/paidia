@@ -20,6 +20,7 @@ export const ERROR_CODES = [
   "timeout",
   "cancelled",
   "protocol",
+  "output-too-long",
   "foreign-code",
   "foreign-engine",
   "sandbox-frozen",

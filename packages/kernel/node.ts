@@ -68,7 +68,7 @@ export function linkOver(channel: Channel): Pick<Calls, "call" | "on"> & {
     negotiated: () => named,
     malformed: () => {},
   });
-  router.onMessage = (message, from) => peer.receive(message, from);
+  router.onMessage = (...said) => void peer.receive(...said);
   return {
     call: (async (row: Method, params: unknown, options: CallOptions = {}) => {
       const { signal, timeoutMs } = options;

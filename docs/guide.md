@@ -149,7 +149,8 @@ templates import by path.
   `firstLine`, streams with `emit(items)`, announces steps with `step(name)`, and sees a cancel
   on `signal`. It returns a status, or a status and items. Each `emit` is one message, or several
   for a text too long for one: past 1000 a second for a run they wait, and past 16 MiB waiting
-  the run fails (`docs/protocol.md` §4.5). Emit lines in batches, not one by one.
+  the run fails. So does a run of more than 20,000 items or 32 Mi characters in all, replaced
+  items counted too (`docs/protocol.md` §4.5). Emit lines in batches, not one by one.
 
 **In another language**, write a function `handle(message: string)` and a JavaScript
 glue of a few lines:
@@ -354,7 +355,7 @@ try {
 | `pkg.request(method, params, { timeoutMs? })`, `pkg.notify`, `pkg.onNotification` | any other message, by its JSON-RPC method; answers are not checked |
 | `pkg.manifest`, `pkg.variant`, `pkg.initialized`, `pkg.close()` | the checked manifest, the variant that runs, the answer to `initialize`; `close()` stops the workers |
 | `printedText(items)`, `hoverText(contents)` | the text a run prints, as the host shows it; a hover's plain text |
-| `RpcError` | a worker's error answer (`code`, `message`, `data`), made as `@paidia/worker`'s is, `new RpcError(code, message, data?)`; a run or request past its limit rejects with the page's `PlaygroundError` (`@paidia/protocol`), `code` `timeout`, with `output`, `step` and `ms` |
+| `RpcError` | a worker's error answer (`code`, `message`, `data`), made as `@paidia/worker`'s is, `new RpcError(code, message, data?)`; a run or request past its limit rejects with the page's `PlaygroundError` (`@paidia/protocol`), `code` `timeout`, with `output`, `step` and `ms`; a run that prints too much, `code` `output-too-long` |
 | `checkPackage(dir, options)` | the conformance kit itself, as `paidia check` runs it: a list of findings |
 
 ## 6. Put it on a site
@@ -646,7 +647,7 @@ engines directory) or `--remote <url>` (with `--secret-file`).
 - [ ] A language whose phrases end with a token (OCaml's `;;`) declares it as
       `document.terminator`, so a hidden setup is a closed phrase.
 - [ ] Each `run` starts fresh unless it names a session; a runaway program is the host's
-      timeout, not a hang of the editor (put the language server in a worker of its own if runs
+      timeout or its bound on output, not a hang of the editor (put the language server in a worker of its own if runs
       can be long).
 - [ ] A worker that runs a program in steps (a toplevel's phrases, a check's properties)
       announces each with `step(name)` (`playground/progress`): the time limit then applies to

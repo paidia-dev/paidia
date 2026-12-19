@@ -74,9 +74,16 @@ export interface Limits {
   /**
    * A worker's notification past `perSecond` that must not be lost: up to this many bytes of JSON
    * wait, and go together in the next second, or before the answer of the request they belong to
-   * (their lists of `entries` joined). Past it, that request fails (`protocol`), its output cut.
+   * (their lists of `entries` joined). Past it, that request ends as past `runLength`.
    */
   readonly heldBytes?: number;
+  /**
+   * A run: the most items it may print in all, and the most characters of JSON their messages may
+   * have together, its answer among them. Past either, it fails (`output-too-long`) with its output
+   * cut there, and its worker is stopped.
+   */
+  readonly runItems?: number;
+  readonly runLength?: number;
   /** A request to a worker: how long it may take, in ms, unless the call says. */
   readonly timeoutMs?: number;
   /** A worker's request: the most that wait for an answer at once, for each request they belong to. */
@@ -294,12 +301,15 @@ const formatting = object({
 // The facts a family of rows shares.
 const kernel = { from: "host", role: "every", sender: "kernel" } as const;
 const sync = { ...kernel, kind: "notification", document: itsDocument } as const;
+// What one run may print (docs/plan.md D133): twice a message's longest, so a single print longer
+// than a message still fits, and more items than a worker that batches sends in minutes.
 const run = {
   from: "host",
   kind: "request",
   role: "outputs",
   admits: "run",
   document: itsDocument,
+  limits: limit({ runItems: 20_000, runLength: 2 * MAX_MESSAGE_LENGTH }),
   result: produceResult,
   entries: { items: checkedItem },
 } as const;

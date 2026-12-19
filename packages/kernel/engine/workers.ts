@@ -538,7 +538,7 @@ async function joinWorkers(
   }
 }
 
-function closeLauncher(me: EngineParts): void {
+export function closeLauncher(me: EngineParts): void {
   me.workers.launcher?.close();
   me.workers.launcher = undefined;
   me.workers.launcherPolicy = undefined;
@@ -549,12 +549,12 @@ function connectWorkers(me: EngineParts, mine: Generation): void {
     me.engine.manifest.workers.flatMap((_, i) => (mine.launched[i] ? [routed(me, mine, i)] : [])),
   );
   router.onMalformed = (worker, reason) => me.engine.onMalformed(reason, worker);
-  router.onMessage = (message, from) => receive(me, message, from);
+  router.onMessage = (...said) => receive(me, ...said);
   mine.router = router;
 }
 
 /** A message from the workers: the peer's, or for the clients on `channel`. */
-function receive(me: EngineParts, message: Message, from?: Speaker): void {
+function receive(me: EngineParts, message: Message, from?: Speaker, length?: number): void {
   const clients = me.workers.listeners.size > 0;
   // A request the peer has no handler for is left to a client that may have one.
   const left = clients && isRequest(message) && !me.peer.serves(message.method);
@@ -562,7 +562,7 @@ function receive(me: EngineParts, message: Message, from?: Speaker): void {
     clearTimeout(me.runs.watch.get(message.id));
     me.runs.watch.delete(message.id);
   }
-  if (!left && me.peer.receive(message, from) && !isNotification(message)) return;
+  if (!left && me.peer.receive(message, from, length) && !isNotification(message)) return;
   if (isResponse(message) && message.id !== null) {
     if (message.id === me.workers.initializeId && "result" in message) {
       me.workers.initializeId = undefined;

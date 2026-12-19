@@ -152,7 +152,7 @@ function spoken(hear: (message: Heard, say: (message: object) => void) => void) 
         },
       };
     },
-    close: () => {},
+    close: () => void log.push("close"),
   });
   const engine = new Engine({
     manifest: manifest(),
@@ -744,7 +744,7 @@ describe("engine", () => {
       activation.catch(() => {});
       // Each variant's worker waits the page's limit once, then the engine is failed with the reason.
       for (const started of [1, 2]) {
-        await vi.waitUntil(() => log.length === started);
+        await vi.waitUntil(() => log.filter((l) => l === "start").length === started);
         await vi.advanceTimersByTimeAsync(WORKER_START_MS);
       }
       await expect(activation).rejects.toMatchObject({
@@ -1615,6 +1615,54 @@ describe("workers by role (D113)", () => {
     expect(engine.text(uri)).toBeUndefined();
   });
 
+  describe("what one run prints in all", () => {
+    const { runItems, runLength } = METHOD.produce.limits;
+    const item = (data: string): Item => ({ kind: "text/plain", data });
+    const lines = (count: number) => Array.from({ length: count }, () => item("x"));
+    /** A run's messages: every one but the last still fits, and the last, an answer or not, does not. */
+    const half = "x".repeat(runLength / 2 - 1000);
+    const cases: [string, Item[][], Item[]][] = [
+      ["items, streamed", [lines(runItems - 1), lines(1), lines(1)], []],
+      ["items, the answer's too", [lines(runItems)], lines(1)],
+      ["characters, streamed", [[item(half)], [item(half)], [item("x".repeat(3000))]], []],
+      ["characters, the answer's too", [[item(half)], [item(half)]], [item("x".repeat(3000))]],
+    ];
+
+    it.each(cases)("is bounded, each run from zero: %s", async (_, streamed, answered) => {
+      let whole = true;
+      const { engine, log } = spoken((message, say) => {
+        if (message.method === "initialize")
+          say({ id: message.id, result: { capabilities: {}, serverInfo: { name: "toy" } } });
+        if (message.method !== "playground/produce") return;
+        const print = (items: Item[]) =>
+          say({ method: "playground/items", params: { request: message.id, items } });
+        for (const items of whole ? streamed : streamed.slice(0, 2)) print(items);
+        // One that prints on never hears the cancel, as a loop does not.
+        if (!whole || answered.length > 0)
+          say({ id: message.id, result: { status: "ok", items: whole ? answered : [] } });
+        else print(lines(1));
+      });
+      await engine.activate();
+      await engine.initialize({});
+      const got: Item[] = [];
+      const limits = { timeoutMs: 60_000 };
+      const ran = engine.produce(run, (items) => void got.push(...items), undefined, limits);
+      await expect(ran).rejects.toMatchObject({ code: "output-too-long" });
+      // What came before stays, and nothing after it.
+      const kept = streamed.slice(0, 2).flat();
+      expect(got).toHaveLength(kept.length);
+      await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
+      // A worker that prints on is stopped with its frame; one that answered is not.
+      expect(log).toEqual(answered.length > 0 ? ["start"] : ["start", "close", "start"]);
+
+      whole = false;
+      got.length = 0;
+      const again = engine.produce(run, (items) => void got.push(...items), undefined, limits);
+      expect(await again).toMatchObject({ status: "ok" });
+      expect(got).toHaveLength(kept.length);
+    });
+  });
+
   it.each(["download", "ready", "initialize"] as const)(
     "waits for nothing a restart stopped: the language server's start was at its %s",
     async (at) => {
@@ -2279,7 +2327,7 @@ describe("a worker's faults and the restarts (D147)", () => {
     await expect(engine.call(METHOD.hover, start)).rejects.toMatchObject({ code: -32002 });
     await settled();
     expect(engine.state.kind).toBe("idle");
-    expect(log).toEqual(["start"]);
+    expect(log).toEqual(["start", "close"]);
     expect(heard).toHaveLength(before);
   });
 

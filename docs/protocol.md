@@ -479,6 +479,9 @@ When the time is up, the host:
 3. if there is still no answer, terminates the package's workers and starts them again;
 4. replays `initialize` and every open document.
 
+A run that prints too much (§4.5) is ended the same way, without the wait, also when it was
+cancelled before.
+
 A run that is cancelled (Stop, a newer run, an edit) has the rest of its time to end. Its steps
 start the time no more, and a worker that is still at it then is restarted.
 
@@ -492,9 +495,10 @@ restores.
 
 A worker that fails once it runs (an error it does not catch, a process that ends) is restarted
 at once, also during a replay; so are workers that leave a request past its limit (an editor
-request after 60 s, an output that does not end after its cancel). When that happens three times
-with no two minutes of running between, the host does not restart them: it stops them and says
-the failure (`worker-failed`), and the next run or activation starts them again. Until the replay is done, nothing else reaches the new workers: a
+request after 60 s, an output that does not end after its cancel) or print too much (§4.5). When
+that happens three times with no two minutes of running between, the host does not restart them: it
+stops them and says the failure (`worker-failed`), and the next run or activation starts them
+again. Until the replay is done, nothing else reaches the new workers: a
 request the page asks meanwhile waits for it within its own limit, and fails with
 `ContentModified` (-32801) if its document changed meanwhile. The replayed `initialize` has the
 limit the page gave the first, else 120 s (D147).
@@ -511,8 +515,9 @@ and judges each message a worker sends before it uses it.
 | a method of a role it does not serve: diagnostics from a worker that serves only `outputs`, items from one that serves only `lsp` | answers a request with `MethodNotFound` (-32601), drops a notification |
 | a request whose parameters do not fit | answers `InvalidParams` (-32602) |
 | a notification the host does not have, or whose parameters do not fit | drops it |
-| `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, sent to another worker, or never sent | drops it (one whose `request` is no number is also reported: every id a worker is sent is an integer) |
-| more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, fails the run (`protocol`) with its output cut there |
+| `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, sent to another worker, or never sent | drops it (a cancelled run's items still count toward the bound below; one whose `request` is no number is also reported: every id a worker is sent is an integer) |
+| more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, ends the run as too much output does |
+| more than 20,000 items, or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, the message that went past the bound is not shown, and the package's workers are terminated at once and started again (§4.4, from step 3), unless it was the answer |
 | more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
 | more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input` | answers `InvalidRequest` (-32600) |
 | an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
