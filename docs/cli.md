@@ -48,7 +48,7 @@ Run it before `precompute`. It fails, naming the page, the playground and the li
 | `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
 | `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
 | `--timeout <ms>` | How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000). |
-| `--diagnostics-ms <ms>` | How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. |
+| `--diagnostics-ms <ms>` | How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout in all; if it is not done by then, the command fails. |
 
 ## paidia check
 

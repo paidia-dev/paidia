@@ -2013,6 +2013,7 @@ name ./conformance PackageClient.onNotification	onNotification(method: string, h
 name ./conformance PackageClient.open	open(text: string, options?: { uri?: string; }): string;
 name ./conformance PackageClient.produce	produce(params: ProduceParams, options?: RunOptions): Promise<Produced>;
 name ./conformance PackageClient.request	request(method: string, params?: unknown, options?: { timeoutMs?: number; }): Promise<unknown>;
+name ./conformance PackageClient.unchecked	unchecked(uri: string): boolean;
 name ./conformance PackageClient.variant	readonly variant: number;
 name ./conformance Position	interface Position { }
 name ./conformance Position.character	character: number;
