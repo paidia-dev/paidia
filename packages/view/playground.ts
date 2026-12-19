@@ -430,10 +430,28 @@ export function mountPlayground(
   /** The code before the editor is there, highlighted; nothing once the editor is (D112). */
   function drawCode(slice: CodeSlice | undefined): void {
     if (!slice) {
+      // The editor takes the reader's focus before the code goes: it never leaves the playground.
+      if ((staticCode.getRootNode() as Document | ShadowRoot).activeElement === staticCode)
+        pg.focus();
       staticCode.remove();
       return;
     }
     if (!staticCode.parentNode) editor.append(staticCode);
+    // Code that scrolls is reached with the keyboard: the tab stop and the name the editor will have.
+    const name = t();
+    const scrolls = !slice.wrap;
+    set(staticCode, "tabindex", scrolls ? 0 : undefined);
+    set(staticCode, "role", scrolls ? "group" : undefined);
+    set(
+      staticCode,
+      "aria-label",
+      scrolls
+        ? (slice.label ??
+            (slice.language
+              ? name("editorLabelNamed", { name: slice.language })
+              : name("editorLabel")))
+        : undefined,
+    );
     staticCode.classList.toggle("pg-reserve", slice.reserve);
     staticCode.classList.toggle("pg-wrap", slice.wrap);
     const { code, tokens } = slice;

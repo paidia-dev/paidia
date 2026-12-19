@@ -29,6 +29,9 @@ export interface CodeSlice {
    * CodeMirror (`basic`, `full`) scrolls them, so the box keeps its height when it arrives (D106).
    */
   readonly wrap: boolean;
+  /** Where it scrolls: the name the page gives the editor, and the language's, for its tab stop. */
+  readonly label: string | undefined;
+  readonly language: string | undefined;
 }
 
 /**
@@ -44,11 +47,14 @@ export const codeSlice =
   (s) => {
     if (s.state.editor !== "none") return undefined;
     const kept = coloured();
+    const wrap = s.editorRung === "none" || s.editorRung === "plain";
     return {
       code: s.code,
       tokens: kept !== undefined && kept.code === s.code ? kept.tokens : pg.tokens(),
       reserve: pg.dependsOn.length > 0,
-      wrap: s.editorRung === "none" || s.editorRung === "plain",
+      wrap,
+      label: wrap ? undefined : pg.label,
+      language: wrap ? undefined : s.language?.name,
     };
   };
 

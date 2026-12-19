@@ -16,7 +16,7 @@ import { FULL, servePage } from "./sites.ts";
 const BODY = 'echo "one"\n!wrong';
 
 /** A page with one playground; the script files the page fetches are collected. */
-async function open(page: Page, attributes: string): Promise<string[]> {
+async function open(page: Page, attributes: string, body = BODY): Promise<string[]> {
   const scripts: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
@@ -30,7 +30,7 @@ async function open(page: Page, attributes: string): Promise<string[]> {
       '<html lang="en"><head><meta charset="utf-8"><title>rung</title>',
       '<link rel="stylesheet" href="/element/static.css">',
       '<script type="module" src="/element/define.js"></script></head>',
-      `<body><main><paidia-playground id="p" language="echo" base="/" ${attributes}><pre><code>${BODY}</code></pre></paidia-playground></main></body></html>`,
+      `<body><main><paidia-playground id="p" language="echo" base="/" ${attributes}><pre><code>${body}</code></pre></paidia-playground></main></body></html>`,
     ].join("\n"),
   );
   await page.goto(`${FULL}/rung-test.html`);
@@ -54,6 +54,32 @@ const fetched = (scripts: string[], ...rows: ModuleName[]) =>
   );
 const text = (page: Page) =>
   page.evaluate(() => (document.getElementById("p") as { value?: string }).value);
+
+test("code wider than the box is the keyboard's before the editor is there, and the editor takes the focus", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/element\/editor-[\w-]{8}\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await open(page, 'editor="full"', `echo "${"wide ".repeat(80)}"`);
+  const code = page.locator("#p .pg-static");
+  expect(await code.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  await expect(code).toHaveAttribute("aria-label", "Echo code");
+  await accessible(page);
+  // By key, so that the ring shows; inside the frame, which clips what is outside it.
+  await code.press("ArrowRight");
+  await expect(code).toBeFocused();
+  await expect(code).toHaveCSS("outline-style", "solid");
+  await expect(code).toHaveCSS("outline-offset", "-2px");
+  release();
+  await expect(page.locator("#p .cm-content")).toBeFocused();
+  await expect(code).toHaveCount(0);
+});
 
 test("editor=none keeps the page's code and downloads no editor, and the rung is live", {
   tag: "@cross-browser",

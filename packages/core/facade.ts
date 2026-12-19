@@ -109,6 +109,8 @@ export interface PlaygroundCore extends EventTarget {
   tests: string | undefined;
   /** The name this playground has as a cell (D92). */
   readonly id: string | undefined;
+  /** The accessible name the page gave the editor (the `label` option). */
+  readonly label: string | undefined;
   /**
    * The cells that this one builds on (D92): models, or ids looked up among the cells of its root.
    * Their documents come before its own, in dependency order, each once; a change in one marks

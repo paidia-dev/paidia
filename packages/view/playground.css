@@ -575,6 +575,10 @@
   .pg .pg-static.pg-wrap {
     white-space: pre-wrap;
   }
+  /* Inside: the frame clips what is outside it. */
+  .pg .pg-static:focus-visible {
+    outline-offset: -2px;
+  }
   /* A cell that builds on others: the line its prelude toggle will take, kept free (D106). */
   .pg .pg-static.pg-reserve {
     padding-top: calc(var(--pg-editor-padding-block, var(--pgd-editor-padding-block)) + 1lh);
