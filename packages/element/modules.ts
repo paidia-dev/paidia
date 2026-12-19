@@ -70,7 +70,8 @@ export const MODULES = {
     reach: "kernel",
   },
   "static-sheet": {
-    holds: "the static view: the page's `<pre>` in the code's box, the toolbar's reserved row",
+    holds:
+      "the static view: the page's `<pre>` in the code's box, the reserved place of the toolbar, the tabs and the pane",
     by: ["the page's `<link>`"],
     loads: "parse",
     needs: [],

@@ -73,6 +73,8 @@ const payload = (page: Page, text: string): Promise<string> =>
 test("a press on Run admits a foreign text though the engine's code takes 6 s", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  // Tall enough for every playground of the page to be seen, so each asks for its editor.
+  await page.setViewportSize({ width: 1280, height: 2400 });
   await page.goto(`${FULL}/provenance.html`);
   const link = await payload(page, 'echo "from the link"');
   await page.goto("about:blank");

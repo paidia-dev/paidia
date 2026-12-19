@@ -14,6 +14,11 @@ import { Fences } from "../packages/markdown/fences.ts";
 import { customValues, resolveAll } from "../packages/themes/theme.ts";
 import { FULL, servePage } from "./sites.ts";
 
+// Tall enough for every playground of static.html to be seen, so each asks for its editor.
+test.use({ viewport: { width: 1280, height: 1000 } });
+
+const rgb = (value: string) => `rgb(${hex(value).join(", ")})`;
+
 const AFTER = ["after-wrap", "after-attached", "after-classed", "after-bare", "after-trail"];
 
 test.describe("with scripts off", () => {
@@ -109,7 +114,21 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
   browserName,
 }) => {
   await watchPositions(page);
+  // The playgrounds mount before their package says which outputs it has.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/manifest.json", async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.goto(`${FULL}/static.html`);
+  await expect(page.locator("paidia-playground:state(mounted)")).toHaveCount(5);
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  release();
   for (const id of ["wrap", "attached", "classed", "bare", "trail"])
     await expect(page.locator(`#${id} .cm-editor`)).toBeVisible();
   await page.waitForTimeout(500);
@@ -117,6 +136,8 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
     () => (window as unknown as { tops: Record<string, number[]> }).tops,
   );
   // One position each: every frame, before and after the mount, had the paragraph in the same place.
+  for (const id of ["attached", "classed"])
+    await expect(page.locator(`#${id} [role="tabpanel"]`)).toBeVisible();
   for (const id of AFTER) expect(seen[id], `${id}: ${JSON.stringify(seen[id])}`).toHaveLength(1);
   if (browserName === "chromium") {
     const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
@@ -476,13 +497,14 @@ test("a page under idiomorph keeps the reader's edits, takes the site's new text
 /** When a page is read: with scripts off; mounted, the code drawn by the view; with the editors. */
 type Phase = "before" | "mounted" | "after";
 
-/** The height of each playground of the page. */
+/** The height of each playground of the page: an attached one's, until it mounts, is its block's. */
 const readHeights = (page: Page) =>
   page.evaluate(() =>
     Object.fromEntries(
       [...document.querySelectorAll("paidia-playground")].map((e) => [
         e.id,
-        e.getBoundingClientRect().height,
+        e.getBoundingClientRect().height ||
+          (e.previousElementSibling?.getBoundingClientRect().height ?? 0),
       ]),
     ),
   );
@@ -557,13 +579,19 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
   test("code wider than the box on every rung, an item that is a line feed, two outputs", {
     tag: "@cross-browser",
   }, async ({ browser }) => {
-    same(await heights(browser, 800), [...LONG, "feed", "two", "bar"]);
+    same(await heights(browser, 800), [...LONG, "feed", "two", "bar", "tabs"]);
   });
 
   test("a precomputed output under the site's own interface tokens", {
     tag: "@cross-browser",
   }, async ({ browser }) => {
-    same(await heights(browser, 800, "static-tokens.html"), ["tok", "tok13", "tok12", "tok20"]);
+    same(await heights(browser, 800, "static-tokens.html"), [
+      "tok",
+      "tok13",
+      "tok12",
+      "tok20",
+      "tok-tabs",
+    ]);
   });
 
   test("the build's code on a page that also links playground.css", {
@@ -617,7 +645,6 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
     });
     const values = customValues("nord", { "font-mono": "Courier, monospace" });
     const all = resolveAll(values, "light");
-    const rgb = (value: string) => `rgb(${hex(value).join(", ")})`;
     const want = {
       ground: rgb(all["bg"] as string),
       radius: all["radius"],
@@ -628,7 +655,7 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
       for (const id of ids) expect(seen[phase].looks[id], `${id} ${phase}`).toEqual(want);
     same(
       { before: seen.before.heights, mounted: seen.mounted.heights, after: seen.after.heights },
-      ["theme-full", "theme-plain"],
+      ids,
     );
   });
 });

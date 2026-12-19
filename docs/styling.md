@@ -424,7 +424,8 @@ it. To override those, write CodeMirror's own selector (`.cm-editor .cm-gutters`
 
 `element/static.css` is the layer `paidia.static`: it draws the page's own
 `<pre><code>` in a `<paidia-playground>` (or an `attach`ed `<pre>`) in the final box of the playground,
-the toolbar's place included, until the element is `:state(mounted)`. It reads the same
+the place of the toolbar, the tabs and the empty output pane included,
+until the element is `:state(mounted)`. It reads the same
 tokens (`--pg-*`) and defaults as `playground.css`, a preset's included, and your unlayered rules win over it. It draws a
 `<pre>` child, an `attach`ed `<pre>` and nothing else: plain-text code shows collapsed until the
 element mounts, and a `<template data-code>` shows nothing.

@@ -102,6 +102,8 @@ for (const [mode, site] of Object.entries(SITES)) {
 test("a link's text the reader edited is stored foreign: after a reload without the link, the site's run() is refused", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  // Tall enough for every playground of the page to be seen, so each asks for its editor.
+  await page.setViewportSize({ width: 1280, height: 2400 });
   await page.goto(`${FULL}/provenance.html`);
   const link = await payload(page, 'echo "from the link"');
   await page.goto("about:blank");

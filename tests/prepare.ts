@@ -778,6 +778,7 @@ await writeFile(
       { base: "/" },
     ),
     '<paidia-playground id="bar" language="echo" base="/" tabs="none"><pre><code>echo "bar"</code></pre></paidia-playground>',
+    '<paidia-playground id="tabs" language="echo" base="/"><pre><code>echo "tabs"</code></pre></paidia-playground>',
     "</main></body>",
     "</html>",
     "",
@@ -865,6 +866,10 @@ await writeFile(
         { base: "/" },
       ),
     ),
+    renderStatic(
+      { language: "echo", code: 'echo "tokens"', attributes: { id: "tok-tabs" } },
+      { base: "/" },
+    ),
     "</main></body>",
     "</html>",
     "",
@@ -900,7 +905,7 @@ await writeFile(
     ),
     sheetsBlock("theme-plain", 'echo "themed plain"', { editor: "plain" }),
     '<pre id="theme-attached-pre"><code>echo "themed attached"\n</code></pre>',
-    '<paidia-playground id="theme-attached" attach language="echo" base="/" tabs="none"></paidia-playground>',
+    '<paidia-playground id="theme-attached" attach language="echo" base="/"></paidia-playground>',
     "</main></body>",
     "</html>",
     "",
@@ -1057,7 +1062,7 @@ await writeFile(
 
 // The static view (D80): a page's own `<pre><code>` as the wrap, `attach` and the language
 // class give it, drawn by static.css before and without scripts. Each is followed by a
-// paragraph whose position the tests watch.
+// paragraph whose position the tests watch. The attached and the classed one show their outputs.
 await writeFile(
   join(out, "static.html"),
   [
@@ -1072,13 +1077,13 @@ await writeFile(
     "</paidia-playground>",
     '<p id="after-wrap">after the wrap</p>',
     '<pre id="attached-pre"><code class="language-echo">echo "static two"\nShout</code></pre>',
-    '<paidia-playground id="attached" attach base="/" tabs="none"></paidia-playground>',
+    '<paidia-playground id="attached" attach base="/"></paidia-playground>',
     '<p id="after-attached">after the attach</p>',
-    '<paidia-playground id="classed" base="/" tabs="none">',
+    '<paidia-playground id="classed" base="/">',
     '<pre><code class="language-echo">echo "static three"</code></pre>',
     "</paidia-playground>",
     '<p id="after-classed">after the class</p>',
-    '<paidia-playground id="bare" language="echo" base="/" tabs="none" chrome="none">',
+    '<paidia-playground id="bare" language="echo" base="/" chrome="none">',
     '<pre><code>echo "static four"</code></pre>',
     "</paidia-playground>",
     '<p id="after-bare">after the bare one</p>',

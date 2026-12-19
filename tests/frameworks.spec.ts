@@ -221,7 +221,11 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     const element = page.locator("paidia-playground#lesson");
     await page.goto(`${FRAMEWORKS}/${framework}-views/`);
     await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
-    await page.locator("#rich").click();
+    // By key: the button sits below the outputs, which grow once the package is loaded, and a
+    // pointer's press and release would fall on two places.
+    const rich = page.locator("#rich");
+    await expect(rich).toBeEnabled();
+    await rich.press("Enter");
     const shout = page.locator("#shout");
     // The site's own context reaches the component, with the item's language and output.
     await expect(shout).toHaveText("ocean|echo|rich|# setup <b>");
@@ -233,7 +237,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     await element.evaluate((el) => {
       (el as unknown as { setup: string }).setup = "# again";
     });
-    await page.locator("#rich").click();
+    await rich.press("Enter");
     await expect(shout).toHaveText("ocean|echo|rich|# again");
     await expect(shout).toHaveCount(1);
     expect(found, found.join("\n")).toEqual([]);

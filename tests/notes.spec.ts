@@ -105,6 +105,8 @@ test("each rung draws the notes, hides the span and keeps its text (D96)", {
 
   await test.step("a file beside the code is folded above it", async () => {
     const el = page.locator("#noted-files");
+    // Below the fold: its editor loads once it is seen.
+    await el.scrollIntoViewIfNeeded();
     const file = el.locator(".cm-editor details.pg-note-file");
     await expect(file.locator("summary")).toHaveText("lib.echo");
     await expect(file).not.toHaveAttribute("open", "");
@@ -288,6 +290,8 @@ test("a hover note is asked again once the server runs, and after the reader typ
   await page.goto(`${FULL}/notes.html`);
   // The language server runs with the full editor only.
   const el = page.locator("#noted-full");
+  // Below the fold: its editor loads once it is seen.
+  await el.scrollIntoViewIfNeeded();
   const box = el.locator(".cm-editor .pg-note-hover");
   await expect(box).toHaveText("built answer");
   // The reader's Run starts the engine; its server then answers: the document is the code, the

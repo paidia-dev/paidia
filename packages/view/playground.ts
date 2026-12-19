@@ -209,6 +209,7 @@ export function mountPlayground(
   // The lines below the code.
   const usesError = h("p", { class: "pg-status pg-status-failed", part: "status", role: "alert" });
   const failure = h("p", { class: "pg-status pg-status-failed", part: "status" });
+  // The place of the tabs and the pane until the package says which outputs it has.
   const copyTabs = h(
     "div",
     { class: "pg-tabs", "aria-hidden": "true" },
@@ -260,14 +261,14 @@ export function mountPlayground(
     chain: false,
     failure: false,
     tabs: [] as readonly Tab[],
-    copy: undefined as string | undefined,
+    held: false,
   };
 
   // ---- the view's own state
 
   function tabList(): Tab[] {
     const wanted = bare() ? "none" : (options.tabs ?? "all");
-    const all = tabsSlice(pg.snapshot);
+    const all = tabsSlice(pg.snapshot) ?? [];
     return wanted === "all"
       ? [...all]
       : wanted === "none"
@@ -489,19 +490,22 @@ export function mountPlayground(
     layout();
   }
 
-  /** The tabs, the page's copy of an output while there are none, and the selected output's pane. */
+  /** The tabs, their place and the page's copy of an output while there are none, and the selected output's pane. */
   function drawTabs(): void {
     const list = tabList();
     shown.tabs = list;
     tabs.set(list);
     set(tablist, "aria-label", t()("outputsLabel"));
-    // The page's copy of an output keeps its place while the package that declares them loads.
-    shown.copy =
+    // While the package loads, the tabs and the pane keep the place the static view gave them
+    // (D80), the page's copy of an output in it.
+    const copy =
       list.length === 0
-        ? (options.host?.querySelector(':scope > [slot^="output-"]')?.getAttribute("slot") ??
-          undefined)
+        ? options.host?.querySelector(':scope > [slot^="output-"]')?.getAttribute("slot")
         : undefined;
-    if (shown.copy) set(copySlot, "name", shown.copy);
+    // Always a name: the unnamed slot would show the page's `<pre>`.
+    set(copySlot, "name", copy ?? "output-");
+    const unknown = tabsSlice(pg.snapshot) === undefined;
+    shown.held = Boolean(copy) || (unknown && !bare() && options.tabs !== "none");
     drawPane();
   }
 
@@ -544,7 +548,7 @@ export function mountPlayground(
 
   /** Puts the parts' nodes under the root in order, moving only those out of place. */
   function layout(): void {
-    const below: (Node | undefined)[] = shown.copy
+    const below: (Node | undefined)[] = shown.held
       ? [copyTabs, copyPane]
       : shown.tabs.length > 0
         ? [tablist, ...(pane?.view.nodes ?? [])]

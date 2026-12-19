@@ -150,6 +150,8 @@ test("a share link's code runs in an environment of its own: it sees none of the
 test("a foreign chain runs whole on the reader's press, and not at all without it", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  // Tall enough for every playground of the page to be seen, so each asks for its editor.
+  await page.setViewportSize({ width: 1280, height: 2400 });
   await page.goto(`${FULL}/sessions.html`);
   const [g, h] = [await payload(page, "def v"), await payload(page, "use v")];
   await page.goto("about:blank");

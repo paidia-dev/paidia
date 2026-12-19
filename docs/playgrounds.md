@@ -9,12 +9,16 @@ are in [model.md](model.md).
 
 The code can be a `<pre><code>`, the static view: the text is in the page for a reader, a crawler
 and a browser with scripts off, and `element/static.css` (link it before the script) draws it in
-the box the playground will have, with the toolbar's place reserved, so mounting the toolbar and
-the editor moves nothing. The element reads it and never changes it; it drops the one line feed
-after the code that a generator writes (the wrappers, `@paidia/core/static` and the Markdown plugins
-write it). Plain-text code and a `<template data-code>` have no static view: plain text shows
-collapsed until the element mounts, and a template shows nothing (the element dedents plain text,
-which CSS cannot do).
+the box the playground will have, with the place of the toolbar, one row of tabs
+and the empty output pane reserved, so mounting the playground moves nothing. `tabs="none"` and
+`chrome="none"` reserve no tabs and no pane; set `tabs="none"` for a package that has no outputs,
+which the sheet cannot know. Tabs that wrap to a second row and the input fields (`inputs`) still
+appear below the code.
+
+The element reads the `<pre>` and never changes it; it drops the one line feed after the code that a
+generator writes (the wrappers, `@paidia/core/static` and the Markdown plugins write it). Plain-text
+code and a `<template data-code>` have no static view: plain text shows collapsed until the element
+mounts, and a template shows nothing (the element dedents plain text, which CSS cannot do).
 
 ```html
 <link rel="stylesheet" href="/paidia/element/static.css">
@@ -36,7 +40,7 @@ wraps blocks a later swap brings. A block gives the element only its text, its c
 `id`, `depends-on`, `markers` (line and plain-text marks), `argv`, `inputs`, `title`, `label`,
 `tabs`, `editor`, `readonly` and `autorun`; never a `src`, `remote`, `base`, `scope`, `storage`,
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
-The wrap itself adds the toolbar's height once, when it runs.
+The wrap itself adds the height of the toolbar, the tabs and the output pane once, when it runs.
 
 ## The editor
 

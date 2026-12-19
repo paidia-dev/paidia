@@ -1,6 +1,7 @@
 /*
  * Static view (docs/plan.md D80): the page's own pre/code in the final box,
- * until :state(mounted). Sizes are playground.css's. --_bar: toolbar height.
+ * until :state(mounted). Sizes are playground.css's. --_bar: toolbar height;
+ * --_out: height of the tabs and the pane, where their place is held.
  * Every rule reads `var(--pg-x, var(--pgd-x))`, as playground.css does; the
  * defaults between the markers are generated from packages/core/tokens.ts and
  * read a preset's `--pgt-x` first (D83), so the static code takes the look
@@ -143,8 +144,8 @@
     border: var(--_line);
     border-radius: var(--pg-radius, var(--pgd-radius));
     background:
-      linear-gradient(var(--_code-bg), var(--_code-bg)) 0 var(--_bar) / 100% 100% no-repeat
-      var(--_ground);
+      linear-gradient(var(--_code-bg), var(--_code-bg)) 0 var(--_bar) / 100%
+      calc(100% - var(--_bar) - var(--_out, 0px)) no-repeat var(--_ground);
   }
   pre:has(+ paidia-playground[attach]:not(:state(mounted)))::before {
     content: "";
@@ -175,6 +176,43 @@
   }
   pre:has(+ paidia-playground[attach][depends-on]:not(:state(mounted)))::before {
     margin-top: calc(-1 * (var(--_py) + 1lh));
+  }
+  pre:has(+ paidia-playground[attach]:not(:state(mounted)))::after {
+    margin: var(--_py) calc(-1 * var(--_px)) calc(-1 * var(--_py));
+  }
+  /*
+   * The place of the tabs and the empty pane, which a playground draws unless its attributes say it
+   * has none; a copy of an output, drawn below, has its own. One row of tabs: how many outputs the
+   * package has, and whether their tabs wrap, is not known here. The row is as tall as a tab: a
+   * control, or its line of text and 2 px. `1lh` is of the element that reads the property.
+   */
+  paidia-playground:not(:state(mounted)):not([chrome="none"]):not([tabs="none"]):not(
+    :has(> [slot^="output-"])
+  ),
+  pre:has(
+    + paidia-playground[attach]:not(:state(mounted)):not([chrome="none"]):not([tabs="none"])
+  ) {
+    --_tabs: max(var(--_ctl), 1lh + 2px);
+    --_out: calc(
+      var(--pg-border-width, var(--pgd-border-width)) +
+      var(--_tabs) +
+      2 *
+      var(--_s3) +
+      var(--pg-space-6, var(--pgd-space-6))
+    );
+    &::after {
+      content: "";
+      display: block;
+      box-sizing: border-box;
+      height: var(--_out);
+      border-top: var(--_line);
+      background:
+        linear-gradient(var(--pg-border, var(--pgd-border)), var(--pg-border, var(--pgd-border))) 0
+        calc(var(--_tabs) - var(--pg-border-width, var(--pgd-border-width))) / 100%
+        var(--pg-border-width, var(--pgd-border-width)) no-repeat;
+      font-family: var(--pg-font, var(--pgd-font));
+      font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    }
   }
   /*
    * The files beside the code on `none` and `plain` (D164): their row above the code is a control's

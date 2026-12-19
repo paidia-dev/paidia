@@ -52,9 +52,11 @@ export const codeSlice =
     };
   };
 
-/** The outputs the tabs name, in the package's order. */
-export const tabsSlice = (s: PlaygroundSnapshot): readonly { id: string; title: string }[] =>
-  (s.language?.outputs ?? []).map((o) => ({ id: o.id, title: o.title }));
+/** The outputs the tabs name, in the package's order; `undefined` until the package is loaded. */
+export const tabsSlice = (
+  s: PlaygroundSnapshot,
+): readonly { id: string; title: string }[] | undefined =>
+  s.language?.outputs.map((o) => ({ id: o.id, title: o.title }));
 
 /**
  * The live region, the indicator and the lines below the code: the state, the package, why its
