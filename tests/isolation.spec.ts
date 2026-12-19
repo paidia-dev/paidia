@@ -65,6 +65,19 @@ test.beforeAll(async () => {
     ].join("\n");
   await writeFile(join(out, "threads.html"), page("t", "threads"));
   await writeFile(join(out, "escape.html"), page("x", "escape"));
+  // The same page with inline frames, as with the elements on a CDN.
+  const inline = page("x", "escape").replace("/element/define.js", "/inline.js");
+  await writeFile(join(out, "inline.html"), inline);
+  await writeFile(
+    join(out, "inline.js"),
+    `import { configure } from "/element/index.js";
+const json = async (url) => (await fetch(url)).json();
+const frameDocument = async (kind) =>
+  (await fetch("/" + (await json("/index.json")).frames[kind])).text();
+configure({ frames: "inline", frameDocument });
+await import("/element/define.js");
+`,
+  );
   site = await startTestServer({ dir: out });
   bare = await startTestServer({ dir: out, mode: "none" });
   const serve = toNodeHandler(
@@ -189,19 +202,22 @@ test("on a page its site isolates whole, every browser runs the threads", {
   expect(await run(page, "#t", THREADED)).toMatchObject({ index: 0 });
 });
 
-test("foreign code does not run on a site that isolates every path, and the message says why", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
-  await page.goto(`${whole.url}/escape.html`);
-  const link = await sharePayload(page, "escape", `site=${whole.url}`);
-  await page.goto("about:blank");
-  await page.goto(`${whole.url}/escape.html#pg.x=${link}`);
-  await expect(page.locator("#x .cm-content")).toContainText("site=");
-  // Its frame, the default's, sends no header that would let the page load it: WebKit would give the
-  // frame's workers shared memory, in what may be the page's process.
-  expect(await escapeRows(page, "#x")).toEqual([]);
-  await expect(page.locator("#x .pg-output")).toContainText("cross-origin isolated");
-});
+for (const form of ["escape", "inline"] as const)
+  test(`foreign code does not run on a page isolated whole, and the message says why: ${form}.html`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const at = `${whole.url}/${form}.html`;
+    await page.goto(at);
+    const link = await sharePayload(page, "escape", `site=${whole.url}`);
+    await page.goto("about:blank");
+    await page.goto(`${at}#pg.x=${link}`);
+    await expect(page.locator("#x .cm-content")).toContainText("site=");
+    // An inline frame inherits the page's isolation: Firefox and WebKit would give the frame's
+    // workers shared memory, in what may be the page's process.
+    expect(await escapeRows(page, "#x")).toEqual([]);
+    await expect(page.locator("#x .pg-output")).toContainText("cross-origin isolated");
+    await expect(page.locator("iframe")).toHaveCount(0);
+  });
 
 for (const where of ["isolated by its own header", "on a page isolated whole"] as const)
   test(`a hostile package cannot get out of a frame ${where}: the threads table`, {

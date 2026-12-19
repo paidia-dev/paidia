@@ -51,9 +51,10 @@ export async function diagnoseSandbox(url: string): Promise<PlaygroundError> {
       where,
     );
   if (globalThis.crossOriginIsolated && !response.headers.has("cross-origin-embedder-policy"))
+    // `frameSource` says it at more length; importing it from there would cost every page a chunk.
     return new PlaygroundError(
       "frame-blocked",
-      `the sandbox frame ${url} does not load on this page, which is cross-origin isolated (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy): only a variant that needs threads runs there. Isolate only the pages that need threads (docs/hosts.md, "Threads")`,
+      `the sandbox frame ${url} does not open on this page, which is cross-origin isolated: isolate only the pages that need threads (docs/hosts.md, "Threads")`,
       where,
     );
   return new PlaygroundError(

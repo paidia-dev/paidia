@@ -17,6 +17,7 @@ import type { Threads } from "./validate.ts";
 /** The documents the build made for a directory with a threaded package. */
 export const frameVariant: FrameVariant = Object.freeze<FrameVariant>({
   directory: "threads",
+  isolated: true,
   listed: (index, kind) => index.isolatedFrames?.[kind],
   missing: "threads: it was built from packages that need none",
   text: () => {

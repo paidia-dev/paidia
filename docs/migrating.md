@@ -4,7 +4,7 @@
 
 | Before | Now | `sed` |
 |---|---|---|
-| with `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` on every path, every playground ran | only builds that need threads run on a page with both: send them only on the pages that need threads; `paidia verify` fails a sandbox frame that has either `Cross-Origin-Embedder-Policy` or `Document-Isolation-Policy` from the site | none |
+| a page with `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` ran ordinary playgrounds, where its frames were inline or had the headers too | only builds that need threads run on a page with both, and no renderer draws: send them only on the pages that need threads; `paidia verify` fails a sandbox frame that has either `Cross-Origin-Embedder-Policy` or `Document-Isolation-Policy` from the site | none |
 
 ## Notes (D96)
 

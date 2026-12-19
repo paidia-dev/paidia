@@ -81,7 +81,7 @@ describe("the kernel's browser entry (D111)", () => {
     const error = await kernel.diagnoseSandbox("https://site.example/frame/wasm/a.html");
     vi.unstubAllGlobals();
     expect(error.code).toBe("frame-blocked");
-    expect(error.message).toMatch(/cross-origin isolated .*Isolate only the pages/);
+    expect(error.message).toMatch(/cross-origin isolated: isolate only the pages/);
   });
 
   it("says that an output is not drawn when its frame has no document", async () => {

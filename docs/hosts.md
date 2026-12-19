@@ -178,8 +178,10 @@ documents alone.
 
 Both read a `_headers` file in the published directory: `headers/_headers`, or the file the
 integration appends to the site's. The frames' rules come after the site's `/*` rule, remove
-the site's policy with `!` and set their own. Cloudflare Workers static assets refuse a file
-over 25 MiB; the build splits files over 16 MiB (protocol §1).
+the site's policy with `!` and set their own. Cloudflare documents `!`; Netlify's page on custom headers
+(read 2026-12-19) neither names it nor says how two rules for one path combine, so look at what a
+deployed frame document is sent (`curl -I`): a second strict policy there stops the frame. Cloudflare
+Workers static assets refuse a file over 25 MiB; the build splits files over 16 MiB (protocol §1).
 
 On Cloudflare, **one console error per page** appears under a strict policy: Cloudflare's bot
 detection injects an inline script, which `script-src 'self'` refuses. Nothing breaks. To
@@ -273,18 +275,19 @@ keep working on the others. It costs that page:
 - Its own process, perhaps: there Firefox and WebKit may run the threads beside the page, with a
   precise clock ([sandbox.md](sandbox.md#threads)). A site that shows strangers' Markdown sets
   `threads: "off"`.
-- The default's frames: variants that need no threads, foreign code and renderers do not run there.
-  The rendered rules take the site's `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy` off
-  them, also where the site sends these on every path: in WebKit every program, foreign code too,
-  would otherwise share memory. `verify` fails a frame served with either.
+- Every frame but the one for threads, served or inline: variants that need no threads, foreign code
+  and what a renderer draws (HTML output too) do not run there, and the error says why. Otherwise
+  Firefox and WebKit could give every program shared memory. A run on a remote goes on.
+- The [framed embed](framed-embed.md): it runs nothing on such a page.
 - Files from another origin without `Cross-Origin-Resource-Policy: cross-origin` or CORS, and frames
   from another site (a video, a payment form) without `Cross-Origin-Embedder-Policy`.
 - `window.opener` between it and windows of another origin: sign-in popups may stop working.
 
-The rules cannot take away what is added after them: by an edge function or a proxy in front, nginx's
-`add_header_inherit merge`, or a deferred `header` in a Caddy `route` around the snippet. Leave the
-directory's `frame/` out of each. A service worker that isolates the page does not reach the frames, so
-ordinary playgrounds stop there too.
+The rendered rules also take the site's `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy`
+off the frame documents, and `verify` fails a frame served with either. They cannot take away what is
+added after them: by an edge function or a proxy in front, nginx's `add_header_inherit merge`, or a
+deferred `header` in a Caddy `route` around the snippet. Leave the directory's `frame/` out of each, or
+`frame/threads/` may get a header twice and not load.
 
 ## A remote behind the proxy
 

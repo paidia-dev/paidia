@@ -26,6 +26,10 @@
  * the threads switch's page side (`sandbox/threads/page.ts`) asks for the same way: served only,
  * since an inline frame has no header to isolate it.
  *
+ * On a page that its site isolates whole, those are the only frames opened (D109 row 25): an inline
+ * frame inherits the page's isolation, and a served one has it where a host adds the site's headers, so
+ * Firefox and WebKit would give every program in it shared memory.
+ *
  * The inline form needs `configure({ frameDocument })`, the source of its text
  * (`embed.js` and `defineFrom` set it, each checking the text against a hash).
  */
@@ -91,6 +95,8 @@ export interface FrameVariant {
   directory: string;
   /** Where the index lists the variant's document of a worker policy. */
   listed(index: Release["index"], kind: Exclude<FrameKind, "render">): string | undefined;
+  /** The documents are made to share memory: they open on a page isolated whole too. */
+  readonly isolated?: true;
   /** What the missing document asks the site to build. */
   missing: string;
   /** The inline frame's text for the variant, from the default document's. */
@@ -106,6 +112,7 @@ const framePath = (directory?: string): RegExp =>
 /**
  * The source for `kind` from the elements' release: the default's document, or with a
  * `variant` (a switch's, only for a worker policy) the one the build made for the page's value.
+ * Every frame the kernel opens asks here first.
  */
 export async function frameSource(
   kind: FrameKind,
@@ -115,6 +122,11 @@ export async function frameSource(
   const { index, root } = release;
   const { frames, frameDocument } = frameSettings();
   const made = kind !== "render" ? variant : undefined;
+  if (globalThis.crossOriginIsolated && made?.isolated !== true)
+    throw new PlaygroundError(
+      "frame-blocked",
+      'this page is cross-origin isolated (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy), and only a variant that needs threads runs on such a page. Isolate only the pages that need threads (docs/hosts.md, "Threads")',
+    );
   const path = (): string => {
     const own = made ? made.listed(index, kind as "wasm") : index.frames[kind];
     if (own === undefined)

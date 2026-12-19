@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { frameVariant } from "../sandbox/network/page.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
+import { frameVariant as threads } from "../sandbox/threads/page.ts";
 import { policies } from "../sandbox/frame/policy.ts";
 import { configure } from "./config.ts";
 import { frameSource, type Release } from "./frames.ts";
@@ -66,6 +67,41 @@ describe("which way a frame document is opened (D88)", () => {
     await expect(frameSource("wasm", odd)).rejects.toMatchObject({ code: "package-invalid" });
     configure({ frames: "/frames/" });
     await expect(frameSource("wasm", odd)).rejects.toMatchObject({ code: "package-invalid" });
+  });
+});
+
+describe("on a page that its site isolates whole (D109 row 25)", () => {
+  it("opens no frame, served or inline, for workers or a renderer, but the one for threads", async () => {
+    page("https://site.example");
+    const isolatedFrames = {
+      wasm: "frame/threads/wasm/0123456789ab.html",
+      eval: "frame/threads/eval/0123456789ab.html",
+      plain: "frame/threads/plain/0123456789ab.html",
+    };
+    const from = release(here, { ...index, isolatedFrames });
+    const frameDocument = async () => "<doc>";
+    const refused = {
+      code: "frame-blocked",
+      message: expect.stringMatching(/cross-origin isolated/),
+    };
+    for (const form of ["auto", "inline", "/frames/", "https://frames.example/"]) {
+      configure({ frames: form, frameDocument });
+      vi.stubGlobal("crossOriginIsolated", false);
+      for (const kind of ["wasm", "eval", "plain", "render"] as const) {
+        expect(await frameSource(kind, from), form).toBeDefined();
+        vi.stubGlobal("crossOriginIsolated", true);
+        await expect(frameSource(kind, from), `${form} ${kind}`).rejects.toMatchObject(refused);
+        vi.stubGlobal("crossOriginIsolated", false);
+      }
+      vi.stubGlobal("crossOriginIsolated", true);
+      // A switch's own copies, too.
+      const listed = frameVariant(["https://api.example.org"]);
+      await expect(frameSource("wasm", from, listed), form).rejects.toMatchObject(refused);
+    }
+    configure({ frames: "auto" });
+    expect(await frameSource("wasm", from, threads)).toEqual({
+      url: `https://site.example/pg/${isolatedFrames.wasm}`,
+    });
   });
 });
 
