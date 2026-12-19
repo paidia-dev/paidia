@@ -3419,6 +3419,7 @@ name ./precompute ElementParts.files	files?: SiblingFile[];
 name ./precompute Outputs	type Outputs = Record<string, Item[]>;
 name ./precompute PrecomputeOptions	interface PrecomputeOptions { }
 name ./precompute PrecomputeOptions.playgrounds	playgrounds: string;
+name ./precompute PrecomputeOptions.remote	remote?: RemoteOptions;
 name ./precompute PrecomputeOptions.timeoutMs	timeoutMs?: number;
 name ./precompute PrecomputeOptions.warn	warn?: (message: string) => void;
 name ./precompute Precomputer	class Precomputer { }

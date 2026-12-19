@@ -35,12 +35,20 @@ An unknown option, or a command line the command cannot take, prints the command
 ## paidia annotate
 
 ```sh
-paidia annotate <site-dir> <playgrounds-dir>
+paidia annotate <site-dir> <playgrounds-dir> [options]
 ```
 
 Answers the notes of each `<paidia-playground notes>` of a built site, from its package's workers.
 
-Run it before `precompute`. It fails, naming the page, the playground and the line, for an error the notes do not expect, a note with no answer, or files beside the code with a package whose workers do not name `files` (docs/fences.md, "Notes").
+Run it before `precompute`. It fails, naming the page, the playground and the line, for an error the notes do not expect, a note with no answer, or files beside the code with a package whose workers do not name `files` (docs/fences.md, "Notes"). A package whose workers do not start is said on standard error, and its notes stay as they are. A playground whose notes are answered stays as it is: for a site with packages only a remote runs, run it again with --engines or --remote.
+
+| Option | Does |
+|---|---|
+| `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
+| `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
+| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
+| `--timeout <ms>` | How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000). |
+| `--diagnostics-ms <ms>` | How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. |
 
 ## paidia check
 
@@ -187,10 +195,19 @@ scripts that use a sink add their policies by hand; an inline frame cannot run u
 ## paidia precompute
 
 ```sh
-paidia precompute <site-dir> <playgrounds-dir>
+paidia precompute <site-dir> <playgrounds-dir> [options]
 ```
 
 Fills each `<paidia-playground precompute>` of a built site with its outputs.
+
+A package whose workers do not start, or an output that fails or takes too long, is said on standard error, and the playground or the output is left out. A playground that has outputs keeps them: for a site with packages only a remote runs, run it again with --engines or --remote.
+
+| Option | Does |
+|---|---|
+| `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
+| `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
+| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
+| `--timeout <ms>` | How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000). |
 
 ## paidia remote status
 
