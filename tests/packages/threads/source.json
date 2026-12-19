@@ -1,0 +1,34 @@
+{
+  "id": "threads",
+  "name": "Threads",
+  "version": "1.0.0",
+  "description": "One worker in two variants: the first counts with two module workers in shared memory, the second alone.",
+  "aliases": [],
+  "extensions": [".threads"],
+  "grammar": { "scopeName": "source.threads", "path": "threads.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "main",
+      "serves": ["outputs"],
+      "variants": [
+        {
+          "runtime": "wasm",
+          "entry": "threaded.js",
+          "files": ["threaded.js", "server.js", "lib/count.mjs", "lib/count.worker.mjs"],
+          "policy": "wasm",
+          "requires": ["threads"]
+        },
+        {
+          "runtime": "js",
+          "entry": "single.js",
+          "files": ["single.js", "server.js"],
+          "policy": "wasm",
+          "lacks": ["one core"]
+        }
+      ]
+    }
+  ],
+  "outputs": [{ "id": "run", "title": "Output", "triggers": ["run"], "kinds": ["text/x-ansi"] }],
+  "examples": [],
+  "license": "MIT OR Apache-2.0"
+}

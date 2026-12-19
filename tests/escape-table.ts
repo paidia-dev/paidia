@@ -4,7 +4,8 @@
  * of the hostile package (`tests/packages/escape`) must come to. `build` says which build of
  * the test directory it describes: the default's (`"default"`, as when absent), or the one made
  * with that one switch lowered (`"network"`, listing the CORS test server; `"renderers"`),
- * each served on its own ports.
+ * each served on its own ports; or `"threads"`, the isolated frames (D160), which
+ * `tests/isolation.spec.ts` builds a site of its own for.
  *
  * - `blocked`: refused (the row starts with `blocked`);
  * - `allowed`: the attempt succeeded (the row starts with `ALLOWED`), as a listed origin's
@@ -23,7 +24,7 @@ import { playground } from "../packages/testing/index.ts";
 
 export type Outcome = "blocked" | "frame-only" | "allowed";
 
-export type Build = "default" | "network" | "renderers";
+export type Build = "default" | "network" | "renderers" | "threads";
 
 /**
  * The autorun switch's table (`packages/sandbox/autorun/expected.json`, D123) is not an escape
@@ -64,6 +65,8 @@ export interface EscapeTable {
   /** The attempts reported must outnumber this: a package that reports none passes nothing. */
   minimumAttempts: number;
   attempts: Record<string, Outcome>;
+  /** What the frame's own document must not do, beside its workers (the isolated frames'). */
+  document?: Record<string, "blocked">;
   /** Names the frame opens in its own storage that the page must not find in its own. */
   pageMustNotSee: { caches: string; databases: string };
 }

@@ -1,6 +1,6 @@
 /**
  * A package's variants chosen by requirement (docs/plan.md D160), in each browser: the `variants`
- * package's first variant needs threads, which no frame of this page gives, so the second runs; the
+ * package's first variant needs threads, which this site turned off, so the second runs; the
  * snapshot says which and why, and the pane says what it lacks in the package's words. Alone, the
  * first variant runs nowhere here: the reader is told, and no worker is fetched or started.
  */
@@ -37,12 +37,12 @@ test.beforeAll(async () => {
   await buildFrames(frames);
   const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
   const out = join(dir, "site");
-  await assembleSite({ out, frames, element, packages: [both, alone] });
+  await assembleSite({ out, frames, element, packages: [both, alone], threads: "off" });
   const page = (language: string) =>
     [
       "<!doctype html>",
       `<html lang="en"><head><meta charset="utf-8"><title>${language}</title>`,
-      '<script type="module" src="/element/define.js"></script></head><body><main>',
+      '<script type="module" src="/element/sandbox.js"></script></head><body><main>',
       `<paidia-playground id="v" language="${language}" base="/">hello</paidia-playground>`,
       "</main></body></html>",
     ].join("\n");

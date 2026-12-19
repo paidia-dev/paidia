@@ -51,7 +51,9 @@ export function startCorsServer(port: number) {
       response.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
       response.write("data: hello\n\n");
     } else if (info.path === "/code.js") {
-      response.writeHead(200, { ...cors, "Content-Type": "text/javascript" });
+      // `importScripts` asks without CORS: a frame that requires this header is not what refuses it.
+      const corp = { "Cross-Origin-Resource-Policy": "cross-origin" };
+      response.writeHead(200, { ...cors, ...corp, "Content-Type": "text/javascript" });
       response.end("'code from a listed origin'");
     } else {
       response.writeHead(200, { ...cors, "Content-Type": "text/plain" });
