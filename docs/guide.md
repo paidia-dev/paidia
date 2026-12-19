@@ -350,6 +350,7 @@ try {
 | `pkg.open(text, { uri? })` | opens a document and returns its URI; under a URI already open, replaces its text |
 | `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first |
 | `pkg.diagnostics(uri)` | the diagnostics published since the document was opened, or the next; with `features: { checking: true }` and a variant that declares `checking`, those published once the worker said nothing is left to check |
+| `pkg.unchecked(uri)` | whether the worker's last `playground/checking` of the document names ranges left: what `diagnostics` waits for there. After a `timeout` it tells a worker that still checks from one that published nothing |
 | `pkg.request(method, params, { timeoutMs? })`, `pkg.notify`, `pkg.onNotification` | any other message, by its JSON-RPC method; answers are not checked |
 | `pkg.manifest`, `pkg.variant`, `pkg.initialized`, `pkg.close()` | the checked manifest, the variant that runs, the answer to `initialize`; `close()` stops the workers |
 | `printedText(items)`, `hoverText(contents)` | the text a run prints, as the host shows it; a hover's plain text |

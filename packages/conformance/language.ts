@@ -132,6 +132,11 @@ export interface PackageClient {
    */
   diagnostics(uri: string, options?: { timeoutMs?: number }): Promise<Diagnostic[]>;
   /**
+   * Whether the worker's last word on `uri` (`playground/checking`) names ranges it has still to
+   * check: what `diagnostics()` waits for, where it waits for that (`features.checking`).
+   */
+  unchecked(uri: string): boolean;
+  /**
    * Produces an output for a document (`playground/produce`). Rejects with a `PlaygroundError`
    * `timeout` past the limit (with `output`, `step`, `ms`), as a page's run does; with `RpcError`
    * if the worker refused.
@@ -378,8 +383,15 @@ export async function startPackage(
   });
   // The host's features, as a page serves them: served before `initialize`, which names them.
   const engineOwns = Object.freeze({});
-  if (features?.checking)
-    engine.serve(METHOD.checking, (params) => checked.checking(params), engineOwns);
+  // This one only names the feature: each document has a handler of its own (`open`), since a
+  // handler's rate holds messages back, and one document's must not hold back the first word on the next.
+  if (features?.checking) engine.serve(METHOD.checking, () => {}, engineOwns);
+  const heard = new Set<string>();
+  const hear = (uri: string) => {
+    if (!features?.checking || heard.has(uri)) return;
+    heard.add(uri);
+    engine.serve(METHOD.checking, (params) => checked.checking(params), { uri });
+  };
   if (features?.input) {
     const lines = [...features.input];
     let next = 0;
@@ -454,6 +466,7 @@ export async function startPackage(
         own(given).uri ?? `playground:///check/document-${++opened}${manifest.extensions[0] ?? ""}`;
       const now = ++version;
       checked.opened(uri, now);
+      hear(uri);
       // Open or not as the engine's record says, which a `didClose` sent with `notify` updates.
       if (engine.text(uri) === undefined)
         engine.sync(METHOD.didOpen, {
@@ -506,6 +519,7 @@ export async function startPackage(
         waiting.add(waiter);
       });
     },
+    unchecked: (uri: string) => checked.unchecked(uri),
     produce: (params: ProduceParams, given: RunOptions = {}) =>
       run(params.output, given, (onItems, limits) =>
         engine.produce(params, onItems, own(given).signal, limits),

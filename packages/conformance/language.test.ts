@@ -39,7 +39,7 @@ const echo = () => built(join(import.meta.dirname, "fixtures", "echo"));
  * open it says the first line is left, publishes the empty list, then the whole list and that
  * nothing is left; and whose Run asks for a line (`playground/input`) and prints what it heard.
  */
-const asking = () =>
+const asking = (edit = (text: string) => text) =>
   built(
     join(import.meta.dirname, "fixtures", "echo"),
     (source) => {
@@ -48,7 +48,7 @@ const asking = () =>
       return source;
     },
     (server) =>
-      server
+      edit(server)
         .replace(
           "function diagnostics(uri) {",
           `var asked = {};
@@ -245,6 +245,24 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
       expect(await found(plain)).toEqual([]);
     } finally {
       await Promise.all([pkg.close(), plain.close()]);
+    }
+  });
+
+  it("hears the first word on a document, however much the worker said of another", async () => {
+    // Past the 30 a second a page takes, the rest wait for the next second.
+    const many = (text: string) =>
+      text.replace(
+        "    diagnostics(m.params.textDocument.uri);",
+        `    for (var i = 0; m.params.textDocument.text === "many" && i < 30; i++) checking(m.params.textDocument.uri, []);
+$&`,
+      );
+    const pkg = await startPackage(await asking(many), { features: { checking: true } });
+    try {
+      pkg.open("many");
+      const found = await pkg.diagnostics(pkg.open("!wrong"));
+      expect(found.map((d) => d.message)).toEqual(["a bang"]);
+    } finally {
+      await pkg.close();
     }
   });
 
