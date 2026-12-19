@@ -72,6 +72,7 @@
   "couldNotRun": "اجرا نشد.",
   "couldNotRunWhy": "اجرا نشد: {message}",
   "stopped": "متوقف شد.",
+  "outputTooLong": "متوقف شد: خروجی بیش از حد طولانی بود.",
   "srRunning": "در حال اجرا…",
   "srTimedOut": "متوقف شد: اجرا بیش از حد طول کشید.",
   "srError": "با خطا پایان یافت.",

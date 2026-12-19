@@ -72,6 +72,7 @@
   "couldNotRun": "Ekki tókst að keyra.",
   "couldNotRunWhy": "Ekki tókst að keyra: {message}",
   "stopped": "Stöðvað.",
+  "outputTooLong": "Stöðvað: úttakið var of langt.",
   "srRunning": "Keyrir…",
   "srTimedOut": "Stöðvað: keyrslan tók of langan tíma.",
   "srError": "Lauk með villu.",

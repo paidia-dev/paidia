@@ -72,6 +72,7 @@
   "couldNotRun": "無法執行。",
   "couldNotRunWhy": "無法執行：{message}",
   "stopped": "已停止。",
+  "outputTooLong": "已停止：輸出過長。",
   "srRunning": "正在執行…",
   "srTimedOut": "已停止：執行時間過長。",
   "srError": "執行結束，發生錯誤。",

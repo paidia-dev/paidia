@@ -185,6 +185,16 @@ var WAYS = {
     });
     print("done");
   },
+  // A loop that prints without end, and so never reads what the host says: 500 lines every 10 ms,
+  // an item each.
+  "an endless print": function (id) {
+    for (var line = 0; ; ) {
+      var items = [];
+      while (items.length < 500) items.push({ kind: "text/plain", data: "line " + ++line + "\n" });
+      tell("playground/items", { request: id, items: items });
+      for (var sent = Date.now(); Date.now() - sent < 10; );
+    }
+  },
   // Longer than the 16 MiB a message may have.
   "a long message": function (id, print) {
     tell("playground/items", {

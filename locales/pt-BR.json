@@ -72,6 +72,7 @@
   "couldNotRun": "Não foi possível executar.",
   "couldNotRunWhy": "Não foi possível executar: {message}",
   "stopped": "Interrompido.",
+  "outputTooLong": "Interrompido: a saída era longa demais.",
   "srRunning": "Executando…",
   "srTimedOut": "Interrompido: a execução demorou demais.",
   "srError": "Terminou com um erro.",

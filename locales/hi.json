@@ -72,6 +72,7 @@
   "couldNotRun": "चल नहीं सका।",
   "couldNotRunWhy": "चल नहीं सका: {message}",
   "stopped": "रोका गया।",
+  "outputTooLong": "रोका गया: आउटपुट बहुत लंबा था।",
   "srRunning": "चल रहा है…",
   "srTimedOut": "रोका गया: बहुत देर तक चला।",
   "srError": "त्रुटि के साथ समाप्त।",

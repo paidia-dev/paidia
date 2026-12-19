@@ -96,6 +96,7 @@ export const english: Readonly<Messages> = Object.freeze({
   couldNotRun: "Could not run.",
   couldNotRunWhy: "Could not run: {message}",
   stopped: "Stopped.",
+  outputTooLong: "Stopped: the output was too long.",
   srRunning: "Running…",
   srTimedOut: "Stopped: it ran too long.",
   srError: "Finished with an error.",

@@ -72,6 +72,7 @@
   "couldNotRun": "Không chạy được.",
   "couldNotRunWhy": "Không chạy được: {message}",
   "stopped": "Đã dừng.",
+  "outputTooLong": "Đã dừng: đầu ra quá dài.",
   "srRunning": "Đang chạy…",
   "srTimedOut": "Đã dừng: chạy quá lâu.",
   "srError": "Đã kết thúc với lỗi.",

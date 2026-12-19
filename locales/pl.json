@@ -72,6 +72,7 @@
   "couldNotRun": "Nie udało się uruchomić.",
   "couldNotRunWhy": "Nie udało się uruchomić: {message}",
   "stopped": "Zatrzymano.",
+  "outputTooLong": "Zatrzymano: wynik był zbyt długi.",
   "srRunning": "Wykonywanie…",
   "srTimedOut": "Zatrzymano: działało zbyt długo.",
   "srError": "Zakończono z błędem.",

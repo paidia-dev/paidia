@@ -72,6 +72,7 @@
   "couldNotRun": "Kunde inte köra.",
   "couldNotRunWhy": "Kunde inte köra: {message}",
   "stopped": "Stoppad.",
+  "outputTooLong": "Stoppad: utdata var för lång.",
   "srRunning": "Körs…",
   "srTimedOut": "Stoppad: körningen tog för lång tid.",
   "srError": "Avslutades med ett fel.",

@@ -72,6 +72,7 @@
   "couldNotRun": "No se pudo ejecutar.",
   "couldNotRunWhy": "No se pudo ejecutar: {message}",
   "stopped": "Detenido.",
+  "outputTooLong": "Detenido: la salida era demasiado larga.",
   "srRunning": "Ejecutando…",
   "srTimedOut": "Detenido: tardó demasiado.",
   "srError": "Terminó con un error.",

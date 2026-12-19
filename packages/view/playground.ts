@@ -310,11 +310,13 @@ export function mountPlayground(
     const failed = playgroundFailure(pg, tr);
     if (failed) return failed;
     if (pg.state.engine === "ready" && pg.state.server === "starting") return tr("serverStarting");
-    const statuses = runOutputs().map((o) => pg.output(o.id).status);
+    const outputs = runOutputs().map((o) => pg.output(o.id));
+    const statuses = outputs.map((o) => o.status);
     // A program asks for a line, and the playground draws it (D97).
     if (pg.snapshot.asking?.line) return tr("inputWaiting");
     if (statuses.includes("running")) return tr("srRunning");
     if (statuses.includes("timeout")) return tr("srTimedOut");
+    if (outputs.some((o) => o.error?.code === "output-too-long")) return tr("outputTooLong");
     if (statuses.includes("failed")) return tr("couldNotRun");
     if (statuses.includes("error")) return tr("srError");
     if (statuses.includes("ok")) return tr("srFinished");

@@ -4,7 +4,7 @@
  * again for it, and the next Run works. Its requests for a line (D97) are held to the run that
  * asks, one at a time, a plain-text prompt of a bounded length, and the run's hold. Its items'
  * tags are refused unless they lie inside their text, and a tag's detail about foreign code is
- * words only (D95).
+ * words only (D95). A run that prints without end is stopped.
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -131,6 +131,26 @@ test("a worker that breaks the protocol shows nothing on the page, and the next 
   expect(said).not.toContain("forged");
   expect(said).not.toContain("restarting");
   await expect(page.locator("body")).not.toContainText("forged");
+});
+
+test("a program that prints without end is stopped: what it printed stays, the page says why, and Run works again", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await hostilePage(page);
+  const a = page.locator("#a");
+  const { status, printed, error } = await runOn(page, "an endless print");
+  expect(status).toBe("failed");
+  expect(error).toMatch(/more than \d+ items/);
+  expect(printed).toMatch(/^line 1\n,line 2\n/);
+  await expect(a.locator("[part=status]")).toHaveText("Stopped: the output was too long.");
+  await expect(a.getByText("line 1", { exact: true })).toBeVisible();
+  // The reader goes on: they type another program and press Run, which a new worker runs.
+  await a.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("fine");
+  await a.locator(".pg-run").click();
+  await expect(a.getByText("run 1", { exact: true })).toBeVisible();
+  await expect(a.getByText("line 1", { exact: true })).toHaveCount(0);
 });
 
 test("a worker asks for a line only for its own running output, one at a time, with a short plain-text prompt, and not after Stop", {

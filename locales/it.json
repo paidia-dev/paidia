@@ -72,6 +72,7 @@
   "couldNotRun": "Impossibile eseguire.",
   "couldNotRunWhy": "Impossibile eseguire: {message}",
   "stopped": "Arrestato.",
+  "outputTooLong": "Arrestato: l’output era troppo lungo.",
   "srRunning": "In esecuzione…",
   "srTimedOut": "Arrestato: tempo esaurito.",
   "srError": "Terminato con un errore.",

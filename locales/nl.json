@@ -72,6 +72,7 @@
   "couldNotRun": "Uitvoeren mislukt.",
   "couldNotRunWhy": "Uitvoeren mislukt: {message}",
   "stopped": "Gestopt.",
+  "outputTooLong": "Gestopt: de uitvoer was te lang.",
   "srRunning": "Bezig met uitvoeren…",
   "srTimedOut": "Gestopt: het duurde te lang.",
   "srError": "Beëindigd met een fout.",

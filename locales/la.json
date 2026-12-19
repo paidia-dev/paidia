@@ -72,6 +72,7 @@
   "couldNotRun": "Exsequi non potuit.",
   "couldNotRunWhy": "Exsequi non potuit: {message}",
   "stopped": "Interruptum.",
+  "outputTooLong": "Interruptum: exitus nimis longus erat.",
   "srRunning": "Exsequitur…",
   "srTimedOut": "Interruptum: nimis diu cucurrit.",
   "srError": "Cum errore finitum.",

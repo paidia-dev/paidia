@@ -178,7 +178,7 @@ const OUTPUT_STATUS_DOC: Record<OutputStatus, string> = {
   ok: "The last run ended well.",
   error: "The last run ended with the program's error.",
   timeout: "The last run took longer than its limit.",
-  failed: "The last run did not finish: the package or the engine failed.",
+  failed: "The last run did not finish: the package or the engine failed, or it printed too much.",
   cancelled: "The last run was stopped.",
 };
 

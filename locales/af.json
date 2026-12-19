@@ -72,6 +72,7 @@
   "couldNotRun": "Kon nie uitvoer nie.",
   "couldNotRunWhy": "Kon nie uitvoer nie: {message}",
   "stopped": "Gestaak.",
+  "outputTooLong": "Gestaak: die afvoer was te lank.",
   "srRunning": "Loop tans…",
   "srTimedOut": "Gestaak: dit het te lank geloop.",
   "srError": "Klaar met 'n fout.",

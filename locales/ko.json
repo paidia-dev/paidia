@@ -72,6 +72,7 @@
   "couldNotRun": "실행할 수 없습니다.",
   "couldNotRunWhy": "실행할 수 없습니다: {message}",
   "stopped": "중지되었습니다.",
+  "outputTooLong": "중지됨: 출력이 너무 길었습니다.",
   "srRunning": "실행 중…",
   "srTimedOut": "중지됨: 실행 시간이 너무 길었습니다.",
   "srError": "오류로 종료되었습니다.",

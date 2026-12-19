@@ -170,6 +170,8 @@ export interface Messages {
   couldNotRunWhy: string;
   /** The reader stopped a run. */
   stopped: string;
+  /** A run was stopped because it printed too much, as a loop that prints without end does. What it printed until then stays below. */
+  outputTooLong: string;
   /** What a screen reader hears while a run is in progress. */
   srRunning: string;
   /** What a screen reader hears when a run was stopped for taking too long. */
