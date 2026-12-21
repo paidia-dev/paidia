@@ -446,6 +446,41 @@ describe("the model: running", () => {
     expect(pg.output("run").items).toEqual([{ kind: "text/plain", data: "run" }]);
   });
 
+  it("tells once what a turn brings, before the run is over, and releases what it replaced (D133)", async () => {
+    const { pg, engine } = rig();
+    const cell = (ref: string): Item => ({
+      id: "x",
+      op: "replace",
+      kind: "text/plain",
+      data: ref,
+      ref,
+    });
+    const line = (data: string): Item => ({ kind: "text/plain", data });
+    engine.handler = async (_p, emit) => {
+      emit([cell("r1")]);
+      emit([cell("r2")]);
+      emit([line("a")]);
+      await settle();
+      emit([cell("r3")]);
+      emit([line("b")]);
+      return { status: "ok" };
+    };
+    const told: unknown[] = [];
+    pg.addEventListener("playground-items", (e) =>
+      told.push([e.detail.final, ...e.detail.items.map((i) => i.data)]),
+    );
+    await pg.run("run").then(() => told.push("over"));
+    expect(told).toEqual([
+      [false],
+      [false, "r2", "a"],
+      [false, "r3", "a", "b"],
+      [true, "r3", "a", "b"],
+      "over",
+    ]);
+    const released = engine.sent.filter((m) => m.includes("playground/release"));
+    expect(released.map((m) => JSON.parse(m).params.refs)).toEqual([["r1"], ["r2"]]);
+  });
+
   it("cancel() ends a run and says so in a final event", async () => {
     const { pg, engine } = rig();
     engine.handler = (_p, _e, signal) =>

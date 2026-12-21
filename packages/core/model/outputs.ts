@@ -377,7 +377,8 @@ function show(me: Parts, id: string, next: Item[], replace: boolean, foreign = f
   const o = me.outputs.outs.get(id) as OutState;
   const before = o.items;
   const after = replace ? next : applyItems(before, next);
-  const refs = releasedRefs(o.seeded ? [] : before, after);
+  // What came and went within `next` was never shown, and the worker keeps it all the same.
+  const refs = releasedRefs([...(o.seeded ? [] : before), ...next], after);
   if (refs.length > 0) me.session.conn?.tell(METHOD.release, { refs });
   o.items = after;
   o.foreign = after.length > 0 && (foreign || (!replace && o.foreign === true));
@@ -634,7 +635,23 @@ async function produce(
   outputMoved(me, id);
   emit(me, id, false);
 
+  // What the run printed and no event has told: one tells all that a turn brings, since each
+  // carries the whole output, and a loop prints thousands of messages (D133).
+  let printed: Item[] = [];
+  /** Whether foreign code gives this run's items: said by the engine it goes to. */
+  let foreign = false;
+  const tell = () => {
+    if (printed.length === 0) return;
+    const items = printed;
+    printed = [];
+    if (me.outputs.controllers.get(id) !== controller) return;
+    show(me, id, items, false, foreign);
+    outputMoved(me, id);
+    emit(me, id, false);
+  };
+
   const finish = (status: OutputStatus, error?: unknown): OutputSnapshot => {
+    tell();
     if (me.outputs.controllers.get(id) === controller) me.outputs.controllers.delete(id);
     me.outputs.running.delete(id);
     state.status = status;
@@ -665,13 +682,11 @@ async function produce(
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     // The kernel sends a foreign document to a foreign engine alone (D109 row 7), so the engine
     // the run goes to says whose code gives its items, whatever the document is when they come.
-    const foreign = conn.package.provenance === "foreign" || !conn.suits("page");
+    foreign = conn.package.provenance === "foreign" || !conn.suits("page");
     const during = [
       serve(METHOD.items, ({ items }) => {
-        if (me.outputs.controllers.get(id) !== controller) return;
-        show(me, id, items, false, foreign);
-        outputMoved(me, id);
-        emit(me, id, false);
+        if (printed.length === 0) queueMicrotask(tell);
+        for (const item of items) printed.push(item);
       }),
       serve(METHOD.progress, ({ step }) => {
         state.step = step;
@@ -745,6 +760,7 @@ async function produce(
           asking,
         );
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
+    tell();
     show(me, id, result.items ?? [], kind === "change" && !extra.action, foreign);
     return finish(result.status);
   } catch (error) {
