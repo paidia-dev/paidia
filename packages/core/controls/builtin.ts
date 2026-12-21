@@ -218,6 +218,7 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   { name: "download", load: () => import("./download.ts").then((m) => m.download) },
   edit,
   examples,
+  { name: "expand", load: () => import("./expand.ts").then((m) => m.expand) },
   { name: "format", load: () => import("./server.ts").then((m) => m.format) },
   { name: "hint", load: () => import("./exercise.ts").then((m) => m.hint) },
   keymap,

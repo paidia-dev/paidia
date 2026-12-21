@@ -7,7 +7,7 @@ import type * as Reader from "../../kernel/reader.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import { CONTROLS, type LazyControl } from "./builtin.ts";
 import { createModel } from "../model/model.ts";
-import { pressControl, strokeOf } from "./control.ts";
+import { type Expansion, offerExpansion, pressControl, strokeOf } from "./control.ts";
 import {
   ACKNOWLEDGED_MS,
   acknowledgement,
@@ -54,6 +54,7 @@ const t = createTranslator("en");
 /** The built-in controls that load on demand, but Copy and Download, whose own tests load them (D91, D94, D130). */
 const LAZY = [
   "diff",
+  "expand",
   "format",
   "hint",
   "rename",
@@ -130,6 +131,7 @@ describe("the built-in definitions", () => {
       "download",
       "edit",
       "examples",
+      "expand",
       "format",
       "hint",
       "keymap",
@@ -803,6 +805,44 @@ describe("keys", () => {
     expect(fresh.controlNamed("later")).toBeUndefined();
     expect((await fresh.loadControl("later"))?.key).toBe("F9");
     vi.doUnmock("./builtin.ts");
+  });
+});
+
+describe("the full window, which a playground's view offers (D173)", () => {
+  test("Expand is there once a view offers it; a press reaches the view, and every control hears", async () => {
+    expectTypeOf<ControlSnapshot["expanded"]>().toEqualTypeOf<Expansion["expanded"]>();
+    const { pg } = fakePlayground();
+    const expand = control(pg, "expand");
+    expect(expand.state(t)).toMatchObject({ hidden: true });
+    let expanded: boolean | undefined = false;
+    const view: Expansion = {
+      get expanded() {
+        return expanded;
+      },
+      async toggle() {
+        expanded = !expanded;
+        offerExpansion(pg, view);
+      },
+    };
+    const heard = vi.fn();
+    expand.subscribe(heard);
+    const said = vi.fn();
+    onAcknowledgement(pg, said);
+    offerExpansion(pg, view);
+    expect(expand.state(t)).toEqual({ label: "Expand" });
+    // A script's click fills no window, and may leave it.
+    await expand.press(new Event("click"));
+    expect(expanded).toBe(false);
+    await expand.press(PRESS);
+    expect(expand.state(t)).toEqual({ label: "Leave full window" });
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(said).not.toHaveBeenCalled();
+    await expand.press(new Event("click"));
+    expect(expanded).toBe(false);
+    // An output has none of its own; a view that cannot takes the offer back.
+    expect(control(pg, "expand", () => ({ output: "run" })).state(t).hidden).toBe(true);
+    expanded = undefined;
+    expect(expand.state(t)).toMatchObject({ hidden: true });
   });
 });
 

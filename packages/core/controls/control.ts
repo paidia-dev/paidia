@@ -103,6 +103,8 @@ export type ControlSnapshot = Pick<
    * consent: "notice" } })`, the default): its label reads "Run on {host}" until the reader agrees.
    */
   readonly notice?: boolean | undefined;
+  /** The playground fills the window (D173); undefined where no view offers it. */
+  readonly expanded?: boolean | undefined;
 };
 
 export interface Control {
@@ -526,8 +528,8 @@ function saidOf(pg: PlaygroundCore): Said {
   return said;
 }
 
-function tellSaid(said: Said): void {
-  for (const listener of [...said.listeners]) {
+function tell(listeners: ReadonlySet<() => void>): void {
+  for (const listener of [...listeners]) {
     try {
       listener();
     } catch (error) {
@@ -572,9 +574,9 @@ function acknowledge(
   s.timer = setTimeout(() => {
     s.now = undefined;
     s.timer = undefined;
-    tellSaid(s);
+    tell(s.listeners);
   }, ACKNOWLEDGED_MS);
-  tellSaid(s);
+  tell(s.listeners);
 }
 
 /**
@@ -599,6 +601,36 @@ export function onAcknowledgement(pg: PlaygroundCore, listener: () => void): () 
   return () => s.listeners.delete(listener);
 }
 
+/**
+ * What a playground's view offers the `expand` control (D173): only a view can fill the window, and
+ * the control may stand anywhere (the toolbar, a `<paidia-control>`, a page's command button).
+ */
+export interface Expansion {
+  /** Whether the playground fills the window; undefined while the view cannot make it. */
+  readonly expanded: boolean | undefined;
+  /** Fills the window, or leaves it. */
+  toggle(): Promise<void>;
+}
+
+const expansions = new WeakMap<PlaygroundCore, Expansion>();
+const expansionListeners = new WeakMap<PlaygroundCore, Set<() => void>>();
+
+/** The view of `pg` offers its expansion, or says that `expanded` changed: every control reads it again. */
+export function offerExpansion(pg: PlaygroundCore, expansion: Expansion): void {
+  expansions.set(pg, expansion);
+  tell(expansionListeners.get(pg) ?? new Set());
+}
+
+/** What the view of `pg` offers, if one does. */
+export const expansionOf = (pg: PlaygroundCore): Expansion | undefined => expansions.get(pg);
+
+/** Calls `listener` at each `offerExpansion(pg)`; returns the way to stop. */
+function onExpansion(pg: PlaygroundCore, listener: () => void): () => void {
+  const listeners = expansionListeners.get(pg) ?? new Set();
+  expansionListeners.set(pg, listeners.add(listener));
+  return () => listeners.delete(listener);
+}
+
 /** The snapshot a control reads: the model's, with what the view adds. */
 export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): ControlSnapshot {
   const {
@@ -615,7 +647,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     disable,
   } = pg.snapshot;
   // A name that is no output's is read by a chunk (D174): the controls draw again once it is in.
-  const shown = shownBy(pg, language, view.output, () => tellSaid(saidOf(pg)));
+  const shown = shownBy(pg, language, view.output, () => tell(saidOf(pg).listeners));
   return {
     phase,
     state,
@@ -638,6 +670,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     history: pg.snapshot.history,
     editorRung: pg.snapshot.editorRung,
     hints: pg.snapshot.hints,
+    expanded: expansionOf(pg)?.expanded,
     readOnly: view.readOnly ?? readOnly,
     keymap: view.keymap ?? keymap,
     examples: view.examples ?? examples,
@@ -690,9 +723,11 @@ export function control(
     subscribe(listener) {
       const offModel = pg.subscribe(listener);
       const offSaid = onAcknowledgement(pg, listener);
+      const offExpansion = onExpansion(pg, listener);
       return () => {
         offModel();
         offSaid();
+        offExpansion();
       };
     },
   };
