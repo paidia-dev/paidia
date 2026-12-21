@@ -150,8 +150,18 @@ test("the step controls and keys move the checked code on basic; the bar moves n
     // The link's host, once and in its own order: the words before it hold an override (D115).
     expect(await drawnHosts(detail)).toEqual(["(example.com)"]);
     await expect(nat).toHaveAttribute("aria-expanded", "true");
+    // The key is taken: a dialog that holds the playground stays open.
+    await page.evaluate(() =>
+      addEventListener("keydown", (key) => Object.assign(window, { key }), {
+        capture: true,
+        once: true,
+      }),
+    );
     await page.keyboard.press("Escape");
     await expect(detail).toBeEmpty();
+    expect(
+      await page.evaluate(() => (window as unknown as { key: Event }).key.defaultPrevented),
+    ).toBe(true);
     await expect(nat).toHaveAttribute("aria-expanded", "false");
     await page.mouse.move(0, 0);
     // A click, and a screen reader's Enter, which is a click: at once.

@@ -19,7 +19,7 @@
 import { htmlSink } from "../../kernel/index.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, Tag } from "../../protocol/index.ts";
-import { h } from "../dom.ts";
+import { h, isOver } from "../dom.ts";
 import type { ItemCtx, ItemViewFactory } from "./types.ts";
 import css from "./view-tags.css?raw";
 
@@ -138,7 +138,11 @@ export function tagger(
 
   // Escape closes the detail wherever the focus is, the pointer resting on a tag too (WCAG 1.4.13).
   const dismiss = (event: KeyboardEvent) => {
-    if (event.key === "Escape") hide();
+    if (event.key !== "Escape") return;
+    // Taken: a dialog around the playground, or the full window (D173), stays. Not the Escape of
+    // what the page shows over it.
+    if (!isOver(event, area)) event.preventDefault();
+    hide();
   };
   function hide(): void {
     document.removeEventListener("keydown", dismiss);

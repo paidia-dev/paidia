@@ -11,6 +11,8 @@
  *   document) and `insertBefore()` elsewhere.
  * - `outputSink()` appends text to the last text node and writes once per animation frame.
  * - `turning()` makes a button one that its press turns into the way back (D171).
+ * - `drawnIn()`, `inside()` and `isOver()` read the tree as it is drawn, through slots and shadow
+ *   roots: what an element is in, and whether an event is in something shown over it.
  */
 
 export type Child = Node | string | null | undefined | false;
@@ -312,3 +314,24 @@ export function turning(button: HTMLElement, first: HTMLElement, back: HTMLEleme
     },
   };
 }
+
+/** The parent an element is drawn in: its slot, the host of its shadow root, or its parent. */
+export const drawnIn = (node: Element): Element | null => {
+  if (node.assignedSlot) return node.assignedSlot;
+  const parent = node.parentNode;
+  return parent instanceof ShadowRoot ? parent.host : parent instanceof Element ? parent : null;
+};
+
+/** Whether `node` is drawn inside `root`. */
+export function inside(root: Element, node: Element): boolean {
+  for (let at: Element | null = node; at; at = drawnIn(at)) if (at === root) return true;
+  return false;
+}
+
+/** Whether an event is in a dialog or a popover on top of the page that does not hold `node`. */
+export const isOver = (event: Event, node: Element): boolean =>
+  event
+    .composedPath()
+    .some(
+      (at) => at instanceof Element && at.matches(":modal, :popover-open") && !inside(at, node),
+    );

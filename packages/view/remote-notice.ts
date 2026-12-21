@@ -65,6 +65,8 @@ function draw(ctx: ViewContext, cancel: () => void, named: Promise<RemoteApi>) {
       onkeydown: (event: KeyboardEvent) => {
         if (event.key !== "Escape") return;
         event.stopPropagation();
+        // Taken: a dialog around the playground, or the full window (D173), stays.
+        event.preventDefault();
         cancel();
       },
     },

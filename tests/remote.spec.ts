@@ -98,9 +98,19 @@ test("nothing is sent before the reader agrees; the notice names the host and Ca
   await expect(a.locator(".pg-output .pg-remote")).toHaveCount(1);
   await expect(notice).toContainText(new URL(server.url).host);
   await expect(notice.locator(".pg-remote-send")).toBeFocused();
-  // Escape cancels: the notice goes, the press stays unanswered.
+  // Escape cancels: the notice goes, the press stays unanswered. The key is taken: a dialog that
+  // holds the playground stays open.
+  await page.evaluate(() =>
+    addEventListener("keydown", (key) => Object.assign(window, { key }), {
+      capture: true,
+      once: true,
+    }),
+  );
   await page.keyboard.press("Escape");
   await expect(notice).toHaveCount(0);
+  expect(
+    await page.evaluate(() => (window as unknown as { key: Event }).key.defaultPrevented),
+  ).toBe(true);
   expect(await box()).toEqual(before);
   expect(sockets).toEqual([]);
   expect(server.sessions()).toBe(0);
