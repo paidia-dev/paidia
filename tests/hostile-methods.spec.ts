@@ -55,7 +55,7 @@ interface El extends HTMLElement {
   value: string;
   ready: Promise<Model>;
   playground: Model;
-  run(output: string): Promise<unknown>;
+  run(output: string, options?: { timeout?: number | undefined }): Promise<unknown>;
 }
 
 /** Each way, with what the run that tried it prints: the code of a refusal, or `done`. */
@@ -93,16 +93,16 @@ async function hostilePage(page: Page): Promise<void> {
 }
 
 /** Runs `code` on the output, and what it printed once it is over. */
-const runOn = (page: Page, code: string, output = "run") =>
+const runOn = (page: Page, code: string, output = "run", timeout?: number) =>
   page.evaluate(
-    async ([code, output]) => {
+    async ([code, output, timeout]) => {
       const el = document.getElementById("a") as El;
       el.value = code;
-      await el.run(output);
+      await el.run(output, timeout === undefined ? {} : { timeout });
       const { status, items, error } = el.playground.output(output);
       return { status, printed: items.map((i) => i.data).join(), error: error?.message };
     },
-    [code, output] as const,
+    [code, output, timeout] as const,
   );
 
 test("a worker that breaks the protocol shows nothing on the page, and the next Run works", {
@@ -215,15 +215,26 @@ test("a worker that gives up its request and asks again does not hold its run pa
   await page.clock.install();
   await hostilePage(page);
   const a = page.locator("#a");
-  const asked = runOn(page, "ask, give up, ask again");
+  await a.evaluate((el) => {
+    const asks: unknown[] = [];
+    Object.assign(window, { asks });
+    el.addEventListener("playground-ask", (e) => asks.push((e as CustomEvent).detail));
+  });
+  const asks = () => page.evaluate(() => (window as unknown as { asks: unknown[] }).asks.length);
+  // A limit the test's own time does not reach: only the page's clock, put forward below, does.
+  const asked = runOn(page, "ask, give up, ask again", "run", 300_000);
   await expect(a.locator(".pg-ask")).toBeVisible();
-  // Past the run's hold (ten minutes, METHOD.input.limits.holdMs): the waiting line says the time limit counts again.
+  // Past the run's hold (ten minutes, METHOD.input.limits.holdMs), spent by the one request that
+  // waits: the line says the time limit counts again.
   await page.clock.fastForward(600_000);
   await expect(a.locator("[part=ask-note]")).toBeVisible();
-  // It gives up and asks again several times: a fresh request holds nothing more.
-  await page.waitForTimeout(1000);
-  // Past the run's own limit (timeoutMs, ten seconds), however often it asks again.
-  await page.clock.fastForward(11_000);
+  expect(await asks()).toBe(1);
+  // From the reader's edit on it gives up and asks again: a fresh request holds nothing more.
+  await a.locator(".cm-content").click();
+  await page.keyboard.type(" ");
+  await expect.poll(asks).toBeGreaterThan(3);
+  // Past the run's own limit, however often it asks again.
+  await page.clock.fastForward(300_000);
   expect(await asked).toMatchObject({ status: "timeout" });
   await expect(a.locator(".pg-ask")).toHaveCount(0);
 });

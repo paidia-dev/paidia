@@ -3,7 +3,7 @@
 // (tests/consumers/vite/src/ext; docs/plan.md D124, D136), under Trusted Types enforced with the
 // framework's two policies only (D122): a violation is a console error, so it fails.
 import { expect, type Page, test } from "@playwright/test";
-import { FRAMEWORKS } from "./sites.ts";
+import { FRAMEWORKS, openPage, PRELOAD_NOTICE } from "./sites.ts";
 
 test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
 
@@ -13,7 +13,7 @@ const problems = (page: Page) => {
   // Firefox notes that a frame's policy makes its X-Frame-Options moot, and a renderer frame loading its sheet.
   const benign = /Layout was forced before the page was fully loaded|Ignoring .x-frame-options./i;
   page.on("console", (m) => {
-    if (benign.test(m.text())) return;
+    if (benign.test(m.text()) || PRELOAD_NOTICE.test(m.text())) return;
     if (m.type() === "error" || m.type() === "warning" || /Content.Security.Policy/i.test(m.text()))
       found.push(`${m.type()}: ${m.text()}`);
   });
@@ -53,7 +53,9 @@ test("a third party's control, feature, item view and words work on a strict pag
 }, async ({ page }) => {
   const found = problems(page);
   await page.addInitScript(recordLightWrites);
-  await page.goto(`${FRAMEWORKS}/ext/`);
+  // The whole page in view: an editor, and with it a note, loads only where the reader can see it.
+  await page.setViewportSize({ width: 1280, height: 8000 });
+  await openPage(page, `${FRAMEWORKS}/ext/`);
   await expect(page.locator("html")).toHaveAttribute("data-ready", "");
   const marked = page.locator("paidia-playground#marked");
   const plain = page.locator("paidia-playground#plain");
@@ -167,13 +169,15 @@ test("a third party's control, feature, item view and words work on a strict pag
   await test.step("notes, files and the text after the code set from the script; the content's templates gated (D96)", async () => {
     const noted = page.locator("paidia-playground#noted");
     await expect(noted.locator(".pg-note-completion")).toHaveText("from-the-build");
-    await noted.locator(".pg-toolbar .pg-run").click();
+    // By the keyboard: the outputs above still take their height, and a mouse press whose button
+    // moves away before the release is no click.
+    await noted.locator(".pg-toolbar .pg-run").press("Enter");
     await expect(noted.locator(".pg-output")).toContainText("# after the code");
     await expect(noted.locator(".pg-output")).toContainText("[file lib.echo: 1]");
     // Without the `notes` attribute a planted `data-file` template is not read, even with notes set.
     const gated = page.locator("paidia-playground#gated");
     await expect(gated.locator(".pg-note-completion")).toHaveText("gated");
-    await gated.locator(".pg-toolbar .pg-run").click();
+    await gated.locator(".pg-toolbar .pg-run").press("Enter");
     await expect(gated.locator(".pg-output")).toContainText('echo "gated"');
     await expect(gated.locator(".pg-output")).not.toContainText("[file planted.echo");
   });

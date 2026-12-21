@@ -13,7 +13,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 const port = Number(process.env["E2E_PORT"] ?? 4310);
 
@@ -58,6 +58,27 @@ export function hasPackage(id: string): boolean {
 }
 
 /**
+ * Opens `url` with the browser having reported its request first. A page with
+ * `Cross-Origin-Opener-Policy` moves the tab to a new process, and in WebKit on a loaded machine the
+ * answer can come before the old process has reported the request: it then drops the navigation, and
+ * Playwright's `goto` waits for ever. The request is held only until the page commits: a page with a
+ * route has no HTTP cache.
+ */
+export async function openPage(
+  page: Page,
+  url: string,
+  until: "load" | "commit" = "load",
+): Promise<void> {
+  const document = new URL(url);
+  document.hash = "";
+  const reported = (route: Route): Promise<void> => route.fallback();
+  await page.route(document.href, reported);
+  await page.goto(url, { waitUntil: "commit" });
+  await page.unroute(document.href, reported);
+  if (until === "load") await page.waitForLoadState();
+}
+
+/**
  * Serves `body` at `url` as a page of that server: with the headers the server sends with its own
  * pages (its policy, Trusted Types where it enforces them), so a spec's own page runs under the
  * same rules as the built ones. Its styles and scripts are files of their own, never inline. The
@@ -93,3 +114,7 @@ export async function serveFile(
 ): Promise<void> {
   await page.route(url, (route) => route.fulfill({ contentType, body }));
 }
+
+/** WebKit's notice of a chunk that a slow machine has preloaded and not run yet, its whole text. */
+export const PRELOAD_NOTICE =
+  /^The resource \S+ was preloaded using link preload but not used within a few seconds from the window's load event\. Please make sure it wasn't preloaded for nothing\.$/;

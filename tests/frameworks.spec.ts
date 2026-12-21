@@ -12,7 +12,7 @@
  * Needs E2E_FRAMEWORKS (the built site), which the `e2e-sites` check and the `e2e` command set.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FRAMEWORKS } from "./sites.ts";
+import { FRAMEWORKS, PRELOAD_NOTICE } from "./sites.ts";
 
 test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
 
@@ -28,7 +28,7 @@ const problems = (page: Page) => {
   const benign = /ResizeObserver loop|Layout was forced before the page was fully loaded/;
   page.on("console", (m) => {
     const text = m.text();
-    if (benign.test(text)) return;
+    if (benign.test(text) || PRELOAD_NOTICE.test(text)) return;
     if (m.type() === "error" || m.type() === "warning" || /Content.Security.Policy/i.test(text))
       if (!/Ignoring .x-frame-options./i.test(text)) found.push(`${m.type()}: ${text}`);
   });

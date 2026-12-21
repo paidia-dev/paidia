@@ -16,6 +16,8 @@ var other;
 /** The run that asks for a line and is stopped, and what the host said to its requests. */
 var stopped;
 var afterStop = [];
+/** What a run does once the reader edits the document. */
+var edited;
 
 var OUTPUTS = [
   { id: "run", title: "Output", triggers: ["run"], timeoutMs: 10000, kinds: ["text/plain"] },
@@ -142,16 +144,18 @@ var WAYS = {
   "after Stop": function (id, print) {
     print(afterStop.sort().join());
   },
-  // A line asked for, given up a moment later and asked for again, until the run is over.
+  // A line asked for; from the reader's next edit on, given up and asked for again without end.
   "ask, give up, ask again": function (id) {
-    (function again() {
+    (function again(first) {
       var it = input(id, "again", function (code) {
-        if (code === -32800) again();
+        if (code === -32800) again(false);
       });
-      setTimeout(function () {
+      var giveUp = function () {
         tell("$/cancelRequest", { id: it });
-      }, 100);
-    })();
+      };
+      if (first) edited = giveUp;
+      else setTimeout(giveUp, 100);
+    })(true);
   },
   // Tags (D95) past the end of their text, crossing, an id twice, past the item's 5000, and on an
   // item with no id; then the same faults in a goal's texts. Each item is refused whole.
@@ -214,7 +218,11 @@ addEventListener("message", function (event) {
   }
   var uri = m.params && m.params.textDocument && m.params.textDocument.uri;
   if (m.method === "textDocument/didOpen") documents[uri] = m.params.textDocument.text;
-  if (m.method === "textDocument/didChange") documents[uri] = m.params.contentChanges[0].text;
+  if (m.method === "textDocument/didChange") {
+    documents[uri] = m.params.contentChanges[0].text;
+    if (edited) edited();
+    edited = undefined;
+  }
   if (m.method === "$/cancelRequest" && m.params.id === stopped) {
     input(stopped, "after", function (code) {
       afterStop.push(code);
