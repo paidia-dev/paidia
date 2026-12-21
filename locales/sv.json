@@ -80,6 +80,7 @@
   "srFinished": "Klar.",
   "refresh": "Uppdatera",
   "pressRun": "Tryck på Kör.",
+  "nothingToShow": "Inget att visa.",
   "layingOutGraph": "Beräknar grafens layout…",
   "downloadSvg": "Ladda ner SVG",
   "graphLabel_one": "En graf med {count} nod",

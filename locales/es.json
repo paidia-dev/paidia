@@ -80,6 +80,7 @@
   "srFinished": "Terminado.",
   "refresh": "Actualizar",
   "pressRun": "Presiona Ejecutar.",
+  "nothingToShow": "Nada que mostrar.",
   "layingOutGraph": "Distribuyendo el grafo…",
   "downloadSvg": "Descargar SVG",
   "graphLabel_one": "Un grafo de {count} nodo",

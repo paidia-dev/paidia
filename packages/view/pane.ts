@@ -14,6 +14,11 @@
  * empty pane, so what a reader saw before the element mounted stays until items replace it, and the
  * views those items need have loaded: nothing moves. An output that ran in the page shows its copy
  * no more (D168).
+ *
+ * Every pane says itself what became of its output's run: a failure, a timeout, a stop (D174). The
+ * two things that must be on a page once, the consent question and a program's line, are drawn by
+ * the pane that `asks` names. A pane of an output's parts, and a section of a pane that shows
+ * several outputs, is this pane given the `items` it shows (`arranged.ts`, a chunk of its own).
  */
 import { failureText } from "../core/controls/index.ts";
 import type { Translator } from "../core/i18n.ts";
@@ -23,7 +28,7 @@ import type { Item } from "../protocol/index.ts";
 import { h, keyedList, set, setText } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
 import { type Linker, linkerFor } from "./linker.ts";
-import { createRegions, regionContext } from "./regions.ts";
+import { type AskPlace, createRegions, regionContext } from "./regions.ts";
 
 export interface PaneOptions {
   pg: Playground;
@@ -32,11 +37,17 @@ export interface PaneOptions {
   role?: string;
   id?: string;
   labelledBy?: string;
-  /** Draw the regions of the pane's start: the consent question, when a press of Run was held back (D93). */
-  notice?: boolean;
+  /** Draws the regions of the pane's start: the questions that are this place's to ask (D93, D174). */
+  asks?: AskPlace | undefined;
   chrome?: "full" | "none";
   /** The element that holds the pane: a view the site wrote gets its host in its light DOM (D124). */
   owner?: HTMLElement;
+  /** What the slot of the page's own copy is named after (default: the output). */
+  name?: string;
+  /** The items it shows of the output's (default: all): a part's (D174). */
+  items?(all: readonly Item[]): readonly Item[];
+  /** An item's view has loaded and is drawn: what the pane shows may have changed. */
+  viewDrawn?(): void;
 }
 
 export interface Pane {
@@ -44,12 +55,37 @@ export interface Pane {
   readonly root: HTMLElement;
   /** The pane's nodes, in order. */
   readonly nodes: readonly Node[];
+  /** The last run that ended left nothing here, no item and no words, and nothing came since. */
+  readonly empty: boolean;
   update(): void;
   destroy(): void;
 }
 
 /** The outputs that ran in the page, by playground: a pane is made anew each time its tab is selected. */
 const ranIn = new WeakMap<Playground, Set<string>>();
+export const hasRun = (pg: Playground, output: string): boolean =>
+  ranIn.get(pg)?.has(output) === true;
+
+/** Whether an item under `root` waits for its view (`item.ts`). */
+export const viewsWait = (root: HTMLElement): boolean => !!root.querySelector("[data-pg-waits]");
+
+/** The regions of a pane's start (D140), first in `root`; none without a place that asks. */
+export function startRegions(
+  root: HTMLElement,
+  { pg, translator, asks }: Pick<PaneOptions, "pg" | "translator" | "asks">,
+): { draw(): void; destroy(): void } {
+  let placed: readonly HTMLElement[] = [];
+  const regions = createRegions(asks ? ["output-start"] : [], regionContext(pg, translator), () => {
+    const hosts = regions.hosts("output-start");
+    for (const host of placed) if (!hosts.includes(host)) host.remove();
+    root.prepend(...hosts);
+    placed = hosts;
+  });
+  return {
+    draw: () => regions.draw(regions.pick(pg.snapshot, { asks })),
+    destroy: () => regions.destroy(),
+  };
+}
 
 export function createPane(options: PaneOptions): Pane {
   const { pg, output } = options;
@@ -61,7 +97,7 @@ export function createPane(options: PaneOptions): Pane {
 
   const srRunning = h("span", { class: "pg-sr" });
   const status = h("p", { part: "status" });
-  const slot = h("slot", { name: `output-${output}` });
+  const slot = h("slot", { name: `output-${options.name ?? output}` });
   const degraded = h("p", { class: "pg-note-line", part: "degraded" });
   const lead = h("span");
   const list = h("ul");
@@ -92,8 +128,10 @@ export function createPane(options: PaneOptions): Pane {
   });
   // Items go after this marker; the status, the page's copy and the placeholder before it.
   const itemsStart = document.createComment("");
-  /** The snapshot the pane draws: kept, so what a view counts over its items is counted once. */
+  /** The snapshot the pane draws. */
   let drawn: OutputSnapshot | undefined;
+  /** Of its items, those the pane shows: kept, so what a view counts over them is counted once. */
+  let its: readonly Item[] = [];
   // An old output stays foreign after the site gave the playground other code (D115).
   const foreign = () => pg.foreign || drawn?.foreign === true;
   const env: ItemEnv = {
@@ -107,9 +145,12 @@ export function createPane(options: PaneOptions): Pane {
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "host" }).catch(() => {}),
     siteOwner: () => (foreign() ? undefined : options.owner),
     output: () => output,
-    items: () => drawn?.items ?? [],
+    items: () => its,
     playground: () => pg,
-    viewDrawn: () => showItems(),
+    viewDrawn: () => {
+      showItems();
+      options.viewDrawn?.();
+    },
   };
   const items = keyedList<Item>(
     root,
@@ -120,31 +161,19 @@ export function createPane(options: PaneOptions): Pane {
   root.append(slot, itemsStart);
 
   // The regions of the pane's start, before everything else in it.
-  const regions = createRegions(
-    options.notice ? ["output-start"] : [],
-    regionContext(pg, options.translator),
-    () => placeRegions(),
-  );
-  let placed: readonly HTMLElement[] = [];
-  function placeRegions(): void {
-    const hosts = regions.hosts("output-start");
-    for (const host of placed) if (!hosts.includes(host)) host.remove();
-    let at = root.firstChild;
-    for (const host of hosts) {
-      if (at !== host) root.insertBefore(host, at);
-      at = host.nextSibling;
-    }
-    placed = hosts;
-  }
+  const regions = startRegions(root, options);
+
+  let empty = false;
+  /** The output has nothing yet and no run fills it. */
+  const bare = ({ items: all, status: now }: OutputSnapshot) =>
+    all.length === 0 && now !== "running";
 
   /** Shows the items, or, before a run, the page's copy: in an empty pane, and until the items can be drawn whole. */
   function showItems(): void {
-    const { items: list, status } = pg.output(output);
-    const running = status === "running";
-    const empty = list.length === 0 && !running;
-    if (ran.has(output) || (!empty && !root.querySelector("[data-pg-waits]"))) replaced = true;
-    const held = slotted && !empty && !replaced;
-    slot.hidden = empty ? ran.has(output) : !held;
+    const none = bare(pg.output(output));
+    if (ran.has(output) || (!none && !viewsWait(root))) replaced = true;
+    const held = slotted && !none && !replaced;
+    slot.hidden = none ? ran.has(output) : !held;
     for (let node = itemsStart.nextSibling; node; node = node.nextSibling)
       set(node as HTMLElement, "hidden", held);
   }
@@ -157,21 +186,23 @@ export function createPane(options: PaneOptions): Pane {
     const decl = pg.outputs.find((o) => o.id === output);
     const running = snapshot.status === "running";
     const stale = pg.state.stale.includes(output);
-    const empty = snapshot.items.length === 0 && !running;
+    its = options.items?.(snapshot.items) ?? snapshot.items;
+    const none = bare(snapshot);
+    const idle = snapshot.status === "idle";
     const triggers = decl?.triggers ?? [];
     // Seen running, or run while no pane showed it.
-    if (running || (empty ? snapshot.status !== "idle" : pg.isLive(output))) ran.add(output);
-    regions.draw(regions.pick(pg.snapshot, { output }));
+    if (running || (none ? !idle : pg.isLive(output))) ran.add(output);
+    regions.draw();
     set(
       root,
       "class",
       `pg-output${stale ? " pg-stale" : ""}${options.chrome === "none" ? " pg-bare" : ""}`,
     );
     set(root, "data-status", snapshot.status);
-    setText(srRunning, running ? t("srRunning") : "");
-    srRunning.hidden = !running;
-    if (!running) srRunning.remove();
-    else if (!srRunning.parentNode) root.insertBefore(srRunning, status.parentNode ? status : slot);
+    if (running) {
+      setText(srRunning, t("srRunning"));
+      if (!srRunning.parentNode) root.insertBefore(srRunning, status.parentNode ? status : slot);
+    } else srRunning.remove();
     const message = failureText(snapshot, t);
     if (message) {
       set(status, "class", `pg-status pg-status-${snapshot.status}`);
@@ -197,23 +228,28 @@ export function createPane(options: PaneOptions): Pane {
       if (!lacking.parentNode) root.insertBefore(lacking, slot);
     } else lacking.remove();
     const showPlaceholder =
-      empty &&
+      none &&
       (!slotted || ran.has(output)) &&
-      snapshot.status === "idle" &&
+      idle &&
       triggers.includes("run") &&
       !triggers.includes("change");
     if (showPlaceholder) {
       setText(placeholder, t("pressRun"));
       if (!placeholder.parentNode) root.insertBefore(placeholder, itemsStart);
     } else placeholder.remove();
-    items.set(snapshot.items);
+    items.set(its);
     showItems();
+    // What the last run left empty stays so while the next one runs: nothing moves at a press.
+    empty = its.length === 0 && (running ? empty : !idle && !message);
   }
 
   update();
   return {
     root,
     nodes: [root],
+    get empty() {
+      return empty;
+    },
     update,
     destroy() {
       destroyed = true;

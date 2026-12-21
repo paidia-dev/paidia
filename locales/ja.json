@@ -80,6 +80,7 @@
   "srFinished": "完了しました。",
   "refresh": "更新",
   "pressRun": "「実行」を押してください。",
+  "nothingToShow": "表示するものはありません。",
   "layingOutGraph": "グラフをレイアウト中…",
   "downloadSvg": "SVG をダウンロード",
   "graphLabel_other": "ノード数 {count} のグラフ",

@@ -3,27 +3,35 @@
  * A pane that compares two outputs (docs/plan.md D90): `<paidia-output output="a" compare="b">`
  * draws the line diff of `b` into `a` (an output's id, or `pinned`: the result a reader pinned
  * from `a`), unified or side by side (`layout`). Insertions and deletions carry their sign and
- * the `ins` and `del` tokens, never colour alone. A module of its own, loaded with the first
- * such pane; a page that compares nothing never fetches it, nor the line diff (`core/diff.ts`).
+ * the `ins` and `del` tokens, never colour alone. Parts of an output (`run.stdout`, D174) compare
+ * their own items, with the same parts of the pinned result or with what `compare` names. A module
+ * of its own, loaded with the first such pane; a page that compares nothing never fetches it, nor
+ * the line diff (`core/diff.ts`).
  */
 import type { LineDiff } from "../core/diff.ts";
-import type { Playground } from "../core/facade.ts";
-import type { Translator } from "../core/i18n.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
+import type { Item } from "../protocol/index.ts";
 import { h, set, setText } from "./dom.ts";
 import { useMarksSheet } from "./marks-sheet.ts";
-import type { Pane } from "./pane.ts";
+import { type Pane, type PaneOptions, startRegions } from "./pane.ts";
 
 export type CompareLayout = "unified" | "split";
 
-export interface CompareOptions {
-  pg: Playground;
-  output: string;
-  /** An output's id, or `pinned`. */
+/** One side: an output, or parts of it (D174). */
+export interface Side {
+  readonly output: string;
+  /** Of its items, those compared; without it, all. */
+  items?(all: readonly Item[]): readonly Item[];
+}
+
+export interface CompareOptions extends Pick<PaneOptions, "pg" | "translator" | "asks" | "chrome"> {
+  shown: Side;
+  /** What it is compared with: another output, or the same of the pinned result. */
+  against: Side | "pinned";
+  /** What the page named the two: the heads of the columns. */
+  names: string;
   compare: string;
   layout: CompareLayout;
-  translator(): Translator;
-  chrome?: "full" | "none";
 }
 
 const SIGN = { same: " ", ins: "+", del: "-" } as const;
@@ -65,10 +73,26 @@ function splitRows(
   return rows;
 }
 
+/** Gives a snapshot with the items of one side alone: the same object for the same snapshot. */
+function cutter({ items }: Side) {
+  const cuts = new WeakMap<OutputSnapshot, OutputSnapshot>();
+  return (whole: OutputSnapshot): OutputSnapshot => {
+    if (!items) return whole;
+    const cut = cuts.get(whole) ?? { ...whole, items: [...items(whole.items)] };
+    cuts.set(whole, cut);
+    return cut;
+  };
+}
+
 export function createCompare(options: CompareOptions): Pane {
   useMarksSheet();
-  const { pg, output, compare } = options;
-  const releases = [pg.shown(output), ...(compare === "pinned" ? [] : [pg.shown(compare)])];
+  const { pg, shown, compare, against } = options;
+  const { output } = shown;
+  const base = against === "pinned" ? shown : against;
+  const [cutNow, cutBase] = [cutter(shown), cutter(base)];
+  const releases = [output, ...(against === "pinned" ? [] : [base.output])].map((id) =>
+    pg.shown(id),
+  );
   let destroyed = false;
   /** What the drawn diff was made from: the two snapshots, by identity. */
   let drawnFor: [OutputSnapshot, OutputSnapshot, CompareLayout] | undefined;
@@ -78,21 +102,25 @@ export function createCompare(options: CompareOptions): Pane {
   const body = h("div", { class: "pg-item pg-compare", part: "item-compare" });
   const root = h("div", {
     part: "output",
+    role: "group",
     "data-output": output,
     "data-compare": compare,
     "aria-live": "polite",
   });
 
+  const latest = (id: string) => pg.snapshot.outputs[id] ?? pg.output(id);
+  /** The two outputs' snapshots, whole. */
   const sides = (): [OutputSnapshot | undefined, OutputSnapshot | undefined] => [
-    pg.snapshot.outputs[output] ?? pg.output(output),
-    compare === "pinned"
-      ? pg.snapshot.pinned[output]
-      : (pg.snapshot.outputs[compare] ?? pg.output(compare)),
+    latest(output),
+    against === "pinned" ? pg.snapshot.pinned[output] : latest(base.output),
   ];
 
   function draw(diff: LineDiff): void {
     const t = options.translator();
-    const names: [string, string] = [compare === "pinned" ? t("comparePinned") : compare, output];
+    const names: [string, string] = [
+      against === "pinned" ? t("comparePinned") : compare,
+      options.names,
+    ];
     set(body, "data-layout", options.layout);
     if (options.layout === "split") {
       body.replaceChildren(
@@ -118,11 +146,12 @@ export function createCompare(options: CompareOptions): Pane {
   function update(): void {
     if (destroyed) return;
     const t = options.translator();
+    regions.draw();
     set(root, "class", `pg-output pg-compare-pane${options.chrome === "none" ? " pg-bare" : ""}`);
-    const [now, base] = sides();
+    const [wholeNow, wholeBase] = sides();
     const ready = (s: OutputSnapshot | undefined) =>
       !!s && (s.items.length > 0 || s.status === "ok");
-    if (!now || !base || !ready(now) || !ready(base)) {
+    if (!wholeNow || !wholeBase || !ready(wholeNow) || !ready(wholeBase)) {
       drawnFor = undefined;
       asked++;
       body.replaceChildren();
@@ -130,13 +159,15 @@ export function createCompare(options: CompareOptions): Pane {
       status.hidden = false;
       return;
     }
-    if (drawnFor && drawnFor[0] === now && drawnFor[1] === base && drawnFor[2] === options.layout)
+    const now = cutNow(wholeNow);
+    const old = cutBase(wholeBase);
+    if (drawnFor && drawnFor[0] === now && drawnFor[1] === old && drawnFor[2] === options.layout)
       return;
-    drawnFor = [now, base, options.layout];
+    drawnFor = [now, old, options.layout];
     const mine = ++asked;
     void pg
       .feature("diff")
-      .then((api) => api.diff(base, now))
+      .then((api) => api.diff(old, now))
       .then(
         (diff) => {
           if (!destroyed && mine === asked) draw(diff);
@@ -146,14 +177,18 @@ export function createCompare(options: CompareOptions): Pane {
   }
 
   root.append(status, body);
+  const regions = startRegions(root, options);
   update();
   return {
     root,
     nodes: [root],
+    // It says itself that there is nothing to compare, or no difference.
+    empty: false,
     update,
     destroy() {
       destroyed = true;
       for (const release of releases) release();
+      regions.destroy();
     },
   };
 }

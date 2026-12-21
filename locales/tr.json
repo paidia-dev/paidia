@@ -80,6 +80,7 @@
   "srFinished": "Bitti.",
   "refresh": "Yenile",
   "pressRun": "Çalıştır'a basın.",
+  "nothingToShow": "Gösterilecek bir şey yok.",
   "layingOutGraph": "Graf yerleşimi hesaplanıyor…",
   "downloadSvg": "SVG indir",
   "graphLabel_one": "{count} düğümlü bir graf",

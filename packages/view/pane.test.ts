@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Playground } from "../core/facade.ts";
 import type { Item } from "../protocol/index.ts";
 import type { ItemEnv } from "./item.ts";
-import { createPane, type Pane } from "./pane.ts";
+import { createPane, type Pane, type PaneOptions } from "./pane.ts";
 
 /** Each item's entry, as `createItemEntry` was asked for it. */
 const entries: { env: ItemEnv; node: FakeNode; item: Item }[] = [];
@@ -84,8 +84,9 @@ function rig() {
   } as unknown as Playground;
   return {
     /** A new pane, as when its tab is selected, with the page's copy: whether that shows, and the pane's words. */
-    open() {
-      pane = createPane({ pg, output: "run", translator: () => ((key: string) => key) as never });
+    open(only: Pick<PaneOptions, "items"> = {}) {
+      const translator = () => ((key: string) => key) as never;
+      pane = createPane({ pg, output: "run", translator, ...only });
       const nodes = (pane.root as unknown as FakeNode).childNodes;
       const slot = nodes.find((n) => n.getAttribute("name") === "output-run") as FakeNode;
       slot.dispatch("slotchange");
@@ -113,6 +114,15 @@ test("the views of a pane count over one array of its items, a new one at the ne
   expect(b?.env.items()).toBe(drawn);
   show([...items, image("c")]);
   expect(a?.env.items()).toHaveLength(3);
+});
+
+test("the views of a part's pane count over the items it shows, not the output's (D174)", () => {
+  const { open, show } = rig();
+  open({ items: (all) => all.slice(1) });
+  const items = [image("a"), image("b")];
+  show(items);
+  expect(entries.map((entry) => entry.item)).toEqual([items[1]]);
+  expect(entries[0]?.env.items()).toEqual([items[1]]);
 });
 
 test("an output that ran shows the page's copy no more: an empty run, another tab, a reset", () => {

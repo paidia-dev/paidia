@@ -80,6 +80,7 @@
   "srFinished": "समाप्त।",
   "refresh": "रीफ़्रेश करें",
   "pressRun": "चलाएँ दबाएँ।",
+  "nothingToShow": "दिखाने के लिए कुछ नहीं है।",
   "layingOutGraph": "ग्राफ़ व्यवस्थित किया जा रहा है…",
   "downloadSvg": "SVG डाउनलोड करें",
   "graphLabel_one": "{count} नोड का ग्राफ़",

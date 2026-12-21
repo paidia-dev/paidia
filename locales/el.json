@@ -80,6 +80,7 @@
   "srFinished": "Ολοκληρώθηκε.",
   "refresh": "Ανανέωση",
   "pressRun": "Πατήστε Εκτέλεση.",
+  "nothingToShow": "Τίποτα προς εμφάνιση.",
   "layingOutGraph": "Διάταξη του γράφου…",
   "downloadSvg": "Λήψη SVG",
   "graphLabel_one": "Γράφος με {count} κόμβο",

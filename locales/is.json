@@ -80,6 +80,7 @@
   "srFinished": "Lokið.",
   "refresh": "Uppfæra",
   "pressRun": "Ýttu á Keyra.",
+  "nothingToShow": "Ekkert til að sýna.",
   "layingOutGraph": "Raðar upp grafinu…",
   "downloadSvg": "Sækja SVG",
   "graphLabel_one": "Graf með {count} hnúti",

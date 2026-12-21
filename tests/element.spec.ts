@@ -697,7 +697,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
   const seen = async (id: string, effect: Effect) => seenOf(await effects(id), effect);
   /** A value of the row other than `was`; a few rows name the one that shows. */
   const otherOf = (name: string, row: AttributeRow, was: string | null): string | null =>
-    ({ tabs: "none", toolbar: "run" })[name] ??
+    ({ tabs: "none", toolbar: "run", compare: "lines" })[name] ??
     (row.type === "boolean"
       ? was === null
         ? ""

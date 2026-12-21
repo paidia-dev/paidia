@@ -265,11 +265,33 @@ export const MODULES = {
   },
   "remote-notice": {
     holds:
-      "a region: the consent question for the site's remote, at the start of the pane of the run that asked (D93, D140)",
+      "a region: the consent question for the site's remote, at the start of the pane whose Run was pressed, else of the playground's own (D93, D140, D174)",
     by: ["a held-back press of Run (D93)", "only the language server on a remote (D125)"],
     loads: "use",
     needs: ["playground"],
     entry: "view/remote-notice.ts",
+    reach: "page",
+  },
+  arranged: {
+    holds:
+      "a pane of parts of an output, or of several outputs, a section each with its title, and what the names of a comparison stand for (D174); each draws with the base pane",
+    by: [
+      "an `output` of `<paidia-output>` that names parts (`run.figures`), a group or several outputs",
+      "a tab that is a part or a group",
+      "a package with groups, where a playground's `tabs` or a `<paidia-output>`'s `output` names nothing",
+    ],
+    loads: "mount",
+    needs: ["playground", "parts"],
+    entry: "view/arranged.ts",
+    reach: "page",
+  },
+  parts: {
+    holds:
+      "the names of a package's parts and groups (D174): what of them this version reads, what a name stands for, the default tabs",
+    by: ["the module `arranged`", "a control whose `output` names a part or a group"],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/parts.ts",
     reach: "page",
   },
   "pane-toolbar": {

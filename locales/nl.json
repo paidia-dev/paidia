@@ -80,6 +80,7 @@
   "srFinished": "Klaar.",
   "refresh": "Vernieuwen",
   "pressRun": "Druk op Uitvoeren.",
+  "nothingToShow": "Niets om te tonen.",
   "layingOutGraph": "Graaf indelen…",
   "downloadSvg": "SVG downloaden",
   "graphLabel_one": "Een graaf met {count} knoop",

@@ -80,6 +80,7 @@
   "srFinished": "Đã xong.",
   "refresh": "Làm mới",
   "pressRun": "Hãy bấm Chạy.",
+  "nothingToShow": "Không có gì để hiển thị.",
   "layingOutGraph": "Đang bố trí đồ thị…",
   "downloadSvg": "Tải xuống SVG",
   "graphLabel_other": "Đồ thị có {count} nút",

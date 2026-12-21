@@ -80,6 +80,7 @@
   "srFinished": "Concluído.",
   "refresh": "Atualizar",
   "pressRun": "Pressione Executar.",
+  "nothingToShow": "Nada para mostrar.",
   "layingOutGraph": "Organizando o grafo…",
   "downloadSvg": "Baixar SVG",
   "graphLabel_one": "Um grafo de {count} nó",

@@ -80,6 +80,7 @@
   "srFinished": "Finitum.",
   "refresh": "Renova",
   "pressRun": "Preme Exsequere.",
+  "nothingToShow": "Nihil ostendendum.",
   "layingOutGraph": "Graphum disponitur…",
   "downloadSvg": "SVG deprome",
   "graphLabel_one": "Graphum {count} nodi",

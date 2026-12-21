@@ -80,6 +80,7 @@
   "srFinished": "Fertig.",
   "refresh": "Aktualisieren",
   "pressRun": "Drücken Sie „Ausführen“.",
+  "nothingToShow": "Nichts anzuzeigen.",
   "layingOutGraph": "Graph wird angeordnet…",
   "downloadSvg": "SVG herunterladen",
   "graphLabel_one": "Ein Graph mit einem Knoten",

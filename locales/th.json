@@ -80,6 +80,7 @@
   "srFinished": "เสร็จแล้ว",
   "refresh": "รีเฟรช",
   "pressRun": "กด “เรียกใช้”",
+  "nothingToShow": "ไม่มีอะไรให้แสดง",
   "layingOutGraph": "กำลังจัดวางกราฟ…",
   "downloadSvg": "ดาวน์โหลด SVG",
   "graphLabel_other": "กราฟที่มี {count} โหนด",

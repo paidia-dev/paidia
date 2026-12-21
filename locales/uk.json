@@ -80,6 +80,7 @@
   "srFinished": "Готово.",
   "refresh": "Оновити",
   "pressRun": "Натисніть «Запустити».",
+  "nothingToShow": "Немає чого показати.",
   "layingOutGraph": "Побудова графа…",
   "downloadSvg": "Завантажити SVG",
   "graphLabel_one": "Граф із {count} вузла",

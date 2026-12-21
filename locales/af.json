@@ -80,6 +80,7 @@
   "srFinished": "Klaar.",
   "refresh": "Verfris",
   "pressRun": "Druk Voer uit.",
+  "nothingToShow": "Niks om te wys nie.",
   "layingOutGraph": "Lê die grafiek uit…",
   "downloadSvg": "Laai SVG af",
   "graphLabel_one": "'n Grafiek met {count} knoop",

@@ -80,6 +80,7 @@
   "srFinished": "Zakończono.",
   "refresh": "Odśwież",
   "pressRun": "Naciśnij Uruchom.",
+  "nothingToShow": "Nie ma nic do pokazania.",
   "layingOutGraph": "Rozmieszczanie grafu…",
   "downloadSvg": "Pobierz SVG",
   "graphLabel_one": "Graf z {count} węzłem",

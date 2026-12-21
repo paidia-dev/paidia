@@ -80,6 +80,7 @@
   "srFinished": "Готово.",
   "refresh": "Обновить",
   "pressRun": "Нажмите «Запустить».",
+  "nothingToShow": "Показывать нечего.",
   "layingOutGraph": "Построение графа…",
   "downloadSvg": "Скачать SVG",
   "graphLabel_one": "Граф из {count} узла",

@@ -188,6 +188,13 @@ const MESSAGES_DOC =
 const LOAD_DOC =
   "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.";
 
+/** The parts of a pane that shows several outputs (docs/plan.md D174). */
+const sectionParts = (): Member[] => [
+  m("sections", "", "Several outputs in one pane, one below the other: a group, a list of names."),
+  m("section", "", "One of them: its title and its output."),
+  m("section-title", "", "Its title."),
+];
+
 /** The parts every element's items have (docs/plan.md D76). */
 const itemParts = (): Member[] => [
   m("item", "", "One item's container."),
@@ -237,7 +244,7 @@ export const API: ElementApi[] = [
       variant:
         "Which of the language's variants may run here, in place of what `configure({ variants })` says of the language: `auto` (all of them, in the package's order), `single` (those that need no threads), `threads` (those that do, and no other in their place), or indices in its manifest, in its order, separated by spaces. It only leaves variants out: threads still need a build with them on, a host that sends their headers and the site's own code, and one whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content (docs/plan.md D160).",
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
-      tabs: "The outputs the tabs show: ids separated by spaces, `all` (default) or `none`.",
+      tabs: "The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174).",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids.",
       toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run.`,
       readonly:
@@ -645,6 +652,7 @@ export const API: ElementApi[] = [
       m("tabs", "", "The row of tabs."),
       m("tab", "", "One tab."),
       m("output", "", "The selected output."),
+      ...sectionParts(),
       m("placeholder", "", "The text in an output that has not run."),
       m(
         "degraded",
@@ -715,7 +723,7 @@ export const API: ElementApi[] = [
       for: "The id of the `paidia-playground` to control.",
       name: `The control: a built-in's name (${CONTROL_NAMES}) or one the site defined with \`defineControl\`.`,
       output:
-        "The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none.",
+        "The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none.",
       unstyled: "Leaves out the default look; what function needs stays.",
       load: LOAD_DOC,
     }),
@@ -785,13 +793,13 @@ export const API: ElementApi[] = [
     tag: "paidia-output",
     className: "PaidiaOutput",
     summary:
-      "Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property.",
+      "Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property.",
     attributes: attributesOf(OUTPUT_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to show.",
       output:
-        "The output to show; without it, the playground's first output, once its package has said which outputs it has.",
+        "What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174).",
       compare:
-        "Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90).",
+        "Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `diff` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90).",
       layout: "How `compare` draws the diff: `unified` (default) or `split`, side by side.",
       controls: "A run button and the status.",
       chrome: "`full` or `none`.",
@@ -804,7 +812,7 @@ export const API: ElementApi[] = [
       m(
         "snapshot",
         "OutputSnapshot",
-        "What is shown: the output's snapshot, `idle` while unbound.",
+        "What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's.",
       ),
       m("htmlFor", "string", "As `for`."),
       m("output", "string", "As the attribute."),
@@ -825,12 +833,18 @@ export const API: ElementApi[] = [
       ...OUTPUT_STATUSES.map((status) => m(status, "", OUTPUT_STATUS_DOC[status])),
       m("stale", "", "It shows an earlier version of the code."),
       m("seeded", "", "It shows a seeded output."),
+      m(
+        "empty",
+        "",
+        "The run is over and gave this pane nothing to show: `paidia-output:state(empty) { display: none }` hides it.",
+      ),
     ],
     parts: [
       m("root", "", "The outer container."),
       m("output", "", "The output."),
+      ...sectionParts(),
       m("toolbar", "", "The toolbar, with `controls`."),
-      m("title", "", "The output's title in the toolbar."),
+      m("title", "", "The title in the toolbar: the output's, the part's or the group's."),
       m("indicator", "", "The status indicator in the toolbar, with `controls`."),
       m("indicator-track", "", "The indicator's ring behind the arc."),
       m("indicator-arc", "", "The indicator's arc."),

@@ -80,6 +80,7 @@
   "srFinished": "Дууслаа.",
   "refresh": "Шинэчлэх",
   "pressRun": "Ажиллуулах товчийг дарна уу.",
+  "nothingToShow": "Харуулах зүйл алга.",
   "layingOutGraph": "Графыг байрлуулж байна…",
   "downloadSvg": "SVG татах",
   "graphLabel_one": "{count} зангилаатай граф",

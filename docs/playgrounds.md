@@ -189,14 +189,39 @@ end of input (D123).
 ## Outputs apart, marks and comparisons
 
 Outputs can live anywhere on the page, each styled on its own: `tabs="none"` (or a list of
-ids) on `<paidia-playground>` limits its tabs, and `<paidia-output for="p1"
-output="run" controls>` shows one output where it is placed (D40).
+names) on `<paidia-playground>` limits its tabs, and `<paidia-output for="p1"
+output="run" controls>` shows one output where it is placed (D40). `output` and `tabs` take the
+names a package declares (D174):
+
+| Name | Shows |
+|---|---|
+| `run` | the output `run`, whole |
+| `run.figures` | a part of it: what one run printed, its errors, its figures, each on its own |
+| `run.stdout run.stderr` | in `output`, both parts in one pane, in the order of the run; in `tabs`, a tab each |
+| `run proof` | in `output`, two outputs in one pane, a section each with its title; in `tabs`, a tab each |
+| `result` | a group the package offers: outputs it arranged so, under one name |
+
+- The program runs once, however many panes show parts of it. A pane with `controls` has one Run,
+  which produces everything the pane shows, what is produced on demand too, and one Stop, which ends
+  all of it.
+- Without `output`, a pane shows what the playground's first tab shows by default. There a group
+  stands in place of the outputs it shows; `tabs="check run"` gives them a tab each again.
+- Every pane says itself that its run failed or was stopped. A part the run left empty says "Nothing to
+  show."; `paidia-output:state(empty) { display: none }` hides such a pane instead.
+- What a playground asks its reader (whether to send the code to your remote, a line the program waits
+  for) it asks once: in the pane whose Run was pressed, else in its own, else in a `<paidia-output>`
+  the reader can see.
+- Not every package declares parts or groups. `pg.language` lists the names of one that does: each
+  output's `parts`, and `groups`. `snapshot` of a pane is the whole output's; `partItems()` of
+  `@paidia/core/items` gives a part's items.
+- A name the package does not declare shows nothing, with one console warning.
 
 Marks ([fences.md](fences.md)): `markers="{2} ins={3} &quot;word&quot;"` marks lines and words in the editor and
 the static view alike, and they follow the text as it is edited; a `diff` fence runs its after
 text; `bands` colours the source ranges an output links to, the same number in the gutter and in
 the output. `<paidia-output compare="pinned">` shows what changed against the pinned result
-(the `diff` feature's `pin()`, or the Pin control), `compare="<output id>"` against another output; `layout="split"`
+(the `diff` feature's `pin()`, or the Pin control), `compare="<output id>"` against another output; a
+part compares with a part, and several outputs are not compared. `layout="split"`
 sets the sides apart. Pages that use none of these load none of this code (D90).
 
 ## Languages of the page

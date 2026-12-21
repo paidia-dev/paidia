@@ -2,9 +2,10 @@
 /**
  * The toolbar of an output on its own (`<paidia-output controls>`, docs/plan.md D40, D106, D126):
  * its title, the indicator, and Run, Refresh and Stop for this output. While it runs the indicator
- * names the step in its tooltip, and after 5 s the time passed.
+ * names the step in its tooltip, and after 5 s the time passed. A pane of an output's parts or of
+ * several outputs has the same one toolbar for all it shows (D174).
  */
-import { outputActivity } from "../core/controls/index.ts";
+import { NO_ACTIVITY, onAcknowledgement, outputActivity } from "../core/controls/index.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import { type DrawnControl, drawControl } from "./controls.ts";
@@ -19,18 +20,28 @@ export interface PaneToolbar {
 
 const NAMES = ["run", "refresh", "stop"] as const;
 
+/** What a pane shows, as its toolbar needs it. */
+export interface PaneSubject {
+  /** As its `output` attribute says it: what the controls stand for. */
+  readonly names: string;
+  /** The outputs those names stand for. */
+  readonly outputs: readonly string[];
+  title(): string;
+}
+
 export function createPaneToolbar(
   pg: Playground,
-  output: string,
+  subject: PaneSubject,
   translator: () => Translator,
 ): PaneToolbar {
+  const { names, outputs } = subject;
   const title = h("span", { class: "pg-pane-title", part: "title" });
   const indicator = createIndicator();
   const node = h("div", { class: "pg-pane-toolbar", part: "toolbar" }, title, indicator.node);
   const drawn = new Map<string, DrawnControl>(
     NAMES.map((name) => [
       name,
-      drawControl(name, { pg, translator, facts: () => ({ output }) }, { part: name }),
+      drawControl(name, { pg, translator, facts: () => ({ output: names }) }, { part: name }),
     ]),
   );
   const shown = keyedList<string>(
@@ -41,22 +52,29 @@ export function createPaneToolbar(
   );
   let clock: ReturnType<typeof setInterval> | undefined;
   function update(): void {
-    setText(title, pg.outputs.find((o) => o.id === output)?.title ?? "");
+    setText(title, subject.title());
     for (const control of drawn.values()) control.update();
     shown.set(NAMES.filter((name) => !(drawn.get(name) as DrawnControl).hidden));
-    indicator.set(outputActivity(pg, output, Date.now(), translator()));
-    const running = pg.output(output).status === "running";
+    const does = outputs.map((id) => outputActivity(pg, id, Date.now(), translator()));
+    indicator.set(
+      does.find((a) => a.kind === "busy") ?? does.find((a) => a.kind === "failed") ?? NO_ACTIVITY,
+    );
+    const running = outputs.some((id) => pg.output(id).status === "running");
     if (running && !clock) clock = setInterval(update, 1000);
     else if (!running && clock) {
       clearInterval(clock);
       clock = undefined;
     }
   }
+  // Which controls apply changes with the model, whose changes the pane tells, and once the names of
+  // parts and groups can be read.
+  const offSaid = onAcknowledgement(pg, update);
   update();
   return {
     node,
     update,
     destroy() {
+      offSaid();
       if (clock) clearInterval(clock);
       indicator.destroy();
       shown.destroy();

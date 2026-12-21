@@ -188,6 +188,8 @@ export interface Messages {
   refresh: string;
   /** Shown in an output that Run has not filled yet. */
   pressRun: string;
+  /** Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. */
+  nothingToShow: string;
   /** Shown while a graph is laid out. */
   layingOutGraph: string;
   /** Button that saves a graph as an image file. @max 22 */

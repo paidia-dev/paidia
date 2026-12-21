@@ -1,0 +1,37 @@
+/*
+ * Several outputs in one pane, a section each (docs/plan.md D174): adopted with its chunk, after
+ * `playground.css` and in its cascade layer. It reads the tokens `playground.css` sets.
+ */
+@layer paidia {
+  /* While no section shows, the pane keeps the height an empty one has: what comes moves nothing (D106). */
+  .pg-sections:not(
+    .pg-bare,
+    :has(> .pg-section:not([hidden]), > .pg-sections-head > :not(.pg-sr))
+  )::after {
+    content: "";
+    display: block;
+    height: calc(var(--pg-space-6, var(--pgd-space-6)) + 2 * var(--pg-space-3, var(--pgd-space-3)));
+  }
+  /* What the sections say together, above them. */
+  .pg-sections-head > :not(.pg-sr) {
+    padding: var(--pg-space-3, var(--pgd-space-3)) var(--pg-pad, var(--pgd-pad));
+  }
+  /* A hairline between the sections that show, as everywhere in the frame. */
+  .pg-section:not([hidden]) ~ .pg-section {
+    border-top: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+  }
+  .pg-section-title {
+    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad)) 0;
+    color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  .pg-section-title:not([hidden]) + .pg-output {
+    padding-top: var(--pg-space-1, var(--pgd-space-1));
+    min-height: 0;
+  }
+  .pg-sections.pg-bare > .pg-sections-head > *,
+  .pg-sections.pg-bare > .pg-section > .pg-section-title {
+    padding-inline: 0;
+  }
+}

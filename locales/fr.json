@@ -80,6 +80,7 @@
   "srFinished": "Terminé.",
   "refresh": "Actualiser",
   "pressRun": "Appuyez sur Exécuter.",
+  "nothingToShow": "Rien à afficher.",
   "layingOutGraph": "Disposition du graphe…",
   "downloadSvg": "Télécharger le SVG",
   "graphLabel_one": "Un graphe à {count} nœud",

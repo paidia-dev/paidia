@@ -80,6 +80,7 @@
   "srFinished": "Selesai.",
   "refresh": "Muat ulang",
   "pressRun": "Tekan Jalankan.",
+  "nothingToShow": "Tidak ada yang bisa ditampilkan.",
   "layingOutGraph": "Menata graf…",
   "downloadSvg": "Unduh SVG",
   "graphLabel_other": "Graf dengan {count} simpul",

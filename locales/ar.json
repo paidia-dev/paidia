@@ -80,6 +80,7 @@
   "srFinished": "انتهى.",
   "refresh": "تحديث",
   "pressRun": "اضغط «تشغيل».",
+  "nothingToShow": "لا شيء للعرض.",
   "layingOutGraph": "جارٍ ترتيب الرسم البياني…",
   "downloadSvg": "تنزيل SVG",
   "graphLabel_zero": "رسم بياني بلا عقد",

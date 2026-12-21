@@ -149,13 +149,27 @@ disabled `<fieldset>` makes it read-only, and a `<label>` focuses the editor. It
 page's markup, survives a framework moving it in the same task, and follows a change of the
 page's own text.
 
-**`<paidia-output>`** shows one output of a playground where it is placed, styled on its own
-(D40):
+**`<paidia-output>`** shows an output of a playground where it is placed, styled on its own (D40).
+`output` says which, by the ids the package declares, and `tabs="none"` leaves the playground its
+code and toolbar. Every package has outputs; parts of one, and groups, only if the package declares
+them. `pg.language` (`pg` is the element's `playground`) lists the names:
 
 ```html
 <paidia-playground id="p1" language="python" tabs="none">…</paidia-playground>
+
+<!-- One output on its own, with its title and a Run button. -->
 <paidia-output for="p1" output="run" controls></paidia-output>
+
+<!-- Parts of one run in two places, of a package that declares them: the program runs once. -->
+<paidia-output for="p1" output="run.stdout run.stderr"></paidia-output>
+<paidia-output for="p1" output="run.figures"></paidia-output>
+
+<!-- A group: the arrangement a package offers, here a verdict and its proof in one pane. -->
+<paidia-playground id="p2" language="logic" tabs="none">…</paidia-playground>
+<paidia-output for="p2" output="result" controls></paidia-output>
 ```
+
+More in [playgrounds.md](playgrounds.md#outputs-apart-marks-and-comparisons).
 
 **`<paidia-control>`** is a button of your own for a playground ([below](#buttons-controls-and-commands)):
 

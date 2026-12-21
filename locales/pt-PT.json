@@ -80,6 +80,7 @@
   "srFinished": "Terminado.",
   "refresh": "Atualizar",
   "pressRun": "Prima Executar.",
+  "nothingToShow": "Nada para mostrar.",
   "layingOutGraph": "A calcular a disposição do grafo…",
   "downloadSvg": "Transferir SVG",
   "graphLabel_one": "Um grafo de {count} nó",
