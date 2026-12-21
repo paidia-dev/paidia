@@ -860,8 +860,8 @@ describe("the limits the supervisor enforces from outside", () => {
       token: await remote.ticket(),
     });
 
-  /** A remote whose sandbox reports the CPU time `cpu(ms since start)` gives. */
-  async function limited(cpu: (ms: number) => number, limits: object) {
+  /** A remote whose sandbox reports the CPU time `cpu(ms since start)` gives, and `runnable`. */
+  async function limited(cpu: (ms: number) => number, limits: object, runnable = false) {
     const base = unsafeProcess();
     const remote = await listen({
       engines: [engines],
@@ -875,6 +875,7 @@ describe("the limits the supervisor enforces from outside", () => {
           return {
             ...jail,
             usage: async () => ({ cpuMs: cpu(Date.now() - started), memoryBytes: 0 }),
+            runnable: async () => runnable,
           };
         },
       },
@@ -891,15 +892,34 @@ describe("the limits the supervisor enforces from outside", () => {
     await remote.close();
   }, 15_000);
 
-  it("leaves alone a jail that is idle", async () => {
-    const { remote, client } = await limited(() => 0, { defaults: { busyMs: 200 } });
-    await client.frame(0);
-    await new Promise((r) => setTimeout(r, 800));
-    expect(client.ws.readyState).toBe(client.ws.OPEN);
-    client.ws.close();
-    await client.closed;
+  it("ends a jail that always asks for a CPU and gets a quarter of one, once it used busyMs of CPU time (4507 time)", async () => {
+    let used = 0;
+    const quarter = (ms: number) => {
+      used = ms / 4;
+      return used;
+    };
+    const { remote, client } = await limited(quarter, { defaults: { busyMs: 300 } }, true);
+    expect(await client.closed).toEqual({ code: 4507, reason: "time" });
+    expect(used).toBeGreaterThanOrEqual(300);
     await remote.close();
   }, 15_000);
+
+  it.each([
+    ["is idle", 0],
+    ["uses a quarter of a CPU and sleeps in between", 0.25],
+  ])(
+    "leaves alone a jail that %s",
+    async (_, share) => {
+      const { remote, client } = await limited((ms) => share * ms, { defaults: { busyMs: 200 } });
+      await client.frame(0);
+      await new Promise((r) => setTimeout(r, 800));
+      expect(client.ws.readyState).toBe(client.ws.OPEN);
+      client.ws.close();
+      await client.closed;
+      await remote.close();
+    },
+    15_000,
+  );
 
   it("ends a session over its CPU budget (4507 cpu)", async () => {
     const { remote, client } = await limited((ms) => ms * 100, { defaults: { cpuSeconds: 1 } });

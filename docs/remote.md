@@ -224,7 +224,7 @@ and the session goes on.
 |---|---|---|---|
 | memory | 512 MiB | 4 GiB | `memory.max`, no swap, `memory.oom.group`; includes `/work` and `/tmp` |
 | CPU | 300 s | 3600 s | the cgroup's usage, read every `monitorMs` (250 ms); one CPU at a time (`cpu.max`) |
-| `busyMs` | 60 s | 600 s | the jail uses CPU that long and sends no frame |
+| `busyMs` | 60 s | 600 s | the jail uses over half a CPU that long and sends no frame; on a host short of CPUs, it runs or waits for one all that time and has used `busyMs` of CPU time |
 | processes | 128 | 128 | `pids.max`, threads included; bubblewrap's monitor and init count |
 | disk | `/work` 64 MiB, `/tmp` 16 MiB, one file 64 MiB | | tmpfs sizes, `RLIMIT_FSIZE` |
 | open files | 256 | | `RLIMIT_NOFILE` |

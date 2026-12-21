@@ -201,6 +201,16 @@ export class JailCgroup {
     return { ...this.#last };
   }
 
+  /** Whether a task of the jail runs, or waits for a CPU. */
+  async runnable(): Promise<boolean> {
+    for (const task of ((await this.#read("cgroup.threads")) ?? "").split("\n").filter(Boolean)) {
+      const stat = await readFile(`/proc/${task}/stat`, "utf8").catch(() => "");
+      // The state follows the command's name, which may itself hold a parenthesis.
+      if (stat.startsWith(" R", stat.lastIndexOf(")") + 1)) return true;
+    }
+    return false;
+  }
+
   /** Ends every process in the jail, and any it started. */
   async kill(): Promise<void> {
     try {

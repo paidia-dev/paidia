@@ -18,7 +18,10 @@ export interface JailLimits {
   cpuSeconds: number;
   wallSeconds: number;
   idleSeconds: number;
-  /** A jail with more than half a CPU busy this long and no frame sent is ended. */
+  /**
+   * A jail busy this long with no frame sent is ended: it used more than half a CPU all along, or,
+   * on a host with too few to go round, never stopped asking for one and used this much CPU time.
+   */
   busyMs: number;
   /** Processes and threads, each counted (`pids.max`); one more fails, and the jail is ended. */
   pids: number;
@@ -48,6 +51,8 @@ export interface Jail {
   stderr: Readable;
   exited: Promise<JailExit>;
   usage(): Promise<{ cpuMs: number; memoryBytes: number }>;
+  /** Whether a task of the jail runs or waits for a CPU now; a sandbox that cannot say leaves it out. */
+  runnable?(): Promise<boolean>;
   /** Ends the process and everything it started; resolves when it is gone. */
   kill(): Promise<void>;
 }

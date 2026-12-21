@@ -293,6 +293,7 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
         stderr: child.stderr as Readable,
         exited,
         usage: () => cgroup.usage(),
+        runnable: () => cgroup.runnable(),
         // Ends the jail whole, however far it got. A jail killed at once may still be
         // on its way into its cgroup (the shell writes `cgroup.procs` as its first act),
         // so one `cgroup.kill` could find the cgroup empty and miss it: the shell itself

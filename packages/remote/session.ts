@@ -375,10 +375,16 @@ export function sessionClass(remote: SessionContext): SessionClass {
       return w.over >= limits.outputSeconds - 1 && w.bytes > limits.outputPerSecond;
     }
 
-    /** The CPU budget, and the busy limit: over half a CPU for `busyMs` with no frame sent. */
+    /**
+     * The CPU budget, and the busy limit: over half a CPU for `busyMs` with no frame sent. Where
+     * jails share too few CPUs a loop gets less than half of one, but a task of it runs or waits
+     * for one at every tick: that is busy too, and ends once it used `busyMs` of CPU time, so what
+     * finishes on a quiet host is not cut on a crowded one.
+     */
     #watch(jail: Jail, jailLimits: JailLimits): void {
       let previous = { at: Date.now(), cpuMs: 0 };
-      let busySince: number | undefined;
+      /** Since when it is busy, and whether it got over half a CPU at every tick of that time. */
+      let since: { at: number; cpuMs: number; most: boolean } | undefined;
       let reading = false;
       this.#monitor = setInterval(async () => {
         if (reading || this.#isClosed()) return;
@@ -387,11 +393,17 @@ export function sessionClass(remote: SessionContext): SessionClass {
           const { cpuMs } = await jail.usage();
           const now = Date.now();
           if (cpuMs > jailLimits.cpuSeconds * 1000) return this.#limit("cpu");
-          const busy = cpuMs - previous.cpuMs > 0.5 * (now - previous.at);
-          if (!busy || this.#lastFrame > previous.at) busySince = undefined;
-          else busySince ??= previous.at;
+          const used = cpuMs - previous.cpuMs;
+          const most = used > 0.5 * (now - previous.at);
+          // An idle jail's tasks are not read.
+          const busy =
+            most || ((used > 0 || since !== undefined) && (await jail.runnable?.()) === true);
+          if (!busy || this.#lastFrame > previous.at) since = undefined;
+          else since = { ...(since ?? previous), most: most && since?.most !== false };
           previous = { at: now, cpuMs };
-          if (busySince !== undefined && now - busySince >= jailLimits.busyMs) this.#limit("time");
+          const { busyMs } = jailLimits;
+          if (since && now - since.at >= busyMs && (since.most || cpuMs - since.cpuMs >= busyMs))
+            this.#limit("time");
         } catch {
           // the jail is going
         } finally {
