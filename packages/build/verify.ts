@@ -19,6 +19,8 @@
  *   - each frame document is the framework's: named by its content, one inline
  *     script that its policy pins by hash, the exact policy of its kind, and no
  *     other element (the page opens only the elements' own frames, D68);
+ *   - each package has a variant that can run there: one whose every variant needs `threads` fails
+ *     where no isolated frame is served (D160);
  *   - nothing detaches a header a host reserves, and the header file is
  *     within the host's rule and line limits;
  *   - the pages that hold a playground allow, in their own policy (a header
@@ -80,6 +82,8 @@ import {
   manifestSchema,
   validate,
   validateIndex,
+  variantCount,
+  variantsAt,
 } from "../protocol/index.ts";
 import { type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import { connectSrc } from "../sandbox/network/policy.ts";
@@ -341,6 +345,39 @@ function listedFrames(
     })),
   ];
 }
+
+/** Why no frame of the directory is isolated as the host serves it; `undefined` where one is. */
+function noIsolation({ index, host, options }: Loaded): string | undefined {
+  if (host === "none") return "this host sends no headers";
+  if (index.sandbox?.threads === "off") return "the directory was built with threads off";
+  if (index.sandbox?.network !== undefined)
+    return "the directory was built with a network list, beside which no isolated frame is made";
+  if (index.isolatedFrames === undefined) return "the directory has no frame that carries it";
+  return options.threads === "off" ? "the header file leaves it out (--threads off)" : undefined;
+}
+
+/**
+ * Each package has a variant that can run where the site is served (D160): one whose every variant
+ * needs `threads` runs only in an isolated frame. Where the workers that serve its outputs also
+ * declare a remote it is a warning: a site's remote may take them, which the files do not say.
+ */
+const variantsCheck: Check = (loaded) => {
+  const why = noIsolation(loaded);
+  if (why === undefined) return [];
+  return loaded.manifests.flatMap(({ manifest }) => {
+    const { workers } = manifest;
+    const outputs = workers.filter((w) => w.serves.includes("outputs"));
+    const needsThreads = Array.from({ length: variantCount(manifest) }, (_, index) =>
+      variantsAt(manifest, index).some((v) => v?.requires?.includes("threads")),
+    ).every(Boolean);
+    if (!needsThreads) return [];
+    const check = `variants of ${manifest.id}`;
+    const message = `every one needs threads, whose frame needs the header Document-Isolation-Policy, and ${why}`;
+    return (outputs.length > 0 ? outputs : workers).every((w) => w.remote !== undefined)
+      ? [{ check, ok: true, warning: true, message: `${message}: its code runs only on a remote` }]
+      : [fail(check, `${message}: ${manifest.name} cannot run`)];
+  });
+};
 
 /** The recorded sandbox is sound, as each switch says of its part; its values, for the page to configure. */
 const sandboxRecordCheck: Check = ({ index }) => {
@@ -836,6 +873,7 @@ const messagesCheck: Check = async ({ dir, index }) => {
 export const CHECKS: readonly Check[] = [
   packagesCheck,
   blobsCheck,
+  variantsCheck,
   messagesCheck,
   framesCheck,
   frameDocumentsCheck,

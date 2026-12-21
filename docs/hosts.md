@@ -265,8 +265,11 @@ A directory with a package that has a threaded build also holds `frame/threads/`
 ([sandbox.md](sandbox.md#threads)). The rendered rules send those documents, and no other file,
 `Document-Isolation-Policy: isolate-and-require-corp`, `Cross-Origin-Embedder-Policy: require-corp`
 and `Cross-Origin-Resource-Policy: cross-origin`. There is nothing to set up. On a host without headers
-the package's next variant runs, and a site's `variants: { … : "threads" }`
-([sites.md](sites.md#which-variant-runs)) does not change that: it starts no variant the host cannot serve.
+the package's next variant runs; for a site that says `variants: { … : "threads" }`
+([sites.md](sites.md#which-variant-runs)) none does, and the reader sees that the language cannot run here.
+`verify` fails a package whose every variant needs threads where the host sends no headers, or the
+directory was built with `--threads off` or with a `--network` list, beside which no isolated frame is
+made. Where the workers that serve its outputs also declare a remote it gets a warning.
 
 Firefox and WebKit run threads only on a page that your site isolates whole, which the elements find
 out by themselves: send the page `Cross-Origin-Opener-Policy: same-origin` and

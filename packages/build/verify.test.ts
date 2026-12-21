@@ -413,6 +413,68 @@ describe("a host that sends no headers", () => {
   });
 });
 
+describe("a package whose every variant needs threads (D160)", () => {
+  type Worker = { serves: string[]; variants: { requires?: string[] }[]; remote?: object };
+  const packages = async (change: (worker: Worker) => void = () => {}) => [
+    await echoPackage((source) => {
+      for (const worker of source.workers as Worker[]) {
+        for (const variant of worker.variants) variant.requires = ["threads"];
+        change(worker);
+      }
+    }),
+  ];
+  const NEEDS = /every one needs threads.*Document-Isolation-Policy, and /;
+
+  it("fails where no frame is isolated: threads off, or a host with no headers", async () => {
+    const base = "/paidia/";
+    const on = async (root: string, options: object = {}) =>
+      (await verifySite(root, { base, ...options })).filter((f) => f.check === "variants of echo");
+    const auto = await site(undefined, { packages: await packages() });
+    expect(await on(auto)).toEqual([]);
+    const off = await site(undefined, { packages: await packages(), threads: "off" });
+    const listed = await site(undefined, {
+      packages: await packages(),
+      network: ["https://api.example.org"],
+    });
+    for (const [found, why] of [
+      [await on(off), "built with threads off"],
+      [await on(listed), "built with a network list"],
+      [await on(auto, { host: "none" }), "sends no headers"],
+      [await on(auto, { threads: "off" }), "--threads off"],
+    ] as const) {
+      expect(found).toEqual([
+        { check: "variants of echo", ok: false, message: expect.any(String) },
+      ]);
+      expect(found[0]?.message).toMatch(NEEDS);
+      expect(found[0]?.message).toContain(why);
+    }
+    // One variant without them is enough.
+    const plain = await packages((w) => w.variants.push({ ...w.variants[0], requires: [] }));
+    expect(await on(await site(undefined, { packages: plain, threads: "off" }))).toEqual([]);
+    // What a remote may run is not said to run nowhere: the workers that serve the outputs count.
+    const away = async (role: string) => {
+      // One worker for each role, the language server's with no need of threads.
+      const split = await echoPackage((source) => {
+        const [both] = source.workers as Worker[];
+        source.workers = ["outputs", "lsp"].map((serves) => ({
+          ...both,
+          id: serves,
+          serves: [serves],
+          variants: both?.variants.map((v) =>
+            serves === "outputs" ? { ...v, requires: ["threads"] } : v,
+          ),
+          ...(serves === role ? { remote: { build: "0".repeat(64) } } : {}),
+        })) as typeof source.workers;
+      });
+      return on(await site(undefined, { packages: [split], threads: "off" }));
+    };
+    expect(await away("outputs")).toMatchObject([
+      { ok: true, warning: true, message: expect.stringMatching(/only on a remote$/) },
+    ]);
+    expect(await away("lsp")).toMatchObject([{ ok: false }]);
+  });
+});
+
 describe("the frame documents an index names (D68)", () => {
   /** A site whose index names `html` as its `kind` frame, at `frame/<kind>/<name>`. */
   async function naming(
