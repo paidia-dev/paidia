@@ -8,7 +8,8 @@
  */
 import type { Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
-import { type Diagnostic, diagnosticsIn, reportDiagnostics } from "../editor.ts";
+import { type Diagnostic, diagnosticsIn } from "../editor.ts";
+import { giveProblems, SERVER } from "../editor/problems.ts";
 import type { LspSession } from "../lsp-session.ts";
 import type { EditorContext } from "../model/feature.ts";
 
@@ -42,7 +43,8 @@ export async function serverPart(
     caps.highlight || caps.folding ? CAPABLE.load() : undefined,
   ]);
   const report = EditorView.updateListener.of((update) => {
-    if (update.transactions.some((tr) => tr.effects.some((e) => e.is(reportDiagnostics))))
+    const given = update.transactions.flatMap((tr) => tr.effects);
+    if (given.some((effect) => effect.is(giveProblems) && effect.value.by === SERVER))
       side.diagnostics(diagnosticsIn(update.state));
   });
   const runner = ViewPlugin.define((view) => ({

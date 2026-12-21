@@ -1188,8 +1188,10 @@ Features see the public model only (\`FeatureHost\`), whose interface is stable 
 **CodeMirror extensions** (the \`basic\` and \`full\` editors): \`configure({ editorExtensions })\` takes an
 array or a lazy import of a module whose default export or \`extensions\` are them, and the
 \`editorExtensions\` property of a playground adds its own. They come after the editor's own, whose
-keys and marks keep their precedence. A bundler must give the site and Paidia one copy of
-\`@codemirror/state\` and \`@codemirror/view\`; a failed load leaves the editor without them.
+keys and marks keep their precedence: a keymap that takes one of
+[the editor's keys](playgrounds.md#the-editor) needs CodeMirror's \`Prec.high\`. A bundler must give the
+site and Paidia one copy of \`@codemirror/state\` and \`@codemirror/view\`; a failed load leaves the
+editor without them.
 
 **Words:** \`registerMessages\` of \`@paidia/core/i18n\` takes the texts of your controls, features and views,
 by language; their \`t\` and \`ctx.translator\` say them in the page's language

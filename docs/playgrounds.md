@@ -69,8 +69,20 @@ reader's first edit or focus, not only on Run, or `storage="indexeddb"` or `stor
 (localStorage) to keep the reader's edits in this browser (`storage-key` names them; by default
 the page and the `share` name); `share` also names the element in share links. A share link or a
 stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
-which implies it). In the editor, Escape then Tab leaves it, and Ctrl/⌘+I reads the type at the
-cursor.
+which implies it).
+
+**The editor's keys** (`basic` and `full`), beside the usual ones for editing:
+
+| Key | Does |
+|---|---|
+| Escape, then Tab | leaves the editor |
+| Ctrl/⌘+I | reads the problem at the cursor to a screen reader, or the type there |
+| F8, Shift+F8 | goes to the next or the previous problem, the language server's or a run's |
+| Ctrl/⌘+Shift+M | lists the problems; the arrows, Page Up, Page Down, Home and End choose one, Enter goes to it, the same key or Escape closes the list |
+| Ctrl/⌘+F | searches the code; pressed again in the search field, the browser searches the page |
+
+A key that a control of yours has wins over the editor's. With `keymap="vim"`, Ctrl+I and Ctrl+F are
+Vim's own; the ⌘ keys and the others work as above.
 
 ## Hidden code
 

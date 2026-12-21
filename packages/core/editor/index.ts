@@ -5,7 +5,6 @@
  * serve, are `capable.ts`, loaded by the `lsp` feature). The `full` rung's code (D114): its
  * entry is `../editor-lsp.ts`, loaded only when the playground has a server.
  */
-import { linter } from "@codemirror/lint";
 import type { Extension } from "@codemirror/state";
 import type { EditorFeature } from "../../data/attributes.ts";
 import { hoverReader } from "../editor.ts";
@@ -31,9 +30,6 @@ export function sessionExtensions(
   disable: ReadonlySet<EditorFeature>,
 ): Extension {
   return [
-    // Diagnostics come from the session, not from a source: this holds the lint state, so that
-    // lowering the rung (the compartment emptied) takes the underlines with it.
-    linter(null),
     sessionSetup.of({ session, codeStart }),
     linkPlugin,
     hoverReader.of(hoverTextAtCursor),

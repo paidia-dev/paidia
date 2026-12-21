@@ -2,17 +2,19 @@
  * The `marks` feature (docs/plan.md D39, D52, D90, D117): ranges of the code a site marks
  * (`mark`, the "problem" colour) or links to what the reader points at (`link`, the "linked"
  * colour), the range the pointer is over (`hovered`), the page's `markers` (lines and words, `ins`
- * and `del`, labels), the deleted lines of a `diff` fence and the bands. They are drawn by the
+ * and `del`, labels), the deleted lines of a `diff` fence, the bands and the problems a run's
+ * diagnostics items name (D169). They are drawn by the
  * feature's part of every editor on the `basic` and `full` rungs (`marks.editor.ts`, D138), kept
  * in the snapshot, and announced as `playground-link` events, so a view and the
  * page's own script follow one another.
  *
  * The facade loads it when a playground declares `markers`, `bands` or deleted lines, and at the
- * first read of what is marked, linked or hovered; a call made before it is in is held until it is.
+ * first read of what is marked, linked or hovered, which a diagnostics item makes when it is shown;
+ * a call made before it is in is held until it is.
  */
 import { type Marker, parseFence } from "../../data/fence.ts";
-import type { CodeRange, RangeInput } from "../../data/snapshot.ts";
-import type { Item, Range } from "../../protocol/index.ts";
+import type { CodeRange, OutputSnapshot, RangeInput } from "../../data/snapshot.ts";
+import type { Diagnostic, Item, Range } from "../../protocol/index.ts";
 import { layoutOf, resolveRange, toCodeRange, toDocumentRange } from "../code-range.ts";
 import type { EditorDecorations } from "../editor.ts";
 import { coreFeature } from "../model/core-port.ts";
@@ -96,6 +98,12 @@ export function bandsOf(
   return [...seen.values()].sort(before).map((range, i) => ({ n: (i % BAND_COLOURS) + 1, range }));
 }
 
+/** The diagnostics each item of an output holds, in the document's positions as the run saw it. */
+const diagnosticsOf = (items: readonly Item[]): (readonly Diagnostic[])[] =>
+  items
+    .filter(({ kind }) => kind === "application/vnd.playground.diagnostics+json")
+    .map(({ data }) => data as readonly Diagnostic[]);
+
 export const marks = coreFeature({
   name: "marks",
   install: (host: FeatureHost): MarksApi => {
@@ -128,10 +136,49 @@ export const marks = coreFeature({
       for (const drawer of drawers) drawer.decorate(now);
     };
 
-    // Bands follow the outputs: recomputed when a result changes, drawn when the set of ranges does.
+    /**
+     * The problems a result names, at their places in the document now (D169): none for a result of
+     * other code than the reader's now, whose places would be guesses. The editor moves them
+     * through the edits that follow.
+     */
+    const problemsOf = ({ code, items, firstLine }: OutputSnapshot): Diagnostic[] => {
+      const found = diagnosticsOf(items).flat();
+      if (found.length === 0 || (code !== undefined && code !== model.code)) return [];
+      const at = layout();
+      return found.map((d) => ({
+        ...d,
+        range: toDocumentRange(toCodeRange(d.range, at, firstLine), at),
+      }));
+    };
+    /** Whether the problems of the output `id` may be foreign: the code is now, or the run that gave them was (D115). */
+    const foreign = (id: string) => () =>
+      model.foreign || model.snapshot.outputs[id]?.foreign === true;
+    /** The diagnostics each output held when it was judged last, and whether they were of the code. */
+    const judged = new Map<string, { data: readonly (readonly Diagnostic[])[]; fit: boolean }>();
+    const judge = (now: Readonly<Record<string, OutputSnapshot>>, code: string) => {
+      for (const [id, output] of Object.entries(now)) {
+        const data = diagnosticsOf(output.items);
+        const fit = output.code === undefined || output.code === code;
+        const had = judged.get(id) ?? { data: [], fit: true };
+        judged.set(id, { data, fit });
+        // What the program printed since changes nothing here: an open tooltip or list stays. Once
+        // the code is again the run's, an edit may have taken problems away: they are given again.
+        const same = data.length === had.data.length && data.every((d, i) => d === had.data[i]);
+        if (same && (had.fit || !fit)) continue;
+        const found = problemsOf(output);
+        for (const drawer of drawers) drawer.problems(id, found, foreign(id));
+      }
+    };
+
+    // Bands and problems follow the outputs: read again when a result changes, drawn when the
+    // set of ranges does. Problems follow the code too.
     let outputs: unknown;
+    let code: string | undefined;
     const follow = () => {
       const now = model.snapshot.outputs;
+      const text = model.code;
+      if (now !== outputs || text !== code) judge(now, text);
+      code = text;
       if (now === outputs) return;
       outputs = now;
       const next = host.options().bands ? bandsOf(Object.values(now)) : [];
@@ -154,6 +201,10 @@ export const marks = coreFeature({
       },
       mounted: (drawer) => {
         drawers.add(drawer);
+        for (const [id, output] of Object.entries(model.snapshot.outputs)) {
+          const found = problemsOf(output);
+          if (found.length > 0) drawer.problems(id, found, foreign(id));
+        }
         return () => void drawers.delete(drawer);
       },
       hover: (position) =>

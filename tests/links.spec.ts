@@ -11,7 +11,7 @@
  * the wiring of those events; the editor and graph nodes take a real pointer.
  */
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { RENDERERS_FULL } from "./sites.ts";
+import { openPage, RENDERERS_FULL } from "./sites.ts";
 
 // An action that cannot happen fails with its call log, not the test's timeout.
 test.use({ actionTimeout: 15_000 });
@@ -37,7 +37,7 @@ const pointer = (target: Locator, type: "mouseover" | "mouseenter" | "mouseleave
 const linked = (el: Locator) => el.locator(".cm-content .pg-linked");
 
 async function run(page: Page): Promise<Locator> {
-  await page.goto(`${RENDERERS_FULL}/links.html`);
+  await openPage(page, `${RENDERERS_FULL}/links.html`);
   const el = page.locator("#links");
   await el.locator(".pg-run").click();
   await expect(el.locator(".pg-item-code")).toContainText("BETA");
@@ -134,6 +134,160 @@ test("diagnostics link to their ranges, and the editor marks tree and graph node
   await expect(el.locator(".pg-item-diagnostics li.pg-linked")).toContainText("the second line");
   await el.locator(".pg-toolbar").hover();
   await expect(el.locator(".pg-linked")).toHaveCount(0);
+});
+
+type Links = HTMLElement & {
+  ready: Promise<{ loadText(text: string, options?: { provenance: "page" | "foreign" }): void }>;
+};
+
+/** Loads `text` as the site does, and presses Run. */
+async function runText(el: Locator, text: string, provenance: "page" | "foreign" = "page") {
+  await load(el, text, provenance);
+  await el.locator(".pg-run").click();
+}
+const load = (el: Locator, text: string, provenance: "page" | "foreign" = "page") =>
+  el.evaluate(async (e, [t, by]) => (await (e as Links).ready).loadText(t, { provenance: by }), [
+    text,
+    provenance,
+  ] as const);
+
+test("a run's problems are the editor's, and a code is a link under the one rule for links (D169)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openPage(page, `${RENDERERS_FULL}/links.html`);
+  const el = page.locator("#links");
+  const content = el.locator(".cm-content");
+  const codes = el.locator(".pg-item-diagnostics .pg-diagnostic-code");
+  const tooltip = el.locator(".cm-tooltip-lint");
+  const underlined = el.locator(".cm-lintRange-warning");
+  const options = el.getByRole("option");
+
+  // No language server here: the problems are the run's.
+  await el.evaluate((e) => e.setAttribute("editor", "basic"));
+  await content.click();
+  // CodeMirror empties its live region after 200 ms, so what it says is kept as it comes.
+  await el.locator(".cm-announced").evaluate((live) => {
+    const heard: string[] = [];
+    Object.assign(window, { heard });
+    new MutationObserver(() => {
+      const text = live.textContent?.trim();
+      if (text) heard.push(text);
+    }).observe(live, { childList: true });
+  });
+  const heard = () => page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  await page.keyboard.press("F8");
+  await expect.poll(heard).toEqual(["No problems"]);
+
+  await runText(el, "one\ntwo\nthree\nfour");
+  await expect(underlined).toHaveText(["two", "four"]);
+  await expect(codes).toHaveText(["L2 (docs.links.test)", "L4"]);
+  await expect(codes.locator("a")).toHaveCount(1);
+  await expect(codes.locator("a")).toHaveAttribute("href", "https://docs.links.test/L2");
+  await expect(codes.locator("a")).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(codes.locator("a")).toHaveAttribute("target", "_blank");
+  await content.click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("F8");
+  await expect.poll(async () => (await heard()).at(-1)).toBe("Warning: the second line (links L2)");
+  await expect(tooltip).toContainText("the second line L2 (docs.links.test)");
+  // The keyboard reaches the tooltip's link: out of the code, then on.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(tooltip.locator("a")).toBeFocused();
+  // Problems that went with the code are there again once it is the run's again.
+  await content.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText("other");
+  await expect(underlined).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(underlined).toHaveText(["two", "four"]);
+  await load(el, "x");
+  await expect(underlined).toHaveCount(0);
+  await load(el, "one\ntwo\nthree\nfour");
+  await expect(underlined).toHaveText(["two", "four"]);
+  // The problems go with the code they are about; the list counts the lines as the code has them.
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.insertText("zero\n");
+  await expect(underlined).toHaveText(["two", "four"]);
+  await page.keyboard.press("ControlOrMeta+Shift+M");
+  await expect(options).toHaveText([
+    "3:1 Warning: the second line (links L2)",
+    "5:1 Warning: the fourth line (links L4)",
+  ]);
+  await page.keyboard.press("Escape");
+
+  // Foreign code: the same words, and no link; nor once the site says that the text is its own.
+  await runText(el, "one\nzwei", "foreign");
+  await expect(underlined).toHaveText("zwei");
+  await expect(codes).toHaveText("L2");
+  for (const provenance of ["foreign", "page"] as const) {
+    await load(el, "one\nzwei", provenance);
+    // The editor's part is made again for the new rung, and asks again whose the problem is.
+    await el.evaluate((e) => e.setAttribute("editor", "full"));
+    await expect(async () => {
+      await content.focus();
+      await page.keyboard.press("ControlOrMeta+Home");
+      await page.keyboard.press("F8");
+      await expect(tooltip).toHaveText("the second line L2links", { timeout: 1000 });
+    }).toPass();
+    await expect(el.locator(".pg-diagnostic-code a")).toHaveCount(0);
+    await el.evaluate((e) => e.setAttribute("editor", "basic"));
+  }
+});
+
+test("a code is a link only where its words leave the host in sight, and it opens the host it shows (D115, D169)", async ({
+  page,
+}) => {
+  await openPage(page, `${RENDERERS_FULL}/links.html`);
+  const el = page.locator("#links");
+  const page_ = "https://docs.links.test/x";
+  const told: readonly [code: string | number, href: string, shown: string, opens?: string][] = [
+    ["E1", "https:docs.links.test/../x", "E1 (docs.links.test)", page_],
+    [2, "HTTPS://DOCS.LINKS.TEST/x", "2 (docs.links.test)", page_],
+    ["x".repeat(64), page_, `${"x".repeat(64)} (docs.links.test)`, page_],
+    ["E3", "https://docs.links.test@evil.test/", "E3"],
+    ["E4", `${page_}?${"q".repeat(64)}`, "E4"],
+    ["E5", "/x", "E5"],
+    ["x".repeat(65), page_, "x".repeat(65)],
+    ["E6 (docs.links.test)\n\n", "https://evil.test/", "E6 (docs.links.test)"],
+    ["\u202eE7", page_, "\u202eE7"],
+  ];
+  const lines = told.map(
+    ([code, href]) => `!${JSON.stringify({ code, codeDescription: { href } })}`,
+  );
+  // The worker's own two diagnostics are on the second and the fourth line.
+  await runText(el, ["", "", "", "", ...lines].join("\n"));
+  const codes = el.locator(".pg-item-diagnostics .pg-diagnostic-code");
+  await expect(codes).toHaveText(["L2 (docs.links.test)", "L4", ...told.map((t) => t[2])]);
+  await expect(codes.locator("a")).toHaveCount(1 + told.filter((t) => t[3]).length);
+  for (const [i, [, , shown, opens]] of told.entries())
+    if (opens) await expect(codes.nth(2 + i).locator("a"), shown).toHaveAttribute("href", opens);
+});
+
+test("a program that goes on printing leaves the tooltip and the list of its problems open (D169)", async ({
+  page,
+}) => {
+  await openPage(page, `${RENDERERS_FULL}/links.html`);
+  const el = page.locator("#links");
+  await runText(el, "one\ntwo\nthree\nfour\nprint");
+  await expect(el.locator(".cm-lintRange-warning")).toHaveText(["two", "four"]);
+  await el.locator(".cm-content").focus();
+  await page.keyboard.press("F8");
+  const tooltip = el.locator(".cm-tooltip-lint");
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+Shift+M");
+  await expect(el.getByRole("listbox")).toBeFocused();
+  await page.keyboard.press("End");
+  const chosen = el.getByRole("option", { selected: true });
+  await expect(chosen).toContainText("the fourth line");
+  await expect(el.locator(".pg-output")).not.toContainText("printed 10");
+  await expect(el.locator(".pg-output")).toContainText("printed 10");
+  await expect(tooltip).toBeVisible();
+  await expect(chosen).toContainText("the fourth line");
+  // The next run takes them away with its first text, and gives them again: the choice comes back.
+  await el.locator(".pg-run").click();
+  await expect(el.getByRole("option")).toHaveText(["No problems"]);
+  await expect(chosen).toContainText("the fourth line");
 });
 
 test("a graph downloads as one SVG file", async ({ page }) => {

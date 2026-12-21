@@ -1,6 +1,7 @@
 /**
  * The `marks` feature's part of the editor (docs/plan.md D39, D52, D90, D138): the ranges the site
- * marks (`pg-marked`) and links (`pg-linked`), the page's markers, bands and deleted lines, and
+ * marks (`pg-marked`) and links (`pg-linked`), the page's markers, bands and deleted lines, the
+ * problems a run names (the editor's own `editor/problems.ts` draws them, D169), and
  * where the pointer is. The model extends it into every editor on the `basic` and `full` rungs,
  * after each remake and change of rung; `plain` draws none. The markers' own module
  * (`editor/markers.ts`) loads only when the page declares some.
@@ -10,9 +11,10 @@
  */
 import { Compartment, type Extension, Facet, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin } from "@codemirror/view";
-import type { Position, Range } from "../../protocol/index.ts";
+import type { Diagnostic, Position, Range } from "../../protocol/index.ts";
 import { type EditorDecorations, offsetOf, positionAt } from "../editor.ts";
 import type { createMarks } from "../editor/markers.ts";
+import { giveProblems, problemOf } from "../editor/problems.ts";
 import { createTranslator, resolveLanguage } from "../i18n.ts";
 import type { EditorContext } from "../model/feature.ts";
 
@@ -22,6 +24,8 @@ export interface MarksDrawer {
   link(ranges: readonly Range[], scroll: boolean): void;
   /** Each part given replaces what is drawn of its kind; `null` takes them all away. */
   decorate(decorations: EditorDecorations | null): void;
+  /** The problems output `output` names now, in place of those it named before; `foreign` as `Problem`'s. */
+  problems(output: string, found: readonly Diagnostic[], foreign: () => boolean): void;
 }
 
 /** The feature's side, as an editor sees it. */
@@ -119,6 +123,16 @@ export function marksPart(side: MarksSide): (context: EditorContext) => Extensio
         mark: (ranges, scroll) => setMarks(view, marked.set, ranges, scroll),
         link: (ranges, scroll) => setMarks(view, linked.set, ranges, scroll),
         decorate,
+        // The feature may tell of a result while the editor updates.
+        problems: (output, found, foreign) =>
+          queueMicrotask(() => {
+            if (gone) return;
+            const { doc } = view.state;
+            const problems = found.map((d) =>
+              problemOf(d, offsetOf(doc, d.range.start), offsetOf(doc, d.range.end), foreign),
+            );
+            view.dispatch({ effects: giveProblems.of({ by: output, problems }) });
+          }),
       });
       // What was marked or linked before this editor existed; a plugin may not dispatch while it is made.
       queueMicrotask(() => {

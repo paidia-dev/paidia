@@ -12,8 +12,9 @@
  * - **The language server** is not here (D114): this is the `basic` rung, and CodeMirror
  *   only. The `lsp` feature's part (`extend()`, D138) adds the extensions of `editor-lsp.ts` (the `full` rung, its own
  *   chunk), which make the editor a client of the model's session (D85): diagnostics, hover,
- *   completion and the rest. `@codemirror/lint` draws diagnostics with a `data:` image,
- *   which `img-src 'self'` refuses; the theme below draws a plain underline.
+ *   completion and the rest.
+ * - **Problems** (`editor/problems.ts`, D169), the server's and a run's, are drawn on both rungs, with
+ *   the keys that go to them and list them. Ctrl/⌘+F loads the search (`editor/search.ts`).
  * - **Read-only** is a compartment, reconfigured in place (`setReadOnly`): the selection,
  *   the scroll position and the history stay.
  * - **Remote changes** (`applyRemote`, D37) are transactions marked
@@ -80,6 +81,7 @@ import type { Marker } from "../data/fence.ts";
 import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
+import { problemsAtCursor, problemsExtension, serverProblems } from "./editor/problems.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { adoptStyles, keepSlot, sheetOf } from "./styles.ts";
@@ -495,31 +497,6 @@ export const hoverReader = Facet.define<
   combine: (values) => values[0],
 });
 
-/** A diagnostic as the editor keeps it: offsets in the document. */
-export interface ShownDiagnostic {
-  from: number;
-  to: number;
-  severity: "error" | "warning" | "info" | "hint";
-  message: string;
-  source?: string;
-}
-
-/** The diagnostics the editor shows now; the language-server extensions set them (`reportDiagnostics`). */
-export const reportDiagnostics = StateEffect.define<readonly ShownDiagnostic[]>();
-
-const reported = StateField.define<readonly ShownDiagnostic[]>({
-  create: () => [],
-  update(value, tr) {
-    for (const effect of tr.effects) if (effect.is(reportDiagnostics)) return effect.value;
-    if (!tr.docChanged || value.length === 0) return value;
-    return value.map((d) => ({
-      ...d,
-      from: tr.changes.mapPos(d.from, 1),
-      to: tr.changes.mapPos(d.to, -1),
-    }));
-  },
-});
-
 /**
  * What the model needs of an editor (D114): the interface a site's own editor implements
  * (`attach(host, { editor })`); the built-in one is `createEditor`. What the features draw
@@ -579,34 +556,41 @@ export interface Editor extends EditorAdapter {
   extend(extension: Extension): ExtensionSlot;
 }
 
-/** What a screen reader hears about the editor's keys: Tab indents, and does not trap (D61). */
-function keysDescription(run: boolean, t: Translator): string {
-  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? t("modCommand") : t("modControl");
-  return [t("keysIndent"), t("keysType", { mod }), ...(run ? [t("keysRun", { mod })] : [])].join(
-    " ",
-  );
+/**
+ * What a screen reader hears about the editor's keys: Tab indents, and does not trap (D61). Ctrl+I and
+ * Ctrl+F are Vim's own with its bindings; on an Apple keyboard the editor's are with ⌘.
+ */
+function keysDescription(run: boolean, keymap: Keymap, t: Translator): string {
+  const apple = /Mac|iPhone|iPad/.test(navigator.platform);
+  const mod = apple ? t("modCommand") : t("modControl");
+  const taken = keymap === "vim" && !apple;
+  return [
+    t("keysIndent"),
+    ...(taken ? [] : [t("keysType", { mod })]),
+    t("keysProblems", { mod }),
+    ...(taken ? [] : [t("keysSearch", { mod })]),
+    ...(run ? [t("keysRun", { mod })] : []),
+  ].join(" ");
 }
 
-/** The language server's hover at the cursor, as plain text for a screen reader. */
+/** The problem at the cursor, else the language server's hover there, as plain text for a screen reader. */
 async function hoverText(
   view: EditorView,
   unavailable: () => string,
   nothing: () => string,
 ): Promise<string> {
+  const problems = problemsAtCursor(view.state);
+  if (problems) return problems;
   const read = view.state.facet(hoverReader);
   if (!read) return unavailable();
   return (await read(view).catch(() => null)) ?? nothing();
 }
 
-const SEVERITY = { error: 1, warning: 2, info: 3, hint: 4 } as const;
-
-/** The diagnostics the editor shows, as LSP gives them, in document positions. */
+/** The language server's diagnostics, as LSP gives them, at their places in the document now. */
 export function diagnosticsIn(state: EditorState): Diagnostic[] {
-  return state.field(reported).map((d) => ({
-    range: { start: positionAt(state.doc, d.from), end: positionAt(state.doc, d.to) },
-    severity: SEVERITY[d.severity],
-    message: d.message,
-    ...(d.source ? { source: d.source } : {}),
+  return serverProblems(state).map(({ from, to, link: _, ...diagnostic }) => ({
+    ...diagnostic,
+    range: { start: positionAt(state.doc, from), end: positionAt(state.doc, to) },
   }));
 }
 
@@ -618,6 +602,9 @@ const accessExtension = (readOnly: boolean): Extension =>
 
 /** Vim's key bindings (`keymap="vim"`): their chunk loads on first use. */
 const VIM = { load: () => import("@replit/codemirror-vim").then((m) => m.vim) };
+
+/** Search in the code: its chunk loads at the first Ctrl/⌘+F. */
+const SEARCH = { load: () => import("./editor/search.ts").then((m) => m.openSearch) };
 
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
@@ -637,7 +624,11 @@ export function createEditor(options: EditorOptions): Editor {
   description.id = described;
   description.hidden = true;
   let t = options.text ?? createTranslator(resolveLanguage(options.host));
-  description.textContent = keysDescription(!!options.onKey, t);
+  let wanted: Keymap = options.keymap ?? "default";
+  const describe = () => {
+    description.textContent = keysDescription(!!options.onKey, wanted, t);
+  };
+  describe();
   const said = document.createElement("div");
   said.className = "pg-sr";
   said.setAttribute("aria-live", "polite");
@@ -659,6 +650,8 @@ export function createEditor(options: EditorOptions): Editor {
   let layout = prefixLayout(options.prefix);
   let start = layout.end;
   const code = (doc: Text) => doc.sliceString(start);
+  /** The search's chunk did not load. */
+  let noSearch = false;
   const view = new EditorView({
     parent,
     root,
@@ -689,7 +682,14 @@ export function createEditor(options: EditorOptions): Editor {
           ? EditorState.languageData.of(() => [{ wordChars: options.wordChars }])
           : [],
         textmate(options.highlighter, options.language),
-        reported,
+        problemsExtension({
+          start: () => start,
+          // What the list says too, unless a server is about to say more.
+          none: (state) =>
+            options.unavailable?.() === "hoverServerStarting"
+              ? t("hoverServerStarting")
+              : state.phrase("No problems"),
+        }),
         access.of(accessExtension(options.readOnly ?? false)),
         EditorView.editorAttributes.of({ part: "editor-view" }),
         phrases.of(EditorState.phrases.of(editorPhrases(t))),
@@ -721,6 +721,21 @@ export function createEditor(options: EditorOptions): Editor {
               return true;
             },
             preventDefault: true,
+          },
+          {
+            key: "Mod-f",
+            run: (view) => {
+              // Without it the key is the browser's again, which searches the page.
+              if (noSearch) return false;
+              void SEARCH.load().then(
+                (open) => open(view, () => start),
+                (error: unknown) => {
+                  noSearch = true;
+                  console.error("the search did not load, and its key is the browser's:", error);
+                },
+              );
+              return true;
+            },
           },
           ...defaultKeymap,
           ...historyKeymap,
@@ -773,7 +788,7 @@ export function createEditor(options: EditorOptions): Editor {
 
   const setTranslator = (next: Translator): void => {
     t = next;
-    description.textContent = keysDescription(!!options.onKey, t);
+    describe();
     view.dispatch({
       effects: [
         phrases.reconfigure(EditorState.phrases.of(editorPhrases(t))),
@@ -794,11 +809,11 @@ export function createEditor(options: EditorOptions): Editor {
         };
       })();
 
-  let wanted: Keymap = "default";
   /** Where Vim's bindings are, once a keymap other than the default was asked for. */
   let keys: ReturnType<typeof extend> | undefined;
   const setKeymap = async (keymap: Keymap) => {
     wanted = keymap;
+    describe();
     // Vim's bindings come first: they take keys in normal mode before the others.
     const extension = keymap === "vim" ? Prec.highest((await VIM.load())()) : [];
     if (wanted !== keymap) return;

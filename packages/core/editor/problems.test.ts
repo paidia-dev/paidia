@@ -1,0 +1,114 @@
+// The problems the editor keeps (docs/plan.md D169); the keys and what is drawn are the browser
+// tests' (tests/access.spec.ts, tests/links.spec.ts).
+import { EditorState } from "@codemirror/state";
+import { type DecorationSet, EditorView } from "@codemirror/view";
+import { describe, expect, it } from "vitest";
+import { stillChosen } from "./problem-list.ts";
+import { giveProblems, problemOf, problemsExtension, problemsFrom, SERVER } from "./problems.ts";
+
+const at = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+const problem = (message: string, from: number, to: number, more: object = {}) =>
+  problemOf({ range: at, message, ...more }, from, to, () => false);
+const said = (state: EditorState, start = 0) =>
+  problemsFrom(state, start).map(({ message, from, to }) => [message, from, to]);
+
+describe("the editor's problems", () => {
+  const extensions = problemsExtension({ start: () => 0, none: () => "" });
+  const empty = EditorState.create({ doc: "one two three", extensions });
+  const given = empty.update({
+    effects: [
+      giveProblems.of({ by: "run", problems: [problem("both", 4, 7), problem("run", 0, 3)] }),
+      giveProblems.of({ by: SERVER, problems: [problem("both", 4, 7), problem("server", 8, 13)] }),
+    ],
+  }).state;
+
+  it("are those of the server and of the runs, once each, in the code's order", () => {
+    expect(said(given)).toEqual([
+      ["run", 0, 3],
+      ["both", 4, 7],
+      ["server", 8, 13],
+    ]);
+    expect(said(given, 4).map(([message]) => message)).toEqual(["both", "server"]);
+    const cleared = given.update({ effects: giveProblems.of({ by: SERVER, problems: [] }) }).state;
+    expect(said(cleared).map(([message]) => message)).toEqual(["run", "both"]);
+  });
+
+  it("move with an edit, and go with the code they are about", () => {
+    expect(said(given.update({ changes: { from: 1, to: 2, insert: "NN" } }).state)).toEqual([
+      ["run", 0, 4],
+      ["both", 5, 8],
+      ["server", 9, 14],
+    ]);
+    expect(said(given.update({ changes: { from: 3, to: 8 } }).state)).toEqual([
+      ["run", 0, 3],
+      ["server", 3, 8],
+    ]);
+  });
+
+  it("are drawn where they are after an edit, a place with no text too, until its surroundings go", () => {
+    const points = empty.update({
+      effects: giveProblems.of({ by: "run", problems: [problem("a", 3, 3), problem("b", 4, 7)] }),
+    }).state;
+    const drawn = (state: EditorState) => {
+      const places: number[][] = [];
+      for (const set of state.facet(EditorView.decorations))
+        (set as DecorationSet).between(0, state.doc.length, (from, to) => {
+          places.push([from, to]);
+        });
+      return places;
+    };
+    for (const [change, left] of [
+      [
+        { from: 0, insert: "NN" },
+        [
+          [5, 5],
+          [6, 9],
+        ],
+      ],
+      [
+        { from: 3, insert: "NN" },
+        [
+          [5, 5],
+          [6, 9],
+        ],
+      ],
+      [{ from: 2, to: 4 }, [[2, 5]]],
+      [{ from: 4, to: 8 }, [[3, 3]]],
+    ] as const) {
+      const { state } = points.update({ changes: change });
+      expect(said(state).map(([, from, to]) => [from, to])).toEqual(left);
+      expect(drawn(state)).toEqual(left);
+    }
+  });
+
+  it("say more where one of two that are the same has a code, or a page that describes it", () => {
+    const described = { code: "E1", codeDescription: { href: "https://docs.test/E1" } };
+    const [bare, code, page] = [{}, { code: "E1" }, described].map((m) => problem("p", 0, 3, m));
+    for (const [first, second, kept] of [
+      [page, code, page],
+      [code, page, page],
+      [bare, code, code],
+      [code, bare, code],
+    ]) {
+      const { state } = empty.update({
+        effects: [
+          giveProblems.of({ by: SERVER, problems: first ? [first] : [] }),
+          giveProblems.of({ by: "run", problems: second ? [second] : [] }),
+        ],
+      });
+      expect(problemsFrom(state, 0)).toEqual([kept]);
+    }
+  });
+
+  it("keep the one chosen in the list: the same words, nearest to where it was", () => {
+    const list = [problem("a", 0, 3), problem("b", 4, 7), problem("a", 8, 13)];
+    const chosen = (message: string, from: number) =>
+      stillChosen(list, problem(message, from, from + 1), from);
+    expect(chosen("a", 1)).toBe(0);
+    expect(chosen("a", 9)).toBe(2);
+    // Gone: the next one after its place, else the last.
+    expect(chosen("c", 2)).toBe(1);
+    expect(chosen("c", 20)).toBe(2);
+    expect(stillChosen([], undefined, 0)).toBe(0);
+  });
+});

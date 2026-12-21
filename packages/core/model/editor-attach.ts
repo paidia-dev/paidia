@@ -51,11 +51,15 @@ const SITE_EXTENSIONS = {
   load: () => import("../editor-extensions.ts").then((m) => m.resolveEditorExtensions),
 };
 
-/** Why no language server answers, for a reader who asks for the type at the cursor. */
-const UNAVAILABLE: { readonly [S in PlaygroundState["server"]]?: MessageKey } = {
-  none: "hoverNoServer",
-  starting: "hoverServerStarting",
-};
+/**
+ * Why no language server answers, for a reader who asks for the type at the cursor or the next
+ * problem. It starts as soon as the engine loads, which a reader may wait for longest.
+ */
+function unavailable({ server, engine }: PlaygroundState): MessageKey {
+  if (server === "none") return "hoverNoServer";
+  const loads = server === "off" && (engine === "loading" || engine === "starting");
+  return loads || server === "starting" ? "hoverServerStarting" : "nothingYet";
+}
 
 /** What an editor part's CodeMirror module gives: its extension for an editor as it is. */
 type PartExtension = (context: EditorContext) => Extension;
@@ -588,7 +592,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     name: l.manifest.name,
     ...(l.manifest.editor?.indentUnit ? { indent: l.manifest.editor.indentUnit } : {}),
     ...(l.manifest.editor?.wordChars ? { wordChars: l.manifest.editor.wordChars } : {}),
-    unavailable: () => UNAVAILABLE[me.state.current.server] ?? "nothingYet",
+    unavailable: () => unavailable(me.state.current),
     onKey: keyPresser(me.model),
     ...(options.start === "focus"
       ? {

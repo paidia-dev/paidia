@@ -6,13 +6,11 @@
  * changed since, and so places the server's answers (diagnostics, tokens and
  * hints are for a past version) in the document as it is now.
  */
-import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
-import { ChangeSet, Facet, type StateEffect, type Text } from "@codemirror/state";
+import { ChangeSet, Facet, type Text } from "@codemirror/state";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { Position } from "../../protocol/index.ts";
-import { reportDiagnostics } from "../editor.ts";
 import type { LspSession } from "../lsp-session.ts";
-import type { DiagnosticAnswer } from "../queries/shape.ts";
+import { giveProblems, type Problem, problemOf, SERVER } from "./problems.ts";
 
 /** How many past versions are kept to place answers. */
 const KEPT = 16;
@@ -39,18 +37,6 @@ export function offsetOf(doc: Text, p: Position): number {
 export function positionOf(doc: Text, offset: number): Position {
   const line = doc.lineAt(offset);
   return { line: line.number - 1, character: offset - line.from };
-}
-
-const SEVERITY = ["error", "error", "warning", "info", "hint"] as const;
-
-function lintDiagnostic(d: DiagnosticAnswer, from: number, to: number): Diagnostic {
-  return {
-    from,
-    to,
-    severity: SEVERITY[d.severity ?? 1] ?? "error",
-    message: d.message,
-    ...(d.source ? { source: d.source } : {}),
-  };
 }
 
 interface Entry {
@@ -94,6 +80,12 @@ export class SessionLink {
 
   destroy(): void {
     for (const off of this.#off) off();
+    // The editor stays when its rung is lowered; what the server said of it goes.
+    queueMicrotask(() => this.#give([]));
+  }
+
+  #give(problems: readonly Problem[]): void {
+    this.view.dispatch({ effects: giveProblems.of({ by: SERVER, problems }) });
   }
 
   /** The document of `version` (the latest sent when none is named), unless it is no longer kept. */
@@ -119,17 +111,16 @@ export class SessionLink {
     const { items, version } = this.session.diagnostics;
     if (this.#entry(version) === undefined) return;
     const length = this.view.state.doc.length;
-    const shown = items.flatMap((d) => {
-      const from = this.place(version, d.range.start, 1);
-      const to = this.place(version, d.range.end, -1);
-      return from === null || to === null || from > length
-        ? []
-        : [lintDiagnostic(d, from, Math.min(Math.max(to, from), length))];
-    });
-    // The lint state draws them; the editor's own field reports them (`Editor.diagnostics`).
-    const spec = setDiagnostics(this.view.state, shown);
-    const effects = [spec.effects ?? []].flat() as StateEffect<unknown>[];
-    this.view.dispatch({ ...spec, effects: [...effects, reportDiagnostics.of(shown)] });
+    const foreign = () => this.session.foreignMarkup();
+    this.#give(
+      items.flatMap((d) => {
+        const from = this.place(version, d.range.start, 1);
+        const to = this.place(version, d.range.end, -1);
+        return from === null || to === null || from > length
+          ? []
+          : [problemOf(d, from, Math.min(to, length), foreign)];
+      }),
+    );
   }
 }
 

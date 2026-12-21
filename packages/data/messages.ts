@@ -242,6 +242,10 @@ export interface Messages {
   keysIndent: string;
   /** Instruction: {mod} is the name of the modifier key. */
   keysType: string;
+  /** Instruction: the keys that go to the next problem of the code and list the problems. {mod} is the name of the modifier key; F8 and the letters stay. */
+  keysProblems: string;
+  /** Instruction: the key that opens the search in the code. {mod} is the name of the modifier key. */
+  keysSearch: string;
   /** Instruction: {mod} is the name of the modifier key. */
   keysRun: string;
   /** Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop. */
@@ -276,6 +280,42 @@ export interface Messages {
   phraseCodeActions: string;
   /** The editor's own phrase: said when the language server offers no fix at the cursor. @max 40 */
   phraseNoCodeActions: string;
+  /** Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers). */
+  phraseError: string;
+  /** The same for a warning. */
+  phraseWarning: string;
+  /** The same for a piece of information. */
+  phraseInformation: string;
+  /** The same for a hint. */
+  phraseHint: string;
+  /** The editor's own phrase: the name of the list of errors and warnings in the code (screen readers). @max 30 */
+  phraseProblems: string;
+  /** The editor's own phrase: the list's only line when the code has no error or warning; also said when the reader asks for the next one. @max 40 */
+  phraseNoProblems: string;
+  /** The editor's own phrase: the field for the text to search for in the code. @max 24 */
+  phraseFind: string;
+  /** The editor's own phrase: the button that goes to the next match of the search. @max 24 */
+  phraseNext: string;
+  /** The editor's own phrase: the button that goes to the match before. @max 24 */
+  phrasePrevious: string;
+  /** The editor's own phrase: a check box of the search: capital and small letters differ. @max 36 */
+  phraseMatchCase: string;
+  /** The editor's own phrase: a check box of the search: the text is a regular expression. @max 36 */
+  phraseRegexp: string;
+  /** The editor's own phrase: a check box of the search: whole words only. @max 36 */
+  phraseByWord: string;
+  /** The editor's own phrase: the field for the text that replaces a match, and the button that replaces one. @max 24 */
+  phraseReplace: string;
+  /** The editor's own phrase: the button that replaces every match. @max 24 */
+  phraseReplaceAll: string;
+  /** The editor's own phrase: said before the text of the match the search went to (screen readers). @max 40 */
+  phraseCurrentMatch: string;
+  /** The editor's own phrase: said between the match's text and its line's number: "current match. let x = 1 on line 3." (screen readers). @max 24 */
+  phraseOnLine: string;
+  /** The editor's own phrase: said when one match was replaced, {line} is its line's number (screen readers). */
+  phraseReplacedLine: string;
+  /** The editor's own phrase: said when every match was replaced, {n} is how many (screen readers). */
+  phraseReplacedAll: string;
 
   // ---- Sessions (D98)
   /** The session chip's name for the session: one run so far; {name} is the session's name chosen by the page. @max 40 */

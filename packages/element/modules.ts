@@ -351,11 +351,27 @@ export const MODULES = {
   },
   "editor-basic": {
     holds:
-      "CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours; read-only in place",
+      "CodeMirror: history, keys, brackets, line numbers, the folded hidden parts, colours, the problems a server or a run names and the keys that go to them; read-only in place",
     by: ['`editor="basic"` or `"full"` (the default) on `<paidia-playground>`'],
     loads: "edit",
     needs: ["playground", "highlighter"],
     entry: "core/editor.ts",
+    reach: "page",
+  },
+  "editor-problems": {
+    holds: "the list of the code's problems (D169)",
+    by: ["Ctrl/⌘+Shift+M in an editor above `plain`"],
+    loads: "use",
+    needs: ["editor-basic"],
+    entry: "core/editor/problem-list.ts",
+    reach: "page",
+  },
+  "editor-search": {
+    holds: "search and replace in the code (D169): CodeMirror's search panel",
+    by: ["Ctrl/⌘+F in an editor above `plain`"],
+    loads: "use",
+    needs: ["editor-basic"],
+    entry: "core/editor/search.ts",
     reach: "page",
   },
   "code-link": {

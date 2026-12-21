@@ -335,8 +335,9 @@
   background: var(--pg-selection, var(--pgd-selection));
 }
 /*
- * CodeMirror's lint theme draws its own underline as a background image, in a rule as specific as
- * `.cm-editor .cm-x`, in a sheet that may come after this one: one class more outranks it.
+ * The theme of CodeMirror's lint package, which a site's extension may bring, draws its own underline
+ * as a background image, in a rule as specific as `.cm-editor .cm-x`, in a sheet that may come after
+ * this one: one class more outranks it.
  */
 .cm-editor
   .cm-content
@@ -359,6 +360,22 @@
 .cm-editor .cm-lintRange-info,
 .cm-editor .cm-lintRange-hint {
   text-decoration-color: var(--pg-info, var(--pgd-info));
+}
+/* The code of the problem chosen in the list. */
+.cm-editor .cm-lintRange-active {
+  background: var(--pg-selection, var(--pgd-selection));
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+.cm-editor .cm-lintPoint-error {
+  color: var(--pg-error, var(--pgd-error));
+}
+.cm-editor .cm-lintPoint-warning {
+  color: var(--pg-warning, var(--pgd-warning));
+}
+.cm-editor .cm-lintPoint-info,
+.cm-editor .cm-lintPoint-hint {
+  color: var(--pg-info, var(--pgd-info));
 }
 .cm-editor .cm-tooltip {
   color: var(--pg-tooltip-fg, var(--pgd-tooltip-fg));
@@ -394,4 +411,76 @@
 .cm-editor .cm-diagnostic-info,
 .cm-editor .cm-diagnostic-hint {
   border-left-color: var(--pg-info, var(--pgd-info));
+}
+/* The panels below the code, inside the editor's box: the list of problems and the search (D169). */
+.cm-editor .cm-panels {
+  color: var(--pg-fg, var(--pgd-fg));
+  background: var(--pg-surface, var(--pgd-surface));
+  font-family: var(--pg-font, var(--pgd-font));
+  font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+}
+.cm-editor .cm-panels-bottom {
+  border-top: 1px solid var(--pg-border, var(--pgd-border));
+}
+.cm-editor .pg-problems {
+  display: flex;
+  align-items: flex-start;
+}
+.cm-editor .pg-problems ul {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  max-height: 9em;
+  overflow: auto;
+  list-style: none;
+}
+.cm-editor .pg-problems li {
+  padding: 2px 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm-editor .pg-problems [aria-selected="true"] {
+  background: var(--pg-selection, var(--pgd-selection));
+  /* Seen where the reader's system sets the colours, which drops the background. */
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+.cm-editor .pg-problems ul:focus-visible,
+.cm-editor .cm-panel :is(input, button):focus-visible {
+  outline: 2px solid var(--pg-focus, var(--pgd-focus));
+  outline-offset: -2px;
+}
+.cm-editor .cm-panel.cm-search label {
+  font-size: inherit;
+}
+.cm-editor .cm-panel .cm-textfield,
+.cm-editor .cm-panel .cm-button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--pg-border, var(--pgd-border));
+  border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  padding: 2px 6px;
+}
+.cm-editor .cm-panel .cm-button:hover {
+  background: var(--pg-hover, var(--pgd-hover));
+}
+.cm-editor .cm-panel .cm-textfield::placeholder {
+  color: var(--pg-muted, var(--pgd-muted));
+  opacity: 1;
+}
+.cm-editor .cm-panel [name="close"] {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  min-width: 24px;
+  min-height: 24px;
+}
+.cm-editor .cm-searchMatch {
+  background: var(--pg-selection, var(--pgd-selection));
+}
+.cm-editor .cm-searchMatch-selected {
+  outline: 1px solid var(--pg-accent, var(--pgd-accent));
 }
