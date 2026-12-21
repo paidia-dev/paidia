@@ -309,17 +309,27 @@ configure({ variants: { ocaml: "single" } });
 
 - **The values**, by the package's id or an alias: `"auto"` (every variant, the default), `"single"`
   (those that need no threads), `"threads"` (those that do) and a list of indices in the
-  package's manifest, in its order (`[0, 2]`). For one playground, `createPlayground({ variant })`
-  takes the same and wins over its language's; playgrounds with different choices share no engine.
+  package's manifest, in its order (`[0, 2]`). For one playground, the attribute `variant`
+  (`variant="single"`, `variant="0 2"`), the element's property (that text, or the list) and
+  `createPlayground({ variant })` win over its language's. A version of the package that adds a
+  variant moves the indices, so look at a list again when you update the package.
 - **It only narrows.** `"threads"` starts none: a directory built with `--threads off`, a host
   that sends no headers, a browser that isolates no frame or foreign code still leaves the
   variant out. Nothing runs in its place then: the reader sees that the language cannot run here,
-  unless the site's remote takes it, after its usual question. `snapshot.variant` and the error
-  `no-variant` say why ([model.md](model.md)).
+  unless the site's remote takes it, after its usual question. The error `no-variant` says why of
+  each variant, and names the choice that left one out; once one runs, `snapshot.variant` lists the
+  better ones that did not ([model.md](model.md)).
+- **Mistakes are said once in the console:** an index the package does not have, a choice that
+  leaves nothing, an attribute with another value (it is ignored).
+- **Engines.** Playgrounds share an engine when their choices leave the same variants, however they
+  say so; those that make none follow the site's and share theirs. The outputs of one `session` see
+  each other only on one engine.
 - **It is no security setting.** To keep threads off the whole site, set `threads: "off"`
   ([sandbox.md](sandbox.md#threads)): that holds whatever a playground names.
-- Like the sandbox's settings, it is the site's script's to set, never content's, and freezes at the
-  first admitted start.
+- **When it is read.** Only your own script and markup set it, never content. `configure({ variants })`
+  counts until the page's first engine starts, also for a playground that is already there, whose Run
+  then names the new size; a change after that is `sandbox-frozen`. The attribute may change at any
+  time, and makes a new playground.
 
 ## Security settings
 

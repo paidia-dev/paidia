@@ -181,6 +181,8 @@ it("refuses a property's value or a method's argument outside its type, at the c
     [paidiaPlayground, "setup", 1],
     [paidiaPlayground, "messages", "Go"],
     [paidiaPlayground, "session", "bad name!"],
+    [paidiaPlayground, "variant", "threads single"],
+    [paidiaPlayground, "variant", [1, 0]],
     // A number property takes a number; its attribute takes the text.
     [paidiaPlayground, "followDelay", "100"],
     [paidiaPlayground, "runTimeout", Number.NaN],

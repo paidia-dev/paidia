@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Which of a package's variants a site lets run (docs/plan.md D160): the value of
- * `configure({ variants })` for a language and of a playground's `variant` option. It only leaves
- * variants out: the package's order, and what each requires, decide among the rest.
+ * `configure({ variants })` for a language, of a playground's `variant` option and of the
+ * element's `variant` attribute. It only leaves variants out: the package's order, and what each
+ * requires, decide among the rest.
  */
-import { array, number, oneOf, refine, type Schema, union } from "../protocol/schema.ts";
+import { array, is, number, oneOf, refine, type Schema, union } from "../protocol/schema.ts";
 
 /**
  * `"auto"`: every variant. `"single"`: those that do not require `threads`. `"threads"`: those that
@@ -24,3 +25,12 @@ export const variantOption: Schema<VariantOption> = /* @__PURE__ */ union([
         : "expected indices of variants, in the manifest's order, each once",
   ),
 ]);
+
+/** The option as an attribute says it: a word, or indices separated by white space; anything else is none. */
+export function parseVariant(text: string): VariantOption | undefined {
+  const words = text.trim().split(/\s+/);
+  const [word] = words;
+  if (words.length === 1 && is(variantOption, word)) return word;
+  const list = words.map((w) => (/^\d+$/.test(w) ? Number(w) : Number.NaN));
+  return is(variantOption, list) ? list : undefined;
+}

@@ -23,6 +23,7 @@ import {
   propertyOf,
   SESSION_NAME,
 } from "../data/attributes.ts";
+import { parseVariant, variantOption } from "../data/variant.ts";
 import type { Marker } from "../data/fence.ts";
 import type { Note, SiblingFile } from "../data/notes.ts";
 import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
@@ -32,6 +33,7 @@ import {
   formatIssues,
   type Issue,
   instance,
+  is,
   number,
   object,
   oneOf,
@@ -155,6 +157,12 @@ const CHECK = {
     SESSION_NAME.test(name)
       ? undefined
       : 'a name of letters, digits, ".", "_" and "-", at most 64, starting with a letter or digit',
+  ),
+  /** `variant`: the attribute's text, or the list itself. */
+  variant: refine(unknown(), (value) =>
+    (typeof value === "string" ? parseVariant(value) !== undefined : is(variantOption, value))
+      ? undefined
+      : '"auto", "single", "threads", or indices of variants in the manifest\'s order',
   ),
   /** `live`: the attribute's words as one text, or the outputs' ids. */
   live: union([string(), array(string())]),
@@ -304,6 +312,7 @@ export const paidiaPlayground: ShellSpec = {
     markers: CHECKS.markers,
     editorExtensions: CHECKS.editorExtensions,
     session: CHECKS.session,
+    variant: CHECKS.variant,
   },
   lazy: ["ready"],
   methods: ["run", "activate", "reset"],

@@ -41,6 +41,7 @@ describe("what content may set", () => {
       "storage",
       "storage-key",
       "unstyled",
+      "variant",
     ]);
     for (const table of [OUTPUT_ATTRIBUTES, ITEMS_ATTRIBUTES, CONTROL_ATTRIBUTES])
       expect(none(table)).toEqual(Object.keys(table));

@@ -73,4 +73,4 @@ not taken as a value: attach bands base chrome class compare consent controls da
                       disable follow-delay for frames hidden href integrity is keymap lang language
                       layout live load name notes onclick output part precompute remote remotes
                       run-timeout sandbox scope session share slot sources src srcdoc start storage
-                      storage-key style toolbar unstyled
+                      storage-key style toolbar unstyled variant

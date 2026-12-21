@@ -39,6 +39,7 @@ import {
 import type { Marker } from "../data/fence.ts";
 import { type Note, readNotes, type SiblingFile } from "../data/notes.ts";
 import { documentHash } from "../data/prefix.ts";
+import { parseVariant } from "../data/variant.ts";
 import {
   mountPlayground,
   type PlaygroundView,
@@ -210,8 +211,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     notes?: readonly Note[] | undefined;
   } = {};
   #storage: PgStorage | undefined;
-  /** The last `session` attribute dropped, warned of once. */
-  #warnedSession: string | undefined;
+  /** The last value of each attribute that was dropped, warned of once. */
+  readonly #warned = new Map<string, string>();
   #waiting: ((model: Model) => void)[] = [];
   #queued: ((model: Model) => void)[] = [];
   #messages: MessageOverrides | undefined;
@@ -287,14 +288,22 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     // element (the property set from script and `createPlayground` throw, D98).
     session: (value) => {
       if (!value || SESSION_NAME.test(value)) return value || undefined;
-      if (this.#warnedSession !== value) {
-        this.#warnedSession = value;
-        console.warn(
-          `<paidia-playground> session=${JSON.stringify(value)}: a name of letters, digits, ".", "_" and "-", at most 64, starting with a letter or digit; it runs without a session.`,
-        );
-      }
-      return undefined;
+      return this.#dropped(
+        "session",
+        value,
+        'a name of letters, digits, ".", "_" and "-", at most 64, starting with a letter or digit; it runs without a session.',
+      );
     },
+    // As `session`: a word it does not take is dropped, with one warning.
+    variant: (value) =>
+      !value
+        ? undefined
+        : (parseVariant(value) ??
+          this.#dropped(
+            "variant",
+            value,
+            '"auto", "single", "threads", or indices of variants in the manifest\'s order; it is ignored.',
+          )),
     // What a build answered of the notes (D96), as the page's `<template data-notes>` holds them:
     // the feature checks them. With the attribute, the text after the code and the files count
     // (`#update`).
@@ -384,6 +393,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #give<O extends Option>(option: O): ReturnType<Rows[O]> {
     const row = this.#rows[option] as unknown as (value: Given<O>) => ReturnType<Rows[O]>;
     return row(this.#value(option));
+  }
+
+  /** An attribute's value the model does not take: none, and one warning that says what fits. */
+  #dropped(attribute: string, value: string, fits: string): undefined {
+    if (this.#warned.get(attribute) === value) return;
+    this.#warned.set(attribute, value);
+    console.warn(`<paidia-playground> ${attribute}=${JSON.stringify(value)}: ${fits}`);
   }
 
   /** An `update` row changed: the model takes its option (D139). */

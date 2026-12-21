@@ -231,9 +231,11 @@ export const API: ElementApi[] = [
       language: "The language package: a name from the package index, or an alias.",
       base: "Where the packages are served from; the default is beside the built element.",
       scope:
-        "Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63).",
+        "Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal; with none of these set, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63).",
       remote:
         'Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site\'s `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93); a playground marked `autorun` sends its own original text without asking (D123).',
+      variant:
+        "Which of the language's variants may run here, in place of what `configure({ variants })` says of the language: `auto` (all of them, in the package's order), `single` (those that need no threads), `threads` (those that do, and no other in their place), or indices in its manifest, in its order, separated by spaces. It only leaves variants out: threads still need a build with them on, a host that sends their headers and the site's own code, and one whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content (docs/plan.md D160).",
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
       tabs: "The outputs the tabs show: ids separated by spaces, `all` (default) or `none`.",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids.",
@@ -355,6 +357,12 @@ export const API: ElementApi[] = [
       m("base", "string", "As the `base` attribute."),
       m("scope", "string", "As the `scope` attribute."),
       m("remote", "string", "As the `remote` attribute."),
+      m(
+        "variant",
+        "string",
+        "As the `variant` attribute; set it to its text or to a list of indices. Any other value is a `TypeError`.",
+        "string | readonly number[] | null | undefined",
+      ),
       m("chrome", "string", "As the `chrome` attribute."),
       m("tabs", "string", "As the `tabs` attribute."),
       m("toolbar", "string", "As the `toolbar` attribute."),

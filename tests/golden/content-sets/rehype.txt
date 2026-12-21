@@ -56,4 +56,4 @@ not taken as a value: attach autorun bands base chrome class compare consent con
                       dir disable follow-delay for frames hidden href integrity is keymap lang
                       language layout live load name notes onclick output part precompute readonly
                       remote remotes run-timeout sandbox scope session share slot sources src srcdoc
-                      start storage storage-key style toolbar unstyled
+                      start storage storage-key style toolbar unstyled variant

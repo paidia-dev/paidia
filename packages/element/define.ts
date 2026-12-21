@@ -30,6 +30,7 @@ export type {
   SiteFeatureOptions,
   SiteFeatureWhen,
   Source,
+  VariantOption,
 } from "../kernel/index.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 export type {

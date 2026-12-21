@@ -115,6 +115,7 @@ export type PlaygroundAttribute =
   | "base"
   | "scope"
   | "remote"
+  | "variant"
   | "chrome"
   | "share"
   | "storage"
@@ -169,6 +170,8 @@ export const ATTRIBUTES = {
   base: { type: "string", live: "remake" },
   scope: { type: "string", live: "remake" },
   remote: { type: "string", live: "remake" },
+  // Which of the language's variants may run (`data/variant.ts`, D160): the site's choice alone.
+  variant: { type: "string", live: "remake" },
   chrome: { type: "string", live: "view", values: CHROME },
   share: { type: "string", live: "update" },
   storage: {
