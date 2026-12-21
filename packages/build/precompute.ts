@@ -15,12 +15,15 @@
  * An element's `depends-on` names elements of the same page (by `id`) whose
  * documents come before its own, as in the editor (`composeChain`, D92).
  *
- * Its `<template data-after>` is hidden text after the code, in the document as the editor
- * composes it, and each `<template data-file="<path>">` a file beside the code (D96, D152). A
+ * With `notes`, its `<template data-after>` is hidden text after the code, in the document as the
+ * editor composes it, and each `<template data-file="<path>">` a file beside the code (D96, D152). A
  * worker that names the feature `files` is sent each file and the text after the code as context
  * of the roles `file` and `after`, as the element sends them. An element with a file whose
  * package's workers do not name `files`, or whose path is not relative, fails the build, naming
  * the page and the playground.
+ *
+ * Its `argv` and `<template data-stdin>` go to the outputs that take them, as the page's Run sends
+ * them (D91, D152). `page.ts` reads the page.
  *
  * The playgrounds of a page that name one `session` (D98) run in one environment, in document
  * order (`precompute-session.ts`, D176).
@@ -35,11 +38,9 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
-import { dedent } from "../core/dedent.ts";
 import type { PackageClient, Produced, RemoteOptions } from "../conformance/index.ts";
-import { type ChainPart, composeChain, dependencyOrder } from "../data/chain.ts";
+import { composeChain } from "../data/chain.ts";
 import { type ItemsHtmlOptions, itemsToHtml } from "../data/items-html.ts";
-import type { SiblingFile } from "../data/notes.ts";
 import { documentHash } from "../data/prefix.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import {
@@ -55,10 +56,17 @@ import {
 import { templateJson } from "../static/index.ts";
 import { Packages, PrecomputeError } from "./packages.ts";
 import {
-  type ComputeSession,
+  asUsed,
+  chainsOf,
+  type ElementParts,
+  type PagePlayground,
+  playgroundsOf,
+  type Used,
+} from "./page.ts";
+import {
   type InSession,
   errorOf,
-  type PageCell,
+  isWanted,
   pageSessions,
   type Ran,
   type SessionCell,
@@ -67,7 +75,7 @@ import {
   sessionOf,
 } from "./precompute-session.ts";
 
-export type { ComputeSession, SessionCell, SessionOutputs };
+export type { ElementParts, SessionCell, SessionOutputs, Used };
 
 export type Outputs = Record<string, Item[]>;
 
@@ -88,29 +96,6 @@ export interface PrecomputeOptions {
   warn?: (message: string) => void;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-
-/** The text an element's HTML holds, as `textContent` gives it (a template's text is not). */
-export function textOf(html: string): string {
-  return html
-    .replace(/\r\n?/g, "\n")
-    .replace(/<template\b[\s\S]*?<\/template>/gi, "")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, name: string) => {
-      if (name[0] === "#") {
-        const code =
-          name[1] === "x" || name[1] === "X"
-            ? Number.parseInt(name.slice(2), 16)
-            : Number.parseInt(name.slice(1), 10);
-        // Outside Unicode, as in an HTML parser: U+FFFD (String.fromCodePoint would throw).
-        return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)
-          ? String.fromCodePoint(code)
-          : "�";
-      }
-      return ENTITIES[name.toLowerCase()] ?? whole;
-    });
-}
-
 /** Outputs as a template's text: JSON with nothing the HTML parser reads as markup. */
 export function outputsTemplate(outputs: Outputs): string {
   const json = JSON.stringify(outputs)
@@ -125,76 +110,19 @@ export function outputsTemplate(outputs: Outputs): string {
  * the pane's slot shows until the items arrive, so the playground does not grow when it mounts.
  * An output the page already has a copy of keeps it.
  */
-function outputCopies(outputs: Outputs, inner: string, options: ItemsHtmlOptions): string {
+function outputCopies(
+  outputs: Outputs,
+  slots: ReadonlySet<string>,
+  options: ItemsHtmlOptions,
+): string {
   let copies = "";
   for (const [output, items] of Object.entries(outputs)) {
     const id = output.replace(/[^a-z0-9-]/g, "");
-    if (new RegExp(`\\sslot\\s*=\\s*["']?output-${id}["'\\s>]`, "i").test(inner)) continue;
+    if (slots.has(`output-${id}`)) continue;
     copies += `<div slot="output-${id}" class="pg-static-output">${itemsToHtml(items, options)}</div>`;
   }
   return copies;
 }
-
-const ELEMENT = /<paidia-playground\b([^>]*)>([\s\S]*?)<\/paidia-playground>/gi;
-
-/** A child template's text, as the element reads it (`data-prelude`, `data-setup`). */
-function templateText(inner: string, role: string): string | undefined {
-  const found = new RegExp(`<template\\s+data-${role}\\b[^>]*>([\\s\\S]*?)</template>`, "i").exec(
-    inner,
-  );
-  return found ? dedent(textOf(found[1] ?? "")) || undefined : undefined;
-}
-
-/** What an element's document is made of, and the files beside its code. */
-export interface ElementParts extends ChainPart {
-  /** Its `<template data-file="<path>">` children, in order (D96). */
-  files?: SiblingFile[];
-}
-
-/**
- * What an element's document is made of: its setup and prelude templates, its
- * code and the text after it, and the files beside it. The package's manifest
- * composes the document (`composeChain`, D49, D67, D152), as the element's
- * editor does.
- */
-export function partsOf(inner: string): ElementParts {
-  const setup = templateText(inner, "setup");
-  const prelude = templateText(inner, "prelude");
-  const after = templateText(inner, "after");
-  const files = fileTemplates(inner);
-  return {
-    ...(setup ? { setup } : {}),
-    ...(prelude ? { prelude } : {}),
-    code: dedent(textOf(inner)),
-    ...(after ? { after } : {}),
-    ...(files.length > 0 ? { files } : {}),
-  };
-}
-
-/** The `<template data-file="<path>">` children of an element: each a path and its text (D96). */
-function fileTemplates(inner: string): SiblingFile[] {
-  const found: SiblingFile[] = [];
-  for (const m of inner.matchAll(
-    /<template\s+data-file\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/template>/gi,
-  ))
-    found.push({ name: textOf(m[1] ?? ""), text: textOf(m[2] ?? "") });
-  return found;
-}
-
-const attr = (attrs: string, name: string) =>
-  new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i")
-    .exec(attrs)
-    ?.slice(1)
-    .find((v) => v !== undefined);
-
-/** A cell the playground builds on (`depends-on`, D92): its language as written, and its parts. */
-export interface Used {
-  language: string;
-  parts: ElementParts;
-}
-
-/** The parts of a playground that one building on it has in its document: not the text after its code. */
-export const asUsed = ({ after: _, ...parts }: ElementParts): ElementParts => parts;
 
 /** What `precomputePage` runs playgrounds with; a `Precomputer` is one. */
 export interface PageRunner {
@@ -204,14 +132,12 @@ export interface PageRunner {
     parts: ElementParts,
     uses: readonly Used[],
   ): Promise<Outputs | undefined>;
-  /** The outputs of the playgrounds that name one session, run together. */
-  session: ComputeSession;
-}
-
-/** `precomputePage`'s options. */
-export interface PageOptions extends ItemsHtmlOptions {
-  /** What messages call the page. */
-  page?: string;
+  /** The outputs of the playgrounds that name the session `name`, run together. */
+  session(
+    name: string,
+    cells: readonly SessionCell[],
+    problem: (message: string) => void,
+  ): Promise<SessionOutputs>;
 }
 
 /** Each output's items, by its id. */
@@ -224,10 +150,10 @@ const itemsOf = (snapshots: readonly OutputSnapshot[]): Outputs =>
  * which the language's manifest composes into a document, after the documents
  * of the elements of the page that its `depends-on` names (`uses`, in
  * dependency order, each once; D92). Elements that have outputs already, or
- * for which `run` gives none, stay as they are. An element whose
- * dependencies cannot be ordered (a cycle, an id no element has) stays as it
- * is, and `problem` hears why. `options` are also for the copies (`itemsToHtml`): without its
- * `imageUrl`, an image of pixels is its `alt` there.
+ * for which `run` gives none, stay as they are. An element that cannot be read, or whose
+ * dependencies cannot be ordered (a cycle, an id no element has), stays as it
+ * is, and `problem` hears why. `options.page` is what messages call the page; the others are for
+ * the copies (`itemsToHtml`): without `imageUrl`, an image of pixels is its `alt` there.
  *
  * The elements that name one `session` are computed together, by `run.session`. Theirs are
  * written as snapshots, whose hash of the document tells the element that a changed cell's outputs
@@ -237,81 +163,51 @@ export async function precomputePage(
   html: string,
   run: PageRunner,
   problem: (message: string) => void = () => {},
-  options: PageOptions = {},
+  options: ItemsHtmlOptions & { page?: string } = {},
 ): Promise<string> {
-  interface Cell extends PageCell {
-    deps: string[];
-  }
   const say = (message: string) =>
     problem(`precompute: ${options.page === undefined ? "" : `${options.page}: `}${message}`);
-  const cells = [...html.matchAll(ELEMENT)].map((match, n): [RegExpMatchArray, Cell] => {
-    const [, attrs = "", inner = ""] = match;
-    const id = attr(attrs, "id");
-    const language = attr(attrs, "language");
-    return [
-      match,
-      {
-        id,
-        name: `playground ${id ? `"${id}"` : `#${n + 1}`}`,
-        language,
-        deps: (attr(attrs, "depends-on") ?? "").split(/\s+/).filter(Boolean),
-        parts: partsOf(inner),
-        session: attr(attrs, "session"),
-        scope: attr(attrs, "scope"),
-        wanted:
-          /\sprecompute(\s|=|$)/i.test(attrs) &&
-          !!language &&
-          !/<template\s+data-outputs/i.test(inner),
-      },
-    ];
-  });
-  const byId = new Map<string, Cell>();
-  for (const [, cell] of cells) if (cell.id !== undefined) byId.set(cell.id, cell);
-  const orderOf = (cell: Cell) =>
-    dependencyOrder<Cell>(cell, (c) => c.deps.map((d) => byId.get(d) ?? d), {
-      name: (c) => c.id ?? "this playground",
-    });
+  const page = playgroundsOf(html);
+  const chainOf = chainsOf(page);
   const inSessions = await pageSessions(
-    cells.map(([, cell]) => cell),
-    orderOf,
-    (name, given, hear) => run.session(name, given, hear),
+    page,
+    chainOf,
+    (name, cells, hear) => run.session(name, cells, hear),
     say,
   );
   let out = "";
   let at = 0;
-  const write = (match: RegExpMatchArray, template: string, outputs: Outputs) => {
-    const end = (match.index ?? 0) + match[0].length - "</paidia-playground>".length;
-    out += html.slice(at, end) + template + outputCopies(outputs, match[2] ?? "", options);
-    at = end;
+  const write = ({ to, slots }: PagePlayground, template: string, outputs: Outputs) => {
+    out += html.slice(at, to) + template + outputCopies(outputs, slots, options);
+    at = to;
   };
-  for (const [match, cell] of cells) {
-    const language = cell.language;
-    if (!cell.wanted || !language) continue;
-    if (sessionOf(cell) !== undefined) {
-      const shown = inSessions.get(cell);
+  for (const playground of page) {
+    if (!isWanted(playground)) continue;
+    if (sessionOf(playground) !== undefined) {
+      const shown = inSessions.get(playground);
       if (shown)
-        write(match, `<template data-outputs>${templateJson(shown)}</template>`, itemsOf(shown));
+        write(
+          playground,
+          `<template data-outputs>${templateJson(shown)}</template>`,
+          itemsOf(shown),
+        );
       continue;
     }
-    const chain = orderOf(cell);
-    if ("failure" in chain) {
-      say(chain.failure.message);
+    const { name, language, parts } = playground;
+    const chain = chainOf(playground);
+    if ("failure" in chain || language === undefined) {
+      say(`${name}: ${"failure" in chain ? chain.failure : playground.unread}`);
       continue;
     }
-    const uses = chain.order.slice(0, -1).map((c) => ({
-      language: c.language ?? language,
-      parts: c.parts,
-    }));
     let outputs: Outputs | undefined;
     try {
-      outputs = await run.compute(language, cell.parts, uses);
+      outputs = await run.compute(language, parts, chain.uses);
     } catch (error) {
-      if (error instanceof PrecomputeError)
-        throw new PrecomputeError(`${cell.name}: ${error.message}`);
+      if (error instanceof PrecomputeError) throw new PrecomputeError(`${name}: ${error.message}`);
       throw error;
     }
     if (!outputs || Object.keys(outputs).length === 0) continue;
-    write(match, outputsTemplate(outputs), outputs);
+    write(playground, outputsTemplate(outputs), outputs);
   }
   return out + html.slice(at);
 }
@@ -323,7 +219,7 @@ type Sent = Pick<ProduceParams, "firstLine" | "context" | "session">;
 
 /**
  * Every Run and change output of the document `code` in `pkg`; throws if one timed out (the workers
- * are then spent). An output that keeps a session runs with `kept` where the playground is in one,
+ * are then spent). The input goes to the outputs that take it. An output that keeps a session runs with `kept` where the playground is in one,
  * alone with `only`.
  */
 async function outputsOf(
@@ -331,6 +227,7 @@ async function outputsOf(
   code: string,
   timeoutMs: number,
   warn: (m: string) => void,
+  { stdin, argv }: Pick<ElementParts, "argv" | "stdin">,
   sent: Sent,
   kept?: { sent: Sent; only: boolean },
 ): Promise<Ran> {
@@ -351,7 +248,12 @@ async function outputsOf(
       if (!trigger) continue;
       const inSession = kept !== undefined && trigger === "run" && keepsSession(output);
       if (kept?.only && !inSession) continue;
-      const given = inSession ? kept.sent : sent;
+      const takes = output.takes ?? [];
+      const given = {
+        ...(inSession ? kept.sent : sent),
+        ...(stdin !== undefined && takes.includes("stdin") ? { stdin } : {}),
+        ...(argv !== undefined && takes.includes("argv") ? { argv } : {}),
+      };
       let done: Produced;
       try {
         done = await pkg.produce(
@@ -522,14 +424,17 @@ export class Precomputer {
     });
     const { text, firstLine } = composeChain([...uses, parts], manifest);
     const plain = sent(firstLine, files);
-    if (!inSession) return outputsOf(pkg, text, timeoutMs, warn, plain);
+    if (!inSession) return outputsOf(pkg, text, timeoutMs, warn, parts, plain);
     // What ran in the session is not sent again (D145): the run's text is the rest.
     const { session, left, ran, only } = inSession;
     const rest = ran ? composeChain([...left.map(asUsed), parts], manifest) : undefined;
     const kept = rest
       ? sent(rest.firstLine, [{ name: "run", text: rest.text, role: "document" }, ...files])
       : plain;
-    return outputsOf(pkg, text, timeoutMs, warn, plain, { sent: { ...kept, session }, only });
+    return outputsOf(pkg, text, timeoutMs, warn, parts, plain, {
+      sent: { ...kept, session },
+      only,
+    });
   }
 
   async close(): Promise<void> {
@@ -556,7 +461,7 @@ export async function precomputeSite(
       if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
       const file = join(entry.parentPath, entry.name);
       const html = await readFile(file, "utf8");
-      if (!/<paidia-playground\b[^>]*\sprecompute/i.test(html)) continue;
+      if (!/<paidia-playground\b[\s\S]*?\sprecompute/i.test(html)) continue;
       let filled = 0;
       /** The page's images, by file name: relative URLs, as the site's own base is not known here. */
       const images = new Map<string, Uint8Array>();

@@ -6,8 +6,7 @@ import { describe, expect, it } from "vitest";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { run } from "./cli.ts";
 import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
-import { composeDocument } from "../data/prefix.ts";
-import { outputsTemplate, partsOf, precomputePage, precomputeSite, textOf } from "./precompute.ts";
+import { outputsTemplate, precomputePage, precomputeSite } from "./precompute.ts";
 
 /** A playgrounds directory with the echo fixture as its one package. */
 async function playgrounds(
@@ -38,18 +37,6 @@ async function playgrounds(
 const none = async () => [];
 
 describe("outputs computed at build time", () => {
-  it("read an element's text as textContent does, a template's left out", () => {
-    expect(
-      textOf(
-        '<pre class="pg-static"><code><span class="x">a &lt; b</span>\n&amp;&#33;&#x21;</code></pre><template data-outputs>{}</template>',
-      ),
-    ).toBe("a < b\n&!!");
-  });
-
-  it("read a character reference outside Unicode as U+FFFD, not fail", () => {
-    expect(textOf("a&#99999999;b&#xD800;c&#0;")).toBe("a�b�c�");
-  });
-
   it("write outputs as JSON the HTML parser takes as text", () => {
     const html = outputsTemplate({ run: [{ kind: "text/plain", data: "</template><b>&amp;" }] });
     expect(html).not.toMatch(/<\/template>.*<\/template>/);
@@ -58,26 +45,6 @@ describe("outputs computed at build time", () => {
     expect(JSON.parse(json)).toEqual({
       run: [{ kind: "text/plain", data: "</template><b>&amp;" }],
     });
-  });
-
-  it("take an element's setup, prelude and code, composed as its editor composes them", () => {
-    const parts = partsOf(
-      '\n  <template data-setup>\n    s &amp; t\n  </template>\n  <template data-prelude>p</template>\n  echo "x"\n',
-    );
-    expect(parts).toEqual({ setup: "s & t", prelude: "p", code: 'echo "x"' });
-    expect(composeDocument(parts).text).toBe('s & t\np\necho "x"');
-  });
-
-  it("say where the element's own code starts, after its setup and prelude and their terminators (D62, D67)", () => {
-    const parts = partsOf(
-      "<template data-setup>a\nb</template><template data-prelude>c</template>x",
-    );
-    expect(composeDocument(parts).firstLine).toBe(3);
-    expect(composeDocument(parts, { document: { terminator: ";;" } })).toMatchObject({
-      text: "a\nb\n;;\nc\n;;\nx",
-      firstLine: 5,
-    });
-    expect(composeDocument(partsOf("x")).firstLine).toBe(0);
   });
 
   it("fill only marked elements, with their dedented code", async () => {
@@ -128,8 +95,8 @@ describe("outputs computed at build time", () => {
     );
     expect(seen).toEqual(["C<-echo:A,echo:B"]);
     expect(problems).toEqual([
-      'precompute: this playground depends on "nope", which is not a cell here',
-      "precompute: cells depend on each other: x -> y -> x",
+      'precompute: playground #4: this playground depends on "nope", which is not a cell here',
+      'precompute: playground "x": cells depend on each other: x -> y -> x',
     ]);
     expect(out.match(/<template data-outputs>/g)).toHaveLength(1);
   });
@@ -144,7 +111,7 @@ describe("outputs computed at build time", () => {
       const site = await mkdtemp(join(tmpdir(), "site-"));
       await writeFile(
         join(site, "index.html"),
-        '<main><paidia-playground language="echo" base="/" precompute>\n  echo "built"\n</paidia-playground>' +
+        '<main><paidia-playground language="echo" base="/" argv="-v \'a b\'" precompute>\n  echo "built"\n<template data-stdin>typed</template></paidia-playground>' +
           '<paidia-playground language="missing" precompute>x</paidia-playground></main>',
       );
       const warnings: string[] = [];
@@ -160,7 +127,8 @@ describe("outputs computed at build time", () => {
       const outputs = JSON.parse(json) as Record<string, { kind: string; data: unknown }[]>;
       // Run: the greeting the worker streams, then the program printed back.
       expect(outputs["run"]?.map((i) => i.kind)).toEqual(["text/plain", "text/x-ansi"]);
-      expect(JSON.stringify(outputs["run"])).toContain('echo \\"built\\"');
+      // Then its standard input and its arguments.
+      expect(outputs["run"]?.[1]?.data).toMatchObject({ text: 'echo "built"typed-v a b' });
       // Change-triggered: a table of the lines. Demand outputs are not run.
       expect(outputs["lines"]?.[0]?.kind).toBe("application/vnd.playground.table+json");
       expect(outputs["graph"]).toBeUndefined();
@@ -244,7 +212,7 @@ describe("outputs computed at build time", () => {
 
   it("send the files beside the code and the text after it to a worker that names files, and fail the build for one that does not (D96)", async () => {
     const block =
-      '<paidia-playground id="f" language="echo" precompute>x<template data-file="lib.echo">lib\n</template><template data-after>tail</template></paidia-playground>';
+      '<paidia-playground id="f" language="echo" notes precompute>x<template data-file="lib.echo">lib\n</template><template data-after>tail</template></paidia-playground>';
     const dir = await playgrounds(";;");
     const site = await mkdtemp(join(tmpdir(), "site-"));
     await writeFile(join(site, "index.html"), block);

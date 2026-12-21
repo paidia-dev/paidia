@@ -16,7 +16,7 @@
  *
  * The language server sees what a run sees: the cells the element's `depends-on` names, then its
  * setup, prelude, code and the text after it, composed as the manifest says (`composeChain`), as
- * `precompute` composes them; each file beside the code is a document of its own in the same
+ * `precompute` composes them (`page.ts` reads both); each file beside the code is a document of its own in the same
  * directory (`playground:///annotate/<n>/<path>`, the code `main<ext>` there). It is asked `textDocument/hover` for a
  * `^?` note and `textDocument/completion` for a `^|` note (the five labels that start with the word
  * before the caret, by `sortText`), and its diagnostics are awaited (`diagnosticsMs`; while the
@@ -32,20 +32,14 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hoverText, type PackageClient } from "../conformance/index.ts";
-import { composeChain, dependencyOrder } from "../data/chain.ts";
+import { composeChain } from "../data/chain.ts";
 import { escapeAttribute } from "../data/items-html.ts";
 import { type Note, readNotes } from "../data/notes.ts";
 import { type Diagnostic, PlaygroundError, type Range, workerFeatures } from "../protocol/index.ts";
 import { templateJson } from "../static/index.ts";
 import { Packages } from "./packages.ts";
-import {
-  asUsed,
-  type ElementParts,
-  partsOf,
-  type PrecomputeOptions,
-  textOf,
-  type Used,
-} from "./precompute.ts";
+import { asUsed, chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
+import type { PrecomputeOptions } from "./precompute.ts";
 
 export interface AnnotateOptions extends PrecomputeOptions {
   /**
@@ -59,14 +53,7 @@ export interface AnnotateOptions extends PrecomputeOptions {
 /** How many completions a note shows. */
 const COMPLETIONS = 5;
 
-const ELEMENT = /<paidia-playground\b([^>]*)>([\s\S]*?)<\/paidia-playground>/gi;
 const NOTES = /<template\s+data-notes\b[^>]*>([\s\S]*?)<\/template>/i;
-
-const attr = (attrs: string, name: string) =>
-  new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i")
-    .exec(attrs)
-    ?.slice(1)
-    .find((v) => v !== undefined);
 
 /** Notes as a template's text: JSON with nothing the HTML parser reads as markup. */
 const notesTemplate = (notes: readonly Note[]) =>
@@ -254,7 +241,8 @@ async function answer(
  * notes, where, uses)`: the notes with their answers, or undefined to leave the element as it is.
  * `where` names the element in a message; `uses` are the cells its `depends-on` names, in
  * dependency order (D92), as `precomputePage` gives them. An element whose notes all have answers
- * stays as it is; one whose dependencies cannot be ordered stays as it is, and `problem` hears why.
+ * stays as it is; one that cannot be read, or whose dependencies cannot be ordered, stays as it is,
+ * and `problem` hears why.
  */
 export async function annotatePage(
   html: string,
@@ -268,57 +256,30 @@ export async function annotatePage(
   page = "the page",
   problem: (message: string) => void = () => {},
 ): Promise<string> {
-  interface Cell {
-    id: string | undefined;
-    language: string | undefined;
-    deps: string[];
-    parts: ElementParts;
-  }
-  const cells = [...html.matchAll(ELEMENT)].map((match): [RegExpMatchArray, Cell] => {
-    const [, attrs = "", inner = ""] = match;
-    return [
-      match,
-      {
-        id: attr(attrs, "id"),
-        language: attr(attrs, "language"),
-        deps: (attr(attrs, "depends-on") ?? "").split(/\s+/).filter(Boolean),
-        parts: partsOf(inner),
-      },
-    ];
-  });
-  const byId = new Map<string, Cell>();
-  for (const [, cell] of cells) if (cell.id !== undefined) byId.set(cell.id, cell);
+  const playgrounds = playgroundsOf(html);
+  const chainOf = chainsOf(playgrounds);
   let out = "";
   let at = 0;
-  let n = 0;
-  for (const [match, cell] of cells) {
-    const [whole, attrs = "", inner = ""] = match;
-    n++;
-    const language = cell.language;
-    const found = NOTES.exec(inner);
-    if (!/\snotes(\s|=|$)/i.test(attrs) || !language || !found) continue;
-    const notes = readNotes(textOf(found[1] ?? ""));
+  for (const playground of playgrounds) {
+    const { name, language, parts, attributes, from, to } = playground;
+    const found = playground.template("notes");
+    if (!attributes.has("notes") || found === undefined) continue;
+    const notes = readNotes(found);
     if (
       !notes.some((x) => (x.kind === "hover" && !x.text) || (x.kind === "completion" && !x.items))
     )
       continue;
-    const where = `${page}: playground ${cell.id ? `"${cell.id}"` : `#${n}`}`;
-    const chain = dependencyOrder<Cell>(cell, (c) => c.deps.map((d) => byId.get(d) ?? d), {
-      name: (c) => c.id ?? "this playground",
-    });
-    if ("failure" in chain) {
-      problem(`${where}: ${chain.failure.message}`);
+    const where = `${page}: ${name}`;
+    const chain = chainOf(playground);
+    if ("failure" in chain || language === undefined) {
+      problem(`${where}: ${"failure" in chain ? chain.failure : playground.unread}`);
       continue;
     }
-    const uses = chain.order
-      .slice(0, -1)
-      .map((c) => ({ language: c.language ?? language, parts: c.parts }));
-    const answered = await answerNotes(language, cell.parts, notes, where, uses);
+    const answered = await answerNotes(language, parts, notes, where, chain.uses);
     if (!answered) continue;
-    const start = match.index ?? 0;
-    const next = withBoxes(inner, answered).replace(NOTES, () => notesTemplate(answered));
-    out += html.slice(at, start) + whole.replace(inner, () => next);
-    at = start + whole.length;
+    const next = withBoxes(html.slice(from, to), answered);
+    out += html.slice(at, from) + next.replace(NOTES, () => notesTemplate(answered));
+    at = to;
   }
   return out + html.slice(at);
 }
@@ -345,7 +306,7 @@ export async function annotateSite(
       if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
       const file = join(entry.parentPath, entry.name);
       const html = await readFile(file, "utf8");
-      if (!/<paidia-playground\b[^>]*\snotes/i.test(html)) continue;
+      if (!/<paidia-playground\b[\s\S]*?\snotes/i.test(html)) continue;
       let filled = 0;
       let failed = false;
       const next = await annotatePage(

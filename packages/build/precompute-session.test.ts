@@ -182,6 +182,7 @@ describe("the cells of a session, computed at build time", () => {
       "crash.html": failing("die"),
       "missing.html": failing("x", 'depends-on="nowhere"'),
       "timeout.html": failing("hang"),
+      "unread.html": failing("x").map((c) => c.replace('language="echo" id="b"', 'id="b"')),
       "flood.html": failing("flood"),
       "stranger.html": [
         cell('id="o" session="nb"', "def o", "other"),
@@ -192,10 +193,9 @@ describe("the cells of a session, computed at build time", () => {
     await precomputeSite(site, { playgrounds, timeoutMs: 5000, warn: (m) => heard.push(m) });
     const results = Object.fromEntries(
       await Promise.all(
-        ["error", "crash", "missing", "timeout", "flood", "stranger"].map(async (page) => [
-          page,
-          said(await shown(site, `${page}.html`)),
-        ]),
+        ["error", "crash", "missing", "timeout", "flood", "unread", "stranger"].map(
+          async (page) => [page, said(await shown(site, `${page}.html`))],
+        ),
       ),
     ) as Record<string, Record<string, string>>;
     const one = { a: "run 1", b: "undefined", c: "undefined", z: "run 1\nw: undefined" };
@@ -204,6 +204,7 @@ describe("the cells of a session, computed at build time", () => {
     expect(results["missing"]).toEqual(one);
     expect(results["timeout"]).toEqual(one);
     expect(results["flood"]).toEqual(one);
+    expect(results["unread"]).toEqual(one);
     expect(results["stranger"]).toEqual({ o: "undefined", ...one });
     // It answered before its worker went: the next run is what found the environment gone.
     expect(results["crash"]).toEqual({ ...one, b: "run 2" });
@@ -216,6 +217,7 @@ describe("the cells of a session, computed at build time", () => {
         `${file("crash")}playground "c" failed in the session "nb": the package's workers stopped and started again${last('playground "c", playground #4')}`,
         `${file("flood")}playground "b" failed in the session "nb": session: playground/produce: more than ${METHOD.produce.limits.runItems} items or ${METHOD.produce.limits.runLength} characters in one run, so the output stops here; the package's workers stopped and started again${last('playground "b", playground "c", playground #4')}`,
         `${file("missing")}playground "b" failed in the session "nb": b depends on "nowhere", which is not a cell here${last('playground "b", playground "c", playground #4')}`,
+        `${file("unread")}playground "b" failed in the session "nb": it names no language${last('playground "b", playground "c", playground #4')}`,
         `${file("stranger")}playground "b" failed in the session "nb": a other cell cannot be used by a echo cell${last('playground "b", playground "c", playground #5')}`,
         `${file("timeout")}playground "b" failed in the session "nb": session: playground/produce took longer than 5000 ms${last('playground "b", playground "c", playground #4')}`,
       ].toSorted(),
@@ -227,6 +229,8 @@ describe("the cells of a session, computed at build time", () => {
       cell('id="a" session="nb" precompute', "def w"),
       cell('id="b" session="no name" precompute', "use w"),
       cell('id="c" session="nb" precompute', "use w", "nothing"),
+      '<paidia-playground id="d" session="none" precompute>x</paidia-playground>',
+      '<paidia-playground id="e" precompute>x</paidia-playground>',
     ];
     const site = await siteOf({ "index.html": cells });
     const heard: string[] = [];
@@ -241,12 +245,15 @@ describe("the cells of a session, computed at build time", () => {
       `${page}playground "b": "no name" is no name of a session (letters, digits, ".", "_" and "-", at most 64, a letter or digit first): it runs without one`,
       "precompute: no package for nothing",
       `${page}session "nb": no output of echo that Run runs keeps a session, so each playground runs alone, here and on the page: playground "a"`,
+      `${page}playground "d": it names no language`,
+      `${page}playground "e": it names no language`,
     ]);
 
     // What fails the build names its place, in a session as alone.
     const named = '<template data-file="/lib">x</template>def w';
+    const noted = 'session="nb" notes precompute';
     for (const packages of [[await keeping("echo")], undefined]) {
-      const wrong = await siteOf({ "index.html": [cell('session="nb" precompute', named)] });
+      const wrong = await siteOf({ "index.html": [cell(noted, named)] });
       const playgrounds = await echoDirectory(packages ? { packages } : {});
       await expect(precomputeSite(wrong, { playgrounds, warn: () => {} })).rejects.toThrow(
         `${join(wrong, "index.html")}: playground #1: a file beside the code is named "/lib"`,

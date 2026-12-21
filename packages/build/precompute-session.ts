@@ -16,16 +16,15 @@
  * site meet. A result is kept by the cells it came from, all of them up to the last marked one: the
  * same notebook on two pages runs once, and a change of its first cell runs it again.
  *
- * `precompute.ts` reads the page and writes the outputs into it.
+ * `page.ts` reads the page, and `precompute.ts` writes the outputs into it.
  */
 import type { PackageClient } from "../conformance/index.ts";
 import { SESSION_NAME } from "../data/attributes.ts";
-import type { DependencyFailure } from "../data/chain.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import { itemsToText } from "../protocol/items-text.ts";
 import { type Item, keepsSession, METHODS, PlaygroundError } from "../protocol/index.ts";
 import { type Entry, type Packages, PrecomputeError } from "./packages.ts";
-import type { ElementParts, Used } from "./precompute.ts";
+import type { Chain, ElementParts, PagePlayground, Used } from "./page.ts";
 
 /** A playground of a page that names a session, for `Precomputer.session`. */
 export interface SessionCell {
@@ -33,16 +32,16 @@ export interface SessionCell {
   name: string;
   /** Its `id`, by which `depends-on` names it. */
   id?: string;
-  /** Its language, as written. */
-  language: string;
+  /** Its language, as written; undefined only with `failure`. */
+  language: string | undefined;
   parts: ElementParts;
   /**
    * What its `depends-on` names, in dependency order (D92): a cell of the same list by its index,
    * any other playground as `Precomputer.compute` takes it.
    */
   uses: readonly (number | Used)[];
-  /** Why what it builds on cannot be ordered: it fails when its turn comes. */
-  unordered?: string;
+  /** Why it cannot run (it cannot be read, what it builds on cannot be ordered): it fails when its turn comes. */
+  failure?: string;
   /** Its outputs are wanted. The others run for the cells after them. */
   wanted: boolean;
 }
@@ -51,7 +50,7 @@ export interface SessionCell {
 export type SessionOutputs = (readonly OutputSnapshot[] | undefined)[];
 
 /** Computes the cells of one page that name the session `name`, in document order. */
-export type ComputeSession = (
+type ComputeSession = (
   name: string,
   cells: readonly SessionCell[],
   problem: (message: string) => void,
@@ -197,20 +196,23 @@ export class Sessions {
     const { packages, warn } = this.#host;
     const shown: SessionOutputs = cells.map(() => undefined);
     // By package: an alias is its package, as the page counts the playgrounds of a session.
-    const groups = new Map<string, { entry: Entry; members: number[] }>();
+    const entries = await Promise.all(
+      cells.map(({ language }) => (language === undefined ? undefined : packages.entry(language))),
+    );
+    const groups = new Map<string, Entry>();
     const missing = new Set<string>();
-    for (const [i, { language, wanted }] of cells.entries()) {
-      const entry = await packages.entry(language);
-      if (!entry) {
-        if (wanted) missing.add(language);
-        continue;
-      }
-      const group = groups.get(entry.id) ?? { entry, members: [] };
-      groups.set(entry.id, group);
-      group.members.push(i);
+    for (const [i, { name: cell, language, failure, wanted }] of cells.entries()) {
+      const entry = entries[i];
+      if (entry) groups.set(entry.id, entry);
+      else if (wanted && language !== undefined) missing.add(language);
+      else if (wanted && !entries.some(Boolean)) problem(`${cell}: ${failure}`);
     }
     for (const language of missing) warn(`precompute: no package for ${language}`);
-    for (const { entry, members } of groups.values()) {
+    for (const entry of groups.values()) {
+      // A cell that names no language may be of any package: it ends every session it is in.
+      const members = cells.flatMap((c, i) =>
+        c.language === undefined || entries[i]?.id === entry.id ? [i] : [],
+      );
       const wanted = members.filter((i) => at(cells, i).wanted);
       if (wanted.length === 0) continue;
       let pkg: PackageClient;
@@ -227,10 +229,11 @@ export class Sessions {
         );
         for (const i of wanted) {
           const cell = at(cells, i);
-          if (cell.unordered !== undefined) problem(`${cell.name}: ${cell.unordered}`);
+          const { language, parts, failure } = cell;
+          if (failure !== undefined || language === undefined) problem(`${cell.name}: ${failure}`);
           else
             shown[i] = await naming(cell, () =>
-              this.#host.alone(cell.language, cell.parts, usedBy(cells, cell)),
+              this.#host.alone(language, parts, usedBy(cells, cell)),
             );
         }
         continue;
@@ -262,8 +265,8 @@ export class Sessions {
     const key = JSON.stringify([
       entry.id,
       runs.map((run) => {
-        const { parts, uses, unordered } = at(cells, run.cell);
-        return [run, parts, uses, unordered];
+        const { parts, uses, failure } = at(cells, run.cell);
+        return [run, parts, uses, failure];
       }),
     ]);
     let done = this.#done.get(key);
@@ -291,7 +294,7 @@ export class Sessions {
       for (const { cell: i, write } of runs) {
         const cell = at(cells, i);
         const failed = (why: string): Result => ({ outputs, failed: { cell: i, why } });
-        if (cell.unordered !== undefined) return failed(cell.unordered);
+        if (cell.failure !== undefined) return failed(cell.failure);
         const uses = usedBy(cells, cell);
         const other = await packages.stranger(
           entry,
@@ -340,69 +343,69 @@ export class Sessions {
 
 /** What a cell builds on, in order, wherever it is on the page. */
 const usedBy = (cells: readonly SessionCell[], cell: SessionCell): Used[] =>
-  cell.uses.map((u) => (typeof u === "number" ? at(cells, u) : u));
+  cell.uses.map((u) => {
+    if (typeof u !== "number") return u;
+    const { language = "", parts } = at(cells, u);
+    return { language, parts };
+  });
 
-/** A playground of a page, as `precomputePage` reads it. */
-export interface PageCell {
-  /** What a message calls it. */
-  name: string;
-  id: string | undefined;
-  language: string | undefined;
-  parts: ElementParts;
-  /** The attributes `session` and `scope`, as written. */
-  session: string | undefined;
-  scope: string | undefined;
-  /** It is marked, names a language and has no outputs yet. */
-  wanted: boolean;
-}
+/** Whether a playground's outputs are to be written: it is marked and has none yet. */
+export const isWanted = ({ attributes, template }: PagePlayground): boolean =>
+  attributes.has("precompute") && template("outputs") === undefined;
 
 /** The name of the session a playground runs in, if its attribute is one: the element drops another. */
-export const sessionOf = (cell: Pick<PageCell, "session">): string | undefined =>
-  cell.session !== undefined && SESSION_NAME.test(cell.session) ? cell.session : undefined;
+export function sessionOf({ attributes }: PagePlayground): string | undefined {
+  const name = attributes.get("session");
+  return name !== undefined && SESSION_NAME.test(name) ? name : undefined;
+}
 
 /**
- * The outputs of the page's cells that run in a session, by cell: each session with a cell whose
- * outputs are wanted is computed once, through `compute`. A cell that is left out has none.
+ * The outputs of the page's playgrounds that run in a session: each session with one whose outputs
+ * are wanted is computed once, through `compute`. One that is left out has none.
  */
-export async function pageSessions<C extends PageCell>(
-  page: readonly C[],
-  orderOf: (cell: C) => { order: C[] } | { failure: DependencyFailure },
+export async function pageSessions(
+  page: readonly PagePlayground[],
+  chainOf: (playground: PagePlayground) => Chain,
   compute: ComputeSession,
   problem: (message: string) => void,
-): Promise<Map<C, readonly OutputSnapshot[]>> {
-  const shown = new Map<C, readonly OutputSnapshot[]>();
-  const sessions = new Map<string, { name: string; cells: C[] }>();
-  for (const cell of page) {
-    const name = sessionOf(cell);
+): Promise<Map<PagePlayground, readonly OutputSnapshot[]>> {
+  const shown = new Map<PagePlayground, readonly OutputSnapshot[]>();
+  const sessions = new Map<string, { name: string; cells: PagePlayground[] }>();
+  for (const playground of page) {
+    const name = sessionOf(playground);
     if (name === undefined) {
-      if (cell.wanted && cell.session)
+      const given = playground.attributes.get("session");
+      if (given && isWanted(playground))
         problem(
-          `${cell.name}: ${JSON.stringify(cell.session)} is no name of a session (letters, digits, ".", "_" and "-", at most 64, a letter or digit first): it runs without one`,
+          `${playground.name}: ${JSON.stringify(given)} is no name of a session (letters, digits, ".", "_" and "-", at most 64, a letter or digit first): it runs without one`,
         );
       continue;
     }
-    const key = `${cell.scope ?? ""}\0${name}`;
+    const key = [playground.tree, playground.attributes.get("scope") ?? "", name].join("\0");
     const session = sessions.get(key) ?? { name, cells: [] };
     sessions.set(key, session);
-    session.cells.push(cell);
+    session.cells.push(playground);
   }
-  for (const { name, cells: all } of sessions.values()) {
-    if (!all.some((c) => c.wanted)) continue;
-    const unnamed = all.filter((c) => !c.language);
-    if (unnamed.length > 0)
-      problem(`session "${name}" runs without what names no language: ${named(unnamed)}`);
-    const cells = all.filter((c) => c.language);
+  for (const { name, cells } of sessions.values()) {
+    if (!cells.some(isWanted)) continue;
     const given = cells.map((cell): SessionCell => {
-      const language = cell.language as string;
-      const chain = orderOf(cell);
-      const { name, id, parts, wanted } = cell;
-      const own = { name, ...(id === undefined ? {} : { id }), language, parts, wanted };
-      if ("failure" in chain) return { ...own, uses: [], unordered: chain.failure.message };
-      const uses = chain.order.slice(0, -1).map((used) => {
-        const index = cells.indexOf(used);
-        return index < 0 ? { language: used.language ?? language, parts: used.parts } : index;
-      });
-      return { ...own, uses };
+      const { id, language, parts } = cell;
+      const chain = chainOf(cell);
+      return {
+        name: cell.name,
+        ...(id === undefined ? {} : { id }),
+        language,
+        parts,
+        wanted: isWanted(cell),
+        ...("failure" in chain
+          ? { uses: [], failure: chain.failure }
+          : {
+              uses: chain.uses.map((used, i) => {
+                const index = cells.indexOf(at(chain.cells, i));
+                return index < 0 ? used : index;
+              }),
+            }),
+      };
     });
     const outputs = await compute(name, given, problem);
     for (const [i, cell] of cells.entries()) {

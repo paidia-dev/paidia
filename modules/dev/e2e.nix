@@ -133,6 +133,7 @@
         # The page's import map, for the CDN pages' specs (D151).
         ../../packages/build/inline-scripts.ts
         ../../packages/build/packages.ts
+        ../../packages/build/page.ts
         ../../packages/build/precompute.ts
         ../../packages/build/precompute-session.ts
         ../../packages/build/site.ts

@@ -1,0 +1,133 @@
+/** A page's playgrounds as the build reads them: as the element does in the browser (docs/plan.md D176). */
+import { describe, expect, it } from "vitest";
+import { composeDocument } from "../data/prefix.ts";
+import { renderStatic } from "../static/index.ts";
+import { chainsOf, playgroundsOf } from "./page.ts";
+
+const read = (html: string) => playgroundsOf(html).map(({ id, parts }) => [id, parts.code]);
+
+describe("the playgrounds of a page", () => {
+  it.each([
+    [
+      "its text, dedented",
+      "<paidia-playground language=x>\r\n  a\r\n    b\r\n</paidia-playground>",
+      "a\n  b",
+    ],
+    [
+      "its own <pre>, exact but for one last line break",
+      '<paidia-playground><pre><code class="hl language-x">\n  <b>a</b> &lt; b&#33;\n\n</code></pre> not this</paidia-playground>',
+      "\n  a < b!\n",
+    ],
+    [
+      "the <pre> before it",
+      '<pre class="lang-x">\n  a\n</pre>\n<!-- c --><paidia-playground attach></paidia-playground>',
+      "  a",
+    ],
+    [
+      "a template, before its text",
+      '<paidia-playground language="x"><template data-code>\n  a &amp; b\n</template>c</paidia-playground>',
+      "a & b",
+    ],
+    [
+      "what a diff ends in",
+      '<paidia-playground language="x" diff>-a\n+b\n c</paidia-playground>',
+      "b\nc",
+    ],
+    [
+      "its text without what fills a slot, or a template holds",
+      `<paidia-playground title="a > b" language='x'><i slot="run">R</i><template data-setup>s</template>a</paidia-playground>`,
+      "a",
+    ],
+    [
+      "a reference outside Unicode as U+FFFD",
+      "<paidia-playground language=x>a&#99999999;&#xD800;&#0;&x;</paidia-playground>",
+      "a\ufffd\ufffd\ufffd&x;",
+    ],
+  ])("have the code and the language the element has: %s", (_, html, code) => {
+    const [playground] = playgroundsOf(html);
+    expect(playground).toMatchObject({ language: "x", parts: { code } });
+    expect(playground?.unread).toBeUndefined();
+  });
+
+  it.each(["a\n  b", "  a\n  b", "\na\n", "\n\n  a < b && c\n\n", ""])(
+    "give back the code the static view was written from: %j",
+    (code) => {
+      const html = renderStatic({ language: "x", code });
+      expect(read(html)).toEqual([[undefined, code]]);
+    },
+  );
+
+  it("are the elements of the page: none in a comment, a script or another playground", () => {
+    const one = (id: string) =>
+      `<paidia-playground id="${id}" language="x">${id}</paidia-playground>`;
+    const html = `<!-- ${one("no")} --><script>"${one("no")}"</script><noscript>${one("no")}</noscript>
+      <p>1 < 2<br>${one("a")}</p><!----><svg><path d="M0"/></svg>${one("b")}
+      <paidia-playground id="c" language="x">${one("d")}</paidia-playground>`;
+    expect(read(html)).toEqual([
+      ["a", "a"],
+      ["b", "b"],
+      ["c", "d"],
+    ]);
+    const [, b] = playgroundsOf(html);
+    expect(html.slice(b?.from, b?.to)).toBe("b");
+  });
+
+  it("have what is beside the code: hidden parts, input, and with notes the files and the text after it", () => {
+    const beside = `
+      <template data-setup>\n  s &amp; t\n</template><template data-prelude>p</template>
+      <template data-stdin>\n  1\n  2\n</template>
+      <template data-after>  tail\n</template><template data-file="lib.x">  lib\n</template>x`;
+    const parts = { setup: "s & t", prelude: "p", code: "x", stdin: "1\n2", argv: ["-v", "a b"] };
+    const [plain, noted] = playgroundsOf(
+      `<paidia-playground language="x" argv="-v 'a b'">${beside}</paidia-playground>
+       <paidia-playground language="x" argv="-v 'a b'" notes>${beside}</paidia-playground>`,
+    );
+    expect(plain?.parts).toEqual(parts);
+    expect(noted?.parts).toEqual({
+      ...parts,
+      after: "  tail\n",
+      files: [{ name: "lib.x", text: "  lib\n" }],
+    });
+    expect(composeDocument(parts, { document: { terminator: ";;" } })).toMatchObject({
+      text: "s & t\n;;\np\n;;\nx",
+      firstLine: 4,
+    });
+  });
+
+  it("build on what depends-on names in the same tree, or say why they cannot run", () => {
+    const cell = (attributes: string, code = "x") =>
+      `<paidia-playground ${attributes}>${code}</paidia-playground>`;
+    const page = playgroundsOf(
+      [
+        cell('id="a" language="x"', "a"),
+        cell('id="b" language="x" depends-on="a"', "b"),
+        cell('language="x" depends-on="b a"'),
+        cell('language="x" depends-on="nope"'),
+        cell('id="none"'),
+        cell('language="x" depends-on="none"'),
+        cell('language="x" attach', ""),
+        // Its ids are its own.
+        `<template>${cell('language="x" depends-on="a"')}</template>`,
+      ].join("\n"),
+    );
+    const chainOf = chainsOf(page);
+    expect(
+      page.map((p) => {
+        const chain = chainOf(p);
+        return [p.name, "failure" in chain ? chain.failure : chain.uses.map((u) => u.parts.code)];
+      }),
+    ).toEqual([
+      ['playground "a"', []],
+      ['playground "b"', ["a"]],
+      ["playground #3", ["a", "b"]],
+      ["playground #4", 'this playground depends on "nope", which is not a cell here'],
+      ['playground "none"', "it names no language"],
+      [
+        "playground #6",
+        'it builds on playground "none", which cannot be read: it names no language',
+      ],
+      ["playground #7", "it has the attribute attach, and no <pre> comes just before it"],
+      ["playground #8", 'this playground depends on "a", which is not a cell here'],
+    ]);
+  });
+});

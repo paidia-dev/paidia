@@ -84,7 +84,7 @@ for (const [id, dir] of Object.entries(packages)) {
   dirs.push(target);
 }
 // A language whose Run keeps a session (D98): the echo package with its `session` output alone, run
-// on Run (notebook.html).
+// on Run (notebook.html), and a diagnostic for a line "!" of the text it was sent.
 {
   const target = join(parts, "packages", "notebook");
   await cp(packages["echo"] as string, target, { recursive: true });
@@ -92,6 +92,17 @@ for (const [id, dir] of Object.entries(packages)) {
   const outputs = source.outputs
     .filter((o) => o.id === "session")
     .map((o) => ({ ...o, triggers: ["run" as const] }));
+  const server = join(target, "server.js");
+  const said = '[{ kind: "text/plain", data: said.join("\\n") }]';
+  const places = `text.split("\\n").flatMap(function (l, n) {
+        return l === "!" ? [{ kind: "application/vnd.playground.diagnostics+json", data: [{ range: { start: { line: n, character: 0 }, end: { line: n, character: 1 } }, message: "no" }] }] : [];
+      })`;
+  const worker = await readFile(server, "utf8");
+  if (!worker.includes(said)) throw new Error("the echo package's session output changed");
+  await writeFile(
+    server,
+    worker.replace(said, () => `${said}.concat(${places})`),
+  );
   await assemble(target, { ...source, id: "notebook", name: "Notebook", outputs });
   dirs.push(target);
 }
@@ -1000,6 +1011,20 @@ await writeFile(
     "  def w",
     "</paidia-playground>",
     '<paidia-playground id="two" language="notebook" base="/" session="nb" depends-on="one" precompute>',
+    "  use w",
+    "</paidia-playground>",
+    // Cells written in the other ways the element reads: the code in the `<pre>` before it, whose
+    // class names the language, in a template with hidden text after it, and a `<pre>` to the letter.
+    '<!-- <paidia-playground language="notebook" base="/" session="read">def x</paidia-playground> -->',
+    '<pre><code class="language-notebook">def w\ndef again\n</code></pre>',
+    '<paidia-playground id="attached" base="/" session="read" attach></paidia-playground>',
+    '<paidia-playground id="templated" language="notebook" base="/" session="read" notes>',
+    "  <template data-code>\n    def v\n  </template><template data-after>def u</template>",
+    "</paidia-playground>",
+    '<paidia-playground id="exact" base="/" session="read" depends-on="attached templated" precompute>' +
+      '<pre><code class="language-notebook">\nuse w\nuse v\nuse x\n!\n\n</code></pre></paidia-playground>',
+    // Nothing named in `depends-on`: the build ran the cell before, the reader's Run does not.
+    '<paidia-playground id="unnamed" language="notebook" base="/" session="read" precompute>',
     "  use w",
     "</paidia-playground>",
     "</main></body>",

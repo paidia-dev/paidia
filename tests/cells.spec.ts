@@ -145,6 +145,49 @@ test("a session's cells show what the build computed, until the reader's edit or
   });
 });
 
+test("the build runs a session's cells as the page reads them, and its results are the page's (D176)", async ({
+  page,
+}) => {
+  await openPage(page, `${FULL}/notebook.html`);
+  const exact = page.locator("#exact");
+  const unnamed = page.locator("#unnamed");
+  // Not the static copy's, which the pane hides.
+  const place = exact.locator("[part=item-diagnostics] li");
+  const stale = (cell: typeof exact) => cell.evaluate((e) => e.matches(":state(stale)"));
+
+  await test.step("every way to write a cell reached the later ones, and a comment did not", async () => {
+    const output = exact.locator(".pg-output");
+    await expect(output).toContainText("run 3");
+    for (const word of ["w: defined", "v: defined", "x: undefined"])
+      await expect(output).toContainText(word);
+    // The document's hash is the page's own, blank lines and all.
+    expect(await stale(exact)).toBe(false);
+    expect(await stale(unnamed)).toBe(false);
+  });
+
+  await test.step("a place in the result is the line of the code, whatever it builds on", async () => {
+    await expect(place).toHaveText("5:1 no");
+    await place.hover();
+    await expect(exact.locator(".cm-content .pg-linked")).toHaveText("!");
+  });
+
+  await test.step("Run without depends-on runs without the cells before it, as the build said", async () => {
+    await expect(unnamed.locator(".pg-output")).toContainText("w: defined");
+    await unnamed.locator(".pg-run").click();
+    await expect(unnamed.locator(".pg-output")).toContainText("session read: run 1");
+    await expect(unnamed.locator(".pg-output")).toContainText("w: undefined");
+  });
+
+  await test.step("Run on the reader's page gives what the build gave", async () => {
+    await page.reload();
+    await exact.locator(".pg-run").click();
+    await expect(exact.locator(".pg-output")).toContainText("session read: run 3");
+    for (const word of ["w: defined", "v: defined", "x: undefined"])
+      await expect(exact.locator(".pg-output")).toContainText(word);
+    await expect(place).toHaveText("5:1 no");
+  });
+});
+
 /** Where an element's box is, relative to its playground's own box. */
 const boxIn = async (host: import("@playwright/test").Locator, selector: string) =>
   host.evaluate((e, sel) => {
