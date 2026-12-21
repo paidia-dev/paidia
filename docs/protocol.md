@@ -158,9 +158,9 @@ added without a new version.
     bundle to one file and load asynchronously; the world queues early messages.
   - `features?`: the features of §4.1 this variant uses (`input`: it asks the reader for a line
     while it runs, which a fallback variant without it does not; `steps`, `checking`, `inspect`,
-    `viewRange`: it checks in steps, §5.2.1). The host still chooses by `requires` and `probes`; the list says
-    what the variant does with the features the host names, and a host that does not know it
-    ignores it. At most 16 names. A host that finds `input` in a variant's list loads what
+    `viewRange`: it checks in steps, §5.2.1; `interrupt`: it reads an interrupt word,
+    §4.4). The host still chooses by `requires` and `probes`; the list says what the variant does
+    with the features the host names, and a host that does not know it ignores it. At most 16 names. A host that finds `input` in a variant's list loads what
     answers `playground/input` before the first start, so it names `input` at `initialize`
     (§4.1, §5.2; D97); one that finds `steps`, `checking` or `inspect` loads stepping the same
     way, and names `checking` (D95). A worker still names its own features at `initialize`; the
@@ -213,6 +213,8 @@ The frame's origin is opaque, and its policy allows no request.
   - `importScripts(path)` (classic workers) for any of your scripts.
   - `self.playground.url(path)`: a `blob:` URL of a file, for a loader that wants URLs.
   - `self.playground.files`: the paths you have.
+  - `self.playground.interrupt`, only in an isolated frame and for a variant whose `features`
+    name `interrupt`: your interrupt word (§4.4).
   - `self.playground.node`, only under the conformance kit in Node.js, never in a browser:
     `{ getBuiltinModule }`, for code that must work differently there (Node cannot
     `import()` a `blob:` URL). The kit's world has no `process`, as a browser worker has
@@ -378,7 +380,8 @@ nothing new. A name a side does not know is ignored, and a list that is not vali
 none. The host names a feature only while it serves the method that needs it: `input` while the
 page answers `playground/input` (§5.2), `checking` while it takes `playground/checking`
 (§5.2.1). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it serves.
-A worker that names `files` is sent the files beside the reader's code and the hidden text after
+A worker that names `interrupt` reads its interrupt word (§4.4); what gives it one is the same
+name in its variant's `features`. A worker that names `files` is sent the files beside the reader's code and the hidden text after
 it as context (§5.2). `snapshots` (a worker's) is reserved for an addition no method of version
 1 carries yet. A feature is named only once the side implements it. The capabilities of both
 sides have the schema `schemas/capabilities.v1.json`. The additions of §7.1 that a package or an
@@ -500,7 +503,7 @@ left unanswered for 60 s restarts the workers the same way, so a check that neve
 cannot hold the editor.
 
 A worker that computes without yielding cannot see a cancel, and that is fine: the restart
-is the cancel. Keep nothing a reader would miss in a worker's memory beyond what replay
+is the cancel, unless it reads an interrupt word (below). Keep nothing a reader would miss in a worker's memory beyond what replay
 restores.
 
 A worker that fails once it runs (an error it does not catch, a process that ends) is restarted
@@ -512,6 +515,29 @@ again. Until the replay is done, nothing else reaches the new workers: a
 request the page asks meanwhile waits for it within its own limit, and fails with
 `ContentModified` (-32801) if its document changed meanwhile. The replayed `initialize` has the
 limit the page gave the first, else 120 s (D147).
+
+**The interrupt word** (docs/plan.md D165) spares a worker the restart when its runtime can look
+at shared memory while it computes, as Pyodide (`setInterruptBuffer`) and coq-lsp can. A variant
+in an isolated frame (`requires: ["threads"]`) that lists `interrupt` in its `features` finds
+`self.playground.interrupt`, an `Int32Array` of one element over a `SharedArrayBuffer`. No other
+worker has that word. In any other frame, on a remote and for foreign code it is undefined, and
+nothing changes: check for it before you use it.
+
+- **The host writes 2** at index 0, and wakes who waits there (`Atomics.notify`), when a run
+  (`playground/produce`, `playground/action`) is cancelled or its time is up, if that run is the first
+  of the requests you were sent and have not answered. If an earlier one is unanswered, the host waits
+  until you answer it: the word would end that one. Then it sends `$/cancelRequest`, a second time if
+  the first went out while it waited. Any other request gets the cancel alone.
+- **You store 0** when you take the interrupt (Pyodide does so itself), and at each
+  `$/cancelRequest` you read: the word was written before that message, so what it was for is over.
+- **Answer the request as cancelled** (-32800), and be ready for the next. Its `$/cancelRequest` is
+  still waiting in your queue. A run whose time is up has the 250 ms above for this answer;
+  after them your workers are restarted.
+- **The word says no more than "stop now".** If your answer was on its way when it was written, it can
+  reach the next request you were already sent. If a cancelled run waits behind a check after a
+  change, it stops the check: begin that again.
+
+With `serve()` the word is `interrupt` of what it returns, and it stores 0 at each cancel for you.
 
 ### 4.5 What the host checks
 
@@ -1070,6 +1096,7 @@ none. Each later addition adds its row.
 | tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` or `remote.features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
+| interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |

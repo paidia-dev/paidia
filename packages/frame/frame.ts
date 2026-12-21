@@ -17,6 +17,9 @@
  *   once it handed on the message that went past. The page counts the same and
  *   ends the run; but a page that draws after each message hardly gets to its
  *   own count while a loop posts one a line.
+ * - It writes a worker's interrupt word when the page says so (docs/plan.md
+ *   D165), while the worker computes the run the page names: one value, in a
+ *   word that only this worker and the frame hold.
  * - It compiles the WebAssembly its workers ask for from the files it holds,
  *   and keeps each Module under the sha256 of its bytes for as long as the
  *   frame lives (docs/plan.md D161): a worker started again compiles nothing
@@ -152,7 +155,19 @@ interface Running {
   length: number;
   handed: number;
   timer: ReturnType<typeof setTimeout> | undefined;
+  /** Its interrupt word, made by its bootstrap before the package's code ran (D165). */
+  word: Int32Array | undefined;
 }
+
+/** What the frame stores in a worker's word: SIGINT's number, as Pyodide reads it. */
+const INTERRUPT = 2;
+
+/**
+ * An interrupt word as the bootstrap makes one: a single element, shared with the worker. Told by
+ * what its buffer is not: a frame may hold shared memory and have no `SharedArrayBuffer` (WebKit's).
+ */
+const isWord = (word: unknown): word is Int32Array =>
+  word instanceof Int32Array && word.length === 1 && !(word.buffer instanceof ArrayBuffer);
 
 /**
  * Takes the items a worker sent off what their run may send, and returns what is left of it;
@@ -366,7 +381,13 @@ export function serve(frame: Window): void {
     workers.delete(id);
   };
 
-  const start = (id: string, entry: string, module: boolean, files: Record<string, Blob>) => {
+  const start = (
+    id: string,
+    entry: string,
+    module: boolean,
+    files: Record<string, Blob>,
+    interrupt = false,
+  ) => {
     stop(id);
     const url = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }));
     let worker: Worker;
@@ -391,6 +412,7 @@ export function serve(frame: Window): void {
       length: 0,
       handed: -Infinity,
       timer: undefined,
+      word: undefined,
     };
     workers.set(id, running);
     // A worker started again: its files of a size the frame compiled are hashed now, one after
@@ -410,9 +432,16 @@ export function serve(frame: Window): void {
     const control = new MessageChannel();
     control.port1.onmessage = (event: MessageEvent) => {
       if (workers.get(id) !== running) return;
-      const said = event.data as { type?: unknown; message?: unknown; what?: unknown };
+      const said = event.data as {
+        type?: unknown;
+        message?: unknown;
+        what?: unknown;
+        word?: unknown;
+      };
       if (said.type === "module") void onAsk(running, event.data, control.port1);
-      else if (said.type === "ready") {
+      else if (said.type === "interrupt") {
+        if (interrupt && isWord(said.word)) running.word ??= said.word;
+      } else if (said.type === "ready") {
         running.ready = true;
         tell({ type: "started", worker: id });
       } else if (said.type === "unavailable" && !running.ready) {
@@ -462,7 +491,7 @@ export function serve(frame: Window): void {
       }
     };
     worker.postMessage(
-      { type: "boot", files, entry, module, network, compiles, control: control.port2 },
+      { type: "boot", files, entry, module, network, compiles, interrupt, control: control.port2 },
       [control.port2],
     );
   };
@@ -472,7 +501,7 @@ export function serve(frame: Window): void {
     if (!is(toFrame, data)) return;
     switch (data.type) {
       case "start":
-        start(data.worker, data.entry, data.module, data.files);
+        start(data.worker, data.entry, data.module, data.files, data.interrupt);
         break;
       case "run":
         workers
@@ -482,6 +511,16 @@ export function serve(frame: Window): void {
       case "send":
         workers.get(data.worker)?.worker.postMessage(data.message);
         break;
+      case "interrupt": {
+        // The page may read an answer long after the frame relayed it, when the worker computes the
+        // next run. So only for the run it computes in the frame's view: the first unanswered one.
+        const running = workers.get(data.worker);
+        const word = running?.word;
+        if (word === undefined || running?.runs.keys().next().value !== data.id) break;
+        Atomics.store(word, 0, INTERRUPT);
+        Atomics.notify(word, 0);
+        break;
+      }
       case "stop":
         stop(data.worker);
         break;

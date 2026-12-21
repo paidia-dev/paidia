@@ -39,6 +39,7 @@ import {
   type Policy,
   type Role,
   type Variant,
+  type WorkerFeature,
   variantsAt,
   workerFeatures,
   workersFor,
@@ -83,6 +84,9 @@ export const STAYED_UP_MS = 120_000;
  * changes. A worker on a remote has the remote's (`REMOTE_START_MS`).
  */
 export const WORKER_START_MS = 300_000;
+
+/** The feature of a variant that reads an interrupt word in an isolated frame (D165). */
+const INTERRUPT: WorkerFeature = "interrupt";
 
 const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0;
 
@@ -427,7 +431,13 @@ async function startWorkers(
     const v = variants[i] as Variant;
     mine.launched[i] = placement[i]
       ? (me.workers.remoteLauncher as Launcher).start(w.id, "", false, {})
-      : (me.workers.launcher as Launcher).start(w.id, v.entry, v.module ?? false, files[i] ?? {});
+      : (me.workers.launcher as Launcher).start(
+          w.id,
+          v.entry,
+          v.module ?? false,
+          files[i] ?? {},
+          isolated && v.features?.includes(INTERRUPT),
+        );
   }
   const launched = wanted.map((i) => mine.launched[i] as Launched);
   const ready = launched.map((l, k) => {
@@ -505,8 +515,14 @@ function inTime(mine: Generation, ready: Promise<void>, id: string): Promise<voi
 /** A worker of the manifest as the router sees it. */
 function routed(me: EngineParts, mine: Generation, i: number): RoutedWorker {
   const w = me.engine.manifest.workers[i] as Manifest["workers"][number];
-  const { channel, bound } = mine.launched[i] as Launched;
-  return { id: w.id, serves: w.serves, channel, ...(bound ? { bound } : {}) };
+  const { channel, bound, interrupt } = mine.launched[i] as Launched;
+  return {
+    id: w.id,
+    serves: w.serves,
+    channel,
+    ...(bound ? { bound } : {}),
+    ...(interrupt ? { interrupt } : {}),
+  };
 }
 
 /**

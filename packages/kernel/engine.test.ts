@@ -79,8 +79,9 @@ function launcher(server: () => Server, unavailable: string[] = [], failStarts: 
   const make = (policy: string): Launcher => {
     log.push(`open ${policy}`);
     return {
-      start(id, entry, _module, files) {
-        log.push(`start ${id} ${entry} ${Object.keys(files).join(",")}`);
+      start(id, entry, _module, files, interrupt) {
+        const word = interrupt ? " with an interrupt word" : "";
+        log.push(`start ${id} ${entry} ${Object.keys(files).join(",")}${word}`);
         const [host, worker] = pair();
         let stopped = false;
         const fails = unavailable.includes(entry) || failStarts.includes(++starts);
@@ -2631,6 +2632,25 @@ describe("a variant chosen by requirement (D160)", () => {
       skipped: [{ index: 0, kind: "unmet", reason: "threads: this browser has none" }],
     });
     expect(none.asked).toEqual([false]);
+  });
+
+  it("asks for an interrupt word where a variant names one and its frame is isolated, only there (D165)", async () => {
+    const manifest = threaded();
+    for (const variant of manifest.workers[0]?.variants ?? []) variant.features = ["interrupt"];
+    const isolation = { refused: () => undefined, probe: async () => undefined };
+    for (const [probe, extra, word] of [
+      [undefined, {}, true],
+      ["this browser has none", {}, false],
+      [undefined, { foreign: true, isolation }, false],
+    ] as const) {
+      const { engine, log } = isolating(probe, { manifest, ...extra });
+      await engine.activate();
+      expect(log.at(-1)?.endsWith("with an interrupt word")).toBe(word);
+    }
+    // One that names none gets none.
+    const { engine, log } = isolating(undefined);
+    await engine.activate();
+    expect(log.at(-1)).toBe("start server wasm/server.js wasm/server.js");
   });
 
   it("falls to the next variant, in the default's frame, when the isolated one gives no shared memory", async () => {

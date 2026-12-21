@@ -72,7 +72,7 @@ Each message, both ways, is one JSON-RPC 2.0 message as a string, through `postM
 | `textDocument/didOpen`, `didChange`, `didClose` | nothing; publish `textDocument/publishDiagnostics` |
 | `textDocument/hover`, `completion`, … | as LSP says |
 | `playground/produce { output, textDocument, trigger, range?, context? }` | `{ status, items }`; stream earlier items with `playground/items` |
-| `$/cancelRequest` | stop if you can; the host restarts you after a timeout anyway |
+| `$/cancelRequest` | stop if you can; the host restarts you after a timeout anyway. A threaded build whose runtime polls an interrupt flag gets one (protocol §4.4) |
 
 **Optional additions** change nothing for a package that ignores them (protocol §7.1 has the
 table). Declare what the language offers: `takes: ["stdin", "argv"]` on an output that reads

@@ -241,6 +241,49 @@ describe("the router", () => {
     }
   });
 
+  it("interrupts a worker for a cancelled run, and no other request, once none before it runs (D165)", async () => {
+    const [host, worker] = pair();
+    /** What the worker is told, and when its word is written. */
+    const told: string[] = [];
+    const router = new Router([
+      {
+        id: "w",
+        serves: ["lsp", "outputs"],
+        channel: { ...host, send: (m) => told.push(nameOf(m)) },
+        interrupt: (id) => told.push(`word ${id}`),
+      },
+    ]);
+    const nameOf = (text: string) => {
+      const { method, id, params } = JSON.parse(text);
+      return id === undefined ? `cancel ${params.id}` : `${method.split("/")[1]} ${id}`;
+    };
+    const cancel = (id: string) => router.post(notification("$/cancelRequest", { id }));
+    const answer = async (id: number) => {
+      worker.send(JSON.stringify(success(id, null)));
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    router.post(request("a", "playground/produce", {}));
+    router.post(request("b", "playground/produce", {}));
+    router.post(request("c", "playground/action", {}));
+    router.post(request("d", "playground/inspect", {}));
+    // Another's run goes on: a cancelled one that waits does not end it.
+    cancel("b");
+    expect(told.splice(0)).toEqual(["produce 1", "produce 2", "action 3", "inspect 4", "cancel 2"]);
+    await answer(1);
+    // It names the run it is for: the worker may have answered that too, and compute the next.
+    expect(told.splice(0)).toEqual(["word 2", "cancel 2"]);
+    await answer(2);
+    expect(told.splice(0)).toEqual([]);
+    cancel("d");
+    cancel("c");
+    expect(told.splice(0)).toEqual(["cancel 4", "word 3", "cancel 3"]);
+    await answer(3);
+    // Only a run is interrupted, and only until it is answered.
+    cancel("d");
+    cancel("c");
+    expect(told).toEqual(["cancel 4"]);
+  });
+
   it("gives a worker's requests ids of its own, and returns the answer under the worker's id", async () => {
     const { router, lsp, out, heard, seen, say, tick } = setup();
     const toLsp = seen(lsp);

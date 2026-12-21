@@ -11,17 +11,15 @@
  * every browser, on a page isolated whole.
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Frame, type Page, test } from "@playwright/test";
 import { assemble } from "../packages/build/assemble.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildFrames } from "../packages/frame/build.ts";
-import { serveDirectory, toNodeHandler } from "../packages/serve/index.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { checkAttempts, escapeRows, escapeTable, sharePayload } from "./escape-table.ts";
+import { serveIsolated } from "./isolated-server.ts";
 import { LISTED, UNLISTED } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -31,7 +29,7 @@ let site: TestServer;
 /** The same directory on a host that sends no headers. */
 let bare: TestServer;
 /** The same directory on a site that isolates its pages whole: COOP and COEP on every path. */
-let whole: Pick<TestServer, "url" | "requests"> & { server: Server };
+let whole: TestServer;
 
 test.beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "e2e-isolation-"));
@@ -83,39 +81,13 @@ await import("/element/define.js");
   );
   site = await startTestServer({ dir: out });
   bare = await startTestServer({ dir: out, mode: "none" });
-  const serve = toNodeHandler(
-    serveDirectory(out, {
-      base: "/",
-      siteHeaders: () => ({
-        "Cross-Origin-Opener-Policy": "same-origin",
-        "Cross-Origin-Embedder-Policy": "require-corp",
-      }),
-    }),
-  );
-  let log: string[] = [];
-  const server = createServer((request, response) => {
-    log.push(`${request.method} ${request.url}`);
-    serve(request, response, () => {
-      response.writeHead(404);
-      response.end();
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const requests = () => {
-    const made = log;
-    log = [];
-    return made;
-  };
-  whole = { server, requests, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  whole = await serveIsolated(out);
 });
 
 test.afterAll(async () => {
   await site?.close();
   await bare?.close();
-  const ended = new Promise((done) => (whole ? whole.server.close(done) : done(undefined)));
-  // `close()` waits for a connection a browser opened ahead, with no request yet.
-  whole?.server.closeAllConnections();
-  await ended;
+  await whole?.close();
   if (dir) await rm(dir, { recursive: true, force: true });
 });
 

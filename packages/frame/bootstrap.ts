@@ -6,6 +6,10 @@
  * It waits for the frame's boot message (the package's files, the entry, a
  * private control port), installs the worker's world (./world.ts), then runs
  * the entry: `importScripts` for a classic worker, `import()` for a module.
+ * For a variant that reads an interrupt word (docs/plan.md D165) it makes the
+ * word first, where workers share memory, and gives it to the world and, on the
+ * control port, to the frame. The worker makes it, not the frame: WebKit's frame
+ * cannot post shared memory to a worker that has it.
  * On the control port it says `ready` once the entry ran and every promise
  * it gave `playground.starting` resolved, `unavailable` if it threw or
  * rejected before that, `failed` for an unhandled rejection after, and
@@ -31,6 +35,8 @@ export interface Boot {
   network?: string[];
   /** Whether the frame compiles the package's WebAssembly for the world (D161). */
   compiles?: boolean;
+  /** Whether the variant reads an interrupt word (D165). */
+  interrupt?: boolean;
 }
 
 export function bootstrap(install: typeof InstallWorld): void {
@@ -114,12 +120,17 @@ export function bootstrap(install: typeof InstallWorld): void {
     // Measured here, in the worker: a frame's own flag may say no while its workers share (D160).
     const shares = self.crossOriginIsolated === true && typeof SharedArrayBuffer === "function";
 
+    const word =
+      shares && (boot as Boot).interrupt ? new Int32Array(new SharedArrayBuffer(4)) : undefined;
+    if (word) say({ type: "interrupt", word });
+
     const native = scope.importScripts?.bind(scope);
     const started = install(scope, {
       files,
       network: (boot as Boot).network ?? [],
       ...(Module ? { compiled } : {}),
       ...(shares ? { threads: bootModule } : {}),
+      ...(word ? { interrupt: word } : {}),
       url: (path) => URL.createObjectURL(files.get(path) as Blob),
       ...(native ? { importScripts: (url: string) => native(url) } : {}),
       refused: (what) => say({ type: "refused", what }),

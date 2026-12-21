@@ -10,7 +10,7 @@
  *                   Content-Security-Policy of the frame's own document (D105)
  *   parent → frame  { type: "connect", protocol: 1 }, with the port
  * Port messages:
- *   page → frame    start, run, send, stop
+ *   page → frame    start, run, send, interrupt, stop
  *   frame → page    started, unavailable, failed, message, messages, refused
  */
 import { packagePath } from "../protocol/manifest.ts";
@@ -22,6 +22,7 @@ import {
   literal,
   number,
   object,
+  optional,
   record,
   string,
   union,
@@ -80,11 +81,16 @@ export const toFrame = union([
       entry: packagePath,
       module: boolean(),
       files: record(instance(Blob, "Blob")),
+      // The worker reads an interrupt word (docs/plan.md D165): said only to an isolated frame.
+      interrupt: optional(literal(true)),
     },
     { strict: true },
   ),
   run,
   object({ type: literal("send"), worker: workerId, message: text }, { strict: true }),
+  // Names a run of the worker, by its id, and no value: the frame stores the one there is, and only
+  // while the worker computes that run.
+  object({ type: literal("interrupt"), worker: workerId, id: count }, { strict: true }),
   object({ type: literal("stop"), worker: workerId }, { strict: true }),
 ]);
 export type ToFrame = Infer<typeof toFrame>;

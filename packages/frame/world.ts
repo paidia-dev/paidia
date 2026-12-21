@@ -50,6 +50,8 @@ export interface WorldScope {
     files: readonly string[];
     url(path: string): string;
     starting(promise: PromiseLike<unknown>): void;
+    /** The worker's interrupt word (docs/protocol.md §4.4); only where the frame gives one. */
+    interrupt?: Int32Array;
     /** Only in the conformance kit's Node world (docs/protocol.md §3.1). */
     node?: { getBuiltinModule(id: string): unknown };
   };
@@ -79,6 +81,8 @@ export interface WorldOptions {
    * as source, so it uses nothing from outside its body, and runs the module at `url`.
    */
   threads?: (url: string) => void;
+  /** The word the frame writes to interrupt this worker (D165). */
+  interrupt?: Int32Array;
   /**
    * The frame's compilation of one of the package's files (D161), named by its path or by bytes
    * that may be one (transferred to the frame, and given back), with the compile options: its
@@ -211,6 +215,7 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     starting: (promise: PromiseLike<unknown>) => {
       starting.push(promise);
     },
+    ...(options.interrupt ? { interrupt: options.interrupt } : {}),
     ...(options.node ? { node: options.node } : {}),
   });
 

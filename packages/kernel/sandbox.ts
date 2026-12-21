@@ -29,11 +29,20 @@ export interface Launched {
    * worker (D133). None on a remote, whose own limits hold it.
    */
   bound?: (run: RunBound) => void;
+  /** Writes the interrupt word of a worker started with `interrupt`, if it computes the run `id` (D165). */
+  interrupt?: (id: number) => void;
   stop(): void;
 }
 
 export interface Launcher {
-  start(id: string, entry: string, module: boolean, files: Record<string, Blob>): Launched;
+  /** `interrupt`: the worker reads an interrupt word, and the frame is isolated (D165). */
+  start(
+    id: string,
+    entry: string,
+    module: boolean,
+    files: Record<string, Blob>,
+    interrupt?: boolean,
+  ): Launched;
   close(): void;
 }
 
@@ -243,7 +252,7 @@ async function openFrameOnce(
   };
 
   return {
-    start(id, entry, module, files) {
+    start(id, entry, module, files, interrupt = false) {
       const listeners = new Listeners();
       const refused: string[] = [];
       const failedHandlers: ((message: string) => void)[] = [];
@@ -262,7 +271,8 @@ async function openFrameOnce(
         },
       };
       workers.set(id, running);
-      port.postMessage({ type: "start", worker: id, entry, module, files });
+      const start = { type: "start", worker: id, entry, module, files };
+      port.postMessage(interrupt ? { ...start, interrupt } : start);
       return {
         channel: {
           send: (message) => port.postMessage({ type: "send", worker: id, message }),
@@ -272,6 +282,9 @@ async function openFrameOnce(
         ready,
         refused,
         bound: (run) => port.postMessage({ type: "run", worker: id, ...run }),
+        ...(interrupt
+          ? { interrupt: (run) => port.postMessage({ type: "interrupt", worker: id, id: run }) }
+          : {}),
         onFailed: (handler) => failedHandlers.push(handler),
         // Only this start's own worker: a later start under the same id is left running.
         stop: () => {

@@ -143,10 +143,11 @@ chooses (`data-frames` on the embed's script takes `inline` or `auto` only):
 
 The frame documents are always the elements' own: those of the default base (the built directory
 beside the elements, `configure({ base })` or the first of `sources`), the copies `frames` names,
-or the text `embed.js` and `defineFrom()` pin. A language package's `index.json` never chooses
-them, so a package from a third party, or from a `base` attribute, runs in your frames. A page
-never opens a frame document from another origin by URL unless `frames` names that host: it
-cannot check it, since a fetch and the frame's own request are two requests.
+or the text `embed.js` and `defineFrom()` pin. They and the elements are of one release: a base built
+by another is not supported, and the page does not compare the two. A language package's
+`index.json` never chooses them, so a package from a third party, or from a `base` attribute, runs
+in your frames. A page never opens a frame document from another origin by URL unless `frames` names
+that host: it cannot check it, since a fetch and the frame's own request are two requests.
 
 **The embed's own tag.** `embed.js` reads its `data-*` only when exactly one script in the
 document loads it and that script is in `<head>`. A second tag with its `src`, or its tag in

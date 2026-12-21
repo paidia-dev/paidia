@@ -12,6 +12,8 @@
  *
  * The workers' side is strings, one per message. The router bounds and parses each once
  * (`parseMessage`), and `onMessage` gets the object, with the worker it came from; `post` takes one.
+ * A cancelled run also interrupts a worker in an isolated frame that reads an interrupt word (D165).
+ *
  * `send` and `subscribe` are the same connection as strings, for a client under Node.
  *
  * Each worker's answer to `initialize` is read by the row before it counts (D133): one that does
@@ -51,6 +53,8 @@ export interface RoutedWorker {
   channel: Channel;
   /** Tells the worker's sandbox frame of a run about to be sent, and its bound (D133). */
   bound?(run: RunBound): void;
+  /** Interrupts the run `id` if the worker computes it (D165); only for one that reads an interrupt word. */
+  interrupt?(id: number): void;
 }
 
 type Collect = {
@@ -70,6 +74,10 @@ type Routed = {
   id: Id;
   /** An `initialize`, whose answer is kept like the broadcast's. */
   initialize: boolean;
+  /** Whether it runs a program: its row bounds what it prints (D133). Only a run is interrupted (D165). */
+  run: boolean;
+  /** A run that was cancelled, and its worker not interrupted for it yet (D165). */
+  cancelled: boolean;
 };
 
 export class Router implements Channel {
@@ -273,10 +281,11 @@ export class Router implements Channel {
       this.#emit(failure(message.id, ErrorCodes.MethodNotFound, "no worker"));
       return;
     }
-    this.#routed.set(id, { worker, id: message.id, initialize });
-    this.#sent.set(message.id, { id, to: [worker] });
     const { runItems: items, runLength: length } = row?.limits ?? {};
-    if (items !== undefined && length !== undefined) worker.bound?.({ id, items, length });
+    const run = items !== undefined && length !== undefined;
+    this.#routed.set(id, { worker, id: message.id, initialize, run, cancelled: false });
+    this.#sent.set(message.id, { id, to: [worker] });
+    if (run) worker.bound?.({ id, items, length });
     this.sendTo([worker], sent);
   }
 
@@ -286,7 +295,11 @@ export class Router implements Channel {
       // The workers know the request by the router's id.
       const id = (message.params as { id?: Id } | undefined)?.id;
       const sent = id === undefined ? undefined : this.#sent.get(id);
-      if (sent) this.sendTo(sent.to, notification(message.method, { id: sent.id }));
+      if (!sent) return;
+      const routed = this.#routed.get(sent.id);
+      if (routed) routed.cancelled = routed.run;
+      if (!routed || this.#interrupt(routed.worker) !== sent.id)
+        this.sendTo(sent.to, notification(message.method, { id: sent.id }));
       return;
     }
     if (row?.role !== "every") {
@@ -304,6 +317,26 @@ export class Router implements Channel {
       }
     }
     this.sendTo(told, message);
+  }
+
+  /**
+   * Interrupts a worker that reads an interrupt word (D165) if the request it computes is a
+   * cancelled run: the first it was sent of those it has not answered. While an earlier one runs, the
+   * word would end that one, so a cancelled run waits for its turn. The frame, which hears an answer
+   * first, does the same check. The cancel goes after the word, again if it was sent before: the
+   * worker clears the word when it reads it. Returns the run's id, if there was one to interrupt.
+   */
+  #interrupt(worker: RoutedWorker): number | undefined {
+    if (!worker.interrupt) return undefined;
+    for (const [id, routed] of this.#routed) {
+      if (routed.worker !== worker) continue;
+      if (!routed.cancelled) return undefined;
+      routed.cancelled = false;
+      worker.interrupt(id);
+      this.sendTo([worker], notification(METHOD.cancelRequest.name, { id }));
+      return id;
+    }
+    return undefined;
   }
 
   #fromWorker(worker: RoutedWorker, text: string): void {
@@ -345,6 +378,7 @@ export class Router implements Channel {
       this.#sent.delete(routed.id);
       const answer = routed.initialize ? this.#judged(worker, message) : message;
       this.#emit({ ...answer, id: routed.id }, worker, text.length);
+      this.#interrupt(worker);
     } else if (isRequest(message)) {
       const asked = this.#during(worker, message);
       if (!asked) {

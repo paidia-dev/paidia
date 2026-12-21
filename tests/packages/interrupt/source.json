@@ -1,0 +1,37 @@
+{
+  "id": "interrupt",
+  "name": "Interrupt",
+  "version": "1.0.0",
+  "description": "A worker that loops without yielding: its first variant reads the interrupt word.",
+  "aliases": [],
+  "extensions": [".interrupt"],
+  "grammar": { "scopeName": "source.interrupt", "path": "interrupt.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "main",
+      "serves": ["outputs"],
+      "variants": [
+        {
+          "runtime": "js",
+          "entry": "worker.js",
+          "files": ["worker.js"],
+          "policy": "wasm",
+          "requires": ["threads"],
+          "features": ["interrupt"]
+        },
+        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "wasm" }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "run",
+      "title": "Output",
+      "triggers": ["run"],
+      "timeoutMs": 3000,
+      "kinds": ["text/plain"]
+    }
+  ],
+  "examples": [],
+  "license": "MIT OR Apache-2.0"
+}

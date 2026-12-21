@@ -100,6 +100,7 @@ afterEach(() => {
 /** What the frame told a worker at its start, and the worker: what it `say`s, and whether it was stopped. */
 interface Boot {
   compiles: boolean;
+  interrupt: boolean;
   control: MessagePort;
   say(message: string): void;
   stopped: boolean;
@@ -300,5 +301,61 @@ describe("the frame's count of a run (D133)", () => {
     for (const message of [items(1, 0), half, half, items(1, 0)]) worker.say(message);
     await vi.waitFor(() => expect(handed()).toHaveLength(4));
     expect(together()).toEqual([1, 2, 1]);
+  });
+});
+
+describe("the interrupt word (D165)", () => {
+  const word = (length = 1) => new Int32Array(new SharedArrayBuffer(4 * length));
+  /** Starts a worker and says `words` on its control port, as its bootstrap says one; once the frame read them. */
+  async function started(
+    frame: ReturnType<typeof connectedFrame>,
+    worker: string,
+    words: Int32Array[],
+    extra: object = { interrupt: true },
+  ) {
+    const boot = await frame.start(worker, {}, extra);
+    for (const word of words) boot.control.postMessage({ type: "interrupt", word });
+    boot.control.postMessage({ type: "ready" });
+    await vi.waitFor(() => expect(frame.heard).toContainEqual({ type: "started", worker }));
+    return boot;
+  }
+
+  it("is written for the worker the page names, and for no other", async () => {
+    const frame = connectedFrame(PLAIN_POLICY);
+    const [one, two, none, long, again] = [word(), word(), word(), word(2), word()];
+    // Only a word as the bootstrap makes it, and only the first.
+    await started(frame, "one", [new Int32Array(1), new Int32Array(0), long, one, again]);
+    await started(frame, "two", [two]);
+    // Started without: what its control port says of a word is not taken.
+    expect((await started(frame, "none", [none], {})).interrupt).toBe(false);
+    for (const worker of ["one", "two", "none"])
+      frame.tell({ type: "run", worker, id: 1, items: 1, length: 1 });
+    for (const worker of ["none", "three"]) frame.tell({ type: "interrupt", worker, id: 1 });
+    // Nothing beside the two names is taken.
+    frame.tell({ type: "interrupt", worker: "two", id: 1, value: 7 });
+    frame.tell({ type: "interrupt", worker: "one", id: 1 });
+    await vi.waitFor(() => expect(Atomics.load(one, 0)).toBe(2));
+    expect([two, none, long, again].map((w) => Atomics.load(w, 0))).toEqual([0, 0, 0, 0]);
+  });
+
+  it("is written only for the run the worker computes: the first it has not answered", async () => {
+    const frame = connectedFrame(PLAIN_POLICY);
+    const its = word();
+    const worker = await started(frame, "w", [its]);
+    for (const id of [1, 2, 3]) frame.tell({ type: "run", worker: "w", id, items: 1, length: 1 });
+    /** Whether the page's message for a run writes the word. */
+    const interrupted = async (id: number) => {
+      frame.tell({ type: "interrupt", worker: "w", id });
+      // The port hands messages on in order: what was told before a start that was seen was read.
+      await frame.start("after", {});
+      return Atomics.exchange(its, 0, 0) === 2;
+    };
+    expect(await interrupted(2)).toBe(false);
+    worker.say(JSON.stringify(success(1, null)));
+    expect(await interrupted(2)).toBe(true);
+    worker.say(JSON.stringify(success(2, null)));
+    // A page that has not read that answer yet: the word would end run 3, which nobody stopped.
+    expect(await interrupted(2)).toBe(false);
+    expect(await interrupted(3)).toBe(true);
   });
 });

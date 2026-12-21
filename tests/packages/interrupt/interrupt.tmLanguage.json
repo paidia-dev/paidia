@@ -1,0 +1,5 @@
+{
+  "scopeName": "source.interrupt",
+  "name": "Interrupt",
+  "patterns": [{ "match": "\\bloop\\b", "name": "keyword.control.interrupt" }]
+}
