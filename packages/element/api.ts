@@ -149,6 +149,8 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   download: "Saves the program as a ZIP file: the code and the project's files.",
   edit: 'Makes the code editable; with `editor="none"`, loads the editor then.',
   examples: "Does nothing: the examples menu is a choice, not a press.",
+  expand:
+    'Fills the window with the playground, or puts it back in its place (D173); nothing with `chrome="none"`, which has no button to leave by.',
   format: "Formats the code with the language server (D94).",
   hint: "Opens the next hint of the exercise (D172); nothing where none is left or the page wrote none.",
   keymap: "Turns the Vim keys on or off.",
@@ -255,7 +257,7 @@ export const API: ElementApi[] = [
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
       tabs: "The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174).",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids.",
-      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`, with a row of \`hint\` and \`solution\` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run.`,
+      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`, with a row of \`hint\` and \`solution\` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. \`expand\` fills the window with the playground, over the page, and leaves it again (D173); while it does the toolbar has the button, named here or not.`,
       readonly:
         "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history.",
       editor:
@@ -508,6 +510,7 @@ export const API: ElementApi[] = [
       m("server-ready", "", "The language server is ready."),
       m("fallback", "", "A fallback variant of the package runs."),
       m("edited", "", "The code differs from the original."),
+      m("expanded", "", "The playground fills the window (the `expand` control, D173)."),
     ],
     parts: [
       m(
@@ -618,6 +621,12 @@ export const API: ElementApi[] = [
         "The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources.",
       ),
       m("download-label", "", "Download's label."),
+      m(
+        "expand",
+        "",
+        "The Expand button, where the page names `expand` in `toolbar`, and in every toolbar while the playground fills the window: then it says Leave full window (D173).",
+      ),
+      m("expand-label", "", "Expand's label."),
       m(
         "step-back",
         "",
@@ -784,6 +793,12 @@ export const API: ElementApi[] = [
       m("copy-label", "", "Replaces Copy's label."),
       m("download-icon", "", "An icon before Download's label."),
       m("download-label", "", "Replaces Download's label."),
+      m("expand-icon", "", "An icon before Expand's label."),
+      m(
+        "expand-label",
+        "",
+        "Replaces Expand's label, both of them: style what it holds by `:state(expanded)`.",
+      ),
       m("step-back-icon", "", "An icon before Step back's label."),
       m("step-back-label", "", "Replaces Step back's label."),
       m("step-icon", "", "An icon before Step's label."),
@@ -804,7 +819,7 @@ export const API: ElementApi[] = [
     tag: "paidia-control",
     className: "PaidiaControl",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Undo reset, Undo, Redo, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Undo reset, Undo, Redo, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: attributesOf(CONTROL_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to control.",
       name: `The control: a built-in's name (${CONTROL_NAMES}) or one the site defined with \`defineControl\`.`,

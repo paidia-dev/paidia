@@ -259,8 +259,8 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | Part | Is |
 |---|---|
 | `root` | the outer container (all four elements); re-lay it out here |
-| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `copy`, `download`, `undo-reset`, `undo`, `redo`, `examples`, `keymap`, `step-back`, `step`, `step-to`, `hint`, `solution`, `note` | the toolbar and what is in it (`activate`, `edit`, `copy`, `download`, `undo`, `redo` and the step controls only where a page names them in `toolbar`; `hint` and `solution` in the row below the code, or where a page names them); the same parts are the buttons a `<paidia-control>` draws |
-| `run-label`, `run-size`, `stop-label`, `reset-label`, `activate-label`, `edit-label`, `copy-label`, `download-label`, `hint-label`, `hint-size`, `solution-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, Run's download size, and how many hints are left |
+| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `copy`, `download`, `expand`, `undo-reset`, `undo`, `redo`, `examples`, `keymap`, `step-back`, `step`, `step-to`, `hint`, `solution`, `note` | the toolbar and what is in it (`activate`, `edit`, `copy`, `download`, `expand`, `undo`, `redo` and the step controls only where a page names them in `toolbar`; `hint` and `solution` in the row below the code, or where a page names them); the same parts are the buttons a `<paidia-control>` draws |
+| `run-label`, `run-size`, `stop-label`, `reset-label`, `activate-label`, `edit-label`, `copy-label`, `download-label`, `expand-label`, `hint-label`, `hint-size`, `solution-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, Run's download size, and how many hints are left |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
 | `input`, `stdin`, `argv`, `option` | the fields below the code, for a playground with `inputs` and an output that takes input or has options (D91): the group, the standard input's text area, the arguments' field, and one option's group of choices |
 | `hints`, `hints-bar`, `hint-list`, `solution-diff`, `use-solution` | an exercise's help below the code (D172): the group, the row of its two buttons, the list of open hints, the solution as the lines it changes, and the button that puts it in the editor and takes it back |
@@ -283,6 +283,26 @@ A part can be styled from a state: `paidia-playground:state(running)::part(run) 
 `<paidia-control>` has the states `disabled`, `busy`, `running`, `problem`, `unavailable` and `pressed`
 (`paidia-control:state(unavailable) { display: none }`); an empty one keeps the box of the button it
 will draw until its code has loaded, and a button of your own inside it is styled by your page.
+
+**While it fills the window** (`expand` in `toolbar`, D173) the playground is `:state(expanded)`. Its
+`root` is laid out for the window: the code beside the output from 60rem of width, else above it. Its
+box is the window's whatever a rule says of its size, margin or position; any other `::part()` rule
+holds in both places. So a height you give the code in the page would hold in the window too: say
+that it is the page's.
+
+```css
+/* In the page, at most 20 lines or so; in the window, all there is. */
+paidia-playground:not(:state(expanded))::part(editor-view) {
+  max-height: 30rem;
+}
+/* In the window alone: more room for the code. */
+paidia-playground:state(expanded)::part(root) {
+  grid-template-columns: 2fr 1fr;
+}
+```
+
+Behind it is the colour the page has behind the playground, the first opaque `background-color` of
+the elements around it; `--pg-bg` paints over it.
 
 ## The toolbar: status, buttons, and fitting it to a site
 
@@ -679,6 +699,8 @@ The keys:
 | `copyOutput` | `Copy output` | Button that copies an output's text to the clipboard, for a site that offers it. |
 | `copied` | `Copied` | What a copy button says for about two seconds after it copied, and a screen reader hears. |
 | `download` | `Download` | Button that saves the program as a ZIP file with the files of its project. |
+| `expand` | `Expand` | Button that makes the playground fill the browser's window. |
+| `expandLeave` | `Leave full window` | The same button while the playground fills the window: it puts it back in its place in the page. |
 | `inputStdin` | `Input` | Label of the text field that holds what the program reads from its standard input. |
 | `inputArgv` | `Arguments` | Label of the field for the program's command-line arguments. |
 | `inputWaiting` | `Waiting for input` | Name of the line a running program waits on while the reader types it, for a screen reader. |

@@ -99,6 +99,22 @@ input; Undo reset brings back both.
 A key that a control of yours has wins over the editor's. With `keymap="vim"`, Ctrl+I and Ctrl+F are
 Vim's own; the ⌘ keys and the others work as above.
 
+**The full window.** `toolbar="run stop reset expand"` adds a button, Expand, that fills the window
+with the playground: the code and the selected output side by side, or one above the other in a
+narrow window. The same button, then Leave full window, puts it back; so do a phone's Back, where the
+browser lets a page hear it, and Escape: a second one in a row from inside the editor, whose first is
+the editor's own (with Vim's keys all of them are), and none from inside a renderer's frame, which
+keeps its keys. Nothing restarts: a run goes on, and the code, the selection and the output stay. The
+page behind cannot be clicked or focused meanwhile, is where it was afterwards, and comes back by
+itself when the playground is hidden (a dialog around it closes). `<paidia-control name="expand">` and
+a button with `command="--expand"` do the same from elsewhere on the page, for the reader's press, not
+a script's. It is not the browser's full screen, asks no permission and works in a phone's browser.
+There is no such button with `chrome="none"`, or in a browser that has no popovers.
+
+An output that the page draws elsewhere (`<paidia-output for>`) stays in the page, behind the window:
+with `tabs="none"` the reader sees no result there, so leave `expand` out. A page that limits the
+code's height lifts the limit for the window ([styling.md](styling.md); D173).
+
 ## Hidden code
 
 Hidden code before the reader's, such as imports or a running example's definitions, goes

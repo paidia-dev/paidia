@@ -772,6 +772,14 @@ export const MODULES = {
     entry: "core/controls/exercise.ts",
     reach: "page",
   },
+  "control-expand": {
+    holds: "the Expand control (D173): its two labels, and the press that the view answers",
+    by: ['`expand` in a toolbar, `<paidia-control name="expand">`, `command="--expand"`'],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/expand.ts",
+    reach: "page",
+  },
   "control-pin": {
     holds: "the Pin control (D90, D130): the result an output has now, to compare later ones with",
     by: ['`diff` in a toolbar, `<paidia-control name="diff">`'],
@@ -880,6 +888,15 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     entry: "view/session-chip.ts",
+    reach: "page",
+  },
+  "full-window": {
+    holds:
+      "the playground in the browser's top layer, its layout there, and the page behind it inert (D173)",
+    by: ["a press of the `expand` control"],
+    loads: "use",
+    needs: ["playground"],
+    entry: "view/full-window.ts",
     reach: "page",
   },
   markdown: {

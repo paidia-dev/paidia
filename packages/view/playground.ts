@@ -25,6 +25,7 @@ import {
   playgroundActivity,
   playgroundFailure,
 } from "../core/controls/index.ts";
+import { type Expansion, offerExpansion } from "../core/controls/control.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
@@ -75,6 +76,8 @@ export interface PlaygroundViewOptions {
   onUse?: ((id: string) => void) | undefined;
   /** Called with what the toolbar's indicator draws (after its delay), for a host's own states (D106). */
   onIndicator?: ((activity: Activity) => void) | undefined;
+  /** Called when the playground fills the window, and when it has left it, for a host's own states (D173). */
+  onExpanded?: ((expanded: boolean) => void) | undefined;
   /** The playground's title: what Download names its file after (D91). */
   title?: string | undefined;
   /** The controls are unavailable, as a disabled form control's are (D118). */
@@ -89,6 +92,8 @@ export interface PlaygroundViewOptions {
 export interface PlaygroundView {
   /** Replaces the options: only what changed is redrawn. */
   update(options: PlaygroundViewOptions): void;
+  /** Leaves the window if the playground fills it (D173): its element left the page, or moved. */
+  collapse(): void;
   destroy(): void;
 }
 
@@ -100,6 +105,9 @@ const DEFAULT_TOOLBAR = ["run", "stop", "reset"] as const;
  */
 const ARRANGED = { load: () => import("./arranged.ts") };
 let arranged: Awaited<ReturnType<typeof ARRANGED.load>> | undefined;
+
+/** What fills the window (D173): its code comes at the first press. */
+const FULL_WINDOW = { load: () => import("./full-window.ts").then((m) => m.fillWindow) };
 
 /** The toolbar's names that no control can have, each warned of once per page. */
 const unknownNames = new Set<string>();
@@ -322,7 +330,11 @@ export function mountPlayground(
   const shownIn = (tab = current()): readonly string[] => tab?.outputs ?? (tab ? [tab.id] : []);
   const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run"));
   const loading = () => ["loading", "starting"].includes(pg.state.engine);
-  const toolbarItems = (): readonly string[] => options.toolbar ?? DEFAULT_TOOLBAR;
+  /** The toolbar's names; while the playground fills the window, always the button that leaves it. */
+  const toolbarItems = (): readonly string[] => {
+    const names = options.toolbar ?? DEFAULT_TOOLBAR;
+    return leave && !names.includes("expand") ? [...names, "expand"] : names;
+  };
   function examples(): readonly ExampleEntry[] {
     return options.examples ?? packageExamples;
   }
@@ -346,6 +358,32 @@ export function mountPlayground(
     parts.regions.draw();
     parts.status.draw();
   }
+
+  /** Leaves the window, while the playground fills it (D173); its code loads at the first press. */
+  let leave: (() => void) | undefined;
+  /** Offered while there is a toolbar to leave by, in a browser with a top layer. */
+  const expansion: Expansion = {
+    get expanded() {
+      return destroyed || bare() || !("popover" in root) ? undefined : leave !== undefined;
+    },
+    async toggle() {
+      if (leave) return leave();
+      const fill = await FULL_WINDOW.load();
+      if (expansion.expanded !== false || !root.isConnected) return;
+      fill(root, {
+        editor,
+        escapes: () => pg.snapshot.keymap === "vim",
+        turned(to) {
+          leave = to;
+          parts.toolbar.draw();
+          layout();
+          offerExpansion(pg, expansion);
+          options.onExpanded?.(to !== undefined);
+        },
+        button: () => drawn.get("expand")?.node,
+      });
+    },
+  };
 
   /** What a screen reader hears of the playground's state: loading, running, how a run ended (D61). */
   function said(): string {
@@ -666,6 +704,8 @@ export function mountPlayground(
       ...below,
       ...regions.hosts("below-output"),
     ].filter((n): n is Node => n !== undefined);
+    // It scrolls by itself while the playground fills the window: reached with the keyboard.
+    if (pane) set(pane.view.root, "tabindex", leave ? 0 : undefined);
     nodes.forEach((node, index) => {
       const at = root.childNodes[index];
       if (at !== node) root.insertBefore(node, at ?? null);
@@ -697,6 +737,8 @@ export function mountPlayground(
             onclick: (event: MouseEvent) => {
               if (!options.onUse) return;
               event.preventDefault();
+              // The cell is in the page behind: the page comes back first, then goes to it.
+              leave?.();
               options.onUse(use.id);
             },
           },
@@ -746,6 +788,8 @@ export function mountPlayground(
     off: watch(pg, pick, apply),
     draw: () => apply(pick(pg.snapshot)),
   });
+  // Before the toolbar draws its button.
+  offerExpansion(pg, expansion);
   // In this order: the tabs decide which output the regions and the status speak of.
   const parts = {
     toolbar: part(toolbarSlice(pg, facts), drawToolbar),
@@ -787,9 +831,14 @@ export function mountPlayground(
   return {
     update(next) {
       options = next;
+      // Neither has a button to leave by.
+      if (bare() || options.disabled) leave?.();
       drawAll();
+      offerExpansion(pg, expansion);
     },
+    collapse: () => leave?.(),
     destroy() {
+      leave?.();
       destroyed = true;
       for (const p of Object.values(parts)) p.off();
       offMessages();

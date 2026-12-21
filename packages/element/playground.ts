@@ -191,6 +191,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   readonly #internals: ElementInternals | undefined;
   /** What the toolbar's indicator draws now (D106): the states `busy` and `problem`. */
   #indicator: "none" | "busy" | "failed" = "none";
+  /** The view fills the window (D173). */
+  #expanded = false;
   #model: Model | undefined;
   /** The `remake` rows' attributes the model was made with. */
   #made = "";
@@ -742,6 +744,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const wanted: string[] = [this.#view ? "mounted" : "static", ...model.snapshot.states];
     if (this.#indicator === "busy") wanted.push("busy");
     if (this.#indicator === "failed") wanted.push("problem");
+    if (this.#expanded) wanted.push("expanded");
     if (model.code !== this.#pageCode()) wanted.push("edited");
     setStates(this.#states, wanted);
     // The provenance may change without the text (D115): the form's state follows it.
@@ -822,6 +825,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
         this.#indicator = activity.kind;
         this.#sync(model);
       },
+      onExpanded: (expanded) => {
+        this.#expanded = expanded;
+        this.#sync(model);
+      },
       onUse: (id) => this.#goTo(id),
     };
   }
@@ -890,6 +897,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   disconnected(): void {
     const model = this.#model;
     if (!model) return;
+    // The browser closed a full window with the element (D173): the page behind comes back.
+    this.#view?.collapse();
     // A removal and reinsertion in one task keeps the editor, its selection and its undo: the
     // view goes after the task, its microtasks included, if the element is still out of the page.
     this.#leaving = true;
@@ -912,7 +921,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     }, GRACE_MS);
   }
 
-  moved(): void {}
+  moved(): void {
+    // The page behind was made inert around the place it had (D173).
+    this.#view?.collapse();
+  }
 
   formReset(): void {
     this.#reported = [];
