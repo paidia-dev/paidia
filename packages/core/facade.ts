@@ -42,6 +42,7 @@ import type {
   Live,
   LoadMode,
   ModelSnapshot,
+  PlaygroundCoreSnapshot,
   OutputSnapshot,
   Phase,
   PlaygroundEventMap,
@@ -62,13 +63,6 @@ export type { Manifest, Probe } from "../protocol/index.ts";
 export { checkItem } from "../protocol/index.ts";
 export { codeRangesOverlap } from "./code-range.ts";
 export * from "./model/types.ts";
-
-/**
- * What a playground's snapshot holds whatever made it: the core's keys, and a feature's keys once
- * that feature is in (D117). A `Playground` has every key from the start (`PlaygroundSnapshot`).
- */
-export type PlaygroundCoreSnapshot = ModelSnapshot &
-  Partial<Omit<PlaygroundSnapshot, keyof ModelSnapshot>>;
 
 /**
  * What a model from `createModel()` and a `Playground` both are (D117, D138): the core's members
@@ -246,6 +240,7 @@ const EMPTY = {
   capabilities: NO_CAPABILITIES,
   degraded: [],
   input: {},
+  files: undefined,
   session: undefined,
   asking: null,
 };

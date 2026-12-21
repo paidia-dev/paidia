@@ -22,7 +22,7 @@
  * The table loads it for a playground with `notes`, `after` or `files`; a page with none of them
  * downloads none of it.
  */
-import { checkFiles, checkNotes, type Note, type SiblingFile } from "../../data/notes.ts";
+import { checkFiles, checkNotes, type Note } from "../../data/notes.ts";
 import { isFilePath, type Position } from "../../protocol/index.ts";
 import { offsetAt } from "../../protocol/text.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
@@ -30,7 +30,7 @@ import { positionOf } from "../code-range.ts";
 import { reaches } from "../editor/lines.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
-import type { PlaygroundOptions } from "../model/types.ts";
+import type { NotesKeys, PlaygroundOptions } from "../model/types.ts";
 
 /** What `feature("notes")` gives. */
 export interface NotesApi {
@@ -66,15 +66,6 @@ export interface PlacedNote {
 export interface NoteFile {
   readonly name: string;
   readonly text: string;
-}
-
-/**
- * The key of the `notes` feature (D96, D164): absent while it is not loaded, as for a playground
- * with no `notes`, `after` or `files`.
- */
-export interface NotesKeys {
-  /** The files beside the code a run sends: each a relative path, the first of a name. */
-  readonly files?: readonly Readonly<SiblingFile>[];
 }
 
 /** What a drawing part asks the feature, and how it hears that the notes changed. */

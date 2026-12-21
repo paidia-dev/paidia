@@ -14,7 +14,6 @@
 import { pressControl } from "../core/controls/index.ts";
 import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
-import type { NotesKeys } from "../core/features/notes.ts";
 import type { FeatureApis } from "../core/model/feature.ts";
 import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
 import { share } from "../core/store.ts";
@@ -103,22 +102,17 @@ export interface RemoteQuestion {
 const regionRung = (s: PlaygroundSnapshot): boolean =>
   s.editorRung === "plain" || s.editorRung === "none";
 
-/** The files beside the code: a key of the `notes` feature, absent until it is in. */
-const filesOf = (s: PlaygroundSnapshot): readonly Readonly<SiblingFile>[] | undefined =>
-  (s as PlaygroundSnapshot & NotesKeys).files;
-
 const files: RegionRow<readonly Readonly<SiblingFile>[]> = {
   name: "files",
   place: "above-code",
   when: (s) => {
-    const list = filesOf(s);
-    return regionRung(s) && list?.length ? list : undefined;
+    return regionRung(s) && s.files?.length ? s.files : undefined;
   },
   // The page wrote files with its code (the element reads them while `notes` is on), and the
   // feature has not read them yet: their row comes. The static view holds it the same way.
   holds: (s, at) =>
     regionRung(s) &&
-    filesOf(s) === undefined &&
+    s.files === undefined &&
     at.page?.hasAttribute("notes") === true &&
     at.page.querySelector(":scope > template[data-file]") !== null,
   load: () => import("./files-region.ts").then((m) => m.view),

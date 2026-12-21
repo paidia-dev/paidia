@@ -19,8 +19,12 @@ import { dispatch, featureStates } from "./hosts.ts";
 import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer, remoteNow, remoteUnknown } from "./session.ts";
-import type { PlaygroundCoreSnapshot } from "../facade.ts";
-import type { Phase, PlaygroundEventMap, PlaygroundState } from "./types.ts";
+import type {
+  Phase,
+  PlaygroundCoreSnapshot,
+  PlaygroundEventMap,
+  PlaygroundState,
+} from "./types.ts";
 
 /** A model's observable state: the store, the last state computed, the slices. */
 export class SnapshotState {

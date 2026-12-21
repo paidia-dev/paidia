@@ -13,7 +13,8 @@ import type { CodeChange } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 import { lsp } from "./lsp.ts";
 import { echoLanguage } from "./node-rig.ts";
-import { type NotesKeys, notes, SETTLE_MS } from "./notes.ts";
+import type { NotesKeys } from "../model/types.ts";
+import { notes, SETTLE_MS } from "./notes.ts";
 import { FEATURES } from "./table.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());

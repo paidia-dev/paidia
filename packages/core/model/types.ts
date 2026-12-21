@@ -416,6 +416,15 @@ export interface AskingKeys {
 }
 
 /**
+ * The key of the `notes` feature (D96, D164): `undefined` while it is not loaded, as for
+ * a playground with no `notes`, `after` or `files`.
+ */
+export interface NotesKeys {
+  /** The files beside the code a run sends: each a relative path, the first of a name. */
+  readonly files: readonly Readonly<SiblingFile>[] | undefined;
+}
+
+/**
  * Everything a view draws, immutable: the same object until something changes
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
  * key from the start, a feature's empty until it is installed (D117).
@@ -429,7 +438,15 @@ export type PlaygroundSnapshot = ModelSnapshot &
   InputKeys &
   SessionKeys &
   AskingKeys &
+  NotesKeys &
   StepsKeys;
+
+/**
+ * What a playground's snapshot holds whatever made it: the core's keys, and a feature's keys once
+ * that feature is in (D117). A `Playground` has every key from the start (`PlaygroundSnapshot`).
+ */
+export type PlaygroundCoreSnapshot = ModelSnapshot &
+  Partial<Omit<PlaygroundSnapshot, keyof ModelSnapshot>>;
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),
