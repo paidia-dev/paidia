@@ -676,12 +676,29 @@ describe.concurrent("the kit's checks of D67", () => {
     expect(text).not.toContain("FAIL");
   });
 
-  it("ignores an output's `replaces` when it compares the capability with the manifest", async () => {
+  it("ignores `replaces` and `parts` when it compares the capability with the manifest", async () => {
     const dir = await echo((s, source) => {
-      (source.outputs[0] as { replaces?: string[] }).replaces = ["output"];
+      const run = source.outputs[0] as ManifestSource["outputs"][number];
+      source.outputs[0] = {
+        ...run,
+        replaces: ["output"],
+        parts: [{ id: "all", title: "All", kinds: run.kinds }],
+      };
+      source.groups = [{ id: "both", title: "Both", shows: [run.id, "graph"] }];
       return s;
     });
     expect(report(await checkPackage(dir, options))).not.toContain("FAIL");
+  });
+
+  it("fails parts and groups that do not hold together (D174)", async () => {
+    const dir = await echo();
+    const file = join(dir, "manifest.json");
+    const manifest = JSON.parse(await readFile(file, "utf8")) as ManifestSource;
+    manifest.groups = [{ id: "both", title: "Both", shows: ["graph", "gone"] }];
+    await writeFile(file, JSON.stringify(manifest));
+    expect(report(await checkPackage(dir, options))).toMatch(
+      /FAIL manifest: .*group both shows gone/,
+    );
   });
 
   describe("the additions of D84", () => {
@@ -757,7 +774,11 @@ describe.concurrent("the kit's checks of D67", () => {
       await writeFile(
         join(dir, "l10n", "de.json"),
         JSON.stringify({
-          outputs: { gone: { title: "x" }, run: { options: { mode: { values: { odd: "y" } } } } },
+          outputs: {
+            gone: { title: "x" },
+            run: { options: { mode: { values: { odd: "y" } } }, parts: { figures: "p" } },
+          },
+          groups: { proof: "g" },
           examples: { nope: "z" },
         }),
       );
@@ -766,6 +787,7 @@ describe.concurrent("the kit's checks of D67", () => {
       const text = report(await checkPackage(dir, options));
       expect(text).toMatch(/FAIL l10n de: output gone is not declared/);
       expect(text).toContain("option mode of run has no value odd");
+      expect(text).toContain("output run has no part figures; group proof is not declared");
       expect(text).toContain('example "nope" is not declared');
     });
 

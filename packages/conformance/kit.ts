@@ -254,11 +254,11 @@ const hintLabel = (label: unknown): string =>
       ? label.map((p) => String((p as { value?: unknown }).value ?? "")).join("")
       : "";
 
-/** Output declarations without `replaces`, which only the manifest needs to carry. */
+/** Output declarations without `replaces` and `parts` (D174), which only the manifest needs to carry. */
 const bare = (outputs: unknown): unknown =>
   Array.isArray(outputs)
     ? outputs.map((o) => {
-        const { replaces: _, ...rest } = (o ?? {}) as Record<string, unknown>;
+        const { replaces: _, parts: __, ...rest } = (o ?? {}) as Record<string, unknown>;
         return rest;
       })
     : outputs;
@@ -575,8 +575,9 @@ function differences(first: VariantRecord, other: VariantRecord): string[] {
 }
 
 /**
- * The `l10n` files (D84): each is a catalogue (`l10nFile`), and names only outputs, options,
- * values and examples the manifest declares, so a translation never points at nothing.
+ * The `l10n` files (D84): each is a catalogue (`l10nFile`), and names only outputs, their parts,
+ * options, values, groups and examples the manifest declares, so a translation never points at
+ * nothing.
  */
 async function checkTranslations(
   dir: string,
@@ -612,7 +613,12 @@ async function checkTranslations(
             if (!declared.values.some((v) => v.id === value))
               problems.push(`option ${optionId} of ${id} has no value ${value}`);
       }
+      for (const part of Object.keys(o.parts ?? {}))
+        if (!decl.parts?.some((p) => p.id === part))
+          problems.push(`output ${id} has no part ${part}`);
     }
+    for (const id of Object.keys(result.value.groups ?? {}))
+      if (!manifest.groups?.some((g) => g.id === id)) problems.push(`group ${id} is not declared`);
     for (const name of Object.keys(result.value.examples ?? {}))
       if (!manifest.examples.some((e) => e.name === name))
         problems.push(`example ${JSON.stringify(name)} is not declared`);
