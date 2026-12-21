@@ -45,16 +45,17 @@ variant.subscribe(() => {
 ```
 
 `index` is the variant's place in the manifest, `where` `browser` or `remote` (where a run's
-code goes), `lacks` what it does without in the package's own words (nothing on the remote),
-and `skipped` each better variant passed over (a `SkippedVariant`: its `index`, and `kind`
-`unmet` with the `requires` that do not hold here and why, `missing` with the failed `probes`,
+code goes; with no variant that runs here, `index` is the last), `lacks` what it does without in the
+package's own words (nothing on the remote), and `skipped` each better variant passed over (a `SkippedVariant`: its `index`, and `kind`
+`excluded` when the site left it out ([sites.md](sites.md#which-variant-runs)), `unmet` with the
+`requires` that do not hold here and why, `missing` with the failed `probes`,
 or `refused` with the error). `state.variant` keeps the runtime (`wasm` or `js`) and, as
 `fallback`, why the first variant did not run. The choice is made once, at the engine's first
 start; a restart keeps it. When no variant runs here and the site's remote takes none of the
-workers, the engine fails before anything is fetched: `state.error.code` is `no-variant`,
-`state.error.requires` names what is missing, and the element says so to the reader in their
-language. The element draws the variant's `lacks` above the output, beside the `degradations`
-feature's `degraded` (the first variant's features the one that runs lacks; D94, D160).
+workers, the engine fails before anything is fetched: `state.error.code` is `no-variant`, its
+`message` says why of each variant, `state.error.requires` names what is missing, and the element
+says so to the reader in their language. The element draws the variant's `lacks` above the output,
+beside the `degradations` feature's `degraded` (the first variant's features the one that runs lacks; D94, D160).
 
 ## Features
 

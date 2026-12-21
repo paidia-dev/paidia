@@ -8,7 +8,7 @@ import type { Engine, EngineOptions, EngineState } from "../engine.ts";
 import type { Peer } from "../peer.ts";
 import type { DocumentsState } from "./documents.ts";
 import type { FilesState } from "./files.ts";
-import type { PlacementState } from "./placement.ts";
+import type { PlacementState } from "./judge.ts";
 import type { RunsState } from "./runs.ts";
 import type { WorkersState } from "./workers.ts";
 

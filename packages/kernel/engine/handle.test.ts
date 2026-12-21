@@ -119,6 +119,21 @@ describe("an engine's handle before its code loads (D141)", () => {
     expect(loads).toHaveLength(0);
   });
 
+  it("judges a variant by its own options, not by what `Object.prototype` holds (D160)", () => {
+    const [worker] = manifest.workers;
+    const [plain] = worker?.variants ?? [];
+    const variants = [{ ...plain, requires: ["threads"] }, plain];
+    const threaded = { ...manifest, workers: [{ ...worker, variants }] } as unknown as Manifest;
+    const h = new EngineHandle({ manifest: threaded, make: vi.fn() });
+    const proto = Object.prototype as { isolation?: unknown };
+    proto.isolation = { refused: () => undefined };
+    try {
+      expect(h.download.variant).toBe(1);
+    } finally {
+      delete proto.isolation;
+    }
+  });
+
   it("freezes the sandbox's settings at the first start, before the import ends", async () => {
     const { h } = handle();
     configure({ sandbox: { network: [] } });

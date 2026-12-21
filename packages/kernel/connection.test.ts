@@ -16,11 +16,11 @@ import type * as Reader from "./reader.ts";
 import { Timeout } from "./rpc.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
-/** What each registry was asked for: base, scope and remote. */
+/** What each registry was asked for: base, scope, remote and variants. */
 const asked = vi.hoisted(() => [] as unknown[][]);
 vi.mock("./registry.ts", () => ({
-  registry: (base: unknown, scope: string, remote: unknown) => {
-    asked.push([base, scope, remote]);
+  registry: (base: unknown, scope: string, remote: unknown, variants: unknown) => {
+    asked.push([base, scope, remote, variants]);
     return fakes.get(scope);
   },
 }));
@@ -885,7 +885,10 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
     );
     asked.length = 0;
     const evil = "https://evil.example/";
-    const put = { base: evil, scope: "evil", remote: "evil", follows: {}, trust: "foreign" };
+    const put = {
+      ...{ base: evil, scope: "evil", remote: "evil", variant: "threads" },
+      ...{ follows: {}, trust: "foreign" },
+    };
     Object.assign(Object.prototype, put);
     let conn: Awaited<ReturnType<typeof open>> | undefined;
     try {
@@ -893,9 +896,27 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
     } finally {
       for (const key of Object.keys(put)) Reflect.deleteProperty(Object.prototype, key);
     }
-    expect(asked).toEqual([["/paidia/", "", undefined]]);
+    expect(asked).toEqual([["/paidia/", "", undefined, undefined]]);
     expect(conn.foreign).toBe(false);
     conn.close();
+  });
+
+  it("reads the caller's variant once the package is known: checked, and a registry of its own (D160)", async () => {
+    const variants = [{ requires: ["threads"] }, {}] as never;
+    const workers = [{ id: "w", serves: ["outputs"], variants }] as Manifest["workers"];
+    const known = { ...manifest, workers };
+    fakes.set(
+      "",
+      fakeRegistry(async () => fakeLanguage({ manifest: known, engine: new FakeEngine() })),
+    );
+    const uri = "playground:///9/main.toy";
+    asked.length = 0;
+    (await open("toy", { uri, variant: "single" })).close();
+    expect(asked).toEqual([
+      ["/paidia/", "", undefined, undefined],
+      ["/paidia/", "", undefined, { indices: [1], said: `the playground's variant "single"` }],
+    ]);
+    await expect(open("toy", { uri, variant: "eval" as never })).rejects.toThrow(TypeError);
   });
 
   it("names an element as the question's button only by the caller's own key", async () => {

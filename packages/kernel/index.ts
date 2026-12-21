@@ -44,6 +44,7 @@ export {
   type FrameKind,
   type FramesOption,
   type Consent,
+  onConfigure,
   type Placement,
   type RemoteConfig,
   type SandboxOptions,

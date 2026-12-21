@@ -49,9 +49,10 @@ import {
 import type { CatalogEntry } from "./catalog.ts";
 import type { Autorun } from "../sandbox/switch.ts";
 import type { VariantOption } from "../data/variant.ts";
-import { chooseRemote, defaultBase } from "./config.ts";
+import { checkVariant, chooseRemote, defaultBase } from "./config.ts";
 import { nameHost, startReader } from "./reader.ts";
 import type { Asking, EngineState } from "./engine.ts";
+import { type Allowed, allowedBy } from "./engine/requirements.ts";
 import { naming } from "./negotiation.ts";
 import {
   asTimeout,
@@ -95,13 +96,14 @@ const synced: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
 export interface OpenOptions {
   /** Where the built directory is (default: `settings().base`). */
   base?: string | URL;
-  /** Playgrounds share an engine only within a scope (D63). */
+  /** Playgrounds share an engine only within a scope (D63), a remote and a choice of variants. */
   scope?: string;
   /** A remote of `configure({ remotes })` by name, or `"off"` (D93); absent: the site's default remote. */
   remote?: string;
   /**
    * Which of the package's variants may run (D160), in place of what `configure({ variants })` says
-   * of the language. Connections that ask for different ones share no engine.
+   * of the language. Connections share an engine when their choices leave the same ones; those that
+   * make none share theirs.
    */
   variant?: VariantOption;
   /**
@@ -302,7 +304,8 @@ function sendable(row: Method, kind: Method["kind"]): void {
 
 /**
  * Opens a connection to `language`'s engine for one document: finds the package, picks the
- * registry (base, scope, remote, and a registry of its own for foreign code) and holds the engine until `close()`.
+ * registry (base, scope, remote, variants, and a registry of its own for foreign code) and holds
+ * the engine until `close()`.
  */
 export async function open(language: string, given: OpenOptions): Promise<Connection> {
   startReader();
@@ -315,11 +318,17 @@ export async function open(language: string, given: OpenOptions): Promise<Connec
       "remote-unknown",
       `remote ${JSON.stringify(choice.name)} is not one of this site's remotes: name one that configure({ remotes }) holds, or "off"`,
     );
-  const page = registry(
-    options.base ?? defaultBase(),
-    options.scope ?? "",
-    choice.kind === "use" ? choice.remote : undefined,
-  );
+  // Read once: the package that is judged here is the one that runs.
+  const base = options.base ?? defaultBase();
+  const registryOf = (own?: Allowed): Registry =>
+    registry(base, options.scope ?? "", choice.kind === "use" ? choice.remote : undefined, own);
+  let page = registryOf();
+  if (options.variant !== undefined) {
+    const variant = checkVariant(options.variant);
+    const { manifest } = await page.language(language);
+    const said = `the playground's variant ${JSON.stringify(variant)}`;
+    page = registryOf(allowedBy(manifest, variant, said));
+  }
   // A foreign package, or foreign code, runs in a registry of its own at the default (D115).
   // The page's registry holds the package's entry (its engine is made only when used).
   const probe = await page.language(language);

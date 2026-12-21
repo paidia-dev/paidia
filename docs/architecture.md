@@ -14,8 +14,8 @@ its hidden parts, its outputs, its state). The model reaches a language's **engi
 **sandbox frame**: an `<iframe sandbox="allow-scripts">` on an opaque origin, with no network
 (D5, D109). The workers speak the Language Server Protocol and the `playground/*` methods
 ([protocol.md](protocol.md)). One engine serves every playground of a language on the page, per
-base, scope, remote and provenance (D63, D105, D111). A site may run some workers on a remote it
-operates instead (D71, D93).
+base, scope, remote, choice of variants and provenance (D63, D105, D111, D160). A site may run some
+workers on a remote it operates instead (D71, D93).
 
 ```
 page script ─ element ─ view ─ model (core) + features

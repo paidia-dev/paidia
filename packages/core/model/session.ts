@@ -11,6 +11,7 @@ import {
   type DocumentSync,
   type EngineState,
   isAutorun,
+  onConfigure,
   open,
   settings,
 } from "../../kernel/index.ts";
@@ -170,7 +171,13 @@ function bind(me: Parts, conn: Connection): void {
     entry.off = conn.remote.names(entry.element, { question: entry.question });
   }
   for (const bind of me.hosts.hooks.bind) bind(conn);
-  me.session.offEngine = conn.onState((s) => engineChanged(me, conn, s));
+  const offState = conn.onState((s) => engineChanged(me, conn, s));
+  // What Run says of the package follows the page's settings until its first start (D160).
+  const offSettings = onConfigure(() => refresh(me));
+  me.session.offEngine = () => {
+    offState();
+    offSettings();
+  };
   engineChanged(me, conn, conn.state);
 }
 

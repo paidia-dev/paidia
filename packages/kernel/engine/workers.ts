@@ -55,15 +55,8 @@ import { openDocuments } from "./documents.ts";
 import { fallbackFields, fetchFiles } from "./files.ts";
 import { Generation, Restarted, until } from "./generation.ts";
 import { type EngineParts, setState } from "./parts.ts";
-import {
-  chooseVariant,
-  detectUnmet,
-  fallbackOf,
-  missingHere,
-  placementOf,
-  runsIsolated,
-  takenByRemote,
-} from "./placement.ts";
+import { detectUnmet, reasonOf, runsIsolated } from "./judge.ts";
+import { chooseVariant, fallbackOf, missingHere, placementOf, takenByRemote } from "./placement.ts";
 import { requirementFacts } from "./requirements.ts";
 
 /** The code of an error that says no worker runs for this. */
@@ -338,9 +331,7 @@ async function judgeVariants(me: EngineParts, mine: Generation): Promise<void> {
   const requires = [
     ...new Set(choice.skipped.flatMap((s) => (s.kind === "unmet" ? s.requires : []))),
   ];
-  const reasons = choice.skipped.map(
-    (s) => `variant ${s.index}: ${s.kind === "unmet" ? s.reason : s.kind}`,
-  );
+  const reasons = choice.skipped.map((s) => reasonOf(s, unmet));
   me.files.noVariant = new PlaygroundError(
     "no-variant",
     `no variant of ${engine.manifest.name} runs here (${reasons.join("; ")}), and no remote takes its workers`,

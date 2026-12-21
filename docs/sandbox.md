@@ -202,7 +202,8 @@ page itself gets no header and does not change.
 - **Turning it off.** `configure({ sandbox: { threads: "off" } })`, and the directory built with
   `paidia site --threads off` (or `mkPlaygrounds { sandbox = { threads = "off"; }; }`).
   `paidia headers --threads off` leaves the header out for a directory built without the flag. An
-  engine that runs keeps its frame until it stops.
+  engine that runs keeps its frame until it stops. `configure({ variants })` only chooses among the
+  variants this leaves ([sites.md](sites.md#which-variant-runs)).
 
 ## Network
 

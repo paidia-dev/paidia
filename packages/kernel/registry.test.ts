@@ -381,6 +381,33 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     expect(opened).toEqual([]);
   });
 
+  it("gives each choice of variants an engine of its own, foreign code's too (D160)", async () => {
+    const chosen: unknown[] = [];
+    replaced.Engine = class {
+      constructor({ variants }: { variants: unknown }) {
+        chosen.push(variants);
+        throw new Error("made");
+      }
+    };
+    const { registry } = await page();
+    serveAt({ fits: true });
+    const own = (indices: number[], said: string) =>
+      registry("https://pin.test/pg/", "", undefined, { indices, said });
+    // The same ones share, however the option said so; a choice that leaves nothing is its own.
+    const single = own([1], "single");
+    expect(own([1], "[1]")).toBe(single);
+    expect(own([], "[7]")).not.toBe(own([], "[8]"));
+    const site = registry("https://pin.test/pg/");
+    for (const r of [site, single, single.foreign(), own([0, 1], "auto")])
+      await expect((await r.language("toy")).engine.activate()).rejects.toThrow(/made/);
+    expect(chosen).toEqual([
+      undefined,
+      { indices: [1], said: "single" },
+      { indices: [1], said: "single" },
+      { indices: [0, 1], said: "auto" },
+    ]);
+  });
+
   it("starts no engine from a read made before configure() pinned the directory, unless the pin fits", async () => {
     for (const fits of [false, true]) {
       const { catalog, pinned, Registry } = await page();

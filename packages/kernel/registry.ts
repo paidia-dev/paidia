@@ -8,9 +8,9 @@
  * One engine runs the code of every playground of its package in its
  * registry, and its workers keep what that code leaves in them: playgrounds
  * whose authors do not trust each other must not share one. A registry is per
- * base, scope (D63) and remote (D93: an engine's workers run where its registry's
- * remote says); a playground holds its package while it lives, and an engine
- * nobody holds is stopped and dropped after a grace period.
+ * base, scope (D63), remote (D93: an engine's workers run where its registry's
+ * remote says) and choice of variants (D160); a playground holds its package while it
+ * lives, and an engine nobody holds is stopped and dropped after a grace period.
  *
  * Internal to the kernel (D111): a page reaches an engine only through a `Connection`
  * (`connection.ts`).
@@ -27,11 +27,11 @@ import { PlaygroundError } from "../protocol/error.ts";
 import { own } from "../protocol/freeze.ts";
 import { mintAutorun } from "./admit.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
-import { type RemoteSettings, sandboxSettings } from "./config.ts";
+import { type RemoteSettings, sandboxSettings, siteVariants } from "./config.ts";
 import { type EngineCode, EngineHandle } from "./engine/handle.ts";
 import { ENGINE_CODE } from "./engine/load.ts";
 import { frameSource } from "./frames.ts";
-import type { Isolation } from "./engine/requirements.ts";
+import { type Allowed, allowedBy, type Isolation } from "./engine/requirements.ts";
 import {
   autorunGate as gate,
   isolationRefused,
@@ -133,6 +133,8 @@ export interface RegistryOptions {
   foreign?: boolean;
   /** The site's remote this registry's engines may use (D93), as `chooseRemote` found it. */
   remote?: RemoteSettings;
+  /** Which variants its playgrounds chose (D160); absent: what the site's setting says at the first start. */
+  variants?: Allowed | undefined;
 }
 
 export class Registry {
@@ -145,14 +147,16 @@ export class Registry {
   readonly #releaseAfterMs: number;
   readonly #isForeign: boolean;
   readonly #remote: RemoteSettings | undefined;
+  readonly #variants: Allowed | undefined;
 
   constructor(base: string | URL, options: RegistryOptions = {}) {
     // Only what the caller gave: a `remote` on `Object.prototype` is no remote of this registry.
-    const { catalog, releaseAfterMs, foreign, remote } = own(options);
+    const { catalog, releaseAfterMs, foreign, remote, variants } = own(options);
     this.catalog = catalog ?? new Catalog(base);
     this.#releaseAfterMs = releaseAfterMs ?? 30_000;
     this.#isForeign = foreign === true;
     this.#remote = remote;
+    this.#variants = variants;
     // A page that leaves for the back/forward cache must not hold a socket open: engines that
     // use the remote stop, and the reader's next Run starts them again (4001 `hidden`).
     if (this.#remote && typeof addEventListener === "function")
@@ -175,6 +179,7 @@ export class Registry {
       catalog: this.catalog,
       releaseAfterMs: this.#releaseAfterMs,
       foreign: true,
+      variants: this.#variants,
       ...(this.#remote && own(options).remote !== false ? { remote: this.#remote } : {}),
     });
   }
@@ -265,6 +270,13 @@ export class Registry {
     /** The key of each text the engine holds, by document. */
     const held = new Map<string, string>();
     const isForeign = this.#isForeign;
+    /** The playgrounds' own choice, else the site's as it is now: it freezes before the engine is made. */
+    const variants = (): Allowed | undefined => {
+      const site = this.#variants ? undefined : siteVariants(manifest);
+      if (site === undefined) return this.#variants;
+      const said = JSON.stringify({ [site.name]: site.option });
+      return allowedBy(manifest, site.option, `configure({ variants: ${said} })`);
+    };
     /** The reader or the site agreed for every page text (never for foreign code). */
     const agreedForAll = (): boolean =>
       !isForeign && (sandboxSettings().consent === "site" || remoteAgreed);
@@ -282,6 +294,7 @@ export class Registry {
       if (!engine) {
         const e = new EngineHandle({
           manifest,
+          variants,
           foreign: isForeign,
           ...(isForeign ? {} : { isolation: ISOLATION }),
           ...(remote
@@ -315,6 +328,7 @@ export class Registry {
       new Engine({
         manifest,
         base,
+        variants: variants(),
         foreign: isForeign,
         ...(isForeign ? {} : { isolation: ISOLATION }),
         ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
@@ -406,19 +420,24 @@ const registries = new Map<string, Registry>();
 
 /**
  * The page's registry for `base` (default: `defaultBase()`), `scope`
- * (default none) and `remote` (default none): one per triple, shared.
- * Playgrounds share an engine only within a scope (D63) and a remote (D93).
+ * (default none), `remote` (default none) and `variants` (default: the site's setting): one for
+ * each four, shared. Playgrounds share an engine only within a scope (D63), a remote (D93) and a
+ * choice of variants (D160): the site's, or their own that leaves the same ones, however it says
+ * so. One of their own that equals the site's is another, since the site's may still change.
  */
 export function registry(
   base: string | URL = defaultBase(),
   scope = "",
   remote?: RemoteSettings,
+  variants?: Allowed,
 ): Registry {
+  // A choice that leaves nothing is named by its words: each playground is told of its own.
+  const own = variants && (variants.indices.join() || variants.said);
   // A remote is part of the key: playgrounds that send code to different places share no engine.
-  const key = `${String(base)}\u0000${scope}\u0000${remote?.name ?? ""}`;
+  const key = [base, scope, remote?.name ?? "", own ?? ""].map(String).join("\u0000");
   let r = registries.get(key);
   if (!r) {
-    r = new Registry(base, { catalog: catalog(base), ...(remote ? { remote } : {}) });
+    r = new Registry(base, { catalog: catalog(base), variants, ...(remote ? { remote } : {}) });
     registries.set(key, r);
   }
   return r;

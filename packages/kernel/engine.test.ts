@@ -2571,6 +2571,8 @@ describe("a variant chosen by requirement (D160)", () => {
       },
       missing: () => [],
     });
+    // Known before a start, as the page said it (D141): nothing to download.
+    expect(engine.download.bytes).toBe(0);
     await expect(engine.activate()).rejects.toMatchObject({
       code: "no-variant",
       requires: ["threads"],
@@ -2692,6 +2694,59 @@ describe("a variant chosen by requirement (D160)", () => {
       fallbackInfo: { reason: expect.stringContaining("foreign code") },
     });
     expect([asked, probed]).toEqual([[false], 0]);
+  });
+
+  it("runs a variant the site lets run, and never one in its place (D160)", async () => {
+    const only = (...indices: number[]) => ({ variants: { indices, said: "the option" } });
+    const single = isolating(undefined, only(1));
+    expect(single.engine.download).toMatchObject({ variant: 1 });
+    await single.engine.activate();
+    expect(single.engine.state).toMatchObject({
+      variant: 1,
+      skipped: [{ index: 0, kind: "excluded" }],
+    });
+    expect(single.asked).toEqual([false]);
+    // One that must have threads, for foreign code: unmet, not forced, and nothing opens.
+    const foreign = isolating(undefined, { ...only(0), foreign: true });
+    await expect(foreign.engine.activate()).rejects.toMatchObject({
+      code: "no-variant",
+      requires: ["threads"],
+      message: expect.stringMatching(/foreign code.*variant 1: left out by the option\)/),
+    });
+    // One that fails as it starts does not fall to a variant the site left out.
+    const failing = isolating(undefined, only(0), true);
+    await expect(failing.engine.activate()).rejects.toThrow(/share no memory/);
+    expect([foreign.asked, failing.asked]).toEqual([[], [true]]);
+    // Found out only by the start: what was a download is none.
+    const alone = isolating("this browser has none", only(0));
+    expect(alone.engine.download.bytes).toBeGreaterThan(0);
+    await expect(alone.engine.activate()).rejects.toMatchObject({ code: "no-variant" });
+    expect(alone.engine.download.bytes).toBe(0);
+  });
+
+  it("gives the workers to the site's remote when the site left every variant out, once the reader agrees", async () => {
+    const remote = launcher(() => ({ name: "toy" }));
+    let agreed = false;
+    const { engine, asked, log } = isolating(undefined, {
+      variants: { indices: [], said: "the option" },
+      remote: {
+        ...{ name: "run", host: "run.example.org", prefer: "local", allowed: () => agreed },
+        launcher: () => remote.launch("wasm"),
+      },
+    });
+    expect([engine.remoteWorkers, engine.download.bytes]).toEqual([["server"], 0]);
+    await expect(engine.activate()).rejects.toMatchObject({ code: "remote-consent" });
+    expect(remote.log).toEqual([]);
+    agreed = true;
+    await engine.activate();
+    expect(engine.state).toMatchObject({
+      kind: "ready",
+      skipped: [
+        { index: 0, kind: "excluded" },
+        { index: 1, kind: "excluded" },
+      ],
+    });
+    expect([remote.log.length, asked, log]).toEqual([2, [], []]);
   });
 
   it("detects once, at the first start; a worker that crashes restarts on the variant it ran", async () => {

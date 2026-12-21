@@ -12,12 +12,14 @@
  * - `isolated`: the variant runs in a frame whose workers share memory (`Isolation`), never in the
  *   default's; the launch asks for one.
  *
- * What both judge on is made in one place, `requirementFacts`.
+ * What both judge on is made in one place, `requirementFacts`. What a site's or a playground's
+ * option leaves of a package's variants is read here too, once, in `allowedBy`.
  *
  * Eager: the page answers what Run downloads before the engine's code is loaded (D141).
  */
 
-import type { Requirement } from "../../protocol/index.ts";
+import type { VariantOption } from "../../data/variant.ts";
+import { type Manifest, type Requirement, variantCount, variantsAt } from "../../protocol/index.ts";
 
 /** Why a requirement does not hold here, in a developer's words; `undefined` while it may. */
 export type Verdict = string | undefined;
@@ -36,15 +38,22 @@ export interface RequirementFacts {
   readonly foreign: boolean;
   /** Absent where no frame may be isolated: for foreign code, and where no page opens the frames. */
   readonly isolation?: Isolation | undefined;
+  /** Which variants may run (absent: all); the choice reads it (`./placement.ts`), no row does. */
+  readonly variants?: Allowed | undefined;
 }
 
 /** The facts of an engine, from its options: the one place that makes them. */
 export const requirementFacts = (options: {
   readonly foreign?: boolean | undefined;
   readonly isolation?: Isolation | undefined;
+  readonly variants?: Allowed | undefined;
 }): RequirementFacts => {
   const foreign = options.foreign === true;
-  return { foreign, isolation: foreign ? undefined : options.isolation };
+  return {
+    foreign,
+    isolation: foreign ? undefined : options.isolation,
+    variants: options.variants,
+  };
 };
 
 /** How one requirement is judged. */
@@ -68,3 +77,51 @@ export const REQUIREMENT_ROWS: RequirementRows = /* @__PURE__ */ Object.freeze({
     isolated: true,
   }),
 });
+
+/** What the variants at `index` require, together: each worker's, or its last's. */
+export function requiresAt(manifest: Manifest, index: number): string[] {
+  return [...new Set(variantsAt(manifest, index).flatMap((v) => v?.requires ?? []))];
+}
+
+/** The variants of one package that a site's or a playground's option leaves (D160). */
+export interface Allowed {
+  /** Their indices, in the package's order: none, when the option fits no variant. */
+  readonly indices: readonly number[];
+  /** Whose option and its value, as a message to a developer names it: the first's, of those that share an engine. */
+  readonly said: string;
+}
+
+/** The options that a console warning named, each once for the page's life. */
+const warned = new Set<string>();
+
+/**
+ * What `option` leaves of the package's variants: the one place that reads it (D160). `said`
+ * names it for a developer. Warns, once, of an index the package does not have, and of an option
+ * that leaves nothing. `undefined` for a package that runs only on a remote: it has no variant to
+ * leave out.
+ */
+export function allowedBy(
+  manifest: Manifest,
+  option: VariantOption,
+  said: string,
+): Allowed | undefined {
+  if (manifest.workers.every((w) => w.variants.length === 0)) return undefined;
+  const count = variantCount(manifest);
+  const indices = Array.from({ length: count }, (_, index) => index).filter((index) =>
+    typeof option === "string"
+      ? option === "auto" ||
+        requiresAt(manifest, index).includes("threads") === (option === "threads")
+      : option.includes(index),
+  );
+  const unknown = typeof option === "string" ? [] : option.filter((index) => index >= count);
+  const wrong = [
+    ...(unknown.length > 0 ? [`names no variant (${unknown.join(", ")})`] : []),
+    ...(indices.length === 0 ? ["leaves none that may run"] : []),
+  ].join(" and ");
+  const warning = `paidia: ${manifest.id}: ${said} ${wrong}: the package has ${count}, from 0`;
+  if (wrong && !warned.has(warning)) {
+    warned.add(warning);
+    console.warn(warning);
+  }
+  return { indices, said };
+}

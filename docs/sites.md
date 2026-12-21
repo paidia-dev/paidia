@@ -298,6 +298,29 @@ site on Astro with `security.csp` and an inline script Astro does not hash, such
 script of `@astrojs/solid-js`, names its text (or its `sha256-` hash) in the integration's
 `inlineScripts`, and its hash joins the policy (D139).
 
+## Which variant runs
+
+A language may hold several builds, its variants: one with threads before one without, say. The
+page runs the first whose requirements hold (D160). A site may leave variants out:
+
+```ts
+configure({ variants: { ocaml: "single" } });
+```
+
+- **The values**, by the package's id or an alias: `"auto"` (every variant, the default), `"single"`
+  (those that need no threads), `"threads"` (those that do) and a list of indices in the
+  package's manifest, in its order (`[0, 2]`). For one playground, `createPlayground({ variant })`
+  takes the same and wins over its language's; playgrounds with different choices share no engine.
+- **It only narrows.** `"threads"` starts none: a directory built with `--threads off`, a host
+  that sends no headers, a browser that isolates no frame or foreign code still leaves the
+  variant out. Nothing runs in its place then: the reader sees that the language cannot run here,
+  unless the site's remote takes it, after its usual question. `snapshot.variant` and the error
+  `no-variant` say why ([model.md](model.md)).
+- **It is no security setting.** To keep threads off the whole site, set `threads: "off"`
+  ([sandbox.md](sandbox.md#threads)): that holds whatever a playground names.
+- Like the sandbox's settings, it is the site's script's to set, never content's, and freezes at the
+  first admitted start.
+
 ## Security settings
 
 **The default** (D109; [sandbox.md](sandbox.md#the-default)): code runs in a Web Worker inside an

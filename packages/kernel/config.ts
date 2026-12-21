@@ -740,6 +740,24 @@ export function configure(given: ConfigureOptions): void {
   if (frozen) checkFrozen(next, now);
   checkIntegrity(next);
   now = Object.freeze(next);
+  for (const listener of [...listeners])
+    try {
+      listener();
+    } catch (error) {
+      globalThis.reportError?.(error);
+    }
+}
+
+/** Who hears of each `configure()`. */
+const listeners = new Set<() => void>();
+
+/**
+ * Calls `listener` after each `configure()` that did not throw, until the function it returns is
+ * called: what a playground shows by the page's settings (the size Run names, D160) follows them.
+ */
+export function onConfigure(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 const sameRemote = (a: RemoteSettings, b: RemoteSettings | undefined): boolean =>

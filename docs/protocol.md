@@ -125,7 +125,8 @@ added without a new version.
   downloads only the files of the workers it starts. A worker serving `outputs` therefore must
   work without the `lsp` worker having run, and a file both list is fetched once. A role no
   worker serves is answered by the first worker.
-- **`variants`** are tried in order. The host takes the first whose `requires` all hold and
+- **`variants`** are tried in order. A site may leave some out (docs/sites.md, "Which variant
+  runs"), and what follows holds for the rest. The host takes the first whose `requires` all hold and
   whose `probes` (WebAssembly features: `gc`, `exceptions`, `exnref`, `tail-calls`, `jspi`,
   `simd`, `memory64`, `multi-memory`) all validate in the reader's browser. A requirement is
   judged once, when the engine first starts, by feature and never by the browser's name; a
@@ -910,7 +911,7 @@ the same package. `itemsToMarkdown` (Markdown for a host's own document), `valid
 code or a foreign package gave the items (a `RunResult` is the run's `RunInfo` and its snapshots by output; a `CodeRange` is a range of the reader's code, or of a `HiddenPart`, `setup` or `prelude`, with offsets
 and positions; a `RangeInput` is one with either); `validateSnapshot`
 gives a `SnapshotCheck` and `toStorable` drops what a stored snapshot may not hold. `Fallback` is
-why a package's first variant did not run: a requirement does not hold (`unmet`, with `requires`
+why a package's first variant did not run: the site left it out (`excluded`), a requirement does not hold (`unmet`, with `requires`
 and the reason), its probes fail (`missing`), or the frame refused it (`refused`). A
 `SkippedVariant` is one variant passed over, a `Fallback` with its `index`.
 

@@ -265,7 +265,8 @@ A directory with a package that has a threaded build also holds `frame/threads/`
 ([sandbox.md](sandbox.md#threads)). The rendered rules send those documents, and no other file,
 `Document-Isolation-Policy: isolate-and-require-corp`, `Cross-Origin-Embedder-Policy: require-corp`
 and `Cross-Origin-Resource-Policy: cross-origin`. There is nothing to set up. On a host without headers
-the package's next variant runs.
+the package's next variant runs, and a site's `variants: { … : "threads" }`
+([sites.md](sites.md#which-variant-runs)) does not change that: it starts no variant the host cannot serve.
 
 Firefox and WebKit run threads only on a page that your site isolates whole, which the elements find
 out by themselves: send the page `Cross-Origin-Opener-Policy: same-origin` and

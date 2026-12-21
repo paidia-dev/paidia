@@ -1,0 +1,94 @@
+/**
+ * What an engine judges once it starts (docs/plan.md D160): which requirements hold, detected; which
+ * frame the variant runs in; and, for an error, why each variant was passed over. What the page
+ * answers before a press is in `./placement.ts`: only the engine's code imports this module, so a
+ * page that runs nothing downloads none of it (D141).
+ */
+
+import type { SkippedVariant } from "../../data/snapshot.ts";
+import {
+  type Manifest,
+  type PlaygroundError,
+  type Variant,
+  variantCount,
+} from "../../protocol/index.ts";
+import { knownUnmet, lets, rowOf, type Unmet } from "./placement.ts";
+import {
+  REQUIREMENT_ROWS,
+  type RequirementFacts,
+  type RequirementRows,
+  requiresAt,
+  type Verdict,
+} from "./requirements.ts";
+
+/** Which workers go to the remote, which of them it refused, and how requirements are judged. */
+export class PlacementState {
+  /**
+   * Why a requirement does not hold: by what the page knows, and from the first start on also by
+   * what that start detected (D160). Never judged again for this engine.
+   */
+  unmet!: Unmet;
+  /** The first start detected the requirements. */
+  detected = false;
+  /** Before the first start: no variant can run here (after it, `FilesState.noVariant` says so). */
+  none = false;
+  /**
+   * Which workers (by index in the manifest) go to the remote though they have a browser variant:
+   * with `prefer: "remote"`, and once no browser variant runs here, every one whose roles the
+   * remote takes (D125). A refusal clears only the workers of the start it ended.
+   */
+  away!: boolean[];
+  /** Why each worker that runs only on the remote was refused there, until it runs. */
+  readonly refusals = new Map<number, PlaygroundError>();
+}
+
+/**
+ * Detects, once, each requirement a variant that may run names and `known` lets hold (each
+ * row's `detect`, D160): at the engine's first start. A detection that throws is unmet with its
+ * error. The result judges by `known` first, then by what was detected.
+ */
+export async function detectUnmet(
+  manifest: Manifest,
+  facts: RequirementFacts,
+  rows: RequirementRows = REQUIREMENT_ROWS,
+): Promise<Unmet> {
+  const named = new Set(
+    Array.from({ length: variantCount(manifest) }, (_, index) => requiresAt(manifest, index))
+      .filter((_, index) => lets(index, facts.variants))
+      .flat(),
+  );
+  const known = knownUnmet(facts, rows);
+  const detected = new Map<string, Verdict>();
+  await Promise.all(
+    [...named].map(async (need) => {
+      const detect = rowOf(rows, need)?.detect;
+      if (known.requirement(need) !== undefined || !detect) return;
+      const verdict = await detect(facts).catch(
+        (error: unknown) =>
+          `its detection failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      detected.set(need, verdict);
+    }),
+  );
+  return {
+    requirement: (need) => known.requirement(need) ?? detected.get(need),
+    variants: known.variants,
+  };
+}
+
+/** Whether these variants run in an isolated frame: one requires what only such a frame gives (D160). */
+export const runsIsolated = (
+  variants: readonly Variant[],
+  rows: RequirementRows = REQUIREMENT_ROWS,
+): boolean =>
+  variants.some((v) => v.requires?.some((need) => rowOf(rows, need)?.isolated === true));
+
+/** Why a variant was passed over, for a developer: what is missing, or whose option left it out. */
+export const reasonOf = (skipped: SkippedVariant, { variants }: Unmet): string =>
+  `variant ${skipped.index}: ${
+    skipped.kind === "unmet"
+      ? skipped.reason
+      : skipped.kind === "excluded" && variants
+        ? `left out by ${variants.said}`
+        : skipped.kind
+  }`;

@@ -6,7 +6,7 @@
  * answers what a playground reads before a press, and keeps what it is told:
  *
  * - the state (`idle`, or `failed` when the chunk did not load), Run's download and where each
- *   worker goes (`./placement.ts`), the site's remote;
+ *   worker goes (`./placement.ts`), by the page's settings as they are when asked, the site's remote;
  * - the documents' text (`./documents.ts`), which admission reads (D149) and which the engine is
  *   told when it is made;
  * - the handlers a connection serves, given to the engine when it is made;
@@ -42,7 +42,7 @@ import {
   placementOf,
   remoteWorkers,
 } from "./placement.ts";
-import { type Isolation, requirementFacts } from "./requirements.ts";
+import { type Allowed, type Isolation, requirementFacts } from "./requirements.ts";
 import {
   type Disposer,
   type Handler,
@@ -66,6 +66,8 @@ export interface HandleOptions {
   readonly foreign?: boolean | undefined;
   /** How the engine gets an isolated frame (D160); absent: it gets none. */
   readonly isolation?: Isolation | undefined;
+  /** Which of the package's variants may run now (D160): asked each time, for the site may say it until the first start. */
+  readonly variants?: (() => Allowed | undefined) | undefined;
   /** Makes the engine, once its code is here. */
   make(code: EngineCode): Engine;
 }
@@ -81,7 +83,6 @@ interface Kept {
 export class EngineHandle {
   readonly manifest: Manifest;
   readonly #options: HandleOptions;
-  readonly #first: ReturnType<typeof firstPlacement>;
   #engine: Engine | undefined;
   #making: Promise<Engine> | undefined;
   #state: EngineState = { kind: "idle" };
@@ -97,12 +98,13 @@ export class EngineHandle {
     const options = own(given);
     this.#options = options;
     this.manifest = options.manifest;
-    this.#first = firstPlacement(
-      options.manifest,
-      options.remote,
-      options.missing ?? missingHere,
-      knownUnmet(requirementFacts(options)),
-    );
+  }
+
+  /** Where a start would put each worker now, and the variant it would run. */
+  get #first(): ReturnType<typeof firstPlacement> {
+    const { manifest, remote, missing = missingHere, variants } = this.#options;
+    const facts = requirementFacts(own({ ...this.#options, variants: variants?.() }));
+    return firstPlacement(manifest, remote, missing, knownUnmet(facts));
   }
 
   get state(): EngineState {
@@ -139,8 +141,8 @@ export class EngineHandle {
   /** What the reader downloads for `roles` (`Engine.downloadOf`). */
   downloadOf(roles: readonly Role[]): { variant: number; runtime: string; bytes: number } {
     if (this.#engine) return this.#engine.downloadOf(roles);
-    const { variant, away } = this.#first;
-    return downloadOf(this.manifest, variant, placementOf(this.manifest, away), roles);
+    const { choice, away } = this.#first;
+    return downloadOf(this.manifest, choice.index, placementOf(this.manifest, away), roles);
   }
 
   /** What the two sides named at `initialize`: nothing before the engine. */

@@ -7,7 +7,7 @@ const kernel = join(import.meta.dirname, "..");
 /**
  * The modules of the directory that other files of the kernel may import: they hold no record. The
  * handle holds an engine, whose public members a connection reaches through admission (D141); the
- * requirements are a table of judgments (D160).
+ * requirements are a table of judgments, and what an option leaves of a package (D160).
  */
 const OPEN = ["handle.ts", "load.ts", "requirements.ts", "rows.ts"];
 

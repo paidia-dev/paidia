@@ -14,6 +14,7 @@ import {
   defaultBase,
   frameSettings,
   freezeSandbox,
+  onConfigure,
   SECTIONS,
   type SandboxOptions,
   sandboxSettings,
@@ -49,6 +50,26 @@ describe("configure({ defaults }) (D118)", () => {
     expect(settings().defaults).toEqual({ editor: "basic", autorun: true });
     configure({ defaults: { editor: "plain" } });
     expect(settings().defaults).toEqual({ editor: "plain", autorun: true });
+  });
+});
+
+describe("onConfigure()", () => {
+  it("hears each call that did not throw, whatever another listener does, until it is taken away", () => {
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    let heard = 0;
+    const offs = [
+      onConfigure(() => {
+        throw new Error("a listener's");
+      }),
+      onConfigure(() => heard++),
+    ];
+    configure({});
+    expect(() => configure({ base: 5 } as never)).toThrow(TypeError);
+    expect([heard, reported.mock.calls.length]).toEqual([1, 1]);
+    for (const off of offs) off();
+    configure({});
+    expect([heard, reported.mock.calls.length]).toEqual([1, 1]);
   });
 });
 

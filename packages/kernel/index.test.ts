@@ -19,6 +19,7 @@ const KERNEL_EXPORTS = [
   "isAutorun",
   "isReaderPress",
   "markupText",
+  "onConfigure",
   "open",
   "prepareEngine",
   "serve",

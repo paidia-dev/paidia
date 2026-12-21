@@ -2,7 +2,9 @@
  * A package's variants chosen by requirement (docs/plan.md D160), in each browser: the `variants`
  * package's first variant needs threads, which this site turned off, so the second runs; the
  * snapshot says which and why, and the pane says what it lacks in the package's words. Alone, the
- * first variant runs nowhere here: the reader is told, and no worker is fetched or started.
+ * first variant runs nowhere here: the reader is told, and no worker is fetched or started. What
+ * a site leaves out (`configure({ variants })`) is tried on the `threads` package, whose first
+ * variant this browser could run.
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,10 +14,13 @@ import { assemble } from "../packages/build/assemble.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildFrames } from "../packages/frame/build.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
+import { sharePayload } from "./escape-table.ts";
 
 const root = join(import.meta.dirname, "..");
 let dir: string;
 let server: TestServer;
+/** The `threads` package, with threads on: a page per option. */
+let threaded: TestServer;
 
 // The package, and a copy of it with its first variant alone, on a site of their own.
 test.beforeAll(async () => {
@@ -38,21 +43,38 @@ test.beforeAll(async () => {
   const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
   const out = join(dir, "site");
   await assembleSite({ out, frames, element, packages: [both, alone], threads: "off" });
-  const page = (language: string) =>
+  const page = (language: string, script = "/element/sandbox.js") =>
     [
       "<!doctype html>",
       `<html lang="en"><head><meta charset="utf-8"><title>${language}</title>`,
-      '<script type="module" src="/element/sandbox.js"></script></head><body><main>',
-      `<paidia-playground id="v" language="${language}" base="/">hello</paidia-playground>`,
+      `<script type="module" src="${script}"></script></head><body><main>`,
+      `<paidia-playground id="v" language="${language}" base="/" share="v">hello</paidia-playground>`,
       "</main></body></html>",
     ].join("\n");
   await writeFile(join(out, "both.html"), page("variants"));
   await writeFile(join(out, "alone.html"), page("variants-alone"));
   server = await startTestServer({ dir: out });
+  const threads = join(dir, "threads");
+  await cp(join(root, "tests", "packages", "threads"), threads, { recursive: true });
+  await assemble(threads, JSON.parse(await readFile(join(threads, "source.json"), "utf8")));
+  const isolating = join(dir, "isolating");
+  await assembleSite({ out: isolating, frames, element, packages: [threads] });
+  for (const option of ["single", "threads"]) {
+    await writeFile(join(isolating, `${option}.html`), page("threads", `/${option}.js`));
+    await writeFile(
+      join(isolating, `${option}.js`),
+      `import { configure } from "/element/index.js";
+configure({ variants: { threads: "${option}" } });
+await import("/element/define.js");
+`,
+    );
+  }
+  threaded = await startTestServer({ dir: isolating });
 });
 
 test.afterAll(async () => {
   await server?.close();
+  await threaded?.close();
   if (dir) await rm(dir, { recursive: true, force: true });
 });
 
@@ -104,4 +126,38 @@ test("tells the reader when no variant runs here, and starts no worker", {
     requested.filter((path) => path.endsWith("worker.js") || path.includes("/blobs/")),
   ).toEqual([]);
   expect(await page.locator("iframe").count()).toBe(0);
+});
+
+/** What a page asked for of the isolated frames. */
+const isolated = (log: string[]) => log.filter((r) => r.startsWith("GET /frame/threads/"));
+
+test("a site that says single runs the variant without threads, in the default's frame", async ({
+  page,
+}) => {
+  await page.goto(`${threaded.url}/single.html`);
+  threaded.requests();
+  const v = page.locator("#v");
+  await v.locator(".pg-run").click();
+  await expect(v.locator(".pg-output")).toContainText("one worker counted");
+  expect(await variant(v)).toMatchObject({ index: 1, skipped: [{ index: 0, kind: "excluded" }] });
+  // Nor is a frame opened to find out whether it could have run.
+  expect(isolated(threaded.requests())).toEqual([]);
+});
+
+test("a site that says threads gives foreign code none, and nothing in their place", async ({
+  page,
+}) => {
+  await page.goto(`${threaded.url}/threads.html`);
+  const v = page.locator("#v");
+  await v.locator(".pg-run").click();
+  await expect(v.locator(".pg-output")).toContainText("two workers counted");
+  const link = await sharePayload(page, "threads", "7");
+  await page.goto("about:blank");
+  threaded.requests();
+  await page.goto(`${threaded.url}/threads.html#pg.v=${link}`);
+  await expect(v.locator(".cm-content")).toContainText("7");
+  await v.locator(".pg-run").click();
+  await expect(v.locator(".pg-output")).toContainText("This language cannot run here.");
+  expect(isolated(threaded.requests())).toEqual([]);
+  await expect(page.locator("iframe")).toHaveCount(0);
 });

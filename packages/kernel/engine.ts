@@ -14,6 +14,7 @@
  * - `engine/documents.ts`: the text of the open documents, for a restart to replay;
  * - `engine/files.ts`: the variant in use, and its files;
  * - `engine/generation.ts`: the workers that run together, until a restart or `close()`;
+ * - `engine/judge.ts`: what a start detects of the variants' requirements;
  * - `engine/placement.ts`: which variant, which workers run on the site's remote, and what Run
  *   downloads;
  * - `engine/runs.ts`: a request under its limit, and the watchdog;
@@ -48,17 +49,22 @@ import {
 import type { Channel } from "./channel.ts";
 import { DocumentsState, trackDocument } from "./engine/documents.ts";
 import { FilesState } from "./engine/files.ts";
+import { PlacementState } from "./engine/judge.ts";
 import { type EngineParts, setState } from "./engine/parts.ts";
 import {
   downloadOf,
   firstPlacement,
   knownUnmet,
   missingHere,
-  PlacementState,
   placementOf,
   remoteWorkers,
 } from "./engine/placement.ts";
-import { type Isolation, requirementFacts, type RequirementRows } from "./engine/requirements.ts";
+import {
+  type Allowed,
+  type Isolation,
+  requirementFacts,
+  type RequirementRows,
+} from "./engine/requirements.ts";
 import { callWorkers, RunsState, runRequest, watchRequest } from "./engine/runs.ts";
 import {
   activateRoles,
@@ -142,6 +148,8 @@ export interface EngineOptions {
   foreign?: boolean;
   /** How this engine gets an isolated frame (D160); absent: it gets none. */
   isolation?: Isolation | undefined;
+  /** Which of the package's variants may run (D160); absent: all of them. */
+  variants?: Allowed | undefined;
   /**
    * How each requirement is judged where these workers run (D160); default: in the frames a page
    * opens (`REQUIREMENT_ROWS`). The Node entry's launcher starts worker threads, which share
@@ -240,6 +248,7 @@ export class Engine {
     me.placement.away = first.away;
     me.files.variant = options.variant ?? first.variant;
     if (options.variant === undefined) {
+      me.placement.none = first.choice.index === undefined;
       me.files.fallbackInfo = first.fallbackInfo;
       me.files.skipped = [...first.choice.skipped];
     }
@@ -296,9 +305,10 @@ export class Engine {
    */
   downloadOf(roles: readonly Role[]): { variant: number; runtime: string; bytes: number } {
     const { files, placement } = this.#m;
+    const none = placement.detected ? files.noVariant !== undefined : placement.none;
     return downloadOf(
       this.manifest,
-      files.variant,
+      none ? undefined : files.variant,
       placementOf(this.manifest, placement.away),
       roles,
     );
