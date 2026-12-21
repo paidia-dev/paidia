@@ -54,10 +54,9 @@ import {
   documentLayout,
   hidden,
   insertText,
+  load,
   loadStored,
   loadText,
-  provenanceIs,
-  setCode,
   trust,
 } from "./document.ts";
 import {
@@ -466,11 +465,10 @@ export class Model extends EventTarget {
     const original = this.#m.document.original;
     this.#m.document.nextBy = "host";
     try {
-      setCode(this.#m, "host", original, (editor) => editor.setText(original));
+      load(this.#m, "host", original, "page", (editor) => editor.setText(original));
     } finally {
       this.#m.document.nextBy = undefined;
     }
-    provenanceIs(this.#m, "page");
     await Promise.all(
       [...this.#m.hosts.hooks.reset].map(async (reset) => {
         await reset();

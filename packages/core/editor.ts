@@ -442,8 +442,11 @@ export interface EditorOptions {
    * Each local transaction that changed the code: its changes, against the
    * code before it (offsets in the code, not the document), and the code after it. `typed`: the
    * reader's own typing, pasting or deleting (not undo, redo, a format, a completion or a fix).
+   * `history`: a step of the editor's undo history, back or forth. In a document that held
+   * foreign text the step makes the code foreign again (D115); an editor that leaves this out
+   * has only a step back to that whole text recognized.
    */
-  onLocalChange?: (changes: TextChange[], text: string, typed: boolean) => void;
+  onLocalChange?: (changes: TextChange[], text: string, typed: boolean, history?: boolean) => void;
   /** The editor takes focus. */
   onFocus?: () => void;
   /** Accessible name, the site's own text. */
@@ -521,7 +524,8 @@ const reported = StateField.define<readonly ShownDiagnostic[]>({
  * What the model needs of an editor (D114): the interface a site's own editor implements
  * (`attach(host, { editor })`); the built-in one is `createEditor`. What the features draw
  * (the session's diagnostics and completion, the marks) comes as editor parts through
- * `extend()`; an adapter without it draws none.
+ * `extend()`; an adapter without it draws none. An editor with an undo of its own says which
+ * changes are its steps (`onLocalChange`'s `history`), as they may bring a stranger's text back.
  */
 export interface EditorAdapter {
   /**
@@ -740,6 +744,7 @@ export function createEditor(options: EditorOptions): Editor {
                 tr.isUserEvent("input.paste") ||
                 tr.isUserEvent("input.drop") ||
                 tr.isUserEvent("delete"),
+              tr.isUserEvent("undo") || tr.isUserEvent("redo"),
             );
           }
           options.onChange?.(code(u.state.doc), remote);

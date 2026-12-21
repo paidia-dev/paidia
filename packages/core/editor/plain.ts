@@ -290,12 +290,18 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     typed: boolean,
     local: boolean,
     changes?: readonly TextChange[],
+    history = false,
   ) => {
     last = field.value;
     grow();
     drawLines();
     if (local)
-      options.onLocalChange?.(changes ? [...changes] : diffText(before, full), full, typed);
+      options.onLocalChange?.(
+        changes ? [...changes] : diffText(before, full),
+        full,
+        typed,
+        history,
+      );
     options.onChange?.(full, !local);
   };
 
@@ -303,11 +309,12 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     const before = last;
     if (field.value === before) return;
     // Undo and redo are not the reader's typing; a paste, a drop, a deletion and a correction are.
-    const typed = !(event as InputEvent).inputType?.startsWith("history");
+    const history = (event as InputEvent).inputType?.startsWith("history") === true;
+    const typed = !history;
     const was = full;
     if (!shownAt) {
       full = field.value;
-      changed(was, typed, true);
+      changed(was, typed, true, undefined, history);
       return;
     }
     const changes = diffText(before, field.value).flatMap(toCodeChanges);
@@ -320,7 +327,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       field.value = shownText();
       field.setSelectionRange(toField(at), toField(at));
     } else shownText();
-    changed(was, typed, true, changes);
+    changed(was, typed, true, changes, history);
   });
   field.addEventListener("scroll", () => {
     if (layer) layer.scrollLeft = field.scrollLeft;

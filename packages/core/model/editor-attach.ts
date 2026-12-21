@@ -14,7 +14,7 @@ import type { EditorAdapter, EditorFactory } from "../editor.ts";
 import type { ExtensionSlot } from "../editor/extend.ts";
 import type { LinesModule, PlainEditor } from "../editor/plain.ts";
 import type { MessageKey } from "../i18n.ts";
-import { codeChanged, editorPrefix, localChange, trust } from "./document.ts";
+import { codeChanged, editorPrefix, historyMoved, localChange, trust } from "./document.ts";
 import { asError } from "./errors.ts";
 import type { CodeLines, Disposer, EditorContext, EditorPart, LinesContext } from "./feature.ts";
 import { installed } from "./hosts.ts";
@@ -602,7 +602,8 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
       me.attach.codeStart = start;
       editorPartsChanged(me);
     },
-    onLocalChange: (changes, text, typed) => {
+    onLocalChange: (changes, text, typed, history) => {
+      if (history) historyMoved(me);
       me.document.lastTyped = typed;
       localChange(me, changes, text, me.document.nextBy ?? "reader");
     },

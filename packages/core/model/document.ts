@@ -45,6 +45,11 @@ export class DocumentState {
   hostOwned = false;
   /** Who wrote the code (D105). */
   provenance: Provenance = "page";
+  /**
+   * The hash of the text that other text last took the place of while the document was foreign;
+   * none if it never was. An editor's undo history may hold any part of such a text (`historyMoved`).
+   */
+  foreignWas: string | undefined;
   /** When (`performance.now()`) the composed text or its provenance last changed: a press before it admits nothing (D115). */
   since = 0;
   textKey = "";
@@ -161,6 +166,44 @@ function readerWrote(me: Parts): void {
   if (me.document.provenance !== "foreign") provenanceIs(me, "reader");
 }
 
+/**
+ * The editor went a step back or forth in its history. In a document that held foreign text the
+ * step may bring any part of it back, so the document is foreign again (D115), also when the step
+ * undid the reader's own typing. What the step inserted does not tell: taking text away from the
+ * site's code can leave the stranger's.
+ */
+export function historyMoved(me: Parts): void {
+  if (me.document.foreignWas !== undefined) provenanceIs(me, "foreign");
+}
+
+/** Who may have written a text, the least trusted last. */
+const TRUST: readonly Provenance[] = ["page", "reader", "foreign"];
+
+/** A text's lines, however it breaks them: an editor may hold every break as `\n`. */
+const lines = (text: string): string => text.replace(/\r\n?/g, "\n");
+
+/**
+ * Makes `next`, which `provenance` wrote, the code: a load, by the site or from a store or a link,
+ * and `reset()`. `write`: see `setCode`. At no moment is a text called more trusted than it is:
+ * less trust is said before the write, more after it, and only if the model holds `next` then. An
+ * editor may throw, or an extension of the site's may filter the change: the old text stays what it
+ * was. A foreign text that is replaced is remembered, as an undo may bring it back.
+ */
+export function load(
+  me: Parts,
+  by: "host" | "remote",
+  next: string,
+  provenance: Provenance,
+  write?: (editor: EditorAdapter) => void,
+): void {
+  const was = me.document.provenance;
+  if (was === "foreign") me.document.foreignWas = documentHash(me.model.code);
+  me.session.conn?.admission.dropCarry();
+  if (TRUST.indexOf(provenance) > TRUST.indexOf(was)) provenanceIs(me, provenance);
+  setCode(me, by, next, write);
+  if (lines(me.model.code) === lines(next)) provenanceIs(me, provenance);
+}
+
 export function loadText(
   me: Parts,
   text: string,
@@ -175,11 +218,9 @@ export function loadText(
   me.document.hostOwned = true;
   // The site wrote all of it, unless it says the text is not its own, or it sets the foreign
   // text it already holds (`code = code` keeps `foreign`, D115).
-  if (as === "foreign" || (me.document.provenance === "foreign" && next === me.model.code))
-    provenanceIs(me, "foreign");
-  else provenanceIs(me, "page");
-  me.session.conn?.admission.dropCarry();
-  setCode(me, "host", next);
+  const foreign =
+    as === "foreign" || (me.document.provenance === "foreign" && next === me.model.code);
+  load(me, "host", next, foreign ? "foreign" : "page");
 }
 
 /**
@@ -492,8 +533,11 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   // The reader's own typing, pasting or fix makes the code theirs, unless it is foreign: a
   // foreign document stays foreign through edits (D115). Typing after their first press
   // carries the admission to the new text; any other edit stops it. The site's
-  // `insertText()` does not make the code theirs (D105).
-  if (me.document.nextBy !== "host") readerWrote(me);
+  // `insertText()` does not make the code theirs (D105). The foreign text back whole, and not
+  // typed, is foreign whoever put it there: an editor that does not report its history
+  // (`historyMoved`), or an undo of the site's own.
+  if (!typed && me.document.foreignWas === documentHash(code)) provenanceIs(me, "foreign");
+  else if (me.document.nextBy !== "host") readerWrote(me);
   if (typed) me.session.conn?.admission.carry(before, after);
   else me.session.conn?.admission.dropCarry();
   codeIs(
@@ -534,11 +578,9 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
     return false;
   }
   if (!force && (me.document.hostOwned || me.document.edited)) return true;
-  provenanceIs(me, found.provenance);
-  me.session.conn?.admission.dropCarry();
   // What the sources gave is the code now: the reader has not edited it yet.
   me.document.edited = false;
-  setCode(me, "remote", found.text);
+  load(me, "remote", found.text, found.provenance);
   // The reader's input that came with it (D91).
   me.model.installed("input")?.take(found.input);
   touched(me);
@@ -555,9 +597,8 @@ export function fallbackText(me: Parts, text: string): void {
     ignored(me);
     return;
   }
-  provenanceIs(me, "page");
   me.document.edited = false;
-  setCode(me, "host", text);
+  load(me, "host", text, "page");
   touched(me);
 }
 

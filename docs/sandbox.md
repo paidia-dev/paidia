@@ -64,11 +64,13 @@ where its code came from, and the snapshot says it (`provenance`):
 
 A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
 builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
-with the same foreign text keeps it foreign, and `loadText(text, { provenance })` states one. The
-reader's own typing after their first press on that document carries what they admitted. A
-stored entry is foreign unless it says it is the reader's: the built-in storage saves foreign
-text the reader edited as foreign, so it is foreign again after a reload, and a custom adapter's
-entry says so itself.
+with the same foreign text keeps it foreign, and `loadText(text, { provenance })` states one. It
+also stays foreign if the editor does not take the new text (an extension of yours filters it).
+After `reset()` or the site's other text, an undo or redo in the editor makes it foreign again,
+whatever the step changes: the editor's history may hold the foreign text. The reader's own typing
+after their first press on that document carries what they admitted. A stored entry is foreign
+unless it says it is the reader's: the built-in storage saves foreign text the reader edited as
+foreign, so it is foreign again after a reload, and a custom adapter's entry says so itself.
 
 What a foreign document printed stays foreign when the site then gives other code: the output's
 snapshot says `foreign: true` until another run fills it, also in a copy your site stores and gives

@@ -8,12 +8,16 @@ import { Admission } from "../kernel/admit.ts";
 import type { By } from "../kernel/index.ts";
 import { type CorePort, coreFeature } from "./model/core-port.ts";
 import type { FeatureHost } from "./model/feature.ts";
+import { EditorState } from "@codemirror/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
 import { configure } from "../kernel/config.ts";
 import type { EngineState } from "../kernel/engine.ts";
+import { applyTextChanges, diffText } from "./changes.ts";
+import type { EditorAdapter, EditorOptions } from "./editor.ts";
+import { extender } from "./editor/extend.ts";
 import { createPlayground } from "./facade.ts";
-import { encodeProgram } from "./storage.ts";
+import { encodeProgram, noStorage } from "./storage.ts";
 import { type FakeRegistry, fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
 /** Stands for the reader's press under Node (D115). */
@@ -114,13 +118,13 @@ const manifest = {
 } as unknown as Manifest;
 
 /** A registry of one package whose engine is `engine`; `foreign()` makes one with its own. */
-function fake(name: string, made: FakeEngine[]): FakeRegistry {
+function fake(name: string, made: FakeEngine[], of: Manifest = manifest): FakeRegistry {
   const engine = new FakeEngine(name);
   made.push(engine);
-  const language = fakeLanguage({ manifest, engine });
+  const language = fakeLanguage({ manifest: of, engine });
   return fakeRegistry(
     async () => language,
-    () => fake(`${name}/foreign`, made),
+    () => fake(`${name}/foreign`, made, of),
   );
 }
 
@@ -306,6 +310,200 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
         expect(Object.isFrozen(given)).toBe(true);
       }
     expect(seen).not.toContain(press);
+    pg.dispose();
+  });
+});
+
+/**
+ * An editor of the site's own, with no page. `change` is the reader's: what they type, or what a
+ * step of the editor's history (`history`) or anything else (`other`) makes of the text. `takes`:
+ * the text it holds after the model wrote one.
+ */
+function siteEditor(takes = (next: string) => next) {
+  let text = "";
+  let options: EditorOptions | undefined;
+  const write = (next: string, how: "typed" | "history" | "other" | "remote") => {
+    const changes = diffText(text, next);
+    text = next;
+    if (how !== "remote")
+      options?.onLocalChange?.(changes, text, how === "typed", how === "history");
+    options?.onChange?.(text, how === "remote");
+  };
+  const editor: Partial<EditorAdapter> = {
+    text: () => text,
+    selection: () => ({ from: 0, to: 0 }),
+    destroy: () => {},
+    applyLocal: (changes) => write(applyTextChanges(text, changes), "other"),
+    applyRemote: (changes) => write(takes(applyTextChanges(text, changes)), "remote"),
+    setText: (next) => write(takes(next), "other"),
+  };
+  return {
+    make(given: EditorOptions): EditorAdapter {
+      options = given;
+      text = given.doc;
+      return editor as EditorAdapter;
+    },
+    change: write,
+  };
+}
+
+/** CodeMirror with no view: the model's writes, through what `editorExtensions` added to it. */
+function stateEditor(options: EditorOptions): EditorAdapter {
+  let state = EditorState.create({ doc: options.doc });
+  const text = () => state.doc.toString();
+  const write = (changes: ReturnType<typeof diffText>, remote: boolean) => {
+    state = state.update({ changes }).state;
+    if (!remote) options.onLocalChange?.(changes, text(), false);
+    options.onChange?.(text(), remote);
+  };
+  const editor: Partial<EditorAdapter> = {
+    extend: extender((spec) => {
+      state = state.update(spec).state;
+    }),
+    text,
+    selection: () => ({ from: 0, to: 0 }),
+    destroy: () => {},
+    applyRemote: (changes) => write([...changes], true),
+    setText: (next) => write(diffText(text(), next), false),
+  };
+  return editor as EditorAdapter;
+}
+
+describe("a stranger's text that the reader's undo brings back (D115)", () => {
+  const made = async (
+    foreign: boolean,
+    {
+      make,
+      language = manifest,
+      ...options
+    }: { make?: typeof stateEditor; editorExtensions?: unknown[]; language?: Manifest } = {},
+  ) => {
+    vi.stubGlobal("location", { href: "https://site.test/", hash: "" });
+    if (foreign) await link("evil()");
+    const editor = siteEditor();
+    const pg = createPlayground({
+      ...options,
+      language: "toy",
+      code: "ok()",
+      scope: scoped(fake("page", [], language)),
+      share: "a",
+      storage: {
+        ...noStorage(),
+        load: async (key) =>
+          key === "mine"
+            ? { language: "toy", files: [{ name: "main", text: "ok()" }], provenance: "reader" }
+            : undefined,
+      },
+      storageKey: "none",
+    });
+    await pg.ready;
+    await pg.attach({} as HTMLElement, { editor: make ?? editor.make });
+    expect(pg.provenance).toBe(foreign ? "foreign" : "page");
+    return { pg, editor };
+  };
+  const refused = expect.objectContaining({ code: "foreign-code" });
+  type Made = Awaited<ReturnType<typeof made>>;
+  /** What takes the place of the foreign text. */
+  const LOWERED: Record<string, (pg: Made["pg"]) => unknown> = {
+    "reset()": (pg) => pg.reset(),
+    "code =": (pg) => {
+      pg.code = "ok()";
+    },
+    "loadText()": (pg) => pg.loadText("ok()"),
+    "the reader's stored program": async (pg) =>
+      (await pg.feature("storage")).openKey("mine", "fallback()"),
+    "a key nothing is stored under": async (pg) =>
+      (await pg.feature("storage")).openKey("nothing", "ok()"),
+  };
+
+  it.each(Object.entries(LOWERED))("is foreign again after %s", async (_name, lower) => {
+    const { pg, editor } = await made(true);
+    for (const undo of [
+      // A step of the editor's history: any part of the earlier text counts, not the whole alone.
+      () => editor.change("ok(evil", "history"),
+      // An editor that does not say so, and an undo of the site's own: the whole text.
+      () => editor.change("evil(1)", "other"),
+      () => pg.applyChanges(diffText("ok(2)", "evil(1)"), { as: "reader" }),
+    ]) {
+      editor.change("evil(1)", "typed");
+      expect(pg.provenance).toBe("foreign");
+      await lower(pg);
+      expect(pg.provenance).not.toBe("foreign");
+      // What the reader types is theirs, also the same text again.
+      editor.change("evil(1)", "typed");
+      editor.change("ok(2)", "typed");
+      expect(pg.provenance).toBe("reader");
+      undo();
+      expect(pg.provenance).toBe("foreign");
+      await expect(pg.run()).rejects.toEqual(refused);
+    }
+    pg.dispose();
+  });
+
+  it.each(Object.entries(LOWERED))(
+    "is nobody else's to a listener during %s",
+    async (_name, lower) => {
+      const [worker] = manifest.workers;
+      const language = { ...manifest, workers: [{ ...worker, serves: ["outputs", "lsp"] }] };
+      const { pg } = await made(true, { language: language as Manifest });
+      // The press starts the language server; its end is a state the listeners hear of at once.
+      await pg.run(undefined, { by: reader });
+      await vi.waitFor(() => expect(pg.state.server).toBe("ready"));
+      const heard: string[] = [];
+      pg.addEventListener("playground-state", () => heard.push(`${pg.provenance}: ${pg.code}`));
+      await lower(pg);
+      expect(pg.provenance).not.toBe("foreign");
+      expect(heard).not.toEqual([]);
+      expect(heard.filter((said) => /^(page|reader): evil/.test(said))).toEqual([]);
+      pg.dispose();
+    },
+  );
+
+  /** Editors that do not take the site's text: what they hold after the write, or an error. */
+  const REFUSING: Record<string, Parameters<typeof made>[1]> = {
+    "throws at the write": {
+      make: siteEditor(() => {
+        throw new RangeError("no");
+      }).make,
+    },
+    "takes a part of it": { make: siteEditor(() => "ok() evil()").make },
+    "has a change filter from editorExtensions": {
+      make: stateEditor,
+      editorExtensions: [EditorState.changeFilter.of(() => false)],
+    },
+  };
+
+  it.each(Object.entries(REFUSING))(
+    "stays foreign in an editor that %s",
+    async (_name, options) => {
+      const { pg } = await made(true, options);
+      for (const lower of Object.values(LOWERED)) {
+        await Promise.resolve()
+          .then(() => lower(pg))
+          .catch(() => {});
+        expect(pg.code).toContain("evil()");
+        expect(pg.provenance).toBe("foreign");
+      }
+      await expect(pg.run()).rejects.toEqual(refused);
+      pg.dispose();
+    },
+  );
+
+  it("is the site's in an editor that holds its line breaks another way", async () => {
+    const { pg } = await made(true, { make: stateEditor });
+    pg.code = "a()\r\nb()";
+    expect(pg.code).toBe("a()\nb()");
+    expect(pg.provenance).toBe("page");
+    pg.dispose();
+  });
+
+  it("leaves a document that was never foreign the reader's", async () => {
+    const { pg, editor } = await made(false);
+    editor.change("mine()", "typed");
+    await pg.reset();
+    editor.change("mine()", "history");
+    expect(pg.provenance).toBe("reader");
+    await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
     pg.dispose();
   });
 });
