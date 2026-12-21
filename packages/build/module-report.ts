@@ -4,14 +4,17 @@
  * playground of a package downloads, by phase, with each one's brotli size from the built
  * `element/` directory. `paidia site` and `paidia check` print it (`--modules`, `--json`).
  *
- * What the package declares decides the item views (one per kind its outputs list) and the
- * language-server modules (a worker that serves `lsp`). The editor rung, the features a page asks
- * for and the site's own views are the page's: the report lists the default page, the `basic`
- * editor included, and names what it left out.
+ * What the package declares decides the item views (one per kind its outputs list), the pane of its
+ * groups (D174) and the language-server modules (a worker that serves `lsp`). The editor rung, the
+ * features a page asks for and the site's own views are the page's: the report lists the default
+ * page, the `basic` editor included, and names what it left out.
  */
 import { MODULES, type Phase } from "../element/modules.ts";
 import { measure } from "../element/sizes.ts";
 import type { KnownKind, Manifest } from "../protocol/index.ts";
+
+/** What of a manifest decides the modules. */
+type Deciding = Pick<Manifest, "outputs" | "groups" | "workers">;
 
 /**
  * The module that draws each kind of the protocol, none for text the pane draws itself (its tags
@@ -55,13 +58,14 @@ export interface ModuleReport {
 }
 
 /** The modules of `modules.ts` that a playground of `manifest` loads, in load order. */
-export function moduleNames(manifest?: Pick<Manifest, "outputs" | "workers">): string[] {
+export function moduleNames(manifest?: Deciding): string[] {
   const names = new Set<string>(PAGE);
   for (const output of manifest?.outputs ?? [])
     for (const kind of output.kinds) {
       const view = Object.hasOwn(VIEW_OF, kind) ? VIEW_OF[kind as KnownKind] : "view-frame";
       if (view) names.add(view);
     }
+  if (manifest?.groups?.length) names.add("arranged");
   if (manifest?.workers.some((w) => w.serves.includes("lsp")))
     for (const name of ["lsp", "editor-lsp"]) names.add(name);
   const all = new Set<string>();
@@ -78,7 +82,7 @@ export function moduleNames(manifest?: Pick<Manifest, "outputs" | "workers">): s
 /** The report for one package (or, with no manifest, the default page) over a built `element/` directory. */
 export function moduleReport(
   elementDir: string,
-  manifest?: Pick<Manifest, "id" | "outputs" | "workers">,
+  manifest?: Deciding & Pick<Manifest, "id">,
 ): ModuleReport {
   const sizes = measure(elementDir).modules;
   const modules = moduleNames(manifest).flatMap((name) => {

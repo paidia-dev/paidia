@@ -8,6 +8,7 @@ const manifest = {
   id: "acme",
   outputs: [
     {
+      id: "run",
       kinds: ["text/plain", "application/vnd.playground.table+json", "application/vnd.acme.x+json"],
     },
   ],
@@ -23,6 +24,9 @@ describe("module report", () => {
     expect(names).toContain("lsp");
     expect(names).not.toContain("view-graph");
     expect(moduleNames()).not.toContain("lsp");
+    expect(names).not.toContain("arranged");
+    const groups = [{ id: "all", title: "All", shows: ["run"] }];
+    expect(moduleNames({ ...(manifest as object), groups } as never)).toContain("arranged");
     // The views a kind loads; the pane draws text itself.
     const views = (kind: string) =>
       moduleNames({ outputs: [{ kinds: [kind] }], workers: [] } as never).filter((n) =>
