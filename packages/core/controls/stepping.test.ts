@@ -13,7 +13,7 @@ import { step, stepBack, stepTo } from "./stepping.ts";
 
 const t = Object.assign((key: string) => `<${key}>`, { lang: "en" }) as never;
 
-const snap = (state: Partial<ControlSnapshot["state"]> = {}): ControlSnapshot => ({
+const snap = (state: Partial<ControlSnapshot["state"]> = {}, steps = true): ControlSnapshot => ({
   phase: "mounted",
   outputs: {},
   progress: {},
@@ -22,6 +22,7 @@ const snap = (state: Partial<ControlSnapshot["state"]> = {}): ControlSnapshot =>
   keymap: undefined,
   examples: 0,
   capabilities: NO_CAPABILITIES,
+  steps,
   language: { name: "Steps", download: 0, foreign: false, outputs: [] },
   state: {
     package: "loaded",
@@ -44,7 +45,8 @@ function playground(stepping = true) {
     },
   }));
   const pg = {
-    snapshot: stepping ? { checking: [] } : {},
+    // As once the package is loaded, before the feature's keys are in.
+    snapshot: { language: { steps: stepping } },
     selection: { from: 3, to: 7 } as CodeRange,
     feature,
   } as unknown as PlaygroundCore;
@@ -65,12 +67,12 @@ describe("the step controls", () => {
   });
 
   it("are not there once the package is loaded and does not step, as Format without a server", () => {
-    const none = { ...snap(), steps: false };
+    const none = snap({}, false);
     for (const control of [step, stepBack, stepTo])
       expect(control.state(none, t)).toEqual({ label: "", hidden: true });
     // While the package loads it may still step: each is there and cannot be pressed.
-    expect(step.state({ ...snap({ package: "loading" }), steps: false }, t).disabled).toBe(true);
-    expect(step.state({ ...snap(), steps: true }, t).hidden).toBeUndefined();
+    expect(step.state(snap({ package: "loading" }, false), t).disabled).toBe(true);
+    expect(step.state(snap(), t).hidden).toBeUndefined();
   });
 
   it("step on, back and to the cursor with the press's event, and never reject", async () => {
@@ -86,9 +88,26 @@ describe("the step controls", () => {
     ]);
   });
 
+  it("keep a press made while the feature loads: it steps once the feature is in", async () => {
+    const { pg, steps, feature } = playground();
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const api = await feature();
+    feature.mockImplementation(async () => {
+      await arrived;
+      return api;
+    });
+    const pressed = step.press?.(pg, undefined, snap());
+    await Promise.resolve();
+    expect(steps).toEqual([]);
+    arrive();
+    await pressed;
+    expect(steps).toEqual([["next", { by: "host" }]]);
+  });
+
   it("do nothing on a playground whose package does not step: no feature, no engine", async () => {
     const { pg, feature } = playground(false);
-    await step.press?.(pg, undefined, snap());
+    for (const steps of [false, undefined]) await step.press?.(pg, undefined, { ...snap(), steps });
     expect(feature).not.toHaveBeenCalled();
   });
 

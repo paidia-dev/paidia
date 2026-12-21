@@ -195,8 +195,8 @@ export interface LazyControl {
   readonly load: () => Promise<Control>;
 }
 
-/** Whether the playground's package steps: its `steps` feature is in (D95). */
-const steps = (pg: PlaygroundCore) => pg.snapshot.checking !== undefined;
+/** Whether the playground's package steps (D95): its manifest says so, before the feature is in. */
+const steps = (pg: PlaygroundCore) => pg.snapshot.language?.steps === true;
 
 /** A row of the table: the definition itself, or a lazy control's row. */
 export type ControlRow = Control | LazyControl;
@@ -218,7 +218,7 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   reset,
   { name: "reset-session", load: () => import("./session-reset.ts").then((m) => m.resetSession) },
   run,
-  // Their keys only where the package steps (its `steps` feature's keys are in the snapshot, D95).
+  // Their keys only where the package steps (D95).
   {
     name: "step",
     key: "Alt-n",

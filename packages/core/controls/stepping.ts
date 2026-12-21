@@ -12,9 +12,12 @@
  *   on a foreign document the reader presses Run for them. Their keys (`Alt-p`, `Alt-n`,
  *   `Alt-Enter`) press them on every rung, only where the package steps (elsewhere they stay the
  *   editor's), and a key is not the reader's act.
- * - A press does nothing on a playground without the `steps` feature (its package declares no
- *   steps), as on one from `createModel()` that has not installed it: no feature is loaded and no
- *   engine started for it. A step that fails moves nothing.
+ * - A press does nothing in a playground whose package declares no steps: no feature is loaded and
+ *   no engine started for it. Where it does, a press made while the feature's chunk still loads
+ *   waits for it: the control can be pressed once the manifest is there. It is for the text it saw:
+ *   the kernel admits no foreign text that came meanwhile (`since`, D115). On a playground from
+ *   `createModel()` that has not installed the feature it does nothing. A step that fails moves
+ *   nothing.
  */
 import type { MessageKey } from "../i18n.ts";
 import type { Control } from "./control.ts";
@@ -39,9 +42,8 @@ function stepControl(
             disabled: s.state.package !== "loaded" || LOADING.includes(s.state.engine),
             act: "activate",
           },
-    async press(pg, event) {
-      // The feature's keys are in the snapshot once it is in: a package that declares steps.
-      if (pg.snapshot.checking === undefined) return;
+    async press(pg, event, s) {
+      if (s.steps !== true) return;
       try {
         await (await pg.feature("steps")).step(to(pg), { by: event ?? "host" });
       } catch {

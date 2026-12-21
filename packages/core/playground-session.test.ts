@@ -9,6 +9,8 @@ import type { Channel } from "../kernel/channel.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import { readerToken } from "../kernel/node.ts";
 import { echoServer, fake, type Handler } from "./lsp-fake.ts";
+import type { EditorAdapter } from "./editor.ts";
+import type { ServerSide } from "./features/lsp.editor.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
 import type { Model } from "./model/model.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
@@ -20,6 +22,18 @@ vi.mock("../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.get(scope),
 }));
 let rigs = 0;
+
+// The editor's part, whose chunk the test holds back: the commands it was asked to run.
+const part = vi.hoisted(() => ({ in: Promise.resolve(), asked: [] as string[] }));
+vi.mock("./features/lsp.editor.ts", () => ({
+  serverPart: async (_session: unknown, side: ServerSide) => {
+    await part.in;
+    return () => {
+      side.mounted(async (name) => part.asked.push(name) > 0);
+      return [];
+    };
+  },
+}));
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -355,5 +369,30 @@ describe("the model's edits from the server", () => {
     expect(await (await pg.feature("lsp")).applyCodeAction(actions[0] as never)).toBe(false);
     expect(await (await pg.feature("lsp")).rename(4, "y")).toBe(2);
     expect(await (await pg.feature("lsp")).foldingRanges()).toEqual([{ startLine: 0, endLine: 2 }]);
+  });
+
+  it("keeps the toolbar's Rename pressed before the editor has the session's part (D94)", async () => {
+    let arrive = () => {};
+    part.in = new Promise<void>((resolve) => (arrive = resolve));
+    const { pg } = await active({});
+    const lsp = await pg.feature("lsp");
+    // No editor: nothing can ask the reader, now or later.
+    expect(await lsp.command("rename")).toBe(false);
+    const editor = {
+      prefixLines: 0,
+      text: () => "let x = 1",
+      selection: () => ({ from: 0, to: 0 }),
+      setPrefix: () => {},
+      destroy: () => {},
+      extend: () => ({ set: () => {}, remove: () => {} }),
+    } as unknown as EditorAdapter;
+    await pg.attach({} as HTMLElement, { editor: () => editor });
+    expect(pg.state.server).toBe("ready");
+    const pressed = lsp.command("rename");
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(part.asked).toEqual([]);
+    arrive();
+    expect(await pressed).toBe(true);
+    expect(part.asked).toEqual(["rename"]);
   });
 });

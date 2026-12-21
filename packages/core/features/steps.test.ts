@@ -9,8 +9,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readerToken } from "../../kernel/node.ts";
+import type * as Reader from "../../kernel/reader.ts";
 import { applyTextChanges } from "../changes.ts";
 import type * as CodeRanges from "../code-ranges.ts";
+import { controlSnapshot } from "../controls/control.ts";
+import { step } from "../controls/stepping.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import type * as Session from "../model/session.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
@@ -25,6 +28,16 @@ const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.get(scope),
 }));
+// Node makes no trusted event: what the kernel reads of one here, by the event.
+const presses = vi.hoisted(() => new Map<unknown, Reader.Press>());
+vi.mock("../../kernel/reader.ts", async (original) => {
+  const real = await original<typeof Reader>();
+  return {
+    ...real,
+    eventOf: (by: unknown) => (presses.has(by) ? by : real.eventOf(by)),
+    inspect: (by: Event, now?: number) => presses.get(by) ?? real.inspect(by, now),
+  };
+});
 // The `checking` handler converts each set of ranges it is handed once: its calls are counted.
 const handed = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("../code-ranges.ts", async (original) => {
@@ -124,6 +137,43 @@ describe("the steps feature", () => {
     expect(keys(model).checked?.to).toBe(5);
     api.leave();
     expect(keys(model).checked).toBeUndefined();
+  }, 30000);
+
+  it("a press on Step made while the feature loads is for the text it saw: a foreign text that comes meanwhile is not stepped, nor admitted", async () => {
+    /** The reader presses Step, `meanwhile` happens, and only then the feature is in. */
+    const pressed = async (model: Model, api: StepsApi, meanwhile: () => void) => {
+      let arrive = () => {};
+      const arrived = new Promise<void>((resolve) => (arrive = resolve));
+      vi.spyOn(model, "feature").mockImplementation(async () => {
+        await arrived;
+        return api as never;
+      });
+      const click = new Event("click");
+      const none = new Set<string>();
+      presses.set(click, {
+        event: click,
+        stamp: performance.now(),
+        acts: new Set(["activate"]),
+        chord: false,
+        hosts: none,
+        asked: none,
+      });
+      const press = step.press?.(model, click, controlSnapshot(model));
+      meanwhile();
+      arrive();
+      await press;
+    };
+    const foreign = "intro z.\n";
+    const { model, api } = await stepping();
+    await pressed(model, api, () => model.loadText(foreign, { provenance: "foreign" }));
+    expect(keys(model).checked).toBeUndefined();
+    await expect(api.step("next")).rejects.toMatchObject({ code: "foreign-code" });
+    // The same press on a text that was there steps it, the page's or a foreign one.
+    await pressed(model, api, () => {});
+    expect(keys(model).checked?.to).toBe(8);
+    const own = await stepping();
+    await pressed(own.model, own.api, () => {});
+    expect(keys(own.model).checked?.to).toBe(8);
   }, 30000);
 
   it("moves the step back for code set while an editor holds it: the site's and a collaborator's", async () => {

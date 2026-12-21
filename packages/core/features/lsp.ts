@@ -82,6 +82,11 @@ export const lsp = /* @__PURE__ */ coreFeature({
     let offPart: (() => void) | undefined;
     /** The command runners of the editors that show the session now: none, and no editor shows its diagnostics. */
     const shown = new Set<(name: ServerCommand) => Promise<boolean>>();
+    /**
+     * The session's part on its way into an editor, settled once the editor has it or its load
+     * failed: a command pressed meanwhile waits for its runner. None while no editor asked for it.
+     */
+    let arriving: Promise<void> | undefined;
     let closed = false;
 
     const slice = host.slice<LspKeys>({ diagnostics: [], capabilities: NO_CAPABILITIES }, () => ({
@@ -171,6 +176,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
       // The editors let go of the session's part.
       offPart?.();
       offPart = undefined;
+      arriving = undefined;
     }
 
     /** Every editor on the `full` rung draws the session through the feature's part, from now and after each remake. */
@@ -190,7 +196,15 @@ export const lsp = /* @__PURE__ */ coreFeature({
         },
       };
       offPart = host.editor.part({
-        codemirror: { load: () => PART.load().then((make) => make(opened, side)) },
+        codemirror: {
+          load: () => {
+            const made = PART.load().then((make) => make(opened, side));
+            // The core gives the editor the part right after it is made, before the next task.
+            const next = () => new Promise<void>((resolve) => setTimeout(resolve));
+            arriving = made.then(next, next);
+            return made;
+          },
+        },
       });
     }
 
@@ -478,6 +492,8 @@ export const lsp = /* @__PURE__ */ coreFeature({
 
     /** The editor's own box for a request that asks the reader something (the toolbar's Rename and Actions). */
     async function command(name: ServerCommand): Promise<boolean> {
+      // The server is ready before the editor has the session's part.
+      if (shown.size === 0) await arriving;
       const caps = capabilities();
       const offered = name === "rename" ? caps.rename : caps.codeActions;
       // An editor on the `full` rung that shows the session runs it.
