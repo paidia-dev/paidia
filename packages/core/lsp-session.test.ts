@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { hostNegotiation, KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
+import { hostNegotiation, PAGE_KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
 import { type Channel, linkOver, pair } from "../kernel/node.ts";
 import { fake, type Handler, echoServer } from "./lsp-fake.ts";
 import { LspConnection, type LspSession } from "./lsp-session.ts";
@@ -100,7 +100,7 @@ describe("the session's initialize (D84)", () => {
     expect(params["locale"]).toBe("pt-BR");
     expect(
       (params["capabilities"] as { experimental: { playground: unknown } }).experimental.playground,
-    ).toEqual({ version: PROTOCOL_VERSION, kinds: Object.keys(KINDS) });
+    ).toEqual({ version: PROTOCOL_VERSION, kinds: PAGE_KINDS });
     expect(hostNegotiation(params)).toEqual({ features: [], locale: "pt-BR" });
   });
 

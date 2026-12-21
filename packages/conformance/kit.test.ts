@@ -201,6 +201,22 @@ describe.concurrent("the conformance kit", () => {
     expect(text).toMatch(/FAIL server:js: run on world: .*image\/svg\+xml/);
   });
 
+  it("fails an image that names an address beside its file, which a host ignores (D168)", async () => {
+    const image = { base64: "iVBORw0KGgoA", alt: "", src: "https://example.org/a.png" };
+    const dir = await echo((s, source) => {
+      source.outputs[0]?.kinds.push("image/png");
+      return s
+        .replace('"text/x-ansi"]', '"text/x-ansi", "image/png"]')
+        .replace(
+          'kind: "text/plain", data: greeting',
+          `kind: "image/png", data: ${JSON.stringify(image)}`,
+        );
+    });
+    expect(report(await checkPackage(dir, options))).toMatch(
+      /FAIL server:js: run on world: .*image\/png has "src": a host fetches no image/,
+    );
+  });
+
   it("fails a file changed after assembly, and an entry that throws", async () => {
     const dir = await echo((s) => `throw new Error("no luck");\n${s}`);
     await writeFile(join(dir, "data", "greeting.txt"), "changed");

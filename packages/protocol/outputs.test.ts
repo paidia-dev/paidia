@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, it } from "vitest";
-import { checkItem, checkRunInputs, defaultTimeout, outputDecl, produceParams } from "./outputs.ts";
+import {
+  checkItem,
+  checkRunInputs,
+  defaultTimeout,
+  MAX_IMAGE_BOX_SIDE,
+  MAX_IMAGE_DATA_LENGTH,
+  outputDecl,
+  produceParams,
+} from "./outputs.ts";
 import { is } from "./schema.ts";
 
 const ok = (v: unknown) => typeof checkItem(v) !== "string";
@@ -92,6 +100,90 @@ describe("items", () => {
     for (let i = 0; i < 200_000; i++) data = { label: "n", children: [data] };
     const result = checkItem({ kind: "application/vnd.playground.tree+json", data });
     expect(result).toBe("data: nested too deeply");
+  });
+});
+
+describe("raster images (D168)", () => {
+  const base64 = (...bytes: (string | number[])[]) =>
+    Buffer.concat(bytes.map((b) => Buffer.from(b as string, "latin1"))).toString("base64");
+  const webp = (size: number[]) => base64("RIFF", size, "WEBP", "VP8 ");
+  const files = {
+    "image/png": [base64([0x89], "PNG\r\n", [0x1a], "\n", [0, 0, 0, 13], "IHDR", [0, 0])],
+    "image/jpeg": [0xdb, 0xe0, 0xe1, 0xff].map((next) => base64([0xff, 0xd8, 0xff, next], "x")),
+    // The four bytes of the size are any.
+    "image/webp": Array.from({ length: 256 }, (_, b) => webp([b, 255 - b, b ^ 0x5a, b])),
+  };
+  const png = files["image/png"][0] as string;
+  const image = (file: unknown, more: object = {}, kind = "image/png") =>
+    checkItem({ kind, data: { base64: file, alt: "a plot", ...more } });
+
+  it("take a file that begins as its kind does, and no other", () => {
+    for (const kind of Object.keys(files))
+      for (const [other, all] of Object.entries(files))
+        for (const data of all)
+          expect(typeof image(data, {}, kind), `${other} as ${kind}`).toBe(
+            kind === other ? "object" : "string",
+          );
+    // Every bit of a signature counts.
+    const signatures = {
+      "image/png": [0, 1, 2, 3, 4, 5, 6, 7],
+      "image/jpeg": [0, 1, 2],
+      "image/webp": [0, 1, 2, 3, 8, 9, 10, 11],
+    };
+    for (const [kind, places] of Object.entries(signatures))
+      for (const place of places)
+        for (let bit = 1; bit < 256; bit *= 2) {
+          const bytes = Buffer.from(files[kind as keyof typeof files][0] as string, "base64");
+          bytes[place] = (bytes[place] as number) ^ bit;
+          expect(typeof image(bytes.toString("base64"), {}, kind), `${kind} ${place}`).toBe(
+            "string",
+          );
+        }
+    expect(ok({ kind: "image/gif", data: { base64: base64("GIF89a"), alt: "" } })).toBe(false);
+  });
+
+  it("refuse a URL, text that is not base64, and data past the limit", () => {
+    for (const data of [
+      "https://example.com/a.png",
+      "blob:https://example.com/1",
+      `data:image/png;base64,${png}`,
+      `${png}\n`,
+      `${png} `,
+      `${png}A`,
+      `${png}=AAA`,
+      `${png}A===`,
+      "",
+      { url: "https://example.com/a.png" },
+    ])
+      expect(typeof image(data), JSON.stringify(data)).toBe("string");
+    expect(image("https://example.com/a.png")).toBe(
+      "data.base64: does not begin as a PNG file in base64 does",
+    );
+    expect(image(`${png}\n`)).toBe(
+      "data.base64: not base64: the standard alphabet with its padding, and no line break",
+    );
+    const longest = png.padEnd(MAX_IMAGE_DATA_LENGTH, "A");
+    expect(typeof image(longest)).toBe("object");
+    expect(image(`${longest}AAAA`)).toBe(`data.base64: longer than ${MAX_IMAGE_DATA_LENGTH}`);
+  });
+
+  it("are open, as every kind's data is: a key of a later version is no mistake (D159)", () => {
+    expect(typeof image(png, { caption: "Fig. 1" })).toBe("object");
+  });
+
+  it("need an alt, empty at least, and take a box of whole pixels", () => {
+    expect(image(png, { alt: undefined })).toBe("data.alt: missing");
+    expect(typeof image(png, { alt: "", width: 1, height: MAX_IMAGE_BOX_SIDE })).toBe("object");
+    for (const side of [0, -1, 1.5, "10", MAX_IMAGE_BOX_SIDE + 1])
+      for (const box of [
+        { width: side, height: 1 },
+        { width: 1, height: side },
+      ])
+        expect(typeof image(png, box), JSON.stringify(box)).toBe("string");
+    for (const one of [{ width: 1 }, { height: 1 }])
+      expect(image(png, one)).toBe(
+        "data: width and height go together: it has one without the other",
+      );
   });
 });
 

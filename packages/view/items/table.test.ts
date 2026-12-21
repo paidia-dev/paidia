@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PAGE_KINDS } from "../../protocol/index.ts";
 import { builtInView, ITEM_VIEWS, type ItemViewRow } from "./table.ts";
 
 /** The table of item views (docs/plan.md D140): which row draws an item, if any. */
@@ -14,6 +15,12 @@ describe("the item views' table", () => {
     );
     for (const kind of ["text/html", "application/vnd.acme.chart+json", "text/plain"])
       expect(builtInView(item(kind))).toBeUndefined();
+  });
+
+  it("draws every kind the page lists, and the page lists every kind it draws", () => {
+    // The base draws text and ANSI; `text/html` is the built-in renderer's.
+    const drawn = [...ITEM_VIEWS.map((row) => row.kind), "text/plain", "text/x-ansi", "text/html"];
+    expect([...PAGE_KINDS].sort()).toEqual([...new Set(drawn)].sort());
   });
 
   it("takes a row only when its `when` holds", () => {

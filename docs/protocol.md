@@ -859,11 +859,25 @@ The host validates every item, and treats every string as text, never as markup.
 | `application/vnd.playground.verdicts+json` | `{ name, ok, message? }[]` | check results |
 | `application/vnd.playground.goals+json` | `{ goals: { name?, hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below), and the goal's name as text above them where the checker gives one (a case of an induction). At most 200 goals, 1000 hypotheses each, 64 names each, a goal's name of 1 to 256 characters (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAMES`, `MAX_HYPOTHESIS_NAME_LENGTH` and `MAX_GOAL_NAME_LENGTH` in `@paidia/protocol`). |
 | `image/svg+xml` | `string` | an image; its scripts never run. `var(--pg-<name>)` (with an optional fallback) and `currentColor` take the page's values, so `fill="var(--pg-fg)"` follows the site's theme. Tokens: `fg`, `bg`, `muted`, `border`, `code-bg`, `accent`, `error`, `warning`, `ok`, `info`, `token-*`, `ansi-0`–`ansi-15`. |
+| `image/png`, `image/jpeg`, `image/webp` | `{ base64, alt, width?, height? }` | an image of pixels (below) |
 | `text/html` | `string` | only through a renderer you declare (§5.4) |
 | `application/vnd.<package>.<name>+json` (at most 128 characters, `MAX_VENDOR_KIND_LENGTH`) | anything | only through a renderer you declare (§5.4) |
 
 A `kind` attribute such as a node's `kind` is a class hook for styling (`pg-kind-<kind>`),
 not a colour. Colours are the host's.
+
+**Images of pixels (D168).** `base64` is the image file: the standard alphabet with its padding, no
+line breaks, at most 12,582,912 characters (`MAX_IMAGE_DATA_LENGTH`), which is 9 MiB of image; a
+run holds about two that long (§4.5). It begins with the signature of the item's kind. A host decodes
+it and never uses it as an address, and no key names one: a host ignores a `src`, `url` or `href`
+beside the file, and the conformance kit reports it as a mistake. `alt` says what the image shows, in
+a sentence, for a reader who does not see it; it is required, and empty (`""`) only when the image is
+decoration. `width` and `height`, whole CSS pixels from 1 to 65,535 (`MAX_IMAGE_BOX_SIDE`), are the box
+the host keeps for the image before it is decoded: send both or neither, in the image's own
+proportions, so that nothing moves. An image drawn at twice the density has half its pixels as its
+box. Prefer SVG for what is drawn from shapes and text (a plot, a diagram): it is sharp at any size
+and follows the page's colours. A host that does not list a kind in `kinds` (§4.1) is sent
+`text/plain` instead; the framework's page does not list these three yet.
 
 **Tags (D95).** `tags` on a `text/plain` or code item, and on each text of a goal, mark spans
 of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):
@@ -887,7 +901,7 @@ search. The items' ops are applied first. Then:
 | verdicts | `ok name` and `FAIL name: message` |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
 | goals | for each goal, its name on a line if it has one, a line `names : type` for each hypothesis, `====`, the conclusion; a blank line between goals. Tags print as nothing. |
-| SVG, HTML, a kind of your own | nothing |
+| an image, HTML, a kind of your own | nothing |
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
@@ -1052,6 +1066,7 @@ none. Each later addition adds its row.
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
+| images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |
 
 ## 8. The wire to a remote

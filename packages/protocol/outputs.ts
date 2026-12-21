@@ -32,6 +32,7 @@ import {
   is,
   lazy,
   literal,
+  make,
   number,
   object,
   oneOf,
@@ -104,6 +105,59 @@ export interface Tree {
   children?: Tree[];
 }
 
+/**
+ * The longest `base64` of an image item, in characters: 9 MiB of image. It leaves a message
+ * (`MAX_MESSAGE_LENGTH`) room for the rest of the item.
+ */
+export const MAX_IMAGE_DATA_LENGTH: number = 12 * 1024 * 1024;
+
+/** The largest `width` and `height` of an image item: its box in CSS pixels, not the file's own size. */
+export const MAX_IMAGE_BOX_SIDE: number = 65_535;
+
+/** A file in base64 that begins as a file of the kind `name` does: `signature`, as a pattern. */
+const imageFile = (name: string, signature: string): Schema<string> => {
+  const pattern = new RegExp(`^${signature}[A-Za-z0-9+/]*={0,2}$`);
+  const begins = new RegExp(`^${signature}`);
+  const text = string({ maxLength: MAX_IMAGE_DATA_LENGTH });
+  // Prints as a string of this pattern (`schema-json.ts`); a mistake is said in words.
+  return make(
+    "string",
+    (value, path, issues) => {
+      if (!text.check(value, path, issues)) return false;
+      const data = value as string;
+      if (pattern.test(data) && data.length % 4 === 0) return true;
+      const message = begins.test(data)
+        ? "not base64: the standard alphabet with its padding, and no line break"
+        : `does not begin as a ${name} file in base64 does`;
+      issues.push({ path, message });
+      return false;
+    },
+    { pattern, maxLength: MAX_IMAGE_DATA_LENGTH },
+  );
+};
+
+const boxSide = () => optional(number({ integer: true, minimum: 1, maximum: MAX_IMAGE_BOX_SIDE }));
+
+/**
+ * An image of pixels (D168): the file, the text that stands for it and the box it is drawn in. A
+ * host decodes `base64` and never uses it as an address: a page would fetch one, and a worker has no
+ * network (D109).
+ */
+const raster = (name: string, signature: string) =>
+  refine(
+    object({
+      base64: imageFile(name, signature),
+      /** What the image shows, for a reader who does not see it; empty only for decoration. */
+      alt: string(),
+      width: boxSide(),
+      height: boxSide(),
+    }),
+    ({ width, height }) =>
+      (width === undefined) === (height === undefined)
+        ? undefined
+        : "width and height go together: it has one without the other",
+  );
+
 /** Every kind a host may know, and its data's shape. */
 export const KINDS = Object.freeze({
   "text/plain": string(),
@@ -145,6 +199,10 @@ export const KINDS = Object.freeze({
     object({ name: string(), ok: boolean(), message: optional(string()) }),
   ),
   "image/svg+xml": string(),
+  // The signatures in base64: PNG's eight bytes; JPEG's FF D8 FF; WebP's "RIFF", any size, "WEBP".
+  "image/png": raster("PNG", "iVBORw0KGg[o-r]"),
+  "image/jpeg": raster("JPEG", "/9j/"),
+  "image/webp": raster("WebP", "UklGR[g-v][A-Za-z0-9+/]{4}[BFJNRVZdhlptx159]XRUJQ"),
   /** Drawn only by a renderer the package declares, in a frame of its own (D13). */
   "text/html": string(),
 } as const satisfies Record<string, Schema<unknown>>);
@@ -154,12 +212,16 @@ export type KindData<K extends KnownKind> = Infer<(typeof KINDS)[K]>;
 
 export const kind = union([oneOf(Object.keys(KINDS) as KnownKind[]), customKind]);
 
+/** The kinds no view of the page draws yet (D168): a worker is not told of them. */
+const NOT_DRAWN: readonly string[] = ["image/png", "image/jpeg", "image/webp"];
+
 /**
- * The item kinds a page renders, as it lists them in `initialize` (every kind of `KINDS`): a tool
- * that stands in for a page (the conformance kit, `paidia exercises`) lists the same, so a worker
- * sends what a page would get.
+ * The item kinds a page renders, as it lists them in `initialize`: a tool that stands in for a page
+ * (the conformance kit, `paidia exercises`) lists the same, so a worker sends what a page would get.
  */
-export const PAGE_KINDS: readonly KnownKind[] = Object.freeze(Object.keys(KINDS) as KnownKind[]);
+export const PAGE_KINDS: readonly KnownKind[] = Object.freeze(
+  (Object.keys(KINDS) as KnownKind[]).filter((kind) => !NOT_DRAWN.includes(kind)),
+);
 
 const choiceId = string({ pattern: /^[a-z][a-z0-9-]{0,31}$/ });
 

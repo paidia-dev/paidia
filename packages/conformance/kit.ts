@@ -274,6 +274,15 @@ function scopesOf(node: unknown, found = new Set<string>()): Set<string> {
   return found;
 }
 
+/**
+ * The key by which an image of pixels names an address beside its file (docs/protocol.md §5.3): a
+ * host ignores it, so the author who wrote it expects an image nobody will see.
+ */
+function imageAddress(item: Item): string | undefined {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(item.kind)) return undefined;
+  return ["src", "url", "href"].find((key) => Object.hasOwn(item.data as object, key));
+}
+
 const TEXT_KINDS = new Set(["text/plain", "text/x-ansi", "application/vnd.playground.code+json"]);
 
 /**
@@ -1071,9 +1080,16 @@ async function checkVariant(
         if (typeof item === "string") throw new Error(`an item: ${item}`);
         items.push(item);
       }
-      for (const item of items)
-        if (item.op !== "clear" && !output.kinds.includes(item.kind))
+      for (const item of items) {
+        if (item.op === "clear") continue;
+        const address = imageAddress(item);
+        if (address)
+          throw new Error(
+            `an item of kind ${item.kind} has "${address}": a host fetches no image; send the file in "base64"`,
+          );
+        if (!output.kinds.includes(item.kind))
           throw new Error(`an item of kind ${item.kind}, which ${output.id} does not declare`);
+      }
       return { result, items };
     };
     const read = (path: string | undefined) =>

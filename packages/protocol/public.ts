@@ -109,6 +109,8 @@ export {
   KINDS,
   type KindData,
   type KnownKind,
+  MAX_IMAGE_BOX_SIDE,
+  MAX_IMAGE_DATA_LENGTH,
   MAX_INPUT_PROMPT_LENGTH,
   MAX_INPUT_TEXT_LENGTH,
   type OutputDecl,

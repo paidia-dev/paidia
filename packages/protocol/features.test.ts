@@ -90,7 +90,7 @@ describe("features lists", () => {
     const listed = ["text/plain", goals, "application/vnd.acme.plot+json"];
     expect(hostKinds(params(listed))).toEqual(listed);
     // A later version's kinds, or a name that is none, are left out; the rest are kept.
-    expect(hostKinds(params(["text/plain", "text/markdown", goals, "image/png", 3]))).toEqual([
+    expect(hostKinds(params(["text/plain", "text/markdown", goals, "image/avif", 3]))).toEqual([
       "text/plain",
       goals,
     ]);
