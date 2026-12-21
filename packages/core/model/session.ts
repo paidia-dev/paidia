@@ -328,6 +328,7 @@ export function language(me: Parts): LanguageInfo | undefined {
     name: manifest.name,
     aliases: manifest.aliases,
     outputs: manifest.outputs,
+    groups: manifest.groups ?? [],
     download: conn.package.downloadOf(roles(me)).bytes,
     license: manifest.license,
     foreign: conn.packageProvenance === "foreign",

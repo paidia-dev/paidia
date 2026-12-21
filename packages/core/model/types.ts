@@ -20,6 +20,7 @@ import type {
 } from "../../data/snapshot.ts";
 import {
   type OutputDecl,
+  type OutputGroup,
   PlaygroundError,
   type Position,
   type Diagnostic as ProtocolDiagnostic,
@@ -142,6 +143,12 @@ export interface LanguageInfo {
   name: string;
   aliases: readonly string[];
   outputs: readonly OutputDecl[];
+  /**
+   * Its groups of outputs, each shown under one name (D174); empty when it has none. As the package
+   * wrote them, and so are the `parts` of an output: one written for a later version of the framework
+   * may hold what this one does not read.
+   */
+  groups: readonly OutputGroup[];
   /** What the first Run downloads, in bytes. */
   download: number;
   license: string;

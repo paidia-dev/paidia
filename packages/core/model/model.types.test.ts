@@ -8,7 +8,10 @@ import type { createModel, Model } from "./model.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
 import type { ConfigureOptions, open, VariantOption } from "../../kernel/index.ts";
+import type { Arranged, OutputGroup } from "../../protocol/index.ts";
+import type { ControlLanguage } from "../controls/control.ts";
 import type {
+  LanguageInfo,
   PlaygroundOptions,
   PlaygroundSnapshot,
   PlaygroundUpdate,
@@ -62,6 +65,14 @@ describe("a bare model's snapshot (D117)", () => {
     expectTypeOf<ReturnType<Model["getSnapshot"]>["code"]>().toEqualTypeOf<string>();
     // A playground's has them from the start, and is a bare model's.
     expectTypeOf<PlaygroundSnapshot>().toExtend<ReturnType<Model["getSnapshot"]>>();
+  });
+});
+
+describe("a package's groups (D174)", () => {
+  it("are read with its outputs and their parts, by a page and by a control", () => {
+    expectTypeOf<LanguageInfo["groups"]>().toEqualTypeOf<readonly OutputGroup[]>();
+    expectTypeOf<LanguageInfo>().toExtend<Arranged>();
+    expectTypeOf<ControlLanguage>().toExtend<Arranged>();
   });
 });
 

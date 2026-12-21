@@ -9,6 +9,7 @@
  * its `by`, D115), never one it made up.
  */
 import { freeze, own } from "../../protocol/freeze.ts";
+import type { Shown } from "../../protocol/parts.ts";
 import {
   array,
   formatIssues,
@@ -24,6 +25,7 @@ import type { Keymap } from "../editor.ts";
 import { isMessageKey, type MessageKey, type RegisteredKey, type Translator } from "../i18n.ts";
 import type { Playground, PlaygroundCore, PlaygroundSnapshot } from "../facade.ts";
 import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
+import { shownBy } from "./names.ts";
 
 /** What a control shows now. Every field but `label` may be left out. */
 export interface ControlState {
@@ -78,7 +80,10 @@ export type ControlSnapshot = Pick<
   readonly steps?: boolean | undefined;
   /** The session the playground is in, and why its environment ended (D98). */
   readonly session?: PlaygroundSnapshot["session"];
+  /** The name it stands for: an output's id, a part's (`run.figures`) or a group's, or several (D174). */
   readonly output?: string | undefined;
+  /** What that name shows, where it is not an output's id: nothing until the package's names are read. */
+  readonly shown?: readonly Shown[] | undefined;
   /** The playground's title: what Download names its file after (D91). */
   readonly title?: string | undefined;
   /**
@@ -577,7 +582,9 @@ export function acknowledgement(pg: PlaygroundCore): Acknowledgement | undefined
 /**
  * Calls `listener` when an acknowledgement begins, starts again or ends; returns the way to stop.
  * The listener gets no argument: `acknowledgement(pg)` is undefined once it ended, and a new
- * object each time it began again. A listener that throws is reported, and the others still hear.
+ * object each time it began again. It is also called once the names of parts and groups can be read
+ * (D174), for a control that stands for one. A listener that throws is reported, and the others
+ * still hear.
  */
 export function onAcknowledgement(pg: PlaygroundCore, listener: () => void): () => void {
   const s = saidOf(pg);
@@ -600,6 +607,8 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     capabilities,
     disable,
   } = pg.snapshot;
+  // A name that is no output's is read by a chunk (D174): the controls draw again once it is in.
+  const shown = shownBy(pg, language, view.output, () => tellSaid(saidOf(pg)));
   return {
     phase,
     state,
@@ -622,6 +631,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     keymap: view.keymap ?? keymap,
     examples: view.examples ?? examples,
     ...(view.output === undefined ? {} : { output: view.output }),
+    ...(shown && { shown }),
     ...(view.title === undefined ? {} : { title: view.title }),
     ...(view.notice === undefined ? {} : { notice: view.notice }),
   };
