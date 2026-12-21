@@ -63,6 +63,8 @@ export class OutputsState {
   /** The wait between a change of the code and the live outputs it brings up to date. */
   changeTimer: ReturnType<typeof setTimeout> | undefined;
   running = new Set<string>();
+  /** What each run in progress has still to come to. */
+  readonly coming = new Set<ReadonlySet<string>>();
   serial = 0;
   /** How often `cancel()` was called for an output, or for all (undefined): a run skips what was cancelled before it started. */
   readonly cancels = new Map<string | undefined, number>();
@@ -255,13 +257,17 @@ export function holds(
   return held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.remote);
 }
 
-/** Produces the live `change` and `demand` outputs that are empty or stale, once the engine is ready. */
+/**
+ * Produces the live `change` and `demand` outputs that are empty or stale, once the engine is
+ * ready; not one that a run in progress has still to come to, which would be produced twice.
+ */
 export function produceDue(me: Parts): void {
   const l = me.session.conn;
   if (!l || me.disposed || l.state.kind !== "ready") return;
   for (const o of l.package.manifest.outputs) {
     if (!o.triggers.includes("change") && !o.triggers.includes("demand")) continue;
     if (!isLiveOutput(me, o.id) || me.outputs.running.has(o.id)) continue;
+    if ([...me.outputs.coming].some((ids) => ids.has(o.id))) continue;
     if (me.outputs.autoTried.get(o.id) === composedDocument(me).hash && !isStaleOut(me, o.id))
       continue;
     const out = me.outputs.outs.get(o.id);
@@ -509,8 +515,11 @@ async function runMany(
             ),
           me.options.runTimeout,
         );
+  const coming = new Set(ids);
+  me.outputs.coming.add(coming);
   try {
     for (const id of ids) {
+      coming.delete(id);
       if (over(id) || options.signal?.aborted) {
         result.outputs[id] = { ...snapshotOf(me, id), status: "cancelled" };
         continue;
@@ -519,6 +528,7 @@ async function runMany(
     }
   } finally {
     clearTimeout(timer);
+    me.outputs.coming.delete(coming);
   }
   return result;
 }

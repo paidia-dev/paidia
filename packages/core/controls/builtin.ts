@@ -16,34 +16,47 @@ const LOADING = ["loading", "starting"];
 /** Whether the engine downloads or starts. */
 const loading = (s: ControlSnapshot) => LOADING.includes(s.state.engine);
 
-/** Whether a run is in progress: the one output's, or any. */
+/**
+ * The outputs the control's name stands for (D174): the output itself, that of a part, those of a
+ * group; the name as it is while no package says what it is. Undefined for the playground's own.
+ */
+export const named = (s: Pick<ControlSnapshot, "output" | "shown">): string[] | undefined =>
+  s.shown?.length
+    ? s.shown.map((one) => one.output)
+    : s.output === undefined
+      ? undefined
+      : [s.output];
+
+/** Whether a run is in progress: one of the outputs named, or any. */
 const running = (s: ControlSnapshot) =>
-  s.output === undefined ? s.state.running.length > 0 : s.state.running.includes(s.output);
+  named(s)?.some((id) => s.state.running.includes(id)) ?? s.state.running.length > 0;
+
+/** The declarations of the outputs named that have the trigger. */
+const triggered = (s: ControlSnapshot, trigger: string) =>
+  (s.language?.outputs ?? []).filter(
+    (o) => o.triggers.includes(trigger) && named(s)?.includes(o.id),
+  );
 
 /**
- * The outputs a Run produces (D56): the `run` ones, or the `demand` ones where none runs (D157);
- * one output when the control stands for one.
+ * The outputs that make a control Run and not Refresh (D56): the playground's `run` ones, or the
+ * `demand` ones where none runs (D157); of a control that stands for some outputs, the `run` ones
+ * of them.
  */
 const runOutputs = (s: ControlSnapshot) =>
-  s.output === undefined
-    ? playgroundRuns(s.language?.outputs ?? [])
-    : (s.language?.outputs ?? []).filter((o) => o.triggers.includes("run") && o.id === s.output);
+  s.output === undefined ? playgroundRuns(s.language?.outputs ?? []) : triggered(s, "run");
 
-/** The declaration of the output a control stands for. */
-const decl = (s: ControlSnapshot) => (s.language?.outputs ?? []).find((o) => o.id === s.output);
-
-/** A demand-only output has Refresh in place of Run. */
-const refreshable = (s: ControlSnapshot) => {
-  const d = decl(s);
-  return d?.triggers.includes("demand") === true && !d.triggers.includes("run");
-};
+/** Outputs none of which runs, and some on demand, have Refresh in place of Run. */
+const refreshable = (s: ControlSnapshot) =>
+  runOutputs(s).length === 0 && triggered(s, "demand").length > 0;
 
 /**
  * The reader's press of Run or Refresh: their event is the call's `by` (D115). No event (a test,
- * a script) is the site's own call, which a foreign document refuses.
+ * a script) is the site's own call, which a foreign document refuses. A press for a name produces
+ * every output it stands for, each once (D174).
  */
 const runPress = (pg: PlaygroundCore, event: Event | undefined, s: ControlSnapshot) =>
-  pg.run(s.output, { by: event ?? "host" });
+  // A name that stands for nothing is refused as an output's that is not there.
+  pg.run(s.shown?.length ? named(s) : s.output, { by: event ?? "host" });
 
 /**
  * Whether the playground's own Run runs: it has outputs to run (`run`, else `demand`, D157), or the
@@ -63,12 +76,7 @@ export const run: Control = {
   messages: ["run", "activate", "runOn", "downloadSize", "downloadWords"],
   state(s, t) {
     const own = s.output !== undefined;
-    if (own) {
-      const d = decl(s);
-      const runnable =
-        d !== undefined && (d.triggers.includes("run") || d.triggers.includes("demand"));
-      if (!runnable || refreshable(s)) return hiddenState;
-    }
+    if (own && runOutputs(s).length === 0) return hiddenState;
     const runs = own || runsAnything(s);
     // A check-only package's button goes once its server runs.
     if (!own && !runs && s.state.server === "ready") return hiddenState;
@@ -113,7 +121,7 @@ export const stop: Control = {
   messages: ["stop"],
   state: (s, t) => (running(s) ? { label: t("stop") } : hiddenState),
   press(pg, _event, s) {
-    pg.cancel(s.output);
+    for (const output of named(s) ?? [undefined]) pg.cancel(output);
   },
 };
 

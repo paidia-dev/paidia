@@ -1,11 +1,12 @@
 /**
  * The Copy control (docs/plan.md D91, D143): the reader's press puts the code on the clipboard,
  * or, for a control that stands for an output (`<paidia-control name="copy" output="…">`), the
- * output's text: `itemsToText`, where an HTML, Markdown, image or site kind gives nothing, with
- * no terminal control left in it (`clean`). It is disabled while that output has no text. A press that copied says "Copied" (`copied`) for
- * `ACKNOWLEDGED_MS`, in the button and once in the playground's live region. It loads when a
- * toolbar, a `<paidia-control name="copy">` or a `commandfor` button with `--copy` first needs it;
- * a page that names none pays for the name only.
+ * output's text, or the text of the part, of the group's outputs or of the names given (D174):
+ * `itemsToText`, where an HTML, Markdown, image or site kind gives nothing, with no terminal
+ * control left in it (`clean`). It is disabled while there is no such text. A press that copied
+ * says "Copied" (`copied`) for `ACKNOWLEDGED_MS`, in the button and once in the playground's live
+ * region. It loads when a toolbar, a `<paidia-control name="copy">` or a `commandfor` button with
+ * `--copy` first needs it; a page that names none pays for the name only.
  */
 import { applyItems } from "../../protocol/items.ts";
 import { openEscapeAt } from "../../protocol/ansi.ts";
@@ -26,9 +27,22 @@ const kept = (c: string) => {
  */
 const clean = (text: string) => [...text.replace(/\r\n?/g, "\n")].filter(kept).join("");
 
-/** The text of the output the control stands for; undefined when it stands for the playground. */
+/** The items of what the control's name stands for, a list for each output. */
+function itemsNamed(s: ControlSnapshot, name: string): (readonly Item[])[] {
+  const itemsIn = (output: string) => s.outputs[output]?.items ?? [];
+  return s.shown ? s.shown.map((one) => one.items(itemsIn(one.output))) : [itemsIn(name)];
+}
+
+/** The text of what the control stands for, each output from a line of its own; undefined when it stands for the playground. */
 const outputText = (s: ControlSnapshot): string | undefined =>
-  s.output === undefined ? undefined : clean(itemsToText(s.outputs[s.output]?.items ?? []));
+  s.output === undefined
+    ? undefined
+    : itemsNamed(s, s.output).reduce((before, items) => {
+        const text = clean(itemsToText(items));
+        return before === "" || text === "" || before.endsWith("\n")
+          ? before + text
+          : `${before}\n${text}`;
+      }, "");
 
 /** As much of a program's text as `hasText` reads first. */
 const START_LENGTH = 1024;
@@ -77,7 +91,7 @@ export const copy: Control = {
   says: ["copied"],
   state(s, t) {
     const label = t(s.acknowledged ?? (s.output === undefined ? "copy" : "copyOutput"));
-    const empty = s.output !== undefined && !hasText(s.outputs[s.output]?.items ?? []);
+    const empty = s.output !== undefined && !itemsNamed(s, s.output).some(hasText);
     return empty ? { label, disabled: true } : { label };
   },
   async press(pg, event, s) {

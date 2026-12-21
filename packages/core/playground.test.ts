@@ -11,6 +11,8 @@ import { toStorable } from "../data/snapshot.ts";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { MAX_MESSAGE_LENGTH, PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
+import { control } from "./controls/index.ts";
+import { createTranslator } from "./i18n.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import type * as Reader from "../kernel/reader.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
@@ -1786,6 +1788,47 @@ describe("the model: a Run", () => {
     };
     expect(await statuses(["run"])).toEqual(["cancelled", "ok"]);
     expect(await statuses(["lines", "run"])).toEqual(["cancelled", "cancelled"]);
+  });
+
+  it("produces each output once, though the engine gets ready meanwhile and a page shows them (D174)", async () => {
+    const { pg, engine } = rig();
+    pg.shown("tree");
+    await pg.run(["run", "tree"], { by: reader });
+    await settle();
+    expect(engine.produced.map((p) => p.output)).toEqual(["run", "tree"]);
+  });
+
+  it("an output that a run skipped, or is done with, is produced when it shows, though the run goes on (D174)", async () => {
+    const { pg, engine } = rig();
+    engine.handler = hangs;
+    const run = pg.run(["lines", "tree", "run"]);
+    await settle();
+    pg.cancel("tree");
+    pg.cancel("lines");
+    await settle();
+    expect(engine.produced.map((p) => p.output)).toEqual(["lines", "run"]);
+    pg.shown("tree");
+    await settle();
+    expect(engine.produced.map((p) => p.output)).toEqual(["lines", "run", "tree"]);
+    pg.cancel();
+    await run;
+  });
+
+  it("Stop on a group ends all it shows: what the run has not come to does not start (D174)", async () => {
+    const groups = [{ id: "all", title: "All", shows: ["run", "lines", "tree"] }];
+    const { pg, engine } = rig({}, manifest({ groups }));
+    for (const id of ["run", "lines", "tree"]) pg.shown(id);
+    engine.handler = hangs;
+    const on = (name: string) => control(pg, name, () => ({ output: "all" }));
+    await vi.waitFor(() => expect(on("run").state(createTranslator("en")).hidden).toBeUndefined());
+    const pressed = on("run").press(reader as unknown as Event);
+    await settle();
+    expect(pg.state.running).toEqual(["run"]);
+    await on("stop").press(reader as unknown as Event);
+    await pressed;
+    await settle();
+    expect(engine.produced.map((p) => p.output)).toEqual(["run"]);
+    expect(pg.output("run").status).toBe("cancelled");
   });
 
   it("honours the caller's own signal as well", async () => {

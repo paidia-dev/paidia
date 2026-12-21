@@ -317,6 +317,36 @@ describe("the built-in definitions", () => {
     expect(calls).toEqual([["pin", "run", true]]);
   });
 
+  test("a control for a part or a group acts on the outputs it stands for, each once (D174)", async () => {
+    const { pg, calls } = parted();
+    const run = (output: string) => control(pg, "run", () => ({ output }));
+    // Its name is read by a chunk: until then there is no Run, and the control hears when it is in.
+    const heard = vi.fn();
+    run("all").subscribe(heard);
+    expect(run("all").state(t).hidden).toBe(true);
+    await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+    for (const name of ["run.stderr", "run.stdout run.stderr", "all"])
+      expect(run(name).state(t)).toMatchObject({ label: "Run", busy: true });
+    expect(run("run.nope").state(t).hidden).toBe(true);
+    // One button: Run where an output of the group runs, Refresh where none does.
+    const refresh = (output: string) => control(pg, "refresh", () => ({ output })).state(t);
+    expect(refresh("all").hidden).toBe(true);
+    expect(run("trees").state(t).hidden).toBe(true);
+    expect(refresh("trees").label).toBe("Refresh");
+    expect(control(pg, "stop", () => ({ output: "check" })).state(t).hidden).toBe(true);
+    await run("run.stdout run.stderr").press(PRESS);
+    // Every output of the group, the one produced on demand too.
+    await run("all").press(PRESS);
+    await control(pg, "stop", () => ({ output: "run.stderr" })).press(PRESS);
+    await control(pg, "diff", () => ({ output: "run.stderr" })).press(PRESS);
+    expect(calls).toEqual([
+      ["run", ["run"], { by: PRESS }],
+      ["run", ["check", "run", "tree"], { by: PRESS }],
+      ["cancel", "run"],
+      ["pin", "run", true],
+    ]);
+  });
+
   test("the toolbar's default items never include Edit", async () => {
     const source = await import("node:fs").then((fs) =>
       fs.readFileSync(new URL("../../view/playground.ts", import.meta.url), "utf8"),
@@ -354,6 +384,45 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     snapshot: { pinned: {}, ...((over["snapshot"] as object | undefined) ?? snap()) },
   } as unknown as PlaygroundCore;
   return { pg, calls, listeners };
+}
+
+/** A playground of a package with a part for each stream and two groups (D174). */
+function parted() {
+  const part = (stream: "stdout" | "stderr") => ({
+    id: stream,
+    title: stream,
+    kinds: ["text/x-ansi"],
+    stream,
+  });
+  const say = (stream: string, text: string) => ({ kind: "text/x-ansi", data: { stream, text } });
+  const items = {
+    run: [say("stdout", "a"), say("stderr", "b"), say("stdout", "c")],
+    check: [{ kind: "text/plain", data: "fine" }],
+  };
+  const language = {
+    name: "Echo",
+    download: 0,
+    foreign: false,
+    outputs: [
+      { id: "check", triggers: ["run"] },
+      { id: "run", triggers: ["run"], parts: [part("stdout"), part("stderr")] },
+      { id: "tree", triggers: ["demand"] },
+      { id: "ast", triggers: ["demand"] },
+    ],
+    groups: [
+      { id: "all", title: "All", shows: ["check", "run", "tree"] },
+      { id: "trees", title: "Trees", shows: ["tree", "ast"] },
+    ],
+  };
+  const outputs = Object.fromEntries(
+    Object.entries(items).map(([id, its]) => [
+      id,
+      { snapshot: 1, output: id, language: "echo", status: "ok", items: its },
+    ]),
+  );
+  return fakePlayground({
+    snapshot: { ...snap({ state: { engine: "ready", running: ["run"] } }), language, outputs },
+  });
 }
 
 describe("control(pg, name)", () => {
@@ -768,6 +837,20 @@ describe("Copy and Download, which load on demand", () => {
     const language = { ...(own.language as object), foreign: true } as ControlSnapshot["language"];
     expect(download?.state({ ...own, language }, t)?.hidden).toBe(true);
     expect(download?.state(snap({ output: "run" }), t)?.hidden).toBe(true);
+  });
+
+  test("Copy of a part, of several or of a group writes the text of what it stands for (D174)", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await loadControl("copy");
+    const { pg } = parted();
+    const copy = (output: string) => control(pg, "copy", () => ({ output }));
+    await vi.waitFor(() => expect(copy("all").state(t).disabled).toBeFalsy());
+    for (const name of ["run.stdout", "run.stderr", "run.stderr run.stdout", "all"])
+      await copy(name).press(PRESS);
+    expect(writeText.mock.calls).toEqual([["ac"], ["b"], ["abc"], ["fine\nabc"]]);
+    expect(copy("tree").state(t).disabled).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   test("Copy of an output puts no terminal control on the clipboard", async () => {
