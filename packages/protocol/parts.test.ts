@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { toyManifest } from "./fixtures.ts";
+import { hostManifestSchema, type Manifest, manifestSchema } from "./manifest.ts";
+import { applyItems } from "./items.ts";
+import type { Item, OutputDecl, Stream } from "./outputs.ts";
+import {
+  arrange,
+  defaultTabs,
+  MAX_GROUPS,
+  MAX_PARTS,
+  nameOf,
+  namesIn,
+  type OutputGroup,
+  type OutputPart,
+  partItems,
+  type Shown,
+  tabsOf,
+  titlesOf,
+} from "./parts.ts";
+import { arrangementProblem } from "./parts-check.ts";
+import { formatIssues, validate } from "./schema.ts";
+
+const ANSI = "text/x-ansi";
+const DIAGNOSTICS = "application/vnd.playground.diagnostics+json";
+
+const run: OutputDecl = {
+  id: "run",
+  title: "Output",
+  triggers: ["run"],
+  kinds: [ANSI, DIAGNOSTICS, "image/svg+xml"],
+  parts: [
+    { id: "stdout", title: "Output", kinds: [ANSI], stream: "stdout" },
+    { id: "errors", title: "Errors", kinds: [ANSI, DIAGNOSTICS], stream: "stderr" },
+    { id: "figures", title: "Figures", kinds: ["image/svg+xml"] },
+  ],
+};
+const tree: OutputDecl = { id: "tree", title: "Tree", triggers: ["change"], kinds: ["text/plain"] };
+const steps: OutputDecl = { ...tree, id: "steps", title: "Steps" };
+const both: OutputGroup = { id: "both", title: "Both", shows: ["steps", "run"] };
+
+/** The toy's manifest with these outputs and groups. */
+const manifest = (outputs: OutputDecl[], groups?: OutputGroup[]): Manifest => ({
+  ...(toyManifest() as Manifest),
+  outputs,
+  ...(groups ? { groups } : {}),
+});
+
+describe("parts and groups of outputs (D174)", () => {
+  it("are optional declarations, whose names a page's code reads as they are", () => {
+    expectTypeOf<OutputDecl["parts"]>().toEqualTypeOf<OutputPart[] | undefined>();
+    expectTypeOf<OutputPart["stream"]>().toEqualTypeOf<Stream | undefined>();
+    expectTypeOf<Manifest["groups"]>().toEqualTypeOf<OutputGroup[] | undefined>();
+    expectTypeOf(arrange).returns.toEqualTypeOf<{
+      readonly shown: readonly Shown[];
+      readonly unknown: readonly string[];
+    }>();
+    // What a page has of a package: its language's outputs, or the whole manifest.
+    expectTypeOf(arrange).toBeCallableWith({ outputs: [run] }, ["run.figures"]);
+    expectTypeOf(arrange).toBeCallableWith(manifest([run], [both]), ["both"]);
+    const result = validate(manifestSchema, manifest([run, tree, steps], [both]));
+    expect(result.ok ? "ok" : formatIssues(result.issues)).toBe("ok");
+  });
+
+  it("read a name as an output, parts of one in the run's order, or a group; and say what is unknown", () => {
+    const declared = manifest([run, tree, steps], [both]);
+    const names = (...given: string[]) => arrange(declared, given).shown.map(nameOf);
+    expect(names("run.errors", "tree", "run.stdout")).toEqual(["run.errors run.stdout", "tree"]);
+    // Named whole anywhere, an output is whole; a group stands for what it shows.
+    expect(names("run.figures", "both")).toEqual(["run", "steps"]);
+    expect(arrange(declared, ["runs", "run.nope", "run.stdout.x", "tree.run"])).toEqual({
+      shown: [],
+      unknown: ["runs", "run.nope", "run.stdout.x", "tree.run"],
+    });
+  });
+
+  const say = (stream: Stream, text: string): Item => ({
+    kind: ANSI,
+    data: { stream, text },
+    id: text,
+  });
+
+  it("take the items of their kinds and stream, in order", () => {
+    const items: Item[] = [
+      say("stdout", "a"),
+      say("stderr", "b"),
+      { kind: "image/svg+xml", data: "<svg/>" },
+      { kind: DIAGNOSTICS, data: [] },
+      say("stdout", "c"),
+    ];
+    const taken = (...names: string[]) =>
+      arrange({ outputs: [run] }, names)
+        .shown.flatMap((one) => one.items(items))
+        .map((item) => items.indexOf(item));
+    expect(taken("run.stdout")).toEqual([0, 4]);
+    expect(taken("run.figures", "run.errors")).toEqual([1, 2, 3]);
+    expect(taken("run.stdout", "run.errors", "run.figures")).toEqual([0, 1, 2, 3, 4]);
+    expect(partItems(undefined, items)).toBe(items);
+  });
+
+  it("read the items they take as an output's own are read: next to each other, ops applied", () => {
+    const parts = run.parts?.slice(0, 1);
+    const [a, b, c] = ["stdout", "stderr", "stdout"].map((stream, i): Item => {
+      const { id: _, ...prints } = say(stream as Stream, `${i}`);
+      return prints;
+    }) as [Item, Item, Item];
+    expect(partItems(parts, [a, b, c])).toEqual(applyItems([], [a, c]));
+    const gone: Item = { ...say("stdout", "x"), op: "clear" };
+    expect(partItems(parts, [say("stdout", "x"), b, gone])).toEqual([]);
+  });
+
+  it("read an output that grows as they would read it whole, and keep what was there", () => {
+    const [one] = arrange({ outputs: [run] }, ["run.stdout"]).shown as [Shown];
+    const print = (stream: Stream, text: string): Item => ({ kind: ANSI, data: { stream, text } });
+    const figure: Item = { kind: "image/svg+xml", data: "<svg/>", id: "f" };
+    // A text at the end grows, what stands between two texts comes and goes, a run starts over.
+    const lists: Item[][] = [
+      [print("stdout", "a")],
+      [print("stdout", "ab")],
+      [print("stdout", "ab"), say("stdout", "tagged")],
+      [print("stdout", "ab"), say("stdout", "tagged"), print("stderr", "no")],
+      [print("stdout", "ab"), say("stdout", "tagged"), print("stderr", "no"), print("stdout", "c")],
+      [print("stdout", "ab"), figure, print("stdout", "c")],
+      [print("stdout", "ab"), figure],
+      [print("stdout", "ab")],
+      [],
+      [print("stderr", "again"), print("stdout", "again")],
+    ];
+    // As the model gives them: an item that did not change is the same one.
+    const seen = new Map<string, Item>();
+    for (const list of lists) {
+      const all = list.map((item) => {
+        const key = JSON.stringify(item);
+        seen.set(key, seen.get(key) ?? item);
+        return seen.get(key) as Item;
+      });
+      expect(one.items(all)).toEqual(partItems(run.parts?.slice(0, 1), all));
+      expect(one.items(all)).toBe(one.items(all));
+    }
+  });
+
+  it("make the tabs: a group in place of the outputs it shows, at the first one's place", () => {
+    expect(defaultTabs({ outputs: [run, tree, steps] })).toEqual(["run", "tree", "steps"]);
+    expect(defaultTabs(manifest([run, tree, steps], [both]))).toEqual(["both", "tree"]);
+    const late = { ...both, shows: ["steps", "tree"] };
+    expect(defaultTabs(manifest([run, tree, steps], [late]))).toEqual(["run", "both"]);
+    // Names a page gives pick among the declared ones, in the package's order; any other is nothing.
+    const wanted = ["tree", "run.figures", "both", "run.nope", "constructor", "__proto__"];
+    expect(tabsOf(manifest([run, tree, steps], [both]), wanted)).toEqual([
+      { id: "both", title: "Both" },
+      { id: "run.figures", title: "Figures" },
+      { id: "tree", title: "Tree" },
+    ]);
+  });
+
+  it("title what names stand for, in the names' order", () => {
+    const declared = manifest([run, tree, steps], [both]);
+    expect(titlesOf(declared, namesIn(" both  run.figures nope tree "))).toEqual([
+      "Both",
+      "Figures",
+      "Tree",
+    ]);
+  });
+
+  it("are left out by a host that cannot read them, and the rest of the package is shown", () => {
+    const part = (n: number) => ({ id: `p${n}`, title: `Part ${n}`, kinds: [ANSI] });
+    const [stdout, errors, figures] = run.parts as [OutputPart, OutputPart, OutputPart];
+    const later = {
+      ...manifest(
+        [
+          { ...run, parts: [stdout, { ...errors, stream: "log" }, { ...figures, name: "x" }] },
+          { ...run, id: "many", parts: Array.from({ length: MAX_PARTS + 1 }, (_, n) => part(n)) },
+          tree,
+        ] as OutputDecl[],
+        [
+          { ...both, shows: ["run.stdout.first", "tree"] },
+          { ...both, id: "open", shows: ["run", "tree"], collapsed: true } as OutputGroup,
+          { ...both, id: "one", shows: ["run"] },
+          // An output keeps its name, as on a host that knows no groups.
+          { ...both, id: "tree", shows: ["run", "many"] },
+          ...Array.from({ length: MAX_GROUPS }, (_, n) => ({
+            ...both,
+            id: `g${n}`,
+            shows: ["run", "tree"],
+          })),
+        ],
+      ),
+    };
+    const read = validate(hostManifestSchema, later);
+    if (!read.ok) throw new Error(formatIssues(read.issues));
+    const known = (...names: string[]) =>
+      names.filter((name) => arrange(read.value, [name]).unknown.length === 0);
+    expect(known("run", "run.stdout", "run.errors", "run.figures")).toEqual(["run", "run.stdout"]);
+    expect(known("many.p0", `many.p${MAX_PARTS - 1}`, `many.p${MAX_PARTS}`)).toHaveLength(2);
+    expect(known("both", "open", "one", "g3", "g4")).toEqual(["one", "g3"]);
+    expect(arrange(read.value, ["tree"]).shown.map(nameOf)).toEqual(["tree"]);
+    // Its author hears of each, by its place.
+    const written = validate(manifestSchema, later);
+    const issues = written.ok ? "" : formatIssues(written.issues);
+    for (const place of [
+      "outputs[0].parts[1].stream: expected one of",
+      "outputs[0].parts[2].name: unexpected key",
+      "outputs[1].parts: more than 16 items",
+      "groups: more than 8 items",
+    ])
+      expect(issues).toContain(place);
+  });
+
+  it("are refused in a package when a part cannot fill, items are lost or doubled, or a name is wrong", () => {
+    const [stdout, errors, figures] = run.parts as [OutputPart, OutputPart, OutputPart];
+    const parts = (...list: OutputPart[]) =>
+      arrangementProblem(manifest([{ ...run, parts: list }]));
+    expect(parts(stdout, errors, figures)).toBeUndefined();
+    expect(parts(stdout, errors, { ...figures, kinds: ["text/html"] })).toContain("no item fills");
+    expect(parts(stdout, errors, { ...figures, stream: "stderr" })).toContain("names a stream");
+    expect(parts(stdout, errors, figures, { ...figures, id: "x", kinds: [] })).toContain("no kind");
+    expect(parts(stdout, errors)).toContain("no part of output run takes image/svg+xml");
+    expect(parts({ ...stdout, kinds: [ANSI] }, figures)).toContain(`takes ${ANSI} (stderr)`);
+    const { stream: _, ...all } = stdout;
+    expect(parts(all, errors, figures)).toContain("run.stdout and run.errors both take");
+    expect(parts(stdout, { ...errors, id: "stdout" })).toContain("share the id stdout");
+
+    const group = (changes: Partial<OutputGroup>) =>
+      arrangementProblem(manifest([run, tree, steps], [{ ...both, ...changes }]));
+    expect(group({})).toBeUndefined();
+    expect(group({ id: "tree" })).toContain("has the name of an output");
+    expect(group({ shows: ["run"] })).toContain("fewer than two");
+    expect(group({ shows: ["run", "nope"] })).toContain("shows nope");
+    // A page draws the input fields of one output of a tab.
+    const asks = { ...tree, takes: ["stdin"] } as OutputDecl;
+    const fields = (first: OutputDecl) =>
+      arrangementProblem(manifest([first, asks], [{ ...both, shows: ["run", "tree"] }]));
+    expect(fields(run)).toBeUndefined();
+    expect(fields({ ...run, takes: ["argv"] })).toContain("two outputs with input fields");
+  });
+});

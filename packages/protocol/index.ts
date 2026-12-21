@@ -37,6 +37,7 @@ export {
   type WorkerMethod,
 } from "./methods.ts";
 export * from "./outputs.ts";
+export * from "./parts.ts";
 export * from "./remote.ts";
 export * from "./roles.ts";
 export * from "./steps.ts";

@@ -125,6 +125,7 @@ export {
   type Tree,
   type Trigger,
 } from "./outputs.ts";
+export { type OutputGroup, type OutputPart, partItems } from "./parts.ts";
 export {
   CloseCodes,
   type CloseWord,

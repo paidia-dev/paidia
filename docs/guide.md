@@ -44,6 +44,9 @@ The threaded build checks for shared memory in its first lines (`typeof SharedAr
 throws where there is none: a host that predates `requires` then takes the next variant.
 The first runs in Chromium and on pages isolated whole; elsewhere, and for foreign code, the second.
 
+Put the better build first: a page runs the first variant that fits, so the order is by what the
+reader gets (more of the language, more libraries, faster runs), not by size.
+
 - **WebAssembly** if your toolchain compiles to it: Rust (`wasm32-unknown-unknown`,
   wasm-bindgen), OCaml (wasm_of_ocaml), Haskell (GHC's WebAssembly backend), C and C++
   (Emscripten or wasi-sdk).
@@ -140,6 +143,27 @@ would not load.
 - An older host does not list these kinds: check `ctx.host.kinds`, and send `text/plain` where the
   kind is missing. An output that names an image kind in its `kinds` names `text/plain` too, and its
   package needs a host that knows the kind: an older one refuses the manifest.
+
+**Outputs, parts and groups** (D174, protocol §5.1). A site places each output where it wants, so
+declare what you produce as separately as it can be read:
+
+1. **A distinct result is an output of its own:** a verdict, a proof, the generated code. A reader
+   may want one without the others, and each has its own title, triggers and state.
+2. **What one run mixes is one output with `parts`:** what the program printed, its errors, its
+   figures. The program runs once, the whole output keeps the order things happened in, and a page
+   can show `run.figures` alone. Name them as the others do: `stdout`, `stderr`, `values`,
+   `figures`, `problems`. Every kind the output lists is in one part.
+3. **A `group` is an arrangement for convenience.** It shows whole outputs, at least two, and stands
+   in the tabs in place of them, where the first of them stood. Declare one only where results of one
+   press are read together and tabs would hide all but the first. Most packages need none: a
+   program's output is that arrangement already, and alternatives (the output, the JavaScript it
+   compiles to) read well as tabs.
+   - A reader who sees the group sees all its outputs, so one that is produced on demand is produced
+     as soon as the group shows, and again by its Run: leave a costly one out.
+   - At most one output of a group has input fields (`takes`, `options`): a page draws the fields of
+     one. `assemble` and the kit refuse a second.
+
+`parts` and `groups` change no message: your worker sends the items it would send without them.
 
 **Stepping and goals** (D95, protocol §5.2.1). A language that checks its document a step at a
 time (a sentence, a tactic), as a proof assistant does, answers `playground/step` with where the
@@ -684,6 +708,8 @@ engines directory) or `--remote <url>` (with `--secret-file`).
 - [ ] Every worker is one classic script and loads its files through the world.
 - [ ] `initialize` answers the manifest's outputs exactly.
 - [ ] An output declares at least one trigger, and `needs` only with `demand`.
+- [ ] Distinct results are distinct outputs; what one run mixes has `parts`. The better variant is
+      first.
 - [ ] A language whose phrases end with a token (OCaml's `;;`) declares it as
       `document.terminator`, so a hidden setup is a closed phrase.
 - [ ] Each `run` starts fresh unless it names a session; a runaway program is the host's

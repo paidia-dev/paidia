@@ -105,11 +105,12 @@ added without a new version.
 | `document?` | `{ terminator? }`: how the host builds the document (§4.2). `terminator` is text the host puts on a line of its own after a non-empty hidden setup and after a non-empty prelude (OCaml: `;;`). |
 | `workers` | one or more workers (§3) |
 | `outputs` | what the package can produce (§5): tabs the UI shows before activation |
+| `groups?` | `{ id, title, shows }[]`, at most 8: outputs that a page shows together under one name, one below the other (§5.1). A group's `id` is no output's, and no id in `replaces` or `retired`. |
 | `retired?` | ids of outputs that are gone: a host that holds stored snapshots drops those of these outputs (§5.1, `replaces`) |
 | `examples` | `{ name, path, expected?, expectedOutputs?, status?, setup?, prelude?, tests?, stdin?, argv? }`. The conformance kit runs each and compares the text (text, ANSI and code items) of every output that runs on Run, in order, with `expected`; each output's printed text (`itemsToText`, §5.3), whatever its triggers, with its file in `expectedOutputs` (`{ <output id>: path }`); and each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `stdin` (a file) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2); a page shows the code alone. |
 | `renderers?` | `{ kind, module, hash? }` for each kind of your own (§5.4); `hash` as for the grammar |
 | `project?` | `{ main?, files? }`: what a reader downloads as the project. `main` names the file the reader's code is saved as (default: `main` and the first extension). Each of `files` is `{ path, source, hash? }`: a file of the package, saved under `path` (a `Cargo.toml` beside the code). At most 256, no path twice, none equal to `main`. `assemble` writes each `hash` (sha256, hex). Never `setup` or `tests`: the page's author hid them. |
-| `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } } } }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language when it shows the package; a missing string stays English. What a program or compiler prints is never translated. |
+| `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } }, parts?: { <part id>: string } } }, groups?: { <group id>: string }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language when it shows the package; a missing string stays English. What a program or compiler prints is never translated. |
 
 ## 3. Workers
 
@@ -616,6 +617,41 @@ sent, or a foreign change held back until the reader's press, is not one).
 | `options?` | the reader's choices for this output, at most 8: `{ id, title, values: { id, title }[], default? }`. `values` has two to sixteen entries, ids `[a-z][a-z0-9-]*` (at most 32 characters), none twice; `default` is one of them (default: the first). The host shows each as a choice and sends the chosen value as `produce.options[id]` (§5.2); the worker gets the default when the host sends none. |
 | `follow?` | `"cursor"`, for an output with `needs`: while it is live, the host produces it again when the cursor rests, as for a demand output that moves. A host that does not know it produces on demand, as before. An output with `follow` and no `needs` is refused. |
 | `session?` | `true`: the output keeps a session, an environment that lasts from one run to the next while the page names it (a notebook's cells, a toplevel). The host sends `produce.session` only to such an output (§5.2). |
+| `parts?` | the output cut into parts a page can show apart, at most 16: `{ id, title, kinds, stream? }[]` (below) |
+
+**Parts and groups.** An output is one result of the package, whole on its own. Two more
+declarations let a page arrange what the outputs hold; neither changes a message, and the worker
+does nothing for them.
+
+```ts
+outputs: [
+  { id: "check", title: "Verdict", triggers: ["run"], kinds: ["text/plain"] },
+  { id: "run", title: "Output", triggers: ["run"], kinds: ["text/x-ansi", "image/svg+xml"],
+    parts: [
+      { id: "stdout", title: "Printed", kinds: ["text/x-ansi"], stream: "stdout" },
+      { id: "stderr", title: "Errors", kinds: ["text/x-ansi"], stream: "stderr" },
+      { id: "figures", title: "Figures", kinds: ["image/svg+xml"] },
+    ] },
+],
+groups: [{ id: "result", title: "Result", shows: ["check", "run"] }],
+```
+
+- **A part** is the output's items of its `kinds`; `stream` takes only that stream of
+  `text/x-ansi`. Its `id` is as an output's, unique in the output, and a page names it
+  `run.figures`. The parts are the output cut up: each kind the output lists, and each stream of
+  `text/x-ansi`, is in exactly one part, so a page that shows them all loses no item and shows none
+  twice. By convention: `stdout`, `stderr`, `values`, `figures`, `problems` (diagnostics).
+- **A group** `shows` two to 16 outputs, whole, by their ids, in the order they are drawn. It is
+  one arrangement of what the package has already, never the only way to an output.
+- **In the tabs of a playground that names none**, a group takes the place of the outputs it shows.
+  Declare one only where it is the best first view: results that belong together and that tabs
+  would hide from each other, such as a verdict and its proof. Every output of a group that shows is
+  live (below), and the Run beside it produces them all.
+- `assemble` and the kit refuse a part no item can fill, a kind in no part or in two, a group of
+  fewer than two outputs, of one that is not declared or of two with input fields (`takes`,
+  `options`), and one whose id is taken. A host leaves out a part or a group it cannot read (a key
+  or a `stream` it does not know, one past the limits) and shows the rest of the package; one that
+  does not know `parts` or `groups` shows each output in its tab.
 
 **What runs when.** An output is *live* when a tab shows it, a pane or a bound items element
 shows it, or the page's `live` setting names it (`all`: every `change` and `demand` output;
@@ -1133,6 +1169,7 @@ none. Each later addition adds its row.
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
+| parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |

@@ -25,6 +25,7 @@ import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } f
 import { member } from "./freeze.ts";
 import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
 import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, MAX_VENDOR_KIND_LENGTH } from "./kinds.ts";
+import type { OutputPart } from "./parts.ts";
 import {
   array,
   boolean,
@@ -73,6 +74,15 @@ export type Diagnostic = Infer<typeof diagnostic>;
 export const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 
 /**
+ * What a host asks of a part of an output and of a group (D174): a name and a title. The rest of
+ * one it may not know, from a package written for a later version, so `parts.ts` reads it where it
+ * is shown, and leaves out what it cannot read. `manifestSchema` holds an author to all of it.
+ */
+export const namedList = array(
+  object({ id: outputId, title: string({ minLength: 1, maxLength: 64 }) }),
+);
+
+/**
  * A session's name as the worker hears it (D145): the page's name, with `:foreign` appended while
  * the code is foreign, so foreign code never shares the environment the page's code built.
  */
@@ -93,6 +103,10 @@ export const ownKind = refine(customKind, (kind) =>
 
 export const TRIGGERS = ["run", "change", "demand"] as const;
 export type Trigger = (typeof TRIGGERS)[number];
+
+/** The two streams of a `text/x-ansi` item. */
+export const STREAMS = ["stdout", "stderr"] as const;
+export type Stream = (typeof STREAMS)[number];
 
 /** A tree item's node; its children are nodes again. */
 const treeNode = (): Schema<Tree> =>
@@ -166,7 +180,7 @@ const raster = (name: string, signature: string) =>
 /** Every kind a host may know, and its data's shape. */
 export const KINDS = Object.freeze({
   "text/plain": string(),
-  "text/x-ansi": object({ stream: oneOf(["stdout", "stderr"] as const), text: string() }),
+  "text/x-ansi": object({ stream: oneOf(STREAMS), text: string() }),
   "application/vnd.playground.code+json": object({
     /** A package id or alias whose grammar colours it, or "text". */
     language: string({ maxLength: 64 }),
@@ -294,6 +308,12 @@ export const outputDecl = refine(
      * keeps what it defined there for the next run of the same name.
      */
     session: optional(literal(true)),
+    /**
+     * The output cut into parts a page can show apart (D174), as the package wrote them. A package's
+     * parts take each of `kinds` once (`manifestSchema`), so that all of them together are the
+     * whole output.
+     */
+    parts: optional(namedList as Schema<OutputPart[]>),
   }),
   (o) => {
     if (o.triggers.length === 0) return "triggers is empty: an output needs at least one";

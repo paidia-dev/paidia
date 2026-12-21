@@ -12,6 +12,7 @@ import {
   array,
   boolean,
   type Infer,
+  make,
   number,
   object,
   oneOf,
@@ -23,7 +24,9 @@ import {
   tuple,
 } from "./schema.ts";
 import { featureList, featureName, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
-import { outputDecl, ownKind } from "./outputs.ts";
+import { namedList, outputDecl, ownKind } from "./outputs.ts";
+import { MAX_GROUPS, MAX_PARTS, type OutputGroup, outputGroup, outputPart } from "./parts.ts";
+import { arrangementProblem } from "./parts-check.ts";
 
 /**
  * The longest `license` of a manifest, in UTF-16 code units: room for the full SPDX expression of
@@ -320,7 +323,7 @@ export type ProjectDecl = Infer<typeof projectDecl>;
 export const l10nFile = object({
   name: optional(string({ maxLength: 64 })),
   description: optional(string({ maxLength: 500 })),
-  /** By output id: its title, and its options' titles and values'. */
+  /** By output id: its title, its options' titles and values', and its parts' titles. */
   outputs: optional(
     record(
       object({
@@ -333,19 +336,26 @@ export const l10nFile = object({
             }),
           ),
         ),
+        parts: optional(record(string({ maxLength: 64 }))),
       }),
     ),
   ),
+  /** By group id: its title. */
+  groups: optional(record(string({ maxLength: 64 }))),
   /** By the example's name in the manifest. */
   examples: optional(record(string({ maxLength: 100 }))),
 });
 export type L10nFile = Infer<typeof l10nFile>;
 
+/** At most this many outputs a package declares. */
+const MAX_OUTPUTS = 32;
+
 const bracketPair = tuple([string({ maxLength: 8 }), string({ maxLength: 8 })]);
 
 /**
  * A manifest as a host reads it (D2): what every page, frame and remote validates before using a
- * package. A requirement it does not know rules out only its variant (D160).
+ * package. A requirement it does not know rules out only its variant (D160), and a part or a group
+ * it cannot read is only left out (D174).
  */
 export const hostManifestSchema = refine(
   object({
@@ -413,7 +423,9 @@ export const hostManifestSchema = refine(
       }),
     ),
     workers: array(workerDecl, { maxItems: 8 }),
-    outputs: array(outputDecl, { maxItems: 32 }),
+    outputs: array(outputDecl, { maxItems: MAX_OUTPUTS }),
+    /** Outputs that one name shows together (D174), as the package wrote them. */
+    groups: optional(namedList as Schema<OutputGroup[]>),
     examples: array(
       object({
         name: string({ minLength: 1, maxLength: 100 }),
@@ -493,22 +505,49 @@ export const hostManifestSchema = refine(
   },
 );
 
-/**
- * A manifest as a package must be written (D2): the host's schema, and each requirement one of
- * `REQUIREMENTS` (D160). `assemble`, the conformance kit and the build tools refuse a package
- * against it, so that its author hears of a misspelt word.
- */
-export const manifestSchema = refine(hostManifestSchema, (m) => {
-  for (const w of m.workers)
-    for (const v of w.variants) {
-      const unknown = v.requires?.find((need) => !isRequirement(need));
-      if (unknown !== undefined)
-        return `worker ${w.id}: ${JSON.stringify(unknown)} is not a requirement (${REQUIREMENTS.join(", ")})`;
-    }
-  return undefined;
-});
-
 export type Manifest = Infer<typeof hostManifestSchema>;
+
+/**
+ * What a package must write where a host asks less: `host`'s own check, then the object with these
+ * keys in place of its own, which is what it prints as.
+ */
+function stricter<T>(host: Schema<T>, keys: Record<string, Schema<unknown>>): Schema<T> {
+  const [shape, options] = host.args as [typeof keys, { strict?: boolean }];
+  const own = object({ ...shape, ...keys }, options);
+  return make<T>(
+    host.kind,
+    (value, path, issues) => host.check(value, path, issues) && own.check(value, path, issues),
+    ...own.args,
+  );
+}
+
+function authored(): Schema<Manifest> {
+  const output = stricter(outputDecl, {
+    parts: optional(array(outputPart, { maxItems: MAX_PARTS })),
+  });
+  const manifest = stricter(hostManifestSchema, {
+    outputs: array(output, { maxItems: MAX_OUTPUTS }),
+    groups: optional(array(outputGroup, { maxItems: MAX_GROUPS })),
+  });
+  return refine(manifest, (m) => {
+    for (const w of m.workers)
+      for (const v of w.variants) {
+        const unknown = v.requires?.find((need) => !isRequirement(need));
+        if (unknown !== undefined)
+          return `worker ${w.id}: ${JSON.stringify(unknown)} is not a requirement (${REQUIREMENTS.join(", ")})`;
+      }
+    return arrangementProblem(m);
+  });
+}
+
+/**
+ * A manifest as a package must be written (D2): the host's schema, each requirement one of
+ * `REQUIREMENTS` (D160), and each part and group one this version reads, which hold together
+ * (`arrangementProblem`, D174). `assemble`, the conformance kit and the build tools refuse a package
+ * against it, so that its author hears of a misspelt word. Marked pure: no page checks a package
+ * so, and none downloads it.
+ */
+export const manifestSchema: Schema<Manifest> = /* @__PURE__ */ authored();
 
 /** What the reader would download for a variant, compressed. */
 export const downloadSize = (v: Variant): number =>
