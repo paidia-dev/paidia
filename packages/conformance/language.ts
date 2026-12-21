@@ -121,6 +121,11 @@ export interface PackageClient {
   /** What the workers answered to `initialize`. */
   readonly initialized: Infer<typeof METHOD.initialize.result>;
   /**
+   * Grows each time the workers stopped by themselves: a run past its limit, a crash. They start
+   * again with nothing of what a run left in a session (docs/protocol.md §4.4).
+   */
+  readonly restarts: number;
+  /**
    * Opens a document with `text` and returns its URI (by default a new one, with the package's
    * first extension). Under a URI already open here, it replaces the document's text.
    */
@@ -354,6 +359,10 @@ export async function startPackage(
     // A variant asked for runs whatever this Node.js lacks, or the start fails: no fallback.
     ...(variant === undefined ? {} : { variant }),
   });
+  let restarts = 0;
+  engine.onState(({ kind }) => {
+    if (kind === "restarting" || kind === "failed") restarts++;
+  });
   // Before the workers start, to answer a server's own requests (an unknown one with an error).
   const client = new Client(engine.channel);
   // Replaced once the variant is known: whether it says what it has still to check.
@@ -461,6 +470,9 @@ export async function startPackage(
     manifest,
     variant: engine.state.kind === "ready" ? engine.state.variant : (variant ?? 0),
     initialized,
+    get restarts() {
+      return restarts;
+    },
     open: (text: string, given: { uri?: string } = {}) => {
       const uri =
         own(given).uri ?? `playground:///check/document-${++opened}${manifest.extensions[0] ?? ""}`;

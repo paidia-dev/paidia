@@ -372,6 +372,7 @@ try {
 | `pkg.unchecked(uri)` | whether the worker's last `playground/checking` of the document names ranges left: what `diagnostics` waits for there. After a `timeout` it tells a worker that still checks from one that published nothing |
 | `pkg.request(method, params, { timeoutMs? })`, `pkg.notify`, `pkg.onNotification` | any other message, by its JSON-RPC method; answers are not checked |
 | `pkg.manifest`, `pkg.variant`, `pkg.initialized`, `pkg.close()` | the checked manifest, the variant that runs, the answer to `initialize`; `close()` stops the workers |
+| `pkg.restarts` | a number that grows each time the workers stopped by themselves (a run past its limit, a crash): what runs left in a session is gone then |
 | `printedText(items)`, `hoverText(contents)` | the text a run prints, as the host shows it; a hover's plain text |
 | `RpcError` | a worker's error answer (`code`, `message`, `data`), made as `@paidia/worker`'s is, `new RpcError(code, message, data?)`; a run or request past its limit rejects with the page's `PlaygroundError` (`@paidia/protocol`), `code` `timeout`, with `output`, `step` and `ms`; a run that prints too much, `code` `output-too-long` |
 | `checkPackage(dir, options)` | the conformance kit itself, as `paidia check` runs it: a list of findings |

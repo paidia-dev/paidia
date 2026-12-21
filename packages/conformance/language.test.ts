@@ -124,11 +124,12 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
       pkg.open("again", { uri });
 
       // The worker refuses what it does not serve; a run past its limit is the page's timeout,
-      // and the restarted worker runs again.
+      // and the restarted worker runs again, which the client says.
       await expect(
         pkg.action({ output: "rich", textDocument: { uri }, item: "shout", action: "apply" }),
       ).rejects.toBeInstanceOf(RpcError);
       const hang = pkg.open("hang");
+      const restarts = pkg.restarts;
       await expect(
         pkg.produce(
           { output: "session", textDocument: { uri: hang }, trigger: "run" },
@@ -142,6 +143,7 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
       });
       const again = await pkg.produce({ output: "run", textDocument: { uri }, trigger: "run" });
       expect(printedText(again.items)).toBe("hello, again");
+      expect(pkg.restarts).toBeGreaterThan(restarts);
 
       // Closing stops what waits.
       const waits = expect(pkg.diagnostics("playground:///check/never")).rejects.toMatchObject({
