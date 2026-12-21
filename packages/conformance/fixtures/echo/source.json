@@ -46,7 +46,8 @@
       ],
       "kinds": [
         "text/plain",
-        "text/x-ansi"
+        "text/x-ansi",
+        "image/png"
       ],
       "takes": [
         "stdin",

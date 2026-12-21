@@ -49,6 +49,7 @@ export {
   type CodeToken,
   type ItemsHtmlOptions,
   type ItemWords,
+  type ItemImage,
   itemsToHtml,
   type Tokenizer,
 } from "./items-html.ts";

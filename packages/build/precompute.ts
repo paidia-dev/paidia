@@ -9,6 +9,9 @@
  * reader's Run replaces them. Nothing runs in the reader's browser by itself
  * (D5).
  *
+ * An image of pixels among the items (D168) is in the copy as a file of the site, named by the hash
+ * of its bytes in `paidia-images/` at the site's root, and written once however many pages show it.
+ *
  * An element's `depends-on` names elements of the same page (by `id`) whose
  * documents come before its own, as in the editor (`composeChain`, D92).
  *
@@ -26,12 +29,13 @@
  *
  *   node packages/build/precompute.ts <site-dir> <playgrounds-dir>
  */
-import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
 import { dedent } from "../core/dedent.ts";
 import type { PackageClient, RemoteOptions } from "../conformance/index.ts";
 import { type ChainPart, composeChain, dependencyOrder } from "../data/chain.ts";
-import { itemsToHtml } from "../data/items-html.ts";
+import { type ItemsHtmlOptions, itemsToHtml } from "../data/items-html.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import {
   applyItems,
@@ -98,12 +102,12 @@ export function outputsTemplate(outputs: Outputs): string {
  * the pane's slot shows until the items arrive, so the playground does not grow when it mounts.
  * An output the page already has a copy of keeps it.
  */
-function outputCopies(outputs: Outputs, inner: string): string {
+function outputCopies(outputs: Outputs, inner: string, options: ItemsHtmlOptions): string {
   let copies = "";
   for (const [output, items] of Object.entries(outputs)) {
     const id = output.replace(/[^a-z0-9-]/g, "");
     if (new RegExp(`\\sslot\\s*=\\s*["']?output-${id}["'\\s>]`, "i").test(inner)) continue;
-    copies += `<div slot="output-${id}" class="pg-static-output">${itemsToHtml(items)}</div>`;
+    copies += `<div slot="output-${id}" class="pg-static-output">${itemsToHtml(items, options)}</div>`;
   }
   return copies;
 }
@@ -178,7 +182,8 @@ export interface Used {
  * dependency order, each once; D92). Elements that have outputs already, or
  * for which `compute` gives none, stay as they are. An element whose
  * dependencies cannot be ordered (a cycle, an id no element has) stays as it
- * is, and `problem` hears why.
+ * is, and `problem` hears why. `options` are for the copies (`itemsToHtml`): without its
+ * `imageUrl`, an image of pixels is its `alt` there.
  */
 export async function precomputePage(
   html: string,
@@ -188,6 +193,7 @@ export async function precomputePage(
     uses: readonly Used[],
   ) => Promise<Outputs | undefined>,
   problem: (message: string) => void = () => {},
+  options: ItemsHtmlOptions = {},
 ): Promise<string> {
   interface Cell {
     id: string | undefined;
@@ -246,7 +252,7 @@ export async function precomputePage(
     out +=
       html.slice(at, start + whole.length - "</paidia-playground>".length) +
       outputsTemplate(outputs) +
-      outputCopies(outputs, inner);
+      outputCopies(outputs, inner, options);
     at = start + whole.length - "</paidia-playground>".length;
   }
   return out + html.slice(at);
@@ -387,12 +393,16 @@ export class Precomputer {
   }
 }
 
+/** Where the images of a site's copies are, from its root (D168). */
+const IMAGES = "paidia-images";
+
 /** Every `.html` file under `site`, `<paidia-playground precompute>` given its outputs. */
 export async function precomputeSite(
   site: string,
   options: PrecomputeOptions,
 ): Promise<{ pages: number; playgrounds: number }> {
   const precomputer = new Precomputer(options);
+  const written = new Set<string>();
   let pages = 0;
   let playgrounds = 0;
   try {
@@ -403,6 +413,16 @@ export async function precomputeSite(
       const html = await readFile(file, "utf8");
       if (!/<paidia-playground\b[^>]*\sprecompute/i.test(html)) continue;
       let filled = 0;
+      /** The page's images, by file name: relative URLs, as the site's own base is not known here. */
+      const images = new Map<string, Uint8Array>();
+      const directory = relative(dirname(file), join(site, IMAGES)).split(sep).join("/");
+      const imageUrl: ItemsHtmlOptions["imageUrl"] = ({ kind, base64 }) => {
+        const bytes = Buffer.from(base64, "base64");
+        const hash = createHash("sha256").update(bytes).digest("hex");
+        const name = `${hash}.${kind.slice("image/".length)}`;
+        images.set(name, bytes);
+        return `${directory}/${name}`;
+      };
       const next = await precomputePage(
         html,
         async (language, parts, uses) => {
@@ -411,12 +431,19 @@ export async function precomputeSite(
           return outputs;
         },
         options.warn ?? ((m) => console.warn(m)),
+        { imageUrl },
       ).catch((error: unknown) => {
         throw error instanceof PrecomputeError
           ? new PrecomputeError(`${file}: ${error.message}`)
           : error;
       });
       if (filled > 0) {
+        for (const [name, bytes] of images) {
+          if (written.has(name)) continue;
+          await mkdir(join(site, IMAGES), { recursive: true });
+          await writeFile(join(site, IMAGES, name), bytes);
+          written.add(name);
+        }
         await writeFile(file, next);
         pages++;
         playgrounds += filled;

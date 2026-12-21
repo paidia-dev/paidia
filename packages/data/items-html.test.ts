@@ -122,6 +122,49 @@ describe("itemsToHtml", () => {
     expect(html).toContain('class="pg-kind-imgsrcxonerroralert1"');
   });
 
+  test("an image of pixels is the caller's file, and its text without one; the item gives no address", () => {
+    /** A PNG's header, of 40 by `height` pixels. */
+    const png = (height: number) => {
+      const file = Buffer.from("89504e470d0a1a0a0000000d4948445200000028000000140802000000", "hex");
+      file.writeUInt32BE(height, 20);
+      return file.toString("base64");
+    };
+    const image = (more: object) => ({
+      kind: "image/png",
+      data: { base64: png(20), alt: "", ...more },
+    });
+    const alt = '"><script>x</script>';
+    const imageUrl = () => 'a.png?"><b>';
+    const src = 'src="a.png?&quot;&gt;&lt;b&gt;"';
+    expect(itemsToHtml([image({ alt, width: 4, height: 2 })], { imageUrl })).toBe(
+      `<img class="pg-item pg-item-image" ${src} alt="&quot;&gt;&lt;script&gt;x&lt;/script&gt;" width="4" height="2">`,
+    );
+    // The file's own box.
+    expect(itemsToHtml([image({})], { imageUrl })).toBe(
+      `<img class="pg-item pg-item-image" ${src} alt="" width="40" height="20">`,
+    );
+    const text = '<p class="pg-item pg-item-image">"&gt;&lt;script&gt;x&lt;/script&gt;</p>';
+    expect(itemsToHtml([image({ alt })])).toBe(text);
+    expect(itemsToHtml([image({ alt })], { imageUrl: () => undefined })).toBe(text);
+    expect(itemsToHtml([image({})])).toBe("");
+    // The caller is not asked for an item that is no image of its kind, nor for a file the view does
+    // not give the browser: one with no readable size, and one too large, which the words say.
+    const asked: unknown[] = [];
+    const ask = { imageUrl: (i: unknown) => String(asked.push(i)) };
+    for (const url of ["https://evil.example/a.png", `data:image/png;base64,${png(20)}`])
+      expect(
+        itemsToHtml([image({ base64: url }), image({ base64: undefined, src: url })], ask),
+      ).toBe("");
+    const words = { imageTooLarge: "Too <many>." };
+    expect(itemsToHtml([image({ alt, base64: "iVBORw0KGgoAAAAN" })], { ...ask, words })).toBe(text);
+    const large = png(2 ** 21);
+    expect(itemsToHtml([image({ alt, base64: large })], ask)).toBe(text);
+    const note = '<p class="pg-note-line">Too &lt;many&gt;.</p>';
+    expect(itemsToHtml([image({ alt, base64: large })], { ...ask, words })).toBe(text + note);
+    expect(itemsToHtml([image({ base64: large })], { ...ask, words })).toBe(note);
+    expect(asked).toEqual([]);
+  });
+
   test("kinds that need a renderer frame draw nothing; a graph and goals draw as text", () => {
     expect(itemsToHtml([{ kind: "text/html", data: "<script>x</script>" }])).toBe("");
     expect(itemsToHtml([{ kind: "image/svg+xml", data: "<svg onload=x />" }])).toBe("");

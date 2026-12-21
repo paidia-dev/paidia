@@ -20,6 +20,7 @@
     --pgd-purple: var(--pgt-purple, light-dark(#704d94, #c5a8e9));
     --pgd-bg: var(--pgt-bg, transparent);
     --pgd-fg: var(--pgt-fg, currentColor);
+    --pgd-muted: var(--pgt-muted, color-mix(in oklab, currentColor 70%, transparent));
     --pgd-border: var(--pgt-border, color-mix(in oklab, currentColor 16%, transparent));
     --pgd-code-bg: var(--pgt-code-bg, color-mix(in oklab, currentColor 4%, transparent));
     --pgd-info: var(--pgt-info, var(--pg-blue, var(--pgd-blue)));
@@ -416,6 +417,18 @@
   }
   .pg-static-output > .pg-item:last-child {
     margin-bottom: 0;
+  }
+  .pg-static-output .pg-item-image {
+    display: block;
+    max-width: 100%;
+  }
+  .pg-static-output .pg-item-image[width] {
+    height: auto;
+  }
+  .pg-static-output .pg-note-line {
+    margin: 0;
+    color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   /* An empty control keeps the box of the button it will draw (D118): a site's own `<button>` inside needs none. */
   paidia-control:not(:state(mounted)):empty {

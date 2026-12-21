@@ -69,7 +69,9 @@ The directory holds every shipped message catalogue. `--precompress` writes the 
 `--network`, `--renderers`, `--autorun`, `--markup` and `--threads` build for a sandbox other than the default
 ([sandbox.md](sandbox.md#the-sandbox-setting)). `--modules` prints, for each package, the
 modules of the elements a playground loads and their sizes. `paidia precompute <site> <playgrounds>`
-fills a built site's `<paidia-playground precompute>` elements with their outputs; `--engines <dir>` or
+fills a built site's `<paidia-playground precompute>` elements with their outputs, and writes the
+images of pixels among them to the site's `paidia-images/` (a page's policy with an `img-src` needs
+`'self'` in it for them); `--engines <dir>` or
 `--remote <url>` runs them through a remote, as a package with no browser variant needs, and
 `--timeout <ms>` sets how long a step may take ([cli.md](cli.md#paidia-precompute)).
 

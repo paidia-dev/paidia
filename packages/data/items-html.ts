@@ -7,7 +7,8 @@
  * trees are drawn: kinds whose HTML is made of escaped text and fixed tags.
  * `text/html` and SVG need a renderer frame (D13), so they, and a package's
  * own kinds, draw nothing; a graph and goals draw as the text `itemsToText` gives (a goal's
- * tags as nothing).
+ * tags as nothing). An image of pixels (D168) is an `<img>` of the file the caller wrote for it
+ * (`imageUrl`), and its `alt` as text without one: the address is the caller's, never the item's.
  * Item data is never put in markup: every string is escaped, and the classes
  * and attribute values the data would reach are cut to `[A-Za-z0-9_-]`.
  * The result is for an element's light DOM, and for a `<div>` of a page.
@@ -23,6 +24,7 @@ import {
   type Tree,
 } from "../protocol/outputs.ts";
 import type { LineMark, WordMark } from "./fence.ts";
+import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 
 /** `&`, `<` and `>` as entities: for text between tags. */
 export const escapeText = (text: string): string =>
@@ -145,17 +147,34 @@ export function codeHtml(
   return html;
 }
 
-/** The words a reader of the page's language hears for a verdict; English by default. */
+/** The words of a copy, in the page's language. */
 export interface ItemWords {
+  /** Said before a verdict's name (screen readers); English by default. */
   passed: string;
   failed: string;
+  /** Under the `alt` of an image with too many pixels; none by default. */
+  imageTooLarge: string;
+}
+
+/** The file of an image of pixels (D168). */
+export interface ItemImage {
+  /** The item's kind, the file's media type. */
+  kind: ImageKind;
+  /** The file, in base64. */
+  base64: string;
 }
 
 export interface ItemsHtmlOptions {
   /** Colours for a code item, from its language's grammar; none: plain text. */
   tokens?: Tokenizer;
-  /** The screen-reader words of a verdict (the page's language). */
+  /** The copy's words, in the page's language. */
   words?: Partial<ItemWords>;
+  /**
+   * Where the page finds an image of pixels: the caller keeps `image.base64` as a file and gives its
+   * URL. None, or `undefined` for an image: its `alt` as text. It is not asked for an image that the
+   * page's view does not give the browser (`images.ts`).
+   */
+  imageUrl?: (image: ItemImage) => string | undefined;
 }
 
 /**
@@ -179,8 +198,8 @@ function treeHtml(node: Tree, depth: number): string {
 }
 
 /** One checked item as HTML ("" for a kind not drawn). */
-function itemHtml(item: Item, options: ItemsHtmlOptions): string {
-  const words = { passed: "passed", failed: "failed", ...options.words };
+function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undefined): string {
+  const words = { passed: "passed", failed: "failed", imageTooLarge: "", ...options.words };
   switch (item.kind) {
     case "text/plain":
       return `<pre class="pg-item pg-item-text">${preText(escapeText(String(item.data)))}</pre>`;
@@ -231,8 +250,23 @@ function itemHtml(item: Item, options: ItemsHtmlOptions): string {
     case "application/vnd.playground.graph+json":
     case "application/vnd.playground.goals+json":
       return `<pre class="pg-item pg-item-text">${preText(escapeText(itemsToText([item])))}</pre>`;
+    case "image/png":
+    case "image/jpeg":
+    case "image/webp": {
+      const { base64, alt, width, height } = item.data as KindData<ImageKind>;
+      const text = alt === "" ? "" : `<p class="pg-item pg-item-image">${escapeText(alt)}</p>`;
+      if (!plan?.fits)
+        return plan?.size && words.imageTooLarge
+          ? `${text}<p class="pg-note-line">${escapeText(words.imageTooLarge)}</p>`
+          : text;
+      const src = options.imageUrl?.({ kind: item.kind, base64 });
+      if (src === undefined) return text;
+      // The box the page's view gives it: the item's, else the file's.
+      const box = width === undefined || height === undefined ? plan.size : { width, height };
+      return `<img class="pg-item pg-item-image" src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${box.width}" height="${box.height}">`;
+    }
     default:
-      // An image, HTML, or a package's own kind: a renderer frame draws it.
+      // SVG, HTML, or a package's own kind: a renderer frame draws it.
       return "";
   }
 }
@@ -254,7 +288,7 @@ export function itemsToHtml(items: readonly unknown[], options: ItemsHtmlOptions
     }
     if (typeof item !== "string") checked.push(item);
   }
-  return applyItems([], checked)
-    .map((item) => itemHtml(item, options))
-    .join("");
+  const shown = applyItems([], checked);
+  const images = planImages(shown);
+  return shown.map((item) => itemHtml(item, options, images.get(item))).join("");
 }

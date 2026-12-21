@@ -25,8 +25,15 @@ function diagnostics(uri) {
 // Sessions (docs/plan.md D98): one environment per name, counting its runs and the words its
 // runs defined (a line "def w"); gone with the worker, or when the host resets or releases it.
 var sessions = new Map();
+// Images (docs/protocol.md §5.3): a line "image words" also shows a picture of 40 by 20 pixels,
+// named by the words, to a host that lists the kind, and prints the words to one that does not.
+var showsPng = false;
+var PNG = "iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAAQUlEQVR4AezSsQ0AAAREUVGa2Ii2YojfKL5EeYk8l9Wznzfj+XggfZCCClIBmreDClIBmreDClIBmreDClIBmj8AAAD///V9Jp0AAAAGSURBVAMAELZbkfnvmR4AAAAASUVORK5CYII=";
+function image(words) {
+  return showsPng ? { kind: "image/png", data: { base64: PNG, alt: words, width: 40, height: 20 } } : { kind: "text/plain", data: "[" + words + "]\n" };
+}
 var OUTPUTS = [
-  { id: "run", title: "Output", triggers: ["run"], takes: ["stdin", "argv"], options: [{ id: "mode", title: "Mode", values: [{ id: "as-is", title: "As is" }, { id: "upper", title: "Upper case" }] }], kinds: ["text/plain", "text/x-ansi"] },
+  { id: "run", title: "Output", triggers: ["run"], takes: ["stdin", "argv"], options: [{ id: "mode", title: "Mode", values: [{ id: "as-is", title: "As is" }, { id: "upper", title: "Upper case" }] }], kinds: ["text/plain", "text/x-ansi", "image/png"] },
   { id: "lines", title: "Lines", triggers: ["change"], kinds: ["application/vnd.playground.table+json", "application/vnd.playground.diagnostics+json"] },
   { id: "graph", title: "Graph", triggers: ["demand"], needs: "position", follow: "cursor", kinds: ["application/vnd.playground.graph+json"] },
   { id: "rich", title: "Rich", triggers: ["demand"], kinds: ["text/html", "application/vnd.echo.shout+json"] },
@@ -56,7 +63,9 @@ addEventListener("message", function (event) {
     else sessions.clear();
     return send({ jsonrpc: "2.0", id: m.id, result: null });
   }
-  if (m.method === "initialize")
+  if (m.method === "initialize") {
+    var host = (m.params.capabilities.experimental || {}).playground || {};
+    showsPng = (host.kinds || []).indexOf("image/png") >= 0;
     return send({
       jsonrpc: "2.0",
       id: m.id,
@@ -65,6 +74,7 @@ addEventListener("message", function (event) {
         serverInfo: { name: "echo" },
       },
     });
+  }
   if (m.method === "shutdown") return send({ jsonrpc: "2.0", id: m.id, result: null });
   if (m.method === "textDocument/hover")
     return send({ jsonrpc: "2.0", id: m.id, result: { contents: "echo: " + documents[m.params.textDocument.uri].length + " characters" } });
@@ -112,9 +122,10 @@ addEventListener("message", function (event) {
       });
       if (m.params.stdin !== undefined) text += m.params.stdin;
       if (m.params.argv !== undefined) text += m.params.argv.join(" ");
+      var images = text.split("\n").filter(function (l) { return l.indexOf("image ") === 0; }).map(function (l) { return image(l.slice(6)); });
       return started.then(function (greeting) {
         send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: [{ kind: "text/plain", data: greeting }] } });
-        send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: text } }] } });
+        send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: text } }].concat(images) } });
       });
     }
     if (m.params.output === "session") {

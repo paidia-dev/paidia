@@ -1,4 +1,5 @@
-import { cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -157,6 +158,39 @@ describe("outputs computed at build time", () => {
     },
     30_000,
   );
+
+  it("write an image once, as a file named by its hash, and link each page's copy to it (D168)", async () => {
+    const site = await mkdtemp(join(tmpdir(), "site-"));
+    const block = (code: string) =>
+      `<paidia-playground language="echo" precompute>${code}</paidia-playground>`;
+    const pages = {
+      "index.html": block("image a &quot;dot&quot;") + block("image the same"),
+      "docs/deep/page.html": block("image a dot"),
+      "plain.html": block("x"),
+    };
+    await mkdir(join(site, "docs", "deep"), { recursive: true });
+    for (const [name, html] of Object.entries(pages)) await writeFile(join(site, name), html);
+    await precomputeSite(site, { playgrounds: await playgrounds(), timeoutMs: 20_000 });
+    const files = await readdir(join(site, "paidia-images"));
+    expect(files).toEqual([expect.stringMatching(/^[0-9a-f]{64}\.png$/)]);
+    const bytes = await readFile(join(site, "paidia-images", files[0] as string));
+    expect(`${createHash("sha256").update(bytes).digest("hex")}.png`).toBe(files[0]);
+    for (const [name, up, alts] of [
+      ["index.html", "", ["a &quot;dot&quot;", "the same"]],
+      ["docs/deep/page.html", "../../", ["a dot"]],
+      ["plain.html", "", []],
+    ] as const) {
+      const html = await readFile(join(site, name), "utf8");
+      expect(html.match(/<img[^>]*>/g) ?? [], name).toEqual(
+        alts.map(
+          (alt) =>
+            `<img class="pg-item pg-item-image" src="${up}paidia-images/${files[0]}" alt="${alt}" width="40" height="20">`,
+        ),
+      );
+      // The element's own copy of the item holds the image itself.
+      expect(html.includes(bytes.toString("base64")), name).toBe(alts.length > 0);
+    }
+  }, 30_000);
 
   it("paidia precompute takes --engines and --timeout", async () => {
     const page = '<paidia-playground language="echo" precompute>built</paidia-playground>';

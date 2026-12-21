@@ -241,7 +241,11 @@ Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. 
 under Node only; Deno, Bun and edge runtimes are untested. `itemsToHtml(items)` draws
 text, ANSI, code, tables, diagnostics, verdicts and trees as escaped text in fixed tags, with no
 `style` attribute; `text/html`, SVG and a package's own kinds draw nothing (a renderer frame
-draws them), and a graph draws as text.
+draws them), and a graph draws as text. An image of pixels (PNG, JPEG, WebP) draws its `alt` as
+text, or an `<img>` if the option `imageUrl(image)` gives a URL: write the image (its `kind`, and
+`base64`, the file) as a file of the site, and return where. `paidia precompute` does so, in
+`paidia-images/` at the site's root. An image too large for a playground to draw is its `alt`, with
+`words.imageTooLarge` under it if you give that sentence.
 
 ## The names of `@paidia/core/data`
 
@@ -256,5 +260,5 @@ Markdown pipeline of a site's own:
 | `Marker`, `printMarkers(markers)` | a marker as data (a line range, or a word or regular expression; `MarkType`: `mark`, `ins` or `del`), and the text of the `markers` attribute |
 | `resolveMarkers(text, markers)` | the markers as places in a text: `ResolvedMarkers`, whose `lines` are `LineMark`s and whose `words` are `WordMark`s (columns in UTF-16 code units, at most 2000 words, no regular expression on a text over 1 MiB) |
 | `splitDiff(code)` | a `diff` fence's code as the "before" and "after" texts: `SplitDiff`, with the `RemovedLine`s |
-| `itemsToHtml(items, options)` | items as escaped HTML (above); `ItemsHtmlOptions` sets `tokens` (a `Tokenizer`, which returns `CodeToken`s for a code item) and `words` (`ItemWords`, the screen-reader words `passed` and `failed` of a verdict, in the page's language) |
+| `itemsToHtml(items, options)` | items as escaped HTML (above); `ItemsHtmlOptions` sets `tokens` (a `Tokenizer`, which returns `CodeToken`s for a code item), `words` (`ItemWords`, in the page's language: `passed` and `failed`, a verdict's for screen readers, and `imageTooLarge`) and `imageUrl` (the URL of an image of pixels, an `ItemImage`) |
 
