@@ -31,6 +31,8 @@
   "copyOutput": "आउटपुट कॉपी करें",
   "copied": "कॉपी हो गया",
   "download": "डाउनलोड करें",
+  "expand": "बड़ा करें",
+  "expandLeave": "पूर्ण विंडो से बाहर निकलें",
   "inputStdin": "इनपुट",
   "inputArgv": "तर्क",
   "inputWaiting": "इनपुट की प्रतीक्षा",

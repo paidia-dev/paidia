@@ -31,6 +31,8 @@
   "copyOutput": "Копировать вывод",
   "copied": "Скопировано",
   "download": "Скачать",
+  "expand": "Развернуть",
+  "expandLeave": "Выйти из полного окна",
   "inputStdin": "Ввод",
   "inputArgv": "Аргументы",
   "inputWaiting": "Ожидание ввода",

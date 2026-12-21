@@ -31,6 +31,8 @@
   "copyOutput": "出力をコピー",
   "copied": "コピーしました",
   "download": "ダウンロード",
+  "expand": "拡大表示",
+  "expandLeave": "拡大表示を終了",
   "inputStdin": "入力",
   "inputArgv": "引数",
   "inputWaiting": "入力待ち",

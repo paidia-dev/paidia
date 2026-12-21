@@ -31,6 +31,8 @@
   "copyOutput": "Sao chép đầu ra",
   "copied": "Đã sao chép",
   "download": "Tải xuống",
+  "expand": "Mở rộng",
+  "expandLeave": "Thoát chế độ toàn cửa sổ",
   "inputStdin": "Đầu vào",
   "inputArgv": "Đối số",
   "inputWaiting": "Đang chờ đầu vào",

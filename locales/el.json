@@ -31,6 +31,8 @@
   "copyOutput": "Αντιγραφή εξόδου",
   "copied": "Αντιγράφηκε",
   "download": "Λήψη",
+  "expand": "Επέκταση",
+  "expandLeave": "Έξοδος από πλήρες παράθυρο",
   "inputStdin": "Είσοδος",
   "inputArgv": "Ορίσματα",
   "inputWaiting": "Αναμονή για είσοδο",

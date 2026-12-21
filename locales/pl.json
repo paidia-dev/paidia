@@ -31,6 +31,8 @@
   "copyOutput": "Kopiuj wynik",
   "copied": "Skopiowano",
   "download": "Pobierz",
+  "expand": "Rozwiń",
+  "expandLeave": "Wyjdź z pełnego okna",
   "inputStdin": "Wejście",
   "inputArgv": "Argumenty",
   "inputWaiting": "Oczekiwanie na dane",

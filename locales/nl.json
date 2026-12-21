@@ -31,6 +31,8 @@
   "copyOutput": "Uitvoer kopiëren",
   "copied": "Gekopieerd",
   "download": "Downloaden",
+  "expand": "Vergroten",
+  "expandLeave": "Volledig venster verlaten",
   "inputStdin": "Invoer",
   "inputArgv": "Argumenten",
   "inputWaiting": "Wacht op invoer",

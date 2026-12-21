@@ -52,6 +52,8 @@ export const english: Readonly<Messages> = Object.freeze({
   copyOutput: "Copy output",
   copied: "Copied",
   download: "Download",
+  expand: "Expand",
+  expandLeave: "Leave full window",
   inputStdin: "Input",
   inputArgv: "Arguments",
   inputWaiting: "Waiting for input",

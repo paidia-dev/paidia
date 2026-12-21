@@ -31,6 +31,8 @@
   "copyOutput": "Afrita úttak",
   "copied": "Afritað",
   "download": "Sækja",
+  "expand": "Stækka",
+  "expandLeave": "Hætta í fullum glugga",
   "inputStdin": "Inntak",
   "inputArgv": "Viðföng",
   "inputWaiting": "Bíður eftir inntaki",

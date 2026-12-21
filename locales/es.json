@@ -31,6 +31,8 @@
   "copyOutput": "Copiar salida",
   "copied": "Copiado",
   "download": "Descargar",
+  "expand": "Ampliar",
+  "expandLeave": "Salir de ventana completa",
   "inputStdin": "Entrada",
   "inputArgv": "Argumentos",
   "inputWaiting": "Esperando entrada",

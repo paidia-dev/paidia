@@ -31,6 +31,8 @@
   "copyOutput": "Гаралтыг хуулах",
   "copied": "Хуулсан",
   "download": "Татаж авах",
+  "expand": "Томруулах",
+  "expandLeave": "Бүтэн цонхноос гарах",
   "inputStdin": "Оролт",
   "inputArgv": "Аргументууд",
   "inputWaiting": "Оролт хүлээж байна",

@@ -31,6 +31,8 @@
   "copyOutput": "نسخ المخرجات",
   "copied": "تم النسخ",
   "download": "تنزيل",
+  "expand": "توسيع",
+  "expandLeave": "الخروج من ملء النافذة",
   "inputStdin": "الإدخال",
   "inputArgv": "الوسائط",
   "inputWaiting": "بانتظار الإدخال",

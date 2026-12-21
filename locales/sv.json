@@ -31,6 +31,8 @@
   "copyOutput": "Kopiera utdata",
   "copied": "Kopierat",
   "download": "Ladda ner",
+  "expand": "Expandera",
+  "expandLeave": "Lämna helt fönster",
   "inputStdin": "Indata",
   "inputArgv": "Argument",
   "inputWaiting": "Väntar på indata",

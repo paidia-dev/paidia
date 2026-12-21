@@ -31,6 +31,8 @@
   "copyOutput": "复制输出",
   "copied": "已复制",
   "download": "下载",
+  "expand": "铺满窗口",
+  "expandLeave": "退出铺满窗口",
   "inputStdin": "输入",
   "inputArgv": "参数",
   "inputWaiting": "正在等待输入",

@@ -31,6 +31,8 @@
   "copyOutput": "Salin output",
   "copied": "Disalin",
   "download": "Unduh",
+  "expand": "Perluas",
+  "expandLeave": "Keluar dari jendela penuh",
   "inputStdin": "Input standar",
   "inputArgv": "Argumen",
   "inputWaiting": "Menunggu input",

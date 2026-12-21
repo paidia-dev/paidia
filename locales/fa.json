@@ -31,6 +31,8 @@
   "copyOutput": "کپی خروجی",
   "copied": "کپی شد",
   "download": "دانلود",
+  "expand": "گسترش",
+  "expandLeave": "خروج از حالت تمام‌پنجره",
   "inputStdin": "ورودی",
   "inputArgv": "آرگومان‌ها",
   "inputWaiting": "در انتظار ورودی",

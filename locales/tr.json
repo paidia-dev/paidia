@@ -31,6 +31,8 @@
   "copyOutput": "Çıktıyı kopyala",
   "copied": "Kopyalandı",
   "download": "İndir",
+  "expand": "Genişlet",
+  "expandLeave": "Tam pencereden çık",
   "inputStdin": "Girdi",
   "inputArgv": "Argümanlar",
   "inputWaiting": "Girdi bekleniyor",

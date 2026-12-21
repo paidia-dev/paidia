@@ -31,6 +31,8 @@
   "copyOutput": "출력 복사",
   "copied": "복사됨",
   "download": "다운로드",
+  "expand": "확대",
+  "expandLeave": "전체 창 나가기",
   "inputStdin": "입력",
   "inputArgv": "인수",
   "inputWaiting": "입력 대기 중",

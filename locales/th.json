@@ -31,6 +31,8 @@
   "copyOutput": "คัดลอกเอาต์พุต",
   "copied": "คัดลอกแล้ว",
   "download": "ดาวน์โหลด",
+  "expand": "ขยาย",
+  "expandLeave": "ออกจากโหมดเต็มหน้าต่าง",
   "inputStdin": "อินพุต",
   "inputArgv": "อาร์กิวเมนต์",
   "inputWaiting": "รออินพุต",

@@ -84,6 +84,10 @@ export interface Messages {
   copied: string;
   /** Button that saves the program as a ZIP file with the files of its project. @max 16 */
   download: string;
+  /** Button that makes the playground fill the browser's window. @max 14 */
+  expand: string;
+  /** The same button while the playground fills the window: it puts it back in its place in the page. @max 28 */
+  expandLeave: string;
   /** Label of the text field that holds what the program reads from its standard input. @max 18 */
   inputStdin: string;
   /** Label of the field for the program's command-line arguments. @max 18 */
