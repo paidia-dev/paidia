@@ -212,16 +212,12 @@ export type KindData<K extends KnownKind> = Infer<(typeof KINDS)[K]>;
 
 export const kind = union([oneOf(Object.keys(KINDS) as KnownKind[]), customKind]);
 
-/** The kinds no view of the page draws yet (D168): a worker is not told of them. */
-const NOT_DRAWN: readonly string[] = ["image/png", "image/jpeg", "image/webp"];
-
 /**
- * The item kinds a page renders, as it lists them in `initialize`: a tool that stands in for a page
- * (the conformance kit, `paidia exercises`) lists the same, so a worker sends what a page would get.
+ * The item kinds a page renders, as it lists them in `initialize` (every kind of `KINDS`): a tool
+ * that stands in for a page (the conformance kit, `paidia exercises`) lists the same, so a worker
+ * sends what a page would get.
  */
-export const PAGE_KINDS: readonly KnownKind[] = Object.freeze(
-  (Object.keys(KINDS) as KnownKind[]).filter((kind) => !NOT_DRAWN.includes(kind)),
-);
+export const PAGE_KINDS: readonly KnownKind[] = Object.freeze(Object.keys(KINDS) as KnownKind[]);
 
 const choiceId = string({ pattern: /^[a-z][a-z0-9-]{0,31}$/ });
 

@@ -89,6 +89,7 @@
   "prelude": "preludio",
   "needsRenderer": "Esta salida necesita un renderizador que la página no tiene ({kind}).",
   "couldNotDraw": "No se pudo dibujar esta salida: {message}",
+  "imageTooLarge": "La imagen no se muestra: demasiados píxeles.",
   "compareNone": "Sin diferencias.",
   "compareWaiting": "Aún no hay nada que comparar: ejecuta ambas salidas, o fija un resultado y vuelve a ejecutar.",
   "comparePinned": "Fijado",

@@ -88,6 +88,7 @@
   "prelude": "praeludium",
   "needsRenderer": "Hic exitus instrumentum reddendi requirit quod pagina non habet ({kind}).",
   "couldNotDraw": "Hic exitus delineari non potuit: {message}",
+  "imageTooLarge": "Imago non ostenditur: nimis multa puncta.",
   "compareNone": "Nullae differentiae.",
   "compareWaiting": "Nihil adhuc comparandum: utrumque exitum exsequere, aut effectum fige et iterum exsequere.",
   "comparePinned": "Fixum",

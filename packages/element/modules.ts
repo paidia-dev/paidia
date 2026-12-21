@@ -236,6 +236,15 @@ export const MODULES = {
     entry: "view/items/view-svg.ts",
     reach: "page",
   },
+  "view-image": {
+    holds:
+      "the view of an image of pixels (D168): an `<img>` from a `blob:` URL, or its `alt` as text if it does not decode or has too many pixels",
+    by: ["a PNG, JPEG or WebP item"],
+    loads: "item",
+    needs: ["playground"],
+    entry: "view/items/view-image.ts",
+    reach: "page",
+  },
   "view-frame": {
     holds:
       "the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer",

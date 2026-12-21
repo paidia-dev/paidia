@@ -89,6 +89,7 @@
   "prelude": "prelúdio",
   "needsRenderer": "Esta saída precisa de um renderizador que a página não tem ({kind}).",
   "couldNotDraw": "Não foi possível desenhar esta saída: {message}",
+  "imageTooLarge": "Imagem não apresentada: demasiados píxeis.",
   "compareNone": "Sem diferenças.",
   "compareWaiting": "Ainda não há nada para comparar: execute as duas saídas ou fixe um resultado e execute de novo.",
   "comparePinned": "Fixado",

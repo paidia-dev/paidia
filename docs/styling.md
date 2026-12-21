@@ -270,7 +270,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`); the `plain` rung's `<textarea>` carries `editor-view`, `editor-scroller` and `editor-content` itself |
 | `tabs`, `tab`, `output`, `placeholder` | the outputs |
 | `remote`, `remote-text`, `remote-send`, `remote-cancel` | the question whether the code may go to the site's remote, and its words and two buttons (D93) |
-| `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-goals`, `item-custom`, `actions`, `action`, `graph-save` | items |
+| `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-image`, `item-goals`, `item-custom`, `actions`, `action`, `graph-save` | items |
 | `goal`, `tag`, `tag-detail` | a proof's goals and the tags of a text (D95): one goal, a span the reader can point at, and what the language says about it |
 
 The notes (`notes`, D96) are no part: they are drawn inside the editor and the static code (but
@@ -735,6 +735,7 @@ The keys:
 | `prelude` | `prelude` | The place of a message that is in the code shown before the reader's own. |
 | `needsRenderer` | `This output needs a renderer the page does not have ({kind}).` | An output of a kind the page cannot draw: {kind} is the kind (a MIME type). |
 | `couldNotDraw` | `This output could not be drawn: {message}` | Shown in an output's frame when its renderer failed: {message} is the renderer's error. |
+| `imageTooLarge` | `Image not shown: too many pixels.` | Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels. |
 | `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same. |
 | `compareWaiting` | `Nothing to compare yet: run both outputs, or pin a result and run again.` | Shown in a pane that compares two outputs while one of them has no result yet. |
 | `comparePinned` | `Pinned` | The name of the result a reader pinned, in the pane that compares an output with it. |

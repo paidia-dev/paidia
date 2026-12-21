@@ -90,6 +90,7 @@
   "prelude": "preludium",
   "needsRenderer": "Ten wynik wymaga renderera, którego strona nie ma ({kind}).",
   "couldNotDraw": "Nie udało się narysować tego wyniku: {message}",
+  "imageTooLarge": "Obraz nie jest pokazany: zbyt wiele pikseli.",
   "compareNone": "Brak różnic.",
   "compareWaiting": "Na razie nie ma czego porównać: uruchom oba albo przypnij wynik i uruchom ponownie.",
   "comparePinned": "Przypięty",

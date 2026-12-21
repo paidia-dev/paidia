@@ -83,7 +83,7 @@ export function createPane(options: PaneOptions): Pane {
   });
   // Items go after this marker; the status, the page's copy and the placeholder before it.
   const itemsStart = document.createComment("");
-  /** The snapshot the pane draws. */
+  /** The snapshot the pane draws: kept, so what a view counts over its items is counted once. */
   let drawn: OutputSnapshot | undefined;
   // An old output stays foreign after the site gave the playground other code (D115).
   const foreign = () => pg.foreign || drawn?.foreign === true;
@@ -98,6 +98,7 @@ export function createPane(options: PaneOptions): Pane {
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "host" }).catch(() => {}),
     siteOwner: () => (foreign() ? undefined : options.owner),
     output: () => output,
+    items: () => drawn?.items ?? [],
     playground: () => pg,
   };
   const items = keyedList<Item>(

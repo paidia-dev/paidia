@@ -200,6 +200,7 @@ const itemParts = (): Member[] => [
   m("item-verdicts", "", "A list of verdicts."),
   m("item-graph", "", "A graph, drawn as SVG."),
   m("item-svg", "", "An SVG image."),
+  m("item-image", "", "An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn."),
   m("item-goals", "", "The goals of a proof (D95)."),
   m("goal", "", "One goal: its hypotheses, a rule and its conclusion."),
   m(

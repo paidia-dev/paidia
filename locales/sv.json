@@ -88,6 +88,7 @@
   "prelude": "preludium",
   "needsRenderer": "Den här utdatan behöver en renderare som sidan saknar ({kind}).",
   "couldNotDraw": "Den här utdatan kunde inte ritas: {message}",
+  "imageTooLarge": "Bilden visas inte: för många pixlar.",
   "compareNone": "Inga skillnader.",
   "compareWaiting": "Inget att jämföra än: kör båda utdata, eller fäst ett resultat och kör igen.",
   "comparePinned": "Fäst resultat",

@@ -877,7 +877,7 @@ the host keeps for the image before it is decoded: send both or neither, in the 
 proportions, so that nothing moves. An image drawn at twice the density has half its pixels as its
 box. Prefer SVG for what is drawn from shapes and text (a plot, a diagram): it is sharp at any size
 and follows the page's colours. A host that does not list a kind in `kinds` (§4.1) is sent
-`text/plain` instead; the framework's page does not list these three yet.
+`text/plain` instead.
 
 **Tags (D95).** `tags` on a `text/plain` or code item, and on each text of a goal, mark spans
 of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):

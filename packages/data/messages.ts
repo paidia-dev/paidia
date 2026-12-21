@@ -204,6 +204,8 @@ export interface Messages {
   needsRenderer: string;
   /** Shown in an output's frame when its renderer failed: {message} is the renderer's error. */
   couldNotDraw: string;
+  /** Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels. */
+  imageTooLarge: string;
   /** Shown in a pane that compares two outputs when they are the same. */
   compareNone: string;
   /** Shown in a pane that compares two outputs while one of them has no result yet. */

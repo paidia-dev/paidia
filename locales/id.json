@@ -87,6 +87,7 @@
   "prelude": "pendahuluan",
   "needsRenderer": "Output ini memerlukan renderer yang tidak dimiliki halaman ({kind}).",
   "couldNotDraw": "Output ini tidak dapat digambar: {message}",
+  "imageTooLarge": "Gambar tidak ditampilkan: terlalu banyak piksel.",
   "compareNone": "Tidak ada perbedaan.",
   "compareWaiting": "Belum ada yang bisa dibandingkan: jalankan kedua output, atau sematkan hasil lalu jalankan lagi.",
   "comparePinned": "Disematkan",

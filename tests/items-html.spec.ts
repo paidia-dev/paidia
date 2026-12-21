@@ -1,10 +1,13 @@
 /**
  * `itemsToHtml` and `renderStatic` (docs/plan.md D86) in three browsers: items whose text is
- * markup, and class names and attributes with quotes, stay inert when the HTML is parsed.
+ * markup, and class names and attributes with quotes, stay inert when the HTML is parsed. And the
+ * view of an image of pixels (D168): the browser decides what decodes and what box it has.
  */
 import { expect, test } from "@playwright/test";
 import { itemsToHtml } from "../packages/data/items-html.ts";
+import { MAX_IMAGE_DATA_LENGTH } from "../packages/protocol/index.ts";
 import { renderStatic } from "../packages/static/index.ts";
+import { FULL, openPage, servePage } from "./sites.ts";
 
 const HOSTILE = [
   "<script>window.pwned = 1</script>",
@@ -105,4 +108,232 @@ test("itemsToHtml alone is inert in a div", { tag: "@cross-browser" }, async ({ 
     await page.evaluate(() => (window as unknown as { pwned?: number }).pwned),
   ).toBeUndefined();
   expect(await page.locator("#out img, #out script, #out svg").count()).toBe(0);
+});
+
+/** One image of 40 by 20 pixels, in each format. */
+const PIXELS = {
+  "image/png":
+    "iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAAQUlEQVR4AezSsQ0AAAREUVGa2Ii2YojfKL5EeYk8l9Wznzfj+XggfZCCClIBmreDClIBmreDClIBmreDClIBmj8AAAD///V9Jp0AAAAGSURBVAMAELZbkfnvmR4AAAAASUVORK5CYII=",
+  "image/jpeg":
+    "/9j/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////2wBDAVVaWnhpeOuCguv/////////////////////////////////////////////////////////////////////////wAARCAAUACgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAL/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAP/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCAFkQAAAAAAAAAH//Z",
+  "image/webp":
+    "UklGRkYAAABXRUJQVlA4IDoAAABwAwCdASooABQAP3G202I0rqomJWgCkC4JZwDDYoAANa6ztAAA/tDK91xjtVfmviBc8McV9hCi/AAA",
+};
+
+type Box = [width: number, height: number, naturalWidth: number];
+
+test("an image of pixels has its box before it decodes, its name, and its text when it is broken or too large", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The blob URLs the page holds: made and not yet revoked.
+  await page.addInitScript(() => {
+    const held = new Set<string>();
+    (window as unknown as { held: Set<string> }).held = held;
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = (blob: Blob) => {
+      const url = createObjectURL.call(URL, blob);
+      held.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      held.delete(url);
+      revokeObjectURL.call(URL, url);
+    };
+  });
+  await servePage(
+    page,
+    `${FULL}/images.html`,
+    '<!doctype html><html lang="en"><head><title>Images</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-items></paidia-items></main></body></html>',
+  );
+  await openPage(page, `${FULL}/images.html`);
+  const jpeg = PIXELS["image/jpeg"];
+  const box = { width: 20, height: 10 };
+  const items = [
+    ...Object.entries(PIXELS).map(([kind, base64]) => ({
+      kind,
+      data: { base64, alt: kind, ...box },
+    })),
+    { kind: "image/jpeg", data: { base64: jpeg, alt: "wide", width: 8000, height: 4000 } },
+    // No box of its own: the file's.
+    { kind: "image/webp", data: { base64: PIXELS["image/webp"], alt: "bare" } },
+    // A box that is not in the file's proportions stays as it is.
+    {
+      kind: "image/png",
+      data: { base64: PIXELS["image/png"], alt: "square", width: 30, height: 30 },
+    },
+    // As long as the protocol takes: what follows the end of the file is ignored.
+    {
+      kind: "image/jpeg",
+      data: { base64: jpeg.padEnd(MAX_IMAGE_DATA_LENGTH, "A"), alt: "long", ...box },
+    },
+    {
+      id: "broken",
+      kind: "image/png",
+      data: { base64: PIXELS["image/png"].slice(0, 40), alt: "what the plot says", ...box },
+    },
+  ];
+  // Each image's box and natural width as it is put in, and once it is decoded, by its `alt`.
+  const { first, last, pane } = await page.evaluate(async (list) => {
+    const el = document.querySelector("paidia-items") as HTMLElement & { items: object[] };
+    while (!el.shadowRoot) await new Promise((done) => setTimeout(done, 10));
+    const root = el.shadowRoot;
+    const measure = (img: HTMLImageElement): Box => {
+      const { width, height } = img.getBoundingClientRect();
+      return [Math.round(width), Math.round(height), img.naturalWidth];
+    };
+    const first: Record<string, Box> = {};
+    const images: HTMLImageElement[] = [];
+    const watch = new MutationObserver(() => {
+      for (const img of root.querySelectorAll("img"))
+        if (!images.includes(img)) {
+          images.push(img);
+          first[img.alt] = measure(img);
+        }
+    });
+    watch.observe(root, { childList: true, subtree: true });
+    el.items = list;
+    while (images.length < list.length) await new Promise((done) => setTimeout(done, 10));
+    watch.disconnect();
+    const last: Record<string, Box> = {};
+    for (const img of images)
+      await img.decode().then(
+        () => {
+          last[img.alt] = measure(img);
+        },
+        () => {},
+      );
+    const pane = root.querySelector(".pg-item-frame") as HTMLElement;
+    return { first, last, pane: Math.round(pane.getBoundingClientRect().width) };
+  }, items);
+  const boxes = (naturalWidth: number) => ({
+    ...Object.fromEntries(
+      [...Object.keys(PIXELS), "long"].map((alt) => [alt, [20, 10, naturalWidth]]),
+    ),
+    wide: [pane, Math.round(pane / 2), naturalWidth],
+    bare: [40, 20, naturalWidth],
+    square: [30, 30, naturalWidth],
+  });
+  expect(first).toEqual({ ...boxes(0), "what the plot says": [20, 10, 0] });
+  expect(last).toEqual(boxes(40));
+  await expect(page.getByRole("img", { name: "wide" })).toBeVisible();
+  // Broken bytes: the text, and no image.
+  await expect(page.getByText("what the plot says")).toBeVisible();
+  await expect(page.getByRole("img")).toHaveCount(7);
+
+  // Other bytes in the broken image's place are drawn, and no URL outlives its image.
+  const show = (list: object[]) =>
+    page.evaluate((next) => {
+      (document.querySelector("paidia-items") as HTMLElement & { items: object[] }).items = next;
+    }, list);
+  const held = () => page.evaluate(() => (window as unknown as { held: Set<string> }).held.size);
+  expect(await held()).toBe(8);
+  await show([{ ...items.at(-1), data: { base64: PIXELS["image/png"], alt: "mended" } }]);
+  await expect(page.getByRole("img", { name: "mended" })).toBeVisible();
+  await expect(page.getByRole("img")).toHaveCount(1);
+  expect(await held()).toBe(1);
+  // One pixel row too many in the header: the browser never sees the file, and the reader is told.
+  const large = Buffer.from(PIXELS["image/png"], "base64");
+  large.writeUInt32BE(8192, 16);
+  large.writeUInt32BE(8193, 20);
+  const tooLarge = { base64: large.toString("base64"), alt: "a map" };
+  await show([{ id: "broken", kind: "image/png", data: tooLarge }]);
+  await expect(page.locator("paidia-items")).toHaveText(
+    /a map\s*Image not shown: too many pixels\./,
+  );
+  await expect(page.locator("paidia-items").locator("img")).toHaveCount(0);
+  expect(await held()).toBe(0);
+  await show([{ ...items.at(-1), data: { base64: PIXELS["image/png"], alt: "mended" } }]);
+  await expect(page.getByRole("img", { name: "mended" })).toBeVisible();
+  await expect(page.locator("paidia-items")).toHaveText("");
+  // A file whose size cannot be read: its text alone, and the browser never sees it either.
+  const odd = Buffer.from(PIXELS["image/png"], "base64").toString("latin1");
+  const unread = Buffer.from(odd.replace("IHDR", "prVt"), "latin1").toString("base64");
+  await show([
+    { id: "a", kind: "image/png", data: { base64: unread, alt: "unread" } },
+    { id: "b", kind: "image/png", data: { base64: unread, alt: "" } },
+  ]);
+  await expect(page.locator("paidia-items")).toHaveText("unread");
+  await expect(page.locator("paidia-items").locator("p")).toHaveCount(1);
+  expect(await held()).toBe(0);
+  await show([]);
+  await expect(page.getByRole("img")).toHaveCount(0);
+  expect(await held()).toBe(0);
+});
+
+test("what replaces an image keeps its place: no late event of the old file, no move to the old box", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/replaced.html`,
+    '<!doctype html><html lang="en"><head><title>Replaced</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-items></paidia-items></main></body></html>',
+  );
+  await openPage(page, `${FULL}/replaced.html`);
+  const png = (base64: string, alt: string) => ({
+    id: "one",
+    kind: "image/png",
+    data: { base64, alt },
+  });
+  const good = PIXELS["image/png"];
+  const seen = await page.evaluate(
+    async ({ first, broken }) => {
+      const el = document.querySelector("paidia-items") as HTMLElement & { items: object[] };
+      while (!el.shadowRoot) await new Promise((done) => setTimeout(done, 10));
+      const root = el.shadowRoot;
+      const frame = () => new Promise(requestAnimationFrame);
+      const image = () => root.querySelector("img") as HTMLImageElement | null;
+      const text = () => root.querySelector(".pg-item-frame")?.textContent;
+      const drawn = async () => {
+        while (!image()?.naturalWidth) await frame();
+      };
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 80;
+      const square = canvas.toDataURL("image/png").split(",")[1];
+      const other = { ...first, data: { base64: square, alt: "square" } };
+      // Another file in the image's place, broken or good, and text in that one's in the same task.
+      const texts: (string | null | undefined)[] = [];
+      for (const item of [broken, other]) {
+        el.items = [first];
+        await drawn();
+        el.items = [item];
+        el.items = [{ id: "one", kind: "text/plain", data: "the text" }];
+        while (!text()) await frame();
+        for (let i = 0; i < 5; i++) await new Promise((done) => setTimeout(done, 20));
+        texts.push(text());
+      }
+      // Another shape in the image's place, and an update of the pane before it has loaded.
+      el.items = [first];
+      await drawn();
+      const boxes = new Set<string>();
+      const measure = () => {
+        const at = image()?.getBoundingClientRect();
+        boxes.add(`${at?.width}x${at?.height}`);
+      };
+      const loaded = new Promise((done) => image()?.addEventListener("load", done));
+      el.items = [other];
+      measure();
+      el.items = [{ ...other }];
+      measure();
+      await loaded;
+      for (let i = 0; i < 3; i++) {
+        measure();
+        await frame();
+      }
+      // The old file's error after the new one was set: the image shows once it has loaded.
+      el.items = [first];
+      await drawn();
+      el.items = [other];
+      image()?.dispatchEvent(new Event("error"));
+      const late = [text()];
+      for (let i = 0; i < 250 && !image(); i++) await new Promise((done) => setTimeout(done, 20));
+      late.push(image()?.alt);
+      return { texts, boxes: [...boxes], late };
+    },
+    { first: png(good, "good"), broken: png(good.slice(0, 40), "broken") },
+  );
+  expect(seen).toEqual({
+    texts: ["the text", "the text"],
+    boxes: ["80x80"],
+    late: ["square", "square"],
+  });
 });

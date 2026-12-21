@@ -113,6 +113,7 @@ export const english: Readonly<Messages> = Object.freeze({
   prelude: "prelude",
   needsRenderer: "This output needs a renderer the page does not have ({kind}).",
   couldNotDraw: "This output could not be drawn: {message}",
+  imageTooLarge: "Image not shown: too many pixels.",
   compareNone: "No differences.",
   compareWaiting: "Nothing to compare yet: run both outputs, or pin a result and run again.",
   comparePinned: "Pinned",

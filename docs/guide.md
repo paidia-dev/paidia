@@ -83,7 +83,7 @@ downloads, `l10n` for translated titles. The `initialize` params may name the ho
 (`input` among them, below) and carry the page's `locale`; list your own in `features` of your
 capability once you implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`,
 `ctx.options` (defaults filled in), `ctx.files` and `ctx.after` (for a worker that names `files`),
-`ctx.host.features`, `ctx.host.kinds` (send the goals kind only when it is listed) and
+`ctx.host.features`, `ctx.host.kinds` (send a goals or image kind only when it is listed) and
 `ctx.host.locale`. The kit checks
 each addition you declare.
 
@@ -117,8 +117,26 @@ the page then asks for the input before Run (for an output that `takes` `stdin`)
 
 **Items** are typed: `text/plain`, `text/x-ansi` (stdout and stderr), `code` (highlighted
 by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
-`application/vnd.playground.<name>+json`), `image/svg+xml`. The host draws them in the page's
-style. Prefer them to a renderer of your own.
+`application/vnd.playground.<name>+json`), `image/svg+xml`, and `image/png`, `image/jpeg` and
+`image/webp`. The host draws them in the page's style. Prefer them to a renderer of your own.
+
+**Images** (D168, protocol §5.3). Send a drawing as SVG: it can take the page's colours and stays
+sharp at any size. Send pixels (a photograph, a plot of very many points, what an image library
+wrote) as `{ base64, alt, width?, height? }`: the file in base64, never an address, which the page
+would not load.
+
+- `alt` says what the image shows, for readers who do not see it and for the page's text copies: take
+  it from the program (a plot's title), else name what made it. `""` is for decoration only.
+- `width` and `height` are the box in CSS pixels, both or neither. Without them it is the file's own
+  size, so give them for an image drawn at twice the density, and for a JPEG that its EXIF data
+  turns: the page reads the size before the turn, so the box would change when the image loads.
+- Give the image a background of its own: dark lines on a transparent one cannot be read on a dark page.
+- Send a still image. An animated PNG or WebP plays, and the reader cannot stop it.
+- A page draws at most 64 Mi pixels in one image and 128 Mi in one output; the reader gets the `alt`
+  of any other. Write a plot at the size it is read at.
+- An older host does not list these kinds: check `ctx.host.kinds`, and send `text/plain` where the
+  kind is missing. An output that names an image kind in its `kinds` names `text/plain` too, and its
+  package needs a host that knows the kind: an older one refuses the manifest.
 
 **Stepping and goals** (D95, protocol §5.2.1). A language that checks its document a step at a
 time (a sentence, a tactic), as a proof assistant does, answers `playground/step` with where the

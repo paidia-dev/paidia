@@ -88,6 +88,7 @@
   "prelude": "forspil",
   "needsRenderer": "Þetta úttak þarf birtingarforrit sem síðan hefur ekki ({kind}).",
   "couldNotDraw": "Ekki tókst að teikna þetta úttak: {message}",
+  "imageTooLarge": "Myndin er ekki sýnd: of margir dílar.",
   "compareNone": "Enginn munur.",
   "compareWaiting": "Ekkert til að bera saman enn: keyrðu bæði úttökin, eða festu niðurstöðu og keyrðu aftur.",
   "comparePinned": "Fest",

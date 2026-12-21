@@ -28,6 +28,8 @@ export interface ItemEnv {
   linker(): Linker | undefined;
   /** The output the items belong to; none where they belong to none. */
   output(): string | undefined;
+  /** The items shown there, in order. */
+  items(): readonly Item[];
   /** Whether the item's buttons work now (its snapshot is live and it has an id). */
   live(item: Item): boolean;
   /** Runs an action of an item. */

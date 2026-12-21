@@ -87,6 +87,7 @@
   "prelude": "前置程式碼",
   "needsRenderer": "此輸出需要頁面所沒有的轉譯器（{kind}）。",
   "couldNotDraw": "無法繪製此輸出：{message}",
+  "imageTooLarge": "圖片未顯示：像素過多。",
   "compareNone": "沒有差異。",
   "compareWaiting": "尚無可比較的內容：請執行兩個輸出，或釘選一個結果後再次執行。",
   "comparePinned": "已釘選",

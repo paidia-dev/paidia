@@ -88,6 +88,7 @@
   "prelude": "ön kod",
   "needsRenderer": "Bu çıktı, sayfada olmayan bir görüntüleyici gerektiriyor ({kind}).",
   "couldNotDraw": "Bu çıktı çizilemedi: {message}",
+  "imageTooLarge": "Görüntü gösterilmiyor: çok fazla piksel.",
   "compareNone": "Fark yok.",
   "compareWaiting": "Henüz karşılaştırılacak bir şey yok: iki çıktıyı da çalıştırın ya da bir sonucu sabitleyip yeniden çalıştırın.",
   "comparePinned": "Sabitlenen",
