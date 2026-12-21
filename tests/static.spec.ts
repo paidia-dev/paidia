@@ -423,7 +423,7 @@ test("a hostile fence and a hostile <pre> give the element only the names the pr
 test("an output a build wrote stays visible when the element mounts, and nothing moves (D86)", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
-  await watchPositions(page, ["after-built", "after-filled"]);
+  await watchPositions(page, ["after-built", "after-filled", "after-grouped"]);
   await page.goto(`${FULL}/static-outputs.html`);
   const element = page.locator("#built");
   // With scripts still to load, the copy is on the page after the code, marks included.
@@ -442,6 +442,14 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   // The output `paidia precompute` fills has the same copy, so its box is the mounted one.
   await expect(page.locator("#filled .pg-output")).toContainText("filled ahead");
   expect(seen["after-filled"], JSON.stringify(seen["after-filled"])).toHaveLength(1);
+  // Of a group (D174) the copy is its sections, and so is the pane.
+  const grouped = page.locator("#grouped");
+  expect(await grouped.locator(":scope > .pg-static-output").count()).toBe(1);
+  await expect(grouped.locator('[role="tabpanel"] .pg-section:visible')).toHaveText([
+    "Verdictchecked ahead",
+    "Outputran ahead",
+  ]);
+  expect(seen["after-grouped"], JSON.stringify(seen["after-grouped"])).toHaveLength(1);
   if (browserName === "chromium") {
     const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
     expect(shift).toBeLessThan(0.001);

@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import { describe, expect, test } from "vitest";
+import type { Item } from "../protocol/outputs.ts";
+import { type DeclaredOutputs, outputCopies } from "./static-outputs.ts";
+
+const text = (data: string): Item => ({ kind: "text/plain", data });
+const say = (stream: "stdout" | "stderr", words: string): Item => ({
+  kind: "text/x-ansi",
+  data: { stream, text: words },
+});
+
+const declared: DeclaredOutputs = {
+  outputs: [
+    { id: "check", title: "Verdict", triggers: ["run"], kinds: ["text/plain"] },
+    {
+      id: "run",
+      title: "Output",
+      triggers: ["run"],
+      kinds: ["text/x-ansi"],
+      parts: [
+        { id: "stdout", title: "Printed", kinds: ["text/x-ansi"], stream: "stdout" },
+        { id: "stderr", title: "Errors", kinds: ["text/x-ansi"], stream: "stderr" },
+      ],
+    },
+    { id: "lines", title: "Lines", triggers: ["change"], kinds: ["text/plain"] },
+  ],
+  groups: [{ id: "result", title: "Result", shows: ["check", "run"] }],
+};
+const outputs = [
+  { output: "check", items: [text("fine")] },
+  { output: "run", items: [say("stdout", "a"), say("stderr", "b")] },
+  { output: "lines", items: [text("1")] },
+];
+/** Each copy's slot and what it holds as text, `|` between its elements. */
+const read = (html: string): string[] =>
+  html
+    .split('<div slot="output-')
+    .slice(1)
+    .map((one) =>
+      one
+        .replace(/" class="pg-static-output">/, ": ")
+        .replace(/<[^>]*>/g, "|")
+        .replace(/\|+/g, "|")
+        .replace(/\|$/, ""),
+    );
+
+describe("the static copies of outputs", () => {
+  test("are one for each output, in their order, with no groups or parts named", () => {
+    const plain = ["check: |fine", "run: |a|b", "lines: |1"];
+    expect(read(outputCopies(outputs))).toEqual(plain);
+    expect(read(outputCopies(outputs, { declared: { outputs: declared.outputs } }))).toEqual(plain);
+    expect(read(outputCopies(outputs, { declared, tabs: "run" }))).toEqual(plain);
+    expect(read(outputCopies(outputs, { declared, tabs: "none" }))).toEqual(plain);
+  });
+
+  test("start with the group or the part the element shows first (D174)", () => {
+    for (const tabs of [undefined, "all", "lines result"])
+      expect(read(outputCopies(outputs, { declared, tabs }))).toEqual([
+        "result: |Verdict|fine|Output|a|b",
+        "lines: |1",
+      ]);
+    expect(read(outputCopies(outputs, { declared, tabs: "run.stderr" }))[0]).toBe("run.stderr: |b");
+    // An output with nothing computed has no section, and a group of none no copy.
+    expect(read(outputCopies(outputs.slice(1, 2), { declared }))).toEqual(["result: |Output|a|b"]);
+    expect(read(outputCopies(outputs.slice(2), { declared }))).toEqual(["lines: |1"]);
+  });
+
+  test("leave a name the page has its own copy of, and put no markup in a name or a title", () => {
+    expect(read(outputCopies(outputs, { declared, has: (name) => name === "result" }))).toEqual([
+      "lines: |1",
+    ]);
+    const html = outputCopies([{ output: 'x"><b>', items: [text("1")] }]);
+    expect(html).toContain('<div slot="output-xb" class');
+    const groups = [{ id: "result", title: "<i>", shows: ["check", "run"] }];
+    const first = { ...declared.outputs[0], title: "<b>&" } as DeclaredOutputs["outputs"][number];
+    expect(
+      outputCopies(outputs, {
+        declared: { outputs: [first, ...declared.outputs.slice(1)], groups },
+      }),
+    ).toContain('<div class="pg-section-title">&lt;b&gt;&amp;</div>');
+  });
+});

@@ -41,6 +41,7 @@
         transparent
       )
     );
+    --pgd-space-1: var(--pgt-space-1, 4px);
     --pgd-space-2: var(--pgt-space-2, 8px);
     --pgd-space-3: var(--pgt-space-3, 12px);
     --pgd-space-4: var(--pgt-space-4, 16px);
@@ -408,7 +409,7 @@
     font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
-  /* Also while the mounted element's pane shows the copy, where the box's own `--_*` are not set. */
+  /* A copy's inside, also in the mounted pane's slot: tokens, not the sheet's own `--_`, which end there. */
   .pg-static-output .pg-item {
     margin: 0 0 var(--pg-space-3, var(--pgd-space-3));
     font-family: var(--pg-font-mono, var(--pgd-font-mono));
@@ -416,7 +417,8 @@
     line-height: var(--pg-line-height, var(--pgd-line-height));
     white-space: pre-wrap;
   }
-  .pg-static-output > .pg-item:last-child {
+  .pg-static-output > .pg-item:last-child,
+  .pg-static-output > .pg-section > .pg-item:last-child {
     margin-bottom: 0;
   }
   .pg-static-output .pg-item-image {
@@ -429,6 +431,28 @@
   .pg-static-output .pg-note-line {
     margin: 0;
     color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  /* Of a group (D174): a section with its title for each output, the boxes `arranged.css` draws. */
+  .pg-static-output > .pg-section {
+    margin: 0 calc(-1 * var(--pg-pad, var(--pgd-pad)));
+    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad))
+      var(--pg-space-3, var(--pgd-space-3));
+  }
+  .pg-static-output > .pg-section:first-child {
+    margin-top: calc(-1 * var(--pg-space-3, var(--pgd-space-3)));
+  }
+  .pg-static-output > .pg-section:last-child {
+    margin-bottom: calc(-1 * var(--pg-space-3, var(--pgd-space-3)));
+  }
+  .pg-static-output > .pg-section ~ .pg-section {
+    border-top: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+  }
+  .pg-static-output .pg-section-title {
+    margin-bottom: var(--pg-space-1, var(--pgd-space-1));
+    color: var(--pg-muted, var(--pgd-muted));
+    font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   /* An empty control keeps the box of the button it will draw (D118): a site's own `<button>` inside needs none. */

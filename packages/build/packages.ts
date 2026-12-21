@@ -13,6 +13,7 @@ import {
   type StartFeatures,
   startPackage,
 } from "../conformance/index.ts";
+import { formatIssues, type Manifest, manifestSchema, validate } from "../protocol/index.ts";
 import { materialize } from "./blobs.ts";
 
 /** A playground the build cannot run as the page wrote it: the build fails with it. */
@@ -65,6 +66,14 @@ export class Packages {
     for (const language of languages)
       if ((await this.entry(language))?.id !== entry.id) return language;
     return undefined;
+  }
+
+  /** The package's manifest, as its file says: no worker starts for it. */
+  async manifest(entry: Entry): Promise<Manifest> {
+    const path = join(this.#playgrounds, entry.path, "manifest.json");
+    const read = validate(manifestSchema, JSON.parse(await readFile(path, "utf8")));
+    if (!read.ok) throw new Error(`${path}: ${formatIssues(read.issues)}`);
+    return read.value;
   }
 
   /** The package's directory with its worker files in place: the package's own, or unpacked from `blobs/`. */

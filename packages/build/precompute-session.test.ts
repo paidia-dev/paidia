@@ -15,12 +15,16 @@ import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
 import { precomputeSite } from "./precompute.ts";
 
 /** The echo package, its `session` output one that Run runs, as `id` with the alias `<id>-alias`. */
-const keeping = (id: string) =>
+const keeping = (id: string, more?: { groups: unknown[]; parts: unknown[] }) =>
   echoPackage(
     (source) => {
       Object.assign(source, { id, aliases: [`${id}-alias`] });
       const outputs = (source as { outputs: { id: string; triggers: string[] }[] }).outputs;
       for (const output of outputs) if (output.id === "session") output.triggers = ["run"];
+      if (more) {
+        Object.assign(source, { groups: more.groups });
+        Object.assign(outputs[0] ?? {}, { parts: more.parts });
+      }
     },
     // `fail`: an error, with its reason last. `die`: an answer, then the worker's end at
     // the next message. `flood`: more than a run may print, and no end. `!`: a diagnostic on its
@@ -252,6 +256,42 @@ describe("the cells of a session, computed at build time", () => {
         `${file("timeout")}playground "b" failed in the session "nb": session: playground/produce took longer than 5000 ms${last('playground "b", playground "c", playground #4')}`,
       ].toSorted(),
     );
+  }, 60_000);
+
+  it("have the copy the element shows first, a group's or a part's, as a playground alone has (D174)", async () => {
+    const echo = await keeping("echo", {
+      groups: [{ id: "all", title: "All", shows: ["run", "session"] }],
+      parts: [
+        { id: "text", title: "Text", kinds: ["text/plain", "text/x-ansi"] },
+        { id: "pictures", title: "Pictures", kinds: ["image/png"] },
+      ],
+    });
+    const site = await siteOf({
+      "index.html": [
+        cell('id="a" session="nb" precompute', "image a dot"),
+        // It ends the package's workers: the copies before it are written all the same.
+        cell('id="b" session="nb" depends-on="a" precompute', "flood"),
+        cell('id="c" precompute', "image a dot"),
+        cell('id="d" session="other" tabs="run.pictures" precompute', "image a dot"),
+      ],
+    });
+    const playgrounds = await echoDirectory({ packages: [echo] });
+    await precomputeSite(site, { playgrounds, timeoutMs: 5000, warn: () => {} });
+    const html = await readFile(join(site, "index.html"), "utf8");
+    const copies = (id: string) => {
+      const inner = html.split(` id="${id}"`)[1]?.split("</paidia-playground>")[0] ?? "";
+      return [...inner.matchAll(/<div slot="output-(.*?)".*?(?=<div slot|\s*$)/gs)].map((m) => [
+        m[1],
+        ...[...m[0].matchAll(/pg-section-title">(.*?)<|src="(paidia-images)/g)].map(
+          ([, title, image]) => title ?? image,
+        ),
+      ]);
+    };
+    const group = ["all", "Output", "paidia-images", "Session"];
+    expect(copies("a")[0]).toEqual(group);
+    expect(copies("c")[0]).toEqual(group);
+    expect(copies("b")).toEqual([]);
+    expect(copies("d")[0]).toEqual(["run.pictures", "paidia-images"]);
   }, 60_000);
 
   it("run alone, and it is said, where the package keeps no session or the name is none", async () => {

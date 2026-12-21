@@ -198,7 +198,9 @@ marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins
 `<mark class="pg-word-mark">` (`pg-word-ins`, `pg-word-del`). A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
 it unchanged. A block for a language the playgrounds do not have is left as it is. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
-in `@paidia/core/static`).
+in `@paidia/core/static`). For a package that shows a group first, one `<div slot="output-<group>">` with a titled section
+for each of its outputs stands in place of theirs: `precompute` reads the package's manifest, and `renderStatic` takes it from
+its option `declared` (D174).
 
 ## The plugins
 

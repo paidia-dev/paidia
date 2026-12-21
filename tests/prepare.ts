@@ -645,13 +645,45 @@ await writeFile(
             output: "run",
             language,
             status: "ok",
-            items: [{ kind: "text/plain", data: "filled ahead" }],
+            items: ["filled ahead\nin two lines", "and an item more"].map((data) => ({
+              kind: "text/plain",
+              data,
+            })),
           },
         ],
         session: async () => [],
       },
     ),
     '<p id="after-filled">after the precomputed one</p>',
+    // Of a package that shows a group first: the group's copy, its sections (D174).
+    await precomputePage(
+      renderStatic(
+        { language: "parts", code: "out hi", attributes: { id: "grouped", precompute: true } },
+        { base: "/" },
+      ),
+      {
+        compute: async (language) => [
+          {
+            snapshot: 1,
+            output: "check",
+            language,
+            status: "ok",
+            items: [{ kind: "text/plain", data: "checked ahead" }],
+          },
+          {
+            snapshot: 1,
+            output: "run",
+            language,
+            status: "ok",
+            items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: "ran ahead" } }],
+          },
+        ],
+        session: async () => [],
+        declared: async () =>
+          JSON.parse(await readFile(join(root, "tests/packages/parts/source.json"), "utf8")),
+      },
+    ),
+    '<p id="after-grouped">after the group</p>',
     "</main></body>",
     "</html>",
     "",

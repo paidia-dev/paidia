@@ -58,6 +58,34 @@ describe("renderStatic", () => {
     );
   });
 
+  test("writes the copy of the group the package shows first, or of the tab the site names (D174)", () => {
+    const outputs = [snapshot, { ...snapshot, output: "check", items: [] }];
+    const declared = (language: string) =>
+      language === "echo"
+        ? {
+            outputs: ["run", "check"].map((id) => ({
+              id,
+              title: `The ${id}`,
+              triggers: ["run" as const],
+              kinds: ["text/plain"],
+            })),
+            groups: [{ id: "result", title: "Result", shows: ["run", "check"] }],
+          }
+        : undefined;
+    const slots = (options: Parameters<typeof renderStatic>[1]) =>
+      [
+        ...renderStatic({ language: "echo", code: "a", outputs }, options).matchAll(
+          /slot="([^"]+)"/g,
+        ),
+      ].map((m) => m[1]);
+    expect(slots({ declared })).toEqual(["output-result"]);
+    expect(slots({ declared, attributes: { tabs: "check run" } })).toEqual([
+      "output-run",
+      "output-check",
+    ]);
+    expect(slots({})).toEqual(["output-run", "output-check"]);
+  });
+
   test("an attribute outside the list does not compile, and at run time is dropped; the site's own are written escaped", () => {
     // @ts-expect-error `src` is no attribute of `content.static` (D139).
     const typed: StaticInput = { language: "echo", code: "x", attributes: { src: "x" } };

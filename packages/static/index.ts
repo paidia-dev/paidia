@@ -15,7 +15,8 @@
  * `parseFence` and `resolveMarkers` say, in classes, never `style`
  * attributes. Precomputed outputs go in a template (JSON the HTML parser
  * reads as no markup, for the element to seed) and, as `itemsToHtml` draws
- * them, in a `<div>` a crawler reads.
+ * them, in a `<div>` a crawler reads. For a package that shows a group first (D174), the site's
+ * `options.declared` says so, and the group's `<div>` stands for its outputs'.
  *
  * What may become an attribute of the element is the attribute table's `content.static` column
  * (`data/attributes.ts`, D139): its text values (cleaned as a fence's) and flags come from
@@ -50,10 +51,10 @@ import {
   escapeAttribute,
   escapeText,
   type ItemsHtmlOptions,
-  itemsToHtml,
 } from "../data/items-html.ts";
 import { NotationError, type Notation, type Note, parseNotation } from "../data/notes.ts";
 import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
+import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 
 export { itemsToHtml } from "../data/items-html.ts";
 
@@ -103,6 +104,11 @@ export interface StaticOptions extends ItemsHtmlOptions {
   base?: string;
   /** The site's own attributes of the element, written as given (names `[a-z][a-z0-9-]*`); one wins over the content's of the same name. */
   attributes?: Readonly<Record<string, string | boolean>>;
+  /**
+   * What a language's package declares of its outputs (its manifest), so that the copy of `outputs`
+   * is the one the element shows first: a group's, or a part's that `tabs` names (D174).
+   */
+  declared?: (language: string) => DeclaredOutputs | undefined;
   /** A regular expression in a `markers` string is the page author's, never a Markdown fence's (default: refused). */
   regex?: boolean;
   /**
@@ -247,6 +253,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     ([name]) => NAME.test(name) && name !== "language",
   );
   const bySite = new Set(site.map(([name]) => name));
+  const tabs = bySite.has("tabs") ? options.attributes?.["tabs"] : given["tabs"];
   let attrs = attribute("language", input.language);
   attrs += attribute("base", options.base);
   for (const name of STATIC_NAMES) {
@@ -289,12 +296,11 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     snapshots.length === 0
       ? ""
       : `<template data-outputs>${templateJson(snapshots)}</template>` +
-        snapshots
-          .map((s) => {
-            const id = escapeAttribute(s.output.replace(/[^a-z0-9-]/g, ""));
-            return `<div slot="output-${id}" class="pg-static-output">${itemsToHtml(s.items, options)}</div>`;
-          })
-          .join("");
+        outputCopies(snapshots, {
+          ...options,
+          declared: options.declared?.(input.language),
+          tabs: tabs === undefined ? undefined : String(tabs),
+        });
 
   return (
     `<paidia-playground${attrs}>` +

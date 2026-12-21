@@ -4,10 +4,11 @@
  * under Node.js, with the package's own workers (`startPackage` of the conformance kit,
  * D155; through a remote with `remote`), and writes the outputs into the element as
  * `<template data-outputs>`, a list of snapshots, and a static copy of each in a slotted
- * `<div class="pg-static-output">`, as `renderStatic` writes them (D86), so the box does not grow
- * when the element mounts. The element shows them as seeded outputs at once, before any engine
- * downloads; a reader's Run replaces them. Nothing runs in the reader's browser by itself (D5). A
- * snapshot has the hash of the document it was computed from, by which an edit marks it stale.
+ * `<div class="pg-static-output">`, as `renderStatic` writes them (D86; of a group the element shows
+ * first, one copy with its sections, D174), so the box does not grow when the element mounts. The
+ * element shows them as seeded outputs at once, before any engine downloads; a reader's Run replaces
+ * them. Nothing runs in the reader's browser by itself (D5). A snapshot has the hash of the document
+ * it was computed from, by which an edit marks it stale.
  *
  * An image of pixels among the items (D168) is in the copy as a file of the site, named by the hash
  * of its bytes in `paidia-images/` at the site's root, and written once however many pages show it.
@@ -43,9 +44,10 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import type { PackageClient, Produced, RemoteOptions } from "../conformance/index.ts";
 import { composeChain } from "../data/chain.ts";
-import { type ItemsHtmlOptions, itemsToHtml } from "../data/items-html.ts";
+import type { ItemsHtmlOptions } from "../data/items-html.ts";
 import { documentHash } from "../data/prefix.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
+import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 import {
   applyItems,
   type ContextFile,
@@ -95,25 +97,6 @@ export interface PrecomputeOptions {
   warn?: (message: string) => void;
 }
 
-/**
- * The static copy of each output (D86): `<div slot="output-<id>" class="pg-static-output">`, which
- * the pane's slot shows until the items arrive, so the playground does not grow when it mounts.
- * An output the page already has a copy of keeps it.
- */
-function outputCopies(
-  outputs: readonly OutputSnapshot[],
-  slots: ReadonlySet<string>,
-  options: ItemsHtmlOptions,
-): string {
-  let copies = "";
-  for (const { output, items } of outputs) {
-    const id = output.replace(/[^a-z0-9-]/g, "");
-    if (slots.has(`output-${id}`)) continue;
-    copies += `<div slot="output-${id}" class="pg-static-output">${itemsToHtml(items, options)}</div>`;
-  }
-  return copies;
-}
-
 /** What `precomputePage` runs playgrounds with; a `Precomputer` is one. */
 export interface PageRunner {
   /** The outputs of a playground that names no session: its parts, after what it builds on. */
@@ -128,6 +111,11 @@ export interface PageRunner {
     cells: readonly SessionCell[],
     problem: (message: string) => void,
   ): Promise<SessionOutputs>;
+  /**
+   * What the package of a language declares of its outputs; without it, a group the element shows
+   * first has a copy of each output instead of its own (D174).
+   */
+  declared?(language: string): Promise<DeclaredOutputs | undefined>;
 }
 
 /**
@@ -161,16 +149,24 @@ export async function precomputePage(
   );
   let out = "";
   let at = 0;
-  const write = ({ to, slots }: PagePlayground, outputs: readonly OutputSnapshot[] | undefined) => {
+  const write = async (
+    { to, slots, language, attributes }: PagePlayground,
+    outputs: readonly OutputSnapshot[] | undefined,
+  ) => {
     if (!outputs || outputs.length === 0) return;
     out += `${html.slice(at, to)}<template data-outputs>${templateJson(outputs)}</template>`;
-    out += outputCopies(outputs, slots, options);
+    out += outputCopies(outputs, {
+      ...options,
+      declared: language === undefined ? undefined : await run.declared?.(language),
+      tabs: attributes.get("tabs"),
+      has: (name) => slots.has(`output-${name}`),
+    });
     at = to;
   };
   for (const playground of page) {
     if (!isWanted(playground)) continue;
     if (sessionOf(playground) !== undefined) {
-      write(playground, inSessions.get(playground));
+      await write(playground, inSessions.get(playground));
       continue;
     }
     const { name, language, parts } = playground;
@@ -180,7 +176,7 @@ export async function precomputePage(
       continue;
     }
     try {
-      write(playground, await run.compute(language, parts, chain.uses));
+      await write(playground, await run.compute(language, parts, chain.uses));
     } catch (error) {
       if (error instanceof PrecomputeError) throw new PrecomputeError(`${name}: ${error.message}`);
       throw error;
@@ -315,6 +311,12 @@ export class Precomputer {
     problem: (message: string) => void = this.#options.warn,
   ): Promise<SessionOutputs> {
     return this.#sessions.compute(name, cells, problem);
+  }
+
+  /** What the package of `language` declares of its outputs: read, its workers stay as they are. */
+  async declared(language: string): Promise<DeclaredOutputs | undefined> {
+    const entry = await this.#packages.entry(language);
+    return entry && (await this.#packages.manifest(entry));
   }
 
   async #compute(
@@ -456,6 +458,7 @@ export async function precomputeSite(
             filled += outputs.filter((o) => o !== undefined && o.length > 0).length;
             return outputs;
           },
+          declared: (language) => precomputer.declared(language),
         },
         warn,
         { page: file, imageUrl },

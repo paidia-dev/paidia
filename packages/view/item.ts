@@ -196,7 +196,8 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     } else {
       const next = String(item.data);
       const was = text.sink?.text ?? "";
-      if (next.startsWith(was)) text.sink?.append(next.slice(was.length));
+      // The first text is there at once, so an item never shows empty; what is added comes by frame.
+      if (was !== "" && next.startsWith(was)) text.sink?.append(next.slice(was.length));
       else text.sink?.set(next);
     }
   }
