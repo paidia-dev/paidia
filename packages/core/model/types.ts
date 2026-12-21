@@ -609,7 +609,7 @@ export interface PlaygroundOptions {
   files?: readonly SiblingFile[];
   /** How long the cursor rests before an output that follows it is produced again, in ms (D95): 250 by default, 0 at once. Read by the `follow` feature. */
   followDelay?: number;
-  /** A ceiling for a whole `run()`, in ms (default none). */
+  /** A ceiling for a whole `run()`, in ms (default none): it can stop one sooner, and never extends an output's own `timeoutMs`. */
   runTimeout?: number;
   /**
    * Lines and words of the code to mark (D90): `markers`' notation (`{3,5-7} ins={3} del={2}

@@ -260,7 +260,8 @@ export const API: ElementApi[] = [
       share: "A name under which `#<name>=…` in the address pre-fills this playground.",
       storage: "Where edits are kept: `none` (default), `local`, `session`, `indexeddb`.",
       "storage-key": "The key edits are kept under; by default the page and the share name.",
-      "run-timeout": "Milliseconds before a run is stopped.",
+      "run-timeout":
+        "A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer.",
       "follow-delay":
         'Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps (D95), it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content.',
       precompute:
@@ -372,7 +373,7 @@ export const API: ElementApi[] = [
       m(
         "runTimeout",
         "number | undefined",
-        "As the `run-timeout` attribute: undefined when absent or not a number above zero.",
+        "As the `run-timeout` attribute, a ceiling that never extends the package's `timeoutMs`: undefined when absent or not a number above zero.",
       ),
       m(
         "followDelay",

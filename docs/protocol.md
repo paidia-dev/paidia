@@ -477,7 +477,9 @@ The host times every `playground/produce` and `playground/action` request:
 A worker that announces its steps (`playground/progress`, §5.2) gets the limit for each step:
 every notice starts the time again. While the host answers a request the worker sent during the
 run (`playground/input`), the time stops, for at most ten minutes in all across the run's
-requests; a site's ceiling on the whole run (`runTimeout`) does not stop.
+requests; a site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`) does not stop.
+That ceiling can end a run sooner; it never extends `timeoutMs`, which only the `timeout` that the page
+gives one `run()` replaces.
 
 When the time is up, the host:
 1. sends `$/cancelRequest`;
