@@ -8,12 +8,13 @@
  *
  * At the first admitted start, before the engine's code loads (`freezeSandbox`, D141), what
  * decides where code runs and what it may reach stops changing: `sandbox`, `remotes`, `sources`,
- * `base`, `frames`, `frameDocument` and `integrity` (D105). A later call may repeat a value, and it may make a
- * switch stricter, as the switch says (D119: `stricter` of its `validate.ts`; the build must have
+ * `base`, `frames`, `frameDocument`, `integrity` (D105) and `variants` (D160: until then each engine
+ * reads it anew). A later call may repeat a value, and it may make a switch stricter, as the switch says (D119: `stricter` of its `validate.ts`; the build must have
  * been given the stricter value too, else the next engine is a `sandbox-mismatch`), and `consent`
  * along `site`, `notice`, `ask`; any other change is `sandbox-frozen`.
  */
 import type { Catalogue } from "../data/messages.ts";
+import { type VariantOption, variantOption } from "../data/variant.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { freeze, own } from "../protocol/freeze.ts";
 import type { Manifest } from "../protocol/manifest.ts";
@@ -178,6 +179,16 @@ export interface ConfigureOptions {
    */
   defaults?: Defaults;
   /**
+   * Which of a language's variants run (D160), by the package's id or an alias: `"auto"` (all of
+   * them, the default), `"single"` (those that need no threads), `"threads"` (those that do), or
+   * indices in its manifest, in its order. It only leaves variants out: one whose requirement does
+   * not hold here (threads turned off, a host that sends no headers, foreign code) stays unmet. A
+   * playground's own `variant` wins. A later call adds languages. It counts until the first
+   * playground of the page runs, and a change after that is `sandbox-frozen`. An index the
+   * package does not have, and a choice that leaves nothing, is one console warning.
+   */
+  variants?: Record<string, VariantOption>;
+  /**
    * The site's own features (D124, D153), by id with a dot (`acme.grader`): `when` says which
    * playgrounds load one by themselves, with a built-in feature's conditions (`option`,
    * `manifest`, `placement`), and a playground's `features` option names more. `load()` imports
@@ -302,6 +313,8 @@ interface State {
   readonly frameDocument: FrameDocument | undefined;
   readonly integrity: string | undefined;
   readonly defaults: Readonly<Defaults>;
+  /** The variants each language may run, by the name the site gave; it inherits nothing. */
+  readonly variants: Readonly<Record<string, VariantOption>>;
   /** The catalogues in the order given. The translation module registers the ones it has not seen. */
   readonly messages: readonly Readonly<Catalogue>[];
   readonly features: readonly SiteFeature[];
@@ -317,6 +330,7 @@ let now: State = Object.freeze({
   frameDocument: undefined,
   integrity: undefined,
   defaults: Object.freeze(own({})),
+  variants: Object.freeze(own({})),
   messages: Object.freeze([]),
   features: Object.freeze([]),
   editorExtensions: Object.freeze([]),
@@ -534,6 +548,7 @@ const frameDocumentSchema = freeze(
   func<FrameDocument>("a function that gives the text of a frame document"),
 );
 const messagesSchema = freeze(record(record(string())));
+const variantsSchema = freeze(record(variantOption));
 
 /** An id with a dot, so no built-in's is taken; `paidia.` is the framework's. */
 const FEATURE_ID = /^(?!paidia\.)[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
@@ -658,6 +673,9 @@ export const SECTIONS: Readonly<Record<keyof ConfigureOptions, Section<unknown>>
       defaults: Object.freeze(own({ ...next.defaults, ...Object.fromEntries(set) })),
     };
   }),
+  variants: section(plain(variantsSchema), (given, next) => ({
+    variants: Object.freeze(own({ ...next.variants, ...given })),
+  })),
   messages: section(plain(messagesSchema), (given, next) => {
     const catalogues = Object.entries(given).map(([$lang, texts]) =>
       Object.freeze(own({ ...texts, $lang })),
@@ -750,6 +768,7 @@ function checkFrozen(next: State, before: State): void {
     frames: next.frames !== before.frames,
     frameDocument: next.frameDocument !== before.frameDocument,
     integrity: next.integrity !== before.integrity,
+    variants: JSON.stringify(next.variants) !== JSON.stringify(before.variants),
   }).flatMap(([key, differs]) => (differs ? [key] : []));
   if (changed.length > 0)
     refuse(
@@ -855,6 +874,25 @@ export function chooseRemote(name: string | undefined): RemoteChoice {
   const found = now.remotes.get(name ?? "default");
   if (found) return { kind: "use", remote: found };
   return name === undefined ? { kind: "none" } : { kind: "unknown", name };
+}
+
+/** A playground's own `variant` (D160), checked: a `TypeError`. */
+export const checkVariant = (given: unknown): VariantOption =>
+  plain(variantOption)(given, "variant");
+
+/**
+ * What `configure({ variants })` says of a package now, by its id, else by an alias, and the name
+ * it was given by (D160). It may change until the first admitted start.
+ */
+export function siteVariants({
+  id,
+  aliases,
+}: Pick<Manifest, "id" | "aliases">): { name: string; option: VariantOption } | undefined {
+  for (const name of [id, ...aliases]) {
+    const option = now.variants[name];
+    if (option !== undefined) return { name, option };
+  }
+  return undefined;
 }
 
 /** What the page set (D105, D111): a frozen snapshot, never the live values. */

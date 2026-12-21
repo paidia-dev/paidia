@@ -36,7 +36,7 @@
 
 import { SESSION_NAME } from "../../data/attributes.ts";
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
-import { type By, type CatalogView, catalog } from "../../kernel/index.ts";
+import { type By, type CatalogView, catalog, checkVariant } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { METHOD, type OutputDecl, type Range } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
@@ -162,6 +162,8 @@ export class Model extends EventTarget {
     // Its own keys, read once, as they come in: nothing on `Object.prototype` is an option.
     const options = own(given);
     checkSession(options.session);
+    // The kernel reads it again as it opens (D160): what is none throws here, not later.
+    if (options.variant !== undefined) checkVariant(options.variant);
     const me: Parts = {
       model: this,
       options,

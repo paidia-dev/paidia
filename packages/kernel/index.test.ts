@@ -10,6 +10,7 @@ const KERNEL_EXPORTS = [
   "PlaygroundError",
   "RpcError",
   "catalog",
+  "checkVariant",
   "configure",
   "defaultBase",
   "diagnoseSandbox",

@@ -154,8 +154,9 @@ shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `
 must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
 which no build records), and any other change throws `sandbox-frozen`. A shorter `network`
 applies from the next engine (one that runs keeps its frame's list until it stops), and so does
-`threads: "off"`; the others from the next time they are asked. Where packages and frames come from freezes with it: `sources`, `base`, `frames`,
-`frameDocument` and `integrity` (repeating a value passes). `configure` copies its argument,
+`threads: "off"`; the others from the next time they are asked. What freezes with it: where packages
+and frames come from (`sources`, `base`, `frames`, `frameDocument`, `integrity`) and which variants run
+(`variants`); repeating a value passes. `configure` copies its argument,
 and the settings the page reads back are frozen snapshots, never the live values. A directory
 `sources` lists is matched by its resolved URL, never by prefix, and fetched with that source's
 own pin, the one in force when its index is fetched. The page's own origin needs no pin, nor does a

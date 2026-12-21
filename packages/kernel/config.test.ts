@@ -18,6 +18,7 @@ import {
   type SandboxOptions,
   sandboxSettings,
   settings,
+  siteVariants,
   siteSettings,
 } from "./config.ts";
 import { webStorage } from "../core/storage.ts";
@@ -51,6 +52,19 @@ describe("configure({ defaults }) (D118)", () => {
   });
 });
 
+describe("configure({ variants }) (D160)", () => {
+  it("names a language's variants by its id, then an alias", () => {
+    const toy = { id: "toy", aliases: ["t", "constructor"] };
+    expect(siteVariants(toy)).toBeUndefined();
+    configure({ variants: { t: [0, 2] } });
+    expect(siteVariants(toy)).toEqual({ name: "t", option: [0, 2] });
+    // A later call adds to the earlier ones.
+    configure({ variants: { toy: "single", other: "threads" } });
+    expect(siteVariants(toy)).toEqual({ name: "toy", option: "single" });
+    expect(siteVariants({ id: "other", aliases: [] })?.option).toBe("threads");
+  });
+});
+
 describe("the keys of configure (D134)", () => {
   it("are these, in a table nothing can change", () => {
     expect(Object.keys(SECTIONS)).toEqual([
@@ -63,6 +77,7 @@ describe("the keys of configure (D134)", () => {
       "frameDocument",
       "integrity",
       "defaults",
+      "variants",
       "messages",
       "features",
       "editorExtensions",
@@ -107,6 +122,8 @@ describe("the keys of configure (D134)", () => {
     [{ sources: [{ base: "/", integrity: "" }] }, 'configure({ sources })[0].integrity: "" is no'],
     [{ base: 5 }, "configure({ base }): expected a string, got a number"],
     [{ base: {} }, "configure({ base }): expected a string, got an object"],
+    [{ variants: "single" }, "configure({ variants }): expected an object, got a string"],
+    [{ variants: { toy: "eval" } }, "configure({ variants }).toy: fits none"],
     [{ sources: [undefined] }, "configure({ sources })[0]: expected an object, got undefined"],
     [{ defaults: Promise.resolve({}) }, "expected a plain object ({ … }) of this page, not an"],
     [{ frames: 5 }, "configure({ frames }): expected a string, got a number"],
@@ -769,6 +786,14 @@ describe("frozen when the first engine starts (D105)", () => {
       expect.objectContaining({ code: "sandbox-frozen" }),
     );
     expect(chooseRemote(undefined)).toMatchObject({ remote: { host: "one.example.org" } });
+  });
+
+  it("freezes the variants: the same pass, another language or option is sandbox-frozen (D160)", () => {
+    configure({ variants: { toy: "single" } });
+    for (const variants of [{ toy: "threads" }, { toy: "auto" }, { more: "single" }] as const)
+      expect(() => configure({ variants }), JSON.stringify(variants)).toThrowError(
+        expect.objectContaining({ code: "sandbox-frozen" }),
+      );
   });
 
   it("freezes sources, base, frames, frameDocument and integrity: the same pass, a change is sandbox-frozen", () => {

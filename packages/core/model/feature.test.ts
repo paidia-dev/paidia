@@ -878,11 +878,12 @@ describe("a session's name (D145)", () => {
     expect((model as unknown as { session: unknown }).session).toBeUndefined();
   });
 
-  it("is a plain name of the page's: the colon and anything else are a TypeError", () => {
+  it("is a plain name of the page's: the colon and anything else are a TypeError, as a wrong variant is", () => {
     for (const session of ["nb:foreign", "", "-nb", "a b", "x".repeat(65), 3])
       expect(() => createModel({ language: "toy", session } as never), String(session)).toThrow(
         TypeError,
       );
+    expect(() => createModel({ language: "toy", variant: "eval" } as never)).toThrow(TypeError);
     const model = modelOf();
     expect(() => model.update({ session: "nb:foreign" })).toThrow(TypeError);
     expect(model.session).toBeUndefined();

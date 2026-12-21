@@ -122,7 +122,7 @@ output through `host.model.run()` (D115, D137, D150).
 
 `configure()` takes a closed list of keys (`kernel/config.ts`) and throws a `TypeError` for
 another. What decides where code runs (`sandbox`, `remotes`, `sources`, `base`, `frames`,
-`frameDocument`, `integrity`) freezes at the first admitted start, before the engine's code
+`frameDocument`, `integrity`, `variants`) freezes at the first admitted start, before the engine's code
 loads (D105, D141). The default sandbox
 is D109's table; a site lowers it only through `configure({ sandbox })` and the matching build
 flag ([sandbox.md](sandbox.md), `.claude/rules/sandbox.md`).

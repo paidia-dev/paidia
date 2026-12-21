@@ -48,6 +48,7 @@ import {
 } from "./admit.ts";
 import type { CatalogEntry } from "./catalog.ts";
 import type { Autorun } from "../sandbox/switch.ts";
+import type { VariantOption } from "../data/variant.ts";
 import { chooseRemote, defaultBase } from "./config.ts";
 import { nameHost, startReader } from "./reader.ts";
 import type { Asking, EngineState } from "./engine.ts";
@@ -98,6 +99,11 @@ export interface OpenOptions {
   scope?: string;
   /** A remote of `configure({ remotes })` by name, or `"off"` (D93); absent: the site's default remote. */
   remote?: string;
+  /**
+   * Which of the package's variants may run (D160), in place of what `configure({ variants })` says
+   * of the language. Connections that ask for different ones share no engine.
+   */
+  variant?: VariantOption;
   /**
    * The composed document's provenance (D105, D115): foreign code runs in an engine of its own,
    * at the default sandbox, whatever the page's sandbox lowers.

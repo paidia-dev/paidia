@@ -4,7 +4,7 @@
  * share them; the features (`../features/`) import them from here.
  */
 
-import type { By, EditorExtensionsSource } from "../../kernel/index.ts";
+import type { By, EditorExtensionsSource, VariantOption } from "../../kernel/index.ts";
 import type { RemovedLine } from "../../data/diff-fence.ts";
 import type { Marker } from "../../data/fence.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
@@ -176,11 +176,14 @@ export interface PlaygroundState {
  * The variant the engine chose (D8, D160), the snapshot's `variant`: chosen once, at its first
  * start, by the requirements and probes of each variant in the package's order, and kept across
  * restarts. Its runtime, and why the first did not run, are `state.variant`'s. With no variant
- * possible there is none: the engine is `failed` with the error `no-variant`, whose `requires`
- * names what was unmet.
+ * possible there is none: the engine is `failed` with the error `no-variant`, whose text says why
+ * of each variant and whose `requires` names what was unmet.
  */
 export interface VariantState {
-  /** Its index in each worker's `variants` (a worker with fewer runs its last). */
+  /**
+   * Its index in each worker's `variants` (a worker with fewer runs its last). When no variant runs
+   * here and the site's remote took the workers, the last one's, which `skipped` names too.
+   */
   index: number;
   /** Where the code a run evaluates goes: the reader's browser, or the site's remote (D93). */
   where: "browser" | "remote";
@@ -506,7 +509,7 @@ export interface PlaygroundOptions {
   session?: string;
   /** Where the built directory is (default: `defaultBase()`). */
   base?: string;
-  /** Playgrounds share an engine only within a scope (D63). */
+  /** Playgrounds share an engine only within a scope (D63), a remote and a choice of variants. */
   scope?: string;
   /**
    * Where this playground's code runs (D93): `"off"`, or the name of a remote in
@@ -514,6 +517,15 @@ export interface PlaygroundOptions {
    * string, a URL included, is the error `remote-unknown`.
    */
   remote?: string;
+  /**
+   * Which of the language's variants may run here (D160), in place of what `configure({ variants })`
+   * says of it: `"auto"` (all of them), `"single"` (those that need no threads), `"threads"` (those
+   * that do, and no other in their place), or indices in its manifest, in its order. It only leaves
+   * variants out: one whose requirement does not hold here stays unmet. With none left the engine
+   * fails with `no-variant`, which says why, unless the site's remote takes the workers. Any other
+   * value is a `TypeError`.
+   */
+  variant?: VariantOption;
   /**
    * The page marked this playground `autorun` (D123): it runs by itself, once, when it is near the
    * viewport, if its text is still the page's. `near` is the element whose box says where it is;
@@ -636,6 +648,7 @@ export interface StaticLines {
   onDraw(listener: () => void): Disposer;
 }
 
+export type { VariantOption } from "../../kernel/index.ts";
 export type { PlaygroundEventListener, PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
 
 /** What `update()` may change on a live playground; `undefined` takes the option away. */

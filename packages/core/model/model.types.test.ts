@@ -7,6 +7,7 @@ import type { createPlayground, Playground } from "../facade.ts";
 import type { createModel, Model } from "./model.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
+import type { ConfigureOptions, open, VariantOption } from "../../kernel/index.ts";
 import type {
   PlaygroundOptions,
   PlaygroundSnapshot,
@@ -34,6 +35,17 @@ describe("dependsOn", () => {
     // The option, the model's property and the playground's agree.
     expectTypeOf<Model["dependsOn"][number]>().toEqualTypeOf<Earlier>();
     expectTypeOf<Playground["dependsOn"][number]>().toEqualTypeOf<Earlier>();
+  });
+});
+
+describe("the variants a site lets run (D160)", () => {
+  it("are one option, for a language, a playground and a connection; never of update()", () => {
+    type Taken = VariantOption | undefined;
+    type ByLanguage = NonNullable<ConfigureOptions["variants"]>;
+    expectTypeOf<ByLanguage>().toEqualTypeOf<Record<string, VariantOption>>();
+    expectTypeOf<PlaygroundOptions["variant"]>().toEqualTypeOf<Taken>();
+    expectTypeOf<Parameters<typeof open>[1]["variant"]>().toEqualTypeOf<Taken>();
+    expectTypeOf<PlaygroundUpdate>().not.toHaveProperty("variant");
   });
 });
 

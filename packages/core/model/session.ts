@@ -105,6 +105,7 @@ function openConnection(me: Parts, follows?: Connection): Promise<Connection> {
     ...(o.scope === undefined ? {} : { scope: o.scope }),
     // A remote the site does not have is the playground's error; its package still loads.
     ...(o.remote === undefined ? {} : { remote: remoteUnknown(me) ? "off" : o.remote }),
+    ...(o.variant === undefined ? {} : { variant: o.variant }),
     trust: trust(me),
     uri: (manifest) => `playground:///${id}/main${manifest.extensions[0] ?? ""}`,
     ...(follows ? { follows } : {}),
