@@ -91,6 +91,9 @@ const CLASS: Record<string, string> = {
   edit: "pg-reset pg-edit",
 };
 
+/** The engine's states before it is ready, through which Run keeps its width (D106). */
+const COMING: ReadonlySet<string> = new Set(["idle", "loading", "starting"]);
+
 export function drawControl(
   name: string,
   env: ControlEnv,
@@ -174,7 +177,11 @@ function drawButton(
       set(button, "data-pg-act", s.act);
       if (s.detail) {
         setText(size, s.detail);
+        set(size, "class", "pg-size");
         if (!size.parentNode) button.append(gap, size);
+      } else if (size.parentNode && COMING.has(env.pg.snapshot.state.engine)) {
+        // The files came before the reader's press (D175): the size goes and its place stays.
+        set(size, "class", "pg-size pg-ghost");
       } else if (size.parentNode) {
         gap.remove();
         size.remove();
