@@ -15,6 +15,11 @@ import {
 } from "../conformance/index.ts";
 import { materialize } from "./blobs.ts";
 
+/** A playground the build cannot run as the page wrote it: the build fails with it. */
+export class PrecomputeError extends Error {
+  override name = "PrecomputeError";
+}
+
 /** A package of the directory's `index.json`. */
 export interface Entry {
   id: string;
@@ -53,6 +58,13 @@ export class Packages {
       (text) => (JSON.parse(text) as { packages: Entry[] }).packages,
     );
     return (await this.#index).find((p) => p.id === language || p.aliases.includes(language));
+  }
+
+  /** The first of `languages` that another package runs than `entry` (an alias is its package, D92). */
+  async stranger(entry: Entry, languages: readonly string[]): Promise<string | undefined> {
+    for (const language of languages)
+      if ((await this.entry(language))?.id !== entry.id) return language;
+    return undefined;
   }
 
   /** The package's directory with its worker files in place: the package's own, or unpacked from `blobs/`. */

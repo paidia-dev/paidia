@@ -1,0 +1,256 @@
+/**
+ * The cells of a session computed at build time (docs/plan.md D176), over the echo fixture's real
+ * worker with its `session` output run on Run: it names its run in the session and the words the
+ * runs before defined (`def w`, `use w`), `size` the lines of the text it was given.
+ */
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { composeDocument, documentHash } from "../data/prefix.ts";
+import type { OutputSnapshot } from "../data/snapshot.ts";
+import { METHOD } from "../protocol/index.ts";
+import { run } from "./cli.ts";
+import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
+import { precomputeSite } from "./precompute.ts";
+
+/** The echo package, its `session` output one that Run runs, as `id` with the alias `<id>-alias`. */
+const keeping = (id: string) =>
+  echoPackage(
+    (source) => {
+      Object.assign(source, { id, aliases: [`${id}-alias`] });
+      const outputs = (source as { outputs: { id: string; triggers: string[] }[] }).outputs;
+      for (const output of outputs) if (output.id === "session") output.triggers = ["run"];
+    },
+    // `fail`: an error, with its reason last. `die`: an answer, then the worker's end at
+    // the next message. `flood`: more than a run may print, and no end. `!`: a diagnostic on its
+    // line of the text sent. `sessions`: how many environments the worker holds.
+    (server) =>
+      server.replace(
+        '      text.split("\\n").forEach(function (l) {\n        var def',
+        `      if (text === "fail") return send({ jsonrpc: "2.0", id: m.id, result: { status: "error", items: [{ kind: "text/plain", data: "a trace\\nno such word\\n" }] } });
+      if (text === "die") addEventListener("message", function () { throw new Error("gone"); });
+      if (text === "flood") return send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: Array(${METHOD.produce.limits.runItems + 1}).fill({ kind: "text/plain", data: "x" }) } });
+      var bad = text.split("\\n").findIndex(function (l) { return l === "!"; });
+      if (bad >= 0) return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "application/vnd.playground.diagnostics+json", data: [{ range: { start: { line: bad, character: 0 }, end: { line: bad, character: 1 } }, message: "no" }] }] } });
+      if (text.indexOf("sessions") >= 0) said.push("sessions: " + sessions.size);
+$&`,
+      ),
+  );
+
+const cell = (attributes: string, code: string, language = "echo") =>
+  `<paidia-playground language="${language}" ${attributes}>\n  ${code.replaceAll("\n", "\n  ")}\n</paidia-playground>`;
+
+/** A site of these pages in a directory of its own, its lines ended as on Windows: a page's text has none of it. */
+async function siteOf(pages: Record<string, string[]>): Promise<string> {
+  const site = await mkdtemp(join(tmpdir(), "site-"));
+  for (const [name, cells] of Object.entries(pages))
+    await writeFile(join(site, name), cells.join("\n").replaceAll("\n", "\r\n"));
+  return site;
+}
+
+/** What each playground with an id shows in its `session` output, as the page holds it. */
+async function shown(
+  site: string,
+  page: string,
+): Promise<Record<string, OutputSnapshot | undefined>> {
+  const html = await readFile(join(site, page), "utf8");
+  return Object.fromEntries(
+    [...html.matchAll(/ id="(.*?)"([\s\S]*?)<\/paidia-playground>/g)].map(([, id, inner]) => {
+      const json = /<template data-outputs>(.*?)<\/template>/.exec(inner as string)?.[1];
+      const list = json === undefined ? [] : (JSON.parse(json) as OutputSnapshot[]);
+      return [id, list.find((s) => s.output === "session")];
+    }),
+  );
+}
+
+const said = (all: Record<string, OutputSnapshot | undefined>) =>
+  Object.fromEntries(
+    Object.entries(all).map(([id, s]) => [
+      id,
+      String(s?.items[0]?.data).replace(/^session \S+: /, ""),
+    ]),
+  );
+
+describe("the cells of a session, computed at build time", () => {
+  it.each(["in this process", "through a remote"])(
+    "run in one environment, in the page's order, and only the marked ones are written: %s",
+    async (where) => {
+      const packages = [await keeping("echo"), await keeping("other")];
+      const playgrounds = await echoDirectory({ packages });
+      const notebook = [
+        cell('id="a" session="nb"', "def w"),
+        cell('id="b" session="nb" precompute', "use w", "echo-alias"),
+        // Another name, another scope, another language: nothing of `nb`'s.
+        cell('id="name" session="nb2" precompute', "use w"),
+        // The sessions before this one ended: the worker holds only its own.
+        cell('id="scope" session="nb" scope="s" precompute', "use w\nsessions"),
+        cell('id="language" session="nb" precompute', "use w", "other"),
+        // What it builds on ran there, `d` first though it comes later: only its own code is sent,
+        // after what is outside the session.
+        cell('id="helper"', "def u"),
+        cell('id="c" session="nb" depends-on="a helper d" precompute', "use w\nuse v\nuse u\nsize"),
+        cell('id="d" session="nb"', "def v"),
+        // Sent without the cell it builds on: its places count from its own first line.
+        cell('id="e" session="nb" depends-on="a b" precompute', "use w\n!"),
+        // After the last marked one: it does not run, or its failure would be heard.
+        cell('session="nb"', "fail"),
+      ];
+      const site = await siteOf({
+        "index.html": notebook,
+        "same.html": notebook,
+        // The first cell is another: the second, the same as above, shows what comes of that.
+        "changed.html": [
+          cell('id="a" session="nb"', "def other"),
+          cell('id="b" session="nb" depends-on="a" precompute', "use w"),
+        ],
+      });
+      const heard: string[] = [];
+      const io = { out: (t: string) => heard.push(t), err: (t: string) => heard.push(t) };
+      const [first] = packages;
+      const engines =
+        where === "through a remote" ? ["--engines", await echoEngines(first as string)] : [];
+      // The engines directory holds one package: through it, the other language has no engine.
+      if (engines.length > 0)
+        for (const page of ["index.html", "same.html"])
+          await writeFile(
+            join(site, page),
+            notebook.filter((c) => !c.includes('"other"')).join("\n"),
+          );
+      expect(await run(["precompute", site, playgrounds, ...engines], io)).toBe(0);
+      const all = await shown(site, "index.html");
+      expect(said(all)).toMatchObject({
+        a: "undefined",
+        b: "run 2\nw: defined",
+        name: "run 1\nw: undefined",
+        scope: "run 1\nsessions: 1\nw: undefined",
+        ...(engines.length > 0 ? {} : { language: "run 1\nw: undefined" }),
+        c: "run 4\nw: defined\nv: defined\nu: defined\nsize: 5",
+        d: "undefined",
+      });
+      // Run once for both pages: the very same sessions.
+      expect(await shown(site, "same.html")).toEqual(all);
+      expect(said(await shown(site, "changed.html"))).toEqual({
+        a: "undefined",
+        b: "run 2\nw: undefined",
+      });
+      const filled = engines.length > 0 ? 11 : 13;
+      const add = (page: string, cells: string) =>
+        `precompute: ${join(site, page)}: session "nb": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add to depends-on what ran before: ${cells}`;
+      // What the page's Run would not run first is said, with what to write.
+      expect(heard.toSorted()).toEqual(
+        [
+          `precomputed ${filled} playgrounds on 3 pages`,
+          ...["index.html", "same.html"].map((page) =>
+            add(page, 'playground "b": a; playground "c": b; playground "e": d, c'),
+          ),
+        ].toSorted(),
+      );
+      expect(all["e"]).toMatchObject({
+        firstLine: 0,
+        items: [{ data: [{ range: { start: { line: 1, character: 0 } } }] }],
+      });
+      // The hash of the whole document, by which the element knows a changed one.
+      const code = "def w\ndef u\ndef v\nuse w\nuse v\nuse u\nsize";
+      expect(all["c"]).toMatchObject({
+        snapshot: 1,
+        language: "echo",
+        status: "ok",
+        documentHash: documentHash(composeDocument({ code }).text),
+      });
+      expect(await readFile(join(site, "index.html"), "utf8")).toContain(
+        '<div slot="output-session" class="pg-static-output">',
+      );
+    },
+    60_000,
+  );
+
+  it("end at a cell that fails, which is named with its page, and what comes after it is left out", async () => {
+    const playgrounds = await echoDirectory({
+      packages: [await keeping("echo"), await keeping("other")],
+    });
+    const failing = (code: string, more = 'depends-on="a"') => [
+      cell('id="a" session="nb" precompute', "def w"),
+      cell(`id="b" session="nb" ${more} precompute`, code),
+      cell('id="c" session="nb" precompute', "use w"),
+      cell('session="nb" precompute', "use w"),
+      // Another session of the page, after the failure.
+      cell('id="z" session="other" precompute', "use w"),
+    ];
+    const site = await siteOf({
+      "error.html": failing("fail"),
+      "crash.html": failing("die"),
+      "missing.html": failing("x", 'depends-on="nowhere"'),
+      "timeout.html": failing("hang"),
+      "flood.html": failing("flood"),
+      "stranger.html": [
+        cell('id="o" session="nb"', "def o", "other"),
+        ...failing("x", 'depends-on="o"'),
+      ],
+    });
+    const heard: string[] = [];
+    await precomputeSite(site, { playgrounds, timeoutMs: 5000, warn: (m) => heard.push(m) });
+    const results = Object.fromEntries(
+      await Promise.all(
+        ["error", "crash", "missing", "timeout", "flood", "stranger"].map(async (page) => [
+          page,
+          said(await shown(site, `${page}.html`)),
+        ]),
+      ),
+    ) as Record<string, Record<string, string>>;
+    const one = { a: "run 1", b: "undefined", c: "undefined", z: "run 1\nw: undefined" };
+    // An error the program shows is its own result, written as without a session.
+    expect(results["error"]).toEqual({ ...one, b: "a trace\nno such word\n" });
+    expect(results["missing"]).toEqual(one);
+    expect(results["timeout"]).toEqual(one);
+    expect(results["flood"]).toEqual(one);
+    expect(results["stranger"]).toEqual({ o: "undefined", ...one });
+    // It answered before its worker went: the next run is what found the environment gone.
+    expect(results["crash"]).toEqual({ ...one, b: "run 2" });
+    const file = (page: string) => `precompute: ${join(site, `${page}.html`)}: `;
+    const last = (names: string) => ` (left without outputs: ${names})`;
+    // What `run` says of the worker that went under it is said as for any playground.
+    expect(heard.filter((m) => m.startsWith("precompute:")).toSorted()).toEqual(
+      [
+        `${file("error")}playground "b" failed in the session "nb": session ended with an error: no such word${last('playground "c", playground #4')}`,
+        `${file("crash")}playground "c" failed in the session "nb": the package's workers stopped and started again${last('playground "c", playground #4')}`,
+        `${file("flood")}playground "b" failed in the session "nb": session: playground/produce: more than ${METHOD.produce.limits.runItems} items or ${METHOD.produce.limits.runLength} characters in one run, so the output stops here; the package's workers stopped and started again${last('playground "b", playground "c", playground #4')}`,
+        `${file("missing")}playground "b" failed in the session "nb": b depends on "nowhere", which is not a cell here${last('playground "b", playground "c", playground #4')}`,
+        `${file("stranger")}playground "b" failed in the session "nb": a other cell cannot be used by a echo cell${last('playground "b", playground "c", playground #5')}`,
+        `${file("timeout")}playground "b" failed in the session "nb": session: playground/produce took longer than 5000 ms${last('playground "b", playground "c", playground #4')}`,
+      ].toSorted(),
+    );
+  }, 60_000);
+
+  it("run alone, and it is said, where the package keeps no session or the name is none", async () => {
+    const cells = [
+      cell('id="a" session="nb" precompute', "def w"),
+      cell('id="b" session="no name" precompute', "use w"),
+      cell('id="c" session="nb" precompute', "use w", "nothing"),
+    ];
+    const site = await siteOf({ "index.html": cells });
+    const heard: string[] = [];
+    // The echo package's `session` output is one that Run does not run.
+    const done = await precomputeSite(site, {
+      playgrounds: await echoDirectory(),
+      warn: (m) => heard.push(m),
+    });
+    expect(done).toEqual({ pages: 1, playgrounds: 2 });
+    const page = `precompute: ${join(site, "index.html")}: `;
+    expect(heard).toEqual([
+      `${page}playground "b": "no name" is no name of a session (letters, digits, ".", "_" and "-", at most 64, a letter or digit first): it runs without one`,
+      "precompute: no package for nothing",
+      `${page}session "nb": no output of echo that Run runs keeps a session, so each playground runs alone, here and on the page: playground "a"`,
+    ]);
+
+    // What fails the build names its place, in a session as alone.
+    const named = '<template data-file="/lib">x</template>def w';
+    for (const packages of [[await keeping("echo")], undefined]) {
+      const wrong = await siteOf({ "index.html": [cell('session="nb" precompute', named)] });
+      const playgrounds = await echoDirectory(packages ? { packages } : {});
+      await expect(precomputeSite(wrong, { playgrounds, warn: () => {} })).rejects.toThrow(
+        `${join(wrong, "index.html")}: playground #1: a file beside the code is named "/lib"`,
+      );
+    }
+  }, 60_000);
+});

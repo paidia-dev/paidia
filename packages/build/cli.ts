@@ -765,7 +765,7 @@ const PRECOMPUTE = command({
   summary: "Fills each `<paidia-playground precompute>` of a built site with its outputs.",
   args: ["<site-dir> <playgrounds-dir>"],
   details:
-    "A package whose workers do not start, or an output that fails or takes too long, is said on standard error, and the playground or the output is left out. A playground that has outputs keeps them: for a site with packages only a remote runs, run it again with --engines or --remote.",
+    "A package whose workers do not start, or an output that fails or takes too long, is said on standard error, and the playground or the output is left out. The playgrounds of one `session` on a page run in one environment, in the page's order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them: for a site with packages only a remote runs, run it again with --engines or --remote.",
   options: { ...REMOTE_OPTIONS, ...TIMEOUT_OPTIONS },
   async run({ positionals, values }, io) {
     const [site, playgrounds] = positionals;

@@ -134,6 +134,7 @@
         ../../packages/build/inline-scripts.ts
         ../../packages/build/packages.ts
         ../../packages/build/precompute.ts
+        ../../packages/build/precompute-session.ts
         ../../packages/build/site.ts
         (fileset.difference tests (
           fileset.unions [

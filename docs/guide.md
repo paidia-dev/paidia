@@ -99,8 +99,9 @@ forgets the sessions no playground names any more. In TypeScript, `serve()` give
 `ctx.session` and the `document` text as `ctx.document`, and calls `reset(session?)` and
 `release(refs, sessions)`. Keep the environments in a `Map` by name and run a session's runs one
 after another. A result that must not depend on what the reader ran before belongs in
-`depends-on` cells, which are deterministic, survive a restart and match the build; sessions are
-for exploration.
+`depends-on` cells, which are deterministic and survive a restart; sessions are for exploration.
+When a site is built, `paidia precompute` runs a page's session once, its cells in the page's order
+(D176); at a run whose `status` is `error` it ends, and the later cells get no results.
 
 **Input during a run** (D97, protocol §5.2). A program that reads its standard input while it
 runs can ask the reader for each line. Where the host named the feature `input` at
@@ -647,7 +648,7 @@ A cell or an exercise may build on other cells, as a page's `depends-on` does (D
 `<cell file>.depends-on` beside a cell, or `depends-on` in an exercise's directory, lists cells
 (paths under `src`, separated by white space) whose documents come first, in dependency order,
 each once (`composeChain`). A cycle or a path that is no cell fails the check. `precompute` of
-a page does the same with the `id`s of its elements.
+a page does the same with the `id`s of its elements, and runs those of one `session` together.
 
 Setup and prelude go at the start of the document as the host composes it (`composeDocument`,
 protocol §4.2): each closed by the manifest's `document.terminator`, if it has one, and the

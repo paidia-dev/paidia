@@ -83,6 +83,18 @@ for (const [id, dir] of Object.entries(packages)) {
   await assemble(target, source);
   dirs.push(target);
 }
+// A language whose Run keeps a session (D98): the echo package with its `session` output alone, run
+// on Run (notebook.html).
+{
+  const target = join(parts, "packages", "notebook");
+  await cp(packages["echo"] as string, target, { recursive: true });
+  const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
+  const outputs = source.outputs
+    .filter((o) => o.id === "session")
+    .map((o) => ({ ...o, triggers: ["run" as const] }));
+  await assemble(target, { ...source, id: "notebook", name: "Notebook", outputs });
+  dirs.push(target);
+}
 // Built language packages: each subdirectory of PLAYGROUND_PACKAGES is one,
 // named by its id (Nix's `e2e-packages'). Without it, their specs skip.
 const built = process.env["PLAYGROUND_PACKAGES"];
@@ -614,7 +626,10 @@ await writeFile(
         { language: "echo", code: 'echo "pre"', attributes: { id: "filled", precompute: true } },
         { base: "/" },
       ),
-      async () => ({ run: [{ kind: "text/plain", data: "filled ahead" }] }),
+      {
+        compute: async () => ({ run: [{ kind: "text/plain", data: "filled ahead" }] }),
+        session: async () => [],
+      },
     ),
     '<p id="after-filled">after the precomputed one</p>',
     "</main></body>",
@@ -965,6 +980,27 @@ await writeFile(
     "</paidia-playground>",
     '<paidia-playground id="lost" language="echo" base="/" depends-on="nowhere">',
     '  echo "lost"',
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+// A session's cells (D98) with their results from the build (D176): `one` defines a word and is not
+// marked, `two` uses it.
+await writeFile(
+  join(out, "notebook.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds notebook test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="one" language="notebook" base="/" session="nb">',
+    "  def w",
+    "</paidia-playground>",
+    '<paidia-playground id="two" language="notebook" base="/" session="nb" depends-on="one" precompute>',
+    "  use w",
     "</paidia-playground>",
     "</main></body>",
     "</html>",

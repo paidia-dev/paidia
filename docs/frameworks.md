@@ -267,9 +267,11 @@ React):
    them before any engine downloads, in a static copy of each output (as `@paidia/core/static` writes
    it), so the playground does not grow when it mounts. Other static sites run
    `paidia precompute <site> <playgrounds>` on `<paidia-playground precompute>`
-   elements (D41). An image of pixels among the outputs is written once to `paidia-images/` at the
-   site's root, named by its hash, and the copy links to it relative to the page: a policy with an
-   `img-src` needs `'self'` in it for the copy, beside the `blob:` of the playground's own images.
+   elements (D41). The playgrounds of one `session` run in one environment, in the page's order
+   ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page), D176). An image of
+   pixels among the outputs is written once to `paidia-images/` at the site's root, named by its
+   hash, and the copy links to it relative to the page: a policy with an `img-src` needs `'self'` in
+   it for the copy, beside the `blob:` of the playground's own images.
 3. With `annotate: true` in the integration's options, a fence's flag `notes` is read and its
    notes (a hover, completions, hidden lines, files beside the code) are answered by the package's
    workers when the site builds, before `precompute`; elsewhere `paidia annotate <site>

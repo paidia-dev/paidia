@@ -22,6 +22,9 @@
  * package's workers do not name `files`, or whose path is not relative, fails the build, naming
  * the page and the playground.
  *
+ * The playgrounds of a page that name one `session` (D98) run in one environment, in document
+ * order (`precompute-session.ts`, D176).
+ *
  * Outputs that run on Run or on change are produced; demand outputs, which
  * need the reader's selection, are not. An output that fails, or one of whose
  * steps takes longer than `timeoutMs`, is left out (and its workers started
@@ -33,19 +36,38 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { dedent } from "../core/dedent.ts";
-import type { PackageClient, RemoteOptions } from "../conformance/index.ts";
+import type { PackageClient, Produced, RemoteOptions } from "../conformance/index.ts";
 import { type ChainPart, composeChain, dependencyOrder } from "../data/chain.ts";
 import { type ItemsHtmlOptions, itemsToHtml } from "../data/items-html.ts";
 import type { SiblingFile } from "../data/notes.ts";
+import { documentHash } from "../data/prefix.ts";
+import type { OutputSnapshot } from "../data/snapshot.ts";
 import {
   applyItems,
   type ContextFile,
   type Item,
   isFilePath,
+  keepsSession,
   PlaygroundError,
+  type ProduceParams,
   workerFeatures,
 } from "../protocol/index.ts";
-import { Packages } from "./packages.ts";
+import { templateJson } from "../static/index.ts";
+import { Packages, PrecomputeError } from "./packages.ts";
+import {
+  type ComputeSession,
+  type InSession,
+  errorOf,
+  type PageCell,
+  pageSessions,
+  type Ran,
+  type SessionCell,
+  type SessionOutputs,
+  Sessions,
+  sessionOf,
+} from "./precompute-session.ts";
+
+export type { ComputeSession, SessionCell, SessionOutputs };
 
 export type Outputs = Record<string, Item[]>;
 
@@ -71,6 +93,7 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 /** The text an element's HTML holds, as `textContent` gives it (a template's text is not). */
 export function textOf(html: string): string {
   return html
+    .replace(/\r\n?/g, "\n")
     .replace(/<template\b[\s\S]*?<\/template>/gi, "")
     .replace(/<[^>]*>/g, "")
     .replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, name: string) => {
@@ -158,10 +181,6 @@ function fileTemplates(inner: string): SiblingFile[] {
   return found;
 }
 
-/** A playground the build cannot run as the page wrote it: the build fails with it. */
-class PrecomputeError extends Error {
-  override name = "PrecomputeError";
-}
 const attr = (attrs: string, name: string) =>
   new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i")
     .exec(attrs)
@@ -174,63 +193,109 @@ export interface Used {
   parts: ElementParts;
 }
 
-/**
- * The page with each `<paidia-playground precompute>` given its outputs, by
- * `compute(language, parts, uses)`: the element's setup, prelude and code,
- * which the language's manifest composes into a document, after the documents
- * of the elements of the page that its `depends-on` names (`uses`, in
- * dependency order, each once; D92). Elements that have outputs already, or
- * for which `compute` gives none, stay as they are. An element whose
- * dependencies cannot be ordered (a cycle, an id no element has) stays as it
- * is, and `problem` hears why. `options` are for the copies (`itemsToHtml`): without its
- * `imageUrl`, an image of pixels is its `alt` there.
- */
-export async function precomputePage(
-  html: string,
-  compute: (
+/** The parts of a playground that one building on it has in its document: not the text after its code. */
+export const asUsed = ({ after: _, ...parts }: ElementParts): ElementParts => parts;
+
+/** What `precomputePage` runs playgrounds with; a `Precomputer` is one. */
+export interface PageRunner {
+  /** The outputs of a playground that names no session: its parts, after what it builds on. */
+  compute(
     language: string,
     parts: ElementParts,
     uses: readonly Used[],
-  ) => Promise<Outputs | undefined>,
+  ): Promise<Outputs | undefined>;
+  /** The outputs of the playgrounds that name one session, run together. */
+  session: ComputeSession;
+}
+
+/** `precomputePage`'s options. */
+export interface PageOptions extends ItemsHtmlOptions {
+  /** What messages call the page. */
+  page?: string;
+}
+
+/** Each output's items, by its id. */
+const itemsOf = (snapshots: readonly OutputSnapshot[]): Outputs =>
+  Object.fromEntries(snapshots.map((s) => [s.output, s.items]));
+
+/**
+ * The page with each `<paidia-playground precompute>` given its outputs, by
+ * `run.compute(language, parts, uses)`: the element's setup, prelude and code,
+ * which the language's manifest composes into a document, after the documents
+ * of the elements of the page that its `depends-on` names (`uses`, in
+ * dependency order, each once; D92). Elements that have outputs already, or
+ * for which `run` gives none, stay as they are. An element whose
+ * dependencies cannot be ordered (a cycle, an id no element has) stays as it
+ * is, and `problem` hears why. `options` are also for the copies (`itemsToHtml`): without its
+ * `imageUrl`, an image of pixels is its `alt` there.
+ *
+ * The elements that name one `session` are computed together, by `run.session`. Theirs are
+ * written as snapshots, whose hash of the document tells the element that a changed cell's outputs
+ * are stale.
+ */
+export async function precomputePage(
+  html: string,
+  run: PageRunner,
   problem: (message: string) => void = () => {},
-  options: ItemsHtmlOptions = {},
+  options: PageOptions = {},
 ): Promise<string> {
-  interface Cell {
-    id: string | undefined;
-    language: string | undefined;
+  interface Cell extends PageCell {
     deps: string[];
-    parts: ElementParts;
   }
-  const cells = [...html.matchAll(ELEMENT)].map((match): [RegExpMatchArray, Cell] => {
+  const say = (message: string) =>
+    problem(`precompute: ${options.page === undefined ? "" : `${options.page}: `}${message}`);
+  const cells = [...html.matchAll(ELEMENT)].map((match, n): [RegExpMatchArray, Cell] => {
     const [, attrs = "", inner = ""] = match;
+    const id = attr(attrs, "id");
+    const language = attr(attrs, "language");
     return [
       match,
       {
-        id: attr(attrs, "id"),
-        language: attr(attrs, "language"),
+        id,
+        name: `playground ${id ? `"${id}"` : `#${n + 1}`}`,
+        language,
         deps: (attr(attrs, "depends-on") ?? "").split(/\s+/).filter(Boolean),
         parts: partsOf(inner),
+        session: attr(attrs, "session"),
+        scope: attr(attrs, "scope"),
+        wanted:
+          /\sprecompute(\s|=|$)/i.test(attrs) &&
+          !!language &&
+          !/<template\s+data-outputs/i.test(inner),
       },
     ];
   });
   const byId = new Map<string, Cell>();
   for (const [, cell] of cells) if (cell.id !== undefined) byId.set(cell.id, cell);
-  let out = "";
-  let at = 0;
-  for (const [match, cell] of cells) {
-    const [whole, attrs = "", inner = ""] = match;
-    const language = cell.language;
-    if (
-      !/\sprecompute(\s|=|$)/i.test(attrs) ||
-      !language ||
-      /<template\s+data-outputs/i.test(inner)
-    )
-      continue;
-    const chain = dependencyOrder<Cell>(cell, (c) => c.deps.map((d) => byId.get(d) ?? d), {
+  const orderOf = (cell: Cell) =>
+    dependencyOrder<Cell>(cell, (c) => c.deps.map((d) => byId.get(d) ?? d), {
       name: (c) => c.id ?? "this playground",
     });
+  const inSessions = await pageSessions(
+    cells.map(([, cell]) => cell),
+    orderOf,
+    (name, given, hear) => run.session(name, given, hear),
+    say,
+  );
+  let out = "";
+  let at = 0;
+  const write = (match: RegExpMatchArray, template: string, outputs: Outputs) => {
+    const end = (match.index ?? 0) + match[0].length - "</paidia-playground>".length;
+    out += html.slice(at, end) + template + outputCopies(outputs, match[2] ?? "", options);
+    at = end;
+  };
+  for (const [match, cell] of cells) {
+    const language = cell.language;
+    if (!cell.wanted || !language) continue;
+    if (sessionOf(cell) !== undefined) {
+      const shown = inSessions.get(cell);
+      if (shown)
+        write(match, `<template data-outputs>${templateJson(shown)}</template>`, itemsOf(shown));
+      continue;
+    }
+    const chain = orderOf(cell);
     if ("failure" in chain) {
-      problem(`precompute: ${chain.failure.message}`);
+      say(chain.failure.message);
       continue;
     }
     const uses = chain.order.slice(0, -1).map((c) => ({
@@ -239,41 +304,43 @@ export async function precomputePage(
     }));
     let outputs: Outputs | undefined;
     try {
-      outputs = await compute(language, cell.parts, uses);
+      outputs = await run.compute(language, cell.parts, uses);
     } catch (error) {
       if (error instanceof PrecomputeError)
-        throw new PrecomputeError(
-          `playground ${cell.id ? `"${cell.id}"` : "(no id)"}: ${error.message}`,
-        );
+        throw new PrecomputeError(`${cell.name}: ${error.message}`);
       throw error;
     }
     if (!outputs || Object.keys(outputs).length === 0) continue;
-    const start = match.index ?? 0;
-    out +=
-      html.slice(at, start + whole.length - "</paidia-playground>".length) +
-      outputsTemplate(outputs) +
-      outputCopies(outputs, inner, options);
-    at = start + whole.length - "</paidia-playground>".length;
+    write(match, outputsTemplate(outputs), outputs);
   }
   return out + html.slice(at);
 }
 
 let documents = 0;
 
-/** Every Run and change output of `code` in `pkg`; throws if one timed out (the workers are then spent). */
+/** What a run sends beside the document it names. */
+type Sent = Pick<ProduceParams, "firstLine" | "context" | "session">;
+
+/**
+ * Every Run and change output of the document `code` in `pkg`; throws if one timed out (the workers
+ * are then spent). An output that keeps a session runs with `kept` where the playground is in one,
+ * alone with `only`.
+ */
 async function outputsOf(
   pkg: PackageClient,
   code: string,
   timeoutMs: number,
   warn: (m: string) => void,
-  firstLine: number,
-  context: readonly ContextFile[],
-): Promise<Outputs> {
+  sent: Sent,
+  kept?: { sent: Sent; only: boolean },
+): Promise<Ran> {
   const { manifest } = pkg;
   const uri = pkg.open(code, {
     uri: `playground:///precompute/${++documents}${manifest.extensions[0] ?? ""}`,
   });
-  const outputs: Outputs = {};
+  const documentIs = documentHash(code);
+  const outputs: OutputSnapshot[] = [];
+  let failed: string | undefined;
   try {
     for (const output of manifest.outputs) {
       const trigger = output.triggers.includes("run")
@@ -282,53 +349,96 @@ async function outputsOf(
           ? "change"
           : undefined;
       if (!trigger) continue;
-      let items: Item[];
+      const inSession = kept !== undefined && trigger === "run" && keepsSession(output);
+      if (kept?.only && !inSession) continue;
+      const given = inSession ? kept.sent : sent;
+      let done: Produced;
       try {
-        ({ items } = await pkg.produce(
-          {
-            output: output.id,
-            textDocument: { uri },
-            trigger,
-            ...(firstLine > 0 ? { firstLine } : {}),
-            ...(context.length > 0 ? { context: [...context] } : {}),
-          },
+        done = await pkg.produce(
+          { output: output.id, textDocument: { uri }, trigger, ...given },
           { timeoutMs },
-        ));
+        );
       } catch (error) {
-        warn(`${manifest.id}: ${output.id}: ${String(error)}`);
-        if (error instanceof PlaygroundError && error.code === "timeout") throw error;
+        const spent = error instanceof PlaygroundError && error.code === "timeout";
+        if (!kept || !(inSession || spent)) warn(`${manifest.id}: ${output.id}: ${String(error)}`);
+        if (spent) throw error;
+        if (inSession)
+          failed ??= `${output.id}: ${error instanceof Error ? error.message : String(error)}`;
         continue;
       }
-      const shown = applyItems([], items);
-      if (shown.length > 0) outputs[output.id] = shown;
+      const shown = applyItems([], done.items);
+      if (inSession && done.status === "error") failed ??= errorOf(output.id, shown);
+      if (shown.length > 0)
+        outputs.push({
+          snapshot: 1,
+          output: output.id,
+          language: manifest.id,
+          items: shown,
+          status: done.status,
+          // Also when it is 0: without it, the page counts the lines of what a playground builds on,
+          // which a run in a session was not sent.
+          firstLine: given.firstLine ?? 0,
+          documentHash: documentIs,
+        });
     }
   } finally {
     pkg.notify("textDocument/didClose", { textDocument: { uri } });
   }
-  return outputs;
+  return { outputs, ...(failed === undefined ? {} : { failed }) };
 }
 
 /** Computes outputs by language, one package's workers each, kept until `close`. */
 export class Precomputer {
   readonly #options: PrecomputeOptions & Required<Pick<PrecomputeOptions, "timeoutMs" | "warn">>;
   readonly #packages: Packages;
+  readonly #sessions: Sessions;
   /** Results by language and code: a block twice on a site is run once. */
-  readonly #done = new Map<string, Promise<Outputs | undefined>>();
+  readonly #done = new Map<string, Promise<OutputSnapshot[] | undefined>>();
 
   constructor(options: PrecomputeOptions) {
     this.#options = { timeoutMs: 60_000, warn: (m) => console.warn(m), ...options };
     this.#packages = new Packages(this.#options);
+    this.#sessions = new Sessions({
+      packages: this.#packages,
+      warn: this.#options.warn,
+      run: (pkg, parts, uses, inSession) => this.#run(pkg, parts, uses, inSession),
+      alone: (language, parts, uses) => this.#alone(language, parts, uses),
+    });
   }
 
   /**
    * The outputs of a playground's parts in `language`, composed as its
    * manifest says, or undefined if the language is missing or fails.
    */
-  compute(
+  async compute(
     language: string,
     parts: ElementParts,
     uses: readonly Used[] = [],
   ): Promise<Outputs | undefined> {
+    const outputs = await this.#alone(language, parts, uses);
+    return outputs && itemsOf(outputs);
+  }
+
+  /**
+   * The outputs of the playgrounds of one page that name the session `name`, in document order: run
+   * in one environment, as a reader who presses Run on each in turn runs them (D176). One whose
+   * outputs are not wanted, or that comes after one that failed, has none; `problem` hears of a
+   * failure, and of a package that keeps no session.
+   */
+  session(
+    name: string,
+    cells: readonly SessionCell[],
+    problem: (message: string) => void = this.#options.warn,
+  ): Promise<SessionOutputs> {
+    return this.#sessions.compute(name, cells, problem);
+  }
+
+  /** The outputs of a playground that shares nothing with another, computed once. */
+  #alone(
+    language: string,
+    parts: ElementParts,
+    uses: readonly Used[],
+  ): Promise<OutputSnapshot[] | undefined> {
     const key = `${language}\0${JSON.stringify([parts, uses])}`;
     let done = this.#done.get(key);
     if (!done) {
@@ -342,50 +452,84 @@ export class Precomputer {
     language: string,
     parts: ElementParts,
     uses: readonly Used[],
-  ): Promise<Outputs | undefined> {
-    const { timeoutMs, warn } = this.#options;
+  ): Promise<OutputSnapshot[] | undefined> {
+    const { warn } = this.#options;
     const entry = await this.#packages.entry(language);
     if (!entry) {
       warn(`precompute: no package for ${language}`);
       return undefined;
     }
-    // A cell builds only on cells of its own package (D92): an alias is the package.
-    for (const used of uses) {
-      const other = await this.#packages.entry(used.language);
-      if (other?.id !== entry.id) {
-        warn(`precompute: a ${used.language} cell cannot be used by a ${language} cell`);
-        return undefined;
-      }
+    // A cell builds only on cells of its own package (D92).
+    const other = await this.#packages.stranger(
+      entry,
+      uses.map((u) => u.language),
+    );
+    if (other !== undefined) {
+      warn(`precompute: a ${other} cell cannot be used by a ${language} cell`);
+      return undefined;
     }
-    for (const file of parts.files ?? [])
-      if (!isFilePath(file.name))
-        throw new PrecomputeError(
-          `a file beside the code is named ${JSON.stringify(file.name)}, no relative path`,
-        );
     try {
       const pkg = await this.#packages.start(entry);
-      const takes = workerFeatures(pkg.initialized).includes("files");
-      if (parts.files && !takes)
-        throw new PrecomputeError(
-          `it has files beside the code, and the workers of ${entry.id} do not name the feature "files"`,
-        );
-      const { text, firstLine } = composeChain([...uses.map((u) => u.parts), parts], pkg.manifest);
-      // As the element sends them (D152): each file, then the text after the code.
-      const context: ContextFile[] = takes
-        ? [
-            ...(parts.files ?? []).map((f) => ({ ...f, role: "file" as const })),
-            ...(parts.after
-              ? [{ name: "after", text: parts.after.replace(/\n$/, ""), role: "after" as const }]
-              : []),
-          ]
-        : [];
-      return await outputsOf(pkg, text, timeoutMs, warn, firstLine, context);
+      const { outputs } = await this.#run(
+        pkg,
+        parts,
+        uses.map((u) => u.parts),
+      );
+      return outputs;
     } catch (error) {
       if (error instanceof PrecomputeError) throw error;
       warn(`precompute: ${entry.id}: ${String(error)}`);
       this.#packages.drop(entry.id);
       return undefined;
     }
+  }
+
+  /**
+   * One playground's run: the documents it builds on, then its own, as its manifest composes them.
+   * The text after the code of one it builds on is no part of them, as on the page (D152).
+   */
+  async #run(
+    pkg: PackageClient,
+    parts: ElementParts,
+    built: readonly ElementParts[],
+    inSession?: InSession,
+  ): Promise<Ran> {
+    const uses = built.map(asUsed);
+    const { timeoutMs, warn } = this.#options;
+    const { manifest } = pkg;
+    for (const file of parts.files ?? [])
+      if (!isFilePath(file.name))
+        throw new PrecomputeError(
+          `a file beside the code is named ${JSON.stringify(file.name)}, no relative path`,
+        );
+    const takes = workerFeatures(pkg.initialized).includes("files");
+    if (parts.files && !takes)
+      throw new PrecomputeError(
+        `it has files beside the code, and the workers of ${manifest.id} do not name the feature "files"`,
+      );
+    // As the element sends them (D152): each file, then the text after the code.
+    const files: ContextFile[] = takes
+      ? [
+          ...(parts.files ?? []).map((f) => ({ ...f, role: "file" as const })),
+          ...(parts.after
+            ? [{ name: "after", text: parts.after.replace(/\n$/, ""), role: "after" as const }]
+            : []),
+        ]
+      : [];
+    const sent = (firstLine: number, context: ContextFile[]): Sent => ({
+      ...(firstLine > 0 ? { firstLine } : {}),
+      ...(context.length > 0 ? { context } : {}),
+    });
+    const { text, firstLine } = composeChain([...uses, parts], manifest);
+    const plain = sent(firstLine, files);
+    if (!inSession) return outputsOf(pkg, text, timeoutMs, warn, plain);
+    // What ran in the session is not sent again (D145): the run's text is the rest.
+    const { session, left, ran, only } = inSession;
+    const rest = ran ? composeChain([...left.map(asUsed), parts], manifest) : undefined;
+    const kept = rest
+      ? sent(rest.firstLine, [{ name: "run", text: rest.text, role: "document" }, ...files])
+      : plain;
+    return outputsOf(pkg, text, timeoutMs, warn, plain, { sent: { ...kept, session }, only });
   }
 
   async close(): Promise<void> {
@@ -401,7 +545,8 @@ export async function precomputeSite(
   site: string,
   options: PrecomputeOptions,
 ): Promise<{ pages: number; playgrounds: number }> {
-  const precomputer = new Precomputer(options);
+  const warn = options.warn ?? ((m: string) => console.warn(m));
+  const precomputer = new Precomputer({ ...options, warn });
   const written = new Set<string>();
   let pages = 0;
   let playgrounds = 0;
@@ -425,13 +570,20 @@ export async function precomputeSite(
       };
       const next = await precomputePage(
         html,
-        async (language, parts, uses) => {
-          const outputs = await precomputer.compute(language, parts, uses);
-          if (outputs) filled++;
-          return outputs;
+        {
+          compute: async (language, parts, uses) => {
+            const outputs = await precomputer.compute(language, parts, uses);
+            if (outputs) filled++;
+            return outputs;
+          },
+          session: async (name, cells, problem) => {
+            const outputs = await precomputer.session(name, cells, problem);
+            filled += outputs.filter((o) => o !== undefined && o.length > 0).length;
+            return outputs;
+          },
         },
-        options.warn ?? ((m) => console.warn(m)),
-        { imageUrl },
+        warn,
+        { page: file, imageUrl },
       ).catch((error: unknown) => {
         throw error instanceof PrecomputeError
           ? new PrecomputeError(`${file}: ${error.message}`)

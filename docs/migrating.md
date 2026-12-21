@@ -1,5 +1,11 @@
 # Migrating
 
+## Sessions computed at build time (D176)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `precomputePage(html, compute, problem)` called `compute` for a playground with `session`, alone, without what the cells before it defined | it is `precomputePage(html, { compute, session }, problem)`, and `session(name, cells, say)` computes the playgrounds of one session together; a `Precomputer` has both, so `precomputePage(html, precomputer)` is enough. `paidia precompute`, `precomputeSite` and the Astro integration are called as before | none |
+
 ## Sites that isolate every page (D109)
 
 | Before | Now | `sed` |

@@ -42,9 +42,10 @@ export async function fakeFrames(): Promise<string> {
   return dir;
 }
 
-/** The echo package, assembled in a new directory, with its source spec. */
+/** The echo package, assembled in a new directory: its source spec after `change`, its worker after `server`. */
 export async function echoPackage(
   change: (source: ManifestSource) => void = () => {},
+  server?: (text: string) => string,
 ): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "echo-"));
   await cp(join(import.meta.dirname, "..", "conformance", "fixtures", "echo"), dir, {
@@ -52,6 +53,11 @@ export async function echoPackage(
   });
   const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
   change(source);
+  // Before `assemble`, which records the worker's hash.
+  if (server) {
+    const file = join(dir, "server.js");
+    await writeFile(file, server(await readFile(file, "utf8")));
+  }
   await assemble(dir, source);
   return dir;
 }

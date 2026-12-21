@@ -5,7 +5,7 @@
  * server saw; tests/prepare.ts builds cells.html, with `built` computed at build time.
  */
 import { expect, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 const codeOf = (el: import("@playwright/test").Locator) =>
   el.evaluate((e) => (e as HTMLElement & { value: string }).value);
@@ -109,6 +109,40 @@ test("outputs computed at build time follow the cells it builds on", async ({ pa
   await expect(built.locator(".pg-output")).toContainText(
     'echo "setup of first"\necho "first"\necho "second"\necho "built"',
   );
+});
+
+test("a session's cells show what the build computed, until the reader's edit or Run (D176)", async ({
+  page,
+}) => {
+  await openPage(page, `${FULL}/notebook.html`);
+  const one = page.locator("#one");
+  const two = page.locator("#two");
+  const stale = () => two.evaluate((e) => e.matches(":state(stale)"));
+
+  await test.step("the marked cell's result rests on the one before, and nothing runs here", async () => {
+    await expect(two.locator(".pg-output")).toContainText("run 2");
+    await expect(two.locator(".pg-output")).toContainText("w: defined");
+    await expect(two.locator(".pg-session")).toContainText("Session nb · 0 runs");
+    await expect(one.locator(".pg-output")).not.toContainText("run 1");
+    expect(await stale()).toBe(false);
+    expect(await page.locator("iframe").count()).toBe(0);
+  });
+
+  await test.step("an edit of the cell it builds on makes it stale, and runs nothing", async () => {
+    await one.evaluate((e) => {
+      (e as HTMLElement & { value: string }).value = "def v";
+    });
+    await expect.poll(stale).toBe(true);
+    expect(await page.locator("iframe").count()).toBe(0);
+  });
+
+  await test.step("Run runs the cell it builds on first, then this one", async () => {
+    await two.locator(".pg-run").click();
+    await expect(two.locator(".pg-output")).toContainText("session nb: run 2");
+    await expect(two.locator(".pg-output")).toContainText("w: undefined");
+    await expect(one.locator(".pg-output")).toContainText("session nb: run 1");
+    expect(await stale()).toBe(false);
+  });
 });
 
 /** Where an element's box is, relative to its playground's own box. */

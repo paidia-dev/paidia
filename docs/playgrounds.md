@@ -97,6 +97,42 @@ declare `session`: a run sees what earlier runs defined, and a chip at the end o
 [elements.md](elements.md) has the rules). For a program that must give the same result whatever
 the reader ran before, prefer `depends-on` alone.
 
+### A notebook with its results in the page
+
+`precompute` computes the marked playgrounds of a session when the site builds, and the page shows
+the results before anything downloads or runs (D176):
+
+```html
+<paidia-playground language="my-language" id="data" session="nb">
+  let readings = [18, 21, 20]
+</paidia-playground>
+<paidia-playground language="my-language" id="total" session="nb" depends-on="data" precompute>
+  let total = sum readings
+</paidia-playground>
+<paidia-playground language="my-language" id="mean" session="nb" depends-on="total" precompute>
+  total / length readings
+</paidia-playground>
+```
+
+- **What runs in the build.** All playgrounds of the session up to the last marked one, marked or
+  not, in the order of the page, in one environment, as if a reader pressed Run on each in turn.
+  Only the marked ones get their results.
+- **On the page.** Nothing runs and nothing is sent. An edit marks the result stale, and so does an
+  edit of what the playground builds on. The reader's Run starts a new environment: it runs first
+  what `depends-on` names, so name there what each playground needs. One that names nothing
+  runs without the earlier ones when the reader runs it first; the build says which playgrounds to
+  add.
+- **A failure ends the session.** The build says which playground of which page failed, and leaves
+  the later ones of the session without results, since they would rest on it. An error the program
+  itself shows is written as that playground's result. Leave a playground that is meant to fail out
+  of the session (`depends-on` without `session` still gives it what it needs).
+- **The language** needs an output that Run runs and that declares `session`
+  ([guide.md](guide.md)). Without one the build says so, and each playground runs alone.
+
+Use `autorun` instead for a result that must be fresh at each visit, such as one that reads the
+clock or draws at random: it runs again for each reader who scrolls to it, and downloads the
+engine or starts a session on your remote ([sandbox.md](sandbox.md#autorun)).
+
 ## Exercises
 
 An exercise adds hidden tests in `<template data-tests>`: the package's `check` output runs

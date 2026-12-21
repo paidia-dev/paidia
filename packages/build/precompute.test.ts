@@ -34,6 +34,9 @@ async function playgrounds(
   return dir;
 }
 
+/** No page here has a session. */
+const none = async () => [];
+
 describe("outputs computed at build time", () => {
   it("read an element's text as textContent does, a template's left out", () => {
     expect(
@@ -85,9 +88,12 @@ describe("outputs computed at build time", () => {
         '<paidia-playground language="echo">echo "skip"</paidia-playground>',
         "<paidia-playground language='echo' precompute>x<template data-outputs>{}</template></paidia-playground>",
       ].join("\n"),
-      async (language, parts) => {
-        seen.push(`${language}:${parts.code}`);
-        return { run: [{ kind: "text/plain", data: parts.code }] };
+      {
+        compute: async (language, parts) => {
+          seen.push(`${language}:${parts.code}`);
+          return { run: [{ kind: "text/plain", data: parts.code }] };
+        },
+        session: none,
       },
     );
     expect(seen).toEqual(['echo:echo "a"\n  b']);
@@ -111,9 +117,12 @@ describe("outputs computed at build time", () => {
     ].join("\n");
     const out = await precomputePage(
       page,
-      async (_language, parts, uses) => {
-        seen.push(`${parts.code}<-${uses.map((u) => `${u.language}:${u.parts.code}`).join(",")}`);
-        return { run: [{ kind: "text/plain", data: parts.code }] };
+      {
+        compute: async (_language, parts, uses) => {
+          seen.push(`${parts.code}<-${uses.map((u) => `${u.language}:${u.parts.code}`).join(",")}`);
+          return { run: [{ kind: "text/plain", data: parts.code }] };
+        },
+        session: none,
       },
       (m) => problems.push(m),
     );

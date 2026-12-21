@@ -319,9 +319,11 @@ What runs, and when:
   - a program that asks for a line while it runs reads the end of input, and no line is drawn:
     nobody started that run, and what a reader typed would go to the remote. Their own Run asks
     to send, then runs the program with the line;
-  - a marked cell of a session whose earlier cells have not run draws nothing: the session would
-    run those first, as the page's call, and that call is refused (`remote-consent`). The
-    reader's Run asks, then runs them in order. Mark the first cell of a session, or none.
+  - a marked cell that builds on (`depends-on`) cells of its session that have not run draws
+    nothing: the session would run those first, as the page's call, and that call is refused
+    (`remote-consent`). The reader's Run asks, then runs them in order. Mark the first cell of a
+    session, or none; to show the results of the later ones without a run, compute them when the
+    site builds ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page)).
   - the workers there hear no notification: not the lines in view while the reader steps, nor
     the release of an output's refs (the worker keeps them until its session ends). A step, with
     the place stepped to (the cursor's, for Step to cursor), and a tag's detail (`inspect`, with
