@@ -30,9 +30,9 @@ test("a precomputed playground shows its outputs before anything runs", async ({
   expect(await page.locator("iframe").count()).toBe(1);
 });
 
-test("a precomputed image shows before the element (D168)", {
+test("a precomputed image shows before the element, and nothing moves when it mounts (D168)", {
   tag: "@cross-browser",
-}, async ({ browser }) => {
+}, async ({ browser, page }) => {
   // With no script: the build's file, under the page's `img-src 'self'`.
   const context = await browser.newContext({ javaScriptEnabled: false });
   const plain = await context.newPage();
@@ -42,4 +42,73 @@ test("a precomputed image shows before the element (D168)", {
   await expect(copy).toHaveAttribute("src", /^paidia-images\/[0-9a-f]{64}\.png$/);
   expect(await copy.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(40);
   await context.close();
+
+  // With it: the element's height, and where the image that shows is in it, in every frame; and in
+  // how many of them the copy showed. An observer reads them, after what the frame's own callbacks
+  // write (an item's text) and before the paint: a probe that changes its width calls it.
+  await page.addInitScript(() => {
+    const seen: Set<string> = new Set();
+    const w = window as unknown as { seen: Set<string>; copies: number };
+    w.seen = seen;
+    w.copies = 0;
+    const read = () => {
+      const el = document.getElementById("picture");
+      const images = [el, el?.shadowRoot].flatMap((r) => [...(r?.querySelectorAll("img") ?? [])]);
+      const img = images.find((i) => i.getClientRects().length > 0);
+      if (img && el?.contains(img)) w.copies++;
+      if (el && document.getElementById("after-picture")) {
+        const of = el.getBoundingClientRect();
+        const at = img?.getBoundingClientRect();
+        const box = at ? [at.left - of.left, at.top - of.top, at.width, at.height] : ["none"];
+        seen.add(
+          [of.height, ...box].map((n) => (typeof n === "number" ? n.toFixed(1) : n)).join(" "),
+        );
+      }
+    };
+    const probe = document.createElement("div");
+    probe.style.position = "absolute";
+    new ResizeObserver(read).observe(probe);
+    const tick = () => {
+      if (!probe.parentNode) document.body?.append(probe);
+      probe.style.width = probe.style.width === "1px" ? "2px" : "1px";
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await openPage(page, `${FULL}/precomputed.html`);
+  const drawn = page.locator("#picture .pg-output").getByRole("img", { name: "a blue box" });
+  await expect(drawn).toHaveAttribute("src", /^blob:/);
+  await expect(drawn).toBeVisible();
+  await expect(page.locator("#picture .cm-content")).toHaveText("image a blue box");
+  const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
+  expect(seen, JSON.stringify(seen)).toHaveLength(1);
+  expect(seen[0]).toMatch(/ 40\.0 20\.0$/);
+
+  // A run replaces the copy for good: it does not show again while the run's own image loads.
+  const copies = () => page.evaluate(() => (window as unknown as { copies: number }).copies);
+  const before = await copies();
+  const url = (await drawn.getAttribute("src")) as string;
+  await page.locator("#picture .pg-run").click();
+  await expect(drawn).not.toHaveAttribute("src", url);
+  await expect(drawn).toBeVisible();
+  expect(await copies()).toBe(before);
+});
+
+test("the page's copy stays when the view of its image cannot load, until a run", async ({
+  page,
+}) => {
+  let refused = 0;
+  await page.route(/\/view-image[^/]*\.js$/, (route) => {
+    refused++;
+    return route.abort();
+  });
+  await page.goto(`${FULL}/precomputed.html`);
+  await expect(page.locator("#picture .cm-content")).toHaveText("image a blue box");
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  const copy = page.locator('#picture img[src^="paidia-images/"]');
+  // Long enough for the failure to reach the pane.
+  await page.waitForTimeout(300);
+  await expect(copy).toBeVisible();
+  await page.locator("#picture .pg-run").click();
+  await expect(copy).toBeHidden();
 });

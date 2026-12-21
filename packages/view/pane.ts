@@ -11,7 +11,8 @@
  * engine is ready and it is empty or stale. A `run` output shows "Press Run" until Run fills it.
  * Stale items stay, marked, until replaced. A failure is words in the pane. The page's own copy of
  * the output (`<div slot="output-<id>">`, what a build writes beside the code, D86) shows in the
- * empty pane, so what a reader saw before the element mounted stays until items replace it.
+ * empty pane, so what a reader saw before the element mounted stays until items replace it, and the
+ * views those items need have loaded: nothing moves (D168).
  */
 import { failureText } from "../core/controls/index.ts";
 import type { Translator } from "../core/i18n.ts";
@@ -68,6 +69,8 @@ export function createPane(options: PaneOptions): Pane {
   );
   const placeholder = h("p", { class: "pg-placeholder", part: "placeholder" });
   let slotted = false;
+  /** Whether items took the place of the page's copy. */
+  let replaced = false;
   slot.addEventListener("slotchange", () => {
     slotted = slot.assignedNodes().length > 0;
     update();
@@ -100,6 +103,7 @@ export function createPane(options: PaneOptions): Pane {
     output: () => output,
     items: () => drawn?.items ?? [],
     playground: () => pg,
+    viewDrawn: () => showItems(),
   };
   const items = keyedList<Item>(
     root,
@@ -125,6 +129,18 @@ export function createPane(options: PaneOptions): Pane {
       at = host.nextSibling;
     }
     placed = hosts;
+  }
+
+  /** Shows the items, or the page's copy: while the pane is empty, and until the items can be drawn whole. */
+  function showItems(): void {
+    const { items: list, status } = pg.output(output);
+    const running = status === "running";
+    const empty = list.length === 0 && !running;
+    if (running || (!empty && !root.querySelector("[data-pg-waits]"))) replaced = true;
+    const held = slotted && !empty && !replaced;
+    slot.hidden = !empty && !held;
+    for (let node = itemsStart.nextSibling; node; node = node.nextSibling)
+      set(node as HTMLElement, "hidden", held);
   }
 
   function update(): void {
@@ -172,7 +188,6 @@ export function createPane(options: PaneOptions): Pane {
       lacked.set(words);
       if (!lacking.parentNode) root.insertBefore(lacking, slot);
     } else lacking.remove();
-    slot.hidden = !empty;
     const showPlaceholder =
       empty &&
       !slotted &&
@@ -184,6 +199,7 @@ export function createPane(options: PaneOptions): Pane {
       if (!placeholder.parentNode) root.insertBefore(placeholder, itemsStart);
     } else placeholder.remove();
     items.set(snapshot.items);
+    showItems();
   }
 
   update();

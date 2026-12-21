@@ -408,8 +408,9 @@
     font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
+  /* Also while the mounted element's pane shows the copy, where the box's own `--_*` are not set. */
   .pg-static-output .pg-item {
-    margin: 0 0 var(--_s3);
+    margin: 0 0 var(--pg-space-3, var(--pgd-space-3));
     font-family: var(--pg-font-mono, var(--pgd-font-mono));
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
     line-height: var(--pg-line-height, var(--pgd-line-height));

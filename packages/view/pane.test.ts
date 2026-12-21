@@ -42,6 +42,7 @@ class FakeNode {
   getAttribute = (name: string) => this.#attributes.get(name) ?? null;
   setAttribute = (name: string, value: string) => void this.#attributes.set(name, value);
   removeAttribute = (name: string) => void this.#attributes.delete(name);
+  querySelector = () => null;
   addEventListener = (name: string, f: () => void) => void this.#listeners.set(name, f);
   dispatch = (name: string) => this.#listeners.get(name)?.();
   insertBefore(node: FakeNode, before: FakeNode | null) {

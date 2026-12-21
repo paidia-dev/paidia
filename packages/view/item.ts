@@ -43,6 +43,8 @@ export interface ItemEnv {
   siteOwner(): HTMLElement | undefined;
   /** The playground that produced the items, for its features' APIs (D152); none where none did. */
   playground(): object | undefined;
+  /** An item's view is drawn: its frame has `data-pg-waits` until then, for good if the view cannot load. */
+  viewDrawn?(): void;
 }
 
 /**
@@ -158,6 +160,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     if (loading === item.kind) return;
     const wanted = item.kind;
     loading = wanted;
+    set(frame, "data-pg-waits", true);
     // The view's chunk, with the host that gives it its context, loads with the first item of its kind.
     void HOST.load()
       .then((mountItemView) =>
@@ -177,6 +180,8 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
           loading = undefined;
           view = mounted;
           view.update(current);
+          set(frame, "data-pg-waits", false);
+          env.viewDrawn?.();
         },
         () => {
           if (loading === wanted) loading = undefined;
@@ -193,6 +198,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
           view?.destroy();
           view = undefined;
           loading = undefined;
+          set(frame, "data-pg-waits", false);
         }
         drawText(item);
       } else drawView(item);
