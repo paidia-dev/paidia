@@ -1,22 +1,24 @@
 /**
  * The files an engine's workers run (docs/plan.md D8, D68, D113): the variant in use, and its files
  * fetched, checked against the manifest's sha256 and kept. Which variant, and what a download
- * costs, are `./placement.ts`'s.
+ * costs, are `./placement.ts`'s; one piece's request and check, `./pieces.ts`'s.
  *
  * - **Once each.** A piece two files share, and a file two workers list, are fetched once, by hash.
+ * - **Ahead of a start** (D175). What the page fetched before the first start is taken from there
+ *   (`./ahead.ts`), the piece on its way included; the start fetches the rest.
  */
 
 import { decodeBlob } from "../../data/encoding.ts";
 import type { Fallback, SkippedVariant } from "../../data/snapshot.ts";
 import {
-  blobName,
   type FileEntry,
-  PlaygroundError,
+  type PlaygroundError,
   storedPieces,
   variantsAt,
 } from "../../protocol/index.ts";
-import { sha256 } from "../hash.ts";
+import type { Ahead } from "./ahead.ts";
 import { type EngineParts, setState } from "./parts.ts";
+import { fetchPiece, type Piece, piecesOf } from "./pieces.ts";
 
 const TYPES: Record<string, string> = {
   js: "text/javascript",
@@ -42,6 +44,8 @@ export class FilesState {
   /** Those of them still on their way, and the stored bytes since none was: what came, of what was asked for. */
   readonly arriving = new Set<string>();
   progress = { loaded: 0, total: 0 };
+  /** What the page fetched ahead of the first start (D175). */
+  ahead: Ahead | undefined;
 }
 
 /** What a ready state says of the variant beside its index: why it is not the first, and what was passed over. */
@@ -86,28 +90,29 @@ export async function fetchFiles(
     }
   const doFetch = me.options.fetch ?? ((url: URL) => fetch(url));
   // The pieces of the files still to fetch, each once.
-  const pieces = new Map<string, Promise<ArrayBuffer>>();
+  const pieces = new Map<string, Promise<ArrayBuffer | Blob>>();
   const sizes = new Map<string, number>();
   for (const f of todo.values())
-    for (const piece of f.parts ?? [{ path: f.path, hash: f.hash, compressed: f.compressed }])
-      sizes.set(piece.hash, piece.compressed);
+    for (const piece of piecesOf(f)) sizes.set(piece.hash, piece.compressed);
   if (me.files.arriving.size === 0) me.files.progress = { loaded: 0, total: 0 };
   const { arriving, progress } = me.files;
   for (const size of sizes.values()) progress.total += size;
   for (const k of todo.keys()) arriving.add(k);
   const tell = () => setState(me, { kind: "loading", ...progress });
   if (report && variants.some((v) => v?.files.some((f) => arriving.has(key(f))))) tell();
-  const piece = (
-    file: FileEntry,
-    part: { path: string; hash: string; compressed: number },
-  ): Promise<ArrayBuffer> => {
+  me.files.ahead?.end(index);
+  const piece = (file: FileEntry, part: Piece): Promise<ArrayBuffer | Blob> => {
     let pending = pieces.get(part.hash);
     if (!pending) {
-      pending = fetchPiece(me, doFetch, file, part).then((buffer) => {
+      pending = (async () => {
+        const kept = me.files.ahead?.take(part.hash);
+        const data =
+          (kept && (await kept)) ??
+          (await fetchPiece(me.options, doFetch, file, part, (r) => r.arrayBuffer()));
         progress.loaded += part.compressed;
         if (me.state.kind === "loading") tell();
-        return buffer;
-      });
+        return data;
+      })();
       pieces.set(part.hash, pending);
     }
     return pending;
@@ -132,39 +137,6 @@ export async function fetchFiles(
   );
 }
 
-/** One stored piece, fetched and checked against the manifest's hash. */
-async function fetchPiece(
-  me: EngineParts,
-  doFetch: (url: URL) => Promise<Response>,
-  file: FileEntry,
-  piece: { path: string; hash: string },
-): Promise<ArrayBuffer> {
-  const url = me.options.blobs
-    ? new URL(blobName(piece.hash, file.path), me.options.blobs)
-    : new URL(piece.path, me.options.base);
-  const response = await doFetch(url).catch((cause: unknown) => {
-    throw new PlaygroundError(
-      "network",
-      `${piece.path}: ${cause instanceof Error ? cause.message : String(cause)}`,
-      { url: url.href },
-      { cause },
-    );
-  });
-  if (!response.ok)
-    throw new PlaygroundError("network", `${piece.path}: HTTP ${response.status}`, {
-      url: url.href,
-    });
-  const part = await response.arrayBuffer();
-  const hash = await sha256(part);
-  if (hash !== undefined && hash !== piece.hash)
-    throw new PlaygroundError(
-      "integrity",
-      `${piece.path} is not the file the manifest lists (sha256 differs)`,
-      { url: url.href },
-    );
-  return part;
-}
-
 /**
  * A file stored in parts: each part checked against the manifest, then one Blob of them all,
  * with no joined copy (Haskell's is 128 MiB). The whole needs no hash of its own here: its
@@ -174,13 +146,12 @@ async function fetchPiece(
  */
 async function fetchFile(
   file: FileEntry,
-  piece: (part: { path: string; hash: string; compressed: number }) => Promise<ArrayBuffer>,
+  piece: (part: Piece) => Promise<ArrayBuffer | Blob>,
 ): Promise<Blob> {
-  const parts = file.parts ?? [{ path: file.path, hash: file.hash, compressed: file.compressed }];
-  const buffers = await Promise.all(parts.map((part) => piece(part)));
+  const stored = await Promise.all(piecesOf(file).map((part) => piece(part)));
   const type = TYPES[extensionOf(file.path)] ?? "application/octet-stream";
-  if (file.encoding === undefined) return new Blob(buffers, { type });
-  const decoded = await decodeBlob(new Blob(buffers), file.encoding, type);
+  if (file.encoding === undefined) return new Blob(stored, { type });
+  const decoded = await decodeBlob(new Blob(stored), file.encoding, type);
   if (decoded.size !== file.decoded)
     throw new Error(
       `${file.path} decodes to ${decoded.size} bytes, the manifest lists ${file.decoded}`,

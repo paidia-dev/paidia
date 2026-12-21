@@ -59,6 +59,7 @@ import { type EngineParts, setState } from "./parts.ts";
 import { detectUnmet, reasonOf, runsIsolated } from "./judge.ts";
 import { chooseVariant, fallbackOf, missingHere, placementOf, takenByRemote } from "./placement.ts";
 import { requirementFacts } from "./requirements.ts";
+import { startGoes } from "./starts.ts";
 
 /** The code of an error that says no worker runs for this. */
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
@@ -195,8 +196,10 @@ async function startEach(
   start: "first" | "late" | "restart",
   initialize?: unknown,
 ): Promise<PlaygroundError | undefined> {
+  const tried = tryEach(me, mine, asked, start, initialize);
+  startGoes(me.engine, tried);
   try {
-    return await tryEach(me, mine, asked, start, initialize);
+    return await tried;
   } catch (error) {
     for (const i of asked) if (!mine.running.has(i)) mine.drop(i);
     throw error;
@@ -755,5 +758,7 @@ export function closeEngine(me: EngineParts): void {
   me.workers.initialize = undefined;
   me.documents.open.clear();
   me.runs.pending.clear();
+  // What came ahead of the start and no role asked for (D175): its room on the page is others'.
+  me.files.ahead?.drop();
   setState(me, { kind: "idle" });
 }
