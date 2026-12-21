@@ -501,9 +501,16 @@ export interface DiagnosticAnswer {
   range: Range;
   severity?: number;
   code?: string | number;
+  /** The page that describes the code: an `http(s)` URL. */
+  codeDescription?: { href: string };
   source?: string;
   message: string;
 }
+
+const webUrl = (value: unknown) => {
+  const url = text(value);
+  return url !== undefined && /^https?:/i.test(url) && URL.canParse(url) ? url : undefined;
+};
 
 export const diagnostics = each<DiagnosticAnswer>(
   fields(
@@ -511,6 +518,7 @@ export const diagnostics = each<DiagnosticAnswer>(
     {
       severity: fits(number({ integer: true, minimum: 1, maximum: 4 })),
       code: fits(union([string(), number({ integer: true })])),
+      codeDescription: fields({ href: webUrl }),
       source: (value: unknown) => words(value)?.slice(0, 100),
     },
   ),

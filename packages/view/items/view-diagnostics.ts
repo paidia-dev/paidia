@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-/** Diagnostics, each linked to its range of the document (docs/plan.md D39, D126). */
+/**
+ * Diagnostics, each linked to its range of the document (docs/plan.md D39, D126), its code after the
+ * message (D169).
+ */
 import type { Translator } from "../../core/i18n.ts";
 import type { Diagnostic } from "../../protocol/index.ts";
 import type { Linker } from "../linker.ts";
@@ -8,6 +11,19 @@ import { createLinks } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
 
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
+
+const LINK = { load: () => import("../../core/code-link.ts").then((m) => m.linkCode) };
+
+/** A diagnostic's code: its words, and a link where a page describes it, unless it may be foreign (D115). */
+function codeOf({ code, codeDescription }: Diagnostic, foreign: () => boolean) {
+  if (code === undefined || code === "") return undefined;
+  const element = h("span", { class: "pg-diagnostic-code" }, String(code));
+  if (codeDescription !== undefined && !foreign())
+    void LINK.load()
+      .then((link) => link(element, codeDescription, foreign))
+      .catch((error: unknown) => console.error("a code is shown without its link:", error));
+  return element;
+}
 
 /** A place as the reader counts lines: from the code, or "prelude" before it (D49). */
 function place(at: { line: number; character: number }, linker: Linker | undefined, t: Translator) {
@@ -25,19 +41,21 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     update(item) {
       const t = ctx.translator;
       const lines = (item.data as Diagnostic[]).map((d) => place(d.range.start, ctx.linker, t));
-      const now = `${!!ctx.linker}\0${t.lang}\0${lines.join()}`;
+      const now = `${!!ctx.linker}\0${ctx.foreign}\0${t.lang}\0${lines.join()}`;
       if (item.data !== shown || now !== key) {
         shown = item.data;
         key = now;
         links.clear();
         list.replaceChildren(
           ...(item.data as Diagnostic[]).map((d, i) => {
+            const code = codeOf(d, () => ctx.foreign);
             const li = h(
               "li",
               { class: `pg-severity-${SEVERITY[d.severity ?? 1]}` },
               h("span", { class: "pg-place" }, lines[i]),
               " ",
               h("span", { class: "pg-message" }, d.message),
+              ...(code ? [" ", code] : []),
             );
             links.add(li, d.range);
             return li;

@@ -14,6 +14,9 @@
  * not enforce them is unaffected. No default policy.
  */
 
+import { needsHook } from "../sandbox/rules.ts";
+import { sandboxSettings } from "./config.ts";
+
 const HTML = "http://www.w3.org/1999/xhtml";
 
 /** What of the Trusted Types API this file uses (TypeScript's DOM library has no types for it). */
@@ -279,6 +282,25 @@ function settle(box: Element): void {
 export function toNodes(markup: string, options: { foreign?: boolean } = {}): DocumentFragment {
   const box = inertDocument().createElement("div");
   box.innerHTML = typed(markup);
+  return safeNodes(box, options);
+}
+
+/**
+ * `text` as a link to `href`, an `http(s)` URL, under the rule of a link in `toNodes`: with its host
+ * after it, or the text alone (docs/plan.md D115, D169). Any other `href` gives the text, and so does
+ * every one on a page that shows a server's Markdown as text (D122).
+ */
+export function linkTo(text: string, href: string): DocumentFragment {
+  const box = inertDocument().createElement("div");
+  const web = /^https?:/i.test(href) && !needsHook(sandboxSettings(), "markup");
+  const a = box.appendChild(inertDocument().createElement(web ? "a" : "span"));
+  if (web) a.setAttribute("href", href);
+  a.textContent = text;
+  return safeNodes(box, {});
+}
+
+/** What `box` holds, cleaned in place and adopted into the page's document. */
+function safeNodes(box: Element, options: { foreign?: boolean }): DocumentFragment {
   clean(box);
   const fragment = document.createDocumentFragment();
   // A foreign package's or document's server shows words only, with no link to click (D115).

@@ -34,10 +34,12 @@ describe("who reads a switch's value (D134)", () => {
     expect(switchValue(built, network)).toEqual([]);
   });
 
-  it("is one of five files of the kernel, where the keys have their names", () => {
+  it("is one of six files of the kernel, where the keys have their names", () => {
     // `admit.ts` refuses a mark itself, whatever the autorun rules say; `registry.ts` reads `consent`.
     expect(holding(/\bsandboxSettings\b/)).toEqual(
-      ["admit", "config", "frames", "registry", "switches"].map((name) => `kernel/${name}.ts`),
+      ["admit", "config", "frames", "html", "registry", "switches"].map(
+        (name) => `kernel/${name}.ts`,
+      ),
     );
   });
 

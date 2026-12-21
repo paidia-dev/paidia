@@ -20,7 +20,7 @@ import { type AutorunOption, autorun } from "./autorun/validate.ts";
 import { type MarkupOption, markup } from "./markup/validate.ts";
 import { type NetworkOption, network } from "./network/validate.ts";
 import { type RenderersOption, renderers } from "./renderers/validate.ts";
-import type { SwitchRules } from "./switch.ts";
+import type { Hook, SwitchRules } from "./switch.ts";
 import { type ThreadsOption, threads } from "./threads/validate.ts";
 
 /** The keys of each switch, which `SwitchOptions` joins: named here for the public types. */
@@ -96,6 +96,10 @@ export function checkSwitches(
   });
   return Object.freeze(own(Object.fromEntries(checked))) as SwitchValues;
 }
+
+/** Whether these values need the page side that gives `hook` (`SwitchRules.loads`). */
+export const needsHook = (from: SwitchValues, hook: Hook, rules: AnyRules = RULES): boolean =>
+  rules.some((s) => s.hook === hook && s.loads(switchValue(from, s)));
 
 /** Whether `next` is at least as strict as `current` for every switch (D119). */
 export const stricterBy = (

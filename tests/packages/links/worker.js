@@ -5,8 +5,10 @@
 // - a tree and a graph with a node per line (`range`), the graph with a
 //   rank-skipping edge and a self-loop;
 // - an SVG filled with the page's foreground colour;
-// - a diagnostic on the second line;
+// - a diagnostic on the second line, whose code a page describes, and one on the fourth, whose
+//   description is no link, and one per line `!{…}`, whose JSON is what it adds (D169);
 // - the run's args, if the page gave any (D52);
+// - for a line `print`, a text before all this and ten after it, one every 200 ms;
 // - steps for a renderer of its own that links (renderers/steps.js, D53).
 // Written without this repo's libraries.
 var documents = {};
@@ -66,7 +68,27 @@ function items(text) {
     },
     {
       kind: "application/vnd.playground.diagnostics+json",
-      data: lines.length > 1 ? [{ range: lineRange(1, lines[1]), severity: 2, message: "the second line" }] : [],
+      data: [
+        [1, "the second line", "https://docs.links.test/L2"],
+        [3, "the fourth line", "javascript:alert(1)"],
+      ]
+        .filter(function (d) { return d[0] < lines.length; })
+        .map(function (d) {
+          return {
+            range: lineRange(d[0], lines[d[0]]),
+            severity: 2,
+            source: "links",
+            code: "L" + (d[0] + 1),
+            codeDescription: { href: d[2] },
+            message: d[1],
+          };
+        })
+        .concat(
+          lines.flatMap(function (line, i) {
+            if (line.slice(0, 2) !== "!{") return [];
+            return [Object.assign({ range: lineRange(i, line), message: "line " + (i + 1) }, JSON.parse(line.slice(1)))];
+          }),
+        ),
     },
   ];
 }
@@ -107,16 +129,25 @@ addEventListener("message", function (event) {
       },
     });
   if (m.method === "shutdown") return send({ jsonrpc: "2.0", id: m.id, result: null });
-  if (m.method === "playground/produce")
-    return send({
-      jsonrpc: "2.0",
-      id: m.id,
-      result: {
-        status: "ok",
-        items: items(documents[m.params.textDocument.uri] || "").concat(
-          m.params.args === undefined ? [] : [{ kind: "text/plain", data: "args " + JSON.stringify(m.params.args) }],
-        ),
-      },
-    });
+  if (m.method === "playground/produce") {
+    var text = documents[m.params.textDocument.uri] || "";
+    var found = items(text).concat(
+      m.params.args === undefined ? [] : [{ kind: "text/plain", data: "args " + JSON.stringify(m.params.args) }],
+    );
+    if (text.split("\n").indexOf("print") < 0)
+      return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: found } });
+    var printed = 0;
+    var tell = function (more) {
+      send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: more } });
+    };
+    tell([{ kind: "text/plain", data: "starting\n" }]);
+    var timer = setInterval(function () {
+      tell((printed === 0 ? found : []).concat([{ kind: "text/plain", data: "printed " + ++printed + "\n" }]));
+      if (printed < 10) return;
+      clearInterval(timer);
+      send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [] } });
+    }, 200);
+    return;
+  }
   send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: m.method } });
 });

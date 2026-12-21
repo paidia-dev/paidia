@@ -353,8 +353,9 @@ A language server answers a hover with Markdown. By default the page renders it 
 from the result in one function, `toNodes` (`packages/kernel/html.ts`): only the elements and
 attributes of a short list stay, a link is `http(s)` or `#`, opens in a new context with no
 referrer, shows its host and opens no other, and a link with a long query or fragment, a user name
-or a password is text. A foreign
-package's words are always text, and so are a server's when the part that renders them does not load.
+or a password is text. A foreign package's words are always text, and so are a server's when the part
+that renders them does not load. The code of a diagnostic that names a page (`codeDescription`) is a
+link under the same rule (D169).
 
 ```ts
 configure({ sandbox: { markup: "text" } });

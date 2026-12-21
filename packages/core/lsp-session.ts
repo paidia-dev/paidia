@@ -79,7 +79,11 @@ function clientCapabilities(): Obj {
     general: { positionEncodings: ["utf-16"] },
     textDocument: {
       synchronization: { dynamicRegistration: false, didSave: false },
-      publishDiagnostics: { versionSupport: true, relatedInformation: false },
+      publishDiagnostics: {
+        versionSupport: true,
+        codeDescriptionSupport: true,
+        relatedInformation: false,
+      },
       hover: { dynamicRegistration: false, contentFormat: markdown },
       completion: {
         dynamicRegistration: false,

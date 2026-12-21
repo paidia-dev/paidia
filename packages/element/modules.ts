@@ -358,6 +358,14 @@ export const MODULES = {
     entry: "core/editor.ts",
     reach: "page",
   },
+  "code-link": {
+    holds: "the link of a diagnostic's code to the page that describes it (D169), its host shown",
+    by: ["a diagnostic with a `codeDescription`, of the site's own code and package, once shown"],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/code-link.ts",
+    reach: "page",
+  },
   "editor-lsp": {
     holds:
       "the editor as a client of the session: diagnostics, completion, hover, signature help, inlay hints, semantic tokens, document highlights, folding by the server's ranges, keys for format, definition, rename, references and code actions",

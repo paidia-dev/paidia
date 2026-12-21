@@ -11,7 +11,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { markupTable } from "./escape-table.ts";
 import { ROWS } from "./markup-rows.ts";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 const table = markupTable();
 const dir = `${process.env["E2E_DIR"] ?? join(import.meta.dirname, "..", ".cache", "e2e")}-markup`;
@@ -26,7 +26,7 @@ test.afterAll(async () => {
 
 /** What the hover of each row says on a page: the elements in its HTML, and its words. */
 async function hovers(page: Page, site: string) {
-  await page.goto(`${site}/markup.html`);
+  await openPage(page, `${site}/markup.html`);
   const found: Record<string, { elements: string[]; words: string; html: string }> = {};
   for (const [i, name] of Object.keys(ROWS).entries()) {
     const row = page.locator(`#row${i}`);
@@ -65,6 +65,17 @@ test("markup: text shows a server's Markdown as text; the default makes elements
       (ROWS[name] ?? "").replace(/\s+/g, " ").trim(),
     );
   }
+  // A diagnostic's code is words, though a page describes it (D169).
+  await page.evaluate(() => {
+    const el = document.createElement("paidia-playground");
+    el.id = "links";
+    el.setAttribute("language", "links");
+    el.setAttribute("base", "/");
+    el.textContent = "one\ntwo";
+    document.querySelector("main")?.append(el);
+  });
+  await page.locator("#links .pg-run").click();
+  await expect(page.locator("#links .pg-diagnostic-code")).toHaveText("L2");
   // The Markdown renderer was never fetched.
   expect(server.requests().filter((r) => /marked/.test(r))).toEqual([]);
   const asNodes = await hovers(page, FULL);

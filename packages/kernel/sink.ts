@@ -10,8 +10,8 @@ import type * as html from "./html.ts";
  */
 export const sink = Object.freeze({ load: () => import("./html.ts") });
 
-/** For code outside the kernel: what makes safe nodes of markup, and what writes them as HTML. */
-export async function htmlSink(): Promise<Pick<typeof html, "toNodes" | "htmlOf">> {
-  const { toNodes, htmlOf } = await sink.load();
-  return { toNodes, htmlOf };
+/** For code outside the kernel: what makes safe nodes of markup, a link of a text and a URL, and what writes nodes as HTML. */
+export async function htmlSink(): Promise<Pick<typeof html, "toNodes" | "linkTo" | "htmlOf">> {
+  const { toNodes, linkTo, htmlOf } = await sink.load();
+  return { toNodes, linkTo, htmlOf };
 }

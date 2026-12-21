@@ -456,6 +456,25 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
         { range: R, message: "n", code: 2 },
       ],
     ],
+    [
+      "the page that describes a code, if it is an http(s) URL; else the diagnostic without it",
+      shape.diagnostics([
+        {
+          range: R,
+          message: "a",
+          code: "E1",
+          codeDescription: { href: "https://doc.test/E1", x: 1 },
+        },
+        { range: R, message: "b", codeDescription: { href: "javascript:alert(1)" } },
+        { range: R, message: "c", codeDescription: { href: "https://" } },
+        { range: R, message: "d", codeDescription: { href: "/E1" } },
+        { range: R, message: "e", codeDescription: "https://doc.test/E1" },
+      ]),
+      [
+        { range: R, message: "a", code: "E1", codeDescription: { href: "https://doc.test/E1" } },
+        ...["b", "c", "d", "e"].map((message) => ({ range: R, message })),
+      ],
+    ],
     ["no list", shape.diagnostics({}), []],
   ],
 };

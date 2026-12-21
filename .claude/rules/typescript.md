@@ -122,7 +122,8 @@ A change adds no new case.
   limits and schemas are read from the row. Two Biome plugins fail a comparison with a method's
   name (`no-method-compare.grit`) and a `JSON.parse` in the kernel (`no-message-parse.grit`).
 - **One HTML sink** (`docs/plan.md` D111). Markup becomes nodes only through the kernel's
-  `toNodes` (`packages/kernel/html.ts`; outside the kernel, from `htmlSink()`, which loads it);
+  `toNodes`, or `linkTo` for a text and its URL (`packages/kernel/html.ts`; outside the kernel,
+  from `htmlSink()`, which loads it);
   text goes in with `textContent`. A Biome plugin
   (`biome-plugins/no-html-sink.grit`) fails `innerHTML`, `outerHTML`, `srcdoc`,
   `insertAdjacentHTML`, `DOMParser`, `createContextualFragment`, `setHTMLUnsafe`,
