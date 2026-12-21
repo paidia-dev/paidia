@@ -41,6 +41,8 @@ describe("items as Markdown (D65)", () => {
           ],
         },
         { kind: "image/svg+xml", data: "<svg/>" },
+        { kind: "image/png", data: { base64: "iVBORw0KGgo=", alt: "f *rises*\nto 3" } },
+        { kind: "image/webp", data: { base64: "UklGRgAAAABXRUJQ", alt: "" } },
       ]),
     ).toBe(
       [
@@ -51,6 +53,8 @@ describe("items as Markdown (D65)", () => {
         "- X → Y (f)\n- Z",
         "- 2:5 error: Unbound x",
         "- ✓ adds\n- ✗ subtracts: got 3",
+        "*(an image)*",
+        "*(an image: f \\*rises\\* to 3)*",
         "*(an image)*",
       ].join("\n\n"),
     );
