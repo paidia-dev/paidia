@@ -23,6 +23,21 @@ describe("module report", () => {
     expect(names).toContain("lsp");
     expect(names).not.toContain("view-graph");
     expect(moduleNames()).not.toContain("lsp");
+    // The views a kind loads; the pane draws text itself.
+    const views = (kind: string) =>
+      moduleNames({ outputs: [{ kinds: [kind] }], workers: [] } as never).filter((n) =>
+        n.startsWith("view-"),
+      );
+    for (const [kind, modules] of [
+      ["text/plain", []],
+      ["text/x-ansi", []],
+      ["application/vnd.playground.goals+json", ["view-tags", "view-goals"]],
+      ["image/svg+xml", ["view-svg"]],
+      ["image/webp", ["view-image"]],
+      ["text/html", ["view-frame"]],
+      ["application/vnd.acme.x+json", ["view-frame"]],
+    ] as const)
+      expect(views(kind), kind).toEqual(modules);
   });
 
   it("sizes them from a built directory, in a form a test reads", async () => {

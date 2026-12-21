@@ -11,16 +11,26 @@
  */
 import { MODULES, type Phase } from "../element/modules.ts";
 import { measure } from "../element/sizes.ts";
-import type { Manifest } from "../protocol/index.ts";
+import type { KnownKind, Manifest } from "../protocol/index.ts";
 
-/** The module that draws each built-in kind; a kind of a package's own is drawn by `view-frame`. */
-const VIEW_OF: Record<string, string> = {
+/**
+ * The module that draws each kind of the protocol, none for text the pane draws itself (its tags
+ * take `view-tags`, which no manifest says). A kind of a package's own is drawn by `view-frame`.
+ */
+const VIEW_OF: Record<KnownKind, string | undefined> = {
+  "text/plain": undefined,
+  "text/x-ansi": undefined,
   "application/vnd.playground.code+json": "view-code",
   "application/vnd.playground.tree+json": "view-rare",
   "application/vnd.playground.graph+json": "view-graph",
   "application/vnd.playground.table+json": "view-rare",
   "application/vnd.playground.diagnostics+json": "view-diagnostics",
+  "application/vnd.playground.goals+json": "view-goals",
   "application/vnd.playground.verdicts+json": "view-rare",
+  "image/svg+xml": "view-svg",
+  "image/png": "view-image",
+  "image/jpeg": "view-image",
+  "image/webp": "view-image",
   "text/html": "view-frame",
 };
 
@@ -49,8 +59,8 @@ export function moduleNames(manifest?: Pick<Manifest, "outputs" | "workers">): s
   const names = new Set<string>(PAGE);
   for (const output of manifest?.outputs ?? [])
     for (const kind of output.kinds) {
-      const own = VIEW_OF[kind] ?? "view-frame";
-      names.add(own);
+      const view = Object.hasOwn(VIEW_OF, kind) ? VIEW_OF[kind as KnownKind] : "view-frame";
+      if (view) names.add(view);
     }
   if (manifest?.workers.some((w) => w.serves.includes("lsp")))
     for (const name of ["lsp", "editor-lsp"]) names.add(name);
