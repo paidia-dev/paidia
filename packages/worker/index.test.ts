@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   MAX_CHECKING_RANGES,
   MAX_GOALS,
@@ -8,7 +8,7 @@ import {
   type Range,
 } from "../protocol/index.ts";
 import { type Item, parseAnsi } from "../protocol/public.ts";
-import { type ProduceContext, RpcError, serve } from "./index.ts";
+import { type ProduceContext, RpcError, type Serving, serve } from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
 function start() {
@@ -740,6 +740,24 @@ describe("stepping, checking, the lines in view and a tag's detail (D95)", () =>
       },
     });
     expect(views).toEqual([range]);
+  });
+
+  it("gives the interrupt word of the worker's start, and clears it at each cancel (D165)", () => {
+    expectTypeOf<Serving["interrupt"]>().toEqualTypeOf<Int32Array | undefined>();
+    expect(stepper([]).serving.interrupt).toBeUndefined();
+    const interrupt = new Int32Array(new SharedArrayBuffer(4));
+    vi.stubGlobal("playground", { interrupt });
+    try {
+      const { serving, send } = stepper([]);
+      expect(serving.interrupt).toBe(interrupt);
+      Atomics.store(interrupt, 0, 2);
+      send({ jsonrpc: "2.0", id: 9, method: "shutdown" });
+      expect(Atomics.load(interrupt, 0)).toBe(2);
+      send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 9 } });
+      expect(Atomics.load(interrupt, 0)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("says what it still checks only to a host that named checking", async () => {

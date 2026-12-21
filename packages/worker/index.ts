@@ -244,6 +244,14 @@ export interface Serving {
    * span with the last: what is still checked is never said to be checked.
    */
   checking(document: Document, ranges: Range[]): void;
+  /**
+   * The worker's interrupt word (docs/protocol.md §4.4, D165), for a runtime that can poll one while
+   * it computes: the host stores 2 at index 0 when the run the worker computes is cancelled or out
+   * of time. Store 0 when you take it, and throw `RpcError` with `RequestCancelled` (-32800);
+   * `serve()` stores 0 at each cancel it reads. Undefined unless the variant declares the feature
+   * `interrupt` and its frame is isolated.
+   */
+  readonly interrupt: Int32Array | undefined;
 }
 
 export type Status = "ok" | "error";
@@ -479,6 +487,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const features = [...new Set([...(server.features ?? []), ...implied])];
   const listed = validate(featureList(MAX_FEATURES), features);
   if (!listed.ok) throw new TypeError(`serve: features: ${formatIssues(listed.issues)}`);
+  const { interrupt } =
+    (globalThis as { playground?: { interrupt?: Int32Array } }).playground ?? {};
   const documents = new Map<string, Document>();
   const running = new Map<Id, AbortController>();
   const send = (message: { readonly method: string }) =>
@@ -764,7 +774,11 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     void publish(document).catch(() => {});
   });
   on(METHOD.didClose, true, ({ textDocument }) => void documents.delete(textDocument.uri));
-  on(METHOD.cancelRequest, true, ({ id }) => running.get(id)?.abort());
+  on(METHOD.cancelRequest, true, ({ id }) => {
+    // The host wrote the word before this message, for a request that ended or ends now.
+    if (interrupt) Atomics.store(interrupt, 0, 0);
+    running.get(id)?.abort();
+  });
   on(METHOD.release, true, ({ refs, sessions }) => server.release?.(refs, sessions ?? []));
   on(METHOD.exit, false, () => (globalThis as { close?: () => void }).close?.());
 
@@ -883,6 +897,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   });
 
   return {
+    interrupt,
     checking(document, ranges) {
       if (!host.features.includes("checking")) return;
       send(

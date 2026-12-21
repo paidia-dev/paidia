@@ -29,10 +29,11 @@ export type HostFeature = (typeof HOST_FEATURES)[number];
 /**
  * The names a worker may list that the host acts on (docs/protocol.md §4.1): `files` (a run is
  * sent the files beside the reader's code and the text after it as context, D152), `inspect` (a
- * tag's detail, `playground/inspect`), `steps` (`playground/step`) and `viewRange` (the lines in
+ * tag's detail, `playground/inspect`), `interrupt` (it reads an interrupt word, which it gets in an
+ * isolated frame if its variant declares the feature, D165), `steps` (`playground/step`) and `viewRange` (the lines in
  * view, `playground/viewRange`; D95). A name is in this list once the host sends what it asks for.
  */
-export const WORKER_FEATURES = ["files", "inspect", "steps", "viewRange"] as const;
+export const WORKER_FEATURES = ["files", "inspect", "interrupt", "steps", "viewRange"] as const;
 export type WorkerFeature = (typeof WORKER_FEATURES)[number];
 
 /** The most features a list may name. */
