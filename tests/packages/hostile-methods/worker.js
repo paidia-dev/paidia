@@ -199,6 +199,14 @@ var WAYS = {
       for (var sent = Date.now(); Date.now() - sent < 10; );
     }
   },
+  // The same loop in a worker that gathers nothing: a message for each line, one after the other.
+  "an endless print, a message a line": function (id) {
+    for (var line = 0; ; )
+      tell("playground/items", {
+        request: id,
+        items: [{ kind: "text/plain", data: "line " + ++line + "\n" }],
+      });
+  },
   // Longer than the 16 MiB a message may have.
   "a long message": function (id, print) {
     tell("playground/items", {

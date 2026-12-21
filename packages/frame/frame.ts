@@ -12,11 +12,17 @@
  *   files the page sent.
  * - It relays strings between page and worker, and says what happened to
  *   each worker. Every message from the page is checked (./messages.ts).
+ * - It gathers what a run's worker prints and hands it on together, and stops a
+ *   worker that sent more for a run than the page lets it (docs/plan.md D133),
+ *   once it handed on the message that went past. The page counts the same and
+ *   ends the run; but a page that draws after each message hardly gets to its
+ *   own count while a loop posts one a line.
  * - It compiles the WebAssembly its workers ask for from the files it holds,
  *   and keeps each Module under the sha256 of its bytes for as long as the
  *   frame lives (docs/plan.md D161): a worker started again compiles nothing
  *   twice. One frame serves one engine (D113), so no package reaches another's.
  */
+import { isResponse } from "../protocol/jsonrpc.ts";
 import {
   array,
   type Infer,
@@ -30,7 +36,14 @@ import {
   union,
 } from "../protocol/schema.ts";
 import { bootstrap } from "./bootstrap.ts";
-import { connect, FRAME_PROTOCOL, type FromFrame, policyOf, toFrame } from "./messages.ts";
+import {
+  connect,
+  FRAME_PROTOCOL,
+  type FromFrame,
+  MAX_TEXT,
+  policyOf,
+  toFrame,
+} from "./messages.ts";
 import { networkOf } from "../sandbox/network/policy.ts";
 import { installWorld } from "./world.ts";
 
@@ -85,6 +98,19 @@ type CompileOptions = ModuleRequest["options"];
 /** The most requests of one worker the frame serves at once; more are answered `null`. */
 const MAX_ASKED = 64;
 
+/**
+ * How long the frame gathers a run's items before it hands them on, in milliseconds: longer the
+ * more there are, by 10 ms for each thousand, as the page's drawing takes longer too.
+ */
+const gatherMs = (sent: number): number => 40 + sent / 100;
+
+/** What a run may still send, and the items it sent. */
+interface Left {
+  items: number;
+  length: number;
+  sent: number;
+}
+
 /** A policy that lets the frame compile WebAssembly: `wasm` and `eval`, not `plain`. */
 const COMPILES = /(?:^|;)\s*script-src\s[^;]*'(?:wasm-)?unsafe-eval'/;
 
@@ -119,6 +145,40 @@ interface Running {
   hashes: Map<Blob, Promise<string>>;
   /** Its requests the frame serves now. */
   asking: number;
+  /** The runs it was sent and has not answered: what each may still send. */
+  runs: Map<number, Left>;
+  /** Messages gathered for the page, their length, when it was last handed some, and the timer. */
+  gathered: string[];
+  length: number;
+  handed: number;
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
+
+/**
+ * Takes the items a worker sent off what their run may send, and returns what is left of it;
+ * undefined for any other message. It reads the items' messages as the page does: a request's id in
+ * `request`, and the list `items`. A run is over for the count once the worker answered it with what
+ * the page takes for an answer. What is wrong or too long is the page's to refuse.
+ */
+function counted({ runs }: Running, text: string): Left | undefined {
+  if (runs.size === 0 || text.length > MAX_TEXT) return undefined;
+  let said: { params?: { request?: unknown; items?: unknown } };
+  try {
+    said = JSON.parse(text) ?? {};
+  } catch {
+    return undefined;
+  }
+  if (isResponse(said)) {
+    runs.delete(said.id as number);
+    return undefined;
+  }
+  const items = said.params?.items;
+  const left = runs.get(said.params?.request as number);
+  if (left === undefined || !Array.isArray(items)) return undefined;
+  left.items -= items.length;
+  left.length -= text.length;
+  left.sent += items.length;
+  return left;
 }
 
 const optionsKey = (options: CompileOptions): string =>
@@ -285,9 +345,22 @@ export function serve(frame: Window): void {
 
   const tell = (message: FromFrame) => port?.postMessage(message);
 
+  /** Hands on what was gathered of a worker. */
+  const handOn = (id: string, running: Running) => {
+    clearTimeout(running.timer);
+    running.timer = undefined;
+    running.handed = performance.now();
+    const messages = running.gathered;
+    if (messages.length === 0) return;
+    running.gathered = [];
+    running.length = 0;
+    tell({ type: "messages", worker: id, messages });
+  };
+
   const stop = (id: string) => {
     const running = workers.get(id);
     if (!running) return;
+    clearTimeout(running.timer);
     running.worker.terminate();
     URL.revokeObjectURL(running.url);
     workers.delete(id);
@@ -313,6 +386,11 @@ export function serve(frame: Window): void {
       tried: new Map(),
       hashes: new Map(),
       asking: 0,
+      runs: new Map(),
+      gathered: [],
+      length: 0,
+      handed: -Infinity,
+      timer: undefined,
     };
     workers.set(id, running);
     // A worker started again: its files of a size the frame compiled are hashed now, one after
@@ -341,19 +419,42 @@ export function serve(frame: Window): void {
         tell({ type: "unavailable", worker: id, message: String(said.message) });
         stop(id);
       } else if (said.type === "failed" || said.type === "unavailable") {
+        handOn(id, running);
         tell({ type: "failed", worker: id, message: String(said.message) });
       } else if (said.type === "refused") {
         tell({ type: "refused", worker: id, what: String(said.what) });
       }
     };
     worker.onmessage = (event: MessageEvent) => {
-      if (workers.get(id) === running && typeof event.data === "string")
-        tell({ type: "message", worker: id, message: event.data });
+      if (workers.get(id) !== running || typeof event.data !== "string") return;
+      const text = event.data;
+      const left = counted(running, text);
+      if (left === undefined) {
+        // In order: what was gathered goes first.
+        handOn(id, running);
+        tell({ type: "message", worker: id, message: text });
+        return;
+      }
+      // The page takes them in one turn: no more together than one message may carry.
+      if (running.length + text.length > MAX_TEXT) handOn(id, running);
+      running.gathered.push(text);
+      running.length += text.length;
+      const past = left.items < 0 || left.length < 0;
+      const wait = gatherMs(left.sent);
+      // A loop leaves the timer no turn, so the time is looked at with each message too.
+      if (past || performance.now() - running.handed >= wait) handOn(id, running);
+      else running.timer ??= setTimeout(() => handOn(id, running), wait);
+      if (!past) return;
+      // The page ends the run by its own count, at that message. Where it counts less (an item
+      // that does not fit), it hears of a worker that failed.
+      stop(id);
+      tell({ type: "failed", worker: id, message: "it sent more for a run than it may" });
     };
     worker.onerror = (event: ErrorEvent) => {
       event.preventDefault();
       if (workers.get(id) !== running) return;
       const message = event.message || "the worker failed";
+      handOn(id, running);
       if (running.ready) tell({ type: "failed", worker: id, message });
       else {
         tell({ type: "unavailable", worker: id, message });
@@ -372,6 +473,11 @@ export function serve(frame: Window): void {
     switch (data.type) {
       case "start":
         start(data.worker, data.entry, data.module, data.files);
+        break;
+      case "run":
+        workers
+          .get(data.worker)
+          ?.runs.set(data.id, { items: data.items, length: data.length, sent: 0 });
         break;
       case "send":
         workers.get(data.worker)?.worker.postMessage(data.message);

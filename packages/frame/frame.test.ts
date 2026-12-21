@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { success } from "../protocol/index.ts";
 import { serve } from "./frame.ts";
+import { MAX_TEXT } from "./messages.ts";
 
 /** A window as `serve` sees it: an origin, a parent, and what it was told. */
 function fakeWindow(origin: string, ownParent: boolean, policy = "default-src 'none'") {
@@ -95,20 +97,34 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** What the frame told a worker at its start, and the worker: what it `say`s, and whether it was stopped. */
+interface Boot {
+  compiles: boolean;
+  control: MessagePort;
+  say(message: string): void;
+  stopped: boolean;
+}
+
 /**
  * A frame connected to a page, whose workers are the test: `start` gives the control port the
  * frame handed a worker, and `ask` asks there for a Module as a worker's bootstrap does.
  */
 function connectedFrame(policy: string) {
-  const boots: { compiles: boolean; control: MessagePort }[] = [];
+  const boots: Boot[] = [];
   vi.stubGlobal(
     "Worker",
     class {
-      postMessage(boot: { compiles: boolean; control: MessagePort }) {
-        boots.push(boot);
-        ports.push(boot.control);
+      onmessage: (event: { data: unknown }) => void = () => {};
+      #boot: Boot | undefined;
+      postMessage(message: Omit<Boot, "say" | "stopped"> | string) {
+        if (typeof message === "string") return;
+        this.#boot = { ...message, say: (data) => this.onmessage({ data }), stopped: false };
+        boots.push(this.#boot);
+        ports.push(message.control);
       }
-      terminate() {}
+      terminate() {
+        if (this.#boot) this.#boot.stopped = true;
+      }
     },
   );
   const w = fakeWindow("null", false, policy);
@@ -122,8 +138,13 @@ function connectedFrame(policy: string) {
       ports: [page.port2],
     });
   let asked = 0;
+  /** What the frame told the page. */
+  const heard: { type: string; worker: string; message?: string; messages?: string[] }[] = [];
+  page.port1.onmessage = (event: MessageEvent) => heard.push(event.data);
   return {
-    async start(worker: string, files: Record<string, Uint8Array<ArrayBuffer>>) {
+    heard,
+    tell: (message: object) => page.port1.postMessage(message),
+    async start(worker: string, files: Record<string, Uint8Array<ArrayBuffer>>, extra = {}) {
       const count = boots.length;
       page.port1.postMessage({
         type: "start",
@@ -131,6 +152,7 @@ function connectedFrame(policy: string) {
         entry: "worker.js",
         module: false,
         files: Object.fromEntries(Object.entries(files).map(([p, b]) => [p, new Blob([b])])),
+        ...extra,
       });
       await vi.waitFor(() => expect(boots).toHaveLength(count + 1));
       return boots[count] as (typeof boots)[number];
@@ -213,5 +235,70 @@ describe("the frame's compiled WebAssembly (D161)", () => {
     expect(await frame.ask(boot.control, answerWasm(42))).toBeNull();
     expect(await frame.ask(boot.control, "answer.wasm")).toBeNull();
     expect(compile).not.toHaveBeenCalled();
+  });
+});
+
+describe("the frame's count of a run (D133)", () => {
+  const items = (request: number, count: number) =>
+    JSON.stringify({
+      method: "playground/items",
+      params: { request, items: Array(count).fill(0) },
+    });
+
+  /** A worker sent the runs 1 and 2, each of at most 3 items and `length` characters. */
+  async function running(length = 1000) {
+    const frame = connectedFrame(PLAIN_POLICY);
+    const worker = await frame.start("w", {});
+    for (const id of [1, 2]) frame.tell({ type: "run", worker: "w", id, items: 3, length });
+    // The port hands messages on in order: what was told before a start that was seen was read.
+    await frame.start("after", {});
+    // The clock stands still: only the timer ends the frame's gathering.
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    /** Every message handed to the page, in order. */
+    const handed = () => frame.heard.flatMap((m) => m.messages ?? m.message ?? []);
+    /** How many of a run's items' messages came together, each time. */
+    const together = () => frame.heard.flatMap((m) => (m.messages ? [m.messages.length] : []));
+    return { ...frame, worker, handed, together };
+  }
+
+  it("hands on the message that goes past, then stops the worker and says it failed", async () => {
+    // No answer, so the page's run goes on, and the count with it.
+    const malformed = [{ id: 1 }, { ...success(1, null), error: { code: 0, message: "" } }];
+    for (const past of [items(1, 1), items(1, 0).padEnd(1001)]) {
+      const { worker, heard, handed } = await running();
+      const said = [items(1, 2), ...malformed.map((m) => JSON.stringify(m)), items(1, 1), past];
+      for (const message of said) worker.say(message);
+      expect(worker.stopped).toBe(true);
+      // What the worker still had on its way goes nowhere.
+      worker.say(items(1, 1));
+      await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("failed"));
+      expect(handed().slice(0, -1)).toEqual(said);
+    }
+  });
+
+  it("counts each run alone, until its answer, and nothing but its items; gathers these, in order", async () => {
+    const { worker, handed, together } = await running();
+    const step = JSON.stringify({
+      method: "playground/progress",
+      params: { request: 1, step: "x" },
+    });
+    const said = [
+      ...[items(1, 1), items(1, 1), items(2, 3), items(1, 1), step.padEnd(2000)],
+      ...[items(9, 100), "null", "[", "5", JSON.stringify(success(1, { status: "ok" }))],
+      ...[items(1, 100), items(2, 0)],
+    ];
+    for (const message of said) worker.say(message);
+    await vi.waitFor(() => expect(handed()).toEqual(said));
+    expect(worker.stopped).toBe(false);
+    // The first goes at once, the others that came with it together, the last by the timer.
+    expect(together()).toEqual([1, 3, 1]);
+  });
+
+  it("hands on no more together than one message may carry", async () => {
+    const { worker, handed, together } = await running(MAX_TEXT * 2);
+    const half = items(1, 1).padEnd(MAX_TEXT / 2);
+    for (const message of [items(1, 0), half, half, items(1, 0)]) worker.say(message);
+    await vi.waitFor(() => expect(handed()).toHaveLength(4));
+    expect(together()).toEqual([1, 2, 1]);
   });
 });

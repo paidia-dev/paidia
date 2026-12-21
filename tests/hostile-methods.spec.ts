@@ -133,25 +133,28 @@ test("a worker that breaks the protocol shows nothing on the page, and the next 
   await expect(page.locator("body")).not.toContainText("forged");
 });
 
-test("a program that prints without end is stopped: what it printed stays, the page says why, and Run works again", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
-  await hostilePage(page);
-  const a = page.locator("#a");
-  const { status, printed, error } = await runOn(page, "an endless print");
-  expect(status).toBe("failed");
-  expect(error).toMatch(/more than \d+ items/);
-  expect(printed).toMatch(/^line 1\n,line 2\n/);
-  await expect(a.locator("[part=status]")).toHaveText("Stopped: the output was too long.");
-  await expect(a.getByText("line 1", { exact: true })).toBeVisible();
-  // The reader goes on: they type another program and press Run, which a new worker runs.
-  await a.locator(".cm-content").click();
-  await page.keyboard.press("ControlOrMeta+A");
-  await page.keyboard.type("fine");
-  await a.locator(".pg-run").click();
-  await expect(a.getByText("run 1", { exact: true })).toBeVisible();
-  await expect(a.getByText("line 1", { exact: true })).toHaveCount(0);
-});
+// Gathered lines, and a message for each: those the sandbox frame gathers and counts too (D133). The
+// time limit is far off, so that it is the bound that ends the run on a busy machine as well.
+for (const program of ["an endless print", "an endless print, a message a line"])
+  test(`a program that prints without end is stopped: what it printed stays, the page says why, and Run works again (${program})`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await hostilePage(page);
+    const a = page.locator("#a");
+    const { status, printed, error } = await runOn(page, program, "run", 40_000);
+    expect(status).toBe("failed");
+    expect(error).toMatch(/more than \d+ items/);
+    expect(printed).toMatch(/^line 1\n,line 2\n/);
+    await expect(a.locator("[part=status]")).toHaveText("Stopped: the output was too long.");
+    await expect(a.getByText("line 1", { exact: true })).toBeVisible();
+    // The reader goes on: they type another program and press Run, which a new worker runs.
+    await a.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("fine");
+    await a.locator(".pg-run").click();
+    await expect(a.getByText("run 1", { exact: true })).toBeVisible();
+    await expect(a.getByText("line 1", { exact: true })).toHaveCount(0);
+  });
 
 test("a worker asks for a line only for its own running output, one at a time, with a short plain-text prompt, and not after Stop", {
   tag: "@cross-browser",

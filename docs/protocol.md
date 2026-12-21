@@ -488,7 +488,9 @@ When the time is up, the host:
 4. replays `initialize` and every open document.
 
 A run that prints too much (§4.5) is ended the same way, without the wait, also when it was
-cancelled before.
+cancelled before. The sandbox frame counts the same and stops the worker at the bound. It also
+gathers a run's items for 40 ms, and longer the more there are (240 ms after 20,000), before it
+hands them to the page together; the first ones, the answer and every other message go at once.
 
 A run that is cancelled (Stop, a newer run, an edit) has the rest of its time to end. Its steps
 start the time no more, and a worker that is still at it then is restarted.

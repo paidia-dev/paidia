@@ -7,7 +7,7 @@
  * `Launcher` is what the engine needs of it, so that the engine can be
  * tested without a browser.
  */
-import { fromFrame, listening } from "../frame/messages.ts";
+import { fromFrame, listening, type RunBound } from "../frame/messages.ts";
 import { expectedPolicy, type FrameKind, policyMatches } from "../sandbox/frame/policy.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { own } from "../protocol/freeze.ts";
@@ -24,6 +24,11 @@ export interface Launched {
   onFailed(handler: (message: string) => void): void;
   /** What the worker tried to reach outside its files. */
   refused: readonly string[];
+  /**
+   * Says what the worker may send for a run about to be sent to it: past it the frame stops the
+   * worker (D133). None on a remote, whose own limits hold it.
+   */
+  bound?: (run: RunBound) => void;
   stop(): void;
 }
 
@@ -223,6 +228,13 @@ async function openFrameOnce(
       case "message":
         worker.listeners.emit(message.message);
         break;
+      case "messages":
+        // One of them can end the worker, or its run's frame: the rest go nowhere.
+        for (const text of message.messages) {
+          if (workers.get(message.worker) !== worker) break;
+          worker.listeners.emit(text);
+        }
+        break;
       case "refused":
         // A worker can repeat a refused request without end: keep the first few.
         if (worker.refused.length < MAX_REFUSED) worker.refused.push(message.what.slice(0, 500));
@@ -259,6 +271,7 @@ async function openFrameOnce(
         },
         ready,
         refused,
+        bound: (run) => port.postMessage({ type: "run", worker: id, ...run }),
         onFailed: (handler) => failedHandlers.push(handler),
         // Only this start's own worker: a later start under the same id is left running.
         stop: () => {

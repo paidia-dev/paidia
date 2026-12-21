@@ -40,6 +40,7 @@ import {
   request,
 } from "../protocol/index.ts";
 import { member, own } from "../protocol/freeze.ts";
+import type { RunBound } from "../frame/messages.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
 import { rowOf } from "./engine/rows.ts";
 import { judge, misfit, type Speaker } from "./peer.ts";
@@ -48,6 +49,8 @@ export interface RoutedWorker {
   id: string;
   serves: readonly ("lsp" | "outputs")[];
   channel: Channel;
+  /** Tells the worker's sandbox frame of a run about to be sent, and its bound (D133). */
+  bound?(run: RunBound): void;
 }
 
 type Collect = {
@@ -272,6 +275,8 @@ export class Router implements Channel {
     }
     this.#routed.set(id, { worker, id: message.id, initialize });
     this.#sent.set(message.id, { id, to: [worker] });
+    const { runItems: items, runLength: length } = row?.limits ?? {};
+    if (items !== undefined && length !== undefined) worker.bound?.({ id, items, length });
     this.sendTo([worker], sent);
   }
 

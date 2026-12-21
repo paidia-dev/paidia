@@ -2,23 +2,25 @@
  * The messages between a page and its sandbox frame (docs/plan.md D5), as
  * strict schemas both sides check: the frame every message from the page,
  * the page every message from the frame. A package's worker can make the
- * frame relay anything, so only `message` carries the worker's words, and
- * only as a string.
+ * frame relay anything, so only `message` and `messages` carry the worker's
+ * words, and only as strings.
  *
  * Window messages (one each way, then a MessagePort carries the rest):
  *   frame → parent  { type: "listening", protocol: 1, policy }, `policy` being the
  *                   Content-Security-Policy of the frame's own document (D105)
  *   parent → frame  { type: "connect", protocol: 1 }, with the port
  * Port messages:
- *   page → frame    start, send, stop
- *   frame → page    started, unavailable, failed, message, refused
+ *   page → frame    start, run, send, stop
+ *   frame → page    started, unavailable, failed, message, messages, refused
  */
 import { packagePath } from "../protocol/manifest.ts";
 import {
+  array,
   boolean,
   type Infer,
   instance,
   literal,
+  number,
   object,
   record,
   string,
@@ -28,7 +30,21 @@ import {
 export const FRAME_PROTOCOL = 1;
 
 const workerId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
-const text = string({ maxLength: 16 * 1024 * 1024 });
+/** The longest text a message carries: the page drops a longer one. */
+export const MAX_TEXT = 16 * 1024 * 1024;
+const text = string({ maxLength: MAX_TEXT });
+const count = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+
+/**
+ * A request that runs a program, and the most its worker may send for it (docs/plan.md D133): the
+ * id the worker knows it by, how many items, and how long their messages are together. The page
+ * says it just before it sends the request.
+ */
+const run = object(
+  { type: literal("run"), worker: workerId, id: count, items: count, length: count },
+  { strict: true },
+);
+export type RunBound = Omit<Infer<typeof run>, "type" | "worker">;
 
 export const listening = object(
   {
@@ -67,6 +83,7 @@ export const toFrame = union([
     },
     { strict: true },
   ),
+  run,
   object({ type: literal("send"), worker: workerId, message: text }, { strict: true }),
   object({ type: literal("stop"), worker: workerId }, { strict: true }),
 ]);
@@ -77,6 +94,8 @@ export const fromFrame = union([
   object({ type: literal("unavailable"), worker: workerId, message: text }, { strict: true }),
   object({ type: literal("failed"), worker: workerId, message: text }, { strict: true }),
   object({ type: literal("message"), worker: workerId, message: text }, { strict: true }),
+  // What the worker said since the last one, in order, each a `message` of its own (D133).
+  object({ type: literal("messages"), worker: workerId, messages: array(text) }, { strict: true }),
   object({ type: literal("refused"), worker: workerId, what: text }, { strict: true }),
 ]);
 export type FromFrame = Infer<typeof fromFrame>;
