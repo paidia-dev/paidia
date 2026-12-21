@@ -1,0 +1,57 @@
+{
+  "id": "parts",
+  "name": "Parts",
+  "version": "1.0.0",
+  "description": "Prints what its lines say, on both streams, with figures and problems: an output in parts, and a group of three outputs.",
+  "aliases": [],
+  "extensions": [".parts"],
+  "grammar": { "scopeName": "source.parts", "path": "parts.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "runner",
+      "serves": ["outputs"],
+      "variants": [
+        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "wasm" }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "check",
+      "title": "Verdict",
+      "triggers": ["run"],
+      "kinds": ["text/plain"]
+    },
+    {
+      "id": "run",
+      "title": "Output",
+      "triggers": ["run"],
+      "kinds": ["text/x-ansi", "image/svg+xml", "application/vnd.playground.diagnostics+json"],
+      "parts": [
+        { "id": "stdout", "title": "Printed", "kinds": ["text/x-ansi"], "stream": "stdout" },
+        { "id": "stderr", "title": "Errors", "kinds": ["text/x-ansi"], "stream": "stderr" },
+        { "id": "figures", "title": "Figures", "kinds": ["image/svg+xml"] },
+        {
+          "id": "problems",
+          "title": "Problems",
+          "kinds": ["application/vnd.playground.diagnostics+json"]
+        }
+      ]
+    },
+    {
+      "id": "tree",
+      "title": "Tree",
+      "triggers": ["demand"],
+      "kinds": ["text/plain"]
+    },
+    {
+      "id": "lines",
+      "title": "Lines",
+      "triggers": ["change"],
+      "kinds": ["text/plain"]
+    }
+  ],
+  "groups": [{ "id": "result", "title": "Result", "shows": ["check", "run", "tree"] }],
+  "examples": [{ "name": "both", "path": "examples/both.parts" }],
+  "license": "MIT OR Apache-2.0"
+}

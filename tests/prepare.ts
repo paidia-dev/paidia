@@ -71,6 +71,7 @@ const packages: Record<string, string> = {
   links: join(root, "tests", "packages", "links"),
   roles: join(root, "tests", "packages", "roles"),
   degrade: join(root, "tests", "packages", "degrade"),
+  parts: join(root, "tests", "packages", "parts"),
   steps: join(root, "tests", "packages", "steps"),
   "wasm-restart": join(root, "tests", "packages", "wasm-restart"),
   "remote-only": join(root, "tests", "packages", "remote-only"),

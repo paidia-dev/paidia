@@ -3,10 +3,10 @@
  * before and after its playground, with and without controls, styled on its
  * own; `tabs="none"` and a list of outputs on `<paidia-playground>`. An item in
  * a renderer frame gets the page's tokens where it is shown (D13, D140). Text that comes in
- * pieces is one block, whose nodes stay (D177).
+ * pieces is one block, whose nodes stay (D177). Parts of an output and groups of outputs (D174).
  */
-import { expect, test } from "@playwright/test";
-import { FULL, serveFile, servePage } from "./sites.ts";
+import { expect, type Locator, test } from "@playwright/test";
+import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
 test("panes show a playground's outputs wherever they are, and run from their own button", async ({
   page,
@@ -273,4 +273,329 @@ test("text that comes in pieces is drawn as if it came at once, and what is draw
     });
   });
   expect(wrong).toEqual([]);
+});
+
+/** A playground of the package whose run has parts (`tests/packages/parts`), and panes beside it. */
+const partsPage = (code: string, attributes: string, ...rest: string[]) =>
+  [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8"><title>parts</title>',
+    '<script type="module" src="/element/define.js"></script></head><body><main>',
+    `<paidia-playground id="p" language="parts" base="/" ${attributes}><pre><code>${code}</code></pre></paidia-playground>`,
+    ...rest,
+    "</main></body></html>",
+  ].join("\n");
+
+const isIn = (pane: Locator, state: string) =>
+  pane.evaluate((e, name) => e.matches(`:state(${name})`), state);
+
+test("parts of one run stand where the page puts them: named, waiting and empty each for itself", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/parts-test.html`,
+    partsPage(
+      "out hello\nerr careful\nout again\nfig teal",
+      'tabs="none"',
+      '<paidia-output id="figures" for="p" output="run.figures"></paidia-output>',
+      '<paidia-output id="text" for="p" output="run.stdout run.stderr" controls></paidia-output>',
+      '<paidia-output id="problems" for="p" output="run.problems"></paidia-output>',
+      '<paidia-output id="out" for="p" output="run.stdout"></paidia-output>',
+    ),
+  );
+  await openPage(page, `${FULL}/parts-test.html`);
+  const [figures, text, problems] = ["#figures", "#text", "#problems"].map((id) =>
+    page.locator(id),
+  ) as [Locator, Locator, Locator];
+  await expect(figures.getByRole("group", { name: "Figures" })).toHaveText("Press Run.");
+  await expect(problems.getByRole("group", { name: "Problems" })).toHaveText("Press Run.");
+  await expect(text.locator(".pg-pane-title")).toHaveText("Printed and Errors");
+
+  await text.getByRole("button", { name: "Run" }).click();
+  // Two parts in one pane keep the order the program wrote in; the figure is in its own place.
+  await expect(text.locator(".pg-item")).toHaveText(["run 1 hello", "careful", "again"]);
+  await expect(text.locator(".pg-stderr")).toHaveText("careful");
+  await expect(figures.locator("img")).toHaveCount(1);
+  await expect(figures.locator(".pg-item")).toHaveCount(1);
+  // The part the run left empty says so: a hint, not a failure.
+  await expect(problems.locator(".pg-output")).toHaveText("Nothing to show.");
+  await expect(problems.locator(".pg-placeholder")).toHaveCount(1);
+  await expect(problems.locator(".pg-status")).toHaveCount(0);
+  expect(await Promise.all([figures, text, problems].map((e) => isIn(e, "empty")))).toEqual([
+    false,
+    false,
+    true,
+  ]);
+  expect(await isIn(problems, "ok")).toBe(true);
+  // One press is one run, however many panes show it.
+  await page.locator("#p .pg-run").click();
+  await expect(text.locator(".pg-output")).toContainText("run 2");
+
+  // A text that grows keeps its nodes in a part's pane too, though another stream comes between (D177).
+  const blocks = await page.evaluate(async () => {
+    type Shows = HTMLElement & { playground: { seed(snapshot: unknown): void } };
+    const block = () => [
+      ...(document.querySelector("#out")?.shadowRoot?.querySelectorAll("pre") ?? []),
+    ];
+    const print = (stream: string, text: string) => ({
+      kind: "text/x-ansi",
+      data: { stream, text },
+    });
+    const seed = async (...items: unknown[]) => {
+      const snapshot = { snapshot: 1, output: "run", language: "parts", status: "ok", items };
+      (document.querySelector("#p") as Shows).playground.seed(snapshot);
+      await new Promise((done) => setTimeout(done, 100));
+    };
+    await seed(print("stdout", "a\n"));
+    const [first] = block();
+    const node = first?.firstChild;
+    await seed(print("stdout", "a\n"), print("stderr", "no\n"), print("stdout", "b\n"));
+    return block().map((now) => [now.textContent, now === first && now.firstChild === node]);
+  });
+  expect(blocks).toEqual([["a\nb\n", true]]);
+});
+
+test("every pane says itself that its run failed or was stopped, and one a run left empty stays so while the next one runs", async ({
+  page,
+}) => {
+  const pane = (id: string, output: string) =>
+    `<paidia-output id="${id}" for="p" output="${output}"></paidia-output>`;
+  await servePage(
+    page,
+    `${FULL}/parts-fail.html`,
+    partsPage(
+      "out hello\nfail out of ink",
+      'tabs="none"',
+      `<details>${pane("figures", "run.figures")}</details>`,
+      pane("stdout", "run.stdout"),
+      pane("problems", "run.problems"),
+      pane("whole", "run"),
+    ),
+  );
+  await page.goto(`${FULL}/parts-fail.html`);
+  const panes = page.locator("paidia-output .pg-output");
+  const press = async (code: string) => {
+    await page.locator("#p").evaluate((e, text) => {
+      (e as unknown as { playground: { code: string } }).playground.code = text;
+    }, code);
+    await page.locator("#p .pg-run").click();
+  };
+  const empty = () =>
+    page
+      .locator("paidia-output")
+      .evaluateAll((all) => all.filter((e) => e.matches(":state(empty)")).map((e) => e.id));
+  await expect(panes).toHaveText(Array(4).fill("Press Run."));
+  await page.locator("#p .pg-run").click();
+  await expect(panes).toHaveText(Array(4).fill("Could not run: out of ink"));
+  expect(await empty()).toEqual([]);
+
+  await press("quiet\nout hello");
+  const nothing = "Nothing to show.";
+  await expect(panes).toHaveText([nothing, "hello", nothing, "hello"]);
+  expect(await empty()).toEqual(["figures", "problems"]);
+  // A page may hide a pane with nothing to show: the next press does not bring it back and away.
+  await press("wait");
+  await expect(page.locator("#problems .pg-output")).toHaveAttribute("data-status", "running");
+  expect(await empty()).toEqual(["figures", "problems"]);
+  await page.locator("#p .pg-stop").click();
+  await expect(panes).toHaveText(Array(4).fill("Stopped."));
+  expect(await empty()).toEqual([]);
+});
+
+test("a group is one pane with one Run, a named section for each output", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/group-test.html`,
+    partsPage(
+      "out hello",
+      'tabs="none"',
+      '<paidia-output id="group" for="p" output="result" controls></paidia-output>',
+      // What the package shows first: its group.
+      '<paidia-output id="first" for="p"></paidia-output>',
+    ),
+  );
+  // The pane's height from its first paint on: the group's chunk comes into a box of its size (D106).
+  await page.addInitScript(() => {
+    const heights: number[] = [];
+    Object.assign(window, { heights });
+    const tick = () => {
+      const pane = document.querySelector("#group")?.shadowRoot?.querySelector(".pg-pane");
+      const height = Math.round(pane?.getBoundingClientRect().height ?? 0);
+      if (height > 0 && heights.at(-1) !== height) heights.push(height);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await openPage(page, `${FULL}/group-test.html`);
+  const group = page.locator("#group");
+  await expect(group.getByRole("group", { name: "Result" })).toHaveCount(1);
+  await expect(group.locator(".pg-pane-title")).toHaveText("Result");
+  await expect(group.locator(".pg-placeholder:visible")).toHaveText(["Press Run."]);
+  await expect(group.locator(".pg-section:visible")).toHaveCount(1);
+  await expect(group.locator(".pg-run")).toHaveCount(1);
+  const heights = await page.evaluate(() => (window as unknown as { heights: number[] }).heights);
+  expect(heights, JSON.stringify(heights)).toHaveLength(1);
+  await group.locator(".pg-run").click();
+  await expect(group.locator(".pg-section-title")).toHaveText(["Verdict", "Output", "Tree"]);
+  await expect(group.getByRole("group", { name: "Verdict" })).toContainText("words: 2");
+  await expect(group.getByRole("group", { name: "Output" })).toContainText("run 1\nhello");
+  await expect(group.getByRole("group", { name: "Tree" })).toContainText("tree of 1");
+  expect(await isIn(group, "ok")).toBe(true);
+  await expect(page.locator("#first .pg-section-title")).toHaveText(["Verdict", "Output", "Tree"]);
+  await expect(page.locator("#first")).toContainText("run 1");
+
+  const edit = async (line: string) => {
+    await page.locator("#p .cm-content").click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type(line);
+    await page.keyboard.press("Enter");
+  };
+  // The group's Run fills the output that waits for a Refresh too, and an output with nothing to
+  // show says so under its title.
+  await edit("quiet");
+  await expect(group.locator(".pg-output.pg-stale")).toHaveCount(3);
+  await group.locator(".pg-run").click();
+  await expect(group.locator(".pg-section")).toHaveText([
+    "Verdictwords: 1",
+    "OutputNothing to show.",
+    "Treetree of 2",
+  ]);
+  await expect(group.locator(".pg-output.pg-stale")).toHaveCount(0);
+
+  // One press that fails is one failure, though every output was to come from it.
+  await edit("fail no paper");
+  await group.locator(".pg-run").click();
+  await expect(group.locator(".pg-status:visible")).toHaveText(["Could not run: no paper"]);
+  await expect(group.locator(".pg-section:visible")).toHaveCount(0);
+  expect(await isIn(group, "failed")).toBe(true);
+  expect(await isIn(group, "empty")).toBe(false);
+});
+
+test("the page's copy of a group stays until its sections' items can be drawn, or an output runs (D86)", async ({
+  page,
+}) => {
+  const figure = { kind: "image/svg+xml", data: "<svg xmlns='http://www.w3.org/2000/svg'/>" };
+  const outputs = [
+    { snapshot: 1, output: "run", language: "parts", status: "ok", items: [figure] },
+  ];
+  // JSON that the HTML parser reads as no markup, as a build writes it.
+  const json = JSON.stringify(outputs).replaceAll("<", "\\u003c");
+  const built = `<template data-outputs>${json}</template><div slot="output-result">as built</div>`;
+  const html = partsPage("out hi", "").replace("</paidia-playground>", (end) => built + end);
+  await servePage(page, `${FULL}/parts-copy.html`, html);
+  const copy = page.locator("#p > [slot=output-result]");
+  let held = true;
+  const waiting: (() => void)[] = [];
+  await page.route(/\/view-svg[^/]*\.js$/, async (route) => {
+    if (held) await new Promise<void>((go) => waiting.push(go));
+    await route.continue();
+  });
+  await openPage(page, `${FULL}/parts-copy.html`);
+  await expect.poll(() => waiting.length).toBeGreaterThan(0);
+  await expect(copy).toBeVisible();
+  await expect(page.locator("#p .pg-section:visible")).toHaveCount(0);
+  held = false;
+  for (const go of waiting) go();
+  await expect(page.locator("#p .pg-section:visible img")).toHaveCount(1);
+  await expect(copy).toBeHidden();
+});
+
+test("a playground's tabs hold a group in place of its outputs, and take the names of parts", async ({
+  page,
+}) => {
+  await servePage(page, `${FULL}/tabs-test.html`, partsPage("out hello\nfig teal", ""));
+  await page.goto(`${FULL}/tabs-test.html`);
+  const p = page.locator("#p");
+  await expect(p.locator(".pg-tab")).toHaveText(["Result", "Lines"]);
+  await p.locator(".pg-run").click();
+  const panel = p.getByRole("tabpanel", { name: "Result" });
+  await expect(panel.locator(".pg-section-title")).toHaveText(["Verdict", "Output", "Tree"]);
+  await expect(panel).toContainText("hello");
+  // Names are looked up in the manifest, in its order; what it does not declare is no tab.
+  await p.evaluate((e) =>
+    e.setAttribute("tabs", "lines run.figures run run.nope constructor __proto__ result.run"),
+  );
+  await expect(p.locator(".pg-tab")).toHaveText(["Output", "Figures", "Lines"]);
+  await p.locator(".pg-tab", { hasText: "Figures" }).click();
+  await expect(p.getByRole("tabpanel", { name: "Figures" }).locator(".pg-item")).toHaveCount(1);
+  await expect(p.locator('[role="tabpanel"] img')).toHaveCount(1);
+});
+
+test("a page that names whole outputs has them as before parts and groups (D174)", async ({
+  page,
+}) => {
+  await servePage(
+    page,
+    `${FULL}/whole-test.html`,
+    partsPage(
+      "quiet",
+      'tabs="check run"',
+      '<paidia-output id="whole" for="p" output="run"></paidia-output>',
+    ).replace(
+      "</pre></paidia-playground>",
+      '</pre><template data-outputs>{"run":[{"kind":"text/x-ansi","data":{"stream":"stderr","text":"kept"}}]}</template></paidia-playground>',
+    ),
+  );
+  await page.goto(`${FULL}/whole-test.html`);
+  const p = page.locator("#p");
+  await expect(p.locator(".pg-tab")).toHaveText(["Verdict", "Output"]);
+  const pane = page.locator("#whole .pg-output");
+  // An output stored or built before the package had parts.
+  await expect(pane).toHaveText("kept");
+  // Its name for a reader who does not see it is its title; no other attribute is new.
+  await expect(page.locator("#whole").getByRole("group", { name: "Output" })).toHaveText("kept");
+  expect(await pane.evaluate((e) => e.getAttributeNames().sort())).toEqual([
+    "aria-label",
+    "aria-live",
+    "class",
+    "data-output",
+    "data-status",
+    "part",
+    "role",
+  ]);
+  await p.locator(".pg-run").click();
+  await expect(pane).toHaveAttribute("data-status", "ok");
+  // Nothing printed: an output shown whole stays empty, without a word.
+  await expect(pane).toHaveText("");
+  expect(
+    await page.evaluate(
+      () =>
+        performance.getEntriesByType("resource").filter((r) => r.name.includes("/arranged-"))
+          .length,
+    ),
+  ).toBe(0);
+});
+
+test("a part compares with the same part of the pinned result; a group is shown, not compared", async ({
+  page,
+}) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => m.type() === "warning" && warnings.push(m.text()));
+  await servePage(
+    page,
+    `${FULL}/compare-test.html`,
+    partsPage(
+      "quiet\nout same\nerr old",
+      'tabs="none"',
+      '<paidia-output id="out" for="p" output="run.stdout" compare="pinned"></paidia-output>',
+      '<paidia-output id="err" for="p" output="run.stderr" compare="pinned"></paidia-output>',
+      '<paidia-output id="group" for="p" output="result" compare="pinned"></paidia-output>',
+      '<paidia-control id="pin" for="p" name="diff" output="run.stderr"></paidia-control>',
+    ),
+  );
+  await page.goto(`${FULL}/compare-test.html`);
+  await page.locator("#p .pg-run").click();
+  await expect(page.locator("#group")).toContainText("same");
+  await page.locator("#pin").getByRole("button").click();
+  await page.locator("#p").evaluate((e) => {
+    (e as unknown as { playground: { code: string } }).playground.code = "quiet\nout same\nerr new";
+  });
+  await page.locator("#p .pg-run").click();
+  await expect(page.locator("#err .pg-diff-line")).toHaveText(["-old", "+new"]);
+  await expect(page.locator("#out .pg-status")).toHaveText("No differences.");
+  await expect(page.locator("#group .pg-compare")).toHaveCount(0);
+  expect(warnings.filter((w) => w.includes("without comparing"))).toHaveLength(1);
 });

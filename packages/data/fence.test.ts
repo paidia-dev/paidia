@@ -180,6 +180,9 @@ describe("fenceAttributes", () => {
     expect(fenceAttributes(parseFence('id="1a"'))).toEqual({});
     expect(fenceAttributes(parseFence('depends-on="a b!"'))).toEqual({});
     expect(fenceAttributes(parseFence('tabs="a/b"'))).toEqual({});
+    // A tab of a group is a name as any other; a part's is the site's to write (D174).
+    expect(fenceAttributes(parseFence('tabs="result"'))).toEqual({ tabs: "result" });
+    expect(fenceAttributes(parseFence('tabs="run.figures"'))).toEqual({});
   });
 });
 

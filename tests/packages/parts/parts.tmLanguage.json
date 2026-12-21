@@ -1,0 +1,5 @@
+{
+  "scopeName": "source.parts",
+  "name": "Parts",
+  "patterns": [{ "name": "keyword.control.parts", "match": "^(out|err|fig|bad|quiet|fail|wait)\\b" }]
+}

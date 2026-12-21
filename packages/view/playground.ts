@@ -35,7 +35,7 @@ import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
 import { createPane, type Pane } from "./pane.ts";
-import { createRegions, type RegionPlace, regionContext } from "./regions.ts";
+import { type AskPlace, createRegions, type RegionPlace, regionContext } from "./regions.ts";
 import {
   type CodeSlice,
   codeSlice,
@@ -51,7 +51,10 @@ export type { ExampleEntry };
 export interface PlaygroundViewOptions {
   /** `none`: the editor alone, without the toolbar, tabs and outputs (D65). */
   chrome?: "full" | "none";
-  /** The outputs the tabs show: all (default), none, or these ids (D40). */
+  /**
+   * What the tabs show (D40): all (default: each group in place of its outputs, D174), none, or
+   * these names.
+   */
   tabs?: "all" | "none" | readonly string[];
   /** The built-in controls, in order (default `run stop reset`). */
   toolbar?: readonly string[] | undefined;
@@ -87,6 +90,13 @@ export interface PlaygroundView {
 }
 
 const DEFAULT_TOOLBAR = ["run", "stop", "reset"] as const;
+
+/**
+ * What reads the names of parts and groups and draws their pane: a chunk of its own, loaded for a
+ * package with groups or a tab that names a part (D174).
+ */
+const ARRANGED = { load: () => import("./arranged.ts") };
+let arranged: Awaited<ReturnType<typeof ARRANGED.load>> | undefined;
 
 /** The toolbar's names that no control can have, each warned of once per page. */
 const unknownNames = new Set<string>();
@@ -218,10 +228,12 @@ export function mountPlayground(
   const copySlot = h("slot");
   const copyPane = h("div", { class: "pg-output" }, copySlot);
   const tablist = h("div", { class: "pg-tabs", role: "tablist", part: "tabs" });
-  // The tab buttons, keyed by output.
+  /** A tab, by its name: an output's, a part's or a group's (D174). */
   interface Tab {
     id: string;
     title: string;
+    /** The outputs of one that is no output's own. */
+    outputs?: readonly string[];
   }
   const tabs = keyedList<Tab>(
     tablist,
@@ -242,13 +254,27 @@ export function mountPlayground(
         node: button,
         update(tab) {
           setText(button, tab.title);
-          const on = current() === tab.id;
+          const on = current()?.id === tab.id;
           set(button, "aria-selected", on ? "true" : "false");
           set(button, "tabindex", on ? 0 : -1);
         },
       };
     },
   );
+
+  /** How often a question came here from a `<paidia-output>` or went to one: what the regions watch. */
+  let moves = 0;
+  /** This view as a place that asks the reader (D174). */
+  const asks: AskPlace = {
+    pg,
+    // Between two tabs there is no pane, and the question stays here all the same.
+    shown: () => (destroyed || shown.tabs.length === 0 ? undefined : (pane?.view.root ?? root)),
+    draw() {
+      moves++;
+      pane?.view.update();
+      parts.regions.draw();
+    },
+  };
 
   // The regions (D140): the input fields of the selected output (D91), and what later rows add.
   const regions = createRegions(PLACES, regionContext(pg, t), () => layout());
@@ -266,19 +292,31 @@ export function mountPlayground(
 
   // ---- the view's own state
 
-  function tabList(): Tab[] {
+  /** The tabs; undefined while the package loads, or what reads the names of its parts and groups. */
+  function tabList(): readonly Tab[] | undefined {
     const wanted = bare() ? "none" : (options.tabs ?? "all");
-    const all = tabsSlice(pg.snapshot) ?? [];
-    return wanted === "all"
-      ? [...all]
-      : wanted === "none"
-        ? []
-        : all.filter((o) => wanted.includes(o.id));
+    if (wanted === "none") return [];
+    const declared = tabsSlice(pg.snapshot);
+    if (!declared) return undefined;
+    const { outputs, groups } = declared;
+    // A name is looked up among what the package declares, and any other is no tab.
+    const known = (name: string) => outputs.some((o) => o.id === name);
+    if (wanted === "all" ? groups.length === 0 : wanted.every(known))
+      return outputs.filter((o) => wanted === "all" || wanted.includes(o.id));
+    if (!arranged)
+      void ARRANGED.load().then(
+        (loaded) => {
+          arranged = loaded;
+          drawAll();
+        },
+        () => {},
+      );
+    return arranged?.tabsFor(declared, wanted);
   }
-  function current(): string | undefined {
-    const list = shown.tabs;
-    return selected !== undefined && list.some((o) => o.id === selected) ? selected : list[0]?.id;
-  }
+  const current = (): Tab | undefined =>
+    shown.tabs.find((tab) => tab.id === selected) ?? shown.tabs[0];
+  /** The outputs a tab shows. */
+  const shownIn = (tab = current()): readonly string[] => tab?.outputs ?? (tab ? [tab.id] : []);
   const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run"));
   const loading = () => ["loading", "starting"].includes(pg.state.engine);
   const toolbarItems = (): readonly string[] => options.toolbar ?? DEFAULT_TOOLBAR;
@@ -288,10 +326,16 @@ export function mountPlayground(
   function replaceCode(example: ExampleEntry): void {
     pg.applyChanges([{ from: 0, to: pg.code.length, insert: example.code }], { as: "reader" });
   }
+  /** The output the regions speak of: of a group, the first that has input fields (D91). */
+  function fieldsOf(s: PlaygroundSnapshot): string | undefined {
+    const ids = shownIn();
+    return ids.find((id) => s.input[id]) ?? ids[0];
+  }
   /** Shows a tab Run fills: the selected one if Run produces it, else the first. */
   function showRunTab(): void {
-    const first = runOutputs()[0]?.id;
-    if (first !== undefined && !runOutputs().some((o) => o.id === current())) select(first);
+    const runs = (tab?: Tab) => shownIn(tab).some((id) => runOutputs().some((o) => o.id === id));
+    const first = shown.tabs.find(runs);
+    if (first && !runs()) select(first.id);
   }
   function select(id: string): void {
     selected = id;
@@ -501,9 +545,7 @@ export function mountPlayground(
     const chain = pg.snapshot.usesError;
     shown.chain = chain !== undefined;
     if (chain) setText(usesError, chain.message);
-    const id = current();
-    const status = id === undefined ? undefined : pg.output(id).status;
-    const says = status === "failed" || status === "timeout";
+    const says = shownIn().some((id) => ["failed", "timeout"].includes(pg.output(id).status));
     const words = !bare() && !says ? playgroundFailure(pg, tr) : undefined;
     shown.failure = words !== undefined;
     if (words) setText(failure, words);
@@ -512,7 +554,8 @@ export function mountPlayground(
 
   /** The tabs, their place and the page's copy of an output while there are none, and the selected output's pane. */
   function drawTabs(): void {
-    const list = tabList();
+    const known = tabList();
+    const list = known ?? [];
     shown.tabs = list;
     tabs.set(list);
     set(tablist, "aria-label", t()("outputsLabel"));
@@ -524,35 +567,38 @@ export function mountPlayground(
         : undefined;
     // Always a name: the unnamed slot would show the page's `<pre>`.
     set(copySlot, "name", copy ?? "output-");
-    const unknown = tabsSlice(pg.snapshot) === undefined;
-    shown.held = Boolean(copy) || (unknown && !bare() && options.tabs !== "none");
+    shown.held = Boolean(copy) || known === undefined;
     drawPane();
   }
 
   /** The selected output's pane, made when its tab changes; it watches its own slice. */
   function drawPane(): void {
-    const id = current();
-    if (shown.tabs.length === 0 || id === undefined) {
+    const tab = current();
+    if (!tab) {
       dropPane();
       layout();
       return;
     }
+    const { id } = tab;
     if (pane?.id !== id) {
       dropPane();
-      const view = createPane({
+      const common = {
         pg,
-        output: id,
         translator: t,
         role: "tabpanel",
         id: panelId,
         labelledBy: tabId(id),
-        notice: true,
+        asks,
         chrome: options.chrome ?? "full",
         ...(options.host instanceof HTMLElement ? { owner: options.host } : {}),
-      });
+      } as const;
+      const view =
+        arranged && tab.outputs
+          ? arranged.createArranged({ ...common, names: id })
+          : createPane({ ...common, output: id });
       // The pane drew itself when made: the watch draws it again at each change of its slice.
       let made = false;
-      const off = watch(pg, paneSlice(id), () => {
+      const off = watch(pg, paneSlice(shownIn()), () => {
         if (made) view.update();
         made = true;
       });
@@ -673,7 +719,10 @@ export function mountPlayground(
     ),
     tabs: part(tabsSlice, drawTabs),
     regions: part(
-      (s) => regions.pick(s, bare() ? undefined : { output: current(), page: options.host }),
+      (s) => [
+        ...regions.pick(s, bare() ? undefined : { output: fieldsOf(s), page: options.host, asks }),
+        moves,
+      ],
       (values) => regions.draw(values),
     ),
     status: part(statusSlice, drawStatus),

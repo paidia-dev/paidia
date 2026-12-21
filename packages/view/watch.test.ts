@@ -129,7 +129,7 @@ function parts(pg: Playground) {
     ),
     watch(pg, tabsSlice, count("tabs")),
     watch(pg, statusSlice, count("status")),
-    watch(pg, paneSlice("run"), count("pane")),
+    watch(pg, paneSlice(["run"]), count("pane")),
     watch(pg, (s) => regions.pick(s, { output: "run" }), count("regions")),
   ];
   return {

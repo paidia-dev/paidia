@@ -7,7 +7,9 @@
  */
 import { controlSnapshot, type ViewFacts } from "../core/controls/index.ts";
 import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
+import type { LanguageInfo } from "../core/model/types.ts";
 import type { Token } from "../core/highlight.ts";
+import type { Titled } from "../protocol/index.ts";
 
 /** The toolbar: the package's name, the cells it uses, the fallback note, and what its controls read. */
 export const toolbarSlice =
@@ -58,11 +60,17 @@ export const codeSlice =
     };
   };
 
-/** The outputs the tabs name, in the package's order; `undefined` until the package is loaded. */
+/**
+ * What the package declares that a tab may show (D174): its outputs, their parts and its groups;
+ * `undefined` until the package is loaded.
+ */
 export const tabsSlice = (
   s: PlaygroundSnapshot,
-): readonly { id: string; title: string }[] | undefined =>
-  s.language?.outputs.map((o) => ({ id: o.id, title: o.title }));
+): (Titled & Pick<LanguageInfo, "groups">) | undefined =>
+  s.language && {
+    outputs: s.language.outputs.map(({ id, title, parts }) => ({ id, title, parts })),
+    groups: s.language.groups,
+  };
 
 /**
  * The live region, the indicator and the lines below the code: the state, the package, why its
@@ -80,11 +88,11 @@ export const statusSlice = (s: PlaygroundSnapshot) => ({
 });
 
 /**
- * One output's pane: its snapshot and step, the state (stale, the remote's question), what this
- * browser lacks, where the code starts, and the marks its items show.
+ * The pane of these outputs: their snapshots and steps, the state (stale, the remote's question),
+ * what this browser lacks, where the code starts, and the marks the items show.
  */
-export const paneSlice = (output: string) => (s: PlaygroundSnapshot) => ({
-  output: s.outputs[output],
+export const paneSlice = (outputs: readonly string[]) => (s: PlaygroundSnapshot) => ({
+  outputs: outputs.map((id) => s.outputs[id]),
   state: s.state,
   language: s.language,
   provenance: s.provenance,
