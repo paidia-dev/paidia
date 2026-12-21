@@ -1,0 +1,103 @@
+/*
+ * The playground while it fills the window (docs/plan.md D173): `.pg` is an open popover, in the
+ * browser's top layer. `full-window.ts` gives this sheet to the playground's shadow root at the first
+ * press, with or without the default look (`unstyled`): it is layout, on the look's own tokens.
+ *
+ * The box itself is the script's (`BOX` there), which a page's `::part(root)` cannot change. All
+ * else gives way to the page's `::part()` rules, `paidia-playground:state(expanded)::part(root)`
+ * for one that holds only then.
+ */
+@layer paidia.expanded {
+  /* What the browser gives a popover (its own colours): weaker than the default look's. */
+  .pg:popover-open {
+    color: inherit;
+    background: none;
+  }
+}
+.pg:popover-open {
+  border: 0;
+  border-radius: 0;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
+    env(safe-area-inset-left, 0);
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* One above the other: the code and the output share the height, the rest take their own. */
+  display: flex;
+  flex-direction: column;
+}
+/* The ground the playground had in the page (`full-window.ts` reads it), under its own background. */
+.pg:popover-open::backdrop {
+  background: var(--_ground, Canvas);
+}
+.pg:popover-open > *,
+.pg:popover-open > .pg-region > * {
+  flex: none;
+  min-inline-size: 0;
+}
+.pg:popover-open > .pg-editor,
+.pg:popover-open > .pg-output {
+  flex: 1 1 0;
+  min-block-size: 8rem;
+  max-block-size: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* The editor is as tall as its place, however few its lines: it scrolls inside, and a press
+   below the last line reaches it. A grid's stretched item is what a height of 100% can be of. */
+.pg:popover-open > .pg-editor {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.pg:popover-open > .pg-editor::part(editor-view) {
+  block-size: 100%;
+  max-block-size: none;
+}
+.pg:popover-open > .pg-editor::part(editor-content) {
+  min-block-size: 100%;
+}
+/* Inside: the window's edge clips what is outside it. */
+.pg:popover-open > .pg-output:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Side by side: the toolbar over both, the code with what belongs to it, the output with its tabs. */
+@media (min-width: 60rem) {
+  .pg:popover-open {
+    display: grid;
+    grid-template: auto auto minmax(8rem, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    row-gap: 0;
+  }
+  .pg:popover-open > *,
+  .pg:popover-open > .pg-region > * {
+    grid-column: 1;
+  }
+  .pg:popover-open > .pg-toolbar {
+    grid-column: 1 / -1;
+  }
+  .pg:popover-open > .pg-editor {
+    grid-row: 2 / 4;
+  }
+  .pg:popover-open > .pg-region ~ .pg-editor {
+    grid-row: 3;
+  }
+  /* No output to show: the code alone, over both. */
+  .pg:popover-open > .pg-editor:not(:has(~ .pg-output)) {
+    grid-column: 1 / -1;
+  }
+  .pg:popover-open > .pg-tabs,
+  .pg:popover-open > .pg-output,
+  .pg:popover-open > .pg-output ~ .pg-region > * {
+    grid-column: 2;
+    border-inline-start: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+  }
+  .pg:popover-open > .pg-tabs {
+    grid-row: 2;
+    border-block-start: 0;
+  }
+  /* Down past the lines below the code; a row that holds nothing has no height. */
+  .pg:popover-open > .pg-output {
+    grid-row: 3 / span 8;
+  }
+}
