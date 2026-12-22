@@ -311,6 +311,12 @@ export interface Server {
   completion?(document: Document, position: Position): CompletionItem[] | Promise<CompletionItem[]>;
   /** One function per output id. */
   produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
+  /**
+   * The outputs, by id, whose runs and actions share one of something in the worker (D184): a patched
+   * `console`, an interpreter. Each begins when the one before has ended, and its time counts from
+   * then. An id with no function in `produce` is a `TypeError` of `serve()`.
+   */
+  inTurn?: readonly string[];
   action?(ctx: ActionContext): Produced | Promise<Produced>;
   /**
    * `playground/step` (feature `steps`, D95): where the checked text ends after the step, as a
@@ -541,6 +547,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const features = [...new Set([...(server.features ?? []), ...implied])];
   const listed = validate(featureList(MAX_FEATURES), features);
   if (!listed.ok) throw new TypeError(`serve: features: ${formatIssues(listed.issues)}`);
+  const none = server.inTurn?.find((id) => !Object.hasOwn(server.produce ?? {}, id));
+  if (none !== undefined) throw new TypeError(`serve: inTurn: no function for the output ${none}`);
   const { interrupt } =
     (globalThis as { playground?: { interrupt?: Int32Array } }).playground ?? {};
   const documents = new Map<string, Document>();
@@ -647,6 +655,27 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   };
   /** Says that a run begins, before it computes: the host then knows which runs have begun (D180). */
   const begins = (request: Id) => send(notification(METHOD.items.name, { request, items: [] }));
+  /** Settles once no run of an output of `inTurn` is under way or waits. */
+  let last: Promise<unknown> = Promise.resolve();
+  /**
+   * Computes a run of `output`: at once, or in its turn (D184), and then the run is not begun until
+   * then, so an interrupt is for the one that computes. One stopped while it waits never begins.
+   */
+  const compute = <T>(output: string, { id, signal }: Run, work: () => T | Promise<T>) => {
+    const starts = async (): Promise<T> => {
+      begins(id);
+      return work();
+    };
+    if (!server.inTurn?.includes(output)) return starts();
+    begun.delete(id);
+    const before = last;
+    const mine = new Promise<unknown>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new Cancelled()), { once: true });
+      void before.then(resolve);
+    }).then(() => begin(id, starts));
+    last = Promise.allSettled([before, mine]);
+    return mine;
+  };
   let initialized = false;
   let host: HostInfo = { features: [], kinds: [] };
   /** The worker's own requests of the host, each waiting for its answer (D97). */
@@ -799,8 +828,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     const open = doc(p);
     const own = p.context?.find((c) => c.role === "document");
     const after = p.context?.find((c) => c.role === "after");
-    begins(ctx.id);
-    const produced = await run({
+    const given: ProduceContext = {
       document: own ? sessionDocument(open, own.text, p.firstLine) : open,
       trigger: p.trigger,
       ...(p.range ? { range: p.range } : {}),
@@ -821,13 +849,13 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       step,
       signal,
       input: inputOf(ctx, p.stdin),
-    });
-    return settle(produced);
+    };
+    return settle(await compute(p.output, ctx, () => run(given)));
   });
   if (action)
-    on(METHOD.action, true, async (p, { id, emit, print, step, signal }) => {
-      begins(id);
-      const produced = await action({
+    on(METHOD.action, true, async (p, ctx) => {
+      const { emit, print, step, signal } = ctx;
+      const given: ActionContext = {
         document: doc(p),
         item: p.item,
         action: p.action,
@@ -837,8 +865,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         print,
         step,
         signal,
-      });
-      return settle(produced);
+      };
+      return settle(await compute(p.output, ctx, () => action(given)));
     });
   if (step)
     on(METHOD.step, true, async (p, { signal }) => {

@@ -122,20 +122,10 @@ So keep nothing about "the run" in one place for the whole worker: who prints, a
 interpreter's standard output, the reader's line. Either
 
 - **give each run its own state**: an instance of the runtime, a `print` that belongs to the run; or
-- **begin a run when the one before has ended**, where the runtime has one of something:
-
-  ```ts
-  let last: Promise<unknown> = Promise.resolve();
-  /** Begins `run` once each run before it has ended, however it ended. */
-  function inTurn<T>(run: () => Promise<T>): Promise<T> {
-    const mine = last.then(run, run);
-    last = mine;
-    return mine;
-  }
-  ```
-
-  Every output that uses the runtime goes through the same queue. A run that was stopped while it
-  waited need not begin: look at `ctx.signal` first.
+- **begin a run when the one before has ended**, where the runtime has one of something. In TypeScript:
+  `serve({ …, inTurn: ["run"] })` names the outputs that use it (D184). Without `serve()`, keep a queue,
+  begin no run that was stopped while it waited, and say that a run begins (protocol §4.4) at its turn
+  only: its time counts from then.
 
 Prefer the first: in a queue, one program that waits for its reader holds up every other playground.
 The kit sends runs at the same time and compares each with itself alone.

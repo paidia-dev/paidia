@@ -308,21 +308,12 @@ export async function execServer(
     return stopped ? "error" : ("ok" as const);
   }
 
-  let before: Promise<unknown> = Promise.resolve();
-  /** `produce` once the run before has ended; a run that was stopped meanwhile does not begin. */
-  const inTurn = (output: string, ctx: ProduceContext) => {
-    const mine = before.then(() =>
-      ctx.signal.aborted || ended?.aborted ? ("error" as const) : produce(output, ctx),
-    );
-    before = mine.catch(() => {});
-    return mine;
-  };
-
   return {
     name: "exec",
     outputs,
+    inTurn: outputs.map((o) => o.id),
     produce: Object.fromEntries(
-      outputs.map((o) => [o.id, (ctx: ProduceContext) => inTurn(o.id, ctx)]),
+      outputs.map((o) => [o.id, (ctx: ProduceContext) => produce(o.id, ctx)]),
     ),
   };
 }

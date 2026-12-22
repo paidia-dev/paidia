@@ -74,6 +74,75 @@ describe("serve", () => {
     expect(begun).toEqual([2, 5].map((request) => ({ request, items: [] })));
   });
 
+  it("begins a run of an output of `inTurn` when the one before has ended, and another output's at once (D184)", async () => {
+    const interrupt = new Int32Array(2);
+    vi.stubGlobal("playground", { interrupt });
+    const out: Record<string, unknown>[] = [];
+    let receive: (text: string) => void = () => {};
+    const ends: (() => void)[] = [];
+    const ran: string[] = [];
+    const produce = {
+      run: async ({ document }: ProduceContext) => {
+        ran.push(document.text);
+        await new Promise<void>((resolve) => ends.push(resolve));
+        return "ok" as const;
+      },
+      live: () => "ok" as const,
+    };
+    const endpoint = {
+      post: (m: string) => void out.push(JSON.parse(m) as Record<string, unknown>),
+      listen: (h: (text: string) => void) => {
+        receive = h;
+      },
+    };
+    expect(() => serve({ name: "toy", produce, inTurn: ["rum"] }, endpoint)).toThrow(TypeError);
+    serve({ name: "toy", produce, inTurn: ["run"] }, endpoint);
+    const send = (message: object) => receive(JSON.stringify({ jsonrpc: "2.0", ...message }));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const run = (id: number, output: string) =>
+      send({
+        id,
+        method: "playground/produce",
+        params: { output, textDocument: { uri }, trigger: "run" },
+      });
+    const begun = () =>
+      out
+        .filter((m) => m["method"] === "playground/items")
+        .map((m) => (m["params"] as { request: number }).request);
+    send({ id: 1, method: "initialize", params: {} });
+    send({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 1, text: "old" } },
+    });
+    run(2, "run");
+    await tick();
+    run(3, "run");
+    run(4, "run");
+    run(5, "live");
+    await tick();
+    // The word of an interrupt names the one that computes, as the others are not begun (D165).
+    expect({ begun: begun(), word: interrupt[1] }).toEqual({ begun: [2, 5], word: 2 });
+
+    // One stopped while it waits is answered then, and the one behind it still waits for the first.
+    send({ method: "$/cancelRequest", params: { id: 3 } });
+    // An edit meanwhile: a run is of the text it was asked for.
+    send({
+      method: "textDocument/didChange",
+      params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: "new" }] },
+    });
+    await tick();
+    expect(out.find((m) => m["id"] === 3)).toMatchObject({ error: { code: -32800 } });
+    expect(begun()).toEqual([2, 5]);
+
+    ends[0]?.();
+    await tick();
+    expect({ begun: begun(), word: interrupt[1] }).toEqual({ begun: [2, 5, 4], word: 4 });
+    ends[1]?.();
+    await tick();
+    expect(ran).toEqual(["old", "old"]);
+    vi.unstubAllGlobals();
+  });
+
   it("keeps the protocol's limits: cuts a long print, and ends a run with an item it cannot send, never throwing from emit (D163)", async () => {
     const out: Record<string, unknown>[] = [];
     const lengths: number[] = [];
