@@ -25,6 +25,7 @@ import type {
 import {
   applyChanges,
   checkRunInputs,
+  type DocumentContext,
   encodeFrame,
   ErrorCodes,
   FrameDecoder,
@@ -43,6 +44,7 @@ import {
   MAX_MESSAGE_LENGTH,
   METHOD,
   type Method,
+  NO_CONTEXT,
   notification,
   openEscapeAt,
   optionValues,
@@ -63,6 +65,18 @@ export interface Document {
   languageId: string;
   version: number;
   text: string;
+  /**
+   * The files beside the reader's code (D179), as a run's `ctx.files`. The host tells them, and the
+   * three members below, only to a worker that names the feature `documentContext`: without it
+   * there are none, and all of the text is the reader's.
+   */
+  files: { name: string; text: string }[];
+  /** The line, from 0, where the reader's code starts, after a hidden setup and prelude. */
+  firstLine: number;
+  /** The offset where the reader's code starts, in UTF-16 units. */
+  codeStart: number;
+  /** The offset where it ends: what follows is hidden text. */
+  codeEnd: number;
 }
 
 export type { Position };
@@ -257,7 +271,7 @@ export interface Serving {
    * Ranges that touch or overlap are sent as one, and past `MAX_CHECKING_RANGES` the rest as one
    * span with the last: what is still checked is never said to be checked.
    */
-  checking(document: Document, ranges: Range[]): void;
+  checking(document: Pick<Document, "uri" | "version">, ranges: Range[]): void;
   /**
    * The worker's interrupt word (docs/protocol.md §4.4, D165), for a runtime that can poll one while
    * it computes: the host stores 2 at index 0 when the run named at index 1 is cancelled or out of
@@ -280,7 +294,8 @@ export interface Server {
   /** The outputs, exactly as in the manifest. */
   outputs?: OutputDecl[];
   /**
-   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1). `steps`,
+   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1), a
+   * language server's `documentContext` (D179) for one. `steps`,
    * `inspect` and `viewRange` are named for the server that has `step`, `inspect` or `viewRange`.
    * Left out of the capability when empty, so a worker that names none is as version 1 was. A list
    * the host would not read (a name not of a feature's form, a letter then up to 31 letters and
@@ -497,6 +512,22 @@ function encode(method: string, message: object): string {
   return text;
 }
 
+/**
+ * The document of a run in a session (D98): `text`, the end of the open document's, whose start
+ * ran before; the reader's code starts at line `firstLine` of it.
+ */
+function sessionDocument(open: Document, text: string, firstLine = 0): Document {
+  const ran = open.text.length - text.length;
+  return {
+    ...open,
+    text,
+    // 0 where the host told no context.
+    firstLine: Math.min(open.firstLine, firstLine),
+    codeStart: Math.max(0, open.codeStart - ran),
+    codeEnd: open.codeEnd - ran,
+  };
+}
+
 /** Runs `server` on `endpoint` until the worker ends; gives what it sends of its own accord. */
 export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Serving {
   const implied = [
@@ -510,6 +541,16 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const { interrupt } =
     (globalThis as { playground?: { interrupt?: Int32Array } }).playground ?? {};
   const documents = new Map<string, Document>();
+  /** What goes with each document (D179), told before the text it is for. */
+  const contexts = new Map<string, DocumentContext>();
+  /** The document of a text just told. */
+  const documentOf = (
+    told: Pick<Document, "uri" | "languageId" | "version" | "text">,
+  ): Document => {
+    const { files, firstLine, codeStart, afterLength } = contexts.get(told.uri) ?? NO_CONTEXT;
+    const codeEnd = Math.max(codeStart, told.text.length - afterLength);
+    return { ...told, files, firstLine, codeStart, codeEnd };
+  };
   const running = new Map<Id, AbortController>();
   /**
    * What the worker has begun and not ended: a request, by its id, or a check of a document. Not a
@@ -708,12 +749,12 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       ...(server.completion ? { completionProvider: {} } : {}),
       ...server.capabilities,
     };
-    if (server.outputs)
+    if (server.outputs || features.length > 0)
       capabilities["experimental"] = {
         ...(capabilities["experimental"] as object | undefined),
         playground: {
           version: PROTOCOL_VERSION,
-          outputs: server.outputs,
+          outputs: server.outputs ?? [],
           ...(features.length > 0 ? { features } : {}),
         },
       };
@@ -751,7 +792,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     const own = p.context?.find((c) => c.role === "document");
     const after = p.context?.find((c) => c.role === "after");
     const produced = await run({
-      document: own ? { ...open, text: own.text } : open,
+      document: own ? sessionDocument(open, own.text, p.firstLine) : open,
       trigger: p.trigger,
       ...(p.range ? { range: p.range } : {}),
       context: (p.context ?? []).filter((c): c is ContextFile => !SERVED_APART.has(c.role)),
@@ -819,22 +860,29 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   });
 
   on(METHOD.didOpen, true, ({ textDocument: { uri, languageId, version, text } }) => {
-    const document = { uri, languageId, version, text };
+    const document = documentOf({ uri, languageId, version, text });
     documents.set(uri, document);
     void publish(document).catch(() => {});
   });
   on(METHOD.didChange, true, ({ textDocument, contentChanges }) => {
     const old = documents.get(textDocument.uri);
     if (!old) return;
-    const document = {
-      ...old,
+    const document = documentOf({
+      uri: old.uri,
+      languageId: old.languageId,
       version: textDocument.version,
       text: applyChanges(old.text, contentChanges as Parameters<typeof applyChanges>[1]),
-    };
+    });
     documents.set(old.uri, document);
     void publish(document).catch(() => {});
   });
-  on(METHOD.didClose, true, ({ textDocument }) => void documents.delete(textDocument.uri));
+  on(METHOD.didClose, true, ({ textDocument }) => {
+    documents.delete(textDocument.uri);
+    contexts.delete(textDocument.uri);
+  });
+  on(METHOD.documentContext, true, ({ textDocument, ...context }) => {
+    contexts.set(textDocument.uri, context);
+  });
   on(METHOD.cancelRequest, true, ({ id }) => running.get(id)?.abort());
   on(METHOD.release, true, ({ refs, sessions }) => server.release?.(refs, sessions ?? []));
   on(METHOD.exit, false, () => (globalThis as { close?: () => void }).close?.());

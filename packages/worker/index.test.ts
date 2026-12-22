@@ -8,7 +8,7 @@ import {
   type Range,
 } from "../protocol/index.ts";
 import { type Item, parseAnsi } from "../protocol/public.ts";
-import { type ProduceContext, RpcError, type Serving, serve } from "./index.ts";
+import { type Document, type ProduceContext, RpcError, type Serving, serve } from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
 function start() {
@@ -551,6 +551,95 @@ describe("sessions (D98)", () => {
       ["reset", undefined],
       ["release", [], ["nb"]],
       ["release", ["r"], []],
+    ]);
+  });
+});
+
+describe("a document's context (D179)", () => {
+  /** A server with no outputs, as a language server beside a runner is, and one run in a session. */
+  function begin() {
+    const out: Record<string, unknown>[] = [];
+    const seen: Document[] = [];
+    let receive: (text: string) => void = () => {};
+    serve(
+      {
+        name: "toy",
+        features: ["documentContext"],
+        diagnose: (document) => {
+          seen.push(document);
+          return [];
+        },
+        produce: {
+          run: ({ document }) => {
+            seen.push(document);
+            return "ok";
+          },
+        },
+      },
+      {
+        post: (m) => out.push(JSON.parse(m) as Record<string, unknown>),
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    const tell = (method: string, params: object) =>
+      receive(JSON.stringify({ jsonrpc: "2.0", method, params }));
+    const ask = (method: string, params: object) =>
+      receive(JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }));
+    ask("initialize", {});
+    return { out, seen, tell, ask };
+  }
+  const open = (text: string) => ({ textDocument: { uri, languageId: "toy", version: 1, text } });
+  const context = (files: object[], over: object = {}) => ({
+    textDocument: { uri, version: 1 },
+    firstLine: 1,
+    codeStart: 4,
+    afterLength: 3,
+    files,
+    ...over,
+  });
+
+  it("goes with the text after it: kept while the reader types, whole each time, gone with the document", async () => {
+    const { out, seen, tell, ask } = begin();
+    const lib = { name: "lib/x.h", text: "int x;" };
+    // Told before the document is open; the file's text is no document.
+    tell("playground/documentContext", context([lib]));
+    tell("textDocument/didOpen", open("pre\ncode\n;;"));
+    const change = (text: string, version: number) =>
+      tell("textDocument/didChange", {
+        textDocument: { uri, version },
+        contentChanges: [{ text }],
+      });
+    change("pre\ncodes\n;;", 2);
+    // A run in a session gets the end of the document: its places are counted in that text.
+    ask("playground/produce", {
+      output: "run",
+      textDocument: { uri },
+      trigger: "run",
+      context: [{ name: "run", text: "codes\n;;", role: "document" }],
+    });
+    // A name that leaves the directory refuses the whole: what was told before stays.
+    tell("playground/documentContext", context([{ name: "../x.h", text: "" }]));
+    change("pre\ncodes!\n;;", 3);
+    tell("playground/documentContext", context([], { afterLength: 0 }));
+    change("pre\ncode", 4);
+    tell("textDocument/didClose", { textDocument: { uri } });
+    tell("textDocument/didOpen", open("code"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(out.find((m) => m["id"] === 1)).toMatchObject({
+      result: {
+        capabilities: { experimental: { playground: { features: ["documentContext"] } } },
+      },
+    });
+    const at = { firstLine: 1, codeStart: 4 };
+    expect(seen).toMatchObject([
+      { files: [lib], ...at, codeEnd: 8 },
+      { files: [lib], ...at, codeEnd: 9 },
+      { files: [lib], firstLine: 0, codeStart: 0, codeEnd: 5, text: "codes\n;;" },
+      { files: [lib], ...at, codeEnd: 10 },
+      { files: [], ...at, codeEnd: 8 },
+      { files: [], firstLine: 0, codeStart: 0, codeEnd: 4 },
     ]);
   });
 });
