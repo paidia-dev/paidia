@@ -10,6 +10,7 @@
  *   already in order, with `moveBefore()` where the browser has it (it keeps focus and a frame's
  *   document) and `insertBefore()` elsewhere.
  * - `outputSink()` appends text to the last text node and writes once per animation frame.
+ * - `turning()` makes a button one that its press turns into the way back (D171).
  */
 
 export type Child = Node | string | null | undefined | false;
@@ -248,6 +249,66 @@ export function outputSink(target: Node): Sink {
     destroy() {
       cancel?.();
       cancel = undefined;
+    },
+  };
+}
+
+// ---- a button that is its own way back
+
+/**
+ * How long the button takes no press once one turned it, the usual time of a double click: the second
+ * click, or a phone's second tap, was meant for what the button was before. A system may give a
+ * double click longer, which the click's `detail` tells, but not of two taps.
+ */
+const TURNED_MS = 500;
+
+export interface Turning {
+  /** The button is the way back now. */
+  readonly turned: boolean;
+  /** Whether a click is meant for what the button is now. */
+  takes(event: MouseEvent): boolean;
+  /** Makes it the way back, or not any more; `false` when it is that already. */
+  turn(back: boolean): boolean;
+}
+
+/**
+ * Makes `button`, which holds the labels `first` and `back`, one whose press makes it the way back
+ * (D171, D172): Reset, then Undo reset; "Use the solution", then Undo. It stays the same element, so
+ * the focus stays where the reader pressed. Both labels are stacked in it, the one not shown hidden,
+ * so its box is the same with either (`.pg-says`, D143).
+ */
+export function turning(button: HTMLElement, first: HTMLElement, back: HTMLElement): Turning {
+  let turned = false;
+  /** The button was pressed and has not turned since. */
+  let pressed = false;
+  /** When it last did, if a press was the cause. */
+  let at: number | undefined;
+  const show = (label: HTMLElement, shown: boolean): void => {
+    set(label, "class", shown ? undefined : "pg-ghost");
+    set(label, "aria-hidden", shown ? undefined : "true");
+  };
+  show(back, false);
+  // Nor does a key held down press what the button has become.
+  button.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  });
+  return {
+    get turned() {
+      return turned;
+    },
+    takes(event) {
+      if (at !== undefined && (event.detail > 1 || event.timeStamp - at < TURNED_MS)) return false;
+      pressed = true;
+      return true;
+    },
+    turn(now) {
+      if (now === turned) return false;
+      turned = now;
+      at = pressed ? performance.now() : undefined;
+      pressed = false;
+      show(first, !turned);
+      show(back, turned);
+      return true;
     },
   };
 }

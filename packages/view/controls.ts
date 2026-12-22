@@ -26,7 +26,7 @@ import {
 import type { Playground } from "../core/facade.ts";
 import type { MessageKey, Translator } from "../core/i18n.ts";
 import { prepareEngine } from "../kernel/index.ts";
-import { h, set, setText } from "./dom.ts";
+import { h, set, setText, turning } from "./dom.ts";
 import { shortcutOf } from "./keys.ts";
 
 /**
@@ -126,13 +126,6 @@ export const standsIn = (name: string, names: readonly string[]): boolean =>
   names.some((other) => STANDS_IN[other]?.name === name);
 
 /**
- * How long a button takes no press once one made it another control's (D171), the usual time of a
- * double click: the second click, or a phone's second tap, was meant for the control it was before.
- * A system may give a double click longer, which the click's `detail` tells, but not of two taps.
- */
-const SWAPPED_MS = 500;
-
-/**
  * The controls whose press leaves the focus where it is (D171): in the editor, so that a phone's
  * keyboard neither closes nor opens. One that cannot be pressed now says so and is not `disabled`,
  * which would take the focus from the editor at a tap, or from the button itself at its last step.
@@ -158,12 +151,6 @@ function drawButton(
 ): DrawnControl {
   const labelText = document.createTextNode("");
   const other = STANDS_IN[name];
-  /** The other control has the button, as it is drawn: the press is what the reader read. */
-  let instead = false;
-  /** The button was pressed and has not changed hands since. */
-  let pressed = false;
-  /** When it last did, if a press was the cause. */
-  let swapped: number | undefined;
   const otherText = document.createTextNode("");
   const slot = h("slot", { name: `${part}-label` }, labelText);
   // The other control's icon, else this one's.
@@ -176,7 +163,7 @@ function drawButton(
   const ghosts = says.map(ghost);
   // A button that another control has for a while holds both labels, the site's own too (D171).
   const mine = h("span", {}, slot);
-  const theirs = other && ghost();
+  const theirs = other && h("span", {});
   theirs?.append(h("slot", { name: `${other?.name}-label` }, otherText));
   const stacked = theirs ? [theirs] : says.length > 0 ? [rest, ...ghosts] : undefined;
   const label = stacked
@@ -192,10 +179,9 @@ function drawButton(
       part,
       "aria-keyshortcuts": shortcutOf(name),
       onclick: (event: MouseEvent) => {
-        if (swapped !== undefined && (event.detail > 1 || event.timeStamp - swapped < SWAPPED_MS))
-          return;
-        pressed = true;
-        if (other && instead) {
+        if (turns && !turns.takes(event)) return;
+        // The other control has the button, as it is drawn: the press is what the reader read.
+        if (other && turns?.turned) {
           void pressControl(env.pg, other.name, event, env.facts());
           return;
         }
@@ -206,11 +192,7 @@ function drawButton(
     icon,
     label,
   );
-  // Nor does a key held down press what the button has become.
-  if (other)
-    button.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && event.repeat) event.preventDefault();
-    });
+  const turns = theirs && turning(button, mine, theirs);
   const keeps = KEEPS_FOCUS.has(name);
   if (keeps) button.addEventListener("mousedown", (event) => event.preventDefault());
   // On the way to a control that starts the workers, the engine's code (D141): nothing else.
@@ -228,25 +210,15 @@ function drawButton(
       hidden = s.hidden === true;
       if (hidden) return;
       setText(labelText, s.label);
-      if (other && theirs) {
+      if (other && turns) {
         const t = env.translator();
         setText(otherText, t(other.label));
-        if (other.applies(env.pg) !== instead) {
-          instead = !instead;
-          swapped = pressed ? performance.now() : undefined;
-          pressed = false;
-          if (instead) void loadControl(other.name);
-          for (const [span, shown] of [
-            [mine, !instead],
-            [theirs, instead],
-          ] as const) {
-            set(span, "class", shown ? undefined : "pg-ghost");
-            set(span, "aria-hidden", shown ? undefined : "true");
-          }
-          set(icon, "name", `${instead ? other.name : part}-icon`);
-          set(button, "part", instead ? `${part} ${other.name}` : part);
+        if (turns.turn(other.applies(env.pg))) {
+          if (turns.turned) void loadControl(other.name);
+          set(icon, "name", `${turns.turned ? other.name : part}-icon`);
+          set(button, "part", turns.turned ? `${part} ${other.name}` : part);
         }
-        if (instead) s = { label: otherText.data, words: t(other.words) };
+        if (turns.turned) s = { label: otherText.data, words: t(other.words) };
       }
       const words = s.words ?? (s.detail ? `${s.label} ${s.detail}` : s.label);
       if (says.length > 0) {
