@@ -97,7 +97,7 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
-import { askSite, ORIGIN, siteOrigin } from "./online.ts";
+import { askSite, ORIGIN, OutOfTime, siteOrigin } from "./online.ts";
 import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
 
 export interface VerifyOptions
@@ -269,40 +269,99 @@ export function allows(policy: string, directive: string, source: string): boole
   return list.includes("*") && /^https?:|^'self'$/.test(source);
 }
 
+/** A tag of a document: its text, its name in lower case (`/head` for an end tag), where it starts. */
+interface Tag {
+  name: string;
+  tag: string;
+  at: number;
+}
+
+/** The elements whose content is text, where no tag and no comment counts. */
+const TEXT = new Set(["script", "style", "title", "textarea"]);
+
 /**
- * The enforced policies of the meta elements in `html`: `http-equiv` exactly
- * `content-security-policy` (not `…-report-only`, which enforces nothing).
+ * The tags of `html` outside its comments, in order. One pass that never starts again: what a server
+ * sends may be large and of any shape, and the time grows with its length alone.
  */
-function metaPolicies(html: string): string[] {
-  const found: string[] = [];
-  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
-    if (!/http-equiv\s*=\s*(["']?)content-security-policy\1(?=[\s/>])/i.test(tag)) continue;
-    const content = /content\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
-    const value = content?.[1] ?? content?.[2];
-    if (value !== undefined)
-      found.push(
-        value
-          .replaceAll("&#39;", "'")
-          .replaceAll("&#x27;", "'")
-          .replaceAll("&quot;", '"')
-          .replaceAll("&amp;", "&"),
-      );
+function* tagsOf(html: string): Generator<Tag> {
+  const start = /<([/!]?[a-z][^\s/>]*)/iy;
+  for (let at = html.indexOf("<"); at >= 0; at = html.indexOf("<", at)) {
+    if (html.startsWith("<!--", at)) {
+      const end = html.indexOf("-->", at + 2); // `<!-->` is a whole comment
+      if (end < 0) return;
+      at = end + 3;
+      continue;
+    }
+    start.lastIndex = at;
+    const name = start.exec(html)?.[1]?.toLowerCase();
+    if (name === undefined) {
+      at++;
+      continue;
+    }
+    const end = html.indexOf(">", at);
+    if (end < 0) return;
+    const tag = html.slice(at, end + 1);
+    yield { name, tag, at };
+    at = end + 1;
+    if (!TEXT.has(name) || tag.endsWith("/>")) continue;
+    const close = new RegExp(`</${name}`, "gi");
+    close.lastIndex = at;
+    const closed = close.exec(html);
+    if (closed === null) return;
+    at = closed.index;
   }
-  return found;
 }
 
 /**
- * The meta policies a page enforces: those of its head, as a browser reads one (a meta policy
- * in the body, a comment, `noscript` or `template` enforces nothing).
+ * The policy of a meta element that enforces one: `http-equiv` exactly
+ * `content-security-policy` (not `…-report-only`, which enforces nothing).
  */
-function pageMetaPolicies(html: string): string[] {
-  const text = html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(noscript|template)\b[\s\S]*?<\/\1\s*>/gi, "");
-  const start = /<head\b[^>]*>/i.exec(text);
-  const from = start ? start.index + start[0].length : 0;
-  const end = text.slice(from).search(/<\/head\s*>|<body\b/i);
-  return metaPolicies(end < 0 ? text.slice(from) : text.slice(from, from + end));
+function metaPolicy(tag: string): string | undefined {
+  if (!/http-equiv\s*=\s*(["']?)content-security-policy\1(?=[\s/>])/i.test(tag)) return undefined;
+  const content = /content\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+  return (content?.[1] ?? content?.[2])
+    ?.replaceAll("&#39;", "'")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&");
+}
+
+/** Where a document's head starts: after the last of these that it has. */
+const ROOTS = ["!doctype", "html", "head"];
+
+/**
+ * What a document's head says of its policy. `metas`: the meta policies it enforces, as a browser
+ * reads a head (one in the body, a comment, `noscript` or `template` enforces nothing). `first`: the
+ * one it enforces from its start, by its first element after a `<meta charset>`; undefined where
+ * something else comes first.
+ */
+function headPolicies(html: string): { metas: string[]; first: string | undefined } {
+  let root = -1;
+  let metas: string[] = [];
+  let first: Tag | undefined;
+  let ended = false;
+  /** The element whose content does not count. */
+  let skipped: string | undefined;
+  for (const found of tagsOf(html)) {
+    const { name, tag } = found;
+    if (ROOTS.indexOf(name) > root) {
+      root = ROOTS.indexOf(name);
+      first = undefined;
+      if (name === "head") [metas, ended, skipped] = [[], false, undefined];
+      continue;
+    }
+    if (/^[a-z]/.test(name) && !(name === "meta" && /\bcharset\s*=/i.test(tag))) first ??= found;
+    if (ended && first !== undefined && root === ROOTS.length - 1) break;
+    if (skipped !== undefined) {
+      if (name === `/${skipped}`) skipped = undefined;
+    } else if (name === "noscript" || name === "template") skipped = name;
+    else if (name === "/head" || name === "body") ended = true;
+    else if (name === "meta" && !ended) {
+      const policy = metaPolicy(tag);
+      if (policy !== undefined) metas.push(policy);
+    }
+  }
+  return { metas, first: first?.name === "meta" ? metaPolicy(first.tag) : undefined };
 }
 
 /** Each policy of a header's value: a comma separates two policies (CSP 3, §4.1). */
@@ -339,10 +398,24 @@ function setting(headers: Sent, header: string): string | undefined {
  * `upgrade()` makes one (`pre > code` with a `language-` class) on a page with a module script. An
  * element a script makes is not seen.
  */
-const runsCode = (html: string): boolean =>
-  /<paidia-playground\b/i.test(html) ||
-  (/<pre\b[^>]*>\s*<code\b[^>]*\bclass\s*=\s*["']?[^"'>]*\blanguage-/i.test(html) &&
-    /<script\b[^>]*\btype\s*=\s*["']?module\b/i.test(html));
+function runsCode(html: string): boolean {
+  if (/<paidia-playground\b/i.test(html)) return true;
+  if (!html.includes("language-")) return false;
+  let block = false;
+  let module = false;
+  /** Where the `<pre>` ends that only space separates from the next tag. */
+  let pre: number | undefined;
+  for (const { name, tag, at } of tagsOf(html)) {
+    if (name === "script") module ||= /\btype\s*=\s*["']?module\b/i.test(tag);
+    if (name === "code" && pre !== undefined && html.slice(pre, at).trim() === "") {
+      const value = /(?<![\w-])class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]*))/i.exec(tag);
+      block ||= /\blanguage-/.test(value?.[1] ?? value?.[2] ?? value?.[3] ?? "");
+    }
+    if (block && module) return true;
+    pre = name === "pre" ? at + tag.length : undefined;
+  }
+  return false;
+}
 
 /** Whether a page holds a playground: one that runs code, or `<paidia-items>`. */
 const holdsPlayground = (html: string): boolean => /<paidia-items\b/i.test(html) || runsCode(html);
@@ -505,28 +578,6 @@ const framesCheck: Check = async ({ dir, index }) => {
 /** Directives a policy in a `<meta>` element ignores (CSP 3, "Delivery of policy in a meta element"). */
 const META_IGNORED = ["frame-ancestors", "report-uri", "report-to", "sandbox"];
 
-/** The tags of a document's head, from its start: `<head>` when there is one. */
-function headTags(html: string): { name: string; tag: string }[] {
-  const text = html.replace(/<!--[\s\S]*?-->/g, "");
-  const head = /<head\b[^>]*>/i.exec(text);
-  const root = head ?? /<html\b[^>]*>/i.exec(text) ?? /<!doctype[^>]*>/i.exec(text);
-  const rest = root ? text.slice(root.index + root[0].length) : text;
-  return [...rest.matchAll(/<([a-zA-Z][^\s>/]*)[^>]*>/g)].map((m) => ({
-    name: (m[1] ?? "").toLowerCase(),
-    tag: m[0],
-  }));
-}
-
-/**
- * The meta policy a document enforces from its start: the first element of its
- * head, after a `<meta charset>`. Undefined where something else comes first.
- */
-function firstMetaPolicy(html: string): string | undefined {
-  const tags = headTags(html);
-  const first = tags.find((t) => !(t.name === "meta" && /\bcharset\s*=/i.test(t.tag)));
-  return first && first.name === "meta" ? metaPolicies(first.tag)[0] : undefined;
-}
-
 /** Each frame document: its own meta policy first, with no network source. */
 const frameDocumentsCheck: Check = async ({ dir, index }) => {
   const findings: Finding[] = [];
@@ -535,7 +586,7 @@ const frameDocumentsCheck: Check = async ({ dir, index }) => {
     const html = await readFile(join(dir, path), "utf8").catch(() => undefined);
     if (html === undefined) continue; // framesCheck says so
     const name = `frame ${policy} meta policy`;
-    const csp = firstMetaPolicy(html);
+    const csp = headPolicies(html).first;
     if (csp === undefined) {
       findings.push(fail(name, `${path} has no Content-Security-Policy meta as its first element`));
       continue;
@@ -605,7 +656,7 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
       else if (other !== script)
         problems.push(`its script differs from the other ${group} frames'`);
     }
-    const csp = firstMetaPolicy(html);
+    const csp = headPolicies(html).first;
     if (csp === undefined || !policyMatches(kind, csp, listed ? connectSrc(network) : []))
       problems.push(`its policy is not the ${kind} frame's`);
     else if (script !== undefined) {
@@ -738,7 +789,7 @@ async function builtRules(loaded: Loaded): Promise<Rule[]> {
   const frames: FrameHeaders = {};
   for (const { policy, path, isolated } of listedFrames(index)) {
     const html = await readFile(join(dir, path), "utf8").catch(() => undefined);
-    const meta = html === undefined ? undefined : firstMetaPolicy(html);
+    const meta = html === undefined ? undefined : headPolicies(html).first;
     if (meta !== undefined)
       frames[policy] = {
         header: `${meta}; sandbox allow-scripts`,
@@ -1082,8 +1133,7 @@ async function* pagesOf({ site, dir, base, prefix }: Files) {
 
 /** What the checks read of a page's HTML. */
 const readPage = (html: string) => ({
-  metas: pageMetaPolicies(html),
-  first: firstMetaPolicy(html),
+  ...headPolicies(html),
   runs: runsCode(html),
 });
 
@@ -1112,35 +1162,43 @@ async function servedByFiles(files: Files): Promise<Reading> {
 async function servedByServer(files: Files, origin: string): Promise<Reading> {
   const { dir, base, host } = files;
   const request = askSite(origin);
-  /** The answer to `url`; why there is none, or none of use, as its `problem`. */
-  const ask = async (url: string) => {
+  /** What was not read in the time for the whole run, and the error that says so. */
+  const late: string[] = [];
+  let over: OutOfTime | undefined;
+  /** The answer to `url`, its body up to a size; why there is none, or none of use, as its `problem`. */
+  const ask = async (url: string, atMost = MAX_FILE_BYTES) => {
     try {
-      const { status, headers, body } = await request(url);
+      const { status, headers, body, cut } = await request(url, atMost);
       return status === 200
-        ? { headers, body }
+        ? { headers, body, cut }
         : { headers: undefined, problem: `is answered with status ${status}` };
     } catch (error) {
+      if (error instanceof OutOfTime) {
+        late.push(url);
+        over = error;
+      }
       return { headers: undefined, problem: messageOf(error), failed: true };
     }
   };
-  /** Why `body` is not the directory's `file`; that it has none is another check's finding. */
-  const differs = async (file: string, body: Buffer) => {
+  /** The answer that must be the directory's `file`; that it has none is another check's finding. */
+  const askFile = async (url: string, file: string) => {
     const own = await readFile(join(dir, file)).catch(() => undefined);
-    return own === undefined || own.equals(body)
-      ? undefined
-      : `is not the directory's ${file}, byte for byte: another version is live, or something in front of the site rewrites it`;
+    const answer = await ask(url, own?.length);
+    if (answer.body === undefined || own === undefined || (!answer.cut && own.equals(answer.body)))
+      return answer;
+    const longer = `(it is longer than the file's ${own.length} bytes: read no further)`;
+    const problem = `is not the directory's ${file}, byte for byte${answer.cut ? ` ${longer}` : ""}: another version is live, or something in front of the site rewrites it`;
+    return { ...answer, problem };
   };
 
   // First alone: a site that does not answer it is not asked for the rest.
   const at = `${base}index.json`;
-  const index = await ask(at);
+  const index = await askFile(at, "index.json");
   if (index.body === undefined) throw new Error(`${origin}${at} ${index.problem}`);
-  const other = await differs("index.json", index.body);
 
   const documents = (await documentsOf(files)).flatMap(({ name, file, guarded, paths }) =>
     paths.map(async (path, i): Promise<ServedDocument[]> => {
-      const { headers, body, problem: none, failed } = await ask(path);
-      const problem = none ?? (body && (await differs(file, body)));
+      const { headers, problem, failed } = await askFile(path, file);
       // Not every host serves the second path: only an answer that is the document counts there.
       return i > 0 && problem !== undefined && !failed
         ? []
@@ -1154,10 +1212,15 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
     const file = rules && headersAt(path, rules);
     const problems: string[] = [];
     for (const url of urls) {
-      const { headers, body, problem, failed } = await ask(url);
-      const html = body?.toString("utf8") ?? "";
+      const { headers, body, cut, problem, failed } = await ask(url);
+      const html = cut ? "" : (body?.toString("utf8") ?? "");
       if (holdsPlayground(html)) return { path, headers, file, ...readPage(html) };
-      problems.push(problem ?? "is answered with no playground on it: another version is live");
+      problems.push(
+        problem ??
+          (cut
+            ? `is longer than ${MAX_FILE_BYTES / 2 ** 20} MiB: read no further`
+            : "is answered with no playground on it: another version is live"),
+      );
       if (failed) break;
     }
     return { path, headers: undefined, file, ...readPage(""), problem: problems[0] };
@@ -1165,15 +1228,26 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
   const pages: Promise<ServedPage>[] = [];
   for await (const { path, urls } of pagesOf(files)) pages.push(page(path, urls));
 
-  return {
+  const findings = [
+    index.problem === undefined
+      ? ok(`index.json at ${at}`, "the server answers the directory's, byte for byte")
+      : fail(`index.json at ${at}`, index.problem),
+  ];
+  const read = {
     documents: (await Promise.all(documents)).flat(),
     pages: await Promise.all(pages),
-    findings: [
-      other === undefined
-        ? ok(`index.json at ${at}`, "the server answers the directory's, byte for byte")
-        : fail(`index.json at ${at}`, other),
-    ],
   };
+  if (over === undefined) return { ...read, findings };
+  // Once, in place of a finding for each address.
+  const more = late.length > 10 ? ` and ${late.length - 10} more` : "";
+  findings.push(
+    fail(
+      `the site at ${origin}`,
+      `${over.message} with ${late.length} addresses not read: ${late.slice(0, 10).join(", ")}${more}`,
+    ),
+  );
+  const inTime = ({ problem }: Served) => problem !== over?.message;
+  return { documents: read.documents.filter(inTime), pages: read.pages.filter(inTime), findings };
 }
 
 /** Loads the directory and runs every check. */

@@ -1167,7 +1167,7 @@ const VERIFY = command({
       type: "string",
       value: "<origin>",
       description:
-        "Ask the live site at <origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone.",
+        "Ask the live site at <origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most.",
     },
     ...RENDER_OPTIONS,
   },

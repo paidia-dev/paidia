@@ -1,9 +1,10 @@
 /**
  * Asks a live site for its documents, for `paidia verify --online` (docs/plan.md D68): what the
  * host, and whatever stands in front of it, sends a reader. It only reads: `GET` with no cookie and
- * no credentials, under a client name that says nothing of who asks, a few requests at a time, each
- * within a time limit. Every request goes to the one origin: a redirect elsewhere is an error, not
- * followed.
+ * no credentials, under a client name that says nothing of who asks, a few requests at a time. A
+ * request has a time limit and so has the whole run, and a body is read up to a size: what is at the
+ * origin may hang or never end. Every request goes to the one origin: a redirect elsewhere is an
+ * error, not followed.
  */
 
 /** What the server answers at a path, after redirects within the site. */
@@ -11,10 +12,13 @@ export interface Answer {
   status: number;
   /** By lower-case name; the values of a name sent twice are joined by a comma. */
   headers: Readonly<Record<string, string>>;
+  /** Unpacked; its start alone where it is longer than asked for (`cut`). */
   body: Buffer;
+  cut: boolean;
 }
 
-const LIMITS = { atOnce: 4, withinMs: 20_000 };
+/** Requests at a time, the time for one of them, and the time for all. */
+const LIMITS = { atOnce: 4, withinMs: 20_000, inAllMs: 600_000 };
 /** The redirects followed for one document, all within the site. */
 const REDIRECTS = 5;
 
@@ -28,8 +32,27 @@ export function siteOrigin(value: string): string | undefined {
   return /^https?:$/.test(protocol) && href === `${origin}/` ? origin : undefined;
 }
 
-async function get(origin: string, start: string, withinMs: number): Promise<Answer> {
-  const signal = AbortSignal.timeout(withinMs);
+/** No answer because the time for the whole run was over. */
+export class OutOfTime extends Error {}
+
+/** A body's first `atMost` bytes, counted as they are unpacked; the rest is not read. */
+async function readUpTo(response: Response, atMost: number): Promise<Pick<Answer, "body" | "cut">> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    chunks.push(chunk);
+    size += chunk.length;
+    if (size > atMost) break; // leaving the loop cancels the request
+  }
+  return { body: Buffer.concat(chunks).subarray(0, atMost), cut: size > atMost };
+}
+
+async function get(
+  origin: string,
+  start: string,
+  atMost: number,
+  signal: AbortSignal,
+): Promise<Answer> {
   let path = start;
   for (let followed = 0; followed <= REDIRECTS; followed++) {
     // The origin and a path, never a URL resolved against it: `//elsewhere/` stays on the site.
@@ -45,7 +68,7 @@ async function get(origin: string, start: string, withinMs: number): Promise<Ans
       return {
         status: response.status,
         headers: Object.fromEntries(response.headers),
-        body: Buffer.from(await response.arrayBuffer()),
+        ...(await readUpTo(response, atMost)),
       };
     await response.body?.cancel();
     const target = URL.canParse(location, url) ? new URL(location, url) : undefined;
@@ -57,21 +80,27 @@ async function get(origin: string, start: string, withinMs: number): Promise<Ans
 }
 
 /**
- * A function that asks `origin` for a path (percent-encoded, with its leading slash). It throws an
- * `Error` that says why there is no answer: a redirect elsewhere, no connection, no end in time.
+ * A function that asks `origin` for a path (percent-encoded, with its leading slash) and reads the
+ * first `atMost` bytes of its body. It throws an `Error` that says why there is no answer: a redirect
+ * elsewhere, no connection, no end in time; `OutOfTime` once the time for all requests is over, which
+ * runs from this call.
  */
 export function askSite(
   origin: string,
-  { atOnce, withinMs } = LIMITS,
-): (path: string) => Promise<Answer> {
+  limits: Partial<typeof LIMITS> = {},
+): (path: string, atMost: number) => Promise<Answer> {
+  const { atOnce, withinMs, inAllMs } = { ...LIMITS, ...limits };
+  const all = AbortSignal.timeout(inAllMs);
   let running = 0;
   const waiting: (() => void)[] = [];
-  return async (path) => {
+  return async (path, atMost) => {
     if (running < atOnce) running++;
     else await new Promise<void>((resolve) => waiting.push(resolve));
     try {
-      return await get(origin, path, withinMs);
+      const signal = AbortSignal.any([all, AbortSignal.timeout(withinMs)]);
+      return await get(origin, path, atMost, signal);
     } catch (error) {
+      if (all.aborted) throw new OutOfTime(`the ${inAllMs / 1000} s for the whole run were over`);
       if (!(error instanceof Error)) throw error;
       if (error.name === "TimeoutError")
         throw new Error(`gives no whole answer within ${withinMs / 1000} s`);

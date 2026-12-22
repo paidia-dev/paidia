@@ -71,9 +71,15 @@ page, and each page of `dist` that holds a playground. `index.json` and the fram
 must be the ones in `dist`, byte for byte: otherwise another version is live, or something rewrites
 them.
 
-It only reads: `GET` requests with no cookie, four at a time, each within 20 seconds, and all to
-the origin you give. A redirect to another origin is a failure and is not followed, so give the
-origin your readers see. `lib.checkSite` and `checks.playgrounds-site` have no such option: a build
+It only reads: `GET` requests with no cookie, four at a time, and all to the origin you give. A
+redirect to another origin is a failure and is not followed, so give the origin your readers see.
+Nothing the server does holds it up:
+
+- A request ends after 20 seconds, the whole run after 10 minutes. The finding then names what was
+  not read.
+- An answer is read, as it is unpacked, up to the size of the file in `dist`, and a page up to 25 MiB.
+
+`lib.checkSite` and `checks.playgrounds-site` have no such option: a build
 has no network.
 
 ## Files from a CDN

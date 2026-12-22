@@ -4,7 +4,8 @@ import { createServer, type IncomingMessage, type RequestListener } from "node:h
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { createGzip } from "node:zlib";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type HeadersData,
   headersAt,
@@ -339,6 +340,17 @@ describe("verifySite", () => {
     ).toEqual([]);
   });
 
+  it("reads a page in time that grows with its length, whatever is in it", async () => {
+    // An expression that starts again at each of these takes seconds for a few hundred KB.
+    const parts = ["<!--", "<meta ", "<template>", "<pre ", '<pre><code class="', "<script "];
+    for (const part of parts) {
+      const root = await site((made) => {
+        made.page = `${made.page}<pre><code class="language-echo">x</code></pre>${part.repeat(60_000)}`;
+      });
+      expect(await failures(root), part).toEqual([]);
+    }
+  });
+
   it("fails a missing blob, a changed blob and an index that is not valid", async () => {
     const missing = await site();
     const { readdir } = await import("node:fs/promises");
@@ -654,11 +666,75 @@ describe("what the live site answers (--online)", () => {
     expect(asked).toEqual(["/paidia/index.json"]);
   });
 
-  it("ends a request that is not answered in time, and refuses what is no origin", async () => {
+  it("ends a request that is not answered in time", async () => {
     const silent = await listen(() => {});
-    await expect(askSite(silent, { atOnce: 1, withinMs: 50 })("/")).rejects.toThrow(
+    await expect(askSite(silent, { withinMs: 50 })("/", 1)).rejects.toThrow(
       "gives no whole answer within 0.05 s",
     );
+  });
+
+  it("reads an answer up to a size, as it unpacks it, and no further", async () => {
+    const root = await wholeSite();
+    let sent = 0;
+    /** A server that never ends what it sends at a path of `endless`, packed. */
+    const never = async (endless: RegExp) => {
+      const rest = await live(root);
+      return listen((request, response) => {
+        if (!endless.test(request.url ?? "")) return rest(request, response);
+        response.writeHead(200, { "Content-Type": "text/html", "Content-Encoding": "gzip" });
+        const zip = createGzip();
+        zip.pipe(response);
+        const more = () => {
+          if (response.destroyed) return;
+          sent += 1 << 16;
+          zip.write(Buffer.alloc(1 << 16));
+        };
+        zip.on("drain", more);
+        response.on("close", () => zip.destroy());
+        more();
+      });
+    };
+    const answer = await askSite(await never(/x/))("/x", 100_000);
+    expect(answer).toMatchObject({ cut: true, body: { length: 100_000 } });
+    const of = async (endless: RegExp) =>
+      (await failures(root, { base, online: await never(endless) })).map(
+        (f) => `${f.check}: ${f.message}`,
+      );
+    expect(await of(/\/frame\/plain\/\w+\.html$/)).toContainEqual(
+      expect.stringMatching(
+        /^frame plain at .*: is not the directory's .*, byte for byte \(it is longer than the file's \d+ bytes: read no further\)/,
+      ),
+    );
+    expect(await of(/^\/page\//)).toEqual(["page /page/: is longer than 25 MiB: read no further"]);
+    // Each of the page's two paths up to the size, and what was on its way.
+    expect(sent / 2 ** 20).toBeGreaterThan(50);
+    expect(sent / 2 ** 20).toBeLessThan(200);
+  });
+
+  it("ends the whole run in time, and names what it did not read", async () => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    spy.mockImplementation((ms) => timeout(ms === 600_000 ? 1000 : ms));
+    onTestFinished(() => spy.mockRestore());
+    const root = await site(async ({ root: to, page }) => {
+      for (let i = 0; i < 20; i++) await writeFile(join(to, `p${i}.html`), page);
+    });
+    const rest = await live(root);
+    const online = await listen((request, response) =>
+      /^\/p(\d|age)/.test(request.url ?? "") ? undefined : rest(request, response),
+    );
+    expect(await failures(root, { base, online })).toEqual([
+      {
+        check: `the site at ${online}`,
+        ok: false,
+        message: expect.stringMatching(
+          /^the 600 s for the whole run were over with 21 addresses not read: (\/p\S+, ){9}\/p\S+ and 11 more$/,
+        ),
+      },
+    ]);
+  });
+
+  it("refuses what is no origin", async () => {
     for (const online of ["example.org", "https://example.org/docs/", "https://a:b@example.org"])
       await expect(verifySite("/nowhere", { base, online }), online).rejects.toThrow(TypeError);
   });
