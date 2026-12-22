@@ -34,6 +34,7 @@ describe("what content may set", () => {
       "language",
       "load",
       "name",
+      "preload",
       "remote",
       "run-timeout",
       "scope",

@@ -4,7 +4,9 @@
  * its implementation (the model, the plain-DOM view) when its `load` attribute says
  * (D110): `visible` (the default) when it comes within one viewport of the
  * visible area, `idle` when the browser is idle, `click` on the first pointer,
- * focus or key in it, `eager` when it is connected. A method, a property it owns
+ * focus or key in it, `eager` when it is connected. One that waits to come near and whose
+ * language the site wants ready ahead of the reader (`ahead`, D175) loads also once the page has
+ * loaded and the browser is idle, however far below it is. A method, a property it owns
  * being set, or an element that needs it (a view's playground, a cell's earlier
  * cells) loads it at once.
  *
@@ -187,6 +189,8 @@ export interface ShellSpec {
   needs?: (host: HTMLElement) => readonly Element[];
   /** The element that shows in the host's place until it loads, when not the host itself. */
   placeOf?: (host: HTMLElement) => Element;
+  /** Whether the site wants it ready ahead of the reader (D175), asked once the page has loaded. */
+  ahead?: (host: HTMLElement) => boolean;
 }
 
 /** When an element loads its implementation: its `load` attribute, `visible` unless it names another. */
@@ -309,6 +313,17 @@ function onceWanted(
   };
 }
 
+/** Calls `then` once when the page has loaded and, if `host` wants it then, the browser is idle; returns what stops waiting. */
+function onceAhead(host: HTMLElement, wants: (host: HTMLElement) => boolean, then: () => void) {
+  let stop = () => removeEventListener("load", loaded);
+  const loaded = () => {
+    if (wants(host)) stop = onceWanted(host, host, "idle", then);
+  };
+  if (document.readyState === "complete") loaded();
+  else addEventListener("load", loaded, { once: true });
+  return () => stop();
+}
+
 /**
  * A reflected property's value: a `boolean` row is whether the attribute is there, a `number` or
  * `duration-ms` row its number (`parseAttribute`: `undefined` when absent or not a number it takes),
@@ -392,14 +407,16 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
       this.#stopWaiting?.();
       this.#stopWaiting = undefined;
       const when = loadWhen(this);
-      if (when === "eager") void this.#load();
-      else
-        this.#stopWaiting = onceWanted(
-          this,
-          spec.placeOf?.(this) ?? this,
-          when,
-          () => void this.#load(),
-        );
+      const load = () => void this.#load();
+      if (when === "eager") {
+        load();
+        return;
+      }
+      const stops = [onceWanted(this, spec.placeOf?.(this) ?? this, when, load)];
+      if (when === "visible" && spec.ahead) stops.push(onceAhead(this, spec.ahead, load));
+      this.#stopWaiting = () => {
+        for (const stop of stops) stop();
+      };
     }
 
     #load(): Promise<AnyImplementation> {
@@ -476,7 +493,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
 
     attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
       if (name === "name") this.#formValue();
-      if (name === "load" && this.#stopWaiting) this.#wait();
+      if ((name === "load" || name === "preload") && this.#stopWaiting) this.#wait();
       else if (this.#loading) for (const element of spec.needs?.(this) ?? []) wake(element);
       const row = spec.table[name];
       // The row's function, by its option, with the value its type reads (D139).

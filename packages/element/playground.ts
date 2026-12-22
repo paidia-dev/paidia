@@ -40,6 +40,7 @@ import {
 } from "../data/attributes.ts";
 import type { Marker } from "../data/fence.ts";
 import { type Note, readNotes, type SiblingFile } from "../data/notes.ts";
+import { parsePreload } from "../data/preload.ts";
 import { parseVariant } from "../data/variant.ts";
 import {
   mountPlayground,
@@ -305,6 +306,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
             value,
             '"auto", "single", "threads", or indices of variants in the manifest\'s order; it is ignored.',
           )),
+    // With no attribute the site's default holds, which the model reads itself (D175).
+    preload: (value) => {
+      const preload = parsePreload(value);
+      if (value && preload === "none" && value !== "none" && value !== "false")
+        this.#dropped("preload", value, '"files", "engine" or "none"; nothing is made ready.');
+      return preload;
+    },
     // What a build answered of the notes (D96), as the page's `<template data-notes>` holds them:
     // the feature checks them. With the attribute, the text after the code and the files count
     // (`#update`).

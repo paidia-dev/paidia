@@ -628,6 +628,17 @@ export const MODULES = {
     entry: "core/features/autorun.ts",
     reach: "page",
   },
+  preload: {
+    holds:
+      "the `preload` feature (D175): the page's queue of the playgrounds whose language is made ready ahead of the reader, and each one's turn",
+    by: [
+      "a playground with `preload` (`files` or `engine`), or `configure({ defaults: { preload } })`",
+    ],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/preload.ts",
+    reach: "page",
+  },
   input: {
     holds:
       "the `input` feature (D91): the values of an output's stdin, argv and option fields, handed to every run and kept with the code",
@@ -840,10 +851,23 @@ export const MODULES = {
     by: [
       "when a playground first starts (Run, Activate, the editor's server, `autorun`)",
       "the pointer or the focus on a control that starts the workers",
+      "with `ahead`, behind the page",
     ],
     loads: "active",
     needs: ["playground"],
     entry: "kernel/engine/start.ts",
+    reach: "kernel",
+  },
+  ahead: {
+    holds:
+      "what makes a language ready ahead of the reader (D175): its files, fetched behind the page and kept until the start, and its engine, started and waiting",
+    by: [
+      "a playground with `preload`, behind the page",
+      'a script\'s `preload("files" | "engine")`',
+    ],
+    loads: "active",
+    needs: ["engine"],
+    entry: "kernel/engine/early.ts",
     reach: "kernel",
   },
   "launch-remote": {

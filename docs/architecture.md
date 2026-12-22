@@ -184,7 +184,8 @@ A site adds the same kinds of things from its own script, through public functio
    earlier), the kernel opens the frame document of the elements' own release (never a
    package's), and starts the workers by role: `outputs` for a run, `lsp` for the language server
    (D113). Nothing runs without the reader's action unless the page marks a playground `autorun`
-   (D123).
+   (D123). Where the site sets `preload`, the handle downloads the package behind the page, or starts
+   an engine that waits and is told nothing (`kernel/engine/early.ts`, a chunk of its own, D175).
 
 ## A language package
 

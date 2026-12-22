@@ -282,6 +282,63 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
 
 From a script, the model does the same with no element ([model.md](model.md)).
 
+## Ready before the reader gets there
+
+A playground downloads its language when the reader presses Run. On a page that teaches first and
+lets the reader try afterwards, that download can happen while they read:
+
+```html
+<h1>Lists in Python</h1>
+<p>Two screens of explanation …</p>
+<paidia-playground language="python" preload><pre><code>print([1, 2] + [3])</code></pre></paidia-playground>
+```
+
+| `preload` | Behind the page | The press of Run then |
+|---|---|---|
+| absent, or `none` | nothing | downloads, starts, runs |
+| `files`, or alone | downloads the language | starts, runs |
+| `engine` | downloads it, starts it, leaves it waiting | runs |
+
+`configure({ defaults: { preload: "files" } })` says it for every playground of the page, and
+`preload="none"` takes one out. A script does it at once with `playground.preload("files")`, for
+example when the reader opens an exercise. The setting begins once the page has loaded and is idle, one
+playground after the other in document order, however far below, at low priority. A press of Run comes
+first and uses what came. Playgrounds of one language fetch it once.
+
+On a page with other people's Markdown, set `preload` on your own playgrounds, not in `defaults`: a
+code block in a stranger's text counts as a playground of the page, and its language would be
+downloaded or started for every visitor.
+
+**What it costs.** Every visitor pays, also one who never presses Run:
+
+| Language | Download | Memory of an engine that waits | Press to output: none / `files` / `engine` |
+|---|---|---|---|
+| Lua | 0.2 MB | below 20 MB | 0.4 / 0.3 / 0.2 s |
+| Python | 12 MB | 140 to 290 MB | 5 / 4 / 0.2 s |
+| Haskell | 52 MB | 0.8 to 2.5 GB | 15 to 26 / 8 to 10 / 0.6 s |
+
+In three browsers at 50 Mbit/s; on a slower connection the download is more of the wait. Run's label
+says each language's download. A playground far below the page's text also loads its own code early,
+about 200 kB with the full editor.
+
+- **Use `files`** where most readers will run something and the language is small (Lua) or the page is
+  about it.
+- **Use `engine`** for a page that is a playground with some text, where waiting would lose the reader.
+  Not for a language that holds hundreds of megabytes (Haskell): on a phone the browser may close the
+  page. So on a device with 4 GB of memory or less, or with a touch screen alone, the setting downloads
+  only; `playground.preload("engine")` from your script is not held back. One waits on a page at a
+  time; the others get their files. It is given back once the page has been hidden for five minutes. It
+  lets the package's code run before the reader acts
+  ([sandbox.md](sandbox.md#an-engine-started-ahead)).
+- **Use neither** on a page where a playground is a side remark, on a front page, in a list of posts, or
+  for a language of tens of megabytes that few will run. A visitor who asked for less data (Save-Data)
+  gets nothing, but only Chromium's browsers tell a page: an iPhone on mobile data downloads it all.
+- **Several languages on a page** are kept up to 128 MiB beside the first, unpacked: Python (35 MiB of
+  a 12 MB download) and TypeScript (52 MiB of 10 MB) fit with a few small ones. One that does not
+  fit downloads at the press.
+- To show a result at once, without the language, compute it when the site builds
+  ([playgrounds.md](playgrounds.md)) or mark the playground `autorun`.
+
 ## The look
 
 The default look is native to the page (the page's font and text colour); restyle it with
@@ -351,7 +408,7 @@ configure({ variants: { ocaml: "single" } });
 `<iframe sandbox="allow-scripts">`, never `allow-same-origin`: an opaque origin, no network, no
 storage. It runs only when the reader presses Run, and code from a link is never run by the
 site's script before that. A playground the page marks `autorun` runs its own text when it comes
-near. None of it needs configuration.
+near, and `preload="engine"` starts a language with no program. None of it needs configuration.
 
 **Lowering it.** A site lowers a protection only from its own script, with
 `configure({ sandbox })`, and builds the directory with the matching flag

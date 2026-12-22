@@ -21,8 +21,10 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   with the package's own files. A remote engine (docs/remote.md) is the one way code leaves
   the machine, and only on a control that names the host.
 - **Only when the reader acts, or the page says so.** Nothing runs on load, from a link or from
-  storage: the reader presses Run. The one exception is a playground the site's own page marked
-  `autorun` (see "Autorun"): its own, unchanged text runs when it comes near.
+  storage: the reader presses Run. The exceptions are the site's to make: a playground its own
+  page marked `autorun` runs its own, unchanged text when it comes near (see "Autorun"), and
+  `preload="engine"` starts a language, with no program and told nothing (see "An engine started
+  ahead").
 - **With every message checked.** Both sides validate what the other sends, and output is
   text, never markup. Renderers and `text/html` output run in a sandboxed frame of their own.
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
@@ -172,8 +174,9 @@ script only. A fence, a `data-pg-*` attribute, an element attribute, `upgrade()`
 `data-*`, `index.json`, a package's manifest, a message, the URL and stored data cannot set or
 change it: a page that shows other people's Markdown or merges third parties' indexes could
 otherwise lower its own sandbox. The call is validated (a bad value or an unknown key is a `TypeError` naming it)
-and frozen at the first admitted start, before the engine's code loads (D141): a later call may only make a setting stricter (a
-shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `threads: "off"`, which the build
+and frozen at the first admitted start, before the engine's code loads (D141), or before that when an
+engine is started ahead, or files are downloaded ahead of a variant that needs threads (D175): a later
+call may only make a setting stricter (a shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `threads: "off"`, which the build
 must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
 which no build records), and any other change throws `sandbox-frozen`. A shorter `network`
 applies from the next engine (one that runs keeps its frame's list until it stops), and so does
@@ -192,7 +195,7 @@ The setting holds these keys:
 | `consent` | `"notice"` (default), `"ask"`, `"site"` | `"notice"`: the Run the framework draws reads "Run on *host*" until the reader has sent code there, and a press of it sends; any other press (your own button, `run()` from a click handler) asks first, in a notice that names the host. `"ask"`: every press asks. `"site"`: your page, not the reader, consents (use it only where you have told your readers). Foreign code always asks. Was `configure({ consent })`. |
 | `network` | `[]` (default), a list of origins | The origins your own programs may reach. See "Network". |
 | `renderers` | `"built-in"` (default), `"package"`, a list of package ids | `"built-in"`: a package's renderers do not run; `"package"` or ids let those packages' own renderers run. `"default"` is gone. See "Renderers". |
-| `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers. `false` is gone. |
+| `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers, and no engine is started ahead of the reader. `false` is gone. |
 | `markup` | `"html"` (default), `"text"` | `"html"`: a language server's Markdown (hover, completion, signature help) becomes nodes in the one sanitiser. `"text"`: it is shown as the Markdown text it is, for every package, and the Markdown renderer is never downloaded. See "Markup". |
 | `threads` | `"auto"` (default), `"off"` | `"auto"`: a package's variant that needs threads runs where its frame can be isolated. `"off"`: no frame is isolated, and the package's next variant runs. See "Threads". |
 
@@ -368,6 +371,33 @@ a call may still change `"marked"` to `"off"`, and never back. A page that marks
 downloads no autorun code, and the default page's frames, headers and escape table are the same
 with the switch at `"marked"`: it adds a rule about when the site's own code starts, not a
 capability.
+
+## An engine started ahead
+
+`preload="engine"` starts a language behind the page, before the reader presses anything, so that
+Run answers at once ([sites.md](sites.md#ready-before-the-reader-gets-there), D175). It is off by
+default. `preload="files"` only downloads and starts nothing.
+
+- **You alone turn it on:** the attribute in your own markup, `configure({ defaults: { preload } })`
+  or `playground.preload("engine")` in your script. No fence, `data-pg-*`, manifest, index, message or
+  URL sets it.
+- **What runs** is the package's own start: its worker's script and the runtime it loads. No program
+  runs. The worker is told nothing of the page: no code, no stored edit, nothing the reader typed. No
+  output, diagnostic or question of it is shown. That begins with the first start that is allowed
+  anyway: the reader's Run, or a playground you marked `autorun`.
+- **On a page with other people's Markdown**, set `preload` on your own playgrounds, not in `defaults`:
+  a stranger's code block is a playground too, and would choose which language every visitor
+  downloads or starts. Its text is never sent.
+- **Never** for foreign code or a foreign package, on your remote, or with Save-Data; and at most one
+  engine waits on a page.
+- **What you accept:** a package you serve runs for every visitor, also for one who never presses
+  Run. It is in the same frame with the same policy: no network, or the origins you listed, which it
+  may then reach for every visitor. One that turned hostile would do to all of them what it now does
+  to those who press Run, such as flood the page with messages until it hangs.
+- `configure({ sandbox: { autorun: "off" } })` (and a directory built with `--autorun off`) refuses
+  `"engine"` alone: the files are still downloaded, nothing starts, and the console says so once.
+- Starting it freezes the sandbox settings, as the first Run does. A later `configure()` stops an
+  engine that waits, so none runs on under a setting you have since made stricter.
 
 ## Markup
 

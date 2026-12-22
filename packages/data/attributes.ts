@@ -13,6 +13,8 @@
  * content may set it (`content`). A row with no `content` is the site's alone.
  */
 
+import { PRELOADS } from "./preload.ts";
+
 /**
  * Which notation of page content may set an attribute, one fact each. Absent: that notation
  * never sets it. Each notation keeps its own checks of the value (`data/fence.ts`,
@@ -116,6 +118,7 @@ export type PlaygroundAttribute =
   | "scope"
   | "remote"
   | "variant"
+  | "preload"
   | "chrome"
   | "share"
   | "storage"
@@ -172,6 +175,9 @@ export const ATTRIBUTES = {
   remote: { type: "string", live: "remake" },
   // Which of the language's variants may run (`data/variant.ts`, D160): the site's choice alone.
   variant: { type: "string", live: "remake" },
+  // What is made ready ahead of the reader (`data/preload.ts`, D175): it spends every visitor's
+  // data and memory, so the site's choice alone. No `content`, whatever a build allows a fence.
+  preload: { type: "string", live: "update", values: PRELOADS },
   chrome: { type: "string", live: "view", values: CHROME },
   share: { type: "string", live: "update" },
   storage: {

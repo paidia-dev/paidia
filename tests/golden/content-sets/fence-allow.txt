@@ -83,6 +83,6 @@ toolbar
   "{1} /a+/ \"w\" ins={2-3}" → "{1} \"w\" ins={2-3}"
 not taken as a value: attach autorun bands base chrome class compare consent controls data-x diff
                       dir follow-delay for frames hidden href integrity is lang language layout load
-                      markers name notes onclick output part precompute readonly remote remotes
-                      run-timeout sandbox scope share slot sources src srcdoc storage storage-key
-                      style unstyled variant
+                      markers name notes onclick output part precompute preload readonly remote
+                      remotes run-timeout sandbox scope share slot sources src srcdoc storage
+                      storage-key style unstyled variant

@@ -71,6 +71,6 @@ title
   → "x"×1000 from: "x"×1001
 not taken as a value: attach bands base chrome class compare consent controls data-x diff dir
                       disable follow-delay for frames hidden href integrity is keymap lang language
-                      layout live load name notes onclick output part precompute remote remotes
-                      run-timeout sandbox scope session share slot sources src srcdoc start storage
-                      storage-key style toolbar unstyled variant
+                      layout live load name notes onclick output part precompute preload remote
+                      remotes run-timeout sandbox scope session share slot sources src srcdoc start
+                      storage storage-key style toolbar unstyled variant

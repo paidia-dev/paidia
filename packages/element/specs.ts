@@ -23,10 +23,13 @@ import {
   propertyOf,
   SESSION_NAME,
 } from "../data/attributes.ts";
+import { parsePreload, preloads } from "../data/preload.ts";
+import { saveData } from "../data/save-data.ts";
 import { parseVariant, variantOption } from "../data/variant.ts";
 import type { Marker } from "../data/fence.ts";
 import type { Note, SiblingFile } from "../data/notes.ts";
 import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
+import { settings } from "../kernel/index.ts";
 import type { Item } from "../protocol/outputs.ts";
 import {
   array,
@@ -331,6 +334,9 @@ export const paidiaPlayground: ShellSpec = {
   needs: named("depends-on"),
   // With `attach`, the element is hidden and the `<pre>` before it shows (D80).
   placeOf: (host) => (host.hasAttribute("attach") ? host.previousElementSibling : null) ?? host,
+  ahead: (host) =>
+    !saveData() &&
+    preloads(parsePreload(host.getAttribute("preload")), settings().defaults.preload) !== undefined,
 } satisfies TypedSpec<PlaygroundMembers, typeof ATTRIBUTES>;
 
 const outputEarly = {
