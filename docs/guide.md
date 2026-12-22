@@ -636,6 +636,7 @@ test("runs", async ({ page }) => {
   await p.ready();
   await p.setCode('print("hi")');
   expect((await p.run("run")).status).toBe("ok");
+  // Brings the language server, and waits for what it says of this code.
   expect((await p.diagnostics()).length).toBe(0);
 });
 ```

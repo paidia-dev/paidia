@@ -14,7 +14,7 @@ import { expect, test } from "@playwright/test";
 import { writeEngine } from "../packages/build/engines.ts";
 import { startEngineServer } from "../packages/remote/testing.ts";
 import { openPage, playground, startTestServer } from "../packages/testing/index.ts";
-import { FULL } from "./sites.ts";
+import { FULL, servePage } from "./sites.ts";
 
 test("the handle waits for the editor, runs, reads the output, the model and the events", async ({
   page,
@@ -42,6 +42,30 @@ test("the handle waits for the editor, runs, reads the output, the model and the
   const again = await first.run("run");
   expect(JSON.stringify(again.items)).toContain("three");
   expect((await first.events("playground-state")).length).toBeGreaterThan(0);
+});
+
+test("the guide's test of a program fails on a broken one, also where the server waits for the reader (D178)", async ({
+  page,
+}) => {
+  await servePage(
+    page,
+    `${FULL}/broken.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>broken</title><script type="module" src="/element/define.js"></script></head><body><paidia-playground language="roles" base="/"></paidia-playground></body></html>`,
+  );
+  await openPage(page, `${FULL}/broken.html`);
+  const p = playground(page);
+  await p.ready();
+  for (const [code, problems] of [
+    ["!broken", ["a bang"]],
+    ["fine", []],
+    ["fine\n!broken", ["a bang"]],
+  ] as const) {
+    await p.setCode(code);
+    expect((await p.run("run")).status).toBe("ok");
+    expect(await p.diagnostics()).toEqual(
+      problems.map((message) => expect.objectContaining({ message })),
+    );
+  }
 });
 
 test("a missing element is an error that names the selector", async ({ page }) => {

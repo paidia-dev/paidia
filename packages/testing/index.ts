@@ -20,7 +20,7 @@
  * Playwright `Page`, or anything with `evaluate` and `waitForFunction`
  * (`openPage`: with the members of `OpeningPage`).
  */
-import type { OutputSnapshot, PlaygroundState } from "../core/facade.ts";
+import type { OutputSnapshot, Playground, PlaygroundState } from "../core/facade.ts";
 
 export {
   type Mode,
@@ -95,7 +95,11 @@ export interface PlaygroundHandle {
   settled(id: string, options?: { timeout?: number }): Promise<OutputSnapshot>;
   /** The model's `state`. */
   state(): Promise<PlaygroundState>;
-  /** The language server's diagnostics: the model's `snapshot.diagnostics`. */
+  /**
+   * The language server's diagnostics for the code as it is now: `diagnosticsSettled()` of the model's
+   * `lsp` feature. After a run it starts a server that waits for the reader (D178), and waits for its
+   * answer. Before a run it is empty, and so it is below the editor's rung `full`.
+   */
   diagnostics(): Promise<unknown[]>;
   /** Any method of the model (`await element.ready`), by name; what it returns crosses to the test as data. */
   call(method: string, ...args: unknown[]): Promise<unknown>;
@@ -178,7 +182,13 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
     output: async (id) => (await call("output", id)) as OutputSnapshot,
     settled,
     state: async () => (await get("state")) as PlaygroundState,
-    diagnostics: async () => ((await get("snapshot")) as { diagnostics: unknown[] }).diagnostics,
+    diagnostics: () =>
+      page.evaluate(async (sel: string) => {
+        const el = document.querySelector(sel) as Host | null;
+        if (!el) throw new Error(`no element matches ${sel}`);
+        const lsp = await ((await el["ready"]) as Playground).feature("lsp");
+        return [...(await lsp.diagnosticsSettled())];
+      }, selector),
     call,
     get,
     listen: (type) =>
