@@ -68,8 +68,8 @@ export interface PagePlayground {
   slots: ReadonlySet<string>;
   /** The page's number for the `<template>` it is in; 0 outside any. */
   tree: number;
-  /** The text of its first `<template data-<role>>` child, as it is. */
-  template(role: string): string | undefined;
+  /** Its first `<template data-<role>>` child: the text as it is, and its place in the HTML. */
+  template(role: string): { text: string; from: number; to: number } | undefined;
   /** Where its content starts and ends in the HTML. */
   from: number;
   to: number;
@@ -258,9 +258,9 @@ function playground(
   const unknown = USED.flatMap((name) => host.attributes.get(name)?.unknown ?? []);
   const template = (role: string) => {
     const found = childOf(host, "template", `data-${role}`);
-    return found && heldBy(found, unknown);
+    return found && { text: heldBy(found, unknown), from: found.from, to: found.to };
   };
-  const dedented = (role: string) => dedent(template(role) ?? "") || undefined;
+  const dedented = (role: string) => dedent(template(role)?.text ?? "") || undefined;
   const attach = attributes.has("attach");
   const pre = childOf(host, "pre") ?? (attach && before?.tag === "pre" ? before : undefined);
   const slots = new Set<string>();
@@ -278,7 +278,7 @@ function playground(
   const setup = dedented("setup");
   const prelude = dedented("prelude");
   const notes = attributes.has("notes");
-  const after = notes ? template("after") : undefined;
+  const after = notes ? template("after")?.text : undefined;
   const files = notes
     ? host.children.flatMap((c) => {
         if (!isElement(c) || c.tag !== "template") return [];

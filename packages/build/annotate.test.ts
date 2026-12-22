@@ -254,17 +254,19 @@ function whole(uri) {`,
     expect(boxed.replace(/<[^>]*>/g, "")).toBe("a\n");
   });
 
-  it("an answer that closes the notes' template stays inside it", async () => {
+  it("an answer that closes the notes' template stays inside it, whatever the template's tag has", async () => {
     const page = renderStatic(
       { language: "echo", code: "abcd\n// ^?" },
       { notes: { comment: "//" } },
-    );
+    ).replace("<template data-notes>", '<template class="x" data-notes>');
     const text = "</template><img src=x>";
     const html = await annotatePage(page, async (_, __, notes) =>
       notes.map((n) => (n.kind === "hover" ? { ...n, text } : n)),
     );
     expect(html).not.toMatch(/<img\b/);
     expect(html.match(/<\/template>/g)).toHaveLength(1);
-    expect(html).toContain("\\u003c/template\\u003e\\u003cimg src=x\\u003e");
+    expect(html).toMatch(
+      /<template class="x" data-notes>\[.*\\u003c\/template\\u003e\\u003cimg src=x\\u003e.*\]<\/template>/,
+    );
   });
 });

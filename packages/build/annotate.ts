@@ -53,12 +53,6 @@ export interface AnnotateOptions extends PrecomputeOptions {
 /** How many completions a note shows. */
 const COMPLETIONS = 5;
 
-const NOTES = /<template\s+data-notes\b[^>]*>([\s\S]*?)<\/template>/i;
-
-/** Notes as a template's text: JSON with nothing the HTML parser reads as markup. */
-const notesTemplate = (notes: readonly Note[]) =>
-  `<template data-notes>${templateJson(notes)}</template>`;
-
 /** The word the caret ends (letters, digits, `_`, `$`, `-`), to filter completions by. */
 const typedBefore = (line: string, character: number) =>
   /[\w$-]*$/.exec(line.slice(0, character))?.[0] ?? "";
@@ -264,7 +258,7 @@ export async function annotatePage(
     const { name, language, parts, attributes, from, to } = playground;
     const found = playground.template("notes");
     if (!attributes.has("notes") || found === undefined) continue;
-    const notes = readNotes(found);
+    const notes = readNotes(found.text);
     if (
       !notes.some((x) => (x.kind === "hover" && !x.text) || (x.kind === "completion" && !x.items))
     )
@@ -277,8 +271,9 @@ export async function annotatePage(
     }
     const answered = await answerNotes(language, parts, notes, where, chain.uses);
     if (!answered) continue;
-    const next = withBoxes(html.slice(from, to), answered);
-    out += html.slice(at, from) + next.replace(NOTES, () => notesTemplate(answered));
+    // JSON with nothing the HTML parser, or `withBoxes`, reads as markup.
+    const next = html.slice(from, found.from) + templateJson(answered) + html.slice(found.to, to);
+    out += html.slice(at, from) + withBoxes(next, answered);
     at = to;
   }
   return out + html.slice(at);
