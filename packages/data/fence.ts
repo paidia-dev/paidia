@@ -32,8 +32,12 @@ export type Marker =
   | { lines: [number, number]; type?: "ins" | "del"; label?: string }
   | { text: string | RegExp; type?: "ins" | "del" };
 
-/** The roles of a fence that is not a playground itself: its code goes to the next one (D49). */
-export const FENCE_ROLES = ["prelude", "setup", "tests", "stdin"] as const;
+/**
+ * The roles of a fence that is not a playground itself: its text goes to the next one of its
+ * language. The first four are parts of the program or its input (D49, D152); `hint` and `solution`
+ * are the page's words to the reader, never part of the program (D172).
+ */
+export const FENCE_ROLES = ["prelude", "setup", "tests", "stdin", "hint", "solution"] as const;
 export type FenceRole = (typeof FENCE_ROLES)[number];
 
 /** A fence's meta, read. */
@@ -55,7 +59,7 @@ export interface Fence {
    * reads them only where the site's build allows it (`allow`).
    */
   notes: boolean;
-  /** `prelude`, `setup`, `tests` or `stdin`; the first one named. */
+  /** The first word of `FENCE_ROLES` named. */
   role?: FenceRole;
   /** Every `name=value` that is not a marker (`id`, `title`, `lang`, …): names as written, last one wins. */
   attributes: Record<string, string>;

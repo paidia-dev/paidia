@@ -19,7 +19,9 @@
  * element for outputs computed at build time (D41). A fence marked
  * `prelude`, `setup`, `tests` or `stdin` instead of `playground` is removed
  * and given to the next playground of its language, as a child template
- * (D49).
+ * (D49). So are an exercise's `hint`s and its `solution` (D172); these two are
+ * removed also where no playground takes them, so that a solution is never on
+ * the page before the reader asks for it.
  *
  * Text of a fence may be a stranger's: only `FENCE_ATTRIBUTES` (cleaned)
  * and the flags `readonly`, `autorun`, `wrap`, `diff`, `bands`, `inputs` (an attribute, empty) and
@@ -211,11 +213,19 @@ export function blockInfo(block: Block): { lang: string; meta: string } {
   return fenceInfo(block.lang ?? "");
 }
 
+/** The part fences before a playground: each hint, of any other role the last. */
+interface Waiting {
+  readonly parts: NonNullable<StaticInput["parts"]>;
+  readonly hints: string[];
+  solution?: string;
+}
+
 /** One document's state: the script goes out once, and part fences wait for their playground. */
 export class Document {
   readonly #fences: Fences;
   #first = true;
-  readonly #pending = new Map<string, Partial<Record<FenceRole, string>>>();
+  /** What waits for the next playground, by language. */
+  readonly #pending = new Map<string, Waiting>();
 
   constructor(fences: Fences) {
     this.#fences = fences;
@@ -231,17 +241,16 @@ export class Document {
   ): string | undefined {
     const { languages, base, options } = this.#fences;
     const { lang, meta } = blockInfo(block);
-    const language = languages.get(lang);
-    if (!language) return undefined;
     const fence = parseFence(meta);
+    const role = fence.playground ? undefined : fence.role;
+    const language = languages.get(lang);
+    // A solution is never a block of the page, whatever its language (D172).
+    if (!language) return role === "hint" || role === "solution" ? "" : undefined;
     // Attributes and markers a generator kept as `data-pg-*`: below the meta's own, and as untrusted.
     fence.attributes = { ...extra.attributes, ...fence.attributes };
     if (extra.markers) fence.markers.push(...parseFence(extra.markers).markers);
-    if (fence.role && !fence.playground) {
-      this.#pending.set(language.id, {
-        ...this.#pending.get(language.id),
-        [fence.role]: block.value ?? "",
-      });
+    if (role) {
+      this.#wait(language.id, role, block.value ?? "");
       return "";
     }
     if (!fence.playground) return undefined;
@@ -253,7 +262,7 @@ export class Document {
     const known = new Set<string>(FENCE_ATTRIBUTES);
     const here = Object.fromEntries(Object.entries(merged).filter(([name]) => known.has(name)));
     const more = Object.fromEntries(Object.entries(merged).filter(([name]) => !known.has(name)));
-    const parts = this.#pending.get(language.id);
+    const waiting = this.#pending.get(language.id);
     this.#pending.delete(language.id);
     // The code's notes only where the build allows them: they hide code a run evaluates (D96).
     const notes = fence.notes && allowed.includes("notes");
@@ -275,7 +284,7 @@ export class Document {
           bands: fence.bands,
           precompute: fence.precompute || options.precomputeAll === true,
         },
-        ...(parts ? { parts } : {}),
+        ...waiting,
       },
       {
         base,
@@ -290,6 +299,15 @@ export class Document {
         : "";
     this.#first = false;
     return script + html;
+  }
+
+  /** Keeps a part fence's text for the next playground of the language `id`. */
+  #wait(id: string, role: FenceRole, text: string): void {
+    const waiting = this.#pending.get(id) ?? { parts: {}, hints: [] };
+    if (role === "hint") waiting.hints.push(text);
+    else if (role === "solution") waiting.solution = text;
+    else waiting.parts[role] = text;
+    this.#pending.set(id, waiting);
   }
 }
 

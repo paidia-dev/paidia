@@ -34,6 +34,10 @@ async function playgroundsDir(): Promise<string> {
   return dir;
 }
 
+/**
+ * One page: a part fence, marks, an exercise with two hints (one with Markdown and a fence in it) and
+ * a solution, and help that no playground takes: after the last one, and of a language not known.
+ */
 const FIXTURE = [
   "# Title",
   "",
@@ -46,7 +50,23 @@ const FIXTURE = [
   "echo 42",
   "```",
   "",
-  "```ech playground readonly precompute depends-on=first",
+  "````ech hint",
+  "Read *line* `two`:",
+  "",
+  "```",
+  "  echo <b>",
+  "```",
+  "````",
+  "",
+  "```echo solution",
+  "echo <solved>",
+  "```",
+  "",
+  "```echo hint",
+  "Change it.",
+  "```",
+  "",
+  "```ech playground readonly wrap precompute depends-on=first",
   "echo two",
   "```",
   "",
@@ -56,6 +76,14 @@ const FIXTURE = [
   "",
   "```cobol playground",
   "unknown",
+  "```",
+  "",
+  "```cobol solution",
+  "answer in cobol",
+  "```",
+  "",
+  "```echo solution",
+  "answer too late",
   "```",
   "",
 ].join("\n");
@@ -105,6 +133,9 @@ describe("the three pipelines", () => {
       expect(html).toContain("not a playground");
       expect(html).toContain("unknown");
       expect(html).not.toContain("echo &lt;setup&gt;</code></pre>");
+      // Help no playground takes is nowhere; what one takes is in its templates and nowhere else.
+      expect(html).not.toContain("answer");
+      expect(html.replace(/<template.*?<\/template>/gs, "")).not.toMatch(/solved|Change it|Read/);
     }
   });
 
@@ -125,9 +156,14 @@ describe("the three pipelines", () => {
     // The second: no script, its own flags, no setup.
     expect(two).not.toContain("<script");
     expect(two).toContain(
-      '<paidia-playground language="echo" base="/paidia/" depends-on="first" readonly precompute>',
+      '<paidia-playground language="echo" base="/paidia/" depends-on="first" readonly wrap precompute>',
     );
-    expect(two).not.toContain("<template");
+    // An exercise's help (D172), each hint in order and as it was written: no Markdown is read in it.
+    expect(two?.match(/<template.*?<\/template>/gs)).toEqual([
+      "<template data-hint>Read *line* `two`:\n\n```\n  echo &lt;b&gt;\n```</template>",
+      "<template data-hint>Change it.</template>",
+      "<template data-solution>echo &lt;solved&gt;</template>",
+    ]);
   });
 
   test("each writes the element's script once, and none with script: false", async () => {

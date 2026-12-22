@@ -95,7 +95,14 @@ export interface StaticInput {
   /** Text (cleaned as a fence's) and flags of the attribute table's `content.static`; nothing else. */
   attributes?: StaticAttributes;
   /** Code that goes before and around the reader's, as the element reads it (D49). */
-  parts?: Partial<Record<FenceRole, string>>;
+  parts?: Partial<Record<Exclude<FenceRole, "hint" | "solution">, string>>;
+  /**
+   * An exercise's hints, in order (D172): text, shown as written once the reader opens one. In the
+   * page's source, and never on the page before. A blank one is none.
+   */
+  hints?: readonly string[];
+  /** An exercise's solution (D172): the code, a text of the page's own; on the page as `hints` are. */
+  solution?: string;
 }
 
 export interface StaticOptions extends ItemsHtmlOptions {
@@ -270,16 +277,25 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   if (notation && !bySite.has("notes")) attrs += attribute("notes", true);
   for (const [name, value] of site) attrs += attribute(name, value);
 
-  const parts: Partial<Record<FenceRole | "after", string>> = { ...input.parts };
+  const parts: NonNullable<StaticInput["parts"]> & { after?: string } = { ...input.parts };
   if (notation?.setup !== undefined)
     parts.setup = parts.setup === undefined ? notation.setup : `${parts.setup}\n${notation.setup}`;
   if (notation?.after !== undefined) parts.after = notation.after;
+  /**
+   * The text of each of a role's templates. A blank hint or solution gets none: the static view would
+   * keep a place for its button (D172).
+   */
+  const textsOf = (role: FenceRole | "after"): readonly string[] => {
+    if (role !== "hint" && role !== "solution")
+      return parts[role] === undefined ? [] : [parts[role]];
+    const texts = role === "hint" ? input.hints : [input.solution ?? ""];
+    return (texts ?? []).filter((text) => text.trim() !== "");
+  };
   const templates =
     [...FENCE_ROLES, "after" as const]
-      .map((role) => {
-        const text = parts[role];
-        return text === undefined ? "" : `<template data-${role}>${escapeText(text)}</template>`;
-      })
+      .flatMap((role) =>
+        textsOf(role).map((text) => `<template data-${role}>${escapeText(text)}</template>`),
+      )
       .join("") +
     (notation?.files ?? [])
       .map(

@@ -221,7 +221,9 @@ them after the reader's code and shows a verdict for each. In OCaml (a package o
 ```
 
 **Hints and a solution** (D172). Each `<template data-hint>` is one hint, in the order you write them,
-and one `<template data-solution>` is the solution's code. Their common indentation is taken off.
+and one `<template data-solution>` is the solution's code. Their common indentation is taken off. In
+Markdown, fences marked `hint` and `solution` before the playground's do the same
+([fences.md](fences.md#hints-and-a-solution)).
 
 - A row with two buttons stands below the code. Hint opens the next hint and says how many are left.
   Solution opens the solution as the lines it changes in the reader's code, at any time and not

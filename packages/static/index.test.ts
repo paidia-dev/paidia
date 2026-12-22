@@ -86,6 +86,21 @@ describe("renderStatic", () => {
     expect(slots({})).toEqual(["output-run", "output-check"]);
   });
 
+  test("writes an exercise's hints and solution, and nothing for a blank one (D172)", () => {
+    const templates = (input: Partial<StaticInput>) =>
+      renderStatic({ language: "echo", code: "a", ...input }).match(/<template.*?<\/template>/gs);
+    expect(
+      templates({ hints: ["<b>", " \n", "two"], solution: "s", parts: { tests: "t" } }),
+    ).toEqual([
+      "<template data-tests>t</template>",
+      "<template data-hint>&lt;b&gt;</template>",
+      "<template data-hint>two</template>",
+      "<template data-solution>s</template>",
+    ]);
+    // The static sheet keeps the place of the two buttons where it finds such a template.
+    expect(templates({ hints: [""], solution: "\n" })).toBeNull();
+  });
+
   test("an attribute outside the list does not compile, and at run time is dropped; the site's own are written escaped", () => {
     // @ts-expect-error `src` is no attribute of `content.static` (D139).
     const typed: StaticInput = { language: "echo", code: "x", attributes: { src: "x" } };

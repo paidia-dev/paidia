@@ -29,6 +29,7 @@ closes skips to the next white space. Nothing throws.
 | `playground` | The block becomes a playground. |
 | `readonly`, `precompute`, `autorun`, `wrap` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). `wrap`: long lines break instead of scrolling (D170). |
 | `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's first text with `inputs`, and otherwise the standard input each run sends (D152). |
+| `hint`, `solution` | The same for an exercise's help ("Hints and a solution", below): each `hint` is one of its hints. |
 | `name=value` | An attribute. The value is bare (`id=area`) or quoted (`title="A & B"`; `\"` and `\\` escape). |
 | `{3}`, `{5-7}`, `{1,3-5}` | Marked lines, counted from 1 in the reader's code. A reversed range is turned round; a range that names line 0 is dropped. |
 | `ins={3}`, `del={2}`, `mark={4}` | The same, typed. `mark` is the default. |
@@ -68,6 +69,49 @@ A fence may be written by a stranger, so the plugins pass on very little:
 
 `/regex/` markers are the page author's: `parseFence(meta, { regex: true })` keeps them, and no
 plugin passes that option. `upgrade()` and `data-upgrade` drop them too.
+
+## Hints and a solution
+
+An exercise's help (D172) stands before its playground, each part a fence in the playground's
+language:
+
+````md
+```python hint
+Twice a number is a sum.
+```
+
+```python hint
+Add `x` to itself.
+```
+
+```python solution
+def double(x):
+    return x + x
+```
+
+```python playground
+def double(x):
+    return 0
+```
+````
+
+The reader opens the hints one at a time, in this order, and the solution as the lines it changes in
+their code ([playgrounds.md](playgrounds.md#exercises)).
+
+- **A hint is text, not Markdown.** The reader sees it as you wrote it, in every pipeline: line breaks
+  stay, and so do the backticks and stars. Only the indentation that all its lines share is taken off.
+  To put a fence in a hint, open and close the hint's own with four backticks.
+- **The solution is code.** It takes the place of the reader's code if they ask for that, so write the
+  whole program and no words around it. Of two solutions before one playground the last counts.
+- **The page shows neither before the reader asks.** They are in `<template>`s, which no browser
+  draws. With scripts off there is no button to ask with, and they stay hidden.
+- **They are no secret.** Both are in the page's source, and a tool that takes the tags off a page and
+  keeps the text, as some builders of feeds do, shows them.
+- **Help that no playground takes is left out of the page:** after the last playground of its language,
+  or in a language the playgrounds do not have.
+- **Only a plugin reads these fences**, and the rehype plugin only where the HTML kept their words
+  (`data-meta`). Anywhere else ([below](#the-plugins)) a `solution` fence is a code block that everybody
+  sees: write the playground in HTML there, with `<template data-hint>` and `<template data-solution>`.
 
 ## Notes
 
@@ -188,7 +232,7 @@ integration passes neither (its `annotate: true` gives `allow: ["notes"]`). Both
 <script type="module" src="/paidia/element/define.js"></script>   <!-- once per page, none with script: false; sandbox.js for a directory built with a sandbox -->
 <paidia-playground language="python" base="/paidia/" id="area" title="Area" precompute markers="{2} ins={3} &quot;math&quot;">
   <pre class="pg-static"><code>…</code></pre>
-  <template data-setup>…</template>        <!-- a part fence before it -->
+  <template data-setup>…</template>        <!-- a part fence before it; a template for each hint -->
 </paidia-playground>
 ```
 
@@ -196,7 +240,8 @@ The code ends with one line feed. It is coloured by the language's grammar (`pg-
 marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins">`,
 `<del class="pg-line-del">`) holding its line feed, a label is an empty `<span data-pg-label>` before that line feed, a word is
 `<mark class="pg-word-mark">` (`pg-word-ins`, `pg-word-del`). A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
-it unchanged. A block for a language the playgrounds do not have is left as it is. With outputs
+it unchanged. A block for a language the playgrounds do not have is left as it is, but for a `hint` or
+`solution`, which is removed. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
 in `@paidia/core/static`). For a package that shows a group first, one `<div slot="output-<group>">` with a titled section
 for each of its outputs stands in place of theirs: `precompute` reads the package's manifest, and `renderStatic` takes it from
@@ -239,6 +284,9 @@ notes as a fence's flag `notes` does ("Notes", above); a directive it cannot fol
 comment, or a `diff` input is a `TypeError`. The option is the site's: nothing of `input` turns
 notes on.
 
+`parts` (`prelude`, `setup`, `tests`, `stdin`), `hints` (a list) and `solution` in the first argument
+are what the fences of these names give.
+
 Pure: no DOM, no files and no Node API, so it needs neither a browser nor Node. The tests run it
 under Node only; Deno, Bun and edge runtimes are untested. `itemsToHtml(items)` draws
 text, ANSI, code, tables, diagnostics, verdicts and trees as escaped text in fixed tags, with no
@@ -257,7 +305,7 @@ Markdown pipeline of a site's own:
 | Name | What |
 |---|---|
 | `fenceInfo(info)` | splits an info string into the language and the meta |
-| `parseFence(meta, { regex })` | reads the meta into a `Fence` (its words, `attributes`, `markers`, `flags`, and `role`, a `FenceRole`: `prelude`, `setup`, `tests` or `stdin`); `printFence(fence)` writes it back |
+| `parseFence(meta, { regex })` | reads the meta into a `Fence` (its words, `attributes`, `markers`, `flags`, and `role`, a `FenceRole`: `prelude`, `setup`, `tests`, `stdin`, `hint` or `solution`); `printFence(fence)` writes it back |
 | `fenceAttributes(fence, allow)` | the one gate: the attributes a fence may give an element, cleaned, the names of `FENCE_ATTRIBUTES` and the `allow`ed ones of `ALLOWABLE_FENCE_ATTRIBUTES` (`FenceAttribute`, `AllowableFenceAttribute`). A pipeline must pass every fence through it |
 | `Marker`, `printMarkers(markers)` | a marker as data (a line range, or a word or regular expression; `MarkType`: `mark`, `ins` or `del`), and the text of the `markers` attribute |
 | `resolveMarkers(text, markers)` | the markers as places in a text: `ResolvedMarkers`, whose `lines` are `LineMark`s and whose `words` are `WordMark`s (columns in UTF-16 code units, at most 2000 words, no regular expression on a text over 1 MiB) |

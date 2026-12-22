@@ -95,6 +95,39 @@ test("a precompute fence shows outputs computed when the site was built", {
   expect(found, found.join("\n")).toEqual([]);
 });
 
+test.describe("an exercise written in Markdown (D172)", () => {
+  const help = /Look at|solved/;
+
+  test("shows its hint and solution when the reader asks, as they were written", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const found = violations(page);
+    await page.goto(`${SITE}/fence/`);
+    const element = page.locator("#exercise");
+    await expect(element).toHaveAttribute("wrap");
+    const hint = element.getByRole("button", { name: /^Hint/ });
+    await expect(hint).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(help, { useInnerText: true });
+    await hint.click();
+    await expect(element.getByRole("listitem")).toHaveText("Look at *line* `two`.");
+    await element.getByRole("button", { name: "Solution", exact: true }).click();
+    await expect(element.getByRole("group", { name: "Solution", exact: true })).toContainText(
+      "echo solved",
+    );
+    expect(found, found.join("\n")).toEqual([]);
+  });
+
+  test.describe("with scripts off", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("shows its code and neither of them", { tag: "@cross-browser" }, async ({ page }) => {
+      await page.goto(`${SITE}/fence/`);
+      await expect(page.locator("#exercise pre.pg-static")).toContainText("echo two");
+      await expect(page.locator("body")).not.toContainText(help, { useInnerText: true });
+    });
+  });
+});
+
 test.describe("the Astro component", () => {
   test.describe("with scripts off", () => {
     test.use({ javaScriptEnabled: false });
