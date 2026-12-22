@@ -303,6 +303,9 @@ lets the reader try afterwards, that download can happen while they read:
 | `files`, or alone | downloads the language | starts, runs |
 | `engine` | downloads it, starts it, leaves it waiting | runs |
 
+It makes ready what Run starts. A language server with a worker of its own is not part of that: it
+comes once the reader turns to the editor ([playgrounds.md](playgrounds.md#the-editor)).
+
 `configure({ defaults: { preload: "files" } })` says it for every playground of the page, and
 `preload="none"` takes one out. A script does it at once with `playground.preload("files")`, for
 example when the reader opens an exercise. The setting begins once the page has loaded and is idle, one
@@ -317,8 +320,8 @@ downloaded or started for every visitor.
 
 | Language | Download | Memory of an engine that waits | Press to output: none / `files` / `engine` |
 |---|---|---|---|
-| Lua | 0.2 MB | below 20 MB | 0.4 / 0.3 / 0.2 s |
-| Python | 12 MB | 140 to 290 MB | 5 / 4 / 0.2 s |
+| Lua | 0.1 MB | below 20 MB | 0.4 / 0.3 / 0.2 s |
+| Python | 6 MB | 60 to 175 MB | 4 / 3 / 0.1 s |
 | Haskell | 52 MB | 0.8 to 2.5 GB | 15 to 26 / 8 to 10 / 0.6 s |
 
 In three browsers at 50 Mbit/s; on a slower connection the download is more of the wait. Run's label
@@ -340,9 +343,9 @@ about 200 kB with the full editor.
   or whose connection is as slow as 2G gets nothing, but only Chromium's browsers tell a page: an iPhone
   on mobile data downloads it all.
 - **Several languages on a page:** at most 128 MiB are kept, unpacked; the first language is kept
-  whatever it weighs. Python (35 MiB of a 12 MB download) and TypeScript (52 MiB of 10 MB) fit with a
-  few small ones; after Haskell (50 MiB) and Python there is no room for TypeScript. One that does not
-  fit downloads at the press.
+  whatever it weighs. Python (13 MiB of a 6 MB download), Haskell (50 MiB) and TypeScript (52 MiB of
+  10 MB) fit together; after them there is no room for Go (89 MiB). One that does not fit downloads at
+  the press.
 - To show a result at once, without the language, compute it when the site builds
   ([playgrounds.md](playgrounds.md)) or mark the playground `autorun`.
 

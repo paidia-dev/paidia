@@ -44,6 +44,7 @@ import type { Disposer, Slice } from "./feature.ts";
 import { installed, loadWanted } from "./hosts.ts";
 import { holds, produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
+import { runOutputs } from "../runs.ts";
 import { featureSlice, refresh } from "./state.ts";
 import type { LanguageInfo, VariantState } from "./types.ts";
 
@@ -64,6 +65,8 @@ export class SessionState {
   serverWanted = false;
   /** `activate()` was called: the model's queries need the server. */
   activated = false;
+  /** The reader turned to the editor, or the page asked the server something (D178). */
+  turned = false;
   /**
    * What the language server's session says of itself, from the first ask until the connection goes.
    * A restart of the engine changes nothing here: the engine replays `initialize` and the open
@@ -440,28 +443,48 @@ export async function engineReady(
 }
 
 /**
- * Whether the language server's worker is wanted (D113, D114): at the `full` rung, once an
- * attached element or an editor wants it, or `activate()` was called (the model's queries
- * need it); from then on always. A model with none of these runs on the `outputs` worker
- * alone, and the host's `initialize` and the document go to it (`initialized`, `syncHeadless`).
+ * Whether the language server starts by itself, after Run's worker (D178): it runs here in a worker
+ * that runs no outputs, and there is something to run. Else a press starts all the package has.
  */
-function wantsServer(me: Parts): boolean {
-  me.session.serverWanted ||=
-    editorRung(me) === "full" &&
-    (me.session.activated || me.attach.host !== undefined || me.attach.editor !== undefined);
-  return me.session.serverWanted;
-}
-
-/** The workers' roles this playground needs: Run's, and the language server's when wanted. */
-function roles(me: Parts): Role[] {
-  const l = me.session.conn;
-  return wantsServer(me) && !(l && serverWaits(me, l)) ? ["outputs", "lsp"] : ["outputs"];
+export function startsApart(l: Connection): boolean {
+  const { manifest } = l.package;
+  const run = workersFor(manifest, ["outputs"]);
+  return (
+    !reachesRemote(l, "lsp") &&
+    workersFor(manifest, ["lsp"]).some((i) => !run.includes(i)) &&
+    runOutputs(manifest.outputs).length > 0
+  );
 }
 
 /**
- * The roles the engine starts with. A language server that runs here starts with Run's worker, so
- * the files of both come at once. One on the site's remote starts with its session and nothing
- * else: one place asks the remote for it, and a refusal ends no start of Run's worker (D125).
+ * Whether the language server's worker is wanted (D113, D114, D178): at the `full` rung, once the
+ * reader turned to the editor or `activate()` was called (the model's queries need it), or, for a
+ * server that does not start apart, once an element is attached; from then on always. A model with
+ * none of these runs on the `outputs` worker alone, and the host's `initialize` and the document go
+ * to it (`initialized`, `syncHeadless`).
+ */
+function wantsServer(me: Parts): boolean {
+  const { session, attach } = me;
+  const l = session.conn;
+  session.serverWanted ||=
+    editorRung(me) === "full" &&
+    (session.activated ||
+      session.turned ||
+      ((attach.host ?? attach.editor) !== undefined && l !== undefined && !startsApart(l)));
+  return session.serverWanted;
+}
+
+/** The roles that start together, which Run's label counts: Run's, and the language server's when it is wanted and does not start apart. */
+function roles(me: Parts): Role[] {
+  const l = me.session.conn;
+  const later = l && (startsApart(l) || serverWaits(me, l));
+  return wantsServer(me) && !later ? ["outputs", "lsp"] : ["outputs"];
+}
+
+/**
+ * The roles the engine starts with. A language server on the site's remote starts with its session
+ * and nothing else: one place asks the remote for it, and a refusal ends no start of Run's worker
+ * (D125).
  */
 function startRoles(me: Parts, l: Connection): Role[] {
   return reachesRemote(l, "lsp") ? ["outputs"] : roles(me);
@@ -507,32 +530,57 @@ export function hasLanguageServer(me: Parts, l: Connection): boolean {
   );
 }
 
-/**
- * The engine is ready: loads the `lsp` feature if the language server is wanted and the model
- * has its row, and the rows that ask for the placement, then the features that follow the
- * engine connect (the session, D113).
- */
-export async function connect(me: Parts, l: Connection): Promise<void> {
-  if (
-    hasLanguageServer(me, l) &&
-    wantsServer(me) &&
-    !me.hosts.features.has("lsp") &&
-    me.hosts.rows.has("lsp")
-  )
+/** Loads the `lsp` feature if the language server is wanted and the model has its row. */
+async function loadServer(me: Parts, l: Connection): Promise<void> {
+  if (!hasLanguageServer(me, l) || !wantsServer(me)) return;
+  if (startsApart(l)) {
+    // A stranger's text that the reader has not run brings no server, which is no failure (D115).
+    l.admission.check(makeWhy(me, "auto"));
+    // The kernel holds an `initialize` that comes while a worker joins: a run's comes first (D178).
+    await initialized(me, l);
+  }
+  if (!me.hosts.features.has("lsp") && me.hosts.rows.has("lsp"))
     await me.model.feature("lsp").catch(() => undefined);
+}
+
+/**
+ * The engine is ready: loads the `lsp` feature if it is wanted and the rows that ask for the
+ * placement, then the features that follow the engine connect (the session, D113). It waits for the
+ * session (`forServer`), but not for that of a server that starts apart, which holds up no run (D178).
+ */
+export async function connect(
+  me: Parts,
+  l: Connection,
+  forServer = !startsApart(l),
+): Promise<void> {
+  const loaded = loadServer(me, l);
+  if (forServer) await loaded;
+  else loaded.catch(() => {});
   await loadWanted(me);
+  const server = loaded.then(() => {
+    // The playground may have left this engine, or the engine have stopped, meanwhile.
+    if (me.session.conn === l && l.state.kind === "ready")
+      return me.hosts.server?.connect(serverEngine(me, l));
+    return undefined;
+  });
+  if (!forServer) server.catch(() => {});
   await Promise.all([
     ...[...me.hosts.hooks.ready].map(async (ready) => {
       await ready();
     }),
-    me.hosts.server?.connect(serverEngine(me, l)),
+    forServer ? server : undefined,
   ]);
 }
 
-/** The page asks the language server something (D178): one that waited for that starts, if the engine runs. */
+/**
+ * The reader turned to the editor, or the page asks the language server something (D178): a server
+ * that starts apart is wanted from now on. Resolves once it is there, or did not come; while the
+ * engine does not run, nothing starts, and the next Run brings it.
+ */
 export async function turn(me: Parts): Promise<void> {
+  me.session.turned = true;
   const l = me.session.conn;
-  if (l?.state.kind === "ready") await connect(me, l).catch(() => {});
+  if (l?.state.kind === "ready") await connect(me, l, true).catch(() => {});
 }
 
 /**
@@ -728,6 +776,6 @@ export async function activate(me: Parts, options: { by?: By } = {}): Promise<vo
   // The connection may be here only now, or be another.
   admitBeside(me, l, by);
   await needEditor(me).catch(() => undefined);
-  await connect(me, l);
+  await connect(me, l, true);
   await me.hosts.server?.settled();
 }

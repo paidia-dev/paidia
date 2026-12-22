@@ -343,6 +343,11 @@ describe("the built-in definitions", () => {
         disabled: true,
       });
       expect(stateOf(name, snap({ state: { server: "off" } })).hidden).toBeUndefined();
+      // The engine runs: a press starts the server and waits for it (D178), not for the reader's consent.
+      const off = { server: "off", engine: "ready" } as const;
+      expect(stateOf(name, snap({ state: off }))).toMatchObject({ disabled: false });
+      const remote = { name: "run", host: "run.example.org", status: "consent" } as const;
+      expect(stateOf(name, snap({ state: { ...off, remote } }))).toMatchObject({ disabled: true });
       // Answered: the capability decides.
       expect(stateOf(name, ready({})).hidden).toBe(true);
       expect(stateOf(name, ready({ [capability]: true }))).toMatchObject({ disabled: false });

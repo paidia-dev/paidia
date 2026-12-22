@@ -122,8 +122,8 @@ added without a new version.
   serving both is the usual case. A package whose language server and runner are separate
   programs (Merlin and the OCaml toplevel, say) declares two. The host starts workers by
   role (D113): the `outputs` workers when the reader runs the code (or an item's button), the
-  `lsp` worker when an editor with a language server is there (or a query needs it), and
-  downloads only the files of the workers it starts. A worker serving `outputs` therefore must
+  `lsp` worker after them, once the reader turns to an editor with a language server (or a query
+  needs it, D178), and downloads only the files of the workers it starts. A worker serving `outputs` therefore must
   work without the `lsp` worker having run, and a file both list is fetched once. A role no
   worker serves is answered by the first worker.
 - **`variants`** are tried in order. A site may leave some out (docs/sites.md, "Which variant
@@ -426,7 +426,9 @@ Each playground on a page is one document: `playground:///<id>/<name><extension>
 host sends `textDocument/didOpen`, `didChange` and `didClose` to every worker. Changes use
 full-document sync (`TextDocumentSyncKind.Full`) unless your `initialize` result asks for
 incremental. Many documents may be open at once: they are separate playgrounds, sharing
-your worker. `languageId` is the manifest's `languageId`, or else its `id`.
+your worker. `languageId` is the manifest's `languageId`, or else its `id`. A document may be closed
+and opened again with the same text while a run of it goes on, when the language server joins (§4.3):
+the run keeps the text it began with.
 
 **What the document holds.** The host this repository builds composes a playground's document
 from its parts, and the same function (`composeDocument` in `packages/data`, the

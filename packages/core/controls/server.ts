@@ -4,8 +4,10 @@
  * one; a page that names none pays for the names only.
  *
  * A control here is not there when `disable` names it, the manifest says the package has no
- * server, or the server is up and cannot do it; until the server has answered it is there and cannot be pressed, so
- * that no control comes late and the toolbar keeps its line. A read-only editor refuses it.
+ * server, or the server is up and cannot do it. Until the engine runs it is there and cannot be
+ * pressed, so that no control comes late and the toolbar keeps its line. From then on a press starts
+ * a server that waits for the reader, and waits for it (D178); not one that waits for their consent
+ * to the site's remote (D125). A read-only editor refuses it.
  */
 import type { EditorFeature } from "../../data/attributes.ts";
 import type { MessageKey } from "../i18n.ts";
@@ -27,7 +29,9 @@ function serverControl(
       if (server === "none" || server === "failed") return { label: "", hidden: true };
       if (server === "ready" && s.capabilities?.[capability] !== true)
         return { label: "", hidden: true };
-      return { label: t(message), disabled: server !== "ready" || s.readOnly };
+      const { engine, remote } = s.state;
+      const comes = engine === "ready" && remote?.status !== "consent";
+      return { label: t(message), disabled: !(comes || server === "ready") || s.readOnly };
     },
     ...(press ? { press } : {}),
   };

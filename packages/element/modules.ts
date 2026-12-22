@@ -456,7 +456,10 @@ export const MODULES = {
   },
   lsp: {
     holds: "the `lsp` feature (D117): the model's language-server session and its queries (D85)",
-    by: ['`editor="full"` and a worker serving `lsp`', "a query method (`hover`, `inlayHints`)"],
+    by: [
+      '`editor="full"` and a worker serving `lsp`; one that runs no outputs, once the reader turns to the editor (D178)',
+      "a query method (`hover`, `inlayHints`)",
+    ],
     loads: "active",
     needs: ["playground"],
     entry: "core/features/lsp.ts",
@@ -1147,7 +1150,8 @@ export const CONFIGURATIONS = {
   },
   full: {
     page: "the default, a language with a server",
-    asserts: "",
+    asserts:
+      "a package with a worker per role fetches the files only its `lsp` worker lists once the reader clicks into the code, not with Run (D178)",
   },
   headless: {
     page: "`createModel` and one run, bundled by Vite, in a page",

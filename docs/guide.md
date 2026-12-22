@@ -61,8 +61,8 @@ reader gets (more of the language, more libraries, faster runs), not by size.
 
 A ready-made package on the same route as yours, in `paidia-dev/languages`, is the best
 example after the templates (its guide lists them by route). Most put the language server and the runner in two workers, so a long run never holds the
-editor. The host starts them by role (D113): a page that only runs the code starts the worker
-that serves `outputs` and downloads only its files, so an `outputs` worker must work without the
+editor. The host starts them by role (D113, D178): Run starts the worker that serves `outputs` and
+downloads only its files, and the server joins once the reader turns to the editor, so an `outputs` worker must work without the
 language server having run; the kit checks it (below).
 
 ## 2. Speak the protocol

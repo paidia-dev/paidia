@@ -6,8 +6,9 @@
  * no connection, and the editor through its part (`lsp.editor.ts`, D138), which every editor on
  * the `full` rung takes; below that rung it keeps no session (D114).
  *
- * Loads when the model wants the server (an editor attaches, `activate()` runs) or a query
- * method is called; a model made by `createModel()` names it in `use(lsp)`.
+ * Loads when the model wants the server (`activate()` runs, the reader turns to the editor (D178),
+ * or, where one worker runs the code too, an editor attaches) or a query method is called; a model
+ * made by `createModel()` names it in `use(lsp)`.
  */
 import type { RangeInput } from "../../data/snapshot.ts";
 import type { Position, Range } from "../../protocol/index.ts";
@@ -502,21 +503,29 @@ export const lsp = /* @__PURE__ */ coreFeature({
       return run(name);
     }
 
+    /** A query brings a server that waits for the reader's turn to the editor, and waits for it (D178). */
+    const asks =
+      <A extends unknown[], R>(query: (...given: A) => Promise<R>) =>
+      async (...given: A): Promise<R> => {
+        if (model.state.server !== "ready") await link.asked();
+        return query(...given);
+      };
+
     return {
-      hover,
-      inlayHints,
-      diagnosticsSettled,
-      complete,
-      signatureHelp,
-      definition,
-      references,
-      highlights,
-      foldingRanges,
-      codeActions,
+      hover: asks(hover),
+      inlayHints: asks(inlayHints),
+      diagnosticsSettled: asks(diagnosticsSettled),
+      complete: asks(complete),
+      signatureHelp: asks(signatureHelp),
+      definition: asks(definition),
+      references: asks(references),
+      highlights: asks(highlights),
+      foldingRanges: asks(foldingRanges),
+      codeActions: asks(codeActions),
       applyCodeAction,
-      format,
-      rename,
-      command,
+      format: asks(format),
+      rename: asks(rename),
+      command: asks(command),
     };
   },
 });

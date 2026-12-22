@@ -11,7 +11,7 @@ import { toStorable } from "../data/snapshot.ts";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { MAX_MESSAGE_LENGTH, PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
-import { control } from "./controls/index.ts";
+import { control, loadControl } from "./controls/index.ts";
 import { createTranslator } from "./i18n.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import type * as Reader from "../kernel/reader.ts";
@@ -1895,6 +1895,186 @@ describe("the model: workers by role (D113)", () => {
     await pg.activate();
     expect(pg.language?.download).toBe(1500);
     expect(engine.roles[0]).toEqual(["outputs", "lsp"]);
+  });
+});
+
+describe("the model: a language server with a worker of its own (D178)", () => {
+  /** Run's worker and the server's; the kernel's `activate` of a role that starts later leaves the state alone. */
+  const apart = manifest({
+    workers: [
+      { id: "run", serves: ["outputs"], variants: [] },
+      { id: "check", serves: ["lsp"], variants: [] },
+    ],
+  } as unknown as Partial<Manifest>);
+
+  /** A playground whose editor, one of the site's own, stands in `host`; `starts` is what the engine was asked to start. */
+  async function mounted(options: Partial<PlaygroundOptions> = {}, m = apart) {
+    const { pg, engine } = rig(options, m);
+    const activate = engine.activate.bind(engine);
+    /** Holds the server's start back until it is called. */
+    let come = () => {};
+    engine.activate = async (roles) => {
+      if (engine.state.kind !== "ready") return activate(roles);
+      engine.roles.push(roles);
+      await new Promise<void>((resolve) => (come = resolve));
+    };
+    const host = new EventTarget();
+    await pg.attach(host as HTMLElement, {
+      editor: ({ doc }) => {
+        let text = doc;
+        const editor: Partial<EditorAdapter> = {
+          text: () => text,
+          selection: () => ({ from: 0, to: 0 }),
+          setReadOnly: () => {},
+          applyRemote: (changes) => {
+            for (const c of [...changes].reverse())
+              text = text.slice(0, c.from) + c.insert + text.slice(c.to);
+          },
+          destroy: () => {},
+        };
+        return editor as EditorAdapter;
+      },
+    });
+    const point = (type: string, pointerType = "mouse") =>
+      host.dispatchEvent(Object.assign(new Event(type), { pointerType }));
+    return { pg, engine, host, point, starts: engine.roles, come: () => come() };
+  }
+
+  const LONG_ENOUGH = 400;
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("Run starts the outputs' worker alone and names its download; focus then starts the server", async () => {
+    const { pg, host, starts, come } = await mounted();
+    expect(pg.language?.download).toBe(1000);
+    await pg.run();
+    await settle();
+    expect(starts).toEqual([["outputs"]]);
+    expect(pg.state.server).toBe("off");
+    host.dispatchEvent(new Event("focusin"));
+    await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+    expect(pg.state).toMatchObject({ engine: "ready", server: "starting" });
+    come();
+    await vi.waitFor(() => expect(pg.state.server).toBe("ready"));
+    expect(pg.language?.download).toBe(1000);
+  });
+
+  it("focus before the first Run starts nothing; that Run brings the server too, and does not wait for it", async () => {
+    const { pg, engine, host, starts } = await mounted();
+    host.dispatchEvent(new Event("focusin"));
+    await settle();
+    expect(starts).toEqual([]);
+    expect(pg.language?.download).toBe(1000);
+    const { outputs: ran } = await pg.run();
+    expect(ran["run"]?.status).toBe("ok");
+    expect(starts).toEqual([["outputs"], ["lsp"]]);
+    expect(pg.state.server).toBe("starting");
+    // The outputs' worker was initialized before the server was asked for, and told the text.
+    const sent = engine.sent.map((text) => (JSON.parse(text) as { method?: string }).method);
+    expect(sent.slice(0, 3)).toEqual(["initialize", "initialized", "textDocument/didOpen"]);
+  });
+
+  it("a pointer that rests on the code starts the server once the reader ran it, and no sooner", async () => {
+    const { pg, point, starts } = await mounted();
+    // The site's own run is no act of the reader's.
+    await pg.run();
+    point("pointermove");
+    await wait(LONG_ENOUGH);
+    expect(starts).toEqual([["outputs"]]);
+    await pg.run(undefined, { by: reader });
+    // Across the code, and a finger that scrolls it.
+    for (const [type, pointer] of [["pointerleave"], ["pointermove", "touch"]] as const) {
+      point("pointermove");
+      point(type, pointer);
+      await wait(LONG_ENOUGH);
+      expect(starts).toEqual([["outputs"]]);
+    }
+    vi.stubGlobal("navigator", { connection: { saveData: true } });
+    point("pointermove");
+    await wait(LONG_ENOUGH);
+    vi.unstubAllGlobals();
+    expect(starts).toEqual([["outputs"]]);
+    point("pointermove");
+    await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+  });
+
+  it("a query waits for a server it starts, and starts no engine", async () => {
+    const { pg, starts, come } = await mounted();
+    const lsp = await pg.feature("lsp");
+    expect(await lsp.hover(0)).toBeNull();
+    expect(starts).toEqual([]);
+    const other = await mounted();
+    await other.pg.run();
+    const query = (await other.pg.feature("lsp")).diagnosticsSettled();
+    await vi.waitFor(() => expect(other.starts).toEqual([["outputs"], ["lsp"]]));
+    expect(other.pg.state.server).toBe("starting");
+    other.come();
+    expect(await query).toEqual([]);
+    expect(other.pg.state.server).toBe("ready");
+    come();
+  });
+
+  it("a stranger's text brings no server to a running engine before the reader runs it", async () => {
+    const { pg, host, starts } = await mounted();
+    await pg.run();
+    pg.loadText("evil()", { provenance: "foreign" });
+    host.dispatchEvent(new Event("focusin"));
+    expect(await (await pg.feature("lsp")).hover(0)).toBeNull();
+    expect(starts).toEqual([["outputs"]]);
+    expect(pg.state.server).toBe("off");
+    await pg.run(undefined, { by: reader });
+    await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+  });
+
+  it("Format can be pressed as soon as the engine runs", async () => {
+    const { pg, starts, come } = await mounted();
+    await loadControl("format");
+    const t = createTranslator("en");
+    const format = control(pg, "format");
+    const state = () => format.state(t);
+    expect(state()).toMatchObject({ disabled: true });
+    await pg.run();
+    expect(state()).toMatchObject({ disabled: false });
+    const pressed = format.press();
+    await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+    // The button keeps the reader's focus, and a second press waits like the first.
+    expect(pg.state.server).toBe("starting");
+    expect(state()).toMatchObject({ disabled: false });
+    const again = (await pg.feature("lsp")).diagnosticsSettled().then(() => pg.state.server);
+    come();
+    await pressed;
+    expect(await again).toBe("ready");
+    // This server cannot format.
+    expect(state()).toMatchObject({ hidden: true });
+  });
+
+  it("below the full editor nothing starts it, and raising the rung does once the reader turned to it", async () => {
+    const { pg, host, starts } = await mounted({ editor: "basic" });
+    host.dispatchEvent(new Event("focusin"));
+    await pg.run();
+    await settle();
+    expect(starts).toEqual([["outputs"]]);
+    pg.update({ editor: "full" });
+    await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+  });
+
+  it.each([{ editor: "none" }, { readOnly: true }] as const)(
+    "Edit is a turn to the editor: %o",
+    async (options) => {
+      const { pg, starts } = await mounted(options);
+      await pg.run();
+      await settle();
+      expect(starts).toEqual([["outputs"]]);
+      pg.edit();
+      await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+    },
+  );
+
+  it("a package with nothing to run starts both together: its button asks for the check", async () => {
+    const checks = { ...apart, outputs: outputs.filter((o) => o.id === "lines") };
+    const { pg, starts } = await mounted({}, checks);
+    expect(pg.language?.download).toBe(1500);
+    await pg.activate();
+    expect(starts).toEqual([["outputs", "lsp"]]);
   });
 });
 

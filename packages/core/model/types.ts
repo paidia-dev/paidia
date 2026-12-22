@@ -166,7 +166,11 @@ export interface PlaygroundState {
   editor: "none" | "ready";
   /** `starting`: the files are here and the workers start. */
   engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
-  /** `none`: the package has no language server. `starting`: workers run, `initialize` not yet answered. */
+  /**
+   * `none`: the package has no language server. `off`: it does not run; one with a worker of its own
+   * waits for the reader to turn to the editor (D178). `starting`: workers run, `initialize` not yet
+   * answered.
+   */
   server: "none" | "off" | "starting" | "ready" | "failed";
   /** While `engine` is `loading`. */
   progress?: { loaded: number; total: number };

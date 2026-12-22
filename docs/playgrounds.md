@@ -61,19 +61,26 @@ in place, so the selection, the scroll position and the undo history stay.
 before the editor break at the same places. `none` and `plain` always wrap. Markdown and
 `upgrade()` cannot set `wrap`.
 
+**When the language server starts.** Run starts what runs the program, and its label names that
+download. The server follows once the reader turned to the editor, before Run or after it: they
+clicked into the code, tabbed to it or pressed Edit, or rest the pointer on it after their own Run
+(D178). Where one worker does both, both are there after Run. To have the server without that, call
+`activate()` ([model.md](model.md#queries-without-a-view)).
+
 **What the server's requests look like** (D94): the cursor's name has its
 other places marked (`--pg-highlight-read`, `--pg-highlight-write`), Ctrl-Shift-[ and ] fold and unfold by
 the server's ranges, F2 asks for a new name, Shift-F12 lists the references, Ctrl-. the code actions and
 Shift-Alt-F formats (the selection, when the server formats a range). The toolbar names `format`,
 `rename` and `code-actions` draw the same as buttons (`toolbar="run format rename"`): they are not
-there when the package has no server or the server cannot do it, cannot be pressed until the server has
-answered, and refuse in a read-only editor; either way the toolbar keeps its line. `disable="rename folding"`
+there when the package has no server or the server cannot do it, cannot be pressed until the language
+runs, and refuse in a read-only editor; either way the toolbar keeps its line. A press starts a server
+that waits for the reader. `disable="rename folding"`
 turns requests off. When the variant that runs here lacks features the package's first one declares, the
 output says so. [browsers.md](browsers.md) lists what degrades where.
 
 **Other attributes.** Add `keymap="vim"` for Vim's key bindings, `readonly`, `label` (the
-editor's accessible name), `start="edit"` or `start="focus"` to start the language server on the
-reader's first edit or focus, not only on Run, or `storage="indexeddb"` or `storage="local"`
+editor's accessible name), `start="edit"` or `start="focus"` to start the language and its server on the
+reader's first edit or focus, without waiting for Run, or `storage="indexeddb"` or `storage="local"`
 (localStorage) to keep the reader's edits in this browser (`storage-key` names them; by default
 the page and the `share` name); `share` also names the element in share links. A share link or a
 stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,

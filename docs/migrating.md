@@ -1,5 +1,13 @@
 # Migrating
 
+## The language server comes with the editor (D178)
+
+| Before | Now | `sed` |
+|---|---|---|
+| a run started the language server's worker too, so `playground-diagnostics`, `snapshot.diagnostics` and `state.server` told of it without the reader in the code | where the server has a worker of its own, they do once the reader turns to the editor. A page that needs them after a run calls `await playground.activate()`, or `await (await playground.feature("lsp")).diagnosticsSettled()` | none |
+| `language.download` counted both workers once an element was attached | it counts what Run downloads | none |
+| a query of the `lsp` feature after a run answered with nothing while the server was not there | it starts the server, if the editor's rung is `full`, and waits for it | none |
+
 ## Sessions computed at build time (D176)
 
 | Before | Now | `sed` |

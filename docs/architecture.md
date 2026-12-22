@@ -183,7 +183,8 @@ A site adds the same kinds of things from its own script, through public functio
    chunk (`kernel/engine/start.ts`, D141; the pointer or the focus on Run fetches it a little
    earlier), the kernel opens the frame document of the elements' own release (never a
    package's), and starts the workers by role: `outputs` for a run, `lsp` for the language server
-   (D113). Nothing runs without the reader's action unless the page marks a playground `autorun`
+   (D113), which joins once the reader turns to the editor where it has a worker of its own (D178).
+   Nothing runs without the reader's action unless the page marks a playground `autorun`
    (D123). Where the site sets `preload`, the handle downloads the package behind the page, or starts
    an engine that waits and is told nothing (`kernel/engine/early.ts`, a chunk of its own, D175).
 

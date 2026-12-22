@@ -8,6 +8,7 @@
 import type { Extension } from "@codemirror/state";
 import { type Connection, settings, siteSettings } from "../../kernel/index.ts";
 import { prefixLayout } from "../../data/prefix.ts";
+import { saveData } from "../../data/save-data.ts";
 import { own } from "../../protocol/freeze.ts";
 import { PlaygroundError } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorFactory } from "../editor.ts";
@@ -22,7 +23,7 @@ import type { CodeLines, Disposer, EditorContext, EditorPart, LinesContext } fro
 import { installed } from "./hosts.ts";
 import { followEdit } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
-import { connect, syncHeadless } from "./session.ts";
+import { connect, startsApart, syncHeadless, turn } from "./session.ts";
 import { refresh, touched } from "./state.ts";
 import { HIGHLIGHTER, loadHighlight } from "./tokens.ts";
 import type { EditorRung, LoadMode, PlaygroundState, StaticLines } from "./types.ts";
@@ -120,6 +121,8 @@ export class AttachState {
   editorMaking: Promise<void> | undefined;
   focusQueued: (FocusOptions & { at?: "start" | "end" }) | undefined;
   stopWaiting: (() => void) | undefined;
+  /** Ends the watch for the reader's turn to the editor (`watchTurn`). */
+  watching: AbortController | undefined;
 }
 
 /** An editor holds the hidden parts in its document: a new one is made with the code as it is. */
@@ -154,6 +157,8 @@ export function edit(me: Parts, given: { editor?: EditorRung } = {}): void {
   me.model.update(
     editorRung(me) === "none" ? { readOnly: false, editor: raised } : { readOnly: false },
   );
+  // Who asks to edit turns to the editor (D178).
+  void turn(me);
 }
 
 export function attach(
@@ -631,6 +636,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   if (me.document.replacedForeign) editor.markHistory?.();
   me.attach.editorPlain = plain;
   me.attach.codeStart = codeStart;
+  if (startsApart(conn)) watchTurn(me, host);
   if (options.keymap) void editor.setKeymap(options.keymap);
   if (me.attach.focusQueued) {
     editor.focus(me.attach.focusQueued.at);
@@ -641,12 +647,47 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
   refresh(me);
 }
 
+/** How long a pointer rests on the code before it asks for something, in ms: as the editor's own hover. */
+const REST_MS = 300;
+
+/**
+ * Watches for the reader to turn to the editor, for a language server that starts then (D178):
+ * focus, which typing and the editor's keys need; and, once they ran this playground, a pointer
+ * that rests on the code. A finger does not rest, it scrolls; and with Save-Data only focus counts.
+ */
+function watchTurn(me: Parts, host: HTMLElement): void {
+  me.attach.watching?.abort();
+  const watching = new AbortController();
+  me.attach.watching = watching;
+  const { signal } = watching;
+  const turned = () => {
+    watching.abort();
+    void turn(me);
+  };
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  const moved = ({ type, pointerType }: PointerEvent) => {
+    clearTimeout(rest);
+    if (type === "pointermove" && pointerType !== "touch")
+      rest = setTimeout(() => {
+        const ran = [...me.outputs.outs.values()].some(({ run }) => run?.by === "reader");
+        if (ran && !saveData()) turned();
+      }, REST_MS);
+  };
+  signal.addEventListener("abort", () => clearTimeout(rest));
+  host.addEventListener("focusin", turned, { signal });
+  host.addEventListener("pointermove", moved, { signal });
+  host.addEventListener("pointerleave", moved, { signal });
+}
+
 /** An editor was made, or there is none: a new one takes the features' parts, and the slots of one that went are let go. */
 export function editorIs(me: Parts, editor: EditorAdapter | undefined): void {
   // What was held was the slots of an editor that is gone.
   me.attach.held.clear();
   if (editor) editorPartsChanged(me);
-  else linesPartsChanged(me);
+  else {
+    me.attach.watching?.abort();
+    linesPartsChanged(me);
+  }
 }
 
 export function focus(me: Parts, given: FocusOptions & { at?: "start" | "end" } = {}): void {
