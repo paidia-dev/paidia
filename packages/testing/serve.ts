@@ -159,6 +159,9 @@ export function startTestServer(options: TestServerOptions): Promise<TestServer>
     };
     next(0);
   });
+  // A connection stays open while its client keeps it: Node's own limit of a few idle seconds cuts
+  // a request sent at that moment, which Playwright's `fetch` reports as ECONNRESET.
+  server.keepAliveTimeout = 0;
   return new Promise((resolve) => {
     server.listen(port, "127.0.0.1", () => {
       const address = server.address();
