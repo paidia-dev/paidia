@@ -14,7 +14,9 @@
     scope,
     remote,
     variant,
+    preload,
     chrome,
+    wrap,
     tabs,
     live,
     toolbar,
@@ -48,6 +50,8 @@
     prelude,
     tests,
     stdin,
+    hints,
+    solution,
     afterCode,
     files,
     noteList,
@@ -61,6 +65,12 @@
     stopLabel,
     resetIcon,
     resetLabel,
+    undoResetIcon,
+    undoResetLabel,
+    undoIcon,
+    undoLabel,
+    redoIcon,
+    redoLabel,
     editIcon,
     editLabel,
     activateIcon,
@@ -73,10 +83,16 @@
     renameLabel,
     codeActionsIcon,
     codeActionsLabel,
+    hintIcon,
+    hintLabel,
+    solutionIcon,
+    solutionLabel,
     copyIcon,
     copyLabel,
     downloadIcon,
     downloadLabel,
+    expandIcon,
+    expandLabel,
     stepBackIcon,
     stepBackLabel,
     stepIcon,
@@ -99,9 +115,9 @@
   const firstLanguage = untrack(() => language);
   // What the element has been given: the first value is already its text.
   let applied: string | undefined = first;
-  const attrs = $derived({ name, language, base, scope, remote, variant, chrome, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, argv, inputs, "depends-on": dependsOn, disable, session, notes: notes ? true : undefined, share, storage, "storage-key": storageKey, "run-timeout": runTimeout, "follow-delay": followDelay, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, markers, bands: bands ? true : undefined, diff: diff ? true : undefined, attach: attach ? true : undefined, unstyled: unstyled ? true : undefined, load });
+  const attrs = $derived({ name, language, base, scope, remote, variant, preload, chrome, wrap: wrap ? true : undefined, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, argv, inputs, "depends-on": dependsOn, disable, session, notes: notes ? true : undefined, share, storage, "storage-key": storageKey, "run-timeout": runTimeout, "follow-delay": followDelay, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, markers, bands: bands ? true : undefined, diff: diff ? true : undefined, attach: attach ? true : undefined, unstyled: unstyled ? true : undefined, load });
   const slotted = $derived(
-    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "edit-icon": editIcon, "edit-label": editLabel, "activate-icon": activateIcon, "activate-label": activateLabel, "diff-icon": diffIcon, "diff-label": diffLabel, "format-icon": formatIcon, "format-label": formatLabel, "rename-icon": renameIcon, "rename-label": renameLabel, "code-actions-icon": codeActionsIcon, "code-actions-label": codeActionsLabel, "copy-icon": copyIcon, "copy-label": copyLabel, "download-icon": downloadIcon, "download-label": downloadLabel, "step-back-icon": stepBackIcon, "step-back-label": stepBackLabel, "step-icon": stepIcon, "step-label": stepLabel, "step-to-icon": stepToIcon, "step-to-label": stepToLabel }).filter(
+    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "undo-reset-icon": undoResetIcon, "undo-reset-label": undoResetLabel, "undo-icon": undoIcon, "undo-label": undoLabel, "redo-icon": redoIcon, "redo-label": redoLabel, "edit-icon": editIcon, "edit-label": editLabel, "activate-icon": activateIcon, "activate-label": activateLabel, "diff-icon": diffIcon, "diff-label": diffLabel, "format-icon": formatIcon, "format-label": formatLabel, "rename-icon": renameIcon, "rename-label": renameLabel, "code-actions-icon": codeActionsIcon, "code-actions-label": codeActionsLabel, "hint-icon": hintIcon, "hint-label": hintLabel, "solution-icon": solutionIcon, "solution-label": solutionLabel, "copy-icon": copyIcon, "copy-label": copyLabel, "download-icon": downloadIcon, "download-label": downloadLabel, "expand-icon": expandIcon, "expand-label": expandLabel, "step-back-icon": stepBackIcon, "step-back-label": stepBackLabel, "step-icon": stepIcon, "step-label": stepLabel, "step-to-icon": stepToIcon, "step-to-label": stepToLabel }).filter(
       (entry): entry is [string, Snippet] => entry[1] !== undefined,
     ),
   );
@@ -147,7 +163,7 @@
   // Properties that are not text, written only when they differ.
   const given: Record<string, unknown> = {};
   $effect(() => {
-    if (element) assign(element, given, { setup, prelude, tests, stdin, afterCode, files, noteList, examples, messages, editorExtensions });
+    if (element) assign(element, given, { setup, prelude, tests, stdin, hints, solution, afterCode, files, noteList, examples, messages, editorExtensions });
   });
   // The value: written when it changed, never over what the reader typed.
   $effect(() => {

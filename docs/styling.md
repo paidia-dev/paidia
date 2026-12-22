@@ -705,6 +705,9 @@ The keys:
 | `loadingLanguageUnnamed` | `Loading the language…` | What a screen reader hears while the language downloads and starts, before its name is known. |
 | `stop` | `Stop` | Button that stops a running program. |
 | `reset` | `Reset` | Button that puts the original code back. |
+| `undoReset` | `Undo reset` | Name and tooltip of the button that takes Reset's place after a press of it and brings back the reader's text that Reset replaced. The button shows the text of `undo`, which this one holds word for word. |
+| `undo` | `Undo` | Button that takes the last edit in the editor back; in Reset's place, the Reset (`undoReset`). |
+| `redo` | `Redo` | Button that makes the edit again that Undo took back. Not "run again". |
 | `edit` | `Edit` | Button that makes read-only code editable, for a site that offers it. |
 | `examples` | `Examples` | Name of the menu of example programs, and its first entry. |
 | `vimKeys` | `Vim keys` | Checkbox: use Vim's key bindings in the editor. |
@@ -715,6 +718,9 @@ The keys:
 | `stepBack` | `Step back` | Button that moves the checked code back by one step, for a language that checks a proof or program in steps. |
 | `step` | `Step` | Button that checks one more step of the code (a sentence, a tactic). |
 | `stepTo` | `Step to cursor` | Button that checks the code up to the cursor. |
+| `hint` | `Hint` | Button of an exercise that opens the next hint the page wrote. |
+| `hintsLeft` | `({n} left)` | Follows Hint, in a part of its own: {n} is how many hints are left to open, 0 and 1 too, so choose words that fit every number. |
+| `solution` | `Solution` | Toggle button of an exercise that opens and closes the solution the page wrote. |
 | `copy` | `Copy` | Button that copies the code to the clipboard, for a site that offers it. |
 | `copyOutput` | `Copy output` | Button that copies an output's text to the clipboard, for a site that offers it. |
 | `copied` | `Copied` | What a copy button says for about two seconds after it copied, and a screen reader hears. |
@@ -735,6 +741,8 @@ The keys:
 | `variantLacks` | `Here {name} runs a build that lacks:` | Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser. |
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output. |
 | `filesLabel` | `Files beside the code` | Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. |
+| `useSolution` | `Use the solution` | Button under an exercise's solution, drawn as the lines it changes in the reader's code: puts the solution in the editor in place of that code. |
+| `hintsLabel` | `Hints and solution` | Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution. |
 | `exampleN` | `Example {n}` | Name of an example without a title: {n} is its place in the list. |
 | `packageNotLoaded` | `The package did not load.` | The language package could not be fetched or is not valid. |
 | `downloading` | `Downloading {name}…` | The language downloads: {name} is the language. |
@@ -774,6 +782,8 @@ The keys:
 | `srTimedOut` | `Stopped: it ran too long.` | What a screen reader hears when a run was stopped for taking too long. |
 | `srError` | `Finished with an error.` | What a screen reader hears when a run ended with an error. |
 | `srFinished` | `Finished.` | What a screen reader hears when a run ended well. |
+| `srReset` | `The code was reset. This can be undone.` | What a screen reader hears after Reset put the original code back: the Undo reset button, now in Reset's place, brings the reader's code back. |
+| `srHint` | `Hint {n}: {text}` | What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint. |
 | `refresh` | `Refresh` | Button that computes an output again. |
 | `pressRun` | `Press Run.` | Shown in an output that Run has not filled yet. |
 | `nothingToShow` | `Nothing to show.` | Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. |
@@ -787,7 +797,7 @@ The keys:
 | `needsRenderer` | `This output needs a renderer the page does not have ({kind}).` | An output of a kind the page cannot draw: {kind} is the kind (a MIME type). |
 | `couldNotDraw` | `This output could not be drawn: {message}` | Shown in an output's frame when its renderer failed: {message} is the renderer's error. |
 | `imageTooLarge` | `Image not shown: too many pixels.` | Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels. |
-| `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same. |
+| `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. |
 | `compareWaiting` | `Nothing to compare yet: run both outputs, or pin a result and run again.` | Shown in a pane that compares two outputs while one of them has no result yet. |
 | `comparePinned` | `Pinned` | The name of the result a reader pinned, in the pane that compares an output with it. |
 | `goalN` | `Goal {n} of {total}` | Heading of one goal of a proof when there are several: {n} is its place, {total} how many there are. |

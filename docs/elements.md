@@ -14,7 +14,7 @@ data (`custom-elements.json`, `html-custom-data.json`, `web-types.json`). Each w
 attribute is the camelCase DOM property (`storageKey`, `readOnly`, `htmlFor`, `className`); in the Solid, Vue and Svelte
 wrappers and in Angular's inputs it is the attribute's own name, camelCased (`readonly`, `storageKey`, `for`,
 `class`). In the React, Preact and Solid wrappers the code is `value` and
-`defaultValue`, `setup`, `prelude`, `tests`, `stdin`, `afterCode`, `files`, `noteList` and `examples` are props set as properties, a slot is a prop
+`defaultValue`, `setup`, `prelude`, `tests`, `stdin`, `hints`, `solution`, `afterCode`, `files`, `noteList` and `examples` are props set as properties, a slot is a prop
 (`runIcon`), and an event `playground-x` is the prop `onX` (`playground-change` is `onChange(value, detail)`).
 A Vue event is `@x` (`@change`, `v-model`) and a Svelte one the prop `onx` (`onchange`, `bind:value`; Svelte 5.7 or later). The
 handler of a cancelable event (`playground-ask`) is given the event beside the detail, in every wrapper.
@@ -178,7 +178,7 @@ a playground of each package loads and their sizes.
 
 ## `<paidia-playground>`
 
-An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.
+An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.
 
 ### Attributes
 
@@ -190,10 +190,12 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `scope` : `string` | Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal; with none of these set, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `remote` : `string` | Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93); a playground marked `autorun` sends its own original text without asking (D123). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `variant` : `string` | Which of the language's variants may run here, in place of what `configure({ variants })` says of the language: `auto` (all of them, in the package's order), `single` (those that need no threads), `threads` (those that do, and no other in their place), or indices in its manifest, in its order, separated by spaces. It only leaves variants out: threads still need a build with them on, a host that sends their headers and the site's own code, and one whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content (docs/plan.md D160). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
+| `preload` : `string` | What is made ready behind the page, before the reader presses anything: `files` (also `preload` alone) downloads the language; `engine` then starts it too and leaves it waiting, told nothing, so that Run answers at once. Every visitor pays for it, also one who never runs anything: `docs/sites.md#ready-before-the-reader-gets-there` says what it costs, when it begins and where not to use it. On a device with little memory, or with a touch screen alone, `engine` only downloads. `none`, the default, is for a playground of a page whose `configure({ defaults: { preload } })` asks for more. Any other word is `none`, with one console warning. Not read from content (docs/plan.md D175). |
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
+| `wrap` : `boolean` | Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). Not read from content. |
 | `tabs` : `string` | The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
-| `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. |
+| `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `redo`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`, with a row of `hint` and `solution` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. `expand` fills the window with the playground, over the page, and leaves it again (D173); while it does the toolbar has the button, named here or not. |
 | `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
 | `editor` : `string` | How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). |
 | `keymap` : `string` | `vim` for Vim's key bindings; otherwise the default. |
@@ -204,7 +206,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `depends-on` : `string` | The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). |
 | `disable` : `string` | Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. |
 | `session` : `string` | The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. |
-| `notes` : `boolean` | The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia annotate`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files for a package whose workers name `files`. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. |
+| `notes` : `boolean` | The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia annotate`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files (Run for a package whose workers name `files`, the language server for one whose workers name `documentContext`, D179). An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. |
 | `share` : `string` | A name under which `#<name>=…` in the address pre-fills this playground. |
 | `storage` : `string` | Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. |
 | `storage-key` : `string` | The key edits are kept under; by default the page and the share name. |
@@ -232,8 +234,10 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `prelude` : `string \| undefined` | Code shown before the program. |
 | `tests` : `string \| undefined` | Checks run with the program. |
 | `stdin` : `string \| undefined` | The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template. |
+| `hints` : `readonly string[] \| undefined` | An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, shown as text and never part of the program. Set, they win over the templates and are read back as a frozen copy. |
+| `solution` : `string \| undefined` | An exercise's solution, as `<template data-solution>` gives it (D172): the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Only a text of the page's own: another reader's program is shown with `loadText(text, { provenance: 'foreign' })`. Set, it wins over the template. |
 | `afterCode` : `string \| undefined` | Hidden text after the code, which a run and the language server read and the editor does not show, as `<template data-after>` gives it while `notes` is on (D96). Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`. |
-| `files` : `readonly SiblingFile[] \| undefined` | The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. |
+| `files` : `readonly SiblingFile[] \| undefined` | The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`, and the language server has them with the code where it names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. |
 | `noteList` : `readonly Note[] \| undefined` | The notes a build answered (`paidia annotate`), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. |
 | `examples` : `readonly Example[]` | The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. |
 | `live` : `Live` | As the attribute, read as a `Live` before and after the element's code has loaded; set it to the attribute's words as one text or to the outputs' ids. |
@@ -247,10 +251,12 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `scope` : `string` | As the `scope` attribute. |
 | `remote` : `string` | As the `remote` attribute. |
 | `variant` : `string` | As the `variant` attribute; set it to its text or to a list of indices. Any other value is a `TypeError`. |
+| `preload` : `string` | As the `preload` attribute. From a script, `(await element.ready).preload("files")` does it at once. |
 | `chrome` : `string` | As the `chrome` attribute. |
 | `tabs` : `string` | As the `tabs` attribute. |
 | `toolbar` : `string` | As the `toolbar` attribute. |
 | `keymap` : `string` | As the `keymap` attribute. |
+| `wrap` : `boolean` | As the `wrap` attribute. |
 | `start` : `string` | As the `start` attribute. |
 | `label` : `string` | As the `label` attribute. |
 | `dependsOn` : `string` | As the `depends-on` attribute. |
@@ -286,7 +292,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 
 | Event | Meaning |
 |---|---|
-| `playground-change` : `{ changes: Change[]; value: string; by: "reader" \| "host" }` | The code changed; `by` is who changed it. |
+| `playground-change` : `{ changes: Change[]; value: string; by: "reader" \| "host" }` | The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script and a form's reset are yours. |
 | `input` | The reader changed the code; `value` holds the text. Not fired for a change from the page. |
 | `change` | The reader left the editor with the code changed since they entered it. |
 | `playground-state` : `PlaygroundState` | The engine, server or editor changed state. |
@@ -318,6 +324,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `server-ready` | The language server is ready. |
 | `fallback` | A fallback variant of the package runs. |
 | `edited` | The code differs from the original. |
+| `expanded` | The playground fills the window (the `expand` control, D173). |
 
 ### Parts (`::part()`)
 
@@ -335,8 +342,14 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `run-size` | What follows Run's label before the first press: the download's size. |
 | `stop` | The Stop button, while a run is in progress. |
 | `stop-label` | Stop's label. |
-| `reset` | The Reset button. |
-| `reset-label` | Reset's label. |
+| `reset` | The Reset button. While a Reset can be undone it is the Undo reset button, and has the part `undo-reset` too (D171). |
+| `reset-label` | Reset's label, and Undo reset's in its place. |
+| `undo-reset` | The Undo reset button, in Reset's place or in a `<paidia-control>`. |
+| `undo-reset-label` | The label of an Undo reset button of its own. |
+| `undo` | The Undo button, where the page names `undo` in `toolbar` (D171): the editor's own step back. |
+| `undo-label` | Undo's label. |
+| `redo` | The Redo button, where the page names `redo` in `toolbar`. |
+| `redo-label` | Redo's label. |
 | `edit` | The Edit button: in the toolbar only where the page names `edit` in `toolbar`; hidden while the code is editable. |
 | `edit-label` | Edit's label. |
 | `format` | The Format button, where the page names `format` in `toolbar` and the language server can format. |
@@ -345,12 +358,24 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `format-label` | Format's label. |
 | `rename-label` | Rename's label. |
 | `code-actions-label` | Code actions' label. |
+| `hint` | The Hint button of an exercise with hints (docs/plan.md D172): in the row below the code (`hints-bar`), or where the page names `hint` in `toolbar`. |
+| `hint-label` | Hint's label. |
+| `hint-size` | What follows Hint's label: how many hints are left. |
+| `solution` | The Solution button of an exercise with a solution, a toggle: in the row below the code (`hints-bar`), or where the page names `solution` in `toolbar`. |
+| `solution-label` | Solution's label. |
+| `hints` | An exercise's help below the code, a named group: the row of its controls and what the reader opened (docs/plan.md D172). |
+| `hints-bar` | The row of Hint and Solution below the code, where the page set no `toolbar`. |
+| `hint-list` | The hints the reader opened, a numbered list. |
+| `solution-diff` | The solution while it is open: the lines it changes in the reader's code, with the look of a compare pane (`--pg-ins`, `--pg-del`). |
+| `use-solution` | The button that puts the solution in the editor, and until the code changes again takes it back. |
 | `activate` | The Activate button, where the page names `activate` in `toolbar`. |
 | `activate-label` | Activate's label. |
 | `copy` | The Copy button, where the page names `copy` in `toolbar`. After a press it says "Copied" for about 2 s, in the room its label keeps. |
 | `copy-label` | Copy's label. |
 | `download` | The Download button, where the page names `download` in `toolbar`: not drawn for a package from outside the site's sources. |
 | `download-label` | Download's label. |
+| `expand` | The Expand button, where the page names `expand` in `toolbar`, and in every toolbar while the playground fills the window: then it says Leave full window (D173). |
+| `expand-label` | Expand's label. |
 | `step-back` | The Step back button, where the page names `step-back` in `toolbar` (D95). |
 | `step-back-label` | Step back's label. |
 | `step` | The Step button, where the page names `step` in `toolbar` (D95). |
@@ -435,6 +460,12 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `stop-label` | Replaces Stop's label. |
 | `reset-icon` | An icon before Reset's label. |
 | `reset-label` | Replaces Reset's label. |
+| `undo-reset-icon` | An icon before Undo reset's label; without it, Reset's stays in Reset's place. |
+| `undo-reset-label` | Replaces Undo reset's label. |
+| `undo-icon` | An icon before Undo's label. |
+| `undo-label` | Replaces Undo's label. |
+| `redo-icon` | An icon before Redo's label. |
+| `redo-label` | Replaces Redo's label. |
 | `edit-icon` | An icon before Edit's label. |
 | `edit-label` | Replaces Edit's label. |
 | `activate-icon` | An icon before Activate's label. |
@@ -447,10 +478,16 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `rename-label` | Replaces Rename's label. |
 | `code-actions-icon` | An icon before Code actions' label. |
 | `code-actions-label` | Replaces Code actions' label. |
+| `hint-icon` | An icon before Hint's label. |
+| `hint-label` | Replaces Hint's label. |
+| `solution-icon` | An icon before Solution's label. |
+| `solution-label` | Replaces Solution's label. |
 | `copy-icon` | An icon before Copy's label. |
 | `copy-label` | Replaces Copy's label. |
 | `download-icon` | An icon before Download's label. |
 | `download-label` | Replaces Download's label. |
+| `expand-icon` | An icon before Expand's label. |
+| `expand-label` | Replaces Expand's label, both of them: style what it holds by `:state(expanded)`. |
 | `step-back-icon` | An icon before Step back's label. |
 | `step-back-label` | Replaces Step back's label. |
 | `step-icon` | An icon before Step's label. |
@@ -469,30 +506,36 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `--download` | Saves the program as a ZIP file: the code and the project's files. |
 | `--edit` | Makes the code editable; with `editor="none"`, loads the editor then. |
 | `--examples` | Does nothing: the examples menu is a choice, not a press. |
+| `--expand` | Fills the window with the playground, or puts it back in its place (D173); nothing with `chrome="none"`, which has no button to leave by. |
 | `--format` | Formats the code with the language server (D94). |
+| `--hint` | Opens the next hint of the exercise (D172); nothing where none is left or the page wrote none. |
 | `--keymap` | Turns the Vim keys on or off. |
+| `--redo` | Takes the step again that `--undo` took back. |
 | `--refresh` | Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless the button pressed carries `data-pg-act`. |
 | `--rename` | Opens the box for the new name of the name at the cursor. |
 | `--rerun-session` | Once the session's environment ended, runs the playgrounds that had run in it again, in order. |
-| `--reset` | Resets. |
+| `--reset` | Resets, always: a Reset is undone by `--undo-reset`. |
 | `--reset-session` | Resets the playground's session (`session`, D98): the next run starts a fresh environment. |
 | `--run` | Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates. |
+| `--solution` | Opens the exercise's solution, or closes it (D172); nothing where the page wrote none. |
 | `--step` | Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. On a foreign document it steps only on a press that names `activate`: the toolbar's button, a `<paidia-control>`, or a button with `data-pg-act="activate"`; never on a key. |
 | `--step-back` | Moves the checked code back by one step (D95). On a foreign document, only on a press that names `activate`, as `--step`. |
 | `--step-to` | Checks the code up to the cursor (D95). On a foreign document, only on a press that names `activate`, as `--step`. |
 | `--stop` | Stops the run in progress; the engine stays. |
+| `--undo` | Takes the last step in the editor back, as its key does (D171); nothing with `editor="plain"` or `"none"`. |
+| `--undo-reset` | Brings back what the last Reset replaced: the code, whose it was, and the reader's input (D171). Nothing once the reader edited, a run started or the page set the code. |
 | `--<name>` | Presses the site's control `<name>` (`defineControl`) if its definition says `command: true`; without it the command is ignored, since markup in content may name any control. Every command presses its control with the event: only a trusted press runs or activates. |
 
 ## `<paidia-control>`
 
-One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
+One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Undo reset, Undo, Redo, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.
 
 ### Attributes
 
 | Attribute | Meaning |
 |---|---|
 | `for` : `string` | The id of the `paidia-playground` to control. |
-| `name` : `string` | The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. |
+| `name` : `string` | The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `redo`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`) or one the site defined with `defineControl`. |
 | `output` : `string` | The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
@@ -537,8 +580,14 @@ One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Ac
 | `run-size` | What follows Run's label before the first press: the download's size. |
 | `stop` | The Stop button. |
 | `stop-label` | Stop's label. |
-| `reset` | The Reset button. |
+| `reset` | The Reset button; while a Reset can be undone, the Undo reset button (D171). |
 | `reset-label` | Reset's label. |
+| `undo-reset` | The Undo reset button. |
+| `undo-reset-label` | Undo reset's label. |
+| `undo` | The Undo button. |
+| `undo-label` | Undo's label. |
+| `redo` | The Redo button. |
+| `redo-label` | Redo's label. |
 | `edit` | The Edit button. |
 | `edit-label` | Edit's label. |
 | `format` | The Format button. |

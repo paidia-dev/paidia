@@ -318,6 +318,74 @@
         "params"
       ]
     },
+    "playground/documentContext": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "textDocument": {
+              "type": "object",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "uri",
+                "version"
+              ]
+            },
+            "firstLine": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "codeStart": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "afterLength": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "text"
+                ]
+              }
+            }
+          },
+          "required": [
+            "textDocument",
+            "firstLine",
+            "codeStart",
+            "afterLength",
+            "files"
+          ]
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
     "playground/reset": {
       "type": "object",
       "properties": {
@@ -2132,6 +2200,7 @@
     "textDocument/didOpen",
     "textDocument/didChange",
     "textDocument/didClose",
+    "playground/documentContext",
     "playground/reset",
     "playground/release",
     "playground/input",

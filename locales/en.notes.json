@@ -71,6 +71,24 @@
     "placeholders": [],
     "flags": "max-length:16"
   },
+  "undoReset": {
+    "note": "Name and tooltip of the button that takes Reset's place after a press of it and brings back the reader's text that Reset replaced. The button shows the text of `undo`, which this one holds word for word.",
+    "max": 32,
+    "placeholders": [],
+    "flags": "max-length:32"
+  },
+  "undo": {
+    "note": "Button that takes the last edit in the editor back; in Reset's place, the Reset (`undoReset`).",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
+  "redo": {
+    "note": "Button that makes the edit again that Undo took back. Not \"run again\".",
+    "max": 16,
+    "placeholders": [],
+    "flags": "max-length:16"
+  },
   "edit": {
     "note": "Button that makes read-only code editable, for a site that offers it.",
     "max": 14,
@@ -131,6 +149,24 @@
     "placeholders": [],
     "flags": "max-length:24"
   },
+  "hint": {
+    "note": "Button of an exercise that opens the next hint the page wrote.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "hintsLeft": {
+    "note": "Follows Hint, in a part of its own: {n} is how many hints are left to open, 0 and 1 too, so choose words that fit every number.",
+    "max": 18,
+    "placeholders": ["n"],
+    "flags": "max-length:18, placeholders:\"{n}\""
+  },
+  "solution": {
+    "note": "Toggle button of an exercise that opens and closes the solution the page wrote.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
   "copy": {
     "note": "Button that copies the code to the clipboard, for a site that offers it.",
     "max": 14,
@@ -154,6 +190,18 @@
     "max": 16,
     "placeholders": [],
     "flags": "max-length:16"
+  },
+  "expand": {
+    "note": "Button that makes the playground fill the browser's window.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "expandLeave": {
+    "note": "The same button while the playground fills the window: it puts it back in its place in the page.",
+    "max": 28,
+    "placeholders": [],
+    "flags": "max-length:28"
   },
   "inputStdin": {
     "note": "Label of the text field that holds what the program reads from its standard input.",
@@ -238,6 +286,18 @@
     "max": 32,
     "placeholders": [],
     "flags": "max-length:32"
+  },
+  "useSolution": {
+    "note": "Button under an exercise's solution, drawn as the lines it changes in the reader's code: puts the solution in the editor in place of that code.",
+    "max": 30,
+    "placeholders": [],
+    "flags": "max-length:30"
+  },
+  "hintsLabel": {
+    "note": "Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution.",
+    "max": 36,
+    "placeholders": [],
+    "flags": "max-length:36"
   },
   "exampleN": {
     "note": "Name of an example without a title: {n} is its place in the list.",
@@ -473,6 +533,18 @@
     "placeholders": [],
     "flags": "max-length:40"
   },
+  "srReset": {
+    "note": "What a screen reader hears after Reset put the original code back: the Undo reset button, now in Reset's place, brings the reader's code back.",
+    "max": 80,
+    "placeholders": [],
+    "flags": "max-length:80"
+  },
+  "srHint": {
+    "note": "What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint.",
+    "max": 40,
+    "placeholders": ["n", "text"],
+    "flags": "max-length:40, placeholders:\"{n}\":\"{text}\""
+  },
   "refresh": {
     "note": "Button that computes an output again.",
     "max": 16,
@@ -552,7 +624,7 @@
     "flags": "max-length:70"
   },
   "compareNone": {
-    "note": "Shown in a pane that compares two outputs when they are the same.",
+    "note": "Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same.",
     "max": 40,
     "placeholders": [],
     "flags": "max-length:40"

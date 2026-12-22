@@ -325,6 +325,7 @@ connection's own. A method that needs a feature is sent only once the side named
 | `textDocument/didOpen` | host | notification | every worker | none |
 | `textDocument/didChange` | host | notification | every worker | none |
 | `textDocument/didClose` | host | notification | every worker | none |
+| `playground/documentContext` | host | notification | every worker | `documentContext`, named by the worker |
 | `textDocument/hover` | host | request | `lsp` | none |
 | `textDocument/completion` | host | request | `lsp` | none |
 | `completionItem/resolve` | host | request | `lsp` | none |

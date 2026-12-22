@@ -244,6 +244,21 @@ internal RunBound	type RunBound = Omit<Infer<typeof run>, "type" | "worker">;
 internal RunBound.id	id: number;
 internal RunBound.items	items: number;
 internal RunBound.length	length: number;
+internal Sent	type Sent = Readonly<Record<string, string>>;
+internal Served	interface Served { }
+internal Served.headers	headers: Sent | undefined;
+internal Served.path	path: string;
+internal Served.problem	problem?: string | undefined;
+internal ServedDocument	interface ServedDocument extends Served { }
+internal ServedDocument.added	added?: boolean;
+internal ServedDocument.guarded	guarded: readonly string[];
+internal ServedDocument.name	name: string;
+internal ServedPage	interface ServedPage extends Served { }
+internal ServedPage.file	file: Sent | undefined;
+internal ServedPage.first	first: string | undefined;
+internal ServedPage.languages	languages: readonly string[];
+internal ServedPage.metas	metas: readonly string[];
+internal ServedPage.runs	runs: boolean;
 internal SourceVariant	type SourceVariant = Omit<Manifest["workers"][number]["variants"][number], "files"> & { files: (string | Pick<FileEntry, "path" | "lazy">)[]; };
 internal SourceWorker	type SourceWorker = Omit<Manifest["workers"][number], "variants" | "remote"> & { variants: SourceVariant[]; remote?: Omit<RemoteDecl, "build"> & { build?: string; }; };
 internal SwitchRules	interface SwitchRules<S, H extends Hook = Hook> { }
@@ -412,6 +427,7 @@ name . CoreSnapshot	type CoreSnapshot = PlaygroundCoreSnapshot;
 name . Defaults	interface Defaults { }
 name . Defaults.autorun	autorun?: boolean;
 name . Defaults.editor	editor?: "none" | "plain" | "basic" | "full";
+name . Defaults.preload	preload?: Preload;
 name . Deferred	interface Deferred { }
 name . Deferred.read	read<I, O>(reader: Reader<I, O>): Result<O>;
 name . Deferred.validate	validate<T>(schema: Schema<T>): Result<T>;
@@ -454,6 +470,11 @@ name . EditorAdapter.applyRemote	applyRemote(changes: readonly TextChange[]): vo
 name . EditorAdapter.destroy	destroy(): void;
 name . EditorAdapter.extend	extend?(extension: Extension): ExtensionSlot;
 name . EditorAdapter.focus	focus(at?: "start" | "end"): void;
+name . EditorAdapter.history	readonly history?: {};
+name . EditorAdapter.history.redo	redo(): void;
+name . EditorAdapter.history.redoable	readonly redoable: boolean;
+name . EditorAdapter.history.undo	undo(): void;
+name . EditorAdapter.history.undoable	readonly undoable: boolean;
 name . EditorAdapter.insert	insert(text: string, at: "end" | "cursor"): boolean;
 name . EditorAdapter.markHistory	markHistory?(): void;
 name . EditorAdapter.prefixLines	readonly prefixLines: number;
@@ -463,6 +484,7 @@ name . EditorAdapter.setPrefix	setPrefix(prefix: Prefix): void;
 name . EditorAdapter.setReadOnly	setReadOnly(readOnly: boolean): void;
 name . EditorAdapter.setText	setText(text: string): void;
 name . EditorAdapter.setTranslator	setTranslator(t: Translator): void;
+name . EditorAdapter.setWrap	setWrap?(wrap: boolean): void;
 name . EditorAdapter.text	text(): string;
 name . EditorContext	interface EditorContext { }
 name . EditorContext.codeStart	readonly codeStart: number;
@@ -491,6 +513,7 @@ name . EditorOptions.reserve	reserve?: boolean;
 name . EditorOptions.text	text?: Translator;
 name . EditorOptions.unavailable	unavailable?: () => MessageKey;
 name . EditorOptions.wordChars	wordChars?: string;
+name . EditorOptions.wrap	wrap?: boolean;
 name . EditorPart	interface EditorPart { }
 name . EditorPart.codemirror	readonly codemirror?: { load(): Promise<(context: EditorContext) => Extension>; } | undefined;
 name . EditorPart.lines	readonly lines?: { load(): Promise<(lines: CodeLines, context: LinesContext) => Disposer>; } | undefined;
@@ -511,7 +534,7 @@ name . Feature	interface Feature<Api = unknown> { }
 name . Feature.install	install(host: FeatureHost): Api;
 name . Feature.name	readonly name: string;
 name . Feature.needs	readonly needs?: readonly Feature[];
-name . FeatureApis	interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { }
+name . FeatureApis	interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { }
 name . FeatureApis."input-live"	"input-live": InputLiveApi;
 name . FeatureApis.argv	argv: ArgvApi;
 name . FeatureApis.autorun	autorun: AutorunApi;
@@ -520,10 +543,12 @@ name . FeatureApis.degradations	degradations: DegradationsApi;
 name . FeatureApis.diff	diff: DiffApi;
 name . FeatureApis.examples	examples: ExamplesApi;
 name . FeatureApis.follow	follow: FollowApi;
+name . FeatureApis.hints	hints: HintsApi;
 name . FeatureApis.input	input: InputApi;
 name . FeatureApis.lsp	lsp: LspApi;
 name . FeatureApis.marks	marks: MarksApi;
 name . FeatureApis.notes	notes: NotesApi;
+name . FeatureApis.preload	preload: PreloadApi;
 name . FeatureApis.remote	remote: RemoteApi;
 name . FeatureApis.session	session: SessionApi;
 name . FeatureApis.share	share: ShareApi;
@@ -549,7 +574,7 @@ name . FeatureHost.engine.tell	tell<P>(row: PageNotification<P>, params: Feature
 name . FeatureHost.hold	hold(question: (start: StartQuestion) => boolean): Disposer;
 name . FeatureHost.model	readonly model: Model;
 name . FeatureHost.onDispose	onDispose(run: () => void): void;
-name . FeatureHost.onReset	onReset(hook: () => void | Promise<void>): Disposer;
+name . FeatureHost.onReset	onReset(hook: () => ResetUndo | Promise<ResetUndo>): Disposer;
 name . FeatureHost.options	options(): Readonly<PlaygroundOptions>;
 name . FeatureHost.outputs	readonly outputs: {};
 name . FeatureHost.outputs.invalidate	invalidate(ids: Iterable<string>): void;
@@ -587,6 +612,17 @@ name . GrammarSource.grammar	grammar: Grammar;
 name . Handler	type Handler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
 name . HandlerContext	interface HandlerContext { }
 name . HandlerContext.signal	readonly signal: AbortSignal;
+name . HintsApi	interface HintsApi { }
+name . HintsApi.next	next(): boolean;
+name . HintsApi.showSolution	showSolution(shown: boolean): void;
+name . HintsApi.undoSolution	undoSolution(options?: { by?: By; }): boolean;
+name . HintsApi.useSolution	useSolution(options?: { by?: By; }): boolean;
+name . HintsKeys	interface HintsKeys { }
+name . HintsKeys.hints	readonly hints: HintsState | undefined;
+name . HintsState	interface HintsState { }
+name . HintsState.left	readonly left: number;
+name . HintsState.shown	readonly shown: readonly string[];
+name . HintsState.solution	readonly solution: { readonly text: string; readonly shown: boolean; readonly used: boolean; } | undefined;
 name . Hover	interface Hover { }
 name . Hover.html	html: string;
 name . Hover.range	range?: CodeRange;
@@ -936,6 +972,26 @@ name . METHOD.didOpen.params.textDocument.uri	uri: string;
 name . METHOD.didOpen.params.textDocument.version	version: number;
 name . METHOD.didOpen.role	readonly role: "every";
 name . METHOD.didOpen.sender	readonly sender: "kernel";
+name . METHOD.documentContext	readonly documentContext: {};
+name . METHOD.documentContext.document	readonly document: (params: { readonly textDocument: { readonly uri: string; }; }) => string;
+name . METHOD.documentContext.feature	readonly feature: {};
+name . METHOD.documentContext.feature.name	readonly name: "documentContext";
+name . METHOD.documentContext.feature.side	readonly side: "worker";
+name . METHOD.documentContext.from	readonly from: "host";
+name . METHOD.documentContext.kind	readonly kind: "notification";
+name . METHOD.documentContext.name	readonly name: "playground/documentContext";
+name . METHOD.documentContext.params	readonly params: import("@paidia/protocol").Schema<{}>;
+name . METHOD.documentContext.params.afterLength	afterLength: number;
+name . METHOD.documentContext.params.codeStart	codeStart: number;
+name . METHOD.documentContext.params.files	files: {}[];
+name . METHOD.documentContext.params.files.name	name: string;
+name . METHOD.documentContext.params.files.text	text: string;
+name . METHOD.documentContext.params.firstLine	firstLine: number;
+name . METHOD.documentContext.params.textDocument	textDocument: {};
+name . METHOD.documentContext.params.textDocument.uri	uri: string;
+name . METHOD.documentContext.params.textDocument.version	version: number;
+name . METHOD.documentContext.role	readonly role: "every";
+name . METHOD.documentContext.sender	readonly sender: "kernel";
 name . METHOD.documentHighlight	readonly documentHighlight: {};
 name . METHOD.documentHighlight.admits	readonly admits: "check" | "none";
 name . METHOD.documentHighlight.document	readonly document: (params: { readonly textDocument: { readonly uri: string; }; }) => string;
@@ -1523,12 +1579,14 @@ name . Model.onEvent	onEvent(listener: PlaygroundEventListener): Disposer; ; onE
 name . Model.output	output(id: string): OutputSnapshot;
 name . Model.outputs	get outputs(): readonly OutputDecl[];
 name . Model.phase	get phase(): Phase;
+name . Model.preload	preload(stage: PreloadStage): Promise<boolean>;
 name . Model.prelude	get prelude(): string | undefined; ; set prelude(value: string | undefined);
 name . Model.progressOf	progressOf(id: string): { step?: string; since?: number; };
 name . Model.provenance	get provenance(): Provenance;
 name . Model.readOnly	get readOnly(): boolean;
 name . Model.ready	get ready(): Promise<void>;
-name . Model.reset	reset(): Promise<void>;
+name . Model.redo	redo(): boolean;
+name . Model.reset	reset(options?: { by?: By; }): Promise<void>;
 name . Model.run	run(outputs?: string | readonly string[], options?: RunOptions): Run;
 name . Model.seed	seed(given: OutputSnapshot | readonly OutputSnapshot[]): void;
 name . Model.select	select<T>(pick: (snapshot: CoreSnapshot) => T): Selection<T>;
@@ -1544,16 +1602,20 @@ name . Model.subscribe	readonly subscribe: (listener: () => void) => (() => void
 name . Model.tests	get tests(): string | undefined; ; set tests(value: string | undefined);
 name . Model.toCodeRange	toCodeRange(range: Range, options?: { firstLine?: number; }): CodeRange;
 name . Model.tokens	tokens(): readonly Token[];
+name . Model.undo	undo(): boolean;
+name . Model.undoReset	undoReset(options?: { by?: By; }): Promise<boolean>;
 name . Model.update	update(given: PlaygroundUpdate): void;
 name . Model.use	use<Api>(feature: Feature<Api>): Api;
 name . Model.whenInstalled	whenInstalled(): Promise<void>;
 name . Model.workerFeatures	get workerFeatures(): readonly string[];
 name . ModelSnapshot	interface ModelSnapshot { }
+name . ModelSnapshot.canUndoReset	readonly canUndoReset: boolean;
 name . ModelSnapshot.code	readonly code: string;
 name . ModelSnapshot.disable	readonly disable: readonly EditorFeature[];
 name . ModelSnapshot.editorRung	readonly editorRung: EditorRung;
 name . ModelSnapshot.examples	readonly examples: number;
 name . ModelSnapshot.ext	readonly ext?: { readonly [K in keyof FeatureSlices]?: Readonly<FeatureSlices[K]>; };
+name . ModelSnapshot.history	readonly history: { readonly undo: boolean; readonly redo: boolean; } | undefined;
 name . ModelSnapshot.keymap	readonly keymap: Keymap | undefined;
 name . ModelSnapshot.language	readonly language: LanguageInfo | undefined;
 name . ModelSnapshot.outputs	readonly outputs: Readonly<Record<string, OutputSnapshot>>;
@@ -1571,6 +1633,7 @@ name . ModelSnapshot.states	readonly states: readonly string[];
 name . ModelSnapshot.tests	readonly tests: string | undefined;
 name . ModelSnapshot.variant	readonly variant?: VariantState | undefined;
 name . ModelSnapshot.version	readonly version: number;
+name . ModelSnapshot.wrap	readonly wrap: boolean;
 name . NetworkOption	interface NetworkOption { }
 name . NetworkOption.network	network?: readonly string[];
 name . NotesApi	interface NotesApi { }
@@ -1626,12 +1689,14 @@ name . PlaygroundCore.onEvent	onEvent(listener: PlaygroundEventListener): Dispos
 name . PlaygroundCore.output	output(id: string): OutputSnapshot;
 name . PlaygroundCore.outputs	readonly outputs: readonly OutputDecl[];
 name . PlaygroundCore.phase	readonly phase: Phase;
+name . PlaygroundCore.preload	preload(stage: PreloadStage): Promise<boolean>;
 name . PlaygroundCore.prelude	prelude: string | undefined;
 name . PlaygroundCore.progressOf	progressOf(output: string): { step?: string; since?: number; };
 name . PlaygroundCore.provenance	readonly provenance: Provenance;
 name . PlaygroundCore.readOnly	readonly readOnly: boolean;
 name . PlaygroundCore.ready	readonly ready: Promise<void>;
-name . PlaygroundCore.reset	reset(): Promise<void>;
+name . PlaygroundCore.redo	redo(): boolean;
+name . PlaygroundCore.reset	reset(options?: { by?: By; }): Promise<void>;
 name . PlaygroundCore.run	run(outputs?: string | readonly string[], options?: RunOptions): Run;
 name . PlaygroundCore.seed	seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
 name . PlaygroundCore.select	select<T>(pick: (snapshot: PlaygroundCoreSnapshot) => T): Selection<T>;
@@ -1646,6 +1711,8 @@ name . PlaygroundCore.subscribe	readonly subscribe: (listener: () => void) => ()
 name . PlaygroundCore.tests	tests: string | undefined;
 name . PlaygroundCore.toCodeRange	toCodeRange(range: Range, options?: { firstLine?: number; }): CodeRange;
 name . PlaygroundCore.tokens	tokens(): readonly Token[];
+name . PlaygroundCore.undo	undo(): boolean;
+name . PlaygroundCore.undoReset	undoReset(options?: { by?: By; }): Promise<boolean>;
 name . PlaygroundCore.update	update(changes: PlaygroundUpdate): void;
 name . PlaygroundCore.workerFeatures	readonly workerFeatures: readonly string[];
 name . PlaygroundCoreSnapshot	type PlaygroundCoreSnapshot = ModelSnapshot & Partial<Omit<PlaygroundSnapshot, keyof ModelSnapshot>>;
@@ -1701,6 +1768,7 @@ name . PlaygroundOptions.element.getAttributeNames	getAttributeNames(): string[]
 name . PlaygroundOptions.features	features?: readonly string[];
 name . PlaygroundOptions.files	files?: readonly SiblingFile[];
 name . PlaygroundOptions.followDelay	followDelay?: number;
+name . PlaygroundOptions.hints	hints?: readonly string[];
 name . PlaygroundOptions.id	id?: string;
 name . PlaygroundOptions.inputs	inputs?: boolean | readonly InputKind[];
 name . PlaygroundOptions.keymap	keymap?: Keymap;
@@ -1711,6 +1779,7 @@ name . PlaygroundOptions.load	load?: LoadMode;
 name . PlaygroundOptions.locale	locale?: string;
 name . PlaygroundOptions.markers	markers?: string | readonly Marker[] | undefined;
 name . PlaygroundOptions.notes	notes?: readonly Note[];
+name . PlaygroundOptions.preload	preload?: Preload;
 name . PlaygroundOptions.prelude	prelude?: string;
 name . PlaygroundOptions.readOnly	readOnly?: boolean;
 name . PlaygroundOptions.remote	remote?: string;
@@ -1720,13 +1789,15 @@ name . PlaygroundOptions.scope	scope?: string;
 name . PlaygroundOptions.session	session?: string;
 name . PlaygroundOptions.setup	setup?: string;
 name . PlaygroundOptions.share	share?: string;
+name . PlaygroundOptions.solution	solution?: string;
 name . PlaygroundOptions.start	start?: "run" | "edit" | "focus";
 name . PlaygroundOptions.stdin	stdin?: string;
 name . PlaygroundOptions.storage	storage?: StorageOption;
 name . PlaygroundOptions.storageKey	storageKey?: string;
 name . PlaygroundOptions.tests	tests?: string;
 name . PlaygroundOptions.variant	variant?: VariantOption;
-name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & StepsKeys;
+name . PlaygroundOptions.wrap	wrap?: boolean;
+name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & StepsKeys;
 name . PlaygroundState	interface PlaygroundState { }
 name . PlaygroundState.editor	editor: "none" | "ready";
 name . PlaygroundState.engine	engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
@@ -1742,7 +1813,7 @@ name . PlaygroundState.stale	stale: readonly string[];
 name . PlaygroundState.variant	variant?: {};
 name . PlaygroundState.variant.fallback	fallback?: Fallback;
 name . PlaygroundState.variant.runtime	runtime: "wasm" | "js";
-name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "share" | "storage" | "storageKey" | "runTimeout" | "readOnly" | "editor" | "disable" | "keymap" | "live" | "markers" | "bands" | "removed" | "argv" | "inputs" | "stdin" | "notes" | "after" | "files" | "followDelay" | "session"]?: PlaygroundOptions[K] | undefined; };
+name . PlaygroundUpdate	type PlaygroundUpdate = { [K in "start" | "label" | "share" | "storage" | "storageKey" | "runTimeout" | "readOnly" | "editor" | "disable" | "keymap" | "wrap" | "live" | "preload" | "markers" | "bands" | "removed" | "argv" | "inputs" | "stdin" | "notes" | "after" | "files" | "hints" | "solution" | "followDelay" | "session"]?: PlaygroundOptions[K] | undefined; };
 name . Position	interface Position { }
 name . Position.character	character: number;
 name . Position.line	line: number;
@@ -1751,6 +1822,10 @@ name . Prefix.prelude	prelude?: string;
 name . Prefix.setup	setup?: string;
 name . Prefix.terminator	terminator?: string;
 name . Prefix.uses	uses?: readonly string[];
+name . Preload	type Preload = "none" | "files" | "engine";
+name . PreloadApi	interface PreloadApi { }
+name . PreloadApi.follow	follow(): void;
+name . PreloadStage	type PreloadStage = Exclude<Preload, "none">;
 name . Program	interface Program { }
 name . Program.files	files: {}[];
 name . Program.files.name	name: string;
@@ -1786,6 +1861,7 @@ name . RemoteState.status	status: "unused" | "consent" | "idle" | "connecting" |
 name . Renderers	type Renderers = "package" | readonly string[];
 name . RenderersOption	interface RenderersOption { }
 name . RenderersOption.renderers	renderers?: "built-in" | Renderers;
+name . ResetUndo	type ResetUndo = void | (() => void | Promise<void>);
 name . Run	interface Run extends Promise<RunResult>, AsyncIterable<ItemsDetail> { }
 name . Run.cancel	cancel(): void;
 name . Run.id	readonly id: string;
@@ -1927,6 +2003,7 @@ name . diffFeature	const diff: Feature<DiffApi>
 name . encodeProgram	function encodeProgram(program: Program): Promise<string>;
 name . examplesFeature	const examples: Feature<ExamplesApi>
 name . followFeature	const follow: Feature<FollowApi>
+name . hintsFeature	const hints: Feature<HintsApi>
 name . httpStorage	function httpStorage(base: string | URL, options?: { headers?: () => Record<string, string>; fetch?: typeof fetch; }): Storage;
 name . inputFeature	const input: Feature<InputApi>
 name . inputLiveFeature	const inputLive: Feature<InputLiveApi>
@@ -1934,6 +2011,7 @@ name . lspFeature	const lsp: Feature<LspApi>
 name . marksFeature	const marks: Feature<MarksApi>
 name . noStorage	function noStorage(): Storage;
 name . notesFeature	const notes: Feature<NotesApi>
+name . preloadFeature	const preload: Feature<PreloadApi>
 name . remoteFeature	const remote: Feature<RemoteApi>
 name . sessionFeature	const session: Feature<SessionApi>
 name . setDefaultStyles	function setDefaultStyles(on: boolean): void;
@@ -1953,12 +2031,14 @@ name ./build Loaded	interface Loaded { }
 name ./build Loaded.base	base: string;
 name ./build Loaded.data	data: HeadersData;
 name ./build Loaded.dir	dir: string;
+name ./build Loaded.documents	documents: readonly ServedDocument[];
 name ./build Loaded.host	host: Host;
 name ./build Loaded.index	index: DirectoryIndex;
 name ./build Loaded.manifests	manifests: {}[];
 name ./build Loaded.manifests.manifest	manifest: Manifest;
 name ./build Loaded.manifests.path	path: string;
 name ./build Loaded.options	options: VerifyOptions;
+name ./build Loaded.pages	pages: readonly ServedPage[];
 name ./build Loaded.prefix	prefix: string;
 name ./build Loaded.site	site: string;
 name ./build ManifestSource	type ManifestSource = Omit<Manifest, "manifest" | "workers"> & { workers: SourceWorker[]; };
@@ -1968,6 +2048,7 @@ name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "
 name ./build VerifyOptions.base	base: string;
 name ./build VerifyOptions.directory	directory?: string;
 name ./build VerifyOptions.host	host?: Host;
+name ./build VerifyOptions.online	online?: string;
 name ./build annotateSite	function annotateSite(site: string, options: AnnotateOptions): Promise<{ pages: number; playgrounds: number; }>;
 name ./build assemble	function assemble(dir: string, source: ManifestSource, options?: { partBytes?: number; compile?: boolean; native?: Record<string, RemoteWorker>; }): Promise<Manifest>;
 name ./build assembleSite	function assembleSite(options: SiteOptions): Promise<void>;
@@ -1979,6 +2060,14 @@ name ./build inlineScriptHashes	function inlineScriptHashes(scripts: unknown, la
 name ./build joinUrlPath	function joinBase(...parts: string[]): string;
 name ./build precomputeSite	function precomputeSite(site: string, options: PrecomputeOptions): Promise<{ pages: number; playgrounds: number; }>;
 name ./build verifySite	function verifySite(siteDir: string, options: VerifyOptions): Promise<Finding[]>;
+name ./conformance ContextProbe	type ContextProbe = Infer<typeof contextProbe>;
+name ./conformance ContextProbe.files	files: {}[];
+name ./conformance ContextProbe.files.name	name: string;
+name ./conformance ContextProbe.files.text	text: string;
+name ./conformance ContextProbe.prelude	prelude?: string;
+name ./conformance ContextProbe.setup	setup?: string;
+name ./conformance ContextProbe.text	text: string;
+name ./conformance DocumentContext	type DocumentContext = Omit<DocumentContextParams, "textDocument">;
 name ./conformance Finding	interface Finding { }
 name ./conformance Finding.check	check: string;
 name ./conformance Finding.message	message?: string;
@@ -1999,6 +2088,7 @@ name ./conformance KitOptions.definition.target.line	line: number;
 name ./conformance KitOptions.definition.text	text: string;
 name ./conformance KitOptions.diagnostic	diagnostic?: {};
 name ./conformance KitOptions.diagnostic.text	text: string;
+name ./conformance KitOptions.documentContext	documentContext?: ContextProbe;
 name ./conformance KitOptions.hover	hover?: {};
 name ./conformance KitOptions.hover.character	character: number;
 name ./conformance KitOptions.hover.contains	contains: string;
@@ -2035,7 +2125,7 @@ name ./conformance PackageClient.initialized.capabilities	capabilities?: Record<
 name ./conformance PackageClient.manifest	readonly manifest: Manifest;
 name ./conformance PackageClient.notify	notify(method: string, params?: unknown): void;
 name ./conformance PackageClient.onNotification	onNotification(method: string, handler: (params: unknown) => void): () => void;
-name ./conformance PackageClient.open	open(text: string, options?: { uri?: string; }): string;
+name ./conformance PackageClient.open	open(text: string, options?: { uri?: string; context?: DocumentContext; }): string;
 name ./conformance PackageClient.produce	produce(params: ProduceParams, options?: RunOptions): Promise<Produced>;
 name ./conformance PackageClient.request	request(method: string, params?: unknown, options?: { timeoutMs?: number; }): Promise<unknown>;
 name ./conformance PackageClient.restarts	readonly restarts: number;
@@ -2106,7 +2196,7 @@ name ./controls ControlLanguage.download	readonly download: number;
 name ./controls ControlLanguage.foreign	readonly foreign: boolean;
 name ./controls ControlLanguage.name	readonly name: string;
 name ./controls ControlLanguage.outputs	readonly outputs: readonly { readonly id: string; readonly triggers: readonly string[]; }[];
-name ./controls ControlSnapshot	type ControlSnapshot = Pick<PlaygroundSnapshot, "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"> & { readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined; readonly disable?: PlaygroundSnapshot["disable"] | undefined; readonly language: ControlLanguage | undefined; readonly pinned?: readonly string[] | undefined; readonly steps?: boolean | undefined; readonly session?: PlaygroundSnapshot["session"]; readonly output?: string | undefined; readonly shown?: readonly Shown[] | undefined; readonly title?: string | undefined; readonly acknowledged?: MessageKey | RegisteredKey | undefined; readonly notice?: boolean | undefined; };
+name ./controls ControlSnapshot	type ControlSnapshot = Pick<PlaygroundSnapshot, "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"> & { readonly history?: PlaygroundSnapshot["history"]; readonly editorRung?: PlaygroundSnapshot["editorRung"] | undefined; readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined; readonly canUndoReset?: boolean | undefined; readonly hints?: PlaygroundSnapshot["hints"]; readonly disable?: PlaygroundSnapshot["disable"] | undefined; readonly language: ControlLanguage | undefined; readonly pinned?: readonly string[] | undefined; readonly steps?: boolean | undefined; readonly session?: PlaygroundSnapshot["session"]; readonly output?: string | undefined; readonly shown?: readonly Shown[] | undefined; readonly title?: string | undefined; readonly acknowledged?: MessageKey | RegisteredKey | undefined; readonly notice?: boolean | undefined; readonly expanded?: boolean | undefined; };
 name ./controls ControlState	interface ControlState { }
 name ./controls ControlState.act	act?: "run" | "activate";
 name ./controls ControlState.busy	busy?: boolean;
@@ -2273,6 +2363,8 @@ name ./data Messages.editorLabelNamed	editorLabelNamed: string;
 name ./data Messages.engineFailed	engineFailed: string;
 name ./data Messages.exampleN	exampleN: string;
 name ./data Messages.examples	examples: string;
+name ./data Messages.expand	expand: string;
+name ./data Messages.expandLeave	expandLeave: string;
 name ./data Messages.failed	failed: string;
 name ./data Messages.filesLabel	filesLabel: string;
 name ./data Messages.format	format: string;
@@ -2280,6 +2372,9 @@ name ./data Messages.goToDefinition	goToDefinition: string;
 name ./data Messages.goalN	goalN: string;
 name ./data Messages.graphLabel_one	graphLabel_one: string;
 name ./data Messages.graphLabel_other	graphLabel_other: string;
+name ./data Messages.hint	hint: string;
+name ./data Messages.hintsLabel	hintsLabel: string;
+name ./data Messages.hintsLeft	hintsLeft: string;
 name ./data Messages.hoverNoServer	hoverNoServer: string;
 name ./data Messages.hoverNothing	hoverNothing: string;
 name ./data Messages.hoverServerStarting	hoverServerStarting: string;
@@ -2351,6 +2446,7 @@ name ./data Messages.preludeToggle_other	preludeToggle_other: string;
 name ./data Messages.pressRun	pressRun: string;
 name ./data Messages.progress	progress: string;
 name ./data Messages.progressTime	progressTime: string;
+name ./data Messages.redo	redo: string;
 name ./data Messages.refresh	refresh: string;
 name ./data Messages.remoteCancel	remoteCancel: string;
 name ./data Messages.remoteCheckCancel	remoteCheckCancel: string;
@@ -2382,8 +2478,11 @@ name ./data Messages.sessionRunEdited	sessionRunEdited: string;
 name ./data Messages.sizeB	sizeB: string;
 name ./data Messages.sizeKB	sizeKB: string;
 name ./data Messages.sizeMB	sizeMB: string;
+name ./data Messages.solution	solution: string;
 name ./data Messages.srError	srError: string;
 name ./data Messages.srFinished	srFinished: string;
+name ./data Messages.srHint	srHint: string;
+name ./data Messages.srReset	srReset: string;
 name ./data Messages.srRunning	srRunning: string;
 name ./data Messages.srTimedOut	srTimedOut: string;
 name ./data Messages.starting	starting: string;
@@ -2398,6 +2497,9 @@ name ./data Messages.timedOut	timedOut: string;
 name ./data Messages.timedOutOver	timedOutOver: string;
 name ./data Messages.timedOutStep	timedOutStep: string;
 name ./data Messages.timedOutStepOver	timedOutStepOver: string;
+name ./data Messages.undo	undo: string;
+name ./data Messages.undoReset	undoReset: string;
+name ./data Messages.useSolution	useSolution: string;
 name ./data Messages.uses	uses: string;
 name ./data Messages.variantLacks	variantLacks: string;
 name ./data Messages.vimKeys	vimKeys: string;
@@ -2442,7 +2544,7 @@ name ./data OutputSnapshot.output	output: string;
 name ./data OutputSnapshot.snapshot	snapshot: 1;
 name ./data OutputSnapshot.status	status: OutputStatus;
 name ./data OutputStatus	type OutputStatus = "cancelled" | "error" | "failed" | "idle" | "ok" | "running" | "timeout";
-name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
+name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "preload" | "chrome" | "wrap" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
 name ./data PluralKey	type PluralKey = PluralBase<keyof Messages>;
 name ./data RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name ./data RemovedLine	interface RemovedLine { }
@@ -2533,6 +2635,7 @@ name ./element ControlViewContext.translator	translator(): Translator;
 name ./element Defaults	interface Defaults { }
 name ./element Defaults.autorun	autorun?: boolean;
 name ./element Defaults.editor	editor?: "none" | "plain" | "basic" | "full";
+name ./element Defaults.preload	preload?: Preload;
 name ./element Diagnostic	interface Diagnostic extends Omit<ProtocolDiagnostic, "range"> { }
 name ./element Diagnostic.range	range: CodeRange;
 name ./element EditorExtensionsSource	type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
@@ -2710,6 +2813,7 @@ name ./element PaidiaPlaygroundAttributes."markers"	"markers"?: string;
 name ./element PaidiaPlaygroundAttributes."name"	"name"?: string;
 name ./element PaidiaPlaygroundAttributes."notes"	"notes"?: boolean;
 name ./element PaidiaPlaygroundAttributes."precompute"	"precompute"?: boolean;
+name ./element PaidiaPlaygroundAttributes."preload"	"preload"?: string;
 name ./element PaidiaPlaygroundAttributes."readonly"	"readonly"?: boolean;
 name ./element PaidiaPlaygroundAttributes."remote"	"remote"?: string;
 name ./element PaidiaPlaygroundAttributes."run-timeout"	"run-timeout"?: number;
@@ -2723,6 +2827,7 @@ name ./element PaidiaPlaygroundAttributes."tabs"	"tabs"?: string;
 name ./element PaidiaPlaygroundAttributes."toolbar"	"toolbar"?: string;
 name ./element PaidiaPlaygroundAttributes."unstyled"	"unstyled"?: boolean;
 name ./element PaidiaPlaygroundAttributes."variant"	"variant"?: string;
+name ./element PaidiaPlaygroundAttributes."wrap"	"wrap"?: boolean;
 name ./element PaidiaPlaygroundElement	interface PaidiaPlaygroundElement extends HTMLElement { }
 name ./element PaidiaPlaygroundElement.activate	activate(): Promise<void>;
 name ./element PaidiaPlaygroundElement.addEventListener	addEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
@@ -2743,6 +2848,7 @@ name ./element PaidiaPlaygroundElement.files	files: readonly SiblingFile[] | und
 name ./element PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
 name ./element PaidiaPlaygroundElement.followDelay	followDelay: number | undefined;
 name ./element PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
+name ./element PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
 name ./element PaidiaPlaygroundElement.keymap	keymap: string;
 name ./element PaidiaPlaygroundElement.label	label: string;
 name ./element PaidiaPlaygroundElement.labels	readonly labels: NodeList;
@@ -2756,6 +2862,7 @@ name ./element PaidiaPlaygroundElement.noteList	noteList: readonly Note[] | unde
 name ./element PaidiaPlaygroundElement.notes	notes: boolean;
 name ./element PaidiaPlaygroundElement.playground	readonly playground: PlaygroundModel | undefined;
 name ./element PaidiaPlaygroundElement.precompute	precompute: boolean;
+name ./element PaidiaPlaygroundElement.preload	preload: string;
 name ./element PaidiaPlaygroundElement.prelude	prelude: string | undefined;
 name ./element PaidiaPlaygroundElement.readOnly	readOnly: boolean;
 name ./element PaidiaPlaygroundElement.ready	readonly ready: Promise<PlaygroundModel>;
@@ -2768,6 +2875,7 @@ name ./element PaidiaPlaygroundElement.scope	scope: string;
 name ./element PaidiaPlaygroundElement.session	session: string;
 name ./element PaidiaPlaygroundElement.setup	setup: string | undefined;
 name ./element PaidiaPlaygroundElement.share	share: string;
+name ./element PaidiaPlaygroundElement.solution	solution: string | undefined;
 name ./element PaidiaPlaygroundElement.start	start: string;
 name ./element PaidiaPlaygroundElement.stdin	stdin: string | undefined;
 name ./element PaidiaPlaygroundElement.stop	stop(): void;
@@ -2779,6 +2887,7 @@ name ./element PaidiaPlaygroundElement.toolbar	toolbar: string;
 name ./element PaidiaPlaygroundElement.unstyled	unstyled: boolean;
 name ./element PaidiaPlaygroundElement.value	value: string;
 name ./element PaidiaPlaygroundElement.variant	get variant(): string; ; set variant(value: string | readonly number[] | null | undefined);
+name ./element PaidiaPlaygroundElement.wrap	wrap: boolean;
 name ./element PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name ./element PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name ./element PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
@@ -2792,7 +2901,7 @@ name ./element PaidiaPlaygroundEventMap."playground-link"	"playground-link": Cus
 name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
-name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">> & { variant?: string | readonly number[] | null | undefined; };
+name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "hints" | "solution" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "preload" | "chrome" | "tabs" | "toolbar" | "keymap" | "wrap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">> & { variant?: string | readonly number[] | null | undefined; };
 name ./element Placement	interface Placement { }
 name ./element Placement.lacks	readonly lacks: readonly string[];
 name ./element Placement.remote	readonly remote: boolean;
@@ -2802,7 +2911,7 @@ name ./element PlaygroundModel	interface Playground extends PlaygroundCore { }
 name ./element PlaygroundModel.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
 name ./element PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
 name ./element PlaygroundModel.snapshot	readonly snapshot: PlaygroundSnapshot;
-name ./element PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & StepsKeys;
+name ./element PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & HintsKeys & StepsKeys;
 name ./element PlaygroundState	interface PlaygroundState { }
 name ./element PlaygroundState.editor	editor: "none" | "ready";
 name ./element PlaygroundState.engine	engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
@@ -2889,6 +2998,7 @@ name ./element/define Consent	type Consent = "ask" | "notice" | "site";
 name ./element/define Defaults	interface Defaults { }
 name ./element/define Defaults.autorun	autorun?: boolean;
 name ./element/define Defaults.editor	editor?: "none" | "plain" | "basic" | "full";
+name ./element/define Defaults.preload	preload?: Preload;
 name ./element/define EditorExtensionsSource	type EditorExtensionsSource = readonly unknown[] | (() => Promise<unknown>);
 name ./element/define FeatureDeclarations	interface FeatureDeclarations { }
 name ./element/define FeatureDeclarations.attributes	readonly attributes: ReadonlyMap<string, string>;
@@ -2971,6 +3081,7 @@ name ./element/define PaidiaPlaygroundElement.files	files: readonly SiblingFile[
 name ./element/define PaidiaPlaygroundElement.focus	focus(options?: FocusOptions): void;
 name ./element/define PaidiaPlaygroundElement.followDelay	followDelay: number | undefined;
 name ./element/define PaidiaPlaygroundElement.form	readonly form: HTMLFormElement | null;
+name ./element/define PaidiaPlaygroundElement.hints	hints: readonly string[] | undefined;
 name ./element/define PaidiaPlaygroundElement.keymap	keymap: string;
 name ./element/define PaidiaPlaygroundElement.label	label: string;
 name ./element/define PaidiaPlaygroundElement.labels	readonly labels: NodeList;
@@ -2984,6 +3095,7 @@ name ./element/define PaidiaPlaygroundElement.noteList	noteList: readonly Note[]
 name ./element/define PaidiaPlaygroundElement.notes	notes: boolean;
 name ./element/define PaidiaPlaygroundElement.playground	readonly playground: PlaygroundModel | undefined;
 name ./element/define PaidiaPlaygroundElement.precompute	precompute: boolean;
+name ./element/define PaidiaPlaygroundElement.preload	preload: string;
 name ./element/define PaidiaPlaygroundElement.prelude	prelude: string | undefined;
 name ./element/define PaidiaPlaygroundElement.readOnly	readOnly: boolean;
 name ./element/define PaidiaPlaygroundElement.ready	readonly ready: Promise<PlaygroundModel>;
@@ -2996,6 +3108,7 @@ name ./element/define PaidiaPlaygroundElement.scope	scope: string;
 name ./element/define PaidiaPlaygroundElement.session	session: string;
 name ./element/define PaidiaPlaygroundElement.setup	setup: string | undefined;
 name ./element/define PaidiaPlaygroundElement.share	share: string;
+name ./element/define PaidiaPlaygroundElement.solution	solution: string | undefined;
 name ./element/define PaidiaPlaygroundElement.start	start: string;
 name ./element/define PaidiaPlaygroundElement.stdin	stdin: string | undefined;
 name ./element/define PaidiaPlaygroundElement.stop	stop(): void;
@@ -3007,6 +3120,7 @@ name ./element/define PaidiaPlaygroundElement.toolbar	toolbar: string;
 name ./element/define PaidiaPlaygroundElement.unstyled	unstyled: boolean;
 name ./element/define PaidiaPlaygroundElement.value	value: string;
 name ./element/define PaidiaPlaygroundElement.variant	get variant(): string; ; set variant(value: string | readonly number[] | null | undefined);
+name ./element/define PaidiaPlaygroundElement.wrap	wrap: boolean;
 name ./element/define PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name ./element/define PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name ./element/define PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
@@ -3201,6 +3315,8 @@ name ./i18n Messages.editorLabelNamed	editorLabelNamed: string;
 name ./i18n Messages.engineFailed	engineFailed: string;
 name ./i18n Messages.exampleN	exampleN: string;
 name ./i18n Messages.examples	examples: string;
+name ./i18n Messages.expand	expand: string;
+name ./i18n Messages.expandLeave	expandLeave: string;
 name ./i18n Messages.failed	failed: string;
 name ./i18n Messages.filesLabel	filesLabel: string;
 name ./i18n Messages.format	format: string;
@@ -3208,6 +3324,9 @@ name ./i18n Messages.goToDefinition	goToDefinition: string;
 name ./i18n Messages.goalN	goalN: string;
 name ./i18n Messages.graphLabel_one	graphLabel_one: string;
 name ./i18n Messages.graphLabel_other	graphLabel_other: string;
+name ./i18n Messages.hint	hint: string;
+name ./i18n Messages.hintsLabel	hintsLabel: string;
+name ./i18n Messages.hintsLeft	hintsLeft: string;
 name ./i18n Messages.hoverNoServer	hoverNoServer: string;
 name ./i18n Messages.hoverNothing	hoverNothing: string;
 name ./i18n Messages.hoverServerStarting	hoverServerStarting: string;
@@ -3279,6 +3398,7 @@ name ./i18n Messages.preludeToggle_other	preludeToggle_other: string;
 name ./i18n Messages.pressRun	pressRun: string;
 name ./i18n Messages.progress	progress: string;
 name ./i18n Messages.progressTime	progressTime: string;
+name ./i18n Messages.redo	redo: string;
 name ./i18n Messages.refresh	refresh: string;
 name ./i18n Messages.remoteCancel	remoteCancel: string;
 name ./i18n Messages.remoteCheckCancel	remoteCheckCancel: string;
@@ -3310,8 +3430,11 @@ name ./i18n Messages.sessionRunEdited	sessionRunEdited: string;
 name ./i18n Messages.sizeB	sizeB: string;
 name ./i18n Messages.sizeKB	sizeKB: string;
 name ./i18n Messages.sizeMB	sizeMB: string;
+name ./i18n Messages.solution	solution: string;
 name ./i18n Messages.srError	srError: string;
 name ./i18n Messages.srFinished	srFinished: string;
+name ./i18n Messages.srHint	srHint: string;
+name ./i18n Messages.srReset	srReset: string;
 name ./i18n Messages.srRunning	srRunning: string;
 name ./i18n Messages.srTimedOut	srTimedOut: string;
 name ./i18n Messages.starting	starting: string;
@@ -3326,6 +3449,9 @@ name ./i18n Messages.timedOut	timedOut: string;
 name ./i18n Messages.timedOutOver	timedOutOver: string;
 name ./i18n Messages.timedOutStep	timedOutStep: string;
 name ./i18n Messages.timedOutStepOver	timedOutStepOver: string;
+name ./i18n Messages.undo	undo: string;
+name ./i18n Messages.undoReset	undoReset: string;
+name ./i18n Messages.useSolution	useSolution: string;
 name ./i18n Messages.uses	uses: string;
 name ./i18n Messages.variantLacks	variantLacks: string;
 name ./i18n Messages.vimKeys	vimKeys: string;

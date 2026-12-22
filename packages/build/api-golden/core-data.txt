@@ -19,6 +19,7 @@ attribute ATTRIBUTES markers	{"type":"string","content":{"fence":"default","upgr
 attribute ATTRIBUTES name	{"type":"string"}
 attribute ATTRIBUTES notes	{"type":"boolean","content":{"fence":"allow"}}
 attribute ATTRIBUTES precompute	{"type":"boolean","content":{"fence":"default","static":true}}
+attribute ATTRIBUTES preload	{"type":"string","values":["none","files","engine"]}
 attribute ATTRIBUTES readonly	{"type":"boolean","content":{"fence":"default","upgrade":true,"static":true}}
 attribute ATTRIBUTES remote	{"type":"string"}
 attribute ATTRIBUTES run-timeout	{"type":"duration-ms"}
@@ -32,6 +33,7 @@ attribute ATTRIBUTES tabs	{"type":"words","content":{"fence":"default","upgrade"
 attribute ATTRIBUTES toolbar	{"type":"words","content":{"fence":"allow"}}
 attribute ATTRIBUTES unstyled	{"type":"boolean"}
 attribute ATTRIBUTES variant	{"type":"string"}
+attribute ATTRIBUTES wrap	{"type":"boolean"}
 attribute CONTROL_ATTRIBUTES for	{"type":"string"}
 attribute CONTROL_ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
 attribute CONTROL_ATTRIBUTES name	{"type":"string"}
@@ -86,6 +88,8 @@ catalogue editorLabelNamed	key
 catalogue engineFailed	key
 catalogue exampleN	key
 catalogue examples	key
+catalogue expand	key
+catalogue expandLeave	key
 catalogue failed	key
 catalogue filesLabel	key
 catalogue format	key
@@ -93,6 +97,9 @@ catalogue goToDefinition	key
 catalogue goalN	key
 catalogue graphLabel_one	key
 catalogue graphLabel_other	key
+catalogue hint	key
+catalogue hintsLabel	key
+catalogue hintsLeft	key
 catalogue hoverNoServer	key
 catalogue hoverNothing	key
 catalogue hoverServerStarting	key
@@ -164,6 +171,7 @@ catalogue preludeToggle_other	key
 catalogue pressRun	key
 catalogue progress	key
 catalogue progressTime	key
+catalogue redo	key
 catalogue refresh	key
 catalogue remoteCancel	key
 catalogue remoteCheckCancel	key
@@ -195,8 +203,11 @@ catalogue sessionRunEdited	key
 catalogue sizeB	key
 catalogue sizeKB	key
 catalogue sizeMB	key
+catalogue solution	key
 catalogue srError	key
 catalogue srFinished	key
+catalogue srHint	key
+catalogue srReset	key
 catalogue srRunning	key
 catalogue srTimedOut	key
 catalogue starting	key
@@ -211,6 +222,9 @@ catalogue timedOut	key
 catalogue timedOutOver	key
 catalogue timedOutStep	key
 catalogue timedOutStepOver	key
+catalogue undo	key
+catalogue undoReset	key
+catalogue useSolution	key
 catalogue uses	key
 catalogue variantLacks	key
 catalogue vimKeys	key
@@ -345,6 +359,8 @@ element paidia-control part examples
 element paidia-control part format	
 element paidia-control part format-label	
 element paidia-control part keymap	
+element paidia-control part redo	
+element paidia-control part redo-label	
 element paidia-control part refresh	
 element paidia-control part refresh-label	
 element paidia-control part rename	
@@ -357,6 +373,10 @@ element paidia-control part run-label
 element paidia-control part run-size	
 element paidia-control part stop	
 element paidia-control part stop-label	
+element paidia-control part undo	
+element paidia-control part undo-label	
+element paidia-control part undo-reset	
+element paidia-control part undo-reset-label	
 element paidia-control slot run-icon	
 element paidia-control slot run-label	
 element paidia-control state busy	
@@ -730,6 +750,7 @@ element paidia-playground attribute markers	string
 element paidia-playground attribute name	string
 element paidia-playground attribute notes	boolean
 element paidia-playground attribute precompute	boolean
+element paidia-playground attribute preload	string
 element paidia-playground attribute readonly	boolean
 element paidia-playground attribute remote	string
 element paidia-playground attribute run-timeout	number
@@ -743,6 +764,7 @@ element paidia-playground attribute tabs	string
 element paidia-playground attribute toolbar	string
 element paidia-playground attribute unstyled	boolean
 element paidia-playground attribute variant	string
+element paidia-playground attribute wrap	boolean
 element paidia-playground css-property --pg-accent	
 element paidia-playground css-property --pg-accent-fg	
 element paidia-playground css-property --pg-active-line	
@@ -875,6 +897,7 @@ element paidia-playground member files	field readonly SiblingFile[] | undefined
 element paidia-playground member focus	method
 element paidia-playground member followDelay	field number | undefined
 element paidia-playground member form	field HTMLFormElement | null
+element paidia-playground member hints	field readonly string[] | undefined
 element paidia-playground member keymap	field string
 element paidia-playground member label	field string
 element paidia-playground member labels	field NodeList
@@ -888,6 +911,7 @@ element paidia-playground member noteList	field readonly Note[] | undefined
 element paidia-playground member notes	field boolean
 element paidia-playground member playground	field Playground | undefined
 element paidia-playground member precompute	field boolean
+element paidia-playground member preload	field string
 element paidia-playground member prelude	field string | undefined
 element paidia-playground member readOnly	field boolean
 element paidia-playground member ready	field Promise<Playground>
@@ -899,6 +923,7 @@ element paidia-playground member scope	field string
 element paidia-playground member session	field string
 element paidia-playground member setup	field string | undefined
 element paidia-playground member share	field string
+element paidia-playground member solution	field string | undefined
 element paidia-playground member start	field string
 element paidia-playground member stdin	field string | undefined
 element paidia-playground member stop	method
@@ -910,6 +935,7 @@ element paidia-playground member toolbar	field string
 element paidia-playground member unstyled	field boolean
 element paidia-playground member value	field string
 element paidia-playground member variant	field string
+element paidia-playground member wrap	field boolean
 element paidia-playground part action	
 element paidia-playground part actions	
 element paidia-playground part activate	
@@ -937,6 +963,8 @@ element paidia-playground part editor-scroller
 element paidia-playground part editor-tooltip	
 element paidia-playground part editor-view	
 element paidia-playground part examples	
+element paidia-playground part expand	
+element paidia-playground part expand-label	
 element paidia-playground part file	
 element paidia-playground part file-text	
 element paidia-playground part files	
@@ -944,6 +972,12 @@ element paidia-playground part format
 element paidia-playground part format-label	
 element paidia-playground part goal	
 element paidia-playground part graph-save	
+element paidia-playground part hint	
+element paidia-playground part hint-label	
+element paidia-playground part hint-list	
+element paidia-playground part hint-size	
+element paidia-playground part hints	
+element paidia-playground part hints-bar	
 element paidia-playground part indicator	
 element paidia-playground part indicator-arc	
 element paidia-playground part indicator-cross	
@@ -971,6 +1005,8 @@ element paidia-playground part option
 element paidia-playground part output	
 element paidia-playground part placeholder	
 element paidia-playground part prelude-toggle	
+element paidia-playground part redo	
+element paidia-playground part redo-label	
 element paidia-playground part remote	
 element paidia-playground part remote-cancel	
 element paidia-playground part remote-send	
@@ -992,6 +1028,9 @@ element paidia-playground part session-label
 element paidia-playground part session-lost	
 element paidia-playground part session-rerun	
 element paidia-playground part session-reset	
+element paidia-playground part solution	
+element paidia-playground part solution-diff	
+element paidia-playground part solution-label	
 element paidia-playground part status	
 element paidia-playground part stdin	
 element paidia-playground part stdin-note	
@@ -1008,6 +1047,11 @@ element paidia-playground part tabs
 element paidia-playground part tag	
 element paidia-playground part tag-detail	
 element paidia-playground part toolbar	
+element paidia-playground part undo	
+element paidia-playground part undo-label	
+element paidia-playground part undo-reset	
+element paidia-playground part undo-reset-label	
+element paidia-playground part use-solution	
 element paidia-playground part uses	
 element paidia-playground part uses-link	
 element paidia-playground slot activate-icon	
@@ -1022,14 +1066,22 @@ element paidia-playground slot download-icon
 element paidia-playground slot download-label	
 element paidia-playground slot edit-icon	
 element paidia-playground slot edit-label	
+element paidia-playground slot expand-icon	
+element paidia-playground slot expand-label	
 element paidia-playground slot format-icon	
 element paidia-playground slot format-label	
+element paidia-playground slot hint-icon	
+element paidia-playground slot hint-label	
+element paidia-playground slot redo-icon	
+element paidia-playground slot redo-label	
 element paidia-playground slot rename-icon	
 element paidia-playground slot rename-label	
 element paidia-playground slot reset-icon	
 element paidia-playground slot reset-label	
 element paidia-playground slot run-icon	
 element paidia-playground slot run-label	
+element paidia-playground slot solution-icon	
+element paidia-playground slot solution-label	
 element paidia-playground slot step-back-icon	
 element paidia-playground slot step-back-label	
 element paidia-playground slot step-icon	
@@ -1039,10 +1091,15 @@ element paidia-playground slot step-to-label
 element paidia-playground slot stop-icon	
 element paidia-playground slot stop-label	
 element paidia-playground slot toolbar	
+element paidia-playground slot undo-icon	
+element paidia-playground slot undo-label	
+element paidia-playground slot undo-reset-icon	
+element paidia-playground slot undo-reset-label	
 element paidia-playground state activating	
 element paidia-playground state asking	
 element paidia-playground state busy	
 element paidia-playground state edited	
+element paidia-playground state expanded	
 element paidia-playground state failed	
 element paidia-playground state fallback	
 element paidia-playground state idle	

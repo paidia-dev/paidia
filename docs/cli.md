@@ -358,12 +358,14 @@ Reads the site's header file and applies it as the host does (packages/build/ver
 docs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the
 framework's, a page policy that does not allow the sources `headers.json` lists for pages or that
 limits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), a
-missing blob, and a rule the host would refuse.
+missing blob, and a rule the host would refuse. With --online it asks the live site instead of
+reading the header file, and also fails on a document that is not the directory's.
 
 | Option | Does |
 |---|---|
 | `--base <base>` | The URL path the site serves the directory under. |
 | `--host cloudflare\|netlify\|nginx\|caddy\|none` | The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75). |
+| `--online <origin>` | Ask the live site at &lt;origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone, for 10 minutes at most. |
 | `--frame-ancestors <sources>` | Who may embed a frame, as `frame-ancestors` sources (default `'self'`). A directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this list, unless --embed-ancestors is given. |
 | `--x-frame-options keep\|detach` | `keep` (default) leaves the site's own `X-Frame-Options` on the frames and the embed page; `detach` removes it there, so `frame-ancestors` decides. |
 | `--embed-ancestors <sources>` | Who may frame the framed embed's page, `embed/` (`site --embed-page`, D101), as `frame-ancestors` sources (default `*`); every frame document of the directory allows them too. |

@@ -165,13 +165,17 @@ const playgroundProps = {
     remote: String,
     /** Which of the language's variants may run here, in place of what `configure({ variants })` says of the language: `auto` (all of them, in the package's order), `single` (those that need no threads), `threads` (those that do, and no other in their place), or indices in its manifest, in its order, separated by spaces. It only leaves variants out: threads still need a build with them on, a host that sends their headers and the site's own code, and one whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content (docs/plan.md D160). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
     variant: String,
+    /** What is made ready behind the page, before the reader presses anything: `files` (also `preload` alone) downloads the language; `engine` then starts it too and leaves it waiting, told nothing, so that Run answers at once. Every visitor pays for it, also one who never runs anything: `docs/sites.md#ready-before-the-reader-gets-there` says what it costs, when it begins and where not to use it. On a device with little memory, or with a touch screen alone, `engine` only downloads. `none`, the default, is for a playground of a page whose `configure({ defaults: { preload } })` asks for more. Any other word is `none`, with one console warning. Not read from content (docs/plan.md D175). */
+    preload: String,
     /** `none` is the editor alone, with no toolbar, tabs or outputs. */
     chrome: String,
+    /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). Not read from content. */
+    wrap: { type: Boolean, default: undefined },
     /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
     tabs: String,
     /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
     live: String,
-    /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. */
+    /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `redo`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`, with a row of `hint` and `solution` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. `expand` fills the window with the playground, over the page, and leaves it again (D173); while it does the toolbar has the button, named here or not. */
     toolbar: String,
     /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
     readonly: { type: Boolean, default: undefined },
@@ -193,7 +197,7 @@ const playgroundProps = {
     disable: String,
     /** The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. */
     session: String,
-    /** The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia annotate`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files for a package whose workers name `files`. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. */
+    /** The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia annotate`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files (Run for a package whose workers name `files`, the language server for one whose workers name `documentContext`, D179). An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. */
     notes: { type: Boolean, default: undefined },
     /** A name under which `#<name>=…` in the address pre-fills this playground. */
     share: String,
@@ -233,9 +237,13 @@ const playgroundProps = {
     tests: null as unknown as PropType<string | undefined>,
     /** The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template. */
     stdin: null as unknown as PropType<string | undefined>,
+    /** An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, shown as text and never part of the program. Set, they win over the templates and are read back as a frozen copy. */
+    hints: null as unknown as PropType<readonly string[] | undefined>,
+    /** An exercise's solution, as `<template data-solution>` gives it (D172): the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Only a text of the page's own: another reader's program is shown with `loadText(text, { provenance: 'foreign' })`. Set, it wins over the template. */
+    solution: null as unknown as PropType<string | undefined>,
     /** Hidden text after the code, which a run and the language server read and the editor does not show, as `<template data-after>` gives it while `notes` is on (D96). Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`. */
     afterCode: null as unknown as PropType<string | undefined>,
-    /** The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. */
+    /** The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`, and the language server has them with the code where it names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. */
     files: null as unknown as PropType<readonly SiblingFile[] | undefined>,
     /** The notes a build answered (`paidia annotate`), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. */
     noteList: null as unknown as PropType<readonly Note[] | undefined>,
@@ -266,7 +274,9 @@ const playgroundSpec = {
     scope: "scope",
     remote: "remote",
     variant: "variant",
+    preload: "preload",
     chrome: "chrome",
+    wrap: "wrap",
     tabs: "tabs",
     live: "live",
     toolbar: "toolbar",
@@ -295,9 +305,9 @@ const playgroundSpec = {
     unstyled: "unstyled",
     load: "load",
   },
-  booleans: ["readonly", "notes", "precompute", "autorun", "bands", "diff", "attach", "unstyled"],
-  properties: ["setup", "prelude", "tests", "stdin", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions"],
-  slots: ["toolbar", "run-icon", "run-label", "stop-icon", "stop-label", "reset-icon", "reset-label", "edit-icon", "edit-label", "activate-icon", "activate-label", "diff-icon", "diff-label", "format-icon", "format-label", "rename-icon", "rename-label", "code-actions-icon", "code-actions-label", "copy-icon", "copy-label", "download-icon", "download-label", "step-back-icon", "step-back-label", "step-icon", "step-label", "step-to-icon", "step-to-label"],
+  booleans: ["wrap", "readonly", "notes", "precompute", "autorun", "bands", "diff", "attach", "unstyled"],
+  properties: ["setup", "prelude", "tests", "stdin", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions"],
+  slots: ["toolbar", "run-icon", "run-label", "stop-icon", "stop-label", "reset-icon", "reset-label", "undo-reset-icon", "undo-reset-label", "undo-icon", "undo-label", "redo-icon", "redo-label", "edit-icon", "edit-label", "activate-icon", "activate-label", "diff-icon", "diff-label", "format-icon", "format-label", "rename-icon", "rename-label", "code-actions-icon", "code-actions-label", "hint-icon", "hint-label", "solution-icon", "solution-label", "copy-icon", "copy-label", "download-icon", "download-label", "expand-icon", "expand-label", "step-back-icon", "step-back-label", "step-icon", "step-label", "step-to-icon", "step-to-label"],
   events: {
     change: "playground-change",
     state: "playground-state",
@@ -309,7 +319,7 @@ const playgroundSpec = {
   value: true,
 } satisfies Spec<typeof playgroundProps>;
 
-/** <paidia-playground>. An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
+/** <paidia-playground>. An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export const Playground = defineComponent({
   name: "Playground",
   inheritAttrs: false,
@@ -340,6 +350,18 @@ export const Playground = defineComponent({
     "reset-icon"?: () => VNode[];
     /** Replaces Reset's label. */
     "reset-label"?: () => VNode[];
+    /** An icon before Undo reset's label; without it, Reset's stays in Reset's place. */
+    "undo-reset-icon"?: () => VNode[];
+    /** Replaces Undo reset's label. */
+    "undo-reset-label"?: () => VNode[];
+    /** An icon before Undo's label. */
+    "undo-icon"?: () => VNode[];
+    /** Replaces Undo's label. */
+    "undo-label"?: () => VNode[];
+    /** An icon before Redo's label. */
+    "redo-icon"?: () => VNode[];
+    /** Replaces Redo's label. */
+    "redo-label"?: () => VNode[];
     /** An icon before Edit's label. */
     "edit-icon"?: () => VNode[];
     /** Replaces Edit's label. */
@@ -364,6 +386,14 @@ export const Playground = defineComponent({
     "code-actions-icon"?: () => VNode[];
     /** Replaces Code actions' label. */
     "code-actions-label"?: () => VNode[];
+    /** An icon before Hint's label. */
+    "hint-icon"?: () => VNode[];
+    /** Replaces Hint's label. */
+    "hint-label"?: () => VNode[];
+    /** An icon before Solution's label. */
+    "solution-icon"?: () => VNode[];
+    /** Replaces Solution's label. */
+    "solution-label"?: () => VNode[];
     /** An icon before Copy's label. */
     "copy-icon"?: () => VNode[];
     /** Replaces Copy's label. */
@@ -372,6 +402,10 @@ export const Playground = defineComponent({
     "download-icon"?: () => VNode[];
     /** Replaces Download's label. */
     "download-label"?: () => VNode[];
+    /** An icon before Expand's label. */
+    "expand-icon"?: () => VNode[];
+    /** Replaces Expand's label, both of them: style what it holds by `:state(expanded)`. */
+    "expand-label"?: () => VNode[];
     /** An icon before Step back's label. */
     "step-back-icon"?: () => VNode[];
     /** Replaces Step back's label. */
@@ -393,7 +427,7 @@ export const Playground = defineComponent({
 const playgroundControlProps = {
     /** The id of the `paidia-playground` to control. */
     for: String,
-    /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. */
+    /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `redo`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`) or one the site defined with `defineControl`. */
     name: String,
     /** The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. */
     output: String,
@@ -435,7 +469,7 @@ const playgroundControlSpec = {
   value: false,
 } satisfies Spec<typeof playgroundControlProps>;
 
-/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
+/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Undo reset, Undo, Redo, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
 export const PlaygroundControl = defineComponent({
   name: "PlaygroundControl",
   inheritAttrs: false,

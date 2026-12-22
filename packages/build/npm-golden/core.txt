@@ -20,6 +20,7 @@ cdn/element/control-HASH.js
 cdn/element/controls.js
 cdn/element/copy-HASH.js
 cdn/element/core.controls.hold-HASH.js
+cdn/element/core.diff-HASH.js
 cdn/element/core.features.notes.css.raw-HASH.js
 cdn/element/core.graph-HASH.js
 cdn/element/core.highlight-translate-HASH.js
@@ -31,6 +32,7 @@ cdn/element/diagnose-HASH.js
 cdn/element/diff-HASH.js
 cdn/element/diff-host-HASH.js
 cdn/element/download-HASH.js
+cdn/element/early-HASH.js
 cdn/element/editor-HASH.js
 cdn/element/editor-extensions-HASH.js
 cdn/element/editor-lsp-HASH.js
@@ -38,13 +40,18 @@ cdn/element/element.bound-HASH.js
 cdn/element/element.common-HASH.js
 cdn/element/element.shells-HASH.js
 cdn/element/examples-HASH.js
+cdn/element/exercise-HASH.js
+cdn/element/expand-HASH.js
 cdn/element/files-region-HASH.js
 cdn/element/follow-HASH.js
 cdn/element/follow.editor-HASH.js
+cdn/element/full-window-HASH.js
 cdn/element/highlight-HASH.js
 cdn/element/highlight-build.js
 cdn/element/highlight-translate-lazy-HASH.js
 cdn/element/highlight.js
+cdn/element/hints-HASH.js
+cdn/element/hints-region-HASH.js
 cdn/element/host-HASH.js
 cdn/element/html-HASH.js
 cdn/element/index.js
@@ -80,6 +87,7 @@ cdn/element/pin-HASH.js
 cdn/element/plain-HASH.js
 cdn/element/playground-HASH.js
 cdn/element/playground.css
+cdn/element/preload-HASH.js
 cdn/element/problem-list-HASH.js
 cdn/element/protocol.ansi-HASH.js
 cdn/element/protocol.items-text-HASH.js
@@ -115,6 +123,8 @@ cdn/element/stepping-HASH.js
 cdn/element/steps-HASH.js
 cdn/element/storage-HASH.js
 cdn/element/stored-HASH.js
+cdn/element/undo-redo-HASH.js
+cdn/element/undo-reset-HASH.js
 cdn/element/upgrade-HASH.js
 cdn/element/view-code-HASH.js
 cdn/element/view-diagnostics-HASH.js
@@ -155,6 +165,7 @@ cdn/mapped/control-HASH.js
 cdn/mapped/controls.js
 cdn/mapped/copy-HASH.js
 cdn/mapped/core.controls.hold-HASH.js
+cdn/mapped/core.diff-HASH.js
 cdn/mapped/core.features.notes.css.raw-HASH.js
 cdn/mapped/core.graph-HASH.js
 cdn/mapped/core.highlight-translate-HASH.js
@@ -166,6 +177,7 @@ cdn/mapped/diagnose-HASH.js
 cdn/mapped/diff-HASH.js
 cdn/mapped/diff-host-HASH.js
 cdn/mapped/download-HASH.js
+cdn/mapped/early-HASH.js
 cdn/mapped/editor-HASH.js
 cdn/mapped/editor-extensions-HASH.js
 cdn/mapped/editor-lsp-HASH.js
@@ -173,13 +185,18 @@ cdn/mapped/element.bound-HASH.js
 cdn/mapped/element.common-HASH.js
 cdn/mapped/element.shells-HASH.js
 cdn/mapped/examples-HASH.js
+cdn/mapped/exercise-HASH.js
+cdn/mapped/expand-HASH.js
 cdn/mapped/files-region-HASH.js
 cdn/mapped/follow-HASH.js
 cdn/mapped/follow.editor-HASH.js
+cdn/mapped/full-window-HASH.js
 cdn/mapped/highlight-HASH.js
 cdn/mapped/highlight-build.js
 cdn/mapped/highlight-translate-lazy-HASH.js
 cdn/mapped/highlight.js
+cdn/mapped/hints-HASH.js
+cdn/mapped/hints-region-HASH.js
 cdn/mapped/host-HASH.js
 cdn/mapped/html-HASH.js
 cdn/mapped/index.js
@@ -214,6 +231,7 @@ cdn/mapped/parts-HASH.js
 cdn/mapped/pin-HASH.js
 cdn/mapped/plain-HASH.js
 cdn/mapped/playground-HASH.js
+cdn/mapped/preload-HASH.js
 cdn/mapped/problem-list-HASH.js
 cdn/mapped/protocol.ansi-HASH.js
 cdn/mapped/protocol.items-text-HASH.js
@@ -248,6 +266,8 @@ cdn/mapped/stepping-HASH.js
 cdn/mapped/steps-HASH.js
 cdn/mapped/storage-HASH.js
 cdn/mapped/stored-HASH.js
+cdn/mapped/undo-redo-HASH.js
+cdn/mapped/undo-reset-HASH.js
 cdn/mapped/upgrade-HASH.js
 cdn/mapped/view-code-HASH.js
 cdn/mapped/view-diagnostics-HASH.js
@@ -276,6 +296,7 @@ dist/build/inline-scripts.js
 dist/build/module-report.js
 dist/build/native-exec.js
 dist/build/native-lsp.js
+dist/build/online.js
 dist/build/packages.js
 dist/build/page.js
 dist/build/precompute-session.js
@@ -309,6 +330,8 @@ dist/core/controls/builtin.js
 dist/core/controls/control.js
 dist/core/controls/copy.js
 dist/core/controls/download.js
+dist/core/controls/exercise.js
+dist/core/controls/expand.js
 dist/core/controls/hold.js
 dist/core/controls/names.js
 dist/core/controls/parts.js
@@ -317,6 +340,8 @@ dist/core/controls/server.js
 dist/core/controls/session-reset.js
 dist/core/controls/status.js
 dist/core/controls/stepping.js
+dist/core/controls/undo-redo.js
+dist/core/controls/undo-reset.js
 dist/core/dedent.js
 dist/core/diff.js
 dist/core/editor-extensions.js
@@ -361,6 +386,7 @@ dist/core/features/diff.js
 dist/core/features/examples.js
 dist/core/features/follow.editor.js
 dist/core/features/follow.js
+dist/core/features/hints.js
 dist/core/features/input-live.js
 dist/core/features/input.js
 dist/core/features/lsp.editor.js
@@ -371,6 +397,8 @@ dist/core/features/notes.css.js
 dist/core/features/notes.editor.js
 dist/core/features/notes.js
 dist/core/features/notes.lines.js
+dist/core/features/preload.js
+dist/core/features/preload.queue.js
 dist/core/features/remote.js
 dist/core/features/session.js
 dist/core/features/share.js
@@ -406,6 +434,7 @@ dist/core/queries/markup.js
 dist/core/queries/shape.js
 dist/core/ranges.js
 dist/core/runs.js
+dist/core/scrolls.js
 dist/core/semantic-tokens.js
 dist/core/site-features.js
 dist/core/storage.js
@@ -428,6 +457,8 @@ dist/data/messages-base.js
 dist/data/messages.js
 dist/data/notes.js
 dist/data/prefix.js
+dist/data/preload.js
+dist/data/save-data.js
 dist/data/snapshot.js
 dist/data/static-outputs.js
 dist/data/svg.js
@@ -476,18 +507,22 @@ dist/kernel/connection.js
 dist/kernel/diagnose.js
 dist/kernel/diagnosis.js
 dist/kernel/engine.js
+dist/kernel/engine/ahead.js
 dist/kernel/engine/documents.js
+dist/kernel/engine/early.js
 dist/kernel/engine/files.js
 dist/kernel/engine/generation.js
 dist/kernel/engine/handle.js
 dist/kernel/engine/judge.js
 dist/kernel/engine/load.js
 dist/kernel/engine/parts.js
+dist/kernel/engine/pieces.js
 dist/kernel/engine/placement.js
 dist/kernel/engine/requirements.js
 dist/kernel/engine/rows.js
 dist/kernel/engine/runs.js
 dist/kernel/engine/start.js
+dist/kernel/engine/starts.js
 dist/kernel/engine/workers.js
 dist/kernel/frames.js
 dist/kernel/grammar.js
@@ -551,6 +586,10 @@ dist/view/define-item-view.js
 dist/view/dom.js
 dist/view/files-region.css.js
 dist/view/files-region.js
+dist/view/full-window.css.js
+dist/view/full-window.js
+dist/view/hints-region.css.js
+dist/view/hints-region.js
 dist/view/indicator.js
 dist/view/input-fields.css.js
 dist/view/input-fields.js
@@ -588,6 +627,7 @@ dist/view/pane-toolbar.js
 dist/view/pane.js
 dist/view/playground.css.js
 dist/view/playground.js
+dist/view/press.js
 dist/view/regions.js
 dist/view/remote-notice.css.js
 dist/view/remote-notice.js

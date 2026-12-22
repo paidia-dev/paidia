@@ -16,6 +16,8 @@ messages.js
 notes.js
 package.json
 prefix.js
+preload.js
+save-data.js
 snapshot.js
 static-outputs.js
 svg.js

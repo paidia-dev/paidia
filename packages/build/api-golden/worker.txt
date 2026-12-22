@@ -27,6 +27,12 @@ name . Diagnostic.range	range: Range;
 name . Diagnostic.severity	severity?: 1 | 2 | 3 | 4;
 name . Diagnostic.source	source?: string;
 name . Document	interface Document { }
+name . Document.codeEnd	codeEnd: number;
+name . Document.codeStart	codeStart: number;
+name . Document.files	files: {}[];
+name . Document.files.name	name: string;
+name . Document.files.text	text: string;
+name . Document.firstLine	firstLine: number;
 name . Document.languageId	languageId: string;
 name . Document.text	text: string;
 name . Document.uri	uri: string;
@@ -86,13 +92,13 @@ name . Server.name	name: string;
 name . Server.outputs	outputs?: OutputDecl[];
 name . Server.produce	produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
 name . Server.release	release?(refs: string[], sessions: string[]): void;
-name . Server.requests	requests?: Record<string, (params: unknown, signal: AbortSignal) => unknown>;
+name . Server.requests	requests?: Record<string, (params: unknown, signal: AbortSignal, document: Document | undefined) => unknown>;
 name . Server.reset	reset?(session?: string): void | Promise<void>;
 name . Server.step	step?(ctx: StepContext): Position | Promise<Position>;
 name . Server.version	version?: string;
 name . Server.viewRange	viewRange?(document: Document, range: Range): void;
 name . Serving	interface Serving { }
-name . Serving.checking	checking(document: Document, ranges: Range[]): void;
+name . Serving.checking	checking(document: Pick<Document, "uri" | "version">, ranges: Range[]): void;
 name . Serving.interrupt	readonly interrupt: Int32Array | undefined;
 name . Status	type Status = "ok" | "error";
 name . StepContext	interface StepContext { }
