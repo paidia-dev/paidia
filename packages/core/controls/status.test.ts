@@ -152,7 +152,7 @@ describe("the toolbar's activity", () => {
     // Another run's end restarted the engine: the reader's words, not the error's (D180).
     const error = { code: "engine-restarted", message: "the engine was restarted" };
     expect(outputActivity(fake({ status: "failed", error }), "run", 0, t).text).toBe(
-      "The engine was restarted. Press Run again.",
+      "The engine was restarted. Run it again.",
     );
     expect(outputActivity(fake({ status: "ok" }), "run", 0, t).kind).toBe("none");
   });

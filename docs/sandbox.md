@@ -25,6 +25,9 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   page marked `autorun` runs its own, unchanged text when it comes near (see "Autorun"), and
   `preload="engine"` starts a language, with no program and told nothing (see "An engine started
   ahead").
+- **Until it is stopped.** Stop ends a run at once, and its worker as soon as the browser does. In
+  Chromium a worker that computes goes on for 2 s after that, and for 2 s more for each worker that a
+  worker of it made.
 - **With every message checked.** Both sides validate what the other sends, and output is
   text, never markup. Renderers and `text/html` output run in a sandboxed frame of their own.
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
@@ -283,7 +286,7 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
   collaborator or the framed embed's parent runs in an engine of its own, in the default frame with no
   network, even on a page with a list. It cannot reach your listed hosts.
 - **No run starts twice.** Without a list, a run that waited while a stopped one restarted its worker is
-  sent again. With one, its reader is told to press Run again: the program may have reached a host.
+  sent again. With one, its reader is told to run it again: the program may have reached a host.
 - **A host with no headers** (docs/hosts.md) gets the same list from the frame document's own
   policy, and the escape tests run for it.
 - **A CDN page** that serves no frames of its own adds the list to its `connect-src`:

@@ -2,7 +2,7 @@
 /**
  * The session chip (docs/plan.md D98): at the end of the toolbar of a playground that names a
  * `session`, what the session has done ("Session nb · 3 runs"), this playground's own run in it
- * and whether its code changed since, and Reset session. When a timeout or a crash ended the
+ * and whether its code changed since, and Reset session. When a timeout, a crash or a Stop ended the
  * environment it says why, with Run all again; a live region says it once. A region (D140,
  * `regions.ts`): a page without `session` downloads none of it. Its place is held from the first
  * paint by the base sheet's rule on the element's `session` attribute, and its look is in the

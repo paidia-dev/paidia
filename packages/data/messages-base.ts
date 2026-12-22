@@ -108,7 +108,7 @@ export const english: Readonly<Messages> = Object.freeze({
   couldNotRunWhy: "Could not run: {message}",
   stopped: "Stopped.",
   outputTooLong: "Stopped: the output was too long.",
-  engineRestarted: "The engine was restarted. Press Run again.",
+  engineRestarted: "The engine was restarted. Run it again.",
   srRunning: "Running…",
   srTimedOut: "Stopped: it ran too long.",
   srError: "Finished with an error.",

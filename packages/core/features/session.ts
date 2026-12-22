@@ -4,7 +4,7 @@
  * names the session on the wire (`host.run.session()`: the option, with `:foreign` while the
  * composed document is foreign, D145) for an output that declares `session: true`, and the worker
  * keeps what the runs leave (a REPL's bindings, a notebook's variables) until the reader resets
- * the session, a timeout or a crash restarts the worker, or the last playground of the session
+ * the session, a timeout, a crash or a Stop restarts the worker, or the last playground of the session
  * goes. Foreign code is never in the page's environment: it runs in an engine of its own (D109), so in
  * another worker, and its name differs too. The playground leaves an environment while its engine
  * still hears it, so the worker that holds one is the one told to release it.

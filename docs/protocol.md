@@ -565,7 +565,7 @@ much, the other runs that waited are sent again after the replay, with the same 
 time from the start. Not sent again is a run the worker had taken up: it said something of it, or said
 something of one sent after it or answered it. Nor is one that names a `session`, an item's action, a run whose document
 changed since, or any run on a page whose programs may reach a network. Those fail with
-`engine-restarted`, and the reader is told to press Run again.
+`engine-restarted`, and the reader is told to run them again.
 
 **Say that a run begins,** before it computes: a `playground/items` with an empty list. Without it a run
 that says nothing counts as not begun, also where it waits (for a timer, say) while your worker computes
