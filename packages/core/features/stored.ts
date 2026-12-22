@@ -9,9 +9,16 @@
  * Loads with a playground that names a `storage` and a `storageKey`. A read-only playground
  * ignores it: its code is always the site's text (D117).
  */
+import { own } from "../../protocol/freeze.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { PlaygroundUpdate, StorageOption } from "../model/types.ts";
-import { browserStorage, type Provenance, type Storage, webStorage } from "../storage.ts";
+import {
+  browserStorage,
+  type Program,
+  type Provenance,
+  type Storage,
+  webStorage,
+} from "../storage.ts";
 
 const SAVE_MS = 1000;
 
@@ -59,6 +66,8 @@ export const storage = coreFeature({
     let key = options.storageKey;
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let pending = false;
+    /** A Reset reads and deletes the entry: a save waits, or it would be deleted too. */
+    let forgetting: Promise<unknown> | undefined;
     let pageListeners: (() => void) | undefined;
 
     /** Saves at once when the page becomes hidden, and on `pagehide`: the last events a page reliably sees. */
@@ -87,25 +96,51 @@ export const storage = coreFeature({
       clearTimeout(saveTimer);
       if (!store || !key || !pending) return;
       pending = false;
+      const [to, under] = [store, key];
       const language = model.languageId ?? options.language;
       // Foreign text stays foreign through the reader's edits, also across a visit (D115). Only
       // the framework's own stores are told "reader": a site's backend may hand the entry to
       // another user, to whom it must not say so.
       const provenance = model.provenance === "foreign" ? "foreign" : ours ? "reader" : undefined;
-      await store
-        .save(key, {
-          language,
-          files: [{ name: "main", text: model.code }],
-          input: model.installed("input")?.carried(),
-          ...(provenance === undefined ? {} : { provenance }),
-        })
-        .catch(() => {});
+      const program: Program = {
+        language,
+        files: [{ name: "main", text: model.code }],
+        input: model.installed("input")?.carried(),
+        ...(provenance === undefined ? {} : { provenance }),
+      };
+      // The program is made before this wait: another text may be the code after it.
+      if (forgetting) await forgetting;
+      await to.save(under, program).catch(() => {});
     }
 
     async function clearStored(): Promise<void> {
       clearTimeout(saveTimer);
       pending = false;
       if (store && key) await store.delete(key).catch(() => {});
+    }
+
+    /**
+     * Forgets what is kept under the key, and gives what puts it back at once (D171): the edits
+     * that waited to be saved, or the entry as it was, which is another text than the code where a
+     * link's took its place.
+     */
+    async function forget(): Promise<(() => Promise<void>) | undefined> {
+      const [from, under, mine] = [store, key, ours];
+      if (pending) {
+        await clearStored();
+        return () => {
+          pending = true;
+          return flush();
+        };
+      }
+      if (!from || !under) return undefined;
+      const entry = await from.load(under).catch(() => undefined);
+      await from.delete(under).catch(() => {});
+      if (!entry) return undefined;
+      const { version: _, provenance, ...program } = own(entry);
+      // A site's store is never told "reader", as in `flush()`.
+      const says = provenance && (provenance === "foreign" || mine) ? { provenance } : {};
+      return async () => void (await from.save(under, { ...program, ...says }).catch(() => {}));
     }
 
     async function openKey(opened: string, fallback: string): Promise<void> {
@@ -135,7 +170,13 @@ export const storage = coreFeature({
     host.document.onCode((change) => {
       if (change.from === "editor" && change.by !== "remote") scheduleSave();
     });
-    host.onReset(clearStored);
+    host.onReset(() => {
+      const undo = forget();
+      forgetting = undo;
+      return undo.finally(() => {
+        if (forgetting === undo) forgetting = undefined;
+      });
+    });
     // A pending save is not lost: it is written before the model goes, with the code the editor
     // had (`dispose()` keeps it).
     host.onDispose(() => {

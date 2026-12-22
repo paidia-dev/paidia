@@ -12,8 +12,10 @@ import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { cells } from "../features/cells.ts";
 import { input } from "../features/input.ts";
 import { lsp } from "../features/lsp.ts";
+import { storage } from "../features/stored.ts";
 import { Highlighter } from "../highlight.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
+import { noStorage, type Program, type Storage } from "../storage.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
 import { textSince } from "./since.ts";
@@ -539,6 +541,61 @@ describe("a Reset undone (D171)", () => {
     await model.reset();
     expect(await model.undoReset()).toBe(true);
     expect(model.code).toBe("b");
+  });
+
+  it("puts the stored entry back at once, as it was, and tells a site's store of no reader", async () => {
+    const entries = new Map<string, Program>();
+    let slow = () => {};
+    const store: Storage = {
+      ...noStorage(),
+      load: async (key) => entries.get(key),
+      save: async (key = "", program) => {
+        entries.set(key, structuredClone(program));
+        return { key, updated: "" };
+      },
+      delete: async (key) => {
+        await new Promise<void>((resolve) => (slow = resolve));
+        entries.delete(key);
+      },
+    };
+    const mine = { language: "toy", files: [{ name: "main", text: "mine" }] };
+    entries.set("k", { ...mine, provenance: "reader", meta: { title: "T" } });
+    const { model } = rig({ storage: store, storageKey: "k" });
+    const page = siteEditor();
+    model.use(storage);
+    await vi.waitFor(() => expect(model.code).toBe("mine"));
+    await model.attach({} as HTMLElement, { editor: page.make });
+    const kept = () => entries.get("k");
+    /** A turn: the store was asked to delete, and has not yet. */
+    const turn = () => new Promise((resolve) => setTimeout(resolve));
+    const reset = async () => {
+      const done = model.reset();
+      await turn();
+      slow();
+      await done;
+      expect(kept()).toBeUndefined();
+    };
+    // Another text than the kept one, as a link's is, which the store was never given.
+    model.loadText("link", { provenance: "foreign" });
+    await reset();
+    await model.undoReset();
+    expect(model.snapshot).toMatchObject({ code: "link", provenance: "foreign" });
+    expect(kept()).toEqual({ ...mine, meta: { title: "T" } });
+    // An edit that waited to be saved, of the stranger's text: stored now, and as theirs.
+    page.type("!");
+    await reset();
+    await model.undoReset();
+    expect(kept()).toMatchObject({ files: [{ text: "link!" }], provenance: "foreign" });
+    // Nothing kept, nothing to put back; and what is typed while the entry goes is not lost, nor
+    // is a text the site sets meanwhile kept for it.
+    const done = model.reset();
+    page.type("b");
+    const saved = (await model.feature("storage")).flush();
+    model.code = "other";
+    await turn();
+    slow();
+    await Promise.all([done, saved]);
+    expect(kept()).toMatchObject({ files: [{ text: "ab" }] });
   });
 
   it("asks each feature to put back what it took away, the last first", async () => {
