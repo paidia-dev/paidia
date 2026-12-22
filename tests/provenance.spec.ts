@@ -225,6 +225,84 @@ for (const rung of ["full", "plain"])
     expect(await frames(page)).toEqual([]);
   });
 
+test("a link's text that the site sets again stays foreign over another language and while the element has no playground", async ({
+  page,
+}) => {
+  const url = `${FULL}/tabs.html`;
+  await servePage(
+    page,
+    url,
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>tabs</title>',
+      '<script type="module" src="/element/define.js"></script></head>',
+      '<body><main><paidia-playground id="p" language="echo" base="/" share="p">',
+      '<pre><code>echo "ours"</code></pre></paidia-playground></main></body></html>',
+    ].join("\n"),
+  );
+  type El = HTMLElement & {
+    value: string;
+    ready: Promise<{
+      code: string;
+      provenance: string;
+      applyChanges(changes: { from: number; to: number; insert: string }[]): void;
+    }>;
+  };
+  /** The code and who wrote it, after the site's script wrote `value` and then `language`. */
+  const now = (value?: string, language?: string) =>
+    page.evaluate(
+      async ([value, language]) => {
+        const el = document.getElementById("p") as El;
+        if (value !== undefined) el.value = value;
+        if (language !== undefined) el.setAttribute("language", language);
+        const pg = await el.ready;
+        return `${pg.provenance}: ${pg.code}`;
+      },
+      [value, language] as const,
+    );
+  const theirs = 'echo "from the link"';
+  await page.clock.install();
+  await page.goto(url);
+  const link = await payload(page, theirs);
+  await page.goto("about:blank");
+  await page.goto(`${url}#pg.p=${link}`);
+  await expect.poll(() => now()).toBe(`foreign: ${theirs}`);
+
+  await test.step("a tab in another language, and back", async () => {
+    expect(await now("b", "links")).toBe("page: b");
+    expect(await now(theirs)).toBe(`foreign: ${theirs}`);
+    expect(await now("b", "echo")).toBe("page: b");
+    expect(await now(theirs, "links")).toBe(`foreign: ${theirs}`);
+  });
+
+  await test.step("set while the element is out of the page and has no playground", async () => {
+    // Out for longer than it keeps its playground, then `values` in turn, then back.
+    const away = async (...values: string[]) => {
+      const el = await page.evaluateHandle(() => {
+        const el = document.getElementById("p") as El;
+        el.remove();
+        return el;
+      });
+      await page.clock.runFor(31_000);
+      await el.evaluate((el, values) => {
+        for (const value of values) el.value = value;
+        document.querySelector("main")?.append(el);
+      }, values);
+      return now();
+    };
+    // Another writer's change: a text the site never gave.
+    await page.evaluate(async () => {
+      const pg = await (document.getElementById("p") as El).ready;
+      pg.applyChanges([{ from: 0, to: 0, insert: "x " }]);
+    });
+    expect(await away("c")).toBe("page: c");
+    expect(await now(`x ${theirs}`)).toBe(`foreign: x ${theirs}`);
+    expect(await now("c")).toBe("page: c");
+    expect(await away("c", theirs)).toBe(`foreign: ${theirs}`);
+    expect(await siteRun(page, "p")).toBe("foreign-code");
+  });
+});
+
 /**
  * A site's own Run buttons as `docs/sandbox.md` and `docs/sites.md` draw them, their markup and
  * script copied from there (`pg`, `translator` and `button` are what the docs leave to the site).

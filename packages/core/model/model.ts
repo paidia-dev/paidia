@@ -45,6 +45,7 @@ import { codeRangeOf, firstLineOf, toCodeRange as toCode } from "../code-range.t
 import { lineFeeds } from "../dedent.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
 import type { PlaygroundCore } from "../facade.ts";
+import type { ForeignTexts } from "../foreign-texts.ts";
 import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
 import type { Provenance } from "../storage.ts";
@@ -142,6 +143,12 @@ function checkSession(value: unknown): void {
  */
 export let optionsOf: (model: Model) => Readonly<PlaygroundOptions>;
 
+/**
+ * Gives `model` the foreign texts it knows (D115), before it is given any code: the element's own
+ * set, which outlives a model. A function, as `optionsOf`: no script of the page empties the set.
+ */
+export let foreignTextsAre: (model: object, texts: ForeignTexts) => void;
+
 /** What a class built on `Model` installs from the start (`facade.ts`): its features' rows, and its snapshot's empty keys. */
 export interface Facade {
   readonly rows: readonly LoadableFeature[];
@@ -203,6 +210,9 @@ export class Model extends EventTarget {
 
   static {
     optionsOf = (model) => featureOptions(model.#m);
+    foreignTextsAre = (model, texts) => {
+      if (#m in model) model.#m.document.foreignTexts = texts;
+    };
   }
 
   /**

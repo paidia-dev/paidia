@@ -446,9 +446,10 @@ export interface EditorOptions {
    * code before it (offsets in the code, not the document), and the code after it. `typed`: the
    * reader's own typing, pasting or deleting (not undo, redo, a format, a completion or a fix).
    * `history`: a step of the editor's undo history, back or forth, that may bring back what the
-   * code held at the last `markHistory()`; without that method, any step. In a document that held
-   * foreign text it makes the code foreign again (D115); an editor that leaves this out has only
-   * a step back to that whole text recognized.
+   * code held at the last `markHistory()`; without that method, any step. So is any other way the
+   * editor brings earlier text back (a local history, a restored draft, a kill ring), and none of
+   * them is `typed`. In a document that held foreign text it makes the code foreign again (D115);
+   * of an editor that leaves this out, only a step back to a whole foreign text is recognized.
    */
   onLocalChange?: (changes: TextChange[], text: string, typed: boolean, history?: boolean) => void;
   /** The editor takes focus. */
@@ -527,7 +528,16 @@ export interface EditorAdapter {
   /**
    * What the undo history holds now is from before: `onLocalChange` says `history` of a step that
    * may bring it back, and no longer of a later one. The model calls it once other text took a
-   * foreign one's place (D115). An editor that cannot tell leaves it out, and says it of each step.
+   * foreign one's place (D115).
+   *
+   * An editor has it only if it can count its steps both back and forth. What it cannot count is
+   * from before: a step joined with one from before, a history that dropped its oldest steps, steps
+   * rebased on a change from outside, a second undo stack (a plugin's, a collaborative one). An
+   * editor that cannot tell leaves the method out, and says `history` of each step.
+   *
+   * Until the first call nothing is from before: give each playground an editor with an empty
+   * history. One reused from another playground, or kept over `detach()` and `attach()`, brings its
+   * steps along, and is marked at the start only if this playground replaced a foreign text.
    */
   markHistory?(): void;
   /** Applies changes as the reader's own typing: an undo entry, `onLocalChange`. */

@@ -23,7 +23,9 @@ import {
   type PlaygroundUpdate,
   type StorageOption,
 } from "../core/facade.ts";
+import { ForeignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
+import { foreignTextsAre } from "../core/model/model.ts";
 import type { InputKind } from "../core/model/types.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
@@ -199,6 +201,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #code: string | undefined;
   /** The kept code was foreign (a share link's, D105): the next model holds it as foreign too. */
   #foreign = false;
+  /** The foreign texts the element had, in each model it makes (D115). */
+  readonly #foreignTexts = new ForeignTexts();
   #parts: { setup?: string | undefined; prelude?: string | undefined; tests?: string | undefined } =
     {};
   /**
@@ -534,6 +538,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #make(): Model {
     const options = this.#options();
     const model = createPlayground(options);
+    foreignTextsAre(model, this.#foreignTexts);
     // The kept code comes back as it was: a share link's text stays foreign, never the page's
     // (D105); any other text is the site's, as a write of `value` is.
     const kept = this.#code;
@@ -669,7 +674,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       if (model.code !== text) model.code = text;
       this.#setForm(model.code);
     } else if (text !== this.#code) {
-      // Writing back the text it holds keeps a foreign text foreign, as `loadText` does (D115).
+      // Writing back the text it holds keeps a foreign text foreign, as `loadText` does (D115);
+      // the next model knows the foreign texts from before.
       this.#code = text;
       this.#foreign = false;
     }
@@ -747,6 +753,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#watcher = undefined;
     this.#code = model.code;
     this.#foreign = model.provenance === "foreign";
+    if (this.#foreign) this.#foreignTexts.add(model.code);
     model.dispose();
     this.#model = undefined;
     this.#indicator = "none";

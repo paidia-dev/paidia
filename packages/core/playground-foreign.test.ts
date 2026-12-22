@@ -541,6 +541,62 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     pg.dispose();
   });
 
+  it("is foreign when the site sets it again after several others, each until the site says whose it is", async () => {
+    // A site's own tabs: it reads `code` and sets it.
+    const { pg, editor } = await made(true);
+    const kept = pg.code;
+    const tab = (text: string) => {
+      pg.code = text;
+      return pg.provenance;
+    };
+    expect(tab("b()")).toBe("page");
+    // An undo of the reader's there: a mix, which is now the last foreign text replaced.
+    editor.change("b() evil()", "history");
+    expect(pg.provenance).toBe("foreign");
+    expect(tab("c()")).toBe("page");
+    expect(tab(kept)).toBe("foreign");
+    await expect(pg.run()).rejects.toEqual(refused);
+    pg.loadText("evil2()", { provenance: "foreign" });
+    expect(["b()", kept, "c()", "evil2()", "b()", "b() evil()", kept].map(tab)).toEqual([
+      "page",
+      "foreign",
+      "page",
+      "foreign",
+      "page",
+      "foreign",
+      "foreign",
+    ]);
+    pg.loadText(kept, { provenance: "page" });
+    expect(["c()", kept, "evil2()"].map(tab)).toEqual(["page", "page", "foreign"]);
+    // As the site gave it, when the reader has typed in it since.
+    pg.loadText("evil3()", { provenance: "foreign" });
+    editor.change("evil3()1", "typed");
+    expect(["evil3()1", "c()", "evil3()", "c()", "evil3()1"].map(tab)).toEqual([
+      "foreign",
+      "page",
+      "foreign",
+      "page",
+      "foreign",
+    ]);
+    pg.dispose();
+  });
+
+  it("is remembered with 255 later ones, and not when it is empty", async () => {
+    const { pg, editor } = await made(true);
+    editor.change("", "typed");
+    expect(pg.provenance).toBe("foreign");
+    pg.code = "ok()";
+    pg.code = "";
+    expect(pg.provenance).toBe("page");
+    for (let i = 0; i <= 256; i++) pg.loadText(`evil(${i})`, { provenance: "foreign" });
+    pg.code = "ok()";
+    pg.code = "evil(0)";
+    expect(pg.provenance).toBe("page");
+    pg.code = "evil(1)";
+    expect(pg.provenance).toBe("foreign");
+    pg.dispose();
+  });
+
   it("is marked in an editor that comes back after the text was replaced without it", async () => {
     const { pg, editor } = await made(true);
     pg.detach();

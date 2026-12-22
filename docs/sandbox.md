@@ -64,8 +64,8 @@ where its code came from, and the snapshot says it (`provenance`):
 
 A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
 builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
-with the foreign text it holds, or the one it held last, keeps it foreign, and
-`loadText(text, { provenance })` states one. It also stays foreign if the editor does not take the
+with the foreign text it holds, or one it held before other text took its place, keeps it foreign,
+and `loadText(text, { provenance })` states one. It also stays foreign if the editor does not take the
 new text (an extension of yours filters it). After `reset()` or the site's other text, an undo or
 redo that goes back to before it makes the document foreign again; the undo of what the reader
 typed since stays theirs. The `plain` editor, and one of your own without `markHistory()`, cannot
@@ -73,6 +73,20 @@ tell the two apart: there every undo or redo makes it foreign. The reader's own 
 after their first press on that document carries what they admitted. A stored entry is foreign
 unless it says it is the reader's: the built-in storage saves foreign text the reader edited as
 foreign, so it is foreign again after a reload, and a custom adapter's entry says so itself.
+
+If your site keeps texts it read from `code` (tabs, an undo button), keep `provenance` beside each,
+and give a foreign one back with `loadText(text, { provenance: "foreign" })`. That a foreign text set
+again stays foreign by itself is only a net: the playground, or the element, knows the last 256,
+each whole, as it was given and as it was when other text replaced it. The other way round, a text of
+your site's own that a link may hold too, an example say, is yours again with
+`loadText(text, { provenance: "page" })`.
+
+An editor of your own (`attach(host, { editor })`) says `history` in `onLocalChange` of an undo, a
+redo and any other way it brings earlier text back (a local history, a restored draft, a kill ring);
+none of these is `typed`. It has `markHistory()` only if it can count its steps both back and forth,
+and says `history` of each one it cannot count: joined with one from before the mark, dropped by a
+trimmed history, rebased on a change from outside, or of a second undo stack. Give each playground
+an editor with an empty history: one reused from another playground brings its steps along.
 
 What a foreign document printed stays foreign when the site then gives other code: the output's
 snapshot says `foreign: true` until another run fills it, also in a copy your site stores and gives
