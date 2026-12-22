@@ -364,6 +364,27 @@ describe("what the peer sends", () => {
     await over;
   });
 
+  it("gives a run that computes a second after a stop, also behind one that waits and before one that was answered (D180)", () => {
+    const { peer, says } = rig();
+    const start = (options: object = {}) => {
+      const call = peer.call(METHOD.produce, run, { timeoutMs: 60_000, ...options });
+      call.result.catch(() => {});
+      return call;
+    };
+    const [stop, stuck] = [new AbortController(), vi.fn()];
+    start();
+    const computes = start({ signal: stop.signal, stuck });
+    // The answer marks the runs before it as taken up, and begins no limit of theirs.
+    peer.receive(success(start().id, { status: "ok" }));
+    expect(computes.taken).toBe(true);
+    says("playground/items", { request: computes.id, items: [] });
+    stop.abort();
+    vi.advanceTimersByTime(STOP_MS - 1);
+    expect(stuck).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(stuck).toHaveBeenCalledTimes(1);
+  });
+
   it("counts what a cancelled request prints, and stops its worker past the bound (D133)", async () => {
     const { peer, says } = rig();
     const stuck = vi.fn();

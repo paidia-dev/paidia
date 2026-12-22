@@ -404,6 +404,8 @@ interface Waiting {
   readonly runs: string | undefined;
   /** For a run: `Sent.taken`. */
   taken: boolean;
+  /** For a run: something other than an answer came for it, or for one sent after it. */
+  heard: boolean;
   /** It is ended on purpose: its worker has `STOP_MS` at most. */
   hurry(): void;
   readonly row: Method;
@@ -583,6 +585,7 @@ export class Peer {
     const waiting: Waiting = {
       runs,
       taken: false,
+      heard: false,
       hurry: () => {
         stopped = true;
         clock.cap(STOP_MS);
@@ -650,11 +653,14 @@ export class Peer {
    * before their turn.
    */
   #took(of: Waiting, answer = false): void {
-    if (of.taken || of.runs === undefined) return;
+    if (of.runs === undefined || (answer ? of.taken : of.heard)) return;
     for (const w of this.#waiting.values()) {
       if (w.runs !== undefined) {
         w.taken = true;
-        if (!answer) w.clock.begin();
+        if (!answer) {
+          w.heard = true;
+          w.clock.begin();
+        }
       }
       if (w === of) return;
     }
