@@ -11,7 +11,7 @@
  * The class is the public object (D133). Its jobs are modules of functions over one record of the
  * engine's state (`engine/parts.ts`), each taking it first, as `me`; no other file imports them:
  *
- * - `engine/documents.ts`: the text of the open documents, for a restart to replay;
+ * - `engine/documents.ts`: the text of the open documents and its context, for a restart to replay;
  * - `engine/files.ts`: the variant in use, and its files;
  * - `engine/generation.ts`: the workers that run together, until a restart or `close()`;
  * - `engine/judge.ts`: what a start detects of the variants' requirements;
@@ -25,6 +25,7 @@ import type { Fallback, SkippedVariant } from "../data/snapshot.ts";
 import { own } from "../protocol/freeze.ts";
 import {
   type ActionParams,
+  type DocumentContext,
   ErrorCodes,
   failure,
   formatIssues,
@@ -48,7 +49,7 @@ import {
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
 import type { Ahead } from "./engine/ahead.ts";
-import { DocumentsState, trackDocument } from "./engine/documents.ts";
+import { contextParams, DocumentsState, trackDocument } from "./engine/documents.ts";
 import { FilesState } from "./engine/files.ts";
 import { PlacementState } from "./engine/judge.ts";
 import { type EngineParts, setState } from "./engine/parts.ts";
@@ -390,24 +391,41 @@ export class Engine {
   /**
    * Tells every worker about a document's text and keeps the text, for a restart to open the
    * document with. `admit` gets the text they will hold before anything changes, and refuses it by
-   * throwing: undefined where a change starts from a text nobody told.
+   * throwing: undefined where a change starts from a text nobody told. `context` goes with the
+   * text (D179): the workers that name the feature hear it first, if it is another than they have.
    */
-  sync<P>(row: Method<P>, params: P, admit?: (text: string | undefined) => void): void {
-    trackDocument(this.#m.documents, this.manifest, row as Method, params, admit);
+  sync<P>(
+    row: Method<P>,
+    params: P,
+    admit?: (text: string | undefined) => void,
+    context?: DocumentContext,
+  ): void {
+    const { documents } = this.#m;
+    if (trackDocument(documents, this.manifest, row as Method, params, admit, context)) {
+      const moved = contextParams(documents, row.document?.(params) ?? "");
+      if (moved) this.tell(METHOD.documentContext, moved);
+    }
     this.tell(row, params);
   }
 
   /**
-   * Keeps a document's text and tells no worker: what the page kept before it had an engine, also
-   * where the workers run already, which have had no `initialize` yet (D175).
+   * Keeps a document's text, with what goes with it (D179), and tells no worker: what the page kept
+   * before it had an engine, also where the workers run already, which have had no `initialize` yet
+   * (D175).
    */
-  keep(opened: Infer<typeof METHOD.didOpen.params>): void {
-    trackDocument(this.#m.documents, this.manifest, METHOD.didOpen as Method, opened);
+  keep(opened: Infer<typeof METHOD.didOpen.params>, context: DocumentContext | undefined): void {
+    const row = METHOD.didOpen as Method;
+    trackDocument(this.#m.documents, this.manifest, row, opened, undefined, context);
   }
 
   /** The open documents' current text, as the workers last heard it. */
   text(uri: string): string | undefined {
     return this.#m.documents.open.get(uri)?.text;
+  }
+
+  /** What the workers were told goes with that text (D179); none for a document told without. */
+  context(uri: string): DocumentContext | undefined {
+    return this.#m.documents.open.get(uri)?.context;
   }
 
   /**

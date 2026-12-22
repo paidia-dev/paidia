@@ -1351,8 +1351,10 @@ describe("workers by role (D113)", () => {
     };
   }
   /** Each worker's own server, the initializations each saw, and the fetches. */
-  function rig() {
+  function rig(features: string[] = []) {
     const initialized: Record<string, number> = { out: 0, lsp: 0 };
+    /** The notifications the language server heard of its documents, each with its version. */
+    const told: [string, number | undefined][] = [];
     const opened: Record<string, string[]> = { out: [], lsp: [] };
     /** The params each worker was initialized with. */
     const initParams: Record<string, unknown> = {};
@@ -1368,7 +1370,7 @@ describe("workers by role (D113)", () => {
               }),
             },
           }
-        : { hover: (doc) => `hover ${doc.text}` }),
+        : { features, hover: (doc) => `hover ${doc.text}${doc.files.map((f) => f.text)}` }),
     });
     const started: string[] = [];
     /** The ids of the requests each worker started got, one list per start. */
@@ -1399,8 +1401,10 @@ describe("workers by role (D113)", () => {
               const message = JSON.parse(m) as {
                 id?: unknown;
                 method?: string;
-                params?: { textDocument?: { text?: string } };
+                params?: { textDocument?: { text?: string; version?: number } };
               };
+              if (id === "lsp" && message.params?.textDocument && !("id" in message))
+                told.push([message.method ?? "", message.params.textDocument.version]);
               if (message.method !== undefined && "id" in message) got.push(message.id);
               if (message.method === "textDocument/didOpen")
                 opened[id as "out" | "lsp"]?.push(message.params?.textDocument?.text ?? "");
@@ -1442,7 +1446,7 @@ describe("workers by role (D113)", () => {
       fetch: fetchLogged,
       missing: () => [],
     });
-    return { engine, started, fetched, initialized, opened, initParams, hold, fail, ids };
+    return { engine, started, fetched, initialized, opened, initParams, hold, fail, ids, told };
   }
   const run = { output: "run", textDocument: { uri }, trigger: "run" as const };
   /** Until every start that is not held has gone as far as it can. */
@@ -1587,6 +1591,66 @@ describe("workers by role (D113)", () => {
     const answer = await engine.call(METHOD.hover, start);
     expect(answer.validate(unknown())).toMatchObject({ value: { contents: { value: "hover x" } } });
     expect(await engine.call(METHOD.reset, undefined)).toBeNull();
+  });
+
+  it("tells a document's context before the text it goes with, only if it changed, and again to a worker that starts (D179)", async () => {
+    const context = (text: string) => ({
+      ...{ firstLine: 0, codeStart: 0, afterLength: 0 },
+      files: [{ name: "lib/x", text }],
+    });
+    const change = (version: number) => ({
+      textDocument: { uri, version },
+      contentChanges: [{ text: `v${version}` }],
+    });
+    const { engine, told } = rig(["documentContext"]);
+    const hovers = async () =>
+      ((await engine.call(METHOD.hover, start)).validate(unknown()) as { value: unknown }).value;
+    await engine.activate(["outputs"]);
+    await engine.initialize({});
+    const document = { uri, languageId: "toy", version: 1, text: "v1" };
+    engine.sync(METHOD.didOpen, { textDocument: document }, undefined, context("a"));
+    // The language server's worker joins: it is told both.
+    await engine.activate(["lsp"]);
+    await engine.initialize({});
+    engine.sync(METHOD.didChange, change(2), undefined, context("a"));
+    await settled();
+    expect(told).toEqual([
+      ["playground/documentContext", 1],
+      ["textDocument/didOpen", 1],
+      ["textDocument/didChange", 2],
+    ]);
+    const refuse = () => {
+      throw new Error("refused");
+    };
+    // A text that is refused changes nothing, its context neither.
+    expect(() => engine.sync(METHOD.didChange, change(3), refuse, context("evil"))).toThrow();
+    engine.sync(METHOD.didChange, change(3), undefined, context("b"));
+    expect(await hovers()).toMatchObject({ contents: { value: "hover v3b" } });
+    expect(told.slice(3)).toEqual([
+      ["playground/documentContext", 3],
+      ["textDocument/didChange", 3],
+    ]);
+    told.length = 0;
+    await engine.restart("again");
+    await settled();
+    expect(told).toEqual([
+      ["playground/documentContext", 3],
+      ["textDocument/didOpen", 3],
+    ]);
+    // A text told without one has none from there on.
+    engine.sync(METHOD.didChange, change(4));
+    expect([await hovers(), engine.context(uri)?.files]).toMatchObject([
+      { contents: { value: "hover v4" } },
+      [],
+    ]);
+
+    // A server that does not name the feature hears what it heard before.
+    const old = rig();
+    await old.engine.activate();
+    await old.engine.initialize({});
+    old.engine.sync(METHOD.didOpen, { textDocument: document }, undefined, context("a"));
+    await settled();
+    expect(old.told).toEqual([["textDocument/didOpen", 1]]);
   });
 
   it("keeps a document's text as it tells the workers, once it is admitted (D133)", async () => {

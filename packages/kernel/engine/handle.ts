@@ -25,6 +25,7 @@ import { saveData } from "../../data/save-data.ts";
 import { PlaygroundError } from "../../protocol/error.ts";
 import { own } from "../../protocol/freeze.ts";
 import {
+  type DocumentContext,
   ErrorCodes,
   type Infer,
   type Manifest,
@@ -36,7 +37,7 @@ import {
 import { freezeSandbox } from "../config.ts";
 import type { Asking, Engine, EngineState } from "../engine.ts";
 import type { Ahead, Prepared } from "./ahead.ts";
-import { DocumentsState, openDocuments, trackDocument } from "./documents.ts";
+import { DocumentsState, trackDocument } from "./documents.ts";
 import type { Early } from "./early.ts";
 import { AHEAD_CODE, ENGINE_CODE } from "./load.ts";
 import {
@@ -190,10 +191,20 @@ export class EngineHandle {
     return this.#engine ? this.#engine.text(uri) : this.#documents.open.get(uri)?.text;
   }
 
+  /** What the workers were told goes with that text, or will be (D179). */
+  context(uri: string): DocumentContext | undefined {
+    return this.#engine ? this.#engine.context(uri) : this.#documents.open.get(uri)?.context;
+  }
+
   /** `Engine.sync`; before the engine, the text is kept for it, and no worker runs to be told. */
-  sync<P>(row: Method<P>, params: P, admit?: (text: string | undefined) => void): void {
-    if (this.#engine) this.#engine.sync(row, params, admit);
-    else trackDocument(this.#documents, this.manifest, row as Method, params, admit);
+  sync<P>(
+    row: Method<P>,
+    params: P,
+    admit?: (text: string | undefined) => void,
+    context?: DocumentContext,
+  ): void {
+    if (this.#engine) this.#engine.sync(row, params, admit, context);
+    else trackDocument(this.#documents, this.manifest, row as Method, params, admit, context);
   }
 
   /** `Engine.tell`: nothing while no worker runs. */
@@ -351,7 +362,8 @@ export class EngineHandle {
     const waiting = early?.take();
     try {
       const engine = waiting ?? this.#options.make(code, early?.files);
-      for (const opened of openDocuments(this.#documents)) engine.keep(opened);
+      for (const [uri, { context, ...doc }] of this.#documents.open)
+        engine.keep({ textDocument: { uri, ...doc } }, context);
       for (const kept of this.#kept)
         moved.push(engine.serve(kept.row as Method<never>, kept.handler, kept.owner));
       engine.onState((state) => this.#emit(state));

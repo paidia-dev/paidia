@@ -3,7 +3,14 @@
  * sync, and nothing of the engine on the object itself.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type Manifest, type Message, METHOD, notification, success } from "../protocol/index.ts";
+import {
+  contextKey,
+  type Manifest,
+  type Message,
+  METHOD,
+  notification,
+  success,
+} from "../protocol/index.ts";
 import { object, string } from "../protocol/schema.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { admissionKey, mintAutorun, type Why, type WhyDocument } from "./admit.ts";
@@ -382,6 +389,7 @@ describe("the engine's code (D141)", () => {
       sync: () => {},
       serve: () => () => {},
       text: () => undefined,
+      context: () => undefined,
       activate: async (roles: string[]) => {
         made.push(`activate ${roles.join()}`);
         engine.state = { kind: "ready", variant: 0 };
@@ -683,6 +691,54 @@ describe("the methods a connection takes (D133)", () => {
     expect(engine.produced).toEqual([press]);
   });
 
+  it("tell the files beside a foreign text only with it, once both are admitted, and run no file the run does not name (D179)", async () => {
+    const { conn, engine } = await connection("foreign");
+    Object.assign(engine, { negotiated: { host: [], worker: ["documentContext"] } });
+    const file = (text: string, name = "lib/x") => ({ name, text });
+    const context = (...files: ReturnType<typeof file>[]) => ({
+      ...{ firstLine: 0, codeStart: 0, afterLength: 0 },
+      files,
+    });
+    const named = (...files: ReturnType<typeof file>[]) => ({
+      ...foreign,
+      context: files.map((f) => contextKey({ ...f, role: "file" })),
+    });
+    const opened = {
+      method: "textDocument/didOpen" as const,
+      params: { textDocument: { uri: conn.uri, languageId: "toy", version: 1, text: "evil()" } },
+    };
+    const lib = file("a");
+    // The text alone was admitted; and a file `why` does not name is never told.
+    conn.admission.check(why(reader, foreign));
+    for (const reason of [why("host", named(lib)), why(reader, foreign)])
+      expect(() => conn.sync(opened, reason, context(lib))).toThrow(/share link/);
+    conn.admission.check(why(reader, named(lib)));
+    expect(() => conn.sync(opened, why("host", named(lib)), context(file("b")))).toThrow();
+    const up = file("a", "../x");
+    expect(() => conn.sync(opened, why(reader, named(up)), context(up))).toThrow(/relative path/);
+    expect(engine.sent).toEqual([]);
+    const given = context(lib);
+    conn.sync(opened, why("host", named(lib)), given);
+    expect(engine.told).toMatchObject([
+      {
+        method: "playground/documentContext",
+        params: { textDocument: { uri: conn.uri, version: 1 }, files: [lib] },
+      },
+      { method: "textDocument/didOpen" },
+    ]);
+    // What a restart would tell again is what was admitted.
+    (given.files[0] as { text: string }).text = "changed since";
+    engine.held = foreign.text;
+    // The workers hold the file: a run whose document does not name it is refused, a page's too.
+    for (const over of [foreign, named(file("b")), { text: foreign.text }])
+      await expect(
+        conn.call(METHOD.produce, produce, { why: why(reader, over) }),
+      ).rejects.toMatchObject({ code: "foreign-code" });
+    expect(engine.produced).toEqual([]);
+    await conn.call(METHOD.produce, produce, { why: why(reader, named(file("a"))) });
+    expect(engine.produced).toEqual([produce]);
+  });
+
   it("speak of the connection's own document, in parameters that fit", async () => {
     const { conn, engine } = await connection();
     const other = { ...at, textDocument: elsewhere };
@@ -848,6 +904,15 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
     expect([engine.activations, engine.produced.length]).toEqual([1, 1]);
     expect(JSON.stringify([engine.sent, engine.produced])).not.toContain("b()");
     expect(JSON.stringify(engine.produced)).not.toContain(uri("b"));
+    // Nor do files beside the agreed text, which the reader did not agree to (D179).
+    const context = {
+      firstLine: 0,
+      codeStart: 0,
+      afterLength: 0,
+      files: [{ name: "x", text: "" }],
+    };
+    const beside = why(reader, { ...docOf("a()"), context: ['["x",""]'] });
+    expect(() => a.sync(opened("a", "a()"), beside, context)).toThrow(/has not agreed/);
     a.sync({ method: "textDocument/didClose", params: { textDocument: { uri: uri("a") } } }, mine);
     expect(held).toEqual([
       [uri("a"), agreed],

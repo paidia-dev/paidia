@@ -550,8 +550,8 @@ async function joinWorkers(
       const joined = router.join(worker, me.workers.initialize, timeoutMs);
       await until(mine.signal, Promise.race([failed, joined]));
       mine.signal.throwIfAborted();
-      for (const opened of openDocuments(me.documents))
-        router.sendTo([worker], notification(METHOD.didOpen.name, opened));
+      for (const { row, params } of openDocuments(me.documents))
+        router.tell([worker], notification(row.name, params));
     }
   } catch (error) {
     // The router of a generation that ended is closed.
@@ -691,7 +691,7 @@ async function restartWorkers(me: EngineParts, reason: string, reopen: boolean):
       readFeatures(me, answer);
       me.peer.tell(METHOD.initialized, {});
     }
-    for (const opened of openDocuments(me.documents)) me.peer.tell(METHOD.didOpen, opened);
+    for (const { row, params } of openDocuments(me.documents)) me.peer.tell(row, params);
     mine.replaying = false;
     me.workers.readySince = performance.now();
     setState(me, {

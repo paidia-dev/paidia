@@ -184,6 +184,41 @@ describe("the router", () => {
     expect(refused(toOut, 8)?.code).toBe(ErrorCodes.InvalidRequest);
   });
 
+  it("tells a document's context to the workers that name it, whatever they serve, and to one that joins (D179)", async () => {
+    const { router, lsp, out, heard, seen, say, tick } = setup();
+    const named = (...features: string[]) => ({
+      capabilities: { experimental: { playground: { version: 1, outputs: [], features } } },
+    });
+    const [toLsp, toOut] = [seen(lsp), seen(out)];
+    router.post(request(1, "initialize", {}));
+    await tick();
+    say(lsp, success(1, named("documentContext", "steps")));
+    say(out, success(1, named("files")));
+    await tick();
+    // One list for the page: the outputs worker's, with what every worker that names it is told.
+    expect(heard).toEqual([success(1, named("files", "documentContext"))]);
+    const [lateHost, late] = pair();
+    const toLate = seen(late);
+    const worker = { id: "late", serves: ["lsp"] as const, channel: lateHost };
+    router.add(worker);
+    const joined = router.join(worker, {}, 1000);
+    await tick();
+    say(late, success(toLate[0]?.["id"] as number, named("documentContext")));
+    await joined;
+    router.post(notification("playground/documentContext", {}));
+    router.tell([worker], notification("playground/documentContext", {}));
+    router.post(notification("textDocument/didOpen", {}));
+    await tick();
+    const methods = (got: Record<string, unknown>[]) => got.slice(1).map((m) => m["method"]);
+    expect(methods(toLsp)).toEqual(["playground/documentContext", "textDocument/didOpen"]);
+    expect(methods(toOut)).toEqual(["textDocument/didOpen"]);
+    expect(methods(toLate)).toEqual([
+      "playground/documentContext",
+      "playground/documentContext",
+      "textDocument/didOpen",
+    ]);
+  });
+
   it("takes an answer only from the worker the request went to", async () => {
     const { router, lsp, out, heard, seen, say, tick } = setup();
     const toLsp = seen(lsp);

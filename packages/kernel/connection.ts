@@ -7,7 +7,8 @@
  *
  * - `start(role, why)`: starts the workers of the role (D113): `outputs` for a run or an item's
  *   action, `lsp` for the language server; a package's other workers stay unstarted until asked.
- * - `sync(message, why)`: `didOpen`, `didChange`, `didClose` of this connection's document.
+ * - `sync(message, why, context)`: `didOpen`, `didChange`, `didClose` of this connection's document,
+ *   with the files beside the code (D179).
  * - `initialize(params, why)`: the start of a session with the workers.
  * - `call`, `tell`, `on`: what the page asks, what it tells, what it serves.
  *
@@ -25,6 +26,7 @@
 import type { PreloadStage } from "../data/preload.ts";
 import {
   type ContextFile,
+  type DocumentContext,
   formatIssues,
   type Infer,
   type Manifest,
@@ -223,8 +225,13 @@ export interface Connection extends Calls, Handshake {
   preload(stage: PreloadStage, roles: readonly Role[], there: () => boolean): Promise<Prepared>;
   /** `handler` is called when `package.downloadOf` changed though the state did not: files came ahead of a start. */
   onDownload(handler: () => void): () => void;
-  /** Sends this connection's document to the workers; nothing once the connection is closed. */
-  sync(message: DocumentSync, why: Why): void;
+  /**
+   * Sends this connection's document to the workers; nothing once the connection is closed.
+   * `context` is what goes with the text (D179), told first to the workers that name the feature
+   * `documentContext`, if it is another than they have. It is admitted with the text: a foreign
+   * document's `why` names each file (`contextKey`), and a refusal sends neither.
+   */
+  sync(message: DocumentSync, why: Why, context?: DocumentContext): void;
   /** A value kept for the engine until it stops; `close` ends it then. */
   shared<T>(key: string, make: () => T, close?: (value: T) => void): T;
   /** Forgets what `shared` kept under `key`, if it is still `value`. */
@@ -396,6 +403,10 @@ const consentKey = (d: WhyDocument | undefined, text = d?.text): string | undefi
  * to the site's remote and no other (D109 row 4).
  */
 const autorunTexts = new WeakMap<object, string>();
+
+/** The files of a document's context, as a run sends them: what admission reads. */
+const filesOf = (context: DocumentContext | undefined): ContextFile[] =>
+  (context?.files ?? []).map(({ name, text }) => ({ name, text, role: "file" }));
 
 /** Foreign code runs in an engine of its own, at the default sandbox, on every page (D109 row 7, D115). */
 const ownEngine = (trust: Provenance | undefined) => trust === "foreign";
@@ -675,6 +686,11 @@ function connect(
     roles: readonly Role[],
   ): void => {
     const d = why.document;
+    // A run evaluates the files they hold too (D179): its document names each, whoever wrote it.
+    if (cls === "run") {
+      const asForeign: WhyDocument = { ...d, provenance: "foreign", context: contextOf(d) };
+      admitContext({ by: why.by, document: asForeign }, filesOf(l.engine.context(uri)));
+    }
     if (d.provenance !== "foreign" && held === d.text) return;
     admit(cls, why, held, true);
     toRemote(admissionKey(held, contextOf(d)), roles);
@@ -801,7 +817,7 @@ function connect(
     preload: async (stage, roles, there) =>
       closed ? { ready: false } : l.engine.preload(stage, roles, there),
     onDownload: (handler) => l.engine.onDownload(handler),
-    sync: (message, why) => {
+    sync: (message, why, given) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
       if (closed) return;
       const row = synced.get(message.method);
@@ -809,19 +825,26 @@ function connect(
       // A `didClose` sends no text: the page's engine may forget a document that became foreign.
       if (row !== METHOD.didClose) ownEngineFor(why);
       noted(why);
+      const params = checked(row, message.params);
+      // What is judged is what is told, now and at a restart, whatever becomes of the caller's object.
+      const context = row === METHOD.didClose ? undefined : structuredClone(given);
+      if (context)
+        checked(METHOD.documentContext, { ...context, textDocument: message.params.textDocument });
+      admitContext(why, filesOf(context));
       const isForeign = why.document.provenance === "foreign";
       // A text the engine holds goes to the remote at its next start there: kept under its key.
       const keeps = isForeign || l.engine.remote !== undefined;
       // Admission and the remote's consent judge the text the workers will hold, not the model's.
       l.engine.sync(
         row,
-        checked(row, message.params),
+        params,
         row !== METHOD.didClose && keeps
           ? (text) => {
               if (isForeign) admit("check", why, text);
               toRemote(remoteKey(why.document, text), ROLES);
             }
           : undefined,
+        context,
       );
       // What of a text the engine holds, kept under its own key: it goes to the remote only once
       // agreed to, by the reader, the site, or an autorun of that text.
