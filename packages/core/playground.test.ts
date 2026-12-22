@@ -1,6 +1,7 @@
 import { mintAutorun } from "../kernel/admit.ts";
 import { readerToken } from "../kernel/node.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { toStorable } from "../data/snapshot.ts";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
 import { PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
@@ -1067,6 +1068,26 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     pg.applyChanges([{ from: 0, to: 0, insert: "more " }]);
     expect(pg.provenance).toBe("foreign");
     await expect(pg.run()).rejects.toEqual(refused);
+  });
+
+  it("keeps a foreign run's output foreign once the site gives its own code, until another run fills it", async () => {
+    await link("evil()");
+    const { pg } = rig({ share: "a" });
+    await pg.ready;
+    await vi.waitFor(() => expect(pg.code).toBe("evil()"));
+    await pg.run("run", { by: reader });
+    pg.code = "mine";
+    expect(pg.foreign).toBe(false);
+    const old = pg.output("run");
+    expect(old).toMatchObject({ foreign: true, code: "evil()" });
+    // Stored by the site and given back, it is foreign still.
+    const later = rig().pg;
+    later.seed(toStorable(old));
+    await vi.waitFor(() => expect(later.output("run").items).toEqual(old.items));
+    expect(later.output("run").foreign).toBe(true);
+    await pg.run("run");
+    expect(pg.output("run")).toMatchObject({ status: "ok", code: "mine" });
+    expect(pg.output("run").foreign).toBeUndefined();
   });
 
   it("is sticky against the site's insertText and a stored copy, and ends with reset() or the site's code", async () => {

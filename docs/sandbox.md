@@ -70,6 +70,10 @@ stored entry is foreign unless it says it is the reader's: the built-in storage 
 text the reader edited as foreign, so it is foreign again after a reload, and a custom adapter's
 entry says so itself.
 
+What a foreign document printed stays foreign when the site then gives other code: the output's
+snapshot says `foreign: true` until another run fills it, also in a copy your site stores and gives
+back. No view of yours, no package's renderer and no link of the package's draws it.
+
 **What counts as the reader's press.** Calls take `by`: the event that caused them (`run(output,
 { by: event })`), or `"host"` for the site's own call. The strings `"reader"` and `remote: true`
 are gone and throw. An event counts if the browser made it (trusted), it is a click, Enter or

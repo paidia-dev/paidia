@@ -83,16 +83,20 @@ export function createPane(options: PaneOptions): Pane {
   });
   // Items go after this marker; the status, the page's copy and the placeholder before it.
   const itemsStart = document.createComment("");
+  /** The snapshot the pane draws. */
+  let drawn: OutputSnapshot | undefined;
+  // An old output stays foreign after the site gave the playground other code (D115).
+  const foreign = () => pg.foreign || drawn?.foreign === true;
   const env: ItemEnv = {
     catalog: () => pg.catalog,
     language: () => pg.language?.id,
-    foreign: () => pg.foreign,
+    foreign,
     translator: options.translator,
     linker: () => linker,
     live: (item) => pg.isLive(output) && !!item.id,
     act: (item, action, args, event) =>
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "host" }).catch(() => {}),
-    siteOwner: () => (pg.foreign ? undefined : options.owner),
+    siteOwner: () => (foreign() ? undefined : options.owner),
     output: () => output,
     playground: () => pg,
   };
@@ -126,6 +130,7 @@ export function createPane(options: PaneOptions): Pane {
     if (destroyed) return;
     const t = options.translator();
     const snapshot: OutputSnapshot = pg.output(output);
+    drawn = snapshot;
     const decl = pg.outputs.find((o) => o.id === output);
     const running = snapshot.status === "running";
     const stale = pg.state.stale.includes(output);

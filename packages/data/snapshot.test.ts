@@ -15,6 +15,7 @@ const snapshot = (): OutputSnapshot => ({
   code: "print 1",
   firstLine: 2,
   documentHash: "abc",
+  foreign: true,
 });
 
 describe("validateSnapshot", () => {
@@ -58,6 +59,7 @@ describe("validateSnapshot", () => {
       "code",
       "documentHash",
       "firstLine",
+      "foreign",
       "items",
       "language",
       "output",

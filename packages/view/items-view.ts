@@ -86,12 +86,14 @@ export function mountItems(
   const root = h("div", { part: "root items" });
   const catalog = (): CatalogView => props.playground?.catalog ?? catalogOf(props.base);
   const output = () => props.output ?? content.snapshot?.output;
+  // A snapshot the page holds may come from anywhere; only what the bound playground produced
+  // and still follows is its own, and foreign code's stays foreign (D115).
+  const foreign = () =>
+    !(ownOutput && props.playground && !props.playground.foreign && !content.snapshot?.foreign);
   const env: ItemEnv = {
     catalog,
     language: () => content.snapshot?.language ?? props.language,
-    // A snapshot the page holds may come from anywhere; only what the bound playground produced
-    // and still follows is its own.
-    foreign: () => !(ownOutput && props.playground && !props.playground.foreign),
+    foreign,
     translator: () => messages.translator(),
     linker: () => linker,
     output,
@@ -102,8 +104,7 @@ export function mountItems(
         .catch(() => {}),
     // Only what the bound playground produced and still follows: a snapshot the page holds
     // (a store, a share) may come from anywhere, so no view of the site's draws it (D124).
-    siteOwner: () =>
-      ownOutput && props.playground && !props.playground.foreign ? props.owner : undefined,
+    siteOwner: () => (foreign() ? undefined : props.owner),
     // Only for what the bound playground produced and still follows.
     playground: () => (ownOutput ? props.playground : undefined),
   };

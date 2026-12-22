@@ -82,6 +82,8 @@ interface OutState {
   documentHash?: string;
   /** The items came from `seed()`: their `ref`s belong to another session. */
   seeded: boolean;
+  /** Some of the items came from foreign code or a foreign package, as each run was sent (D115). */
+  foreign?: boolean;
   /** The step a worker announced, while running. */
   step?: string;
   startedAt?: number;
@@ -333,6 +335,7 @@ export function snapshotOf(me: Parts, id: string): OutputSnapshot {
     ...(o?.code === undefined ? {} : { code: o.code }),
     ...(o?.firstLine === undefined ? {} : { firstLine: o.firstLine }),
     ...(o?.documentHash === undefined ? {} : { documentHash: o.documentHash }),
+    ...(o?.foreign ? { foreign: true } : {}),
     ...(o?.error === undefined ? {} : { error: o.error }),
   };
 }
@@ -364,14 +367,18 @@ function emit(me: Parts, id: string, final: boolean): void {
   } satisfies ItemsDetail);
 }
 
-/** Shows items for an output: `replace` them, or apply them as ops. */
-function show(me: Parts, id: string, next: Item[], replace: boolean): void {
+/**
+ * Shows items for an output: `replace` them, or apply them as ops. `foreign` says it of the run
+ * that gave them; an output that keeps an earlier foreign run's items stays foreign.
+ */
+function show(me: Parts, id: string, next: Item[], replace: boolean, foreign = false): void {
   const o = me.outputs.outs.get(id) as OutState;
   const before = o.items;
   const after = replace ? next : applyItems(before, next);
   const refs = releasedRefs(o.seeded ? [] : before, after);
   if (refs.length > 0) me.session.conn?.tell(METHOD.release, { refs });
   o.items = after;
+  o.foreign = after.length > 0 && (foreign || (!replace && o.foreign === true));
 }
 
 export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[]): void {
@@ -398,6 +405,7 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
           ...(snapshot.code === undefined ? {} : { code: snapshot.code }),
           ...(snapshot.firstLine === undefined ? {} : { firstLine: snapshot.firstLine }),
           ...(snapshot.documentHash === undefined ? {} : { documentHash: snapshot.documentHash }),
+          ...(snapshot.foreign ? { foreign: true } : {}),
           seeded: true,
         });
         me.outputs.moved.add(id);
@@ -648,10 +656,13 @@ async function produce(
     await connect(me, conn);
     await syncHeadless(me);
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
+    // The kernel sends a foreign document to a foreign engine alone (D109 row 7), so the engine
+    // the run goes to says whose code gives its items, whatever the document is when they come.
+    const foreign = conn.package.provenance === "foreign" || !conn.suits("page");
     const during = [
       serve(METHOD.items, ({ items }) => {
         if (me.outputs.controllers.get(id) !== controller) return;
-        show(me, id, items, false);
+        show(me, id, items, false, foreign);
         outputMoved(me, id);
         emit(me, id, false);
       }),
@@ -727,7 +738,7 @@ async function produce(
           asking,
         );
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
-    show(me, id, result.items ?? [], kind === "change" && !extra.action);
+    show(me, id, result.items ?? [], kind === "change" && !extra.action, foreign);
     return finish(result.status);
   } catch (error) {
     if (me.outputs.controllers.get(id) !== controller) {

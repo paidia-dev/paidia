@@ -66,40 +66,52 @@ async function payload(page: Page, text: string): Promise<string> {
   }, text);
 }
 
-// The site draws echo's own kind itself, in a script of its own.
-const SITE_VIEW_SCRIPT = [
-  'import { defineItemView } from "/element/index.js";',
-  'import { schema } from "/element/items.js";',
-  "defineItemView({",
-  '  kind: "application/vnd.echo.shout+json",',
-  "  schema: schema.object({ text: schema.string() }),",
-  "  view(host, item) {",
-  '    const line = document.createElement("p");',
-  '    line.className = "site-shout";',
-  "    line.textContent = item.data.text;",
-  "    host.append(line);",
-  "    return { update: (next) => { line.textContent = next.data.text; }, destroy: () => line.remove() };",
-  "  },",
-  "});",
-].join("\n");
+// The site draws one kind of a package itself, in a script of its own: `text` is what it shows of
+// `item`.
+const siteViewScript = (kind: string, schema: string, text: string) =>
+  [
+    'import { defineItemView } from "/element/index.js";',
+    'import { schema } from "/element/items.js";',
+    "defineItemView({",
+    `  kind: ${JSON.stringify(kind)},`,
+    `  schema: ${schema},`,
+    "  view(host, item) {",
+    '    const line = document.createElement("p");',
+    '    line.className = "site-shout";',
+    `    line.textContent = ${text};`,
+    "    host.append(line);",
+    `    return { update: (item) => { line.textContent = ${text}; }, destroy: () => line.remove() };`,
+    "  },",
+    "});",
+  ].join("\n");
 
-// The page: the site's view, and `f` takes a share link.
-const SITE_VIEW = [
-  "<!doctype html>",
-  '<html lang="en"><head><meta charset="utf-8"><title>site view</title>',
-  '<script type="module" src="/site-view.js"></script>',
-  '<script type="module" src="/element/define.js"></script></head>',
-  "<body><main>",
-  '<paidia-playground id="own" language="echo" base="/"><pre><code>echo "own"</code></pre></paidia-playground>',
-  '<paidia-playground id="f" language="echo" base="/" share="f"><pre><code>echo "page"</code></pre></paidia-playground>',
-  "</main></body></html>",
-].join("\n");
+// The page: the site's view and the playgrounds.
+const siteViewPage = (...playgrounds: string[]) =>
+  [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8"><title>site view</title>',
+    '<script type="module" src="/site-view.js"></script>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    ...playgrounds,
+    "</main></body></html>",
+  ].join("\n");
 
 test("a foreign program's item of the site's kind never reaches the site's view", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await serveFile(page, `${FULL}/site-view.js`, "text/javascript", SITE_VIEW_SCRIPT);
-  await servePage(page, `${FULL}/site-view-test.html`, SITE_VIEW);
+  const script = siteViewScript(
+    "application/vnd.echo.shout+json",
+    "schema.object({ text: schema.string() })",
+    "item.data.text",
+  );
+  await serveFile(page, `${FULL}/site-view.js`, "text/javascript", script);
+  // `f` takes a share link.
+  const html = siteViewPage(
+    '<paidia-playground id="own" language="echo" base="/"><pre><code>echo "own"</code></pre></paidia-playground>',
+    '<paidia-playground id="f" language="echo" base="/" share="f"><pre><code>echo "page"</code></pre></paidia-playground>',
+  );
+  await servePage(page, `${FULL}/site-view-test.html`, html);
   await page.goto(`${FULL}/site-view-test.html`);
   const link = await payload(page, 'echo "from the link"');
   await page.goto("about:blank");
@@ -123,4 +135,40 @@ test("a foreign program's item of the site's kind never reaches the site's view"
   const foreign = await rich("f", "from the link");
   await expect(foreign.locator(".pg-item-unknown")).toContainText("needs a renderer");
   await expect(page.locator(".site-shout")).toHaveCount(1);
+});
+
+test("a foreign program's output stays foreign once the site gives its own code, until it is run again (D115)", async ({
+  page,
+}) => {
+  const script = siteViewScript(
+    "application/vnd.links.steps+json",
+    "schema.object({ rows: schema.array(schema.unknown()) })",
+    'item.data.rows.length + " steps"',
+  );
+  await serveFile(page, `${FULL}/site-view.js`, "text/javascript", script);
+  const html = siteViewPage(
+    '<paidia-playground id="l" language="links" base="/"><pre><code>one</code></pre></paidia-playground>',
+  );
+  await servePage(page, `${FULL}/site-view-test.html`, html);
+  await page.goto(`${FULL}/site-view-test.html`);
+  const l = page.locator("#l");
+  type El = HTMLElement & {
+    ready: Promise<{ loadText(text: string, options?: { provenance: "foreign" }): void }>;
+  };
+  await l.evaluate(async (el) =>
+    (await (el as El).ready).loadText("a\nb", { provenance: "foreign" }),
+  );
+  await expect(l.locator(".cm-content")).toContainText("b");
+  await l.locator(".pg-run").click();
+  await expect(l.locator(".pg-item-unknown")).toContainText("needs a renderer");
+  await l.evaluate(async (el) => (await (el as El).ready).loadText("a\nb\nc"));
+  await expect(l.locator(".cm-content")).toContainText("c");
+  // The pane is made again, and so is each item's view.
+  await l.evaluate((el) => el.setAttribute("tabs", "none"));
+  await expect(l.locator(".pg-item-unknown")).toHaveCount(0);
+  await l.evaluate((el) => el.removeAttribute("tabs"));
+  await expect(l.locator(".pg-item-unknown")).toContainText("needs a renderer");
+  await expect(l.locator(".site-shout")).toHaveCount(0);
+  await l.locator(".pg-run").click();
+  await expect(l.locator(".site-shout")).toHaveText("3 steps");
 });

@@ -234,15 +234,19 @@ export const steps = coreFeature({
     ): Promise<Inspected | null> {
       // The layout the question was asked on, which the definition counts in, as a hover's range.
       const layout = layoutOf(host);
+      // The item is as foreign as the run that gave it, whatever the document is now.
+      const given = model.output(output).foreign === true;
       const answer = await host.engine.call(
         METHOD.inspect,
         { output, item, tag },
         options.signal ? { signal: options.signal } : {},
       );
       if (answer.contents === "") return null;
-      // A foreign package's words, or words about a foreign document, are text (D115).
+      // A foreign package's words, or words about foreign code, are text (D115).
       const foreign =
-        host.document.composed().provenance === "foreign" || model.language?.foreign === true;
+        given ||
+        host.document.composed().provenance === "foreign" ||
+        model.language?.foreign === true;
       const { text, html } = await render([{ kind: "markdown", value: answer.contents }], foreign);
       if (text === "") return null;
       return {

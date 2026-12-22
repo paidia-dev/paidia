@@ -263,4 +263,7 @@ test("a tag's detail about foreign code is words only: no link, picture or HTML 
   const foreign = await detail();
   expect(foreign).toContain("forged");
   expect(foreign).not.toMatch(/<a|<img|href|src=/);
+  // The site's own code again, not run yet: the output is still the foreign program's (D115).
+  await page.evaluate(() => (document.getElementById("a") as El).playground.loadText("own"));
+  expect(await detail()).toBe(foreign);
 });

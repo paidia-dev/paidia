@@ -13,6 +13,7 @@ import type { Item } from "../protocol/outputs.ts";
 import type { Probe } from "../protocol/manifest.ts";
 import {
   array,
+  boolean,
   literal,
   number,
   object,
@@ -71,6 +72,11 @@ export interface OutputSnapshot {
   firstLine?: number;
   /** A hash of the composed document (setup, prelude and code) they came from. */
   documentHash?: string;
+  /**
+   * The items came from foreign code or a foreign package (D115), whatever code the playground
+   * holds now: drawn and stored, they stay foreign.
+   */
+  foreign?: boolean;
   error?: { code: string; message: string; step?: string; ms?: number };
 }
 
@@ -109,6 +115,7 @@ export function toStorable(detail: OutputSnapshot | ItemsDetail): OutputSnapshot
     ...(detail.code === undefined ? {} : { code: detail.code }),
     ...(detail.firstLine === undefined ? {} : { firstLine: detail.firstLine }),
     ...(detail.documentHash === undefined ? {} : { documentHash: detail.documentHash }),
+    ...(detail.foreign === undefined ? {} : { foreign: detail.foreign }),
     ...(detail.error === undefined ? {} : { error: detail.error }),
   };
 }
@@ -124,6 +131,7 @@ const envelope = object({
   code: optional(string()),
   firstLine: optional(number({ integer: true, minimum: 0 })),
   documentHash: optional(string({ maxLength: 128 })),
+  foreign: optional(boolean()),
   error: optional(
     object({
       code: string({ maxLength: 64 }),

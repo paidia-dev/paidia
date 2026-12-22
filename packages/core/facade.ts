@@ -100,8 +100,9 @@ export interface PlaygroundCore extends EventTarget {
    */
   readonly provenance: Provenance;
   /**
-   * Whether what the outputs show comes from foreign code (the composed document, its cells
-   * included) or a foreign package: a view the site wrote never draws such items (D109, D124).
+   * Whether the code now (the composed document, its cells included) or the package is foreign:
+   * a view the site wrote never draws what it gives (D109, D124). An output's own `foreign` says
+   * it of the items it holds.
    */
   readonly foreign: boolean;
   setup: string | undefined;
