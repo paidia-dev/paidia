@@ -43,6 +43,8 @@ export interface Fence {
   readonly: boolean;
   /** The word `autorun`: the playground runs by itself when it comes near (D123). */
   autorun: boolean;
+  /** The word `wrap`: long lines wrap instead of scrolling (D170). */
+  wrap: boolean;
   /** The word `diff`: the code has `+` and `-` lines; the "after" text runs (D90). */
   diff: boolean;
   /** The word `bands`: the playground colours the source ranges its outputs map to (D90). */
@@ -220,6 +222,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     playground: false,
     readonly: false,
     autorun: false,
+    wrap: false,
     diff: false,
     bands: false,
     precompute: false,
@@ -280,6 +283,7 @@ export function parseFence(meta: string, options: { regex?: boolean } = {}): Fen
     if (word === "playground") fence.playground = true;
     else if (word === "readonly") fence.readonly = true;
     else if (word === "autorun") fence.autorun = true;
+    else if (word === "wrap") fence.wrap = true;
     else if (word === "diff") fence.diff = true;
     else if (word === "bands") fence.bands = true;
     else if (word === "precompute") fence.precompute = true;
@@ -318,6 +322,7 @@ export function printFence(fence: Fence): string {
   if (fence.playground) words.push("playground");
   if (fence.readonly) words.push("readonly");
   if (fence.autorun) words.push("autorun");
+  if (fence.wrap) words.push("wrap");
   if (fence.diff) words.push("diff");
   if (fence.bands) words.push("bands");
   if (fence.precompute) words.push("precompute");

@@ -22,7 +22,8 @@
  * (D49).
  *
  * Text of a fence may be a stranger's: only `FENCE_ATTRIBUTES` (cleaned)
- * and the flags `readonly`, `autorun`, `diff`, `bands`, `inputs` (an attribute, empty) and `precompute` reach the element, and a
+ * and the flags `readonly`, `autorun`, `wrap`, `diff`, `bands`, `inputs` (an attribute, empty) and
+ * `precompute` reach the element, and a
  * `/regex/` marker is never read (docs/plan.md D80, D86). The names of `allow` and the flag
  * `notes` (the code's notes, read in the language's line comment, D96) only where the site's build
  * names them.
@@ -63,11 +64,11 @@ export interface MarkdownOptions {
   script?: boolean;
   /**
    * The options a fence's content may use besides the default list (`id`, `depends-on`, `argv`,
-   * `title`, `label`, `tabs`, `editor` and the flags `readonly`, `autorun`, `precompute`): any of
-   * `toolbar`, `keymap`, `live`, `start`, `disable`, `session` and the flag `notes` (docs/fences.md
-   * says what each lets a content author do). Each value is cleaned to a closed vocabulary or a
-   * name. `start`, `live`, `session` and `notes` are out unless named here; a name outside the list
-   * is a `TypeError`.
+   * `title`, `label`, `tabs`, `editor`, `inputs`, the marks and the flags `readonly`, `autorun`,
+   * `wrap`, `diff`, `bands`, `precompute`): any of `toolbar`, `keymap`, `live`, `start`, `disable`,
+   * `session` and the flag `notes` (docs/fences.md says what each lets a content author do). Each
+   * value is cleaned to a closed vocabulary or a name. `start`, `live`, `session` and `notes` are out
+   * unless named here; a name outside the list is a `TypeError`.
    */
   allow?: readonly AllowableFenceAttribute[];
   /**
@@ -226,7 +227,7 @@ export class Document {
    */
   convert(
     block: Block,
-    extra: { attributes?: Record<string, string>; markers?: string } = {},
+    extra: { attributes?: Record<string, string>; markers?: string; wrap?: boolean } = {},
   ): string | undefined {
     const { languages, base, options } = this.#fences;
     const { lang, meta } = blockInfo(block);
@@ -269,6 +270,7 @@ export class Document {
           ...here,
           readonly: fence.readonly || defaults.readonly,
           autorun: fence.autorun || defaults.autorun,
+          wrap: fence.wrap || extra.wrap === true,
           diff: fence.diff,
           bands: fence.bands,
           precompute: fence.precompute || options.precomputeAll === true,

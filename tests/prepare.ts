@@ -41,7 +41,7 @@ import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
 import { precomputeSite } from "../packages/build/precompute.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { precomputePage } from "../packages/build/precompute.ts";
-import { renderStatic } from "../packages/static/index.ts";
+import { renderStatic, type StaticAttributes } from "../packages/static/index.ts";
 import { pseudoLatin, pseudoRtl } from "../packages/core/testing-locales.ts";
 import { buildElement } from "../packages/element/build.ts";
 import { buildFrames } from "../packages/frame/build.ts";
@@ -751,7 +751,7 @@ const notedCode = [
 const notedBlock = (
   id: string,
   code: string,
-  attributes: Record<string, string> = {},
+  attributes: StaticAttributes = {},
   answer = "built answer",
 ) =>
   annotatePage(
@@ -919,7 +919,7 @@ const wrapCode = [
   `\ttab\tand ${"a tab ".repeat(20)}`,
   "last",
 ].join("\n");
-const wrapBlock = (id: string, more: Record<string, string> = {}) =>
+const wrapBlock = (id: string, more: StaticAttributes = {}) =>
   renderStatic(
     {
       language: "echo",
@@ -936,12 +936,10 @@ const wrapNoted = () => {
   return notedBlock(
     "wrap-noted",
     [first, "//   ^?", second, ...cut, ...rest].join("\n"),
-    { tabs: "none" },
+    { wrap: true, tabs: "none" },
     "a long answer ".repeat(14).trim(),
   );
 };
-/** The page's author wraps, not the block's: the renderer takes no `wrap` from its content. */
-const wrapped = (html: string) => html.replace("<paidia-playground", "<paidia-playground wrap");
 await writeFile(
   join(out, "static-wrap.html"),
   [
@@ -953,12 +951,12 @@ await writeFile(
     '<link rel="stylesheet" href="/element/static.css">',
     '<script type="module" src="/element/define.js"></script></head>',
     "<body><main>",
-    wrapped(wrapBlock("wrap-full")),
-    wrapped(wrapBlock("wrap-basic", { editor: "basic" })),
-    wrapped(wrapBlock("wrap-cell", { "depends-on": "wrap-full" })),
-    wrapped(wrapBlock("wrap-unnumbered")),
-    wrapped(wrapBlock("wrap-plain", { editor: "plain" })),
-    wrapped(await wrapNoted()),
+    wrapBlock("wrap-full", { wrap: true }),
+    wrapBlock("wrap-basic", { wrap: true, editor: "basic" }),
+    wrapBlock("wrap-cell", { wrap: true, "depends-on": "wrap-full" }),
+    wrapBlock("wrap-unnumbered", { wrap: true }),
+    wrapBlock("wrap-plain", { wrap: true, editor: "plain" }),
+    await wrapNoted(),
     `<pre id="wrap-attached-pre"><code class="language-echo">${wrapCode}</code></pre>`,
     '<paidia-playground id="wrap-attached" attach wrap base="/" tabs="none"></paidia-playground>',
     wrapBlock("scrolls"),

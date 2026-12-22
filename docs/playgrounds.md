@@ -42,7 +42,7 @@ Sphinx, Jekyll, Zola, mdBook and Pandoc; [sites.md](sites.md#docs-generators)). 
 wraps blocks a later swap brings. A block gives the element only its text, its class and the
 `data-pg-*` attributes of the attribute table's `content` column (`packages/data/attributes.ts`):
 `id`, `depends-on`, `markers` (line and plain-text marks), `argv`, `inputs`, `title`, `label`,
-`tabs`, `editor`, `readonly` and `autorun`; never a `src`, `remote`, `base`, `scope`, `storage`,
+`tabs`, `editor`, `readonly`, `autorun` and `wrap`; never a `src`, `remote`, `base`, `scope`, `storage`,
 `share` or `load` (text that Markdown authors write must not choose what the page fetches or runs).
 The wrap itself adds the height of the toolbar, the tabs and the output pane once, when it runs.
 
@@ -58,8 +58,8 @@ in place, so the selection, the scroll position and the undo history stay.
 
 **Long lines.** `basic` and `full` scroll a long line inside the box; with `wrap` they break it
 (`<paidia-playground wrap>`, `pg.update({ wrap: true })`, live too). The static view and the code
-before the editor break at the same places. `none` and `plain` always wrap. Markdown and
-`upgrade()` cannot set `wrap`.
+before the editor break at the same places. `none` and `plain` always wrap. In Markdown, write the
+word `wrap` in the fence ([fences.md](fences.md)); for `upgrade()`, `data-pg-wrap` on the block.
 
 **When the language server starts.** Run starts what runs the program, and its label names that
 download. The server follows once the reader turned to the editor, before Run or after it: they

@@ -7,7 +7,8 @@
  * `data-meta="playground id=area"`, and give the allowlisted attributes and
  * markers as `data-pg-id`, `data-pg-depends-on`, `data-pg-argv`,
  * `data-pg-inputs`, `data-pg-title`, `data-pg-label`, `data-pg-tabs`, `data-pg-editor`,
- * `data-pg-markers`, and the names of `allow` where the site's build gives it (docs/fences.md);
+ * `data-pg-markers`, the flag `data-pg-wrap` (off when `false`, as for `upgrade()`; the other
+ * flags only in the meta), and the names of `allow` where the site's build gives it (docs/fences.md);
  * nothing else of the block reaches the element.
  *
  *   unified().use(remarkParse).use(remarkRehype, { allowDangerousHtml: true })
@@ -75,12 +76,18 @@ export function rehypePlaygrounds(options: MarkdownOptions) {
           }
           const markers =
             text(code.properties?.["dataPgMarkers"]) ?? text(child.properties?.["dataPgMarkers"]);
+          const wrap =
+            text(code.properties?.["dataPgWrap"]) ?? text(child.properties?.["dataPgWrap"]);
           let value = textOf(code);
           // HTML ends a block's text with a line feed that the fence's code did not have.
           if (value.endsWith("\n")) value = value.slice(0, -1);
           const html = document.convert(
             { lang, meta, value },
-            { attributes, ...(markers === undefined ? {} : { markers }) },
+            {
+              attributes,
+              ...(markers === undefined ? {} : { markers }),
+              wrap: wrap !== undefined && wrap !== "false",
+            },
           );
           if (html !== undefined) {
             node.children[i] = { type: "raw", value: html };

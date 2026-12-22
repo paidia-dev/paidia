@@ -56,6 +56,7 @@ title
   diff: true → {diff=""}
   precompute: true → {precompute=""}
   readonly: true → {readonly=""}
+  wrap: true → {wrap=""}
 (input.markers)
   "{1} /a+/ \"w\" ins={2-3}" → {markers="{1} \"w\" ins={2-3}"}
 not taken as a value: attach autorun bands base chrome class compare consent controls data-x diff

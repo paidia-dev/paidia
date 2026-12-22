@@ -16,3 +16,4 @@ precompute?: boolean
 readonly?: boolean
 tabs?: string
 title?: string
+wrap?: boolean

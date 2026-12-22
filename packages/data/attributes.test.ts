@@ -43,7 +43,6 @@ describe("what content may set", () => {
       "storage-key",
       "unstyled",
       "variant",
-      "wrap",
     ]);
     for (const table of [OUTPUT_ATTRIBUTES, ITEMS_ATTRIBUTES, CONTROL_ATTRIBUTES])
       expect(none(table)).toEqual(Object.keys(table));
@@ -69,6 +68,7 @@ describe("what content may set", () => {
       inputs: { ...everywhere, values: ["stdin", "argv", "options"] },
       readonly: everywhere,
       autorun: everywhere,
+      wrap: everywhere,
       diff: flag,
       bands: flag,
       precompute: flag,
@@ -127,6 +127,7 @@ describe("what content may set", () => {
       "inputs",
       "readonly",
       "autorun",
+      "wrap",
       "diff",
       "bands",
       "precompute",

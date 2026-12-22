@@ -74,6 +74,7 @@ export type StaticAttributes = {
   readonly inputs?: string;
   readonly readonly?: boolean;
   readonly autorun?: boolean;
+  readonly wrap?: boolean;
   readonly diff?: boolean;
   readonly bands?: boolean;
   readonly precompute?: boolean;

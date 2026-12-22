@@ -27,7 +27,7 @@ closes skips to the next white space. Nothing throws.
 | Word | Meaning |
 |---|---|
 | `playground` | The block becomes a playground. |
-| `readonly`, `precompute`, `autorun` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). |
+| `readonly`, `precompute`, `autorun`, `wrap` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). `wrap`: long lines break instead of scrolling (D170). |
 | `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's first text with `inputs`, and otherwise the standard input each run sends (D152). |
 | `name=value` | An attribute. The value is bare (`id=area`) or quoted (`title="A & B"`; `\"` and `\\` escape). |
 | `{3}`, `{5-7}`, `{1,3-5}` | Marked lines, counted from 1 in the reader's code. A reversed range is turned round; a range that names line 0 is dropped. |
@@ -59,7 +59,7 @@ A fence may be written by a stranger, so the plugins pass on very little:
   makes a cell build on earlier ones: ` ```python playground id=defs ` and
   ` ```python playground depends-on=defs ` run the second after the first's document (D92);
   its `label` is what the "Uses:" link shows;
-- the flags `readonly`, `precompute`, `autorun`, `diff` and `bands`, and `markers` (the plain
+- the flags `readonly`, `precompute`, `autorun`, `wrap`, `diff` and `bands`, and `markers` (the plain
   marks, printed back);
 - more only where the site's build names them (`allow`, below): `toolbar`, `keymap`, `disable`,
   `start`, `live`, `session`, and the flag `notes`;
@@ -207,7 +207,7 @@ its option `declared` (D174).
 | Pipeline | Entry |
 |---|---|
 | unified, MDX, Docusaurus, Starlight | `@paidia/core/remark`: `.use(remarkPlaygrounds, { dir, base })` before `remark-rehype` (`allowDangerousHtml: true`) |
-| HTML already produced (`pre > code.language-x`), or after `remark-rehype` | `@paidia/core/rehype`: reads `code.data.meta`, `data-meta`, and `data-pg-id`, `-depends-on`, `-argv`, `-inputs`, `-title`, `-label`, `-tabs`, `-editor`, `-markers`, and the names of `allow` |
+| HTML already produced (`pre > code.language-x`), or after `remark-rehype` | `@paidia/core/rehype`: reads `code.data.meta`, `data-meta`, and `data-pg-id`, `-depends-on`, `-argv`, `-inputs`, `-title`, `-label`, `-tabs`, `-editor`, `-markers`, `-wrap` (off when `false`; the other flags only in the meta), and the names of `allow` |
 | markdown-it: VitePress, Eleventy | `@paidia/core/markdown-it`: `md.use(playgroundsPlugin, { dir, base })` |
 | Astro | the integration (`@paidia/astro`); Sätteri and unified both |
 | a Vite site | `@paidia/core/vite`: serves the built directory and copies it into the output |

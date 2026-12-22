@@ -101,6 +101,7 @@ export type PlaygroundAttribute =
   | "inputs"
   | "readonly"
   | "autorun"
+  | "wrap"
   | "diff"
   | "bands"
   | "precompute"
@@ -120,7 +121,6 @@ export type PlaygroundAttribute =
   | "variant"
   | "preload"
   | "chrome"
-  | "wrap"
   | "share"
   | "storage"
   | "storage-key"
@@ -153,6 +153,8 @@ export const ATTRIBUTES = {
   },
   readonly: { type: "boolean", live: "update", property: "readOnly", content: EVERYWHERE },
   autorun: { type: "boolean", live: "remake", content: EVERYWHERE },
+  // The layout of the block's own code (D170): it fetches nothing and runs nothing.
+  wrap: { type: "boolean", live: "update", content: EVERYWHERE },
   diff: { type: "boolean", live: "remake", content: FENCE_FLAG },
   bands: { type: "boolean", live: "update", content: FENCE_FLAG },
   precompute: { type: "boolean", live: "view", content: FENCE_FLAG },
@@ -180,7 +182,6 @@ export const ATTRIBUTES = {
   // data and memory, so the site's choice alone. No `content`, whatever a build allows a fence.
   preload: { type: "string", live: "update", values: PRELOADS },
   chrome: { type: "string", live: "view", values: CHROME },
-  wrap: { type: "boolean", live: "update" },
   share: { type: "string", live: "update" },
   storage: {
     type: "string",
