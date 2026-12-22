@@ -236,3 +236,7 @@
 .cm-editor .pg-marks-gutter {
   overflow: visible;
 }
+/* The current line's tint, unlayered too, gives way to a mark of the line; the gutter still shows it. */
+.cm-editor .cm-activeLine:is(.pg-line-mark, .pg-line-ins, .pg-line-del) {
+  background: revert-layer;
+}

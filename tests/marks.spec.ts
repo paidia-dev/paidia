@@ -51,6 +51,10 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
     await expect(mk.locator(".cm-line.pg-line-ins")).toContainText("gamma");
     await expect(mk.locator(".cm-line.pg-line-mark")).toContainText("alpha");
     await expect(mk.locator(".pg-word-mark")).toHaveText("beta");
+    // The mark of the line that has the cursor, not the current line's tint.
+    const ground = (selector: string) =>
+      mk.locator(selector).evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(await ground(".cm-activeLine.pg-line-mark")).toBe(await ground(".pg-word-mark"));
     // In sight, not only in the page: the column has no width and must not cut what is in it.
     await expect(mk.locator(".pg-marks-cell:visible", { hasText: "+" })).toBeInViewport();
     await expect(df.locator(".cm-content")).toBeVisible();
