@@ -551,6 +551,8 @@ async function joinWorkers(
       const joined = router.join(worker, me.workers.initialize, timeoutMs);
       await until(mine.signal, Promise.race([failed, joined]));
       mine.signal.throwIfAborted();
+      // Not initialized yet, a worker takes no document: the page opens its own after its `initialize`.
+      if (me.workers.initialize === undefined) continue;
       for (const { row, params } of openDocuments(me.documents))
         router.tell([worker], notification(row.name, params));
     }
@@ -699,10 +701,10 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
       mine.signal.throwIfAborted();
       readFeatures(me, answer);
       me.peer.tell(METHOD.initialized, {});
+      for (const { row, params } of openDocuments(me.documents)) me.peer.tell(row, params);
+      // What a remote does not take ends its worker as it is sent: this generation is over then.
+      mine.signal.throwIfAborted();
     }
-    for (const { row, params } of openDocuments(me.documents)) me.peer.tell(row, params);
-    // What a remote does not take ends its worker as it is sent: this generation is over then.
-    mine.signal.throwIfAborted();
     mine.replaying = false;
     me.workers.readySince = performance.now();
     setState(me, {

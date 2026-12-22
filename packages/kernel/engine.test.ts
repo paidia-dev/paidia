@@ -1559,6 +1559,26 @@ describe("workers by role (D113)", () => {
     expect(initParams["out"]).toEqual({ capabilities: {}, marker: "bare" });
   });
 
+  it("tells a worker no document before its initialize: one that starts later, or again", async () => {
+    const { engine, opened, fail, started } = rig();
+    const sync = (its: string) =>
+      engine.sync(METHOD.didOpen, {
+        textDocument: { uri: its, languageId: "toy", version: 1, text: its },
+      });
+    sync(uri);
+    await engine.activate(["outputs"]);
+    await engine.activate(["lsp"]);
+    fail["lsp"]?.("out of memory");
+    await vi.waitFor(() => expect(engine.state.kind).toBe("restarting"));
+    await vi.waitFor(() => expect(engine.state.kind).toBe("ready"));
+    expect(started.sort()).toEqual(["lsp", "out"]);
+    expect(opened).toEqual({ out: [], lsp: [] });
+    // The page opens its documents after its own `initialize`, as after a first start.
+    await engine.initialize({ capabilities: {} });
+    sync(uri);
+    await vi.waitFor(() => expect(opened).toEqual({ out: [uri], lsp: [uri] }));
+  });
+
   it("fetches a file both workers list once, when both start together", async () => {
     const { engine, started, fetched } = rig();
     await engine.activate();
