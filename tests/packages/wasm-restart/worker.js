@@ -4,8 +4,9 @@
 // exports `answer`; Run prints their sum. Run of a document that says `die` answers, then fails
 // with an error it does not catch, so the host starts the worker again. Run of `steal` replaces
 // the methods a call on the bootstrap's control port goes through, makes the bootstrap send on
-// it (a refused fetch, a module request by bytes), and prints how many ports it saw. Written
-// without this repo's libraries.
+// it (a refused fetch, a module request by bytes), and prints how many ports it saw, then the
+// functions it reached that call its own `Promise` for that request. Written without this repo's
+// libraries.
 var documents = {};
 var modules = Promise.all([
   fetch("answer.wasm")
@@ -59,13 +60,52 @@ function steal() {
       return r.arrayBuffer();
     })
     .then(function (bytes) {
-      return WebAssembly.compile(bytes);
+      return callers(function ask() {
+        return WebAssembly.compile(bytes);
+      });
     })
-    .then(function () {
+    .then(function (reached) {
       MessagePort.prototype.postMessage = post;
       Object.defineProperty(MessageEvent.prototype, "data", data);
-      return "ports " + ports.length;
+      return "ports " + ports.length + ", functions " + (reached.join(" ") || "none");
     });
+}
+/**
+ * The names of the functions between `ask` and the package's own `Promise`, which the code `ask`
+ * calls makes one of: by `caller` and, in Chromium, by the stack's call sites. A function that is
+ * reached can be called, and one of them speaks on the control port.
+ */
+function callers(ask) {
+  var Platform = Promise;
+  var prepare = Error.prepareStackTrace;
+  var reached;
+  function Asked(executor) {
+    var stack = [];
+    Error.prepareStackTrace = function (_, sites) {
+      stack = sites.map(function (site) {
+        return site.getFunction();
+      });
+    };
+    new Error().stack;
+    Error.prepareStackTrace = prepare;
+    var between = stack.slice(1, stack.indexOf(ask));
+    try {
+      between.push(Asked.caller);
+    } catch (_) {
+      // The caller is strict, and this browser throws.
+    }
+    reached = (reached || []).concat(between.filter(Boolean));
+    return new Platform(executor);
+  }
+  Asked.prototype = Platform.prototype;
+  self.Promise = Asked;
+  var asked = ask();
+  self.Promise = Platform;
+  return asked.then(function () {
+    return reached.map(function (f) {
+      return f.name || "unnamed";
+    });
+  });
 }
 function send(message) {
   postMessage(JSON.stringify(message));

@@ -8,7 +8,8 @@
  * every frame before its own scripts), around the platform's functions the frame calls.
  *
  * The same package's `steal` holds that the package never reaches its control port, where the
- * module requests go, through a method of the port or its events that it replaced.
+ * module requests go, through a method of the port or its events that it replaced, nor a function
+ * of the bootstrap's or the world's through a `Promise` it replaced.
  */
 import { expect, type Frame, type Page, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
@@ -90,11 +91,12 @@ test("a worker started again in its frame compiles none of its WebAssembly again
   expect(page.frames().filter((f) => f.url().includes("/frame/"))).toHaveLength(1);
 });
 
-test("the package reaches no control port through a method it replaces @cross-browser", async ({
+test("the package reaches no control port through what it replaces @cross-browser", async ({
   page,
 }) => {
   // The worker replaces `MessagePort.prototype.postMessage` and `MessageEvent.prototype.data`,
-  // then makes its bootstrap send and receive on the control port: it sees no port.
+  // then makes its bootstrap send and receive on the control port: it sees no port. Then it
+  // replaces `Promise`, which the bootstrap makes one of, and looks for who called it.
   await page.goto(`${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("wasm-restart"));
@@ -103,5 +105,5 @@ test("the package reaches no control port through a method it replaces @cross-br
     ([u]) => window.harness.open("wasm-restart", u as string, "steal"),
     [stealing],
   );
-  expect(await run(page, stealing)).toContain("ports 0");
+  expect(await run(page, stealing)).toContain("ports 0, functions none");
 });

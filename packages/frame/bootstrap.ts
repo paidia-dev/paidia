@@ -1,7 +1,7 @@
 /**
  * The first code in a package's worker. The frame builds the worker's
- * script as `(${bootstrap})(${installWorld})` and starts it from a blob:
- * URL, so this function uses nothing from outside its body.
+ * script as `"use strict"; (${bootstrap})(${installWorld})` and starts it from
+ * a blob: URL, so this function uses nothing from outside its body.
  *
  * It waits for the frame's boot message (the package's files, the entry, a
  * private control port), installs the worker's world (./world.ts), then runs
@@ -15,7 +15,8 @@
  * rejected before that, `failed` for an unhandled rejection after, and
  * `refused` for each request the world turned down. The port is
  * the bootstrap's alone: the package's code cannot reach it, even through a
- * method it replaces, so it cannot speak for the frame.
+ * method it replaces, nor (the script is strict) a function here that speaks
+ * on it, so it cannot speak for the frame.
  *
  * Where the frame compiles WebAssembly (`compiles`, docs/plan.md D161), the
  * world asks it for the Module of one of the package's files, on the same
@@ -90,7 +91,8 @@ export function bootstrap(install: typeof InstallWorld): void {
       const id = ++asked;
       const answer = new Promise<Answer>((resolve) => answers.set(id, resolve));
       post(
-        { type: "module", id, ...of, ...(options === undefined ? {} : { options }) },
+        // The type and the number last: whatever `of` is, this is a module's request.
+        { ...of, ...(options === undefined ? {} : { options }), type: "module", id },
         "bytes" in of ? [of.bytes] : [],
       );
       return answer;

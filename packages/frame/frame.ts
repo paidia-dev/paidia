@@ -50,7 +50,11 @@ import {
 import { networkOf } from "../sandbox/network/policy.ts";
 import { installWorld } from "./world.ts";
 
-const WORKER_SOURCE = `(${bootstrap.toString()})(${installWorld.toString()});\n`;
+/**
+ * Strict, which a function's own text does not say: from a sloppy function the package could reach
+ * the one that called its code (`caller`, a stack's call sites), and so speak on the control port.
+ */
+const WORKER_SOURCE = `"use strict";\n(${bootstrap.toString()})(${installWorld.toString()});\n`;
 
 /** A request's number on a worker's control port: its bootstrap counts them. */
 const askId = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
