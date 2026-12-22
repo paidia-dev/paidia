@@ -396,7 +396,8 @@ export function mountPlayground(
     const tr = t();
     const name = pg.language?.name;
     if (loading()) return name ? tr("loadingLanguage", { name }) : tr("loadingLanguageUnnamed");
-    if (pg.state.engine === "restarting")
+    // Said where a run waits for it: any other keeps its last word, which is not said again (D180).
+    if (pg.state.engine === "restarting" && pg.state.running.length > 0)
       return name ? tr("restarting", { name }) : tr("restartingUnnamed");
     const failed = playgroundFailure(pg, tr);
     if (failed) return failed;
