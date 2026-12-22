@@ -120,6 +120,7 @@
   "markMarked": "已標記",
   "uses": "相依於：",
   "keysIndent": "Tab 鍵縮排；先按 Esc 再按 Tab 可離開編輯器。",
+  "keysIndentVim": "Tab 鍵縮排；按兩次 Esc 再按 Tab 可離開編輯器。",
   "keysType": "{mod}+I 讀出游標處的問題或型別。",
   "keysProblems": "F8 前往下一個問題，{mod}+Shift+M 列出所有問題。",
   "keysSearch": "{mod}+F 在程式碼中搜尋。",

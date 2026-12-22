@@ -120,6 +120,7 @@
   "markMarked": "ditandai",
   "uses": "Menggunakan:",
   "keysIndent": "Tab membuat indentasi; Escape, lalu Tab, keluar dari editor.",
+  "keysIndentVim": "Tab membuat indentasi; Escape dua kali, lalu Tab, keluar dari editor.",
   "keysType": "{mod}+I membacakan masalah atau tipe di kursor.",
   "keysProblems": "F8 menuju masalah berikutnya, {mod}+Shift+M menampilkan daftarnya.",
   "keysSearch": "{mod}+F mencari di dalam kode.",

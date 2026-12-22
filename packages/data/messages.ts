@@ -274,6 +274,8 @@ export interface Messages {
   uses: string;
   /** Instruction read with the code field: the keys that leave it. */
   keysIndent: string;
+  /** The same while the editor has Vim's keys: the first Escape leaves Vim's insert mode, the second makes Tab leave. */
+  keysIndentVim: string;
   /** Instruction: {mod} is the name of the modifier key. */
   keysType: string;
   /** Instruction: the keys that go to the next problem of the code and list the problems. {mod} is the name of the modifier key; F8 and the letters stay. */

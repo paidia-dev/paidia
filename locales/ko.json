@@ -120,6 +120,7 @@
   "markMarked": "표시됨",
   "uses": "사용:",
   "keysIndent": "Tab 키로 들여쓰고, Esc를 누른 다음 Tab 키로 편집기에서 나갑니다.",
+  "keysIndentVim": "Tab 키로 들여쓰고, Esc를 두 번 누른 다음 Tab 키로 편집기에서 나갑니다.",
   "keysType": "{mod}+I는 커서 위치의 문제나 타입을 읽습니다.",
   "keysProblems": "F8은 다음 문제로 이동하고, {mod}+Shift+M은 문제 목록을 엽니다.",
   "keysSearch": "{mod}+F는 코드에서 검색합니다.",

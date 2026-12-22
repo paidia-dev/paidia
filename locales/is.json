@@ -122,6 +122,7 @@
   "markMarked": "merkt",
   "uses": "Notar:",
   "keysIndent": "Tab dregur inn; Escape og svo Tab fer úr ritlinum.",
+  "keysIndentVim": "Tab dregur inn; Escape tvisvar og svo Tab fer úr ritlinum.",
   "keysType": "{mod}+I les upp vandamálið eða tagið við bendilinn.",
   "keysProblems": "F8 fer á næsta vandamál, {mod}+Shift+M sýnir lista yfir þau.",
   "keysSearch": "{mod}+F leitar í kóðanum.",

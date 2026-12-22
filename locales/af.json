@@ -122,6 +122,7 @@
   "markMarked": "gemerk",
   "uses": "Gebruik:",
   "keysIndent": "Tab spring in; Escape en dan Tab verlaat die redigeerder.",
+  "keysIndentVim": "Tab spring in; Escape twee keer en dan Tab verlaat die redigeerder.",
   "keysType": "{mod}+I lees die probleem of die tipe by die wyser voor.",
   "keysProblems": "F8 gaan na die volgende probleem, {mod}+Shift+M lys hulle.",
   "keysSearch": "{mod}+F soek in die kode.",

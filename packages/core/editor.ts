@@ -70,14 +70,17 @@ import {
   Transaction,
 } from "@codemirror/state";
 import {
+  closeHoverTooltips,
   Decoration,
   type DecorationSet,
   drawSelection,
   EditorView,
+  hasHoverTooltips,
   highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
 import { Tag, tagHighlighter } from "@lezer/highlight";
@@ -87,7 +90,12 @@ import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
 import { historyMark } from "./editor/history.ts";
-import { problemsAtCursor, problemsExtension, serverProblems } from "./editor/problems.ts";
+import {
+  problemsAtCursor,
+  problemsExtension,
+  serverProblems,
+  TO_PROBLEM,
+} from "./editor/problems.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
 import { isScrolling } from "./scrolls.ts";
@@ -613,9 +621,10 @@ export interface Editor extends EditorAdapter {
 function keysDescription(run: boolean, keymap: Keymap, t: Translator): string {
   const apple = /Mac|iPhone|iPad/.test(navigator.platform);
   const mod = apple ? t("modCommand") : t("modControl");
-  const taken = keymap === "vim" && !apple;
+  const vim = keymap === "vim";
+  const taken = vim && !apple;
   return [
-    t("keysIndent"),
+    t(vim ? "keysIndentVim" : "keysIndent"),
     ...(taken ? [] : [t("keysType", { mod })]),
     t("keysProblems", { mod }),
     ...(taken ? [] : [t("keysSearch", { mod })]),
@@ -650,6 +659,35 @@ export function diagnosticsIn(state: EditorState): Diagnostic[] {
  */
 const wrapExtension = (wrap: boolean): Extension =>
   wrap ? [EditorView.lineWrapping, EditorView.editorAttributes.of({ class: "pg-wrap" })] : [];
+
+/**
+ * Escape closes what the pointer showed over the code, wherever the focus is, and does nothing else
+ * (WCAG 1.4.13, D185): it is taken before the editor, Vim's keys or a full window has it. Of what F8
+ * opened the second one is: with the first, Tab goes to the link in it (D169).
+ */
+const escapeTooltip = ViewPlugin.define((view) => {
+  const page = view.dom.ownerDocument;
+  let byKey = false;
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.isComposing || !hasHoverTooltips(view.state)) return;
+    if (byKey) {
+      byKey = false;
+      return;
+    }
+    event.preventDefault();
+    // The link in it goes with it: the focus goes back to the code.
+    if (view.root.activeElement?.closest(".cm-tooltip")) view.focus();
+    view.dispatch({ effects: closeHoverTooltips });
+  };
+  page.addEventListener("keydown", onKey, true);
+  return {
+    update({ state, transactions }) {
+      if (transactions.some((tr) => tr.isUserEvent(TO_PROBLEM))) byKey = true;
+      else if (!hasHoverTooltips(state)) byKey = false;
+    },
+    destroy: () => page.removeEventListener("keydown", onKey, true),
+  };
+});
 
 /** Read-only, as CodeMirror and as a screen reader know it. */
 const accessExtension = (readOnly: boolean): Extension =>
@@ -779,6 +817,7 @@ export function createEditor(options: EditorOptions): Editor {
             },
           }),
         ),
+        escapeTooltip,
         highlightActiveLineGutter(),
         highlightActiveLine(),
         drawSelection(),

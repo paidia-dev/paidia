@@ -122,6 +122,7 @@
   "markMarked": "gemarkeerd",
   "uses": "Gebruikt:",
   "keysIndent": "Tab springt in; Escape en dan Tab verlaat de editor.",
+  "keysIndentVim": "Tab springt in; twee keer Escape en dan Tab verlaat de editor.",
   "keysType": "{mod}+I leest het probleem of het type bij de cursor.",
   "keysProblems": "F8 gaat naar het volgende probleem, {mod}+Shift+M toont een lijst.",
   "keysSearch": "{mod}+F zoekt in de code.",

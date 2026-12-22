@@ -124,6 +124,7 @@
   "markMarked": "marcada",
   "uses": "Usa:",
   "keysIndent": "Tab indenta; Esc e depois Tab sai do editor.",
+  "keysIndentVim": "Tab indenta; Esc duas vezes e depois Tab sai do editor.",
   "keysType": "{mod}+I lê o problema ou o tipo no cursor.",
   "keysProblems": "F8 vai para o próximo problema, {mod}+Shift+M mostra a lista.",
   "keysSearch": "{mod}+F pesquisa no código.",

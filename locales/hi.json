@@ -122,6 +122,7 @@
   "markMarked": "चिह्नित",
   "uses": "उपयोग:",
   "keysIndent": "Tab इंडेंट करता है; Escape, फिर Tab, एडिटर से बाहर ले जाता है।",
+  "keysIndentVim": "Tab इंडेंट करता है; दो बार Escape, फिर Tab, एडिटर से बाहर ले जाता है।",
   "keysType": "{mod}+I कर्सर पर मौजूद समस्या या टाइप पढ़ता है।",
   "keysProblems": "F8 अगली समस्या पर जाता है, {mod}+Shift+M उनकी सूची दिखाता है।",
   "keysSearch": "{mod}+F कोड में खोजता है।",

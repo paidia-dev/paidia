@@ -124,6 +124,7 @@
   "markMarked": "marcado",
   "uses": "Usa:",
   "keysIndent": "Tab aplica sangría; Esc y luego Tab sale del editor.",
+  "keysIndentVim": "Tab aplica sangría; Esc dos veces y luego Tab sale del editor.",
   "keysType": "{mod}+I lee el problema o el tipo en el cursor.",
   "keysProblems": "F8 va al siguiente problema, {mod}+Mayús+M los muestra en una lista.",
   "keysSearch": "{mod}+F busca en el código.",

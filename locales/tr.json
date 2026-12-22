@@ -122,6 +122,7 @@
   "markMarked": "işaretli",
   "uses": "Kullanır:",
   "keysIndent": "Tab girinti ekler; önce Escape, sonra Tab düzenleyiciden çıkar.",
+  "keysIndentVim": "Tab girinti ekler; iki kez Escape, sonra Tab düzenleyiciden çıkar.",
   "keysType": "{mod}+I imleçteki sorunu veya türü okur.",
   "keysProblems": "F8 sonraki soruna gider, {mod}+Shift+M sorunları listeler.",
   "keysSearch": "{mod}+F kodda arama yapar.",

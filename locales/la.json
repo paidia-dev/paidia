@@ -122,6 +122,7 @@
   "markMarked": "notata",
   "uses": "Adhibet:",
   "keysIndent": "Tab spatium inserit; Escape, deinde Tab, editorium relinquit.",
+  "keysIndentVim": "Tab spatium inserit; Escape bis, deinde Tab, editorium relinquit.",
   "keysType": "{mod}+I vitium vel typum ad cursorem recitat.",
   "keysProblems": "F8 ad proximum vitium it, {mod}+Shift+M vitia enumerat.",
   "keysSearch": "{mod}+F in codice quaerit.",

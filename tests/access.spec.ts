@@ -53,6 +53,18 @@ test("Escape, then Tab, leaves the editor, and the editor says so", {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Shift+Tab");
   await expect(content).not.toBeFocused();
+
+  await test.step("Vim's keys take the first Escape, and the description says so (WCAG 2.1.2)", async () => {
+    await keys.evaluate((el) => el.setAttribute("keymap", "vim"));
+    await expect(keys.locator(".cm-vimMode, .cm-fat-cursor").first()).toBeAttached();
+    await expect(content).toHaveAccessibleDescription(/Escape twice, then Tab, leaves the editor/);
+    await content.click();
+    await page.keyboard.type("i");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    await expect(content).not.toBeFocused();
+  });
 });
 
 test("the first edit starts the server: hints, Ctrl/⌘+I, the status line, kept edits", {
@@ -159,7 +171,7 @@ test("F8 goes through the problems, Ctrl/⌘+I reads one, Ctrl/⌘+Shift+M lists
   await test.step("F8 and Shift+F8 go round the problems, and each is said", async () => {
     await page.keyboard.press("F8");
     await heard(keys, 1, "Error: a bang", "1");
-    await expect(keys.locator(".cm-tooltip-lint")).toHaveText("a bang");
+    await expect(keys.locator(".cm-tooltip-lint")).toHaveText("Error: a bang");
     await page.keyboard.press("F8");
     await heard(keys, 2, "Error: a bang", "3");
     await page.keyboard.press("F8");

@@ -120,6 +120,7 @@
   "markMarked": "マーク",
   "uses": "使用:",
   "keysIndent": "Tab でインデント。Escape の後に Tab でエディターを離れます。",
+  "keysIndentVim": "Tab でインデント。Escape を 2 回押した後に Tab でエディターを離れます。",
   "keysType": "{mod}+I でカーソル位置の問題または型を読み上げます。",
   "keysProblems": "F8 で次の問題に移動し、{mod}+Shift+M で問題を一覧表示します。",
   "keysSearch": "{mod}+F でコードを検索します。",

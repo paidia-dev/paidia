@@ -192,11 +192,15 @@ const PHRASES = {
   hint: "Hint: $",
 };
 
+/** A problem's text after the word for its severity. */
+const said = (state: EditorState, problem: Problem): string =>
+  state.phrase(PHRASES[severityName(problem)], problem.message);
+
 /** One problem in words: its severity and text, then its source and code. */
 export function inWords(state: EditorState, problem: Problem): string {
-  const { message, source, code } = problem;
+  const { source, code } = problem;
   const from = [source, code].filter((word) => word !== undefined && word !== "").join(" ");
-  return state.phrase(PHRASES[severityName(problem)], message) + (from ? ` (${from})` : "");
+  return said(state, problem) + (from ? ` (${from})` : "");
 }
 
 /** The problems at the cursor in words, for a screen reader; none where there is none. */
@@ -209,10 +213,11 @@ export function problemsAtCursor(state: EditorState): string {
     .join(" ");
 }
 
-/** A problem's message with its code after it: a link where a page describes it. */
-function messageNodes({ message, code, link }: Problem): Node {
+/** A problem's severity and text with its code after them: a link where a page describes it. */
+function messageNodes(state: EditorState, problem: Problem): Node {
+  const { code, link } = problem;
   const nodes = document.createDocumentFragment();
-  nodes.append(message);
+  nodes.append(said(state, problem));
   if (code === undefined || code === "") return nodes;
   const words = document.createElement("span");
   words.className = "pg-diagnostic-code";
@@ -222,7 +227,7 @@ function messageNodes({ message, code, link }: Problem): Node {
   return nodes;
 }
 
-function tooltip(problems: readonly Problem[]): HTMLElement {
+function tooltip(state: EditorState, problems: readonly Problem[]): HTMLElement {
   const element = (name: string, className: string, ...children: (Node | string)[]) => {
     const made = document.createElement(name);
     made.className = className;
@@ -236,7 +241,7 @@ function tooltip(problems: readonly Problem[]): HTMLElement {
       element(
         "li",
         `cm-diagnostic cm-diagnostic-${severityName(problem)}`,
-        element("span", "cm-diagnosticText", messageNodes(problem)),
+        element("span", "cm-diagnosticText", messageNodes(state, problem)),
         ...(problem.source ? [element("div", "cm-diagnosticSource", problem.source)] : []),
       ),
     ),
@@ -255,7 +260,12 @@ const hover = hoverTooltip(
       );
     const first = found[0];
     if (!first) return null;
-    return { pos: first.from, end: first.to, above: true, create: () => ({ dom: tooltip(found) }) };
+    return {
+      pos: first.from,
+      end: first.to,
+      above: true,
+      create: () => ({ dom: tooltip(view.state, found) }),
+    };
   },
   { hideOn: (tr) => tr.docChanged || tr.effects.some((effect) => effect.is(giveProblems)) },
 );
@@ -272,6 +282,9 @@ export function problemBeside(
     : (problems.findLast(beyond) ?? problems.at(-1));
 }
 
+/** What selected a problem, as the selection's `userEvent`: the tooltip that follows is not the pointer's. */
+export const TO_PROBLEM = "select.problem";
+
 /**
  * Goes to `problem`, one of the reader's: selects it, opens its tooltip and has a screen reader hear
  * it, with the others of `mine` at the same place.
@@ -282,7 +295,7 @@ export function goToProblem(view: EditorView, problem: Problem, mine: readonly P
   view.dispatch({
     selection: { anchor: from, head: to },
     scrollIntoView: true,
-    userEvent: "select",
+    userEvent: TO_PROBLEM,
     effects: EditorView.announce.of(here.map((p) => inWords(view.state, p)).join(" ")),
   });
   activateHover(view, from, 1, {

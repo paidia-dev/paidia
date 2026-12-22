@@ -122,6 +122,7 @@
   "markMarked": "markerad",
   "uses": "Använder:",
   "keysIndent": "Tabb drar in; Escape och sedan Tabb lämnar editorn.",
+  "keysIndentVim": "Tabb drar in; Escape två gånger och sedan Tabb lämnar editorn.",
   "keysType": "{mod}+I läser upp problemet eller typen vid markören.",
   "keysProblems": "F8 går till nästa problem, {mod}+Skift+M listar dem.",
   "keysSearch": "{mod}+F söker i koden.",

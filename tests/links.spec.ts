@@ -253,6 +253,10 @@ test("a run's problems are the editor's, and a code is a link under the one rule
   await page.keyboard.press("Escape");
   await page.keyboard.press("Tab");
   await expect(tooltip.locator("a")).toBeFocused();
+  // Escape again closes it and gives the focus back.
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
+  await expect(content).toBeFocused();
   // Problems that went with the code are there again once it is the run's again.
   await content.focus();
   await page.keyboard.press("ControlOrMeta+a");
@@ -287,7 +291,7 @@ test("a run's problems are the editor's, and a code is a link under the one rule
       await content.focus();
       await page.keyboard.press("ControlOrMeta+Home");
       await page.keyboard.press("F8");
-      await expect(tooltip).toHaveText("the second line L2links", { timeout: 1000 });
+      await expect(tooltip).toHaveText("Warning: the second line L2links", { timeout: 1000 });
     }).toPass();
     await expect(el.locator(".pg-diagnostic-code a")).toHaveCount(0);
     await el.evaluate((e) => e.setAttribute("editor", "basic"));

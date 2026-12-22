@@ -4,7 +4,7 @@ For a site's author who has to say how a page meets WCAG 2.2: what a playground 
 and AA, criterion by criterion, which test holds it, and what is left to the site.
 
 - **The claim is the site's.** WCAG is claimed for whole pages, and a playground is a part of one.
-- **What to claim.** Of the 37 criteria that apply, a playground meets 24, meets 5 in part, and
+- **What to claim.** Of the 37 criteria that apply, a playground meets 25, meets 4 in part, and
   8 have no test. A page that shows what a row marked *partly* names does not meet that criterion.
   Avoid it as the last column says, or name it in your statement.
 - **How it is checked.** Tests press the keys and run axe-core in Chromium, Firefox and WebKit, with
@@ -17,7 +17,7 @@ is marked *measured* was measured by hand on that day: no test holds it.
 ## The criteria
 
 *Met*: the tests named hold it. *Partly*: the row says what fails. *Not tested*: the code is made
-that way, and no test would tell if it stopped. T1 to T48 are [the tests](#the-tests).
+that way, and no test would tell if it stopped. T1 to T49 are [the tests](#the-tests).
 
 | Criterion | State | How | Tests | The site |
 |---|---|---|---|---|
@@ -26,16 +26,16 @@ that way, and no test would tell if it stopped. T1 to T48 are [the tests](#the-t
 | 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | | Keep that order where you place the parts yourself. |
 | 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | | The same in your text: "press Run", not "the button on the left". |
 | 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | | |
-| 1.4.1 Use of Color (A) | met | A problem says "Error" or "Warning", in the editor and in an output. The error stream has a line at its start. Inserted, deleted and marked lines have a bar, the first two `+` and `-` too, and a marked word a line below it and a hidden word before it. What is linked to a pointed part has a line too. | T3, T23, T25, T37, T42, T43, T45, T48 | Keep these signs in a sheet of your own. |
+| 1.4.1 Use of Color (A) | met | A problem says "Error" or "Warning", in the editor's tooltip and list and in an output. The error stream has a line at its start. Inserted, deleted and marked lines have a bar, the first two `+` and `-` too, and a marked word a line below it and a hidden word before it. What is linked to a pointed part has a line too. | T3, T23, T25, T37, T42, T43, T45, T48 | Keep these signs in a sheet of your own. |
 | 1.4.3 Contrast (Minimum) (AA) | met | The code and the playground's words reach 4.5:1 on the code's ground and on each tint: the current line, marked, inserted, deleted, linked and checked code, bands, and selected text. A program's coloured text does on the ground of an output. This holds in the default look and each preset. The hidden code that the reader opens has no opacity. | T1, T25, T34, T35, T41, T45 | Keep your own colours at 4.5:1: the theme builder ([styling.md](styling.md)) shows the ratios. Set `color-scheme` on a dark page. A program that sets a text's ground and colour chooses their contrast. |
 | 1.4.4 Resize Text (AA) | not tested | Text grows with the page's. At 200 % in a window 1000 px wide, no word of a toolbar or tab is cut (measured in Chromium). | | Leave zooming on in the viewport tag. |
 | 1.4.5 Images of Text (AA) | not tested | A playground draws its own words as text. | | A package's picture may hold words: see 1.1.1. |
 | 1.4.10 Reflow (AA) | partly | At 320 px the page does not scroll sideways: long lines scroll in the code's box, or wrap with `wrap`. In a playground 22rem wide or less, the size of the download is only in Run's name and tooltip. | T8, T26 | Set `wrap` unless the line breaks of the code matter. |
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1 in the default look and each preset. | T34, T35, T36 | Keep `--pg-focus` and `--pg-accent` at 3:1. |
 | 1.4.12 Text Spacing (AA) | not tested | With the spacing the criterion asks for, no word of a toolbar or tab is cut, 1000 and 320 px wide (measured in Chromium). | | |
-| 1.4.13 Content on Hover or Focus (AA) | partly | The detail of a term in an output closes with Escape, the pointer still on the term. The editor's tooltip with the type of a name does not (measured). | T33 | `disable="hover"` turns that tooltip off (measured); Ctrl/⌘+I still reads the type to a screen reader. |
+| 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the output. The pointer need not move. | T33, T49 | |
 | 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists and terms work by key. A part of an output that links to the code marks it on focus, and Enter or Space scrolls to it. A table or a graph wider than its output is a tab stop while it is, and the arrow keys scroll it. | T1, T3, T6, T9, T16, T26, T28, T33, T43 | |
-| 2.1.2 No Keyboard Trap (A) | met | Tab indents in the editor; Escape, then Tab, leaves it, and its description says so. With Vim's keys, insert mode takes Escape twice (measured), which the description does not say. | T1, T6, T10 | An editor of your own must let the keyboard out too. |
+| 2.1.2 No Keyboard Trap (A) | met | Tab indents in the editor; Escape, then Tab, leaves it, and its description says so. With Vim's keys it says "Escape twice", as insert mode takes the first. A tooltip that is open under the pointer takes an Escape too, and closes. | T1, T6, T10 | An editor of your own must let the keyboard out too. |
 | 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. | T7, T40 | |
 | 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 | Offer the input before Run (`inputs="stdin"`): that field has no limit. |
 | 2.2.2 Pause, Stop, Hide (A) | met | The output grows and the status icon turns only during a download or a run, and Stop ends a run. The editor's cursor blinks while the editor has the focus. | T30 | Leave Stop in the toolbar, above all with `autorun`. |
@@ -138,3 +138,4 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T46 | `tests/element.spec.ts` | draws HTML in a renderer frame, where scripts stay put; a package's own kind needs the site's say (D109) | three |
 | T47 | `tests/panes.spec.ts` | a group is one pane with one Run, a named section for each output | three |
 | T48 | `packages/data/items-html.test.ts` | a verdict, a problem and the error stream are told in the words of the page's language | unit |
+| T49 | `tests/session.spec.ts` | the editor shows diagnostics, hover, completion, signature help, tokens and hints | Chromium |

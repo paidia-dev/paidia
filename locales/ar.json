@@ -130,6 +130,7 @@
   "markMarked": "مميّز",
   "uses": "يستخدم:",
   "keysIndent": "Tab للمسافة البادئة؛ Escape ثم Tab للخروج من المحرر.",
+  "keysIndentVim": "Tab للمسافة البادئة؛ Escape مرتين ثم Tab للخروج من المحرر.",
   "keysType": "{mod}+I يقرأ المشكلة أو النوع عند المؤشر.",
   "keysProblems": "F8 ينتقل إلى المشكلة التالية، و{mod}+Shift+M يعرض المشكلات.",
   "keysSearch": "{mod}+F يبحث في الشيفرة.",

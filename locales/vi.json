@@ -120,6 +120,7 @@
   "markMarked": "đã đánh dấu",
   "uses": "Dựa trên:",
   "keysIndent": "Tab để thụt lề; nhấn Esc rồi Tab để rời trình soạn thảo.",
+  "keysIndentVim": "Tab để thụt lề; nhấn Esc hai lần rồi Tab để rời trình soạn thảo.",
   "keysType": "{mod}+I đọc vấn đề hoặc kiểu tại con trỏ.",
   "keysProblems": "F8 chuyển đến vấn đề tiếp theo, {mod}+Shift+M liệt kê các vấn đề.",
   "keysSearch": "{mod}+F tìm kiếm trong mã.",

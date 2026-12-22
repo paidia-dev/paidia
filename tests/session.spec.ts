@@ -43,6 +43,13 @@ test("the editor shows diagnostics, hover, completion, signature help, tokens an
       await expect(editor.locator(".cm-tooltip-hover")).toContainText(/echo: \d+ characters/, {
         timeout: 2000,
       });
+      // It stays while the pointer is on it. Escape closes it, though the focus is not in the code
+      // (WCAG 1.4.13).
+      await editor.locator(".cm-tooltip-hover").hover();
+      await page.waitForTimeout(500);
+      await expect(editor.locator(".cm-tooltip-hover")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(editor.locator(".cm-tooltip-hover")).toHaveCount(0);
     }).toPass({ timeout: 15000 });
 
   // Completion filters the server's list by the word typed.

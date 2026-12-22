@@ -126,6 +126,7 @@
   "markMarked": "oznaczono",
   "uses": "Używa:",
   "keysIndent": "Tab wstawia wcięcie; Escape, a potem Tab, opuszcza edytor.",
+  "keysIndentVim": "Tab wstawia wcięcie; dwa razy Escape, a potem Tab, opuszcza edytor.",
   "keysType": "{mod}+I odczytuje problem lub typ przy kursorze.",
   "keysProblems": "F8 przechodzi do następnego problemu, {mod}+Shift+M wyświetla ich listę.",
   "keysSearch": "{mod}+F wyszukuje w kodzie.",
