@@ -124,8 +124,9 @@ the results before anything downloads or runs (D176):
   runs without the earlier ones when the reader runs it first; the build says which playgrounds to
   add.
 - **A failure ends the session.** The build says which playground of which page failed, and leaves
-  the later ones of the session without results, since they would rest on it. A playground that
-  names no language is a failure too. An error the program
+  the later ones of the session without results, since they would rest on it. A playground the build
+  cannot read is a failure too: one that names no language, say, or writes a character by name other
+  than `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and `&nbsp;`. An error the program
   itself shows is written as that playground's result. Leave a playground that is meant to fail out
   of the session (`depends-on` without `session` still gives it what it needs).
 - **The language** needs an output that Run runs and that declares `session`

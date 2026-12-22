@@ -40,8 +40,8 @@ describe("the playgrounds of a page", () => {
     ],
     [
       "a reference outside Unicode as U+FFFD",
-      "<paidia-playground language=x>a&#99999999;&#xD800;&#0;&x;</paidia-playground>",
-      "a\ufffd\ufffd\ufffd&x;",
+      "<paidia-playground language=x>a&#99999999;&#xD800;&#0;</paidia-playground>",
+      "a\ufffd\ufffd\ufffd",
     ],
   ])("have the code and the language the element has: %s", (_, html, code) => {
     const [playground] = playgroundsOf(html);
@@ -56,6 +56,35 @@ describe("the playgrounds of a page", () => {
       expect(read(html)).toEqual([[undefined, code]]);
     },
   );
+
+  it("cannot be read with a named character the build does not know in what a run gets", () => {
+    const cell = (inner: string, attributes = "") =>
+      `<paidia-playground language="x" ${attributes}>${inner}</paidia-playground>`;
+    const page = playgroundsOf(
+      [
+        cell("<pre><code>a <b>&hellip;</b></code></pre>"),
+        cell("x<template data-stdin>&frac12;</template>"),
+        cell("x", 'argv="&eacute;"'),
+        cell("x<template data-file='a'>&rarr;</template>", "notes"),
+        // Text that only looks like one, and what no run gets.
+        cell("&amp;hellip;"),
+        cell(
+          "<i slot='run-icon'>&rarr;</i><template data-after>&rarr;</template>x",
+          'title="&hellip;"',
+        ),
+      ].join(""),
+    );
+    const why = (reference: string) =>
+      `it has ${reference}, a character reference the build does not read: write the character itself or its number, like &#233;, and a plain & as &amp;`;
+    expect(page.map((p) => p.unread)).toEqual([
+      why("&hellip;"),
+      why("&frac12;"),
+      why("&eacute;"),
+      why("&rarr;"),
+      undefined,
+      undefined,
+    ]);
+  });
 
   it("are the elements of the page: none in a comment, a script or another playground", () => {
     const one = (id: string) =>

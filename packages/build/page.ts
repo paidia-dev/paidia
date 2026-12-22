@@ -11,12 +11,13 @@
  *
  * What is no element of the page is not read: a comment, the text of a `<script>`, `<style>`,
  * `<noscript>` and the like. A `<template>` holds a page of its own, whose ids and sessions are its
- * own. A playground whose code or language cannot be found has `unread`, which says why.
+ * own. A playground the build cannot run as the page would has `unread`, which says why: its code
+ * or its language is not found, or what a run gets has a named character the parser does not know.
  *
  * The parser is a small one: tags, attributes with or without quotes, comments, elements that hold
  * only text. It repairs nothing, so an end tag HTML lets a page leave out (`</p>`, `</li>`) ends
  * its element only where the parent ends. It knows the character references by number, the five of
- * XML and `&nbsp;`; another name stays as it is written.
+ * XML and `&nbsp;`.
  */
 import { splitArgv } from "../core/argv.ts";
 import { dedent } from "../core/dedent.ts";
@@ -53,7 +54,7 @@ export interface PagePlayground {
   /** Its language, as written; undefined only with `unread`. */
   language: string | undefined;
   parts: ElementParts;
-  /** Why its code or its language cannot be read. */
+  /** Why it cannot be read. */
   unread?: string;
   /** Its attributes, by name. */
   attributes: ReadonlyMap<string, string>;
@@ -68,11 +69,16 @@ export interface PagePlayground {
   to: number;
 }
 
+/** Text with its character references read, and the first one of a name not in `ENTITIES`. */
+interface Text {
+  text: string;
+  unknown?: string;
+}
+
 interface ElementNode {
   tag: string;
-  attributes: ReadonlyMap<string, string>;
-  /** Elements, and text with its references read. */
-  children: (ElementNode | string)[];
+  attributes: ReadonlyMap<string, Text>;
+  children: (ElementNode | Text)[];
   from: number;
   to: number;
 }
@@ -88,9 +94,10 @@ const ENTITIES: Record<string, string> = {
 
 const lines = (text: string) => text.replace(/\r\n?/g, "\n");
 
-/** Text with its character references read. */
-function decode(text: string): string {
-  return lines(text).replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, name: string) => {
+function decode(written: string): Text {
+  let unknown: string | undefined;
+  const reference = /&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi;
+  const text = lines(written).replace(reference, (whole, name: string) => {
     if (name[0] === "#") {
       const code =
         name[1] === "x" || name[1] === "X"
@@ -101,8 +108,11 @@ function decode(text: string): string {
         ? String.fromCodePoint(code)
         : "\ufffd";
     }
-    return Object.hasOwn(ENTITIES, name) ? (ENTITIES[name] as string) : whole;
+    if (Object.hasOwn(ENTITIES, name)) return ENTITIES[name] as string;
+    unknown ??= whole;
+    return whole;
   });
+  return unknown === undefined ? { text } : { text, unknown };
 }
 
 /** Elements with no content and no end tag. */
@@ -160,12 +170,12 @@ function parse(html: string): ElementNode {
     }
     const start = take(START);
     if (!start) {
-      top().children.push("<");
+      top().children.push({ text: "<" });
       at++;
       continue;
     }
     const tag = (start[1] as string).toLowerCase();
-    const attributes = new Map<string, string>();
+    const attributes = new Map<string, Text>();
     for (let a = take(ATTRIBUTE); a; a = take(ATTRIBUTE)) {
       const name = (a[1] as string).toLowerCase();
       if (!attributes.has(name)) attributes.set(name, decode(a[2] ?? a[3] ?? a[4] ?? ""));
@@ -182,7 +192,7 @@ function parse(html: string): ElementNode {
       close.lastIndex = at;
       node.to = close.exec(html)?.index ?? html.length;
       const held = html.slice(at, node.to);
-      node.children.push(REFERENCES.has(tag) ? decode(held) : lines(held));
+      node.children.push(REFERENCES.has(tag) ? decode(held) : { text: lines(held) });
       at = node.to;
       take(END);
     } else open.push(node);
@@ -192,16 +202,25 @@ function parse(html: string): ElementNode {
 
 type Child = ElementNode["children"][number];
 
-const isElement = (node: Child | undefined): node is ElementNode => typeof node === "object";
+const isElement = (node: Child): node is ElementNode => "tag" in node;
 
-/** An element's text, as `textContent` gives it: without comments and what templates hold. */
-function textOf(node: ElementNode): string {
+/**
+ * An element's text, as `textContent` gives it: without comments and what templates hold. The
+ * references in it that are not read go into `unknown`.
+ */
+function textOf(node: ElementNode, unknown: string[] = []): string {
   if (node.tag === "template") return "";
-  return node.children.map((c) => (typeof c === "string" ? c : textOf(c))).join("");
+  return node.children.map((c) => (isElement(c) ? textOf(c, unknown) : said(c, unknown))).join("");
+}
+
+function said({ text, unknown }: Text, unread: string[]): string {
+  if (unknown !== undefined) unread.push(unknown);
+  return text;
 }
 
 /** What a template holds. */
-const heldBy = (template: ElementNode) => textOf({ ...template, tag: "" });
+const heldBy = (template: ElementNode, unknown?: string[]) =>
+  textOf({ ...template, tag: "" }, unknown);
 
 const childOf = (node: ElementNode, tag: string, attribute?: string) =>
   node.children.find(
@@ -212,12 +231,15 @@ const childOf = (node: ElementNode, tag: string, attribute?: string) =>
 /** The language a `language-x` class of the `<code>` or the `<pre>` names. */
 function languageClass(pre: ElementNode): string | undefined {
   for (const node of [childOf(pre, "code"), pre])
-    for (const name of node?.attributes.get("class")?.split(/\s+/) ?? []) {
+    for (const name of node?.attributes.get("class")?.text.split(/\s+/) ?? []) {
       const found = /^(?:language|lang)-([A-Za-z0-9_+#.-]+)$/.exec(name);
       if (found) return found[1];
     }
   return undefined;
 }
+
+/** The attributes whose values the build uses. */
+const USED = ["argv", "depends-on", "id", "language", "scope", "session"];
 
 /** One element, `before` the element that comes just before it. */
 function playground(
@@ -226,47 +248,48 @@ function playground(
   number: number,
   tree: number,
 ): PagePlayground {
-  const { attributes } = host;
+  const attributes = new Map([...host.attributes].map(([name, { text }]) => [name, text]));
+  const unknown = USED.flatMap((name) => host.attributes.get(name)?.unknown ?? []);
   const template = (role: string) => {
     const found = childOf(host, "template", `data-${role}`);
-    return found && heldBy(found);
+    return found && heldBy(found, unknown);
   };
   const dedented = (role: string) => dedent(template(role) ?? "") || undefined;
   const attach = attributes.has("attach");
   const pre = childOf(host, "pre") ?? (attach && before?.tag === "pre" ? before : undefined);
   const slots = new Set<string>();
-  let own = "";
+  const own: ElementNode["children"] = [];
   for (const child of host.children) {
-    if (typeof child === "string") own += child;
-    else {
-      const slot = child.attributes.get("slot");
-      if (slot === undefined) own += textOf(child);
-      else slots.add(slot);
-    }
+    const slot = isElement(child) ? child.attributes.get("slot") : undefined;
+    if (slot === undefined) own.push(child);
+    else slots.add(slot.text);
   }
   const text = pre
-    ? textOf(childOf(pre, "code") ?? pre).replace(/\n$/, "")
-    : (dedented("code") ?? dedent(own));
+    ? textOf(childOf(pre, "code") ?? pre, unknown).replace(/\n$/, "")
+    : (dedented("code") ?? dedent(textOf({ ...host, children: own }, unknown)));
   const language = attributes.get("language") ?? (pre && languageClass(pre));
   const id = attributes.get("id") || undefined;
-  const unread = !language
-    ? "it names no language"
-    : attach && !pre && text === ""
-      ? "it has the attribute attach, and no <pre> comes just before it"
-      : undefined;
   const setup = dedented("setup");
   const prelude = dedented("prelude");
   const notes = attributes.has("notes");
   const after = notes ? template("after") : undefined;
   const files = notes
     ? host.children.flatMap((c) => {
-        const name = isElement(c) && c.tag === "template" && c.attributes.get("data-file");
-        return typeof name === "string" ? [{ name, text: heldBy(c as ElementNode) }] : [];
+        if (!isElement(c) || c.tag !== "template") return [];
+        const name = c.attributes.get("data-file");
+        return name ? [{ name: said(name, unknown), text: heldBy(c, unknown) }] : [];
       })
     : [];
   const tests = dedented("tests");
   const stdin = dedented("stdin");
   const argv = attributes.get("argv");
+  const unread = !language
+    ? "it names no language"
+    : attach && !pre && text === ""
+      ? "it has the attribute attach, and no <pre> comes just before it"
+      : unknown.length > 0
+        ? `it has ${unknown[0]}, a character reference the build does not read: write the character itself or its number, like &#233;, and a plain & as &amp;`
+        : undefined;
   return {
     name: `playground ${id === undefined ? `#${number}` : `"${id}"`}`,
     id,
