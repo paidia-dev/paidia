@@ -3,10 +3,12 @@
  * code's box is the same before Run, during the download, while running, after the output,
  * after a failure, after Reset and once it is undone (D171); a fast download shows nothing; reduced motion slows the
  * turn; the live region says the status; the static and the mounted view lay out the toolbar
- * alike; an output's own toolbar has its place from the pane's first paint; and the recipe of docs/styling.md works on a page.
+ * alike; an output's own toolbar has its place from the pane's first paint; a press counts on the
+ * button it began on, whatever moves or changes before the release; and the recipe of
+ * docs/styling.md works on a page.
  */
-import { expect, type Page, test } from "@playwright/test";
-import { FULL, openPage } from "./sites.ts";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { FULL, openPage, servePage } from "./sites.ts";
 
 /** Every blob arrives after `ms`: a slow download, with progress in steps. */
 async function slowBlobs(page: Page, ms = 1500): Promise<void> {
@@ -165,6 +167,65 @@ test("an output's own toolbar has its place before it loads: what is below never
   );
   const heights = await page.evaluate(() => (window as unknown as { heights: number[] }).heights);
   expect(heights, JSON.stringify(heights)).toHaveLength(1);
+});
+
+test("a press of Run counts though Run changes or the page moves before the release; sliding off it presses nothing", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const one = (id: string) =>
+    `<paidia-playground id="${id}" language="echo" base="/"><pre><code>echo "${id}"</code></pre></paidia-playground>`;
+  await servePage(
+    page,
+    `${FULL}/press.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Press</title><script type="module" src="/element/define.js"></script></head><body><main><h1>Press</h1><textarea id="late" aria-label="Late" rows="20" hidden></textarea>${["a", "b", "c"].map(one).join("")}</main></body></html>`,
+  );
+  await openPage(page, `${FULL}/press.html`);
+  const run = (id: string) => page.locator(`#${id} .pg-run`);
+  const output = (id: string) => page.locator(`#${id} .pg-output`);
+  /** The pointer goes down in the middle of `on`, and stays. */
+  const press = async (on: Locator) => {
+    await expect(on).toBeVisible();
+    const box = (await on.boundingBox()) as { x: number; y: number; width: number; height: number };
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    return box;
+  };
+
+  await test.step("another playground starts the engine they share: Run loses its size", async () => {
+    await expect(page.locator("#a .cm-editor")).toBeVisible();
+    await press(run("b").locator(".pg-size"));
+    await page.evaluate(() =>
+      (document.getElementById("a") as HTMLElement & { run(): Promise<unknown> }).run(),
+    );
+    await expect(output("a")).toContainText('echo "a"');
+    await page.mouse.up();
+    await expect(output("b")).toContainText('echo "b"');
+    // Released, Run says what it is now.
+    await expect(run("b").locator(".pg-size")).toHaveCount(0);
+  });
+
+  await test.step("something above it arrives: Run is no longer under the pointer", async () => {
+    const before = await press(run("c"));
+    await page.locator("#late").evaluate((late) => late.removeAttribute("hidden"));
+    await expect
+      .poll(async () => (await run("c").boundingBox())?.y)
+      .toBeGreaterThan(before.y + before.height);
+    await page.mouse.up();
+    await expect(output("c")).toContainText('echo "c"');
+  });
+
+  await test.step("the reader slides off Run: nothing is pressed, unless they come back to it", async () => {
+    await run("a").evaluate((button) =>
+      button.addEventListener("click", () => button.setAttribute("data-clicked", "")),
+    );
+    for (const back of [false, true]) {
+      const { x, y, height } = await press(run("a"));
+      await page.mouse.move(x, y + 3 * height, { steps: 3 });
+      if (back) await page.mouse.move(x + height / 2, y + height / 2, { steps: 3 });
+      await page.mouse.up();
+      await expect(page.locator("#a .pg-run[data-clicked]")).toHaveCount(back ? 1 : 0);
+    }
+  });
 });
 
 test("a failure is words below the code and a cross on the indicator, and nothing moves", async ({

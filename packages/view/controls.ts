@@ -12,7 +12,8 @@
  * (`aria-keyshortcuts`, `keys.ts`). A button draws itself again when a press's acknowledgement
  * ("Copied", D143) begins or ends, which is the controls' and not the model's. The pointer or
  * the focus on a control whose press starts the workers (`starts`) fetches the engine's code
- * (D141). Reset's button is Undo reset's while there is a Reset to take back (D171).
+ * (D141). Reset's button is Undo reset's while there is a Reset to take back (D171). While the
+ * pointer is down on a button, it stays as it was pressed (`press.ts`, D106).
  */
 import {
   type BoundControl,
@@ -28,6 +29,7 @@ import type { MessageKey, Translator } from "../core/i18n.ts";
 import { prepareEngine } from "../kernel/index.ts";
 import { h, set, setText, turning } from "./dom.ts";
 import { shortcutOf } from "./keys.ts";
+import { holdPress } from "./press.ts";
 
 /**
  * Registers `element` with the `remote` feature as one that names the site's remote, once the
@@ -208,11 +210,12 @@ function drawButton(
   // it is that agreement (D115, D118). The kernel registers nothing without a remote.
   const named = name === "run" ? nameRemoteHost(env.pg, button) : undefined;
   let hidden = true;
+  const press = holdPress(button, () => state.update());
   const state = {
     update() {
       let s = bound.state(env.translator());
       hidden = s.hidden === true;
-      if (hidden) return;
+      if (hidden || press()) return;
       setText(labelText, s.label);
       if (other && turns) {
         const t = env.translator();
