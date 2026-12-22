@@ -74,6 +74,14 @@ describe("items", () => {
     );
   });
 
+  it("takes a diagnostic whatever its `codeDescription` holds (D169)", () => {
+    const at = { line: 0, character: 0 };
+    const kind = "application/vnd.playground.diagnostics+json";
+    const told = { range: { start: at, end: at }, message: "no", code: "E1" };
+    for (const codeDescription of [{ href: "https://docs.test/E1" }, { href: 1 }, "E1", null])
+      expect(ok({ kind, data: [{ ...told, codeDescription }] })).toBe(true);
+  });
+
   it("refuses data that does not fit its kind, and unknown kinds", () => {
     expect(ok({ kind: "text/plain", data: 3 })).toBe(false);
     expect(ok({ kind: "text/x-ansi", data: { stream: "stdin", text: "" } })).toBe(false);

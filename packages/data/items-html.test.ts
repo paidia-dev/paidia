@@ -61,6 +61,8 @@ describe("itemsToHtml", () => {
             range: { start: { line: 1, character: 2 }, end: { line: 1, character: 3 } },
             severity: 2,
             message: "<bad>",
+            code: "E<1>",
+            codeDescription: { href: "https://docs.test/E1" },
           },
         ],
       },
@@ -79,7 +81,10 @@ describe("itemsToHtml", () => {
     expect(html).toContain('<th scope="col">a&lt;</th>');
     expect(html).toContain("<td>1</td><td></td><td>x&amp;</td>");
     expect(html).toContain('<li class="pg-severity-warning"><span class="pg-place">2:3</span>');
-    expect(html).toContain("&lt;bad&gt;");
+    // A code that a page describes is text in the static copy (D169).
+    expect(html).toContain(
+      '<span class="pg-message">&lt;bad&gt;</span> <span class="pg-diagnostic-code">E&lt;1&gt;</span></li>',
+    );
     expect(html).toContain('class="pg-ok"');
     expect(html).toContain('<pre class="pg-verdict-message">m&lt;</pre>');
     expect(html).toContain("<details open><summary>root</summary>");

@@ -892,7 +892,7 @@ The host validates every item, and treats every string as text, never as markup.
 | `application/vnd.playground.tree+json` | `{ label, kind?, range?, children? }` | a collapsible tree; a node's `range` highlights the document |
 | `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range? }[], edges: { from, to, label? }[], layout? }` | a graph that the host lays out (`layered`, `tree` or `force`); a node's `range` highlights the document. Self-loops are drawn. |
 | `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][] }` | a table |
-| `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | a list linked to the editor. Live diagnostics while typing still use `textDocument/publishDiagnostics`. |
+| `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | a list linked to the editor, whose code underlines them; a `code` follows the message (below). Live diagnostics while typing still use `textDocument/publishDiagnostics`. |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, message? }[]` | check results |
 | `application/vnd.playground.goals+json` | `{ goals: { name?, hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below), and the goal's name as text above them where the checker gives one (a case of an induction). At most 200 goals, 1000 hypotheses each, 64 names each, a goal's name of 1 to 256 characters (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAMES`, `MAX_HYPOTHESIS_NAME_LENGTH` and `MAX_GOAL_NAME_LENGTH` in `@paidia/protocol`). |
 | `image/svg+xml` | `string` | an image; its scripts never run. `var(--pg-<name>)` (with an optional fallback) and `currentColor` take the page's values, so `fill="var(--pg-fg)"` follows the site's theme. Tokens: `fg`, `bg`, `muted`, `border`, `code-bg`, `accent`, `error`, `warning`, `ok`, `info`, `token-*`, `ansi-0`–`ansi-15`. |
@@ -902,6 +902,13 @@ The host validates every item, and treats every string as text, never as markup.
 
 A `kind` attribute such as a node's `kind` is a class hook for styling (`pg-kind-<kind>`),
 not a colour. Colours are the host's.
+
+**A diagnostic's code (D169).** Here and in `textDocument/publishDiagnostics`, a diagnostic with a
+`code` may name the page that describes it, LSP's `codeDescription: { href }`. The host makes the code
+a link where `href` is an `http(s)` URL with no user name and at most 64 characters of query and
+fragment, and the code at most 64 characters on one line, none of them a control or an invisible
+character; it shows the link's host. The code of a package or a program the site did not write is
+text. A `codeDescription` of any other shape is left aside, never the diagnostic.
 
 **Images of pixels (D168).** `base64` is the image file: the standard alphabet with its padding, no
 line breaks, at most 12,582,912 characters (`MAX_IMAGE_DATA_LENGTH`), which is 9 MiB of image; a
@@ -1104,6 +1111,7 @@ none. Each later addition adds its row.
 | files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
+| a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |
 

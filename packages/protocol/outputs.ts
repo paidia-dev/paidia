@@ -60,6 +60,11 @@ export const diagnostic = object({
   range,
   severity: optional(number({ integer: true, minimum: 1, maximum: 4 })),
   code: optional(union([string({ maxLength: 100 }), number({ integer: true })])),
+  /**
+   * The page that describes `code`: LSP's `{ href }`, an `http(s)` URL. Whatever else it holds makes
+   * no link and refuses no diagnostic (docs/plan.md D169).
+   */
+  codeDescription: optional(unknown()),
   source: optional(string({ maxLength: 100 })),
   message: string(),
 });

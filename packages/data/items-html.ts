@@ -231,10 +231,11 @@ function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undef
     }
     case "application/vnd.playground.diagnostics+json":
       return `<ul class="pg-item pg-item-diagnostics">${(item.data as Diagnostic[])
-        .map(
-          (d) =>
-            `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> <span class="pg-message">${escapeText(d.message)}</span></li>`,
-        )
+        .map((d) => {
+          // The page's view makes a link of a code that a page describes; here it is text (D169).
+          const code = String(d.code ?? "");
+          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> <span class="pg-message">${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
+        })
         .join("")}</ul>`;
     case "application/vnd.playground.verdicts+json":
       return `<ul class="pg-item pg-item-verdicts">${(
