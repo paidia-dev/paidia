@@ -286,6 +286,15 @@ describe("what the peer sends", () => {
       stopped: true,
       loud: false,
     });
+    // A run with less left of its limit gets no more for being stopped.
+    const [late, stuck] = [new AbortController(), vi.fn()];
+    const options = { timeoutMs: 1000, signal: late.signal, stuck };
+    const last = rig().peer.call(METHOD.produce, run, options);
+    last.result.catch(() => {});
+    vi.advanceTimersByTime(700);
+    late.abort();
+    vi.advanceTimersByTime(300);
+    expect(stuck).toHaveBeenCalledTimes(1);
   });
 
   it("hurries no run but those of the same output that were given up (D180)", () => {
@@ -343,6 +352,16 @@ describe("what the peer sends", () => {
     expect(stuck).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(stuck).toHaveBeenCalledTimes(1);
+    // While one waits for the reader, the next one's time counts.
+    const asking = peer.call(METHOD.produce, run, {
+      during: [serve(input, () => new Promise<never>(() => {}))],
+    });
+    asking.result.catch(() => {});
+    const behind = peer.call(METHOD.produce, run, { timeoutMs: 100 });
+    const over = expect(behind.result).rejects.toThrow(Timeout);
+    await asks("playground/input", { request: asking.id });
+    vi.advanceTimersByTime(100);
+    await over;
   });
 
   it("counts what a cancelled request prints, and stops its worker past the bound (D133)", async () => {
