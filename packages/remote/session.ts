@@ -426,6 +426,8 @@ export function sessionClass(remote: SessionContext): SessionClass {
     }
 
     #touch(): void {
+      // The worker may still write while a closed session waits for its end.
+      if (this.#isClosed()) return;
       clearTimeout(this.#idle);
       this.#idle = setTimeout(() => this.#limit("idle"), this.#idleMs);
     }

@@ -3,7 +3,7 @@ import { connect } from "node:net";
 import { cp, mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { writeEngine } from "../build/engines.ts";
@@ -574,6 +574,39 @@ describe("limits", () => {
       }),
     );
     expect(await client.closed).toEqual({ code: 4507, reason: "idle" });
+    await small.close();
+  });
+
+  it("leaves no idle clock behind when the worker writes after the close", async () => {
+    const idleMs = 54_321;
+    const inner = unsafeProcess();
+    const set = vi.spyOn(globalThis, "setTimeout");
+    const cleared = vi.spyOn(globalThis, "clearTimeout");
+    const small = await startEngineServer({
+      engines: [engines],
+      limits: { idleMs },
+      sandbox: {
+        ...inner,
+        spawn: async (spec, limits) => {
+          const jail = await inner.spawn(spec, limits);
+          const usage = () => {
+            jail.stdout.emit("data", Buffer.from("Content-Length: 2\r\n\r\n{}"));
+            return jail.usage();
+          };
+          return { ...jail, usage };
+        },
+      },
+    });
+    const client = new Client(small.url);
+    await client.opened();
+    client.send(await helloFor({ worker: "silent", token: await small.ticket() }));
+    await client.frame(0);
+    client.ws.close(1000);
+    await vi.waitFor(() => expect(small.sessions()).toBe(0));
+    const clocks = set.mock.results.filter((_, i) => set.mock.calls[i]?.[1] === idleMs);
+    expect(clocks.length).toBeGreaterThan(0);
+    for (const { value } of clocks) expect(cleared).toHaveBeenCalledWith(value);
+    vi.restoreAllMocks();
     await small.close();
   });
 
