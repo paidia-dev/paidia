@@ -755,24 +755,25 @@ function connect(
       given = structuredClone(params);
     }
     const sent = checked(row, given);
-    if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why, sent);
-    if (why) autorunToRemote(why, rolesOf(row));
-    const document = why && withSent(why.document, sentBeside(sent));
-    toRemote(remoteKey(document), rolesOf(row), row.admits === "run" ? why : undefined);
-    // What the workers hold may change before the request goes (a sync while they start): it is
-    // judged again there, in the same turn, as the call judged it (D149).
-    const judge =
-      why && row.admits !== "none" && (why.document.provenance === "foreign" || foreign)
-        ? (held: string | undefined) => {
-            if (held !== undefined)
-              judgeHeld(row.admits as "check" | "run", why, held, rolesOf(row));
-          }
-        : undefined;
+    // What a check or a run was judged by may change before it goes, while the workers start or a
+    // stopped run ends them: the text and files they hold, the connection, the page's settings. It is judged
+    // the same way in the turn it is sent, each time it is sent (D149, D180).
+    const judge = () => {
+      live();
+      if (why && row.admits !== "none") {
+        ownEngineFor(why);
+        admitted(row, row.admits as "check" | "run", why, sent);
+      }
+      if (why) autorunToRemote(why, rolesOf(row));
+      const document = why && withSent(why.document, sentBeside(sent));
+      toRemote(remoteKey(document), rolesOf(row), row.admits === "run" ? why : undefined);
+    };
+    judge();
     try {
       return await l.engine.call(row, sent, {
         ...asking,
         owner,
-        ...(judge ? { admit: judge } : {}),
+        ...(row.admits === "none" ? {} : { admit: judge }),
       });
     } catch (error) {
       throw asTimeout(error, (sent as { output?: string } | undefined)?.output);

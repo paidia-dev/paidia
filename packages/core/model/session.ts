@@ -42,7 +42,7 @@ import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { Disposer, Slice } from "./feature.ts";
 import { installed, loadWanted } from "./hosts.ts";
-import { holds, produceDue } from "./outputs.ts";
+import { endRuns, holds, produceDue } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { runOutputs } from "../runs.ts";
 import { featureSlice, refresh } from "./state.ts";
@@ -236,7 +236,7 @@ export function remoteNow(me: Parts): RemoteNow | undefined {
   });
 }
 
-/** Moves the code to the engine its provenance calls for, when that changed. */
+/** Moves the code to the engine its provenance calls for, when that changed. The runs of the old one end. */
 export function placeEngine(me: Parts): void {
   const current = me.session.conn;
   if (!current || me.disposed || me.session.placing || current.suits(trust(me))) return;
@@ -244,6 +244,7 @@ export function placeEngine(me: Parts): void {
   for (const leave of me.hosts.hooks.leave) leave();
   me.session.offEngine?.call(me.model);
   me.session.offEngine = undefined;
+  endRuns(me, undefined, true);
   dropConnection(me);
   current.close();
   const placing = connectEngine(me, current).catch(() => {});

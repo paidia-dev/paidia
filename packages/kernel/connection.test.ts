@@ -1039,3 +1039,36 @@ describe("the reader's yes to a remote holds for the text agreed to (D115)", () 
     expect(questions).toEqual([false, true]);
   });
 });
+
+// The last: autorun is off from here on, which no later call changes.
+describe("a check or a run", () => {
+  it("is judged again each time it is sent, as at the call (D149, D180)", async () => {
+    const { conn, engine } = await connection();
+    const judges: (() => void)[] = [];
+    // An engine whose workers start slowly, or start again: it asks as it sends.
+    Object.assign(engine, {
+      call: async (_row: unknown, _params: unknown, { admit }: { admit: () => void }) => {
+        judges.push(admit);
+        return { status: "ok", items: [] };
+      },
+    });
+    const became = asks(reader);
+    await conn.call(METHOD.produce, produce, became);
+    await conn.call(METHOD.produce, produce, { why: why(mintAutorun()) });
+    await conn.call(METHOD.produce, produce, asks(reader));
+    const code = (judge: (() => void) | undefined) => {
+      try {
+        judge?.();
+        return "sent";
+      } catch (error) {
+        return (error as { code: string }).code;
+      }
+    };
+    expect(judges.map(code)).toEqual(["sent", "sent", "sent"]);
+    became.why.document.provenance = "foreign";
+    configure({ sandbox: { autorun: "off" } });
+    expect(judges.map(code)).toEqual(["foreign-engine", "foreign-code", "sent"]);
+    conn.close();
+    expect(judges.map(code)).toEqual(["cancelled", "cancelled", "cancelled"]);
+  });
+});

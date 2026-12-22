@@ -91,8 +91,13 @@ class FakeEngine {
   async activate() {
     this.set({ kind: "ready", variant: 0 });
   }
-  async produce(params: { output: string }) {
+  /** Until this is there, a run has no end; what each run was ended by. */
+  over: Promise<void> | undefined;
+  readonly ended: unknown[] = [];
+  async produce(params: { output: string }, _onItems?: unknown, signal?: AbortSignal) {
     this.produced.push(params.output);
+    signal?.addEventListener("abort", () => this.ended.push(signal.reason));
+    await this.over;
     return { status: "ok", items: [{ kind: "text/plain", data: this.name }] };
   }
   /** The text the workers hold of a document: none tracked here. */
@@ -173,6 +178,23 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
     pg.applyChanges([{ from: 0, to: 1, insert: "b" }]);
     expect(pg.provenance).toBe("foreign");
     await vi.waitFor(async () => expect(await output(pg)).toBe("page/foreign"));
+    pg.dispose();
+  });
+
+  it("ends the run under way when its code moves to the other engine, as stopped (D180)", async () => {
+    const engines: FakeEngine[] = [];
+    const scope = scoped(fake("page", engines));
+    const pg = createPlayground({ language: "toy", code: "a()", scope });
+    await pg.ready;
+    const [engine] = engines as [FakeEngine];
+    let end = () => {};
+    engine.over = new Promise((resolve) => (end = resolve));
+    const run = pg.run(undefined, { by: reader });
+    await vi.waitFor(() => expect(engine.produced).toEqual(["run"]));
+    pg.loadText("a()", { provenance: "foreign" });
+    expect(engine.ended).toEqual([expect.objectContaining({ code: "cancelled" })]);
+    end();
+    expect((await run).outputs["run"]).toMatchObject({ status: "cancelled", items: [] });
     pg.dispose();
   });
 

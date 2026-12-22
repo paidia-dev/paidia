@@ -102,13 +102,19 @@ const stopped = () => new PlaygroundError("cancelled", "the run was stopped");
 /** Why a run ends that nobody waits for any more: its worker may take the rest of its time. */
 const givenUp = () => new DOMException("superseded", "AbortError");
 
-/**
- * Ends the runs under way, of one output or of all, as stopped. `left`: the playground goes or is
- * reset, so a run that only followed the code is given up, and costs no other playground a restart.
- */
+/** Stops the runs under way, of one output or of all, and those asked for that have not begun. */
 export function stopRuns(me: Parts, output?: string, left = false): void {
-  const { cancels, controllers, outs } = me.outputs;
+  const { cancels } = me.outputs;
   cancels.set(output, (cancels.get(output) ?? 0) + 1);
+  endRuns(me, output, left);
+}
+
+/**
+ * Ends the runs under way as stopped. `left`: the playground goes, is reset or moves to another
+ * engine, so a run that only followed the code is given up, and costs no other playground a restart.
+ */
+export function endRuns(me: Parts, output?: string, left = false): void {
+  const { controllers, outs } = me.outputs;
   for (const [id, controller] of [...controllers])
     if (output === undefined || id === output)
       controller.abort(left && outs.get(id)?.run?.by === "auto" ? givenUp() : stopped());

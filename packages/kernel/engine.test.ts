@@ -2271,8 +2271,8 @@ describe("a run that is stopped, and those behind it (D180)", () => {
       expect(await other).toEqual({ status: "ok", items: [text("fine")] });
       const [first, again] = sent(uri).slice(-2);
       expect(again?.params).toEqual(first?.params);
-      // Judged again as it is sent, by the text the new workers hold.
-      expect(admit.mock.calls).toEqual([["fine"], ["fine"]]);
+      // Judged again as it is sent.
+      expect(admit).toHaveBeenCalledTimes(2);
     }
     // In the same frame, with what it compiled: the loop said nothing.
     expect(new Set(log)).toEqual(new Set(["start"]));
@@ -2304,7 +2304,8 @@ describe("a run that is stopped, and those behind it (D180)", () => {
   it.each([
     ["one the worker took up", {}],
     ["one that names a session", { session: "main" }],
-    ["one whose text changed since", {}],
+    ["one whose document changed since", {}],
+    ["one with a file beside its text that changed", {}],
     ["an item's action", { item: "i", action: "a" }],
   ])("sends nothing again of %s", async (what, more) => {
     const { engine, open, say, heard } = await inTurn();
@@ -2323,7 +2324,15 @@ describe("a run that is stopped, and those behind it (D180)", () => {
         method: "playground/items",
         params: { request: sent()[0]?.id, items: [text("begun")] },
       });
-    if (what === "one whose text changed since") open(uri, "other");
+    if (what === "one whose document changed since") open(uri, "other");
+    // The page tells the same text again with it (D179).
+    if (what === "one with a file beside its text that changed")
+      engine.sync(
+        METHOD.didChange,
+        { textDocument: { uri, version: 2 }, contentChanges: [{ text: "fine" }] },
+        undefined,
+        { firstLine: 0, codeStart: 0, afterLength: 0, files: [{ name: "lib/x", text: "new" }] },
+      );
     stop();
     await vi.advanceTimersByTimeAsync(STOP_MS);
     await over;

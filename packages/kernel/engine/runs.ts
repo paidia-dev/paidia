@@ -79,9 +79,7 @@ export async function callWorkers<P, R>(
     return runRequest(me, row as never, params as never, options) as Promise<never>;
   let sent: Sent<R>;
   if (row.admits === "check")
-    sent = await onceRunning(me, row as Method, params, options, () =>
-      me.peer.call(row, params, options),
-    );
+    sent = await onceRunning(me, row as Method, options, () => me.peer.call(row, params, options));
   else {
     // A restart replays `initialize` and the documents first: a query waits for it (D147).
     const left = me.workers.restarting ? await held(me, row as Method, params, options) : undefined;
@@ -98,6 +96,15 @@ export async function callWorkers<P, R>(
   return result;
 }
 
+/** Whether the document of a request changed since: the workers hold another version, or another one. */
+function watchDocument(me: EngineParts, row: Method, params: unknown): () => boolean {
+  const uri = row.document?.(params as never);
+  if (uri === undefined) return () => false;
+  const doc = me.documents.open.get(uri);
+  const version = doc?.version;
+  return () => me.documents.open.get(uri) !== doc || doc?.version !== version;
+}
+
 /**
  * Holds a query asked while the workers restart until the restart is over (D147), and gives what
  * is left of its limit. The limit counts from when it was asked: a restart whose workers never get
@@ -112,9 +119,7 @@ async function held(
 ): Promise<number | undefined> {
   const ms = options.timeoutMs ?? row.limits?.timeoutMs;
   const asked = performance.now();
-  const uri = row.document?.(params as never);
-  const doc = uri === undefined ? undefined : me.documents.open.get(uri);
-  const version = doc?.version;
+  const changed = watchDocument(me, row, params);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late =
     ms === undefined
@@ -134,7 +139,7 @@ async function held(
   } finally {
     clearTimeout(timer);
   }
-  if (uri !== undefined && (me.documents.open.get(uri) !== doc || doc?.version !== version))
+  if (changed())
     throw new RpcError(
       ErrorCodes.ContentModified,
       `${row.name}: its document changed while the workers restarted`,
@@ -144,13 +149,12 @@ async function held(
 
 /**
  * Sends a request of `row` once the workers of its roles are ready: after a restart in progress or
- * a first start. It goes at once then: a restart that began between would lose it. The text the
- * workers then hold of its document is admitted first, in the same turn (`admit`).
+ * a first start. It goes at once then: a restart that began between would lose it. It is judged
+ * first, in the same turn (`admit`).
  */
 async function onceRunning<T>(
   me: EngineParts,
   row: Method,
-  params: unknown,
   { signal, admit }: Asking,
   send: () => T,
 ): Promise<T> {
@@ -162,10 +166,7 @@ async function onceRunning<T>(
     const why = me.state.kind === "failed" ? `: ${me.state.reason}` : "";
     throw new Error(`the workers are not running${why}`);
   }
-  if (admit) {
-    const uri = row.document?.(params as never);
-    admit(uri === undefined ? undefined : me.documents.open.get(uri)?.text);
-  }
+  admit?.();
   return send();
 }
 
@@ -214,19 +215,20 @@ export async function runRequest<P extends { output: string }>(
       "the engine was restarted before this run was over: run it again",
       { output: output.id },
     );
-  const uri = (row as Method).document?.(params as never);
   // An item's action, and a run that names a session, need what the workers' memory held (D145).
   const repeats =
     (row as Method) === METHOD.produce && (params as { session?: string }).session === undefined;
-  /** The text the workers held of the document when the run was first sent. */
-  let first: { readonly text: string | undefined } | undefined;
+  /** Whether the document changed since the run was first sent. */
+  let changed: (() => boolean) | undefined;
+  const admit = () => {
+    changed ??= watchDocument(me, row as Method, params);
+    if (changed()) throw restarted();
+    options.admit?.();
+  };
   for (;;) {
-    sent = await onceRunning(me, row as Method, params, options, () => {
-      const text = uri === undefined ? undefined : me.documents.open.get(uri)?.text;
-      first ??= { text };
-      if (first.text !== text) throw restarted();
-      return me.peer.call(row, params, sending);
-    });
+    sent = await onceRunning(me, row as Method, { ...options, admit }, () =>
+      me.peer.call(row, params, sending),
+    );
     try {
       const { status, items = [] } = await sent.result;
       return { status, items };

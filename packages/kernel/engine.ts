@@ -183,11 +183,11 @@ export interface RunLimits {
 /** What a connection says beside a call's parameters. */
 export type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "owner"> & {
   /**
-   * Judges the text the workers hold of the request's document where a check or a run is sent,
-   * in the same turn (`undefined`: none held); it throws to refuse. A sync between the call and the
-   * workers' start changes what they evaluate, so the admission at the call is not enough (D149).
+   * Judges a check or a run in the turn it is sent, each time it is sent; it throws to refuse. What
+   * the workers evaluate, and whose it is, may change between the call and the workers' start or
+   * restart, so the admission at the call is not enough (D149, D180).
    */
-  readonly admit?: ((held: string | undefined) => void) | undefined;
+  readonly admit?: (() => void) | undefined;
 };
 
 /** The handlers of a run, for what its worker sends meanwhile. */
