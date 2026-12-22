@@ -130,12 +130,12 @@ describe("the playgrounds of a page", () => {
     });
   });
 
-  it("build on what depends-on names in the same tree, or say why they cannot run", () => {
+  it("build on the code of what depends-on names in the same tree, or say why they cannot run", () => {
     const cell = (attributes: string, code = "x") =>
       `<paidia-playground ${attributes}>${code}</paidia-playground>`;
     const page = playgroundsOf(
       [
-        cell('id="a" language="x"', "a"),
+        cell('id="a" language="x" notes', "a<template data-after>not theirs</template>"),
         cell('id="b" language="x" depends-on="a"', "b"),
         cell('language="x" depends-on="b a"'),
         cell('language="x" depends-on="nope"'),
@@ -150,12 +150,12 @@ describe("the playgrounds of a page", () => {
     expect(
       page.map((p) => {
         const chain = chainOf(p);
-        return [p.name, "failure" in chain ? chain.failure : chain.uses.map((u) => u.parts.code)];
+        return [p.name, "failure" in chain ? chain.failure : chain.uses.map((u) => u.parts)];
       }),
     ).toEqual([
       ['playground "a"', []],
-      ['playground "b"', ["a"]],
-      ["playground #3", ["a", "b"]],
+      ['playground "b"', [{ code: "a" }]],
+      ["playground #3", [{ code: "a" }, { code: "b" }]],
       ["playground #4", 'this playground depends on "nope", which is not a cell here'],
       ['playground "none"', "it names no language"],
       [

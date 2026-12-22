@@ -38,7 +38,7 @@ import { type Note, readNotes } from "../data/notes.ts";
 import { type Diagnostic, PlaygroundError, type Range, workerFeatures } from "../protocol/index.ts";
 import { templateJson } from "../static/index.ts";
 import { Packages } from "./packages.ts";
-import { asUsed, chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
+import { chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
 import type { PrecomputeOptions } from "./precompute.ts";
 
 export interface AnnotateOptions extends PrecomputeOptions {
@@ -165,7 +165,7 @@ async function answer(
   for (const used of uses)
     if (used.language !== manifest.id && !manifest.aliases.includes(used.language))
       throw new Error(`${where}: a ${used.language} cell cannot be used by a ${manifest.id} cell`);
-  const doc = composeChain([...uses.map((u) => asUsed(u.parts)), parts], manifest);
+  const doc = composeChain([...uses.map((u) => u.parts), parts], manifest);
   const uri = `${dir}main${manifest.extensions[0] ?? ""}`;
   const siblings = (parts.files ?? []).map((f) => ({ uri: `${dir}${f.name}`, text: f.text }));
   for (const file of [...siblings, { uri, text: doc.text }]) pkg.open(file.text, { uri: file.uri });

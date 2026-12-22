@@ -83,7 +83,10 @@ describe("the cells of a session, computed at build time", () => {
       const packages = [await keeping("echo"), await keeping("other")];
       const playgrounds = await echoDirectory({ packages });
       const notebook = [
-        cell('id="a" session="nb"', `${tests("a")}def w`),
+        cell(
+          'id="a" session="nb" notes',
+          `${tests("a")}<template data-after>only its own</template>def w`,
+        ),
         cell('id="b" session="nb" precompute', "use w", "echo-alias"),
         // Another name, another scope, another language: nothing of `nb`'s.
         cell('id="name" session="nb2" precompute', "use w"),

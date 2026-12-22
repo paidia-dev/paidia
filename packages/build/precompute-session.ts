@@ -24,7 +24,7 @@ import type { OutputSnapshot } from "../data/snapshot.ts";
 import { itemsToText } from "../protocol/items-text.ts";
 import { type Item, keepsSession, METHODS, PlaygroundError } from "../protocol/index.ts";
 import { type Entry, type Packages, PrecomputeError } from "./packages.ts";
-import type { Chain, ElementParts, PagePlayground, Used } from "./page.ts";
+import { asUsed, type Chain, type ElementParts, type PagePlayground, type Used } from "./page.ts";
 
 /** A playground of a page that names a session, for `Precomputer.session`. */
 export interface SessionCell {
@@ -368,7 +368,7 @@ const usedBy = (cells: readonly SessionCell[], cell: SessionCell): Used[] =>
   cell.uses.map((u) => {
     if (typeof u !== "number") return u;
     const { language = "", parts } = at(cells, u);
-    return { language, parts };
+    return asUsed(language, parts);
   });
 
 /** Whether a playground's outputs are to be written: it is marked and has none yet. */

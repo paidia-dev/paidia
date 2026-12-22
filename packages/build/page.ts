@@ -37,14 +37,20 @@ export interface ElementParts extends ChainPart {
   argv?: string[];
 }
 
-/** A playground another one builds on (`depends-on`, D92): its language as written, and its parts. */
+/**
+ * A playground another one builds on (`depends-on`, D92): its language as written, and its parts
+ * without the text after its code, which the other does not have in its document (D152).
+ */
 export interface Used {
   language: string;
   parts: ElementParts;
 }
 
-/** The parts of a playground that one building on it has in its document: not the text after its code. */
-export const asUsed = ({ after: _, ...parts }: ElementParts): ElementParts => parts;
+/** A playground as one that builds on it has it. */
+export const asUsed = (language: string, { after: _, ...parts }: ElementParts): Used => ({
+  language,
+  parts,
+});
 
 /** A `<paidia-playground>` of a page. */
 export interface PagePlayground {
@@ -362,7 +368,7 @@ export function chainsOf(page: readonly PagePlayground[]): (playground: PagePlay
     for (const { name, language, parts, unread } of cells) {
       if (unread !== undefined || language === undefined)
         return { failure: `it builds on ${name}, which cannot be read: ${unread}` };
-      uses.push({ language, parts });
+      uses.push(asUsed(language, parts));
     }
     return { cells, uses };
   };

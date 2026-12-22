@@ -58,7 +58,6 @@ import {
 import { templateJson } from "../static/index.ts";
 import { Packages, PrecomputeError } from "./packages.ts";
 import {
-  asUsed,
   chainsOf,
   type ElementParts,
   type PagePlayground,
@@ -354,17 +353,13 @@ export class Precomputer {
     }
   }
 
-  /**
-   * One playground's run: the documents it builds on, then its own, as its manifest composes them.
-   * The text after the code of one it builds on is no part of them, as on the page (D152).
-   */
+  /** One playground's run: the documents it builds on, then its own, as its manifest composes them. */
   async #run(
     pkg: PackageClient,
     parts: ElementParts,
-    built: readonly ElementParts[],
+    uses: readonly ElementParts[],
     inSession?: InSession,
   ): Promise<Ran> {
-    const uses = built.map(asUsed);
     const { timeoutMs, warn } = this.#options;
     const { manifest } = pkg;
     for (const file of parts.files ?? [])
@@ -402,7 +397,7 @@ export class Precomputer {
     if (!inSession) return outputsOf(pkg, text, timeoutMs, warn, parts, plain);
     // What ran in the session is not sent again (D145): the run's text is the rest.
     const { session, left, ran, only } = inSession;
-    const rest = ran ? composeChain([...left.map(asUsed), parts], manifest) : undefined;
+    const rest = ran ? composeChain([...left, parts], manifest) : undefined;
     const kept = rest
       ? sent(rest.firstLine, [{ name: "run", text: rest.text, role: "document" }, ...files])
       : plain;
