@@ -20,6 +20,7 @@ The rest of a site author's pages:
 | [hosts.md](hosts.md) | serving the directory with its headers, per host |
 | [framed-embed.md](framed-embed.md) | a playground in a frame of the playgrounds' host, for a page that runs no element |
 | [remote.md](remote.md) | running engines on a server of the site's own |
+| [accessibility.md](accessibility.md) | what a playground meets of WCAG 2.2 A and AA, criterion by criterion, and what is left to the site |
 | [browsers.md](browsers.md) | what degrades in which browser |
 
 ## Install

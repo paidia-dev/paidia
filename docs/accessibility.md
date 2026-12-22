@@ -1,0 +1,126 @@
+# Accessibility
+
+For a site's author who has to say how a page meets WCAG 2.2: what a playground meets at levels A
+and AA, criterion by criterion, which test holds it, and what is left to the site.
+
+- **The claim is the site's.** WCAG is claimed for whole pages, and a playground is a part of one.
+- **What to claim.** Of the 37 criteria that apply, a playground meets 17, meets 12 in part, and
+  8 have no test. A page that shows what a row marked *partly* names does not meet that criterion.
+  Avoid it as the last column says, or name it in your statement.
+- **How it is checked.** Tests press the keys and run axe-core in Chromium, Firefox and WebKit, with
+  the default look. The contrast of the theme presets is computed. No test uses a screen reader.
+
+The criteria are those of the [W3C's text](https://www.w3.org/TR/WCAG22/), read on 2026-12-22. What
+is marked *measured* was measured by hand on that day: no test holds it.
+
+## The criteria
+
+*Met*: the tests named hold it. *Partly*: the row says what fails. *Not tested*: the code is made
+that way, and no test would tell if it stopped. T1 to T40 are [the tests](#the-tests).
+
+| Criterion | State | How | Tests | The site |
+|---|---|---|---|---|
+| 1.1.1 Non-text Content (A) | partly | The status icon has words. An image of pixels has its `alt`, shown as text where the image fails. An SVG output has an empty `alt`, and a graph is named only by its number of nodes. | T16, T18, T22 | Say in words what an SVG or a graph shows. Look at the `alt` that your packages give their pictures. |
+| 1.3.1 Info and Relationships (A) | partly | Fields have labels; tabs, groups and lists have their roles. Only its colour tells what a program writes to its error stream from the rest. | T3, T12, T20, T28, T29 | If the package names its parts, show the errors as an output of their own (say `run.stderr`). |
+| 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | | Keep that order where you place the parts yourself. |
+| 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | | The same in your text: "press Run", not "the button on the left". |
+| 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | | |
+| 1.4.1 Use of Color (A) | partly | The editor's problems say "Error" or "Warning", and inserted and deleted lines have `+` and `-`. Only colour tells the error stream, how grave a problem in an output's list is, and a marked word in the code. | T3, T23, T25, T37 | Quote a marked word in your text; do not write "the marked word". |
+| 1.4.3 Contrast (Minimum) (AA) | partly | Text reaches 4.5:1 on the code's ground, on the current line, and on checked and linked code, in the default look and each preset. In the default look on a light page it is lower elsewhere (measured, at worst): 3.1:1 on marked, selected and highlighted code, 2.8:1 in hidden code that the reader opens, 3.1:1 in coloured text that a program prints dimmed. | T34, T35 | Keep your own colours at 4.5:1: the theme builder ([styling.md](styling.md)) shows the ratios. Set fainter `--pg-mark` and `--pg-marked`. Set `color-scheme` on a dark page. |
+| 1.4.4 Resize Text (AA) | not tested | Text grows with the page's. At 200 % in a window 1000 px wide, no word of a toolbar or tab is cut (measured in Chromium). | | Leave zooming on in the viewport tag. |
+| 1.4.5 Images of Text (AA) | not tested | A playground draws its own words as text. | | A package's picture may hold words: see 1.1.1. |
+| 1.4.10 Reflow (AA) | partly | At 320 px the page does not scroll sideways: long lines scroll in the code's box, or wrap with `wrap`. In a playground 22rem wide or less, the size of the download is only in Run's name and tooltip. | T8, T26 | Set `wrap` unless the line breaks of the code matter. |
+| 1.4.11 Non-text Contrast (AA) | partly | The status icon reaches 3:1 in each preset; the focus ring has 8:1 in the default look (measured). Too faint (measured): the border of the editor's search and rename fields, 1.4:1, and the tint of the chosen line in its lists, 1.5:1. | T36 | Set a stronger `--pg-border`. |
+| 1.4.12 Text Spacing (AA) | not tested | With the spacing the criterion asks for, no word of a toolbar or tab is cut, 1000 and 320 px wide (measured in Chromium). | | |
+| 1.4.13 Content on Hover or Focus (AA) | partly | The detail of a term in an output closes with Escape, the pointer still on the term. The editor's tooltip with the type of a name does not (measured). | T33 | `disable="hover"` turns that tooltip off (measured); Ctrl/⌘+I still reads the type to a screen reader. |
+| 2.1.1 Keyboard (A) | partly | The controls, the editor, tabs, lists and terms work by key. A table wider than its output cannot be scrolled by key in WebKit, Safari's engine (measured). A leaf of a tree, a node of a graph or a problem in an output marks its code on focus, but only a click scrolls to it. | T1, T3, T6, T9, T16, T28, T33 | Prefer outputs that fit the column. |
+| 2.1.2 No Keyboard Trap (A) | met | Tab indents in the editor; Escape, then Tab, leaves it, and its description says so. With Vim's keys, insert mode takes Escape twice (measured), which the description does not say. | T1, T6, T10 | An editor of your own must let the keyboard out too. |
+| 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. | T7, T40 | |
+| 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 | Offer the input before Run (`inputs="stdin"`): that field has no limit. |
+| 2.2.2 Pause, Stop, Hide (A) | met | The output grows and the status icon turns only during a download or a run, and Stop ends a run. The editor's cursor blinks while the editor has the focus. | T30 | Leave Stop in the toolbar, above all with `autorun`. |
+| 2.3.1 Three Flashes or Below Threshold (A) | not tested | The playground draws nothing that flashes. A program can. | | Show no program that flashes. |
+| 2.4.3 Focus Order (A) | met | The list of problems, the search and the full window give the focus back; a server's question takes it when a press raised it; Reset keeps it. During a run Run cannot be pressed and loses it: the next Tab goes on after Run (measured). | T3, T11, T16, T31 | |
+| 2.4.4 Link Purpose (In Context) (A) | met | A problem's code that is a link names the host it opens. | T23, T24 | Give a cell that others build on a `label`: links to it show that text. |
+| 2.4.6 Headings and Labels (AA) | met | Buttons and fields are named for what they do, and the code's field after its language ("Python code"). | T6, T20 | Put a heading before a playground. Where a page has several, give each a `label`. |
+| 2.4.7 Focus Visible (AA) | met | A ring shows the focus. Tested on the code's box, not on the buttons. | T4 | Keep the ring in a sheet of your own (`--pg-focus`). |
+| 2.4.11 Focus Not Obscured (Minimum) (AA) | not tested | A playground fixes nothing over the page. Filling the window, it keeps the focus inside (T10). | | A sticky header must not cover what has the focus (`scroll-padding`). |
+| 2.5.2 Pointer Cancellation (A) | met | A press counts when it is released on the button it began on. | T17 | |
+| 2.5.3 Label in Name (A) | met | The name of a button holds the words it shows. | T5, T38 | Change words with `messages`: the name follows. The slot `run-label` changes only what is shown. |
+| 2.5.8 Target Size (Minimum) (AA) | met | A button is at least 24 by 24 px, and 44 px tall under a finger. | T26, T27 | The same for controls of your own. |
+| 3.1.2 Language of Parts (AA) | partly | The playground's own words name their language where it is not the page's. What a compiler or a program prints does not, and the frame of a package's renderer is called "Output" on every page. | T15 | Set the page's `lang`: the playground speaks it in [28 languages](styling.md). |
+| 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 | |
+| 3.2.2 On Input (A) | met | The first edit may start the language's tools; the focus stays in the code. | T2 | |
+| 3.2.4 Consistent Identification (AA) | met | A control has the same name in every playground of the page's language. | T13 | |
+| 3.3.1 Error Identification (A) | met | A problem in the code is underlined and said in words. F8 goes to the next, and Ctrl/⌘+Shift+M lists them with their lines. | T3 | |
+| 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 | Say before the code what the reader is to do. |
+| 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 | Whether it offers any is the package's. |
+| 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 | |
+| 4.1.2 Name, Role, Value (A) | partly | Controls, fields, tabs and terms have a name, a role and a state. The parts of an output that link to the code take the focus and have no role. | T5, T6, T28, T33 | |
+| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run, "Copied", a hint and a reset are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). | T2, T9, T14, T16, T18, T20 | |
+
+**Not on the list**, as a playground has none of it or it is the page's own: 1.2.1 to 1.2.5, 1.3.5,
+1.4.2, 2.4.1, 2.4.2, 2.4.5, 2.5.1, 2.5.4, 2.5.7, 3.1.1, 3.2.3, 3.2.6, 3.3.7 and 3.3.8.
+
+## Known limits
+
+- **A growing output** is a live region, and what a browser tells a screen reader of a new line
+  differs (measured on Linux's accessibility bus, D177). Chromium tells the whole text again at each
+  line, Firefox the new line alone, WebKit nothing. The end of the run is said apart in all three.
+- **An outdated output**, one of a run before the reader's last edit, looks as it did, and nothing
+  says that it is outdated. The elements have the state `:state(stale)`. If you style it, say it in
+  words too: a screen reader does not hear that an output is dimmed.
+- **A package's pictures and renderers** are as accessible as their author made them. Look at the
+  outputs of the languages you use.
+- **Content that is not yours**, such as a package or a reader's program: WCAG has a
+  [statement of partial conformance](https://www.w3.org/WAI/WCAG22/Understanding/conformance) for it.
+
+Beyond AA, the preset `contrast` has its texts at 7:1, but for Run's label at 4.5:1 (T35), and the
+status icon turns four times slower for a reader who asks for reduced motion (T19).
+
+## The tests
+
+A change to one of these changes the rows that name it. "Three" is Chromium, Firefox and WebKit;
+"unit" needs no browser.
+
+| | File | Test | Runs in |
+|---|---|---|---|
+| T1 | `tests/access.spec.ts` | Escape, then Tab, leaves the editor, and the editor says so | three |
+| T2 | `tests/access.spec.ts` | the first edit starts the server: hints, Ctrl/⌘+I, the status line, kept edits | three |
+| T3 | `tests/access.spec.ts` | F8 goes through the problems, Ctrl/⌘+I reads one, Ctrl/⌘+Shift+M lists them, Ctrl/⌘+F searches | three |
+| T4 | `tests/editor-rung.spec.ts` | code wider than the box is the keyboard's before the editor is there, and the editor takes the focus | three |
+| T5 | `tests/editor-rung.spec.ts` | editor=none keeps the page's code and downloads no editor, and the rung is live | three |
+| T6 | `tests/editor-rung.spec.ts` | editor=plain: the browser's own field, named, run by its key, Tab and Escape, read-only, a label, the same box | three |
+| T7 | `tests/editor-rung.spec.ts` | a control's key presses it in the editor with the key press, and a key that types still types, on plain and basic (D138) | three |
+| T8 | `tests/element.spec.ts` | every attribute is live: a change does what its row's `live` says (D139) | three |
+| T9 | `tests/exercise.spec.ts` | hints open below the code, one a press, each said once, with focus kept on the button | three |
+| T10 | `tests/expand.spec.ts` | fills the window and goes back: the run, the frames, the focus and the page stay | three |
+| T11 | `tests/expand.spec.ts` | a control elsewhere on the page expands it, and gets the focus back | three |
+| T12 | `tests/files.spec.ts` | …: the files are a row above the code, and the code does not move when it comes | three |
+| T13 | `tests/i18n.spec.ts` | the element's own lang wins, a switch of &lt;html lang&gt; re-renders, and messages override one element | Chromium |
+| T14 | `tests/i18n.spec.ts` | a screen reader hears the status in the page's language | Chromium |
+| T15 | `tests/i18n.spec.ts` | the texts' own language: lang and dir only where it differs from the page's | Chromium |
+| T16 | `tests/indicator.spec.ts` | the code's box stays through download, run, output and Reset; the indicator tells | three |
+| T17 | `tests/indicator.spec.ts` | a press of Run counts, whatever changes before the release | three |
+| T18 | `tests/indicator.spec.ts` | a failure is words below the code and a cross on the indicator, and nothing moves | Chromium |
+| T19 | `tests/indicator.spec.ts` | reduced motion slows the turn instead of stopping it | Chromium |
+| T20 | `tests/input.spec.ts` | stdin, argv and options reach the run; copy and download act on a press, and a foreign package has no download | three |
+| T21 | `tests/input.spec.ts` | a program that asks gets the reader's lines and the end of input; Stop ends the wait; the line takes the focus only for the reader's own run, is never kept, and a page may answer for it | three |
+| T22 | `tests/items-html.spec.ts` | an image of pixels has its box before it decodes, its name, and its text when it is broken or too large | three |
+| T23 | `tests/links.spec.ts` | a run's problems are the editor's, and a code is a link under the one rule for links (D169) | three |
+| T24 | `tests/links.spec.ts` | a code is a link only where its words leave the host in sight, and it opens the host it shows (D115, D169) | Chromium |
+| T25 | `tests/marks.spec.ts` | marks, a diff fence, bands and compare | three |
+| T26 | `tests/narrow.spec.ts` | fits a 320 px screen before and after a run, with every output open | three |
+| T27 | `tests/narrow.spec.ts` | controls are 44 px tall and code is 16 px | Chromium, WebKit |
+| T28 | `tests/panes.spec.ts` | tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its tab | three |
+| T29 | `tests/panes.spec.ts` | parts of one run stand where the page puts them: named, waiting and empty each for itself | three |
+| T30 | `tests/panes.spec.ts` | Stop is heard while a run prints without end, and what it printed is then drawn whole | three |
+| T31 | `tests/remote.spec.ts` | nothing is sent before the reader agrees; the notice names the host and Cancel sends nothing | three |
+| T32 | `tests/session.spec.ts` | the server's format, highlights, folding, references, rename and code actions, by key and by control (D94) | Chromium |
+| T33 | `tests/steps.spec.ts` | the step controls and keys move the checked code on basic; the bar moves nothing; goals, tags and follow | three |
+| T34 | `packages/core/tokens.test.ts` | default text colours reach 4.5:1 on a … page | unit |
+| T35 | `packages/themes/theme.test.ts` | every token has a value, and text reaches its contrast, in … | unit |
+| T36 | `packages/themes/theme.test.ts` | the status indicator's tokens follow the preset, and its marks reach 3:1, in … | unit |
+| T37 | `packages/static/index.test.ts` | shows its lines with their signs, the inserted and deleted ones marked | unit |
+| T38 | `packages/core/locales-gen.test.ts` | a catalogue in the directory is sound, complete and named, and its file name is its language | unit |
+| T39 | `packages/core/features/input-live.test.ts` | says when the run's hold is spent: its time limit runs while it waits | unit |
+| T40 | `packages/core/controls/control.test.ts` | refuses %s with a TypeError that names it | unit |

@@ -57,6 +57,7 @@ A change to one of these updates every place that lists it. `rg` finds the rest.
 | Commands, layout, tools | AGENTS.md's tables, `CONTRIBUTING.md` ("The dev shell"), `modules/dev/devshell.nix`'s menu |
 | A layer, a wall between layers, or a table a feature adds rows to | `docs/architecture.md`, `biome.json` (the rule itself), `.claude/rules/typescript.md` |
 | A page of `docs/` added, moved or removed | the table of readers and the reference list in README, the table of pages at the top of `docs/sites.md` for a site author's page, `llms.txt`, the links to it (`checks.doc-paths` finds a broken one) |
+| A reader's key, the focus, a name, contrast, motion or reflow, or the title of a test that `docs/accessibility.md` names | the criterion's row and the list of tests in `docs/accessibility.md` |
 | The kernel's browser entry (`packages/kernel/index.ts`) | its list in `packages/kernel/index.test.ts`, `docs/decisions/D111.md`, `.claude/rules/typescript.md` (the wall) |
 | A module of the elements that an `import()` loads, or an entry, added, split or moved | its row in `packages/element/modules.ts` (its `entry` and its `needs`, which decide its files, D135), the printed files (below: `docs/modules.md`, the golden lists of the configurations that fetch it); quote the size change that `sizes.ts` prints (who writes `docs/sizes.md`, and when: D131) |
 

@@ -25,6 +25,7 @@ on this repository, read AGENTS.md.
 - [docs/hosts.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/hosts.md): serving a built directory with its headers, per host, and for a host that sends no headers (GitHub Pages)
 - [docs/cli.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/cli.md): the `paidia` command: every command and option (check, site, headers, verify, serve, engines, theme and the rest), as `paidia --help` prints them
 - [docs/remote.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/remote.md): running engines on a server of the site's own, and what a page may ask of it (`configure({ remotes })`, the `remote` attribute, consent, limits, maintenance)
+- [docs/accessibility.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/accessibility.md): what a playground meets of WCAG 2.2 A and AA, criterion by criterion, with the test that holds each, the known limits, and what is left to the site
 - [docs/browsers.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/browsers.md): what degrades in which browser, and how the host chooses a worker's variant
 - [docs/migrating.md](https://raw.githubusercontent.com/paidia-dev/paidia/main/docs/migrating.md): the old names and what replaces them
 

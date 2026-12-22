@@ -83,6 +83,8 @@ store's links.
 - [docs/framed-embed.md](docs/framed-embed.md): a playground in a frame of the playgrounds' host,
   for a page that runs no element.
 - [docs/migrating.md](docs/migrating.md): the old names and what replaces them.
+- [docs/accessibility.md](docs/accessibility.md): what a playground meets of WCAG 2.2 A and AA,
+  criterion by criterion, and what is left to the site.
 - [docs/browsers.md](docs/browsers.md): what degrades in which browser.
 - [docs/modules.md](docs/modules.md) and [docs/sizes.md](docs/sizes.md): every module a page can
   download, and what each weighs.
