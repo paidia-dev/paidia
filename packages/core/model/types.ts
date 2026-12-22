@@ -509,7 +509,7 @@ export type PlaygroundCoreSnapshot = ModelSnapshot &
  */
 export interface Run extends Promise<RunResult>, AsyncIterable<ItemsDetail> {
   readonly id: string;
-  /** Ends this run; the promise settles with status `cancelled`. */
+  /** Ends this run, as the reader's Stop does; the promise settles with status `cancelled` at once. */
   cancel(): void;
 }
 
@@ -535,6 +535,7 @@ export interface RunOptions {
   range?: RangeInput;
   /** The limit per step, in ms (default: each output's own). */
   timeout?: number;
+  /** Gives the run up when aborted: its worker may take the rest of the limit, where `cancel()` ends it within about a second (D180). */
   signal?: AbortSignal;
   /**
    * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"host"`

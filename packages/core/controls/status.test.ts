@@ -138,7 +138,7 @@ describe("the toolbar's activity", () => {
     expect(playgroundActivity(fake({ status: "failed" }), 0, t).kind).toBe("failed");
     expect(playgroundActivity(fake({ status: "timeout" }), 0, t)).toEqual({
       kind: "failed",
-      text: "Stopped: it took too long. The engine was restarted.",
+      text: "Stopped: it took too long.",
     });
     expect(playgroundActivity(fake({ status: "cancelled" }), 0, t).kind).toBe("none");
     expect(playgroundActivity(fake({ status: "error" }), 0, t).kind).toBe("none");
@@ -149,6 +149,11 @@ describe("the toolbar's activity", () => {
     expect(
       outputActivity(fake({ status: "failed", error: { message: "Bad" } }), "run", 0, t).text,
     ).toBe("Could not run: Bad");
+    // Another run's end restarted the engine: the reader's words, not the error's (D180).
+    const error = { code: "engine-restarted", message: "the engine was restarted" };
+    expect(outputActivity(fake({ status: "failed", error }), "run", 0, t).text).toBe(
+      "The engine was restarted. Press Run again.",
+    );
     expect(outputActivity(fake({ status: "ok" }), "run", 0, t).kind).toBe("none");
   });
 });

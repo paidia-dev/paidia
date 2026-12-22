@@ -410,6 +410,7 @@ export function mountPlayground(
     if (statuses.includes("running")) return tr("srRunning");
     if (statuses.includes("timeout")) return tr("srTimedOut");
     if (outputs.some((o) => o.error?.code === "output-too-long")) return tr("outputTooLong");
+    if (outputs.some((o) => o.error?.code === "engine-restarted")) return tr("engineRestarted");
     if (statuses.includes("failed")) return tr("couldNotRun");
     if (statuses.includes("error")) return tr("srError");
     if (statuses.includes("ok")) return tr("srFinished");

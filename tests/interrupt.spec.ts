@@ -3,8 +3,9 @@
  * without yielding, for ever or for the time it says, so it reads no message. Its first variant needs an isolated frame and reads the
  * word there: Stop and the run's time limit end the loop, and the worker goes on with the next run.
  * Chromium isolates that frame by its header. Firefox and WebKit run the second variant, which has
- * no word: the worker is started again, as it was before. On a page its site isolates whole every
- * browser has the word.
+ * no word: the worker is started again, a second after Stop (D180) or at the limit. On a page its
+ * site isolates whole every browser has the word. The package `deaf` is the same with the second
+ * variant alone.
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -27,23 +28,37 @@ test.beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "e2e-interrupt-"));
   const target = join(dir, "package");
   await cp(join(root, "tests", "packages", "interrupt"), target, { recursive: true });
-  await assemble(target, JSON.parse(await readFile(join(target, "source.json"), "utf8")));
+  const source = JSON.parse(await readFile(join(target, "source.json"), "utf8"));
+  const deaf = join(dir, "deaf");
+  await cp(target, deaf, { recursive: true });
+  await assemble(target, source);
+  const [worker] = source.workers;
+  await assemble(deaf, {
+    ...source,
+    id: "deaf",
+    extensions: [".deaf"],
+    workers: [{ ...worker, variants: worker.variants.slice(1) }],
+  });
   const frames = join(dir, "frames");
   await buildFrames(frames);
   const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
   const out = join(dir, "site");
-  await assembleSite({ out, frames, element, packages: [target] });
-  await writeFile(
-    join(out, "page.html"),
-    [
-      "<!doctype html>",
-      '<html lang="en"><head><meta charset="utf-8"><title>Interrupt</title>',
-      '<script type="module" src="/element/define.js"></script></head><body><main>',
-      '<paidia-playground id="a" language="interrupt" base="/">fine</paidia-playground>',
-      '<paidia-playground id="b" language="interrupt" base="/">loop 400</paidia-playground>',
-      "</main></body></html>",
-    ].join("\n"),
-  );
+  await assembleSite({ out, frames, element, packages: [target, deaf] });
+  for (const [page, language] of [
+    ["page", "interrupt"],
+    ["deaf", "deaf"],
+  ])
+    await writeFile(
+      join(out, `${page}.html`),
+      [
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8"><title>Interrupt</title>',
+        '<script type="module" src="/element/define.js"></script></head><body><main>',
+        `<paidia-playground id="a" language="${language}" base="/">fine</paidia-playground>`,
+        `<paidia-playground id="b" language="${language}" base="/">loop 400</paidia-playground>`,
+        "</main></body></html>",
+      ].join("\n"),
+    );
   site = await startTestServer({ dir: out });
   whole = await serveIsolated(out);
 });
@@ -59,7 +74,11 @@ interface El extends HTMLElement {
   run(output: string): Promise<{
     outputs: Record<string, { status: string; items: { data: unknown }[] }>;
   }>;
-  playground: { cancel(): void };
+  playground: {
+    cancel(): void;
+    subscribe(listener: () => void): void;
+    state: { engine: string };
+  };
 }
 
 /** Runs `code` in a playground; what its output says once it is over. `stop`: as soon as it is sent. */
@@ -183,3 +202,33 @@ for (const where of ["on an ordinary page", "on a page isolated whole"] as const
       expect(met).toBe(rounds);
     });
   });
+
+test("Stop on a loop that hears nothing gives the engine back to the other playground's run (D180)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openPage(page, `${site.url}/deaf.html`);
+  const [a, b] = [page.locator("#a"), page.locator("#b")];
+  await expect(a.locator(".cm-content")).toBeVisible();
+  const stopped = run(page, "loop");
+  await expect(a.getByText("looping", { exact: true })).toBeVisible();
+  const other = run(page, "fine", { id: "b" });
+  await expect(b.locator(".pg-stop")).toBeVisible();
+  // What the worker does is over later than what the reader sees.
+  await page.evaluate(() => {
+    const its = window as unknown as { engine: string[] };
+    const { playground } = document.getElementById("a") as El;
+    its.engine = [];
+    playground.subscribe(() => its.engine.push(playground.state.engine));
+  });
+  await a.locator(".pg-stop").click();
+  expect(await stopped).toBe("cancelled");
+  const engine = await page.evaluate(() => (window as unknown as { engine: string[] }).engine);
+  expect(new Set(engine)).toEqual(new Set(["ready"]));
+  await expect(a.locator(".pg-run")).toBeEnabled();
+  await expect(a.getByText("looping", { exact: true })).toBeVisible();
+  // The first run of a worker that is new, which the reader pressed for once.
+  expect(await other).toBe("ok");
+  await expect(b.getByText("run 1", { exact: true })).toBeVisible();
+  expect(await run(page, "fine")).toBe("ok");
+  await expect(a.getByText("run 2", { exact: true })).toBeVisible();
+});

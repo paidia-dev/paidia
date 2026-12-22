@@ -770,14 +770,15 @@ The keys:
 | `running` | `Running` | The step a run is in when it has not named one. |
 | `progress` | `{what}…` | A step in progress: {what} is its name. |
 | `progressTime` | `{what}… {time}` | A step in progress for a while: {what} is its name, {time} how long ("12 s"). |
-| `timedOut` | `Stopped: it took too long. The engine was restarted.` | A run was stopped because it took too long, step and time unknown. |
-| `timedOutOver` | `Stopped: it took too long (over {time}). The engine was restarted.` | A run was stopped: {time} is the limit. |
-| `timedOutStep` | `Stopped: {step} took too long. The engine was restarted.` | A run was stopped: {step} is the step that took too long. |
-| `timedOutStepOver` | `Stopped: {step} took too long (over {time}). The engine was restarted.` | A run was stopped: {step} is the step, {time} the limit. |
+| `timedOut` | `Stopped: it took too long.` | A run was stopped because it took too long, step and time unknown. |
+| `timedOutOver` | `Stopped: it took too long (over {time}).` | A run was stopped: {time} is the limit. |
+| `timedOutStep` | `Stopped: {step} took too long.` | A run was stopped: {step} is the step that took too long. |
+| `timedOutStepOver` | `Stopped: {step} took too long (over {time}).` | A run was stopped: {step} is the step, {time} the limit. |
 | `couldNotRun` | `Could not run.` | A run could not start or crashed. |
 | `couldNotRunWhy` | `Could not run: {message}` | The same with the reason: {message} is what went wrong. |
 | `stopped` | `Stopped.` | The reader stopped a run. |
 | `outputTooLong` | `Stopped: the output was too long.` | A run was stopped because it printed too much, as a loop that prints without end does. What it printed until then stays below. |
+| `engineRestarted` | `The engine was restarted. Press Run again.` | A run ended before it was done, since the program of another playground on the page had to be ended with its engine. |
 | `srRunning` | `Running…` | What a screen reader hears while a run is in progress. |
 | `srTimedOut` | `Stopped: it ran too long.` | What a screen reader hears when a run was stopped for taking too long. |
 | `srError` | `Finished with an error.` | What a screen reader hears when a run ended with an error. |

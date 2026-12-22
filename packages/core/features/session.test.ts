@@ -279,6 +279,22 @@ describe("the session feature", () => {
     expect(await said(a.model)).toBe("session nb: run 1\na: undefined");
     expect(state(a.model)?.lost).toBeUndefined();
   }, 60000);
+
+  it("ends the environment when a stopped run restarts the worker, and says so (D180)", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const other = cell({ code: "hang" });
+    await Promise.all([a.model.ready, other.model.ready]);
+    await said(a.model);
+    const run = other.model.run("session");
+    await vi.waitFor(() => expect(other.model.output("session").status).toBe("running"));
+    run.cancel();
+    expect((await run).outputs["session"]?.status).toBe("cancelled");
+    await vi.waitFor(() => expect(state(a.model)?.lost).toEqual({ cause: "crash" }), 5000);
+    expect(a.model.snapshot.state.stale).toEqual(["session"]);
+    a.model.code = "use a";
+    expect(await said(a.model)).toBe("session nb: run 1\na: undefined");
+  }, 60000);
 });
 
 describe("a session and who wrote the code (D98, D145)", () => {

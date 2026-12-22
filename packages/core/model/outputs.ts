@@ -97,6 +97,23 @@ interface OutState {
 
 const DEBOUNCE_MS = 500;
 
+/** Why a run ends that was stopped: the kernel gives its worker a second to end it (D180). */
+const stopped = () => new PlaygroundError("cancelled", "the run was stopped");
+/** Why a run ends that nobody waits for any more: its worker may take the rest of its time. */
+const givenUp = () => new DOMException("superseded", "AbortError");
+
+/**
+ * Ends the runs under way, of one output or of all, as stopped. `left`: the playground goes or is
+ * reset, so a run that only followed the code is given up, and costs no other playground a restart.
+ */
+export function stopRuns(me: Parts, output?: string, left = false): void {
+  const { cancels, controllers, outs } = me.outputs;
+  cancels.set(output, (cancels.get(output) ?? 0) + 1);
+  for (const [id, controller] of [...controllers])
+    if (output === undefined || id === output)
+      controller.abort(left && outs.get(id)?.run?.by === "auto" ? givenUp() : stopped());
+}
+
 let nextRun = 0;
 
 /** The parts of a `PlaygroundError` an output's snapshot keeps. */
@@ -457,9 +474,7 @@ export function run(me: Parts, outputs?: string | readonly string[], given: RunO
     [undefined, id].some((name) => cancels.get(name) !== before.get(name)) ||
     (outputs === undefined && me.outputs.serial !== serial);
   const result = runMany(me, run, outputs, own({ ...options, signal }), over);
-  return runHandle(me.model, run.id, result, () =>
-    cancel.abort(new DOMException("cancelled", "AbortError")),
-  );
+  return runHandle(me.model, run.id, result, () => cancel.abort(stopped()));
 }
 
 async function runMany(
@@ -619,7 +634,8 @@ async function produce(
   };
   if (extra.action && !info.action) info.action = { id: extra.action.id, item: extra.action.item };
   const options = own(extra.options ?? {});
-  me.outputs.controllers.get(id)?.abort(new DOMException("superseded", "AbortError"));
+  // The reader who presses Run again waits no longer for the older run than after Stop (D180).
+  me.outputs.controllers.get(id)?.abort(info.by === "reader" ? stopped() : givenUp());
   const controller = new AbortController();
   me.outputs.controllers.set(id, controller);
   // What ends this output: a later run or `cancel()`, the caller's signal, the run's ceiling.
@@ -814,7 +830,7 @@ async function produce(
       } satisfies ItemsDetail);
       return snapshotOf(me, id);
     }
-    if (signal.aborted && signal.reason instanceof PlaygroundError)
+    if (signal.reason instanceof PlaygroundError && signal.reason.code === "timeout")
       return finish("timeout", signal.reason);
     if (signal.aborted || (error instanceof DOMException && error.name === "AbortError"))
       return finish("cancelled");

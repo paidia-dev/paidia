@@ -461,6 +461,29 @@ describe("the model: running", () => {
     expect(pg.output("run").items).toEqual([{ kind: "text/plain", data: "run" }]);
   });
 
+  it("stops a run the reader waits for no more, and only gives up one the code left behind (D180)", async () => {
+    const { pg, engine } = rig();
+    const why: string[] = [];
+    engine.handler = (_p, _e, signal) =>
+      new Promise((_r, reject) =>
+        signal?.addEventListener("abort", () => {
+          const { reason } = signal;
+          why.push(reason instanceof PlaygroundError ? reason.code : reason.message);
+          reject(new DOMException("", "AbortError"));
+        }),
+      );
+    for (const options of [{}, {}, { by: reader }]) {
+      void pg.run("run", options);
+      await settle();
+    }
+    pg.cancel();
+    const ended = pg.run("run");
+    await settle();
+    ended.cancel();
+    expect((await ended).outputs["run"]?.status).toBe("cancelled");
+    expect(why).toEqual(["superseded", "cancelled", "cancelled", "cancelled"]);
+  });
+
   it("tells once what a turn brings, before the run is over, and releases what it replaced (D133)", async () => {
     const { pg, engine } = rig();
     const cell = (ref: string): Item => ({

@@ -91,6 +91,7 @@ export function failureText(
   // No variant of the package runs in this browser (D160): the reader's words, not the developer's.
   if (snapshot.error?.code === "no-variant") return t("noVariant");
   if (snapshot.error?.code === "output-too-long") return t("outputTooLong");
+  if (snapshot.error?.code === "engine-restarted") return t("engineRestarted");
   if (snapshot.status === "timeout") {
     const step = snapshot.error?.step;
     const ms = snapshot.error?.ms;

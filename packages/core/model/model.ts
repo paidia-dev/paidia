@@ -98,6 +98,7 @@ import {
   seed,
   sessionName,
   snapshotOf,
+  stopRuns,
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { activate, connectEngine, language, preload, SessionState, unnameAll } from "./session.ts";
@@ -458,11 +459,7 @@ export class Model extends EventTarget {
   }
 
   cancel(output?: string): void {
-    const { cancels } = this.#m.outputs;
-    cancels.set(output, (cancels.get(output) ?? 0) + 1);
-    for (const [id, controller] of [...this.#m.outputs.controllers])
-      if (output === undefined || id === output)
-        controller.abort(new DOMException("cancelled", "AbortError"));
+    stopRuns(this.#m, output);
   }
 
   stop(): void {
@@ -473,7 +470,7 @@ export class Model extends EventTarget {
 
   async reset(options: { by?: By } = {}): Promise<void> {
     const l = this.#m.session.conn;
-    this.cancel();
+    stopRuns(this.#m, undefined, true);
     // This playground's session (D145). Without one there is nothing of its own in the worker to
     // forget, and the others' sessions are not its to end (D98).
     const session = sessionName(this.#m);
@@ -682,7 +679,7 @@ export class Model extends EventTarget {
     this.#m.document.beforeReset = undefined;
     this.#m.document.offCell?.call(this);
     this.#m.document.offCell = undefined;
-    this.cancel();
+    stopRuns(this.#m, undefined, true);
     this.#m.attach.stopWaiting?.call(this);
     this.#m.session.offEngine?.call(this);
     // The code stays what the reader typed: `onDispose` hooks read it after the editor is gone.
