@@ -997,6 +997,29 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
       }
     });
   }
+  // `wrap` changes the editor that is there (D170): its text, selection and undo history stay.
+  const lines = () =>
+    w.evaluate((el) => {
+      const editor = el.shadowRoot?.querySelector(".pg-editor")?.shadowRoot;
+      const [box] = [...(editor?.querySelectorAll(".cm-scroller") ?? [])] as [HTMLElement];
+      const known = window as unknown as { box?: Element };
+      known.box ??= box;
+      return { same: known.box === box, scrolls: box.scrollWidth > box.clientWidth };
+    });
+  await w.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(` ${"wide ".repeat(60)}`);
+  expect(await lines()).toEqual({ same: true, scrolls: true });
+  for (const wrap of [true, false]) {
+    await w.evaluate((el, wrap) => {
+      (el as HTMLElement & { wrap: boolean }).wrap = wrap;
+    }, wrap);
+    await expect.poll(lines).toEqual({ same: true, scrolls: !wrap });
+    await page.keyboard.type(wrap ? "on " : "off");
+  }
+  await expect(w.locator(".cm-content")).toContainText("wide on off");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("ControlOrMeta+z");
+  await expect(w.locator(".cm-content")).toHaveText(/^echo "w"$/);
   // `markers` set as a property gives way for good once the attribute changes (D90).
   expect(
     await w.evaluate((el) => {

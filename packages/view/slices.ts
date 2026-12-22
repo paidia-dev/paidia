@@ -28,9 +28,12 @@ export interface CodeSlice {
   readonly reserve: boolean;
   /**
    * Long lines wrap, as the editor that follows wraps them: the `none` and `plain` rungs do, and
-   * CodeMirror (`basic`, `full`) scrolls them, so the box keeps its height when it arrives (D106).
+   * CodeMirror (`basic`, `full`) if the site asks (`wrap`, D170), else it scrolls them; so the box
+   * keeps its height when it arrives (D106).
    */
   readonly wrap: boolean;
+  /** They wrap beside the place of CodeMirror's line numbers (D170). */
+  readonly numbered: boolean;
   /** Where it scrolls: the name the page gives the editor, and the language's, for its tab stop. */
   readonly label: string | undefined;
   readonly language: string | undefined;
@@ -49,12 +52,14 @@ export const codeSlice =
   (s) => {
     if (s.state.editor !== "none") return undefined;
     const kept = coloured();
-    const wrap = s.editorRung === "none" || s.editorRung === "plain";
+    const field = s.editorRung === "none" || s.editorRung === "plain";
+    const wrap = field || s.wrap;
     return {
       code: s.code,
       tokens: kept !== undefined && kept.code === s.code ? kept.tokens : pg.tokens(),
       reserve: pg.dependsOn.length > 0,
       wrap,
+      numbered: wrap && !field,
       label: wrap ? undefined : pg.label,
       language: wrap ? undefined : s.language?.name,
     };

@@ -53,7 +53,9 @@ information all change; set `--pg-accent` and only the accent does.
   `--pg-radius-small` are derived from it, so changing it changes all of them.
 - **The editor's geometry** (`--pg-line-height`, `--pg-editor-padding-block`,
   `--pg-editor-padding-inline`, `--pg-editor-gutters`, …) lets an editor match a static code
-  block line for line.
+  block line for line. With `wrap` the code before the editor keeps the place of the line numbers
+  (`--pg-pad` and two digits), or none with `--pg-editor-gutters: none`: set that token on the
+  playground or an ancestor, not only inside the editor, so that lines break at the same places.
 
 <!-- tokens:begin -->
 | Token | Light, or derived from | Dark | For |
@@ -523,7 +525,7 @@ and tooltip keep the whole). A toolbar you set, or add controls to in the slot `
 as the tabs do. Long code and wide outputs scroll inside their own box, never the page,
 controls are 44px with a coarse pointer, and code is at least 16px there. The default look has
 no rule that depends on the viewport's width: its media queries are `(pointer: coarse)`, reduced
-motion and forced colours, and its one container query is the toolbar's own. A playground
+motion and forced colours, and its one container query for a size is the toolbar's own. A playground
 sits in a column of any width, so if you add a rule that depends on width, query the
 playground's container, not the viewport. Make the element a container and re-lay it out with
 parts:

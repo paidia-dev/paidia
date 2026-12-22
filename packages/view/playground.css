@@ -627,11 +627,33 @@
     overflow-x: auto;
   }
   /*
-   * Long lines wrap only where the editor that follows does (`none`, `plain`); CodeMirror
-   * (`basic`, `full`) scrolls them. So its arrival moves nothing (D106).
+   * Long lines wrap only where the editor that follows does: `none` and `plain`, and CodeMirror
+   * (`basic`, `full`) with `wrap`, else it scrolls them. So its arrival moves nothing (D106).
    */
   .pg .pg-static.pg-wrap {
     white-space: pre-wrap;
+  }
+  /*
+   * As CodeMirror wraps (D170): its `.cm-lineWrapping` values and tab width, the editor's size with a
+   * coarse pointer, its lines' own padding, and the place of its line numbers (`editor.css`).
+   */
+  .pg .pg-static.pg-numbered {
+    --_gutter: calc(var(--pg-pad, var(--pgd-pad)) + 2ch);
+    padding-inline: 0;
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+    tab-size: 4;
+    @media (pointer: coarse) {
+      font-size: max(16px, var(--pg-font-size-code, var(--pgd-font-size-code)));
+    }
+    @container style(--pg-editor-gutters: none) {
+      --_gutter: 0px;
+    }
+  }
+  .pg-numbered > .pg-line {
+    display: block;
+    margin-inline-start: var(--_gutter);
+    padding-inline: var(--pg-editor-padding-inline, var(--pgd-editor-padding-inline));
   }
   /* Inside: the frame clips what is outside it. */
   .pg .pg-static:focus-visible {

@@ -53,6 +53,11 @@ rest, as a chunk of its own). It is live: `pg.update({ editor: "full" })` raises
 loads what it needs then, lowering it keeps the text. `readOnly` is live too: it changes the editor
 in place, so the selection, the scroll position and the undo history stay.
 
+**Long lines.** `basic` and `full` scroll a long line inside the box; with `wrap` they break it
+(`<paidia-playground wrap>`, `pg.update({ wrap: true })`, live too). The static view and the code
+before the editor break at the same places. `none` and `plain` always wrap. Markdown and
+`upgrade()` cannot set `wrap`.
+
 **What the server's requests look like** (D94): the cursor's name has its
 other places marked (`--pg-highlight-read`, `--pg-highlight-write`), Ctrl-Shift-[ and ] fold and unfold by
 the server's ranges, F2 asks for a new name, Shift-F12 lists the references, Ctrl-. the code actions and

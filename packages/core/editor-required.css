@@ -8,6 +8,10 @@
 :host([hidden]) {
   display: none;
 }
+/* The code drawn before the editor takes no room beside it, until the page takes it out of the host. */
+::slotted(.pg-behind) {
+  position: fixed;
+}
 .pg-sr {
   position: absolute;
   width: 1px;

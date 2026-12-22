@@ -15,8 +15,8 @@
  *   completion and the rest.
  * - **Problems** (`editor/problems.ts`, D169), the server's and a run's, are drawn on both rungs, with
  *   the keys that go to them and list them. Ctrl/⌘+F loads the search (`editor/search.ts`).
- * - **Read-only** is a compartment, reconfigured in place (`setReadOnly`): the selection,
- *   the scroll position and the history stay.
+ * - **Read-only** and **wrapped lines** are compartments, reconfigured in place (`setReadOnly`,
+ *   `setWrap`, D170): the selection, the scroll position and the history stay.
  * - **Remote changes** (`applyRemote`, D37) are transactions marked
  *   `Transaction.remote`, outside the undo history; the selection maps
  *   through them. `onLocalChange` reports every other change.
@@ -90,6 +90,7 @@ import { historyMark } from "./editor/history.ts";
 import { problemsAtCursor, problemsExtension, serverProblems } from "./editor/problems.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
+import { isScrolling } from "./scrolls.ts";
 import { adoptStyles, keepSlot, sheetOf } from "./styles.ts";
 // The default look and what the editor needs whatever the page styles (D76).
 import CSS from "./editor.css?raw";
@@ -637,6 +638,13 @@ export function diagnosticsIn(state: EditorState): Diagnostic[] {
   }));
 }
 
+/**
+ * Long lines wrap (D170). The class gives the line numbers the place that the code drawn before
+ * the editor keeps for them (`editor.css`), so that both break each line at the same place.
+ */
+const wrapExtension = (wrap: boolean): Extension =>
+  wrap ? [EditorView.lineWrapping, EditorView.editorAttributes.of({ class: "pg-wrap" })] : [];
+
 /** Read-only, as CodeMirror and as a screen reader know it. */
 const accessExtension = (readOnly: boolean): Extension =>
   readOnly
@@ -648,6 +656,52 @@ const VIM = { load: () => import("@replit/codemirror-vim").then((m) => m.vim) };
 
 /** Search in the code: its chunk loads at the first Ctrl/⌘+F. */
 const SEARCH = { load: () => import("./editor/search.ts").then((m) => m.openSearch) };
+
+/** What scrolls the host down: the nearest ancestor that does, through shadow roots, or the page. */
+function scrollerOf(host: HTMLElement): Element {
+  const root = document.documentElement;
+  const page = document.scrollingElement ?? root;
+  // The window scrolls in place of the body, unless the root has an `overflow` of its own.
+  const bodyScrolls = getComputedStyle(root).overflowY !== "visible";
+  for (let at: Element | null | undefined = host; at && at !== page; ) {
+    if (
+      at.scrollHeight > at.clientHeight &&
+      /auto|scroll/.test(getComputedStyle(at).overflowY) &&
+      (at !== document.body || bodyScrolls)
+    )
+      return at;
+    at = at.assignedSlot ?? at.parentElement ?? (at.getRootNode() as Partial<ShadowRoot>).host;
+  }
+  return page;
+}
+
+/** What stays where it is on the screen as the editor takes the place of the code drawn before it. */
+interface Kept {
+  readonly scroller: Element;
+  /** The first line of the code in sight, from 0; -1: all are above it, and what follows the code stays. */
+  readonly line: number;
+  readonly at: number;
+}
+
+/**
+ * What the reader sees of a host whose top is out of sight; `undefined` for any other host, and during
+ * a scroll, which keeping the place would end.
+ */
+function keptPlace(host: HTMLElement): Kept | undefined {
+  const scroller = scrollerOf(host);
+  const sight = Math.max(0, scroller.getBoundingClientRect().top);
+  const drawn = [...host.querySelectorAll(":scope > .pg-static > .pg-line")];
+  let { top: at, bottom } = host.getBoundingClientRect();
+  if (!drawn[0] || at >= sight || isScrolling(scroller)) return undefined;
+  const range = document.createRange();
+  const line = drawn.findIndex((element) => {
+    range.selectNodeContents(element);
+    const rect = range.getBoundingClientRect();
+    at = rect.top;
+    return element.textContent?.trim() && rect.height > 0 && rect.bottom > sight;
+  });
+  return { scroller, line, at: line < 0 ? bottom : at };
+}
 
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
@@ -679,6 +733,7 @@ export function createEditor(options: EditorOptions): Editor {
   keepSlot(root);
 
   const access = new Compartment();
+  const wrapping = new Compartment();
   // What a language switch changes: CodeMirror's phrases and the field's name.
   const phrases = new Compartment();
   const field = new Compartment();
@@ -696,6 +751,10 @@ export function createEditor(options: EditorOptions): Editor {
   /** The search's chunk did not load. */
   let noSearch = false;
   const mark = historyMark();
+  const kept = keptPlace(options.host);
+  // A class on the code itself: WebKit does not apply a rule on what is beside its slot to one made before.
+  const drawn = options.host.querySelector(":scope > .pg-static");
+  drawn?.classList.add("pg-behind");
   const view = new EditorView({
     parent,
     root,
@@ -735,6 +794,7 @@ export function createEditor(options: EditorOptions): Editor {
               : state.phrase("No problems"),
         }),
         access.of(accessExtension(options.readOnly ?? false)),
+        wrapping.of(wrapExtension(options.wrap ?? false)),
         EditorView.editorAttributes.of({ part: "editor-view" }),
         phrases.of(EditorState.phrases.of(editorPhrases(t))),
         field.of(fieldAttributes()),
@@ -827,6 +887,46 @@ export function createEditor(options: EditorOptions): Editor {
       ],
     }),
   });
+  /**
+   * Measures the lines before the next paint, by a read that needs them: until it measures, CodeMirror
+   * guesses their heights, and line numbers laid out by the guess can make the box taller.
+   */
+  const measure = () => {
+    view.requestMeasure();
+    view.elementAtHeight(0);
+  };
+  /**
+   * The lines the reader sees stay where the drawn code had them (D170). CodeMirror draws the lines near
+   * the window and guesses the heights of the others, so the code above the window may take another
+   * height than it had: the page scrolls by the difference, and what is drawn then is measured again.
+   */
+  let settled: number | undefined;
+  const settle = () => {
+    measure();
+    if (!kept || !view.dom.isConnected) return;
+    const { scroller, line, at } = kept;
+    // Whoever scrolled since, as a page's `focus()` does, meant to; CodeMirror scrolls as it measures.
+    if (settled !== undefined && scroller.scrollTop !== settled) return;
+    const scroll = (top: number) => {
+      scroller.scrollBy({ top, behavior: "instant" });
+      measure();
+    };
+    const bottom = () => options.host.getBoundingClientRect().bottom;
+    const off = () => {
+      if (line < 0) return bottom() - at;
+      const { doc } = view.state;
+      const { from } = doc.line(Math.min(doc.lines, doc.lineAt(start).number + line));
+      return (view.coordsAtPos(from)?.top ?? view.documentTop + view.lineBlockAt(from).top) - at;
+    };
+    // An editor out of sight is not measured: its end comes into sight for that.
+    if (line < 0) scroll(bottom() - window.innerHeight / 2);
+    for (let round = 0; round < 5 && Math.abs(off()) >= 1; round++) scroll(off());
+    settled = scroller.scrollTop;
+  };
+  // At once, so that another editor made in the same task finds the page in place; and with what the
+  // features add to a new editor.
+  if (kept) settle();
+  queueMicrotask(() => queueMicrotask(settle));
   const extend = extender((spec) => view.dispatch(spec));
   const stopParts = exposeParts(view);
 
@@ -871,6 +971,10 @@ export function createEditor(options: EditorOptions): Editor {
     extend,
     setReadOnly: (readOnly) =>
       view.dispatch({ effects: access.reconfigure(accessExtension(readOnly)) }),
+    setWrap: (wrap) => {
+      view.dispatch({ effects: wrapping.reconfigure(wrapExtension(wrap)) });
+      measure();
+    },
     setPrefix: (prefix) => {
       const next = prefixLayout(prefix);
       if (next.text === layout.text) return;
@@ -978,6 +1082,7 @@ export function createEditor(options: EditorOptions): Editor {
       stopFollowing();
       stopParts();
       view.destroy();
+      drawn?.classList.remove("pg-behind");
       parent.remove();
       description.remove();
       said.remove();

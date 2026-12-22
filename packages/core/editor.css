@@ -235,6 +235,14 @@
   padding: 0 0 0 var(--pg-pad, var(--pgd-pad));
   min-width: 0;
 }
+/*
+ * Wrapped code (docs/plan.md D170): the numbers of up to three digits stand in the pad and two digits,
+ * the place that `static.css` and `playground.css` keep before the editor is there.
+ */
+.cm-editor.pg-wrap .cm-lineNumbers .cm-gutterElement {
+  padding: 0;
+  min-width: calc(var(--pg-pad, var(--pgd-pad)) + 2ch);
+}
 .cm-editor .cm-gutter .cm-gutterElement:not(.cm-activeLineGutter) {
   color: var(--pg-gutter, var(--pgd-gutter));
 }

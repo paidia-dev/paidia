@@ -887,6 +887,58 @@ await writeFile(
   ].join("\n"),
 );
 
+// Wrapped code (D170), where it can break: after spaces at a line's start, between words, within a
+// word wider than the box and beside a tab; two of its lines are marked. In both forms: on `full` and
+// `basic`, a cell with a hidden prelude, a site's code without line numbers; `plain`, which wraps in
+// its own way; and code that scrolls.
+const wrapCode = [
+  "echo first",
+  `        indented ${"several words ".repeat(12)}`,
+  `word ${"unbroken".repeat(24)} end`,
+  `\ttab\tand ${"a tab ".repeat(20)}`,
+  "last",
+].join("\n");
+const wrapBlock = (id: string, more: Record<string, string> = {}) =>
+  renderStatic(
+    {
+      language: "echo",
+      code: wrapCode,
+      markers: "{2} ins={3}",
+      attributes: { id, tabs: "none", ...more },
+    },
+    { base: "/" },
+  );
+/** The page's author wraps, not the block's: the renderer takes no `wrap` from its content. */
+const wrapped = (html: string) => html.replace("<paidia-playground", "<paidia-playground wrap");
+await writeFile(
+  join(out, "static-wrap.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+    "<title>Playgrounds wrapped code test</title>",
+    '<link rel="stylesheet" href="/static-wrap.css">',
+    '<link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    wrapped(wrapBlock("wrap-full")),
+    wrapped(wrapBlock("wrap-basic", { editor: "basic" })),
+    wrapped(wrapBlock("wrap-cell", { "depends-on": "wrap-full" })),
+    wrapped(wrapBlock("wrap-unnumbered")),
+    wrapped(wrapBlock("wrap-plain", { editor: "plain" })),
+    `<pre id="wrap-attached-pre"><code class="language-echo">${wrapCode}</code></pre>`,
+    '<paidia-playground id="wrap-attached" attach wrap base="/" tabs="none"></paidia-playground>',
+    wrapBlock("scrolls"),
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+await writeFile(
+  join(out, "static-wrap.css"),
+  "body { margin: 0; }\n#wrap-unnumbered { --pg-editor-gutters: none; --pg-editor-padding-inline: 1em 0; }\n",
+);
+
 // A precomputed output under a site's own interface tokens (D80): another size, font, line height
 // and spacing than the defaults, on a page with its own body text size and line height.
 await writeFile(
@@ -1215,6 +1267,14 @@ await writeFile(
     '<pre id="attached-bare-pre"><code class="language-echo">echo "static five"</code></pre>',
     '<paidia-playground id="attached-bare" attach base="/" chrome="none"></paidia-playground>',
     '<p id="after-attached-bare">after the bare attach</p>',
+    // Wrapped (D170), in both forms: a word wider than the box after spaces at the line's start.
+    '<paidia-playground id="long" wrap language="echo" base="/" tabs="none">',
+    `<pre><code>echo "long"\n        ${"long".repeat(60)} end</code></pre>`,
+    "</paidia-playground>",
+    '<p id="after-long">after the wrapped code</p>',
+    `<pre id="attached-long-pre"><code class="language-echo">echo "long"\n        ${"long".repeat(60)} end</code></pre>`,
+    '<paidia-playground id="attached-long" attach wrap base="/" tabs="none"></paidia-playground>',
+    '<p id="after-attached-long">after the wrapped attach</p>',
     '<pre id="site-pre"><code><span class="pg-t-keyword">echo</span> "no playground"</code></pre>',
     "</main></body>",
     "</html>",

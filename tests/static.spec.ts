@@ -13,15 +13,24 @@ import { hex } from "../packages/core/contrast.ts";
 import { TOKENS } from "../packages/core/tokens.ts";
 import { Fences } from "../packages/markdown/fences.ts";
 import { customValues, resolveAll } from "../packages/themes/theme.ts";
-import { FULL, servePage } from "./sites.ts";
+import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
 // Tall enough for every playground of static.html to be seen, so each asks for its editor.
-test.use({ viewport: { width: 1280, height: 1100 } });
+test.use({ viewport: { width: 1280, height: 1400 } });
 
 const rgb = (value: string) => `rgb(${hex(value).join(", ")})`;
 
 /** The playgrounds of static.html. */
-const FORMS = ["wrap", "attached", "classed", "bare", "trail", "attached-bare"];
+const FORMS = [
+  "wrap",
+  "attached",
+  "classed",
+  "bare",
+  "trail",
+  "attached-bare",
+  "long",
+  "attached-long",
+];
 const AFTER = FORMS.map((id) => `after-${id}`);
 
 test.describe("with scripts off", () => {
@@ -539,23 +548,25 @@ const heights = (browser: Browser, width: number, path = "static-height.html") =
 /**
  * `read` of a page at a viewport width: with scripts off; mounted with the editors' chunks held,
  * the code drawn by the view (`.pg-static`); and with the editors. The viewport is tall enough for
- * every playground to be seen, so each asks for its editor.
+ * every playground to be seen, so each asks for its editor. With `hasTouch` the pointer is coarse
+ * (but in Firefox, whose touch Playwright does not emulate).
  */
 async function phases<R>(
   browser: Browser,
   width: number,
   path: string,
   read: (page: Page, phase: Phase) => Promise<R>,
+  hasTouch = false,
 ): Promise<Record<Phase, R>> {
-  const viewport = { width, height: 3000 };
-  const off = await browser.newContext({ javaScriptEnabled: false, viewport });
+  const viewport = { width, height: 5000 };
+  const off = await browser.newContext({ javaScriptEnabled: false, viewport, hasTouch });
   const before = await (async () => {
     const page = await off.newPage();
-    await page.goto(`${FULL}/${path}`);
+    await openPage(page, `${FULL}/${path}`);
     return read(page, "before");
   })();
   await off.close();
-  const on = await browser.newContext({ viewport });
+  const on = await browser.newContext({ viewport, hasTouch });
   const page = await on.newPage();
   // CodeMirror's chunk and the plain field's are held until the view's own drawing is measured.
   let release = () => {};
@@ -568,7 +579,7 @@ async function phases<R>(
     await held;
     await route.continue();
   });
-  await page.goto(`${FULL}/${path}`);
+  await openPage(page, `${FULL}/${path}`);
   await expect(page.locator("paidia-playground .pg-run").first()).toBeVisible();
   for (const output of await page.locator("paidia-playground:has(> .pg-static-output)").all())
     await expect(output.locator(".pg-output")).toBeVisible();
@@ -585,6 +596,278 @@ async function phases<R>(
   await on.close();
   return { before, mounted, after };
 }
+
+/**
+ * The code of each playground of the page as it is drawn: the text and the start of each line on the
+ * screen, how far its box scrolls sideways, and whether the box is a tab stop. With the editor, also
+ * how far each line number stands from the top of its line.
+ */
+const readCode = (page: Page, phase: Phase) =>
+  page.evaluate(
+    (phase) =>
+      Object.fromEntries(
+        [...document.querySelectorAll("paidia-playground")].map((e) => {
+          const drawn = e.shadowRoot?.querySelector(".pg-editor");
+          const box = {
+            before: e.querySelector("pre") ?? e.previousElementSibling,
+            mounted: drawn?.querySelector(".pg-static"),
+            after: drawn?.shadowRoot?.querySelector(".cm-scroller, textarea"),
+          }[phase] as Element;
+          const code = box.querySelector(".cm-content") ?? box;
+          const lines: { text: string; left: number }[] = [];
+          let top = Number.NEGATIVE_INFINITY;
+          const range = document.createRange();
+          const walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+          for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text) {
+            if (node.parentElement?.closest("button, .pg-prelude-reserve, .pg-sr")) continue;
+            for (let i = 0; i < node.length; i++) {
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const rect = range.getClientRects()[0];
+              if (!rect || node.data[i] === "\n") continue;
+              if (Math.abs(rect.top - top) > 4) lines.push({ text: "", left: rect.left });
+              top = rect.top;
+              (lines.at(-1) as { text: string }).text += node.data[i];
+            }
+          }
+          const tops = (selector: string) =>
+            [...box.querySelectorAll(selector)]
+              .filter((e) => getComputedStyle(e).visibility !== "hidden" && e.textContent !== "")
+              .map((e) => e.getBoundingClientRect().top);
+          const starts = tops(".cm-line:not(:has(button, .pg-prelude-reserve))");
+          return [
+            e.id,
+            {
+              lines,
+              scrolls: box.scrollWidth - box.clientWidth,
+              stop: box.getAttribute("tabindex") === "0",
+              numbers: tops(".cm-lineNumbers .cm-gutterElement").map(
+                (at, i) => at - (starts[i] ?? Number.NaN),
+              ),
+              mark: box.querySelector(".pg-line-mark")?.getBoundingClientRect().height,
+            },
+          ];
+        }),
+      ),
+    phase,
+  );
+
+test("wrapped code breaks at the same places with scripts off, before the editor and in it (D170)", {
+  tag: "@cross-browser",
+}, async ({ browser }) => {
+  const WRAPPED = ["wrap-full", "wrap-basic", "wrap-cell", "wrap-unnumbered", "wrap-attached"];
+  for (const width of [800, 320]) {
+    const seen = await phases(
+      browser,
+      width,
+      "static-wrap.html",
+      async (page, phase) => ({
+        code: await readCode(page, phase),
+        heights: await readHeights(page),
+      }),
+      width === 320,
+    );
+    for (const phase of ["before", "mounted", "after"] as const) {
+      for (const id of WRAPPED) {
+        const label = `${id} ${phase} at ${width}`;
+        const now = seen[phase].code[id];
+        const first = seen.before.code[id];
+        expect(now?.scrolls, label).toBe(0);
+        expect(now?.stop, label).toBe(false);
+        expect(now?.lines.length, label).toBeGreaterThan(8);
+        expect(
+          now?.lines.map((l) => l.text),
+          label,
+        ).toEqual(first?.lines.map((l) => l.text));
+        for (const [i, line] of (now?.lines ?? []).entries())
+          expect(
+            Math.abs(line.left - (first?.lines[i]?.left as number)),
+            `${label}: ${line.text}`,
+          ).toBeLessThanOrEqual(1);
+      }
+      // `plain` wraps as it does without `wrap`.
+      for (const id of width === 320 ? WRAPPED : [...WRAPPED, "wrap-plain"])
+        expect(
+          Math.abs((seen[phase].heights[id] as number) - (seen.before.heights[id] as number)),
+          `${id} ${phase} at ${width}`,
+        ).toBeLessThanOrEqual(1);
+      // Beside them, code without `wrap` keeps one line on the screen for each of its own.
+      expect(seen[phase].code["scrolls"]?.lines).toHaveLength(5);
+      expect(seen[phase].code["scrolls"]?.scrolls).toBeGreaterThan(0);
+    }
+    expect(seen.mounted.code["scrolls"]?.stop).toBe(true);
+    // A marked line's mark covers all of it, and the numbers stand as far apart as their lines.
+    const { before, after } = { before: seen.before.code, after: seen.after.code };
+    for (const id of ["wrap-full", "wrap-basic", "wrap-cell"]) {
+      expect(after[id]?.mark).toBeCloseTo(before[id]?.mark as number, 0);
+      const numbers = after[id]?.numbers ?? [];
+      expect(numbers).toHaveLength(5);
+      for (const off of numbers)
+        expect(Math.abs(off - (numbers[0] as number)), id).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+/** A wrapped program of so many lines, every fifth a long one, drawn before it is seen. */
+const longProgram = (id: string, lines: number) => {
+  const code = Array.from({ length: lines }, (_, i) =>
+    i % 5 === 2 ? `line ${i} ${"wide words ".repeat(20)}` : `line ${i}`,
+  ).join("\n");
+  return `<paidia-playground id="${id}" wrap load="eager" language="echo" base="/" tabs="none"><pre><code>${code}</code></pre></paidia-playground>`;
+};
+const longPage = (...rest: string[]) =>
+  [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>place</title>',
+    '<link rel="stylesheet" href="/element/static.css"><link rel="stylesheet" href="/place.css">',
+    '<script type="module" src="/element/define.js"></script></head><body><main>',
+    ...rest,
+    "</main></body></html>",
+  ].join("\n");
+
+/** Opens `body` at `/place.html` with `css`, whose editors wait until the returned function is called. */
+async function openHeld(page: Page, body: string, css = ""): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/element\/editor-[\w-]{8}\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await serveFile(page, `${FULL}/place.css`, "text/css", css);
+  await servePage(page, `${FULL}/place.html`, body);
+  await openPage(page, `${FULL}/place.html`);
+  return release;
+}
+
+test("the lines in the window stay as the editor of longer code arrives, and what follows the code (D170)", {
+  tag: "@cross-browser",
+}, async ({ browser, browserName }) => {
+  // Two more above it, whose editors arrive with it: each scrolls the page, and is no scroll to wait for.
+  const body = longPage(
+    longProgram("above", 60),
+    longProgram("higher", 60),
+    longProgram("long", 200),
+    `<p id="after">after</p><pre>${"\n".repeat(200)}</pre>`,
+  );
+  /** The first line in the window, its place there, and the place of what follows the code. */
+  const read = (page: Page) =>
+    page.evaluate(() => {
+      const host = document.getElementById("long")?.shadowRoot?.querySelector(".pg-editor");
+      const drawn = host?.querySelectorAll(".pg-static > .pg-line") ?? [];
+      const lines =
+        drawn.length > 0 ? drawn : (host?.shadowRoot?.querySelectorAll(".cm-line") ?? []);
+      const range = document.createRange();
+      const after = document.getElementById("after")?.getBoundingClientRect().top as number;
+      for (const line of lines) {
+        range.selectNodeContents(line);
+        const { top, bottom } = range.getBoundingClientRect();
+        if (bottom > 0 && top < innerHeight)
+          return { line: /line \d+/.exec(line.textContent ?? "")?.[0], top, after: 0 };
+      }
+      return { line: undefined, top: 0, after };
+    });
+  for (const at of [
+    "in the code",
+    "after it",
+    "where the page puts the cursor",
+    // WebKit opens this page at its top again.
+    ...(browserName === "webkit" ? [] : ["where the browser puts the page back"]),
+    "in a body that scrolls",
+  ]) {
+    const context = await browser.newContext({ viewport: { width: 700, height: 900 } });
+    const page = await context.newPage();
+    const scrolls = at === "in a body that scrolls";
+    const release = await openHeld(
+      page,
+      body,
+      scrolls ? "html { overflow: hidden } body { height: 100vh; margin: 0; overflow: auto }" : "",
+    );
+    const element = page.locator("#long");
+    await expect(element.locator(".pg-editor > .pg-static")).toBeVisible();
+    await element.evaluate(async (e, inside) => {
+      // Each is seen once, which makes it load its editor.
+      for (const each of document.querySelectorAll("paidia-playground")) {
+        each.scrollIntoView();
+        for (let i = 0; i < 2; i++) await new Promise((next) => requestAnimationFrame(next));
+      }
+      const { top, height } = e.getBoundingClientRect();
+      const box = getComputedStyle(document.body).overflowY === "auto" ? document.body : window;
+      box.scrollBy(0, top + (inside ? height / 2 : height + 50));
+    }, at !== "after it");
+    if (at === "where the browser puts the page back") {
+      const place = await page.evaluate(() => scrollY);
+      await page.reload();
+      await expect(element.locator(".pg-editor > .pg-static")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(place, -1);
+    }
+    const before = await read(page);
+    const focused = at === "where the page puts the cursor";
+    if (focused)
+      await element.evaluate((e) =>
+        (e as HTMLElement & { focus(options: { at: "start" }): void }).focus({ at: "start" }),
+      );
+    release();
+    for (const id of ["above", "higher", "long"])
+      if (at !== "where the browser puts the page back" || id === "long")
+        await expect(page.locator(`#${id} .cm-content`), `${id}, ${at}`).toBeAttached();
+    await page.waitForTimeout(500);
+    const after = await read(page);
+    expect(after.line, at).toBe(focused ? "line 0" : before.line);
+    if (!focused) {
+      expect(Math.abs(after.top - before.top), at).toBeLessThanOrEqual(1);
+      expect(Math.abs(after.after - before.after), at).toBeLessThanOrEqual(1);
+    }
+    // An option that makes the editor again: the drawn code stands there for a moment, and the
+    // reader stays in the code.
+    if (at === "in the code") {
+      await element.evaluate((e) => e.setAttribute("label", "Another name"));
+      await expect(element.locator(".cm-content")).toHaveAttribute("aria-label", "Another name");
+      await page.waitForTimeout(500);
+      expect((await read(page)).line, "made again").toBeDefined();
+    }
+    await context.close();
+  }
+});
+
+test("a smooth scroll goes where it was going when the editors it passed arrive on the way (D170)", {
+  tag: "@cross-browser",
+}, async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 700, height: 900 },
+    reducedMotion: "no-preference",
+  });
+  const page = await context.newPage();
+  const release = await openHeld(
+    page,
+    longPage('<a href="#end">to the end</a>', longProgram("long", 60), '<h2 id="end">End</h2>'),
+    "html { scroll-behavior: smooth } #end { margin: 9000px 0 3000px }",
+  );
+  const element = page.locator("#long");
+  await expect(element.locator(".pg-editor > .pg-static")).toBeVisible();
+  await page.getByRole("link").click();
+  await page.waitForFunction(
+    () => (document.getElementById("long")?.getBoundingClientRect().bottom ?? 0) < 0,
+  );
+  release();
+  await expect(element.locator(".cm-content")).toBeAttached();
+  // At rest: the same place twice, half a second apart.
+  let place = Number.NaN;
+  await expect
+    .poll(
+      async () => {
+        const before = place;
+        place = await page.evaluate(() => scrollY);
+        return place - before;
+      },
+      { intervals: [500] },
+    )
+    .toBe(0);
+  // Not at the heading itself: the code above it took another height on the way.
+  const off = await page.locator("#end").evaluate((e) => e.getBoundingClientRect().top);
+  expect(Math.abs(off)).toBeLessThan(400);
+  await context.close();
+});
 
 test.describe("a playground is as tall with scripts off as once mounted (D80)", () => {
   // Within 1 px in every phase: the static view, the view's own drawing, the editor (D106).

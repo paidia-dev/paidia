@@ -216,6 +216,26 @@ describe("the view's parts", () => {
     view.off();
   });
 
+  it("the code wraps where the editor that follows will, beside its numbers only in CodeMirror (D170)", () => {
+    const pg = rig();
+    const drawn = () => {
+      const slice = codeSlice(pg, () => undefined)(pg.snapshot);
+      return [slice?.wrap, slice?.numbered, slice?.label !== undefined];
+    };
+    pg.update({ label: "The code" });
+    for (const editor of ["none", "plain", "basic", "full"] as const)
+      for (const wrap of [false, true]) {
+        pg.update({ editor, wrap });
+        const field = editor === "none" || editor === "plain";
+        // It is named as a tab stop only where it scrolls.
+        expect(drawn(), `${editor} ${wrap}`).toEqual([
+          field || wrap,
+          !field && wrap,
+          !field && !wrap,
+        ]);
+      }
+  });
+
   it("stops drawing once disposed", async () => {
     const pg = rig();
     const view = parts(pg);

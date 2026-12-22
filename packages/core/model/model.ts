@@ -215,10 +215,10 @@ export class Model extends EventTarget {
   /**
    * Changes what a page may change on a live playground (`PlaygroundUpdate`): where edits are
    * kept (a new `storageKey` loads that key's program at once), `share`, `start`, `label`,
-   * `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `argv`, `inputs`, `session`
+   * `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `argv`, `inputs`, `session`
    * (the next run names it).
-   * `readOnly` and `editor` change the editor in place (D114: the selection, scroll and history
-   * stay; a higher rung loads its chunk now, a lower one keeps the text); the editor is made
+   * `readOnly`, `wrap` and `editor` change the editor in place (D114: the selection, scroll and
+   * history stay; a higher rung loads its chunk now, a lower one keeps the text); the editor is made
    * again for `label` and `disable`.
    */
   update(given: PlaygroundUpdate): void {
@@ -237,6 +237,7 @@ export class Model extends EventTarget {
     if ("keymap" in changes) void this.#m.attach.editor?.setKeymap(changes.keymap ?? "default");
     if ("readOnly" in changes || "editor" in changes)
       this.#m.attach.editor?.setReadOnly(readOnly(this.#m));
+    if ("wrap" in changes) this.#m.attach.editor?.setWrap?.(changes.wrap === true);
     if ("editor" in changes) rungChanged(this.#m);
     void loadWanted(this.#m);
     const host = this.#m.attach.host;

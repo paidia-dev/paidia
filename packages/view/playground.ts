@@ -572,6 +572,7 @@ export function mountPlayground(
     );
     staticCode.classList.toggle("pg-reserve", slice.reserve);
     staticCode.classList.toggle("pg-wrap", slice.wrap);
+    staticCode.classList.toggle("pg-numbered", slice.numbered);
     const { code, tokens } = slice;
     // One element per line, its line feed in it, so that a hidden line takes its feed with it.
     const lines: Node[][] = [[]];

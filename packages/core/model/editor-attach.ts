@@ -15,6 +15,7 @@ import type { ExtensionSlot } from "../editor/extend.ts";
 import type { LinesModule, PlainEditor } from "../editor/plain.ts";
 import type { MessageKey } from "../i18n.ts";
 import { lineFeeds } from "../dedent.ts";
+import { watchScrolls } from "../scrolls.ts";
 import { codeChanged, editorPrefix, historyMoved, localChange, trust } from "./document.ts";
 import { asError } from "./errors.ts";
 import type { CodeLines, Disposer, EditorContext, EditorPart, LinesContext } from "./feature.ts";
@@ -171,6 +172,7 @@ export function attach(
     me.attach.staticLines = { host, shown: options.lines, lines: undefined };
   }
   linesPartsChanged(me);
+  watchScrolls();
   if (options.defer || editorRung(me) === "none") return Promise.resolve();
   const mode = me.model.load;
   if (mode === "eager" || me.attach.editor) return needEditor(me).then(() => undefined);
@@ -589,6 +591,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     language: l.grammar,
     readOnly: readOnly(me),
     ...(options.keymap ? { keymap: options.keymap } : {}),
+    ...(options.wrap === true ? { wrap: true } : {}),
     ...(options.label === undefined ? {} : { label: options.label }),
     name: l.manifest.name,
     ...(l.manifest.editor?.indentUnit ? { indent: l.manifest.editor.indentUnit } : {}),
