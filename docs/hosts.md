@@ -17,8 +17,9 @@ it and fails on a frame with no policy or two, a frame document that is not the 
 named by its content, another script or element, another kind's policy), a page policy that does
 not allow the page sources `headers.json` lists (`frame-src 'self'`, `connect-src 'self'`,
 `script-src 'self'`, `img-src blob:`) or that limits no frame, a missing blob, an `index.json`
-path that leaves its directory, and a rule the host would refuse (too many, too long, or the
-reserved header name). A page with a playground limits its frames when one of its policies (from
+path that leaves its directory, and a rule the host would refuse (too many, too long, the
+reserved header name, or a pattern the host does not take: a second `*` on Cloudflare; on Netlify a
+`:name` that does not start its segment, or one with a `*` in the same segment). A page with a playground limits its frames when one of its policies (from
 `_headers` or its meta element) has `frame-src`, else `child-src`, else `default-src`, with no
 source that allows any host: not `*`, a scheme alone (`https:`) or a host `*` (`https://*`). Without
 that the page loses the second guard behind each frame's own policy (below), and `verify` names

@@ -22,7 +22,7 @@
  *   - each package has a variant that can run there: one whose every variant needs `threads` fails
  *     where no isolated frame is served (D160);
  *   - nothing detaches a header a host reserves, and the header file is
- *     within the host's rule and line limits;
+ *     within the host's rule and line limits and holds no pattern the host does not take;
  *   - the pages that hold a playground allow, in their own policy (a header
  *     or a meta element), the sources `headers.json` lists for pages, and
  *     limit where a frame loads from: `frame-src` (or `child-src`, or
@@ -125,6 +125,15 @@ export type Check = (loaded: Loaded) => Promise<Finding[]> | Finding[];
 /** Rule and line limits of the hosts that have them (Cloudflare's `_headers`). */
 const LIMITS: Partial<Record<Host, { rules: number; line: number }>> = {
   cloudflare: { rules: 100, line: 2000 },
+};
+
+/** Patterns a host's `_headers` does not take, and what it does (docs/plan.md D142, read 2026-12-22). */
+const REFUSED: Partial<Record<Host, readonly (readonly [RegExp, string])[]>> = {
+  cloudflare: [[/\*.*\*/, "one * in a pattern"]],
+  netlify: [
+    [/[^/]:[A-Za-z]/, "a placeholder only at the start of a segment"],
+    [/\/:[A-Za-z][^/]*\*/, "no * beside a placeholder in one segment"],
+  ],
 };
 
 /** Headers a host refuses to have detached, or answers with a joined value (docs/plan.md D17). */
@@ -599,7 +608,10 @@ const metaPagesCheck: Check = async ({ site, base, prefix, dir, host }) => {
   return findings;
 };
 
-/** `_headers`: there, within the host's limits, and detaching no header the host reserves. */
+/**
+ * `_headers`: there, within the host's limits, with no pattern the host does not take, and
+ * detaching no header the host reserves.
+ */
 const headersFileCheck: Check = async ({ site, host }) => {
   if (host === "nginx" || host === "caddy" || host === "none") return [];
   const findings: Finding[] = [];
@@ -616,6 +628,12 @@ const headersFileCheck: Check = async ({ site, host }) => {
     findings.push(
       fail("_headers lines", `a line has ${longest} characters, ${host} takes ${limits.line}`),
     );
+  for (const { pattern, line } of blocks)
+    for (const [refused, takes] of REFUSED[host] ?? [])
+      if (refused.test(pattern))
+        findings.push(
+          fail("_headers pattern", `line ${line} (${pattern}): ${host} takes ${takes}`),
+        );
   for (const block of blocks)
     for (const name of block.detach)
       if (RESERVED.includes(name.toLowerCase()))

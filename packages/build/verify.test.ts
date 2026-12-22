@@ -162,11 +162,27 @@ describe("verifySite", () => {
     }
   });
 
-  it("fails a detach of a reserved header, and a file over the host's limits", async () => {
+  it("fails a detach of a reserved header, a pattern the host does not take, and a file over its limits", async () => {
     const reserved = await site((parts) => {
       parts.headers += "\n/x\n  ! X-Content-Type-Options\n";
     });
     expect((await failures(reserved)).map((f) => f.check)).toContain("_headers detach");
+    const patterns = await site((parts) => {
+      parts.headers += ["/a/*/b/*", "/a/x:lang", "/a/:lang*", "/a/:lang/*", "/times/*:00"]
+        .map((pattern) => `\n${pattern}\n  A: b`)
+        .join("");
+    });
+    const refused = async (host: "cloudflare" | "netlify") =>
+      (await failures(patterns, { base: "/paidia/", host })).map((f) =>
+        f.check === "_headers pattern" ? f.message?.replace(/^line \d+ /, "") : f.check,
+      );
+    expect(await refused("cloudflare")).toEqual([
+      "(/a/*/b/*): cloudflare takes one * in a pattern",
+    ]);
+    expect(await refused("netlify")).toEqual([
+      "(/a/x:lang): netlify takes a placeholder only at the start of a segment",
+      "(/a/:lang*): netlify takes no * beside a placeholder in one segment",
+    ]);
     const many = await site((parts) => {
       parts.headers += Array.from({ length: 100 }, (_, i) => `\n/r${i}\n  A: b`).join("");
     });
