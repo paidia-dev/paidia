@@ -66,6 +66,7 @@ export type { VariantOption } from "../data/variant.ts";
 export type { AutorunFacts } from "../sandbox/switch.ts";
 export { diagnoseSandbox } from "./diagnosis.ts";
 export type { EngineState } from "./engine.ts";
+export type { Prepared } from "./engine/handle.ts";
 export { prepareEngine } from "./engine/load.ts";
 export type { GrammarSource } from "./grammar.ts";
 export { isReaderPress, PRESS_MS } from "./reader.ts";

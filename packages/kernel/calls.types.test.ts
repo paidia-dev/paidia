@@ -1,6 +1,7 @@
 /**
- * The types of `Calls` (`connection.ts`), held by the calls its users write: `tsc` checks this file
- * (`lint`), and nothing in it is sent. A function below is never run.
+ * The types of `Calls` (`connection.ts`), held by the calls its users write, and of a connection's
+ * members that admit nothing: `tsc` checks this file (`lint`), and nothing in it is sent. A
+ * function below is never run.
  */
 import { describe, expectTypeOf, it } from "vitest";
 import {
@@ -10,6 +11,7 @@ import {
   type PageRequest,
   type ProduceParams,
   type ProduceResult,
+  type Role,
 } from "../protocol/index.ts";
 import { method } from "../protocol/methods.ts";
 import { position, range } from "../protocol/outputs.ts";
@@ -25,12 +27,26 @@ import {
   union,
 } from "../protocol/schema.ts";
 import type { By, Why } from "./admit.ts";
-import type { CallOptions, Calls, Handshake } from "./connection.ts";
+import type { CallOptions, Calls, Connection, Handshake } from "./connection.ts";
 import { type Disposer, serve } from "./peer.ts";
 
 const uri = "playground:///p1/main";
 const textDocument = { uri };
 const at = { line: 0, character: 4 };
+
+describe("what a connection does with no admission (D175)", () => {
+  it("makes a package ready: it takes no document, no text and no act of the reader", () => {
+    type Preload = Connection["preload"];
+    expectTypeOf<Preload>().parameters.toEqualTypeOf<
+      ["files" | "engine", readonly Role[], () => boolean]
+    >();
+    expectTypeOf<Preload>().returns.resolves.toEqualTypeOf<{
+      readonly ready: boolean;
+      readonly again?: Promise<void>;
+    }>();
+    expectTypeOf<Connection["onDownload"]>().toEqualTypeOf<(handler: () => void) => () => void>();
+  });
+});
 
 describe("what the kernel sends for its connection", () => {
   it("a run, with what the worker sends meanwhile", () => {

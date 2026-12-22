@@ -11,6 +11,9 @@
  * - `initialize(params, why)`: the start of a session with the workers.
  * - `call`, `tell`, `on`: what the page asks, what it tells, what it serves.
  *
+ * `preload(stage, roles)` alone asks no admission: it downloads and starts what the package is, and
+ * nothing of any document (D175).
+ *
  * A connection of the page's engine refuses a foreign document in each of these paths
  * (`foreign-engine`): foreign code runs in an engine of its own (D109 row 7).
  *
@@ -19,6 +22,7 @@
  * the reader's agreement to send code there). Nothing in a connection is a port, a frame or a
  * window: those stay in closures here.
  */
+import type { PreloadStage } from "../data/preload.ts";
 import {
   type ContextFile,
   formatIssues,
@@ -62,6 +66,7 @@ import {
   rowOf,
   type Serving,
 } from "./engine/rows.ts";
+import type { Prepared } from "./engine/handle.ts";
 import { autorunGate, type Language, type Registry, registry } from "./registry.ts";
 
 /** A document's text going to the workers (LSP's text synchronisation). */
@@ -124,7 +129,7 @@ export interface OpenOptions {
 export interface PackageFacts extends Readonly<CatalogEntry> {
   /** The variant the reader would get, and its size in bytes with every role's workers. */
   readonly download: Readonly<{ variant: number; runtime: string; bytes: number }>;
-  /** What the reader downloads for these roles, a file two workers list counted once (D113). */
+  /** What the reader downloads for these roles, a file two workers list counted once (D113); nothing once all of it came ahead of a start (D175). */
   downloadOf(roles: readonly Role[]): Readonly<{ variant: number; runtime: string; bytes: number }>;
 }
 
@@ -205,6 +210,19 @@ export interface Connection extends Calls, Handshake {
     why: Why,
     options?: { roles?: readonly Role[] },
   ): Promise<void>;
+  /**
+   * Makes the package ready ahead of the reader (D175), for a start of `roles`: `files` downloads
+   * its files, `engine` then starts its workers, which wait and are told nothing. No act of the
+   * reader and no document is part of it, and to everything else here the engine has not started:
+   * its `state` stays as it is, and the first admitted start takes what is there. Refused without
+   * a word for a foreign package or document, on the site's remote and with Save-Data; `engine`
+   * also where the page's switch lets nothing run unasked, with one warning, and its files still
+   * come. `there` says whether the playground that asks is still in the page: another package gets
+   * the place of an engine that waits for none. Resolves with what came of it; never rejects.
+   */
+  preload(stage: PreloadStage, roles: readonly Role[], there: () => boolean): Promise<Prepared>;
+  /** `handler` is called when `package.downloadOf` changed though the state did not: files came ahead of a start. */
+  onDownload(handler: () => void): () => void;
   /** Sends this connection's document to the workers; nothing once the connection is closed. */
   sync(message: DocumentSync, why: Why): void;
   /** A value kept for the engine until it stops; `close` ends it then. */
@@ -780,6 +798,9 @@ function connect(
         throw error;
       });
     },
+    preload: async (stage, roles, there) =>
+      closed ? { ready: false } : l.engine.preload(stage, roles, there),
+    onDownload: (handler) => l.engine.onDownload(handler),
     sync: (message, why) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
       if (closed) return;

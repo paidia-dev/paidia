@@ -120,6 +120,12 @@ export function fakeLanguage(options: {
 }): unknown {
   // An engine made for a test says no more than the test needs; the kernel's own has it all.
   if (!("call" in options.engine)) Object.assign(options.engine, byRows(options.engine as Told));
+  // The handle's alone: nothing is made ready ahead of a test's engine (D175).
+  if (!("preload" in options.engine))
+    Object.assign(options.engine, {
+      preload: async () => ({ ready: false }),
+      onDownload: () => () => {},
+    });
   const agreed = new Set<string>();
   /** The keys an autorun's text is kept under (D123). */
   const autorun = new Set<string>();
