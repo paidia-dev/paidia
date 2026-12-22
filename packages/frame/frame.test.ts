@@ -260,13 +260,13 @@ describe("the frame's count of a run (D133)", () => {
 
   /** A worker sent the runs 1 and 2, each of at most 3 items and `length` characters. */
   async function running(length = 1000) {
+    // The clock stands still, from before the worker starts: only the timer ends the frame's gathering.
+    vi.spyOn(performance, "now").mockReturnValue(0);
     const frame = connectedFrame(PLAIN_POLICY);
     const worker = await frame.start("w", {});
     for (const id of [1, 2]) frame.tell({ type: "run", worker: "w", id, items: 3, length });
     // The port hands messages on in order: what was told before a start that was seen was read.
     await frame.start("after", {});
-    // The clock stands still: only the timer ends the frame's gathering.
-    vi.spyOn(performance, "now").mockReturnValue(0);
     /** Every message handed to the page, in order. */
     const handed = () => frame.heard.flatMap((m) => m.messages ?? m.message ?? []);
     /** How many of a run's items' messages came together, each time. */
@@ -308,11 +308,23 @@ describe("the frame's count of a run (D133)", () => {
   });
 
   it("holds up no first item for the empty list that said that its run begins", async () => {
-    const { worker, together } = await running();
-    for (const count of [0, 1, 1]) worker.say(items(1, count));
-    await vi.waitFor(() => expect(together()).toEqual([1, 1, 1]));
-    // By the timer: the clock stands still.
-    expect(worker.stopped).toBe(false);
+    for (const [counts, gathered] of [
+      [
+        [0, 1, 1, 1],
+        [1, 1, 2],
+      ],
+      // Empty lists after the first say nothing: they wait as items do.
+      [
+        [0, 0, 0, 0],
+        [1, 1, 2],
+      ],
+    ] as const) {
+      const { worker, together } = await running();
+      for (const count of counts) worker.say(items(1, count));
+      // The last ones by the timer: the clock stands still.
+      await vi.waitFor(() => expect(together()).toEqual(gathered));
+      expect(worker.stopped).toBe(false);
+    }
   });
 
   it("stops a worker that sends too many other messages in a second, on either port (D180)", async () => {
@@ -320,15 +332,18 @@ describe("the frame's count of a run (D133)", () => {
       method: "playground/progress",
       params: { request: 1, step: "x" },
     });
-    let now = performance.now();
     // Long ones count for more: four of the longest a second, and no fifth.
     const long = step.padEnd(16 * 1024 * 1024);
     for (const [flood, most] of [
       [step, 5000],
       [{ any: "value" }, 5000],
+      [items(2, 0), 5000],
       [long, 4],
     ] as const) {
-      const { worker, heard, handed } = await running();
+      const { worker, heard, handed } = await running(MAX_TEXT);
+      // The empty list that says that a run begins is counted with its run.
+      worker.say(items(2, 0));
+      let now = 0;
       for (let second = 0; second < 2; second++) {
         now += 1000;
         vi.spyOn(performance, "now").mockReturnValue(now);

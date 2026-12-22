@@ -17,7 +17,7 @@
  *   once it handed on the message that went past. The page counts the same and
  *   ends the run; but a page that draws after each message hardly gets to its
  *   own count while a loop posts one a line.
- * - It stops a worker that sends more than `MAX_OTHERS` of any other messages, or
+ * - It stops a worker that sends more than `MAX_OTHERS` messages with no item, or
  *   fewer long ones, in a second (docs/plan.md D180): behind a loop of them, neither the page's word
  *   to stop it nor the reader's press gets its turn.
  * - It writes a worker's interrupt word when the page stops a run (docs/plan.md
@@ -110,8 +110,9 @@ type CompileOptions = ModuleRequest["options"];
 const MAX_ASKED = 64;
 
 /**
- * The most messages of one worker in a second that are no items of a run (docs/protocol.md §4.5). A
- * long one counts again for each `OTHER_LENGTH` of its text.
+ * The most messages of one worker in a second that hold no item of a run (docs/protocol.md §4.5),
+ * but for the empty list that says that one begins. A long one counts again for each `OTHER_LENGTH`
+ * of its text.
  */
 const MAX_OTHERS = 5000;
 const OTHER_LENGTH = 16 * 1024;
@@ -127,6 +128,9 @@ interface Left {
   items: number;
   length: number;
   sent: number;
+  /** Whether a list came for it, and whether the last one was empty and not the first. */
+  begun: boolean;
+  idle: boolean;
 }
 
 /** A policy that lets the frame compile WebAssembly: `wasm` and `eval`, not `plain`. */
@@ -170,7 +174,7 @@ interface Running {
   length: number;
   handed: number;
   timer: ReturnType<typeof setTimeout> | undefined;
-  /** How many messages came since `since`, a second ago at most, that are no items of a run. */
+  /** How many messages came since `since`, a second ago at most, that `MAX_OTHERS` counts. */
   others: number;
   since: number;
   /** Its interrupt word, made by its bootstrap before the package's code ran (D165). */
@@ -253,6 +257,8 @@ function counted({ runs, stopped }: Running, text: string): Left | undefined {
   const items = said.params?.items;
   const left = runs.get(said.params?.request as number);
   if (left === undefined || !Array.isArray(items)) return undefined;
+  left.idle = left.begun && items.length === 0;
+  left.begun = true;
   left.items -= items.length;
   left.length -= text.length;
   left.sent += items.length;
@@ -447,7 +453,7 @@ export function serve(frame: Window): void {
     workers.delete(id);
   };
 
-  /** Counts a message that is no item of a run. True past the bound: the worker is stopped then. */
+  /** Counts a message that holds no item of a run. True past the bound: the worker is stopped then. */
   const floods = (id: string, running: Running, length = 0): boolean => {
     const now = performance.now();
     if (now - running.since >= 1000) {
@@ -544,8 +550,8 @@ export function serve(frame: Window): void {
       if (workers.get(id) !== running) return;
       const text: unknown = event.data;
       const left = typeof text === "string" ? counted(running, text) : undefined;
-      if (left === undefined && floods(id, running, typeof text === "string" ? text.length : 0))
-        return;
+      const length = typeof text === "string" ? text.length : 0;
+      if ((left === undefined || left.idle) && floods(id, running, length)) return;
       if (typeof text !== "string") return;
       if (running.stopped.size > 0) interruptStopped(running);
       if (left === undefined) {
@@ -563,8 +569,8 @@ export function serve(frame: Window): void {
       // A loop leaves the timer no turn, so the time is looked at with each message too.
       if (past || performance.now() - running.handed >= wait) handOn(id, running);
       else running.timer ??= setTimeout(() => handOn(id, running), wait);
-      // An empty list says that the run begins (docs/protocol.md §4.4): its first items wait for nothing.
-      if (left.sent === 0) running.handed = -Infinity;
+      // A first empty list says that the run begins (docs/protocol.md §4.4): its first items wait for nothing.
+      if (left.sent === 0 && !left.idle) running.handed = -Infinity;
       if (!past) return;
       // The page ends the run by its own count, at that message. Where it counts less (an item
       // that does not fit), it hears of a worker that failed.
@@ -596,9 +602,13 @@ export function serve(frame: Window): void {
         start(data.worker, data.entry, data.module, data.files, data.interrupt);
         break;
       case "run":
-        workers
-          .get(data.worker)
-          ?.runs.set(data.id, { items: data.items, length: data.length, sent: 0 });
+        workers.get(data.worker)?.runs.set(data.id, {
+          items: data.items,
+          length: data.length,
+          sent: 0,
+          begun: false,
+          idle: false,
+        });
         break;
       case "send":
         workers.get(data.worker)?.worker.postMessage(data.message);

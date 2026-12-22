@@ -75,7 +75,7 @@ addEventListener("message", function (event) {
   // `loop` never ends, `loop 400` after so many ms, and says from when to when it ran; `print 50`
   // says a line so many times; `ask` waits for a line until it is stopped; `wait` never answers and
   // hears no Stop; `post <url>` posts there once, and says nothing for two seconds; `flood steps`,
-  // `flood values` and `flood long` post for ever what is no item.
+  // `flood values`, `flood long` and `flood empty` post for ever what holds no item.
   var program = documents[uri].trim().split(" ");
   var print = function (text) {
     send({ method: "playground/items", params: { request: m.id, items: [item(text)] } });
@@ -90,9 +90,12 @@ addEventListener("message", function (event) {
     return setTimeout(answer, 2000, m.id, { result: { status: "ok", items: [] } });
   }
   computes(m.id);
+  // The shortest that is counted as the run's: more of them come in a second than of any other.
+  var empty = JSON.stringify({ params: { request: m.id, items: [] } });
   if (program[0] === "flood")
     for (var step = "x".repeat(program[1] === "long" ? 1e6 : 100); ; )
       if (program[1] === "values") postMessage({ x: step });
+      else if (program[1] === "empty") postMessage(empty);
       else send({ method: "playground/progress", params: { request: m.id, step: step } });
   var said = [item("run " + runs)];
   if (program[0] === "print") for (var i = 0; i < program[1]; i++) print("line " + i);

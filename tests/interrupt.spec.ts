@@ -278,12 +278,12 @@ test("Stop on a loop that hears nothing gives the engine back to the other playg
   await expect(a.getByText("run 2", { exact: true })).toBeVisible();
 });
 
-test("a loop that posts what is no item ends with its worker, and the page goes on (D180)", {
+test("a loop that posts what holds no item ends with its worker, and the page goes on (D180)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   await openPage(page, `${site.url}/deaf.html`);
   await expect(page.locator("#a .cm-content")).toBeVisible();
-  for (const flood of ["steps", "values", "long"]) {
+  for (const flood of ["steps", "values", "long", "empty"]) {
     expect(await run(page, `flood ${flood}`), flood).toBe("failed");
     expect(await run(page, "fine", { id: "b" }), flood).toBe("ok");
     await expect(page.locator("#b").getByText("run 1", { exact: true })).toBeVisible();

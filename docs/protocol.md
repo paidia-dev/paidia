@@ -635,7 +635,7 @@ and judges each message a worker sends before it uses it.
 | more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, ends the run as too much output does |
 | more than 20,000 items, or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, the message that went past the bound is not shown, and the package's workers are terminated at once and started again (§4.4, from step 3), unless it was the answer |
 | more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
-| more than 5000 messages in a second that are no items of a run, or values that are no string; a long one counts again for each 16 KiB | stops the worker, as one that failed (§4.4) |
+| more than 5000 messages in a second that hold no item of a run (a `playground/items` with none counts too, but for a run's first), or values that are no string; a long one counts again for each 16 KiB | stops the worker, as one that failed (§4.4) |
 | more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input` | answers `InvalidRequest` (-32600) |
 | an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
 | an item that does not fit its kind (§5.3) | leaves out that item and keeps the others |
