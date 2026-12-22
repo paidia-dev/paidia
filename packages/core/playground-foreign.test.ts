@@ -751,17 +751,12 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
 
   it("is foreign again after `undoReset()`, whatever the net of foreign texts holds (D171)", async () => {
     const { pg } = await made(true);
-    await pg.reset();
-    expect(pg.provenance).toBe("page");
-    expect(await pg.undoReset()).toBe(true);
-    expect([pg.code, pg.provenance]).toEqual(["evil()", "foreign"]);
-    await expect(pg.run()).rejects.toEqual(refused);
     // Whose it was is kept beside the text, not looked up in the net: as if that had forgotten it.
     const has = vi.spyOn(foreignTexts, "has").mockReturnValue(false);
     await pg.reset();
     await pg.undoReset();
     has.mockRestore();
-    expect(pg.provenance).toBe("foreign");
+    expect([pg.code, pg.provenance]).toEqual(["evil()", "foreign"]);
     await expect(pg.run()).rejects.toEqual(refused);
     pg.dispose();
   });
@@ -782,7 +777,12 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     await a.reset();
     await a.undoReset();
     expect([a.code, a.provenance, b.provenance]).toEqual(["tab()", "page", "foreign"]);
-    for (const pg of [a, b]) pg.dispose();
+    // Nobody said it again at the undo: where the site's script copies `b`'s text, it is foreign.
+    const { pg: c } = await made(false);
+    c.code = b.code;
+    expect(c.provenance).toBe("foreign");
+    await expect(c.run()).rejects.toEqual(refused);
+    for (const pg of [a, b, c]) pg.dispose();
   });
 
   it("is the site's again after Reset when it is the site's very text", async () => {

@@ -227,7 +227,9 @@ const TRUST: readonly Provenance[] = ["page", "reader", "foreign"];
  * editor may throw, or an extension of the site's may filter the change: the old text stays what it
  * was. A foreign text is remembered as it is given and as it is when it is replaced, since an undo
  * or the site may bring it back. With nothing stated, one of those is foreign: a site's tabs or undo
- * button read it and set it again (D115). Any other text is the site's.
+ * button read it and set it again (D115). Any other text is the site's. `said`: somebody says now
+ * whose it is; an undo only puts back what was said (D171), which another playground's link may have
+ * contradicted since, so it takes no text out of the page's foreign ones.
  */
 export function load(
   me: Parts,
@@ -235,6 +237,7 @@ export function load(
   given: string,
   stated: Provenance | undefined,
   write?: (editor: EditorAdapter) => void,
+  said = true,
 ): void {
   const next = lineFeeds(given);
   const was = me.document.provenance;
@@ -242,7 +245,8 @@ export function load(
   if (was === "foreign") foreignTexts.add(me.model.code);
   const provenance = stated ?? (foreignTexts.has(next) ? "foreign" : "page");
   // Before the write: the editor may hold the text another way.
-  foreignTexts[provenance === "foreign" ? "add" : "delete"](next);
+  if (provenance === "foreign") foreignTexts.add(next);
+  else if (said) foreignTexts.delete(next);
   me.session.conn?.admission.dropCarry();
   if (TRUST.indexOf(provenance) > TRUST.indexOf(was)) provenanceIs(me, provenance);
   setCode(me, by, next, write);
