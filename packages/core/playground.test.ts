@@ -2194,6 +2194,41 @@ describe("the model: the remote's consent (D93)", () => {
     expect(r.pg.state.remote?.status).toBe("consent");
   });
 
+  it("takes the agreement to a foreign text for the files told with it too (D179)", async () => {
+    const files = [{ name: "lib.toy", text: "lib()" }];
+    const r = rig({ files });
+    r.engine.remote = { name: "run", host: "run.example.org" };
+    r.engine.remoteWorkers = ["w"];
+    r.engine.negotiated = { host: [], worker: ["documentContext"] };
+    await r.pg.ready;
+    r.pg.applyChanges([{ from: 0, to: 0, insert: "q" }]);
+    await r.pg.run("run", { by: readerToken({ named: "label" }) });
+    expect(r.pg.state.remote).toMatchObject({ status: "consent", asks: 1 });
+    expect(r.engine.sent.join()).not.toContain("lib()");
+    await r.pg.run("run", { by: readerToken({ named: "question" }) });
+    expect(r.pg.output("run").status).toBe("ok");
+    expect(r.engine.sent.join()).toContain("lib()");
+    // Another file is asked for again, and neither it nor the text beside it goes before the answer.
+    const told = r.engine.sent.length;
+    r.pg.update({ files: [{ name: "lib.toy", text: "other()" }] });
+    await r.pg.run("run", { by: reader });
+    expect(r.pg.state.remote).toMatchObject({ status: "consent", asks: 2 });
+    expect([r.engine.sent.length, r.engine.produced.length]).toEqual([told, 1]);
+    // An autorun's text goes with the page's files, before its run (D123), and with no later one.
+    const auto = await withRemote({ files });
+    auto.engine.negotiated = { host: [], worker: ["documentContext"] };
+    await auto.pg.run("run", { by: mintAutorun() });
+    expect(auto.engine.produced).toHaveLength(1);
+    expect(auto.engine.sent.join()).toMatch(/"lib\(\)".*didOpen/);
+    auto.pg.update({ files: [{ name: "lib.toy", text: "other()" }] });
+    auto.pg.live = "all";
+    for (let i = 0; i < 10; i++) await settle();
+    await auto.pg.run("run", { by: "host" });
+    expect(auto.engine.sent.join()).not.toContain("other()");
+    expect(auto.engine.produced).toHaveLength(1);
+    expect(auto.pg.state.remote).toMatchObject({ status: "consent" });
+  });
+
   it("names an element as the question's button only by the caller's own key", async () => {
     const r = rig();
     r.engine.remote = { name: "run", host: "run.example.org" };

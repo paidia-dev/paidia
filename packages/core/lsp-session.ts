@@ -162,8 +162,11 @@ export interface LspLink extends Pick<Calls, "call" | "on"> {
     params: Readonly<Record<string, unknown>>,
     timeoutMs: number,
   ): Promise<{ readonly capabilities?: Readonly<Record<string, unknown>> | undefined }>;
-  /** Tells the server the document's text; `false` when it was held back (a foreign text not admitted, D115). */
-  sync(message: DocumentSync): boolean;
+  /**
+   * Tells the server the document's text; `false` when it was held back (a foreign text not
+   * admitted, D115). `text` is the whole text the message leaves, none for a close.
+   */
+  sync(message: DocumentSync, text?: string): boolean;
 }
 
 export interface ConnectionOptions {
@@ -402,12 +405,9 @@ export class LspSession {
   /** Opens the document at the server with its text now, unless the link holds it back. */
   #open(): void {
     const text = this.#text;
-    this.#opened = this.#link.sync({
-      method: "textDocument/didOpen",
-      params: {
-        textDocument: { uri: this.uri, languageId: this.languageId, version: this.#version, text },
-      },
-    });
+    const { uri, languageId } = this;
+    const params = { textDocument: { uri, languageId, version: this.#version, text } };
+    this.#opened = this.#link.sync({ method: "textDocument/didOpen", params }, text);
     if (!this.#opened) return;
     this.#sent = text;
     this.#sentAt = Date.now();
@@ -470,11 +470,14 @@ export class LspSession {
     if (this.#timer === undefined) this.#timer = setTimeout(() => this.flush(), FLUSH_MS);
   }
 
-  /** Sends what the server has not heard; what the link holds back stays unsent, for the next flush. */
-  flush(): void {
+  /**
+   * Sends what the server has not heard; what the link holds back stays unsent, for the next flush.
+   * `again`: also a text it has heard, whole, for what the link tells with it changed (D179).
+   */
+  flush(again = false): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
-    if (this.#closed || this.synced) return;
+    if (this.#closed || (this.synced && !again)) return;
     if (!this.#opened) {
       this.#open();
       return;
@@ -497,10 +500,8 @@ export class LspSession {
           ]
         : [{ text: after }];
     const version = this.#version + 1;
-    const sent = this.#link.sync({
-      method: "textDocument/didChange",
-      params: { textDocument: { uri: this.uri, version }, contentChanges: content },
-    });
+    const params = { textDocument: { uri: this.uri, version }, contentChanges: content };
+    const sent = this.#link.sync({ method: "textDocument/didChange", params }, after);
     if (!sent) return;
     this.#version = version;
     this.#sent = after;

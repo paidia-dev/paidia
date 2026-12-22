@@ -256,10 +256,10 @@ export const lsp = /* @__PURE__ */ coreFeature({
         link.state("off");
         if (diagnostics().length > 0) reported([]);
       },
-      sync: (text) => {
+      sync: (text, again) => {
         if (!session) return false;
         give(session, text);
-        session.flush();
+        session.flush(again);
         return true;
       },
       open: () => session !== undefined,

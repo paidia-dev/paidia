@@ -514,8 +514,9 @@ function connect(
   /**
    * An autorun toward a worker of `roles` on the remote: its own text may go there from now on,
    * and every other page text is weighed (D109 row 4, D123); a text that changed since its
-   * admission is refused. The reader's agreement is not recorded. Gives what takes the text's
-   * key back, for a start that fails.
+   * admission is refused. What goes with the text (the page's files, D179) goes too, or the text
+   * alone. The reader's agreement is not recorded. Gives what takes the keys back, for a start
+   * that fails.
    */
   const autorunToRemote = (why: Why, roles: readonly Role[]): Disposer | undefined => {
     if (l.engine.remote === undefined || !isAutorun(why.by) || !reachesRemote(roles))
@@ -526,7 +527,10 @@ function connect(
         `autorun was refused: only the text it was admitted with goes to ${l.engine.remote.host}`,
       );
     const d = why.document;
-    return l.autoran(admissionKey(d.text, contextOf(d)));
+    const kept = [contextOf(d), []].map((context) => l.autoran(admissionKey(d.text, context)));
+    return () => {
+      for (const take of kept) take();
+    };
   };
 
   const admitting: Connection["admission"] = Object.freeze({
@@ -570,6 +574,8 @@ function connect(
       if (key !== undefined) {
         if (!press.asked.has(host)) return false;
         l.allowRemote(key);
+        // What goes with the text (D179) was agreed to with it: the text may go alone too.
+        l.allowRemote(admissionKey(d?.text ?? "", []));
       } else {
         if (!press.hosts.has(host)) return false;
         l.allowRemote();

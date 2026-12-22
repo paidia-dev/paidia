@@ -150,6 +150,13 @@ describe("the session's document", () => {
         textDocument: { uri: URI, version: 2 },
         contentChanges: expected,
       });
+      // The same text again, whole, where what goes with it changed (D179).
+      session.flush(true);
+      await settle();
+      expect(server.seen.at(-1)?.params).toMatchObject({
+        textDocument: { uri: URI, version: 3 },
+        contentChanges: [{ text: "abXd" }],
+      });
       session.close();
       await settle();
       expect(server.seen.at(-1)?.method).toBe("textDocument/didClose");

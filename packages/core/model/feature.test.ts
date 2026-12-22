@@ -853,6 +853,102 @@ describe("hidden text after the code and files beside it (D152)", () => {
   });
 });
 
+describe("the files beside the code, told with the document (D179)", () => {
+  /** What the worker heard of the document since the last look: each message's name, version, text and files. */
+  function looks(heard: Said[]) {
+    let seen = 0;
+    return () => {
+      const news = heard
+        .slice(seen)
+        .filter((m) => /Context$|didOpen$|didChange$/.test(m.method ?? ""));
+      seen = heard.length;
+      return news.map(({ method, params }) => [
+        method?.split("/")[1],
+        params.textDocument.version,
+        params.files ?? params.textDocument.text ?? params.contentChanges[0].text,
+      ]);
+    };
+  }
+  const lib = (text: string) => [{ name: "lib.toy", text }];
+
+  it("are told before the text, with where the code is, and again with the same text when one changes", async () => {
+    const file = { text: "lib()" };
+    const { model, heard } = spokenModel({ setup: "s()\n" }, answers, {}, ["documentContext"]);
+    const notes = model.use(suffixed({ provenance: "page" }, file));
+    // A run refuses this name; the language server is told the others (a worker that takes no files is sent none).
+    model.use(
+      third("acme.bad", (host) =>
+        host.document.contribute(() => ({
+          files: [{ name: "../x", text: "", provenance: "page" }],
+        })),
+      ),
+    );
+    const news = looks(heard);
+    await model.run("run");
+    expect(news()).toEqual([
+      ["documentContext", 1, lib("lib()")],
+      ["didOpen", 1, "s()\na\ncheck()\n"],
+    ]);
+    expect(heard.find((m) => m.method === "playground/documentContext")?.params).toMatchObject({
+      ...{ firstLine: 1, codeStart: 4, afterLength: 9 },
+    });
+    // Nothing of it changes with the code.
+    model.loadText("ab");
+    await model.run("run");
+    expect(news()).toEqual([["didChange", 2, "s()\nab\ncheck()\n"]]);
+    file.text = "lib(2)";
+    notes.invalidate();
+    await vi.waitFor(() =>
+      expect(news()).toEqual([
+        ["documentContext", 3, lib("lib(2)")],
+        ["didChange", 3, "s()\nab\ncheck()\n"],
+      ]),
+    );
+    // A worker that does not ask hears the text alone, and nothing of a changed file.
+    const plain = spokenModel({}, answers, {}, ["files"]);
+    const others = plain.model.use(suffixed({ provenance: "page" }, file));
+    await plain.model.run("run");
+    file.text = "lib(3)";
+    others.invalidate();
+    await plain.model.run("run");
+    expect(looks(plain.heard)()).toEqual([["didOpen", 1, "a\ncheck()\n"]]);
+  });
+
+  it("go with the text or not at all: a foreign one waits for the reader's press, and its text with it", async () => {
+    const file = { text: "one()" };
+    const { model, heard, produced } = spokenModel({}, answers, {}, ["documentContext"]);
+    // Not a text of another test: the page remembers a foreign one.
+    model.loadText("first()", { provenance: "foreign" });
+    const notes = model.use(suffixed({ provenance: "foreign" }, file));
+    const news = looks(heard);
+    await expect(model.run("run")).rejects.toMatchObject({ code: "foreign-code" });
+    expect(news()).toEqual([]);
+    await model.run("run", { by: readerToken() });
+    expect(news()).toEqual([
+      ["documentContext", 1, lib("one()")],
+      ["didOpen", 1, "first()\ncheck()\n"],
+    ]);
+    // Nobody admitted the file's new text: nothing is told, and no run goes on what the worker has.
+    file.text = "evil()";
+    notes.invalidate();
+    const refused = await model.run("run");
+    expect(refused.outputs["run"]?.error?.code).toBe("foreign-code");
+    // Nor another text of the document without it: a server would mark it for a file it lacks.
+    model.loadText("second()", { provenance: "foreign" });
+    file.text = "two()";
+    await model.run("run", { by: readerToken() });
+    expect(news()).toEqual([
+      ["documentContext", 2, lib("two()")],
+      ["didChange", 2, "second()\ncheck()\n"],
+    ]);
+    model.loadText("first()", { provenance: "foreign" });
+    const again = await model.run("run");
+    expect(again.outputs["run"]?.error?.code).toBe("foreign-code");
+    expect([news(), produced().length]).toEqual([[], 2]);
+    expect(JSON.stringify(heard)).not.toContain("evil()");
+  });
+});
+
 describe("a session's name (D145)", () => {
   it("is the page's name, and `:foreign` while the document is foreign; a change runs fresh", async () => {
     const { model, produced } = spokenModel({ session: "nb" }, answers);

@@ -122,8 +122,11 @@ export interface ServerClient {
   dropped(): void;
   /** The editor went below the `full` rung (D114): the session ends, and the server is told the document is closed. */
   lowered(): void;
-  /** Tells the server the document before a run; true when the session took it. */
-  sync(text: string): boolean;
+  /**
+   * Tells the server the document before a run; true when the session took it. `again`: also a text
+   * it has, for what goes with it changed (D179).
+   */
+  sync(text: string, again?: boolean): boolean;
   /** Whether the session holds the document open at the worker. */
   open(): boolean;
   /** `activate()` waits for it after `connect`. */

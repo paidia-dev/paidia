@@ -42,6 +42,7 @@ import type { RunInputs, Trigger } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
 import {
+  admitBeside,
   askServerAgain,
   connect,
   engineReady,
@@ -479,6 +480,7 @@ async function runMany(
   const by = options.by ?? "host";
   try {
     conn.admission.admit(makeWhy(me, by));
+    admitBeside(me, conn, by);
   } catch (error) {
     refused(me, conn, run, wanted, by, error);
     throw error;

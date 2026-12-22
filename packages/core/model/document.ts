@@ -9,7 +9,13 @@ import { type ChainPart, composeChain, usedDocuments } from "../../data/chain.ts
 import { documentHash, type Prefix } from "../../data/prefix.ts";
 import { type By, isReaderPress, type Why, type WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
-import { type ContextFile, contextKey, isFilePath, PlaygroundError } from "../../protocol/index.ts";
+import {
+  type ContextFile,
+  contextKey,
+  type DocumentContext,
+  isFilePath,
+  PlaygroundError,
+} from "../../protocol/index.ts";
 import {
   applyTextChanges,
   composeChanges,
@@ -448,23 +454,64 @@ export function runContext(
   me: Parts,
   sent: { text: string } | undefined,
 ): { context: ContextFile[]; admitted: string[] | undefined } {
+  const takes = names(me, FILES);
+  const text = sent ? [{ name: "run", text: sent.text, role: "document" as const }] : [];
+  const files = beside(me);
+  if (takes) for (const { name, role } of files) if (role === "file") fileName(name);
+  // A run evaluates the files its worker was told with the document too (D179).
+  const admitted = takesFiles(me) ? [...text, ...files] : text;
+  return {
+    context: takes ? admitted : text,
+    admitted: admitted.length > 0 ? admitted.map(contextKey) : undefined,
+  };
+}
+
+/** What goes beside the document, as a run sends it: the files, and the hidden text after the code. */
+function beside(me: Parts): ContextFile[] {
   const parts = contributed(me);
-  const takes = me.session.conn?.negotiated.worker.includes(FILES) === true;
-  const after = takes ? afterText(parts.after) : undefined;
-  const context: ContextFile[] = [
-    ...(sent ? [{ name: "run", text: sent.text, role: "document" as const }] : []),
-    ...(takes
-      ? parts.files.map((file) => ({
-          name: fileName(String(file.name)),
-          text: String(file.text),
-          role: "file" as const,
-        }))
-      : []),
+  const after = afterText(parts.after);
+  return [
+    ...parts.files.map((file) => ({
+      name: String(file.name),
+      text: String(file.text),
+      role: "file" as const,
+    })),
     ...(after === undefined ? [] : [{ name: "after", text: after, role: "after" as const }]),
   ];
+}
+
+/** The same as an admission names it (`Why`): what a press admits for a check, and a sync says it sends. */
+export const besideKeys = (me: Parts): string[] => beside(me).map(contextKey);
+
+/** The worker feature that asks for the files with the document's text (D179). */
+const CONTEXT = "documentContext";
+
+const names = (me: Parts, feature: string): boolean =>
+  me.session.conn?.negotiated.worker.includes(feature) === true;
+
+/** Whether the worker is sent the files beside the code, with a run or with the document's text. */
+export const takesFiles = (me: Parts): boolean => names(me, FILES) || names(me, CONTEXT);
+
+/**
+ * What goes with `text`, the document as it is about to be told (D179); none where no worker asks.
+ * An editor's text may still have the hidden text before the code as it was a moment ago
+ * (`prefixSoon`): the code starts where the text's own end says. A file with a bad name is left
+ * out: a run refuses it.
+ */
+export function documentContext(me: Parts, text: string): DocumentContext | undefined {
+  if (!names(me, CONTEXT)) return undefined;
+  const doc = composedDocument(me);
+  const rest = doc.text.slice(doc.codeStart);
+  const codeStart = text.endsWith(rest)
+    ? text.length - rest.length
+    : Math.min(doc.codeStart, text.length);
   return {
-    context,
-    admitted: context.length > 0 ? context.map(contextKey) : undefined,
+    firstLine: text.slice(0, codeStart).split("\n").length - 1,
+    codeStart,
+    afterLength: doc.text.length - doc.codeEnd,
+    files: beside(me)
+      .filter(({ name, role }) => role === "file" && isFilePath(name))
+      .map(({ name, text }) => ({ name, text })),
   };
 }
 

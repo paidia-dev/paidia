@@ -30,7 +30,14 @@ import {
 import { own } from "../../protocol/freeze.ts";
 import type { LspLink } from "../lsp-session.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
-import { composedDocument, makeWhy, trust } from "./document.ts";
+import {
+  besideKeys,
+  composedDocument,
+  documentContext,
+  makeWhy,
+  takesFiles,
+  trust,
+} from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { Disposer, Slice } from "./feature.ts";
@@ -75,6 +82,8 @@ export class SessionState {
    * (`CorePort.told`); none before it is opened and after it is closed.
    */
   told: number | undefined;
+  /** What went with that version (D179), as JSON: the files, and where the code is. */
+  heard: string | undefined;
   /** The elements that name the site's remote's host (`RemoteLink.names`), registered with each connection in turn. */
   readonly named = new Set<{ element: Element; question: boolean; off: Disposer | undefined }>();
   /** The snapshot's `variant` key, from the first connection on (`variantState`). */
@@ -252,6 +261,7 @@ export async function placed(me: Parts): Promise<Connection> {
 /** The engine's connection is gone: a new activation makes a new one. */
 function dropConnection(me: Parts): void {
   me.session.headless = undefined;
+  me.session.heard = undefined;
   sessionIs(me, "off");
   me.hosts.server?.dropped();
 }
@@ -413,10 +423,12 @@ export async function engineReady(
     if (signal.aborted) return onAbort();
     const s = engine.state;
     const ownStart = role === "run" && reachesRemote(l, "outputs");
+    // An autorun's text goes there with the page's files, which its start names (D123, D179).
+    const beside = isAutorun(by) ? besideKeys(me) : undefined;
     if (s.kind === "ready" && !ownStart) return done(resolve);
     if (s.kind !== "ready") arm(stepName(s));
     if (s.kind === "idle" || s.kind === "failed" || ownStart)
-      engine.start(role, makeWhy(me, by), { roles: startRoles(me, l) }).then(
+      engine.start(role, makeWhy(me, by, beside), { roles: startRoles(me, l) }).then(
         () => {
           if (engine.state.kind === "ready") done(resolve);
         },
@@ -530,7 +542,7 @@ function serverEngine(me: Parts, l: Connection): ServerEngine {
     on: l.on,
     initialize: (params: Readonly<Record<string, unknown>>, timeoutMs: number) =>
       l.initialize(params, why, { timeoutMs }),
-    sync: (message: DocumentSync) => sync(me, l, message),
+    sync: (message: DocumentSync, text?: string) => sync(me, l, message, text),
   });
   return Object.freeze({
     link,
@@ -595,11 +607,12 @@ function initialized(me: Parts, l: Connection): Promise<void> {
  * Tells the server the document before a run. With a session the editor tells it its text
  * itself, and without an editor the model does; with none the model opens the document
  * and changes it, as the session would. A text the kernel holds back stays unsent, for the next
- * sync that passes.
+ * sync that passes. Where only what goes with the text changed (D179), the same text is told again,
+ * so that the server checks it with that.
  */
 export async function syncHeadless(me: Parts): Promise<void> {
   const text = composedDocument(me).text;
-  if (me.hosts.server?.sync(text)) return;
+  if (me.hosts.server?.sync(text, contextMoved(me, text))) return;
   const l = me.session.conn;
   if (!l) return;
   if (l.state.kind !== "ready") return;
@@ -608,24 +621,14 @@ export async function syncHeadless(me: Parts): Promise<void> {
   if (me.session.conn !== l || me.session.placing) return;
   const held = me.session.headless;
   if (!held) {
-    const opened = sync(me, l, {
-      method: "textDocument/didOpen",
-      params: {
-        textDocument: {
-          uri: uri(me),
-          languageId: l.package.manifest.languageId ?? l.package.manifest.id,
-          version: 1,
-          text,
-        },
-      },
-    });
+    const { id, languageId = id } = l.package.manifest;
+    const params = { textDocument: { uri: uri(me), languageId, version: 1, text } };
+    const opened = sync(me, l, { method: "textDocument/didOpen", params }, text);
     if (opened) me.session.headless = { version: 1, text };
-  } else if (held.text !== text) {
+  } else if (held.text !== text || contextMoved(me, text)) {
     const version = held.version + 1;
-    const sent = sync(me, l, {
-      method: "textDocument/didChange",
-      params: { textDocument: { uri: uri(me), version }, contentChanges: [{ text }] },
-    });
+    const params = { textDocument: { uri: uri(me), version }, contentChanges: [{ text }] };
+    const sent = sync(me, l, { method: "textDocument/didChange", params }, text);
     if (sent) me.session.headless = { version, text };
   }
 }
@@ -634,19 +637,46 @@ export async function syncHeadless(me: Parts): Promise<void> {
  * Tells the worker about this document's text. Text the reader has not admitted (a foreign
  * change after their press), or a foreign text bound for the site's remote that the reader did
  * not agree to, is not sent: the kernel refuses it, and the worker keeps the text it has (D115).
- * Whether it was sent.
+ * `text` is the whole text the message leaves, none for a close: what goes with it is told too, and
+ * the kernel takes both or neither (D179). Whether it was sent.
  */
-export function sync(me: Parts, l: Connection, message: DocumentSync): boolean {
+export function sync(me: Parts, l: Connection, message: DocumentSync, text?: string): boolean {
+  const context = text === undefined ? undefined : documentContext(me, text);
   try {
-    l.sync(message, makeWhy(me, "auto"));
-    me.session.told =
-      "version" in message.params.textDocument ? message.params.textDocument.version : undefined;
-    return true;
+    const keys = context && context.files.length > 0 ? besideKeys(me) : undefined;
+    l.sync(message, makeWhy(me, "auto", keys), context);
   } catch (error) {
-    const held =
-      error instanceof PlaygroundError && /^(foreign-code|remote-consent)$/.test(error.code);
-    if (!held) throw error;
+    if (!heldBack(error)) throw error;
     return false;
+  }
+  me.session.told =
+    "version" in message.params.textDocument ? message.params.textDocument.version : undefined;
+  me.session.heard = JSON.stringify(context);
+  return true;
+}
+
+/** Whether the kernel held a text back: not admitted, or not agreed to for the site's remote. */
+const heldBack = (error: unknown): boolean =>
+  error instanceof PlaygroundError && /^(foreign-code|remote-consent)$/.test(error.code);
+
+/** Whether `text` goes with another context than the worker last heard. */
+const contextMoved = (me: Parts, text: string): boolean =>
+  JSON.stringify(documentContext(me, text)) !== me.session.heard;
+
+/**
+ * The press behind `by` admits a foreign text for a check with the files beside it (D179), as the
+ * language server is told both; the reader's agreement to the site's remote, asked for next, is
+ * then for both too. Nothing for a worker that takes no files. What else the press does is judged
+ * by itself.
+ */
+export function admitBeside(me: Parts, l: Connection, by: By): void {
+  // Known once it was told a text; until then it may take them.
+  const keys = me.session.told !== undefined && !takesFiles(me) ? [] : besideKeys(me);
+  if (keys.length === 0) return;
+  try {
+    l.admission.check(makeWhy(me, by, keys));
+  } catch (error) {
+    if (!heldBack(error)) throw error;
   }
 }
 
@@ -658,6 +688,7 @@ export function sync(me: Parts, l: Connection, message: DocumentSync): boolean {
 export async function syncForCheck(me: Parts, by: By): Promise<void> {
   const l = me.session.conn;
   if (l?.state.kind !== "ready") return;
+  admitBeside(me, l, by);
   l.admission.check(makeWhy(me, by));
   await syncHeadless(me);
 }
@@ -680,12 +711,15 @@ export async function activate(me: Parts, options: { by?: By } = {}): Promise<vo
   await installed(me);
   // A server on the site's remote starts with the press that agrees to check the code there (D125).
   const held = me.session.conn;
+  if (held) admitBeside(me, held, by);
   if (held && holds(me, held, held.admission.reader(by) ? "reader" : "host", by, true)) return;
   askServerAgain(me);
   const controller = new AbortController();
   const l = await engineReady(me, START_STEP_MS, controller.signal, "lsp", by).catch((e) => {
     throw asError(e);
   });
+  // The connection may be here only now, or be another.
+  admitBeside(me, l, by);
   await needEditor(me).catch(() => undefined);
   await connect(me, l);
   await me.hosts.server?.settled();
