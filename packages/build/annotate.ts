@@ -162,7 +162,15 @@ async function answer(
   const doc = composeChain([...uses.map((u) => u.parts), parts], manifest);
   const uri = `${dir}main${manifest.extensions[0] ?? ""}`;
   const siblings = (parts.files ?? []).map((f) => ({ uri: `${dir}${f.name}`, text: f.text }));
-  for (const file of [...siblings, { uri, text: doc.text }]) pkg.open(file.text, { uri: file.uri });
+  for (const file of siblings) pkg.open(file.text, { uri: file.uri });
+  // What the page tells with the document (D179).
+  const context = {
+    firstLine: doc.firstLine,
+    codeStart: doc.codeStart,
+    afterLength: doc.text.length - doc.codeEnd,
+    files: parts.files ?? [],
+  };
+  pkg.open(doc.text, { uri, context });
   try {
     const lines = parts.code.split("\n");
     const ask = async <T>(method: string, at: { line: number; character: number }) =>

@@ -1,11 +1,70 @@
 /**
- * The conformance kit's check of the worker feature `files` (docs/plan.md D96, docs/protocol.md
- * §5.2): a worker that names it is sent, with a run, a file beside the reader's code (the role
- * `file`, its name a relative path) and the hidden text after the code (the role `after`), as a host
- * sends them. The worker answers as it does without them: a result whose items its output declares.
- * One output, once.
+ * The files beside the code in the conformance kit: an example as a host sends it, and two checks.
+ *
+ * - The worker feature `files` (docs/plan.md D96, docs/protocol.md §5.2): a worker that names it is
+ *   sent, with a run, a file beside the reader's code (the role `file`, its name a relative path) and
+ *   the hidden text after the code (the role `after`), as a host sends them. The worker answers as it
+ *   does without them: a result whose items its output declares. One output, once.
+ * - The feature `documentContext` (D179, §4.2): the server of a package that names it reports no
+ *   error for code that uses a file beside it, after hidden lines. The package gives the code.
  */
-import type { ContextFile, Manifest, OutputDecl, Trigger } from "../../protocol/index.ts";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { type ComposedDocument, composeDocument } from "../../data/prefix.ts";
+import type {
+  ContextFile,
+  DocumentContext,
+  Manifest,
+  OutputDecl,
+  Trigger,
+} from "../../protocol/index.ts";
+import { array, type Infer, object, optional, string } from "../../protocol/schema.ts";
+
+/** What goes with a composed document's text (D179): `files`, and where the reader's code is. */
+export const contextFor = (
+  { firstLine, codeStart }: ComposedDocument,
+  files: DocumentContext["files"] = [],
+): DocumentContext => ({ firstLine, codeStart, afterLength: 0, files });
+
+/** An example as a host sends it. */
+export type ExampleSent = Awaited<ReturnType<typeof exampleSent>>;
+
+export async function exampleSent(
+  dir: string,
+  manifest: Manifest,
+  example: Manifest["examples"][number],
+  named: readonly string[],
+) {
+  const read = (path: string) => readFile(join(dir, path), "utf8");
+  const part = async (path: string | undefined) => (path === undefined ? undefined : read(path));
+  const [code, setup, prelude, tests, files] = await Promise.all([
+    read(example.path),
+    part(example.setup),
+    part(example.prelude),
+    part(example.tests),
+    Promise.all(
+      (example.files ?? []).map(async (f) => ({ name: f.path, text: await read(f.source) })),
+    ),
+  ]);
+  const doc = composeDocument({ setup, prelude, code }, manifest);
+  const context: ContextFile[] = [
+    ...(tests === undefined
+      ? []
+      : [{ name: `tests${manifest.extensions[0] ?? ""}`, text: tests, role: "tests" as const }]),
+    ...(named.includes("files") ? files.map((f) => ({ ...f, role: "file" as const })) : []),
+  ];
+  return {
+    /** The document it composes: hidden parts first. */
+    doc,
+    /** What goes with each run: its tests, and its files to a worker that names `files`. */
+    hidden: {
+      ...(doc.firstLine ? { firstLine: doc.firstLine } : {}),
+      ...(context.length > 0 ? { context } : {}),
+    },
+    /** What goes with the document's text. */
+    beside: contextFor(doc, files),
+  };
+}
 
 export interface FilesCheck {
   readonly manifest: Manifest;
@@ -32,4 +91,38 @@ export async function checkFiles({ manifest, named, answer }: FilesCheck): Promi
     { name: `conformance/lib${manifest.extensions[0] ?? ""}`, text: "\n", role: "file" },
     { name: "after", text: "\n", role: "after" },
   ]);
+}
+
+/** Code that uses `files`, after its hidden parts: what a package gives the check below. */
+export const contextProbe = object(
+  {
+    text: string(),
+    files: array(object({ name: string(), text: string() }, { strict: true })),
+    setup: optional(string()),
+    prelude: optional(string()),
+  },
+  { strict: true },
+);
+export type ContextProbe = Infer<typeof contextProbe>;
+
+/** Checks `documentContext` if the worker names it: no error for `probe`, by `errorsOf`. */
+export async function checkContext(
+  manifest: Manifest,
+  named: readonly string[],
+  probe: ContextProbe | undefined,
+  errorsOf: (text: string, beside: DocumentContext) => Promise<string[]>,
+  note: (ok: boolean, message?: string) => void,
+): Promise<void> {
+  if (!named.includes("documentContext")) {
+    if (probe) note(false, "no worker names the feature documentContext");
+    return;
+  }
+  if (!probe)
+    return note(true, "skipped: the package gives no code that uses a file (`documentContext`)");
+  const { text: code, files, setup, prelude } = probe;
+  const doc = composeDocument({ setup, prelude, code }, manifest);
+  await errorsOf(doc.text, contextFor(doc, files)).then(
+    (errors) => note(errors.length === 0, errors.join("; ") || undefined),
+    (e: unknown) => note(false, String(e)),
+  );
 }

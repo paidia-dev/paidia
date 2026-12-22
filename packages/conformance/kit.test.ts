@@ -37,6 +37,11 @@ const options = {
   invalid: { text: "fine\n!wrong" },
   hover: { text: "abc", line: 0, character: 1, contains: "3 characters" },
   completion: { text: "", line: 0, character: 0, label: "shout" },
+  documentContext: {
+    text: "include lib/a.echo",
+    files: [{ name: "lib/a.echo", text: "fine" }],
+    setup: "hidden",
+  },
   patienceMs: 5000,
 };
 
@@ -122,13 +127,47 @@ describe.concurrent("the conformance kit", () => {
     // The kit's client names its host features, an empty list included; the session names none.
     const dir = await echo((s) =>
       s.replace(
-        'outputs: OUTPUTS, features: ["files"]',
+        'outputs: OUTPUTS, features: ["files", "documentContext"]',
         'outputs: OUTPUTS, features: m.params.capabilities.experimental.playground.features ? [] : ["steps"]',
       ),
     );
     expect(report(await checkPackage(dir, options))).toMatch(
       /FAIL server:js: session initialize: names steps to the session but none to the kit's client/,
     );
+  });
+
+  it("tells a server the files beside the code: no error where it uses one (D179)", async () => {
+    const check = "server:js: document context";
+    const of = async (dir: string, given: KitOptions = options) =>
+      (await checkPackage(dir, given)).find((f) => f.check === check);
+    expect(await of(await echo())).toEqual({ check, ok: true });
+    // A server that asks for the files and does not read them marks the line that uses one.
+    const deaf = await echo((s) =>
+      s.replace("contexts[m.params.textDocument.uri] = m.params;", ""),
+    );
+    expect(await of(deaf)).toEqual({ check, ok: false, message: "line 2: no file lib/a.echo" });
+    // No code to check it with is said; code for a package that names no such feature fails.
+    const { documentContext: _, ...bare } = options;
+    expect(await of(await echo(), bare)).toMatchObject({ ok: true, message: /^skipped/ });
+    const unnamed = await echo((s) => s.replace(', "documentContext"]', "]"));
+    expect(await of(unnamed)).toMatchObject({ ok: false });
+  });
+
+  it("gives an example its files, with its document and with its runs (D179)", async () => {
+    const dir = await echo((s, source) => {
+      const [example] = source.examples;
+      Object.assign(example as object, {
+        files: [{ path: "a.echo", source: "data/greeting.txt" }],
+      });
+      // The document's file, then the run's.
+      return s.replace(
+        "if (m.params.stdin !== undefined) text",
+        "text += contexts[m.params.textDocument.uri].files[0].name; if (m.params.stdin !== undefined) text",
+      );
+    });
+    const printed = "hello, world\n\n[file a.echo: 7]a.echo";
+    await writeFile(join(dir, "examples", "world.out"), printed);
+    expect(report(await checkPackage(dir, options))).toContain("ok   server:js: Run on world");
   });
 
   it("lists the page's item kinds, so a worker sends what a page would get", async () => {
@@ -765,7 +804,9 @@ describe.concurrent("the kit's checks of D67", () => {
     });
 
     it("fails a features list that is not one, and counts none as fine", async () => {
-      const dir = await echo((s) => s.replace('features: ["files"]', 'features: ["a", "a"]'));
+      const dir = await echo((s) =>
+        s.replace('features: ["files", "documentContext"]', 'features: ["a", "a"]'),
+      );
       expect(report(await checkPackage(dir, options))).toMatch(/FAIL server:js: features/);
     });
 

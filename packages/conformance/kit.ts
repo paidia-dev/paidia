@@ -42,13 +42,14 @@ import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
 import { Client, Router, RpcError, Timeout } from "../kernel/node.ts";
-import { composeDocument } from "../data/prefix.ts";
 import {
   applyItems,
   checkItem,
   checkRemoteSpec,
   CloseCodes,
   type ContextFile,
+  type Diagnostic,
+  type DocumentContext,
   ErrorCodes,
   formatIssues,
   type Id,
@@ -60,6 +61,7 @@ import {
   checkingParams,
   METHOD,
   METHODS,
+  NO_CONTEXT,
   type OutputDecl,
   PAGE_KINDS,
   type Position,
@@ -81,7 +83,13 @@ import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { CheckedDiagnostics, declaresChecking } from "./language.ts";
 import { checkSession } from "./session.ts";
-import { checkFiles } from "./checks/files.ts";
+import {
+  checkContext,
+  checkFiles,
+  type ContextProbe,
+  contextProbe,
+  exampleSent,
+} from "./checks/files.ts";
 import { checkSteps } from "./checks/steps.ts";
 import { array, number, object, optional, string } from "../protocol/schema.ts";
 import {
@@ -145,6 +153,11 @@ export interface KitOptions {
    */
   invalid?: { text: string };
   /**
+   * For a package whose workers name `documentContext` (docs/protocol.md §4.2, D179): code that uses
+   * `files`, after its hidden `setup` and `prelude`. The server must report no error for it.
+   */
+  documentContext?: ContextProbe;
+  /**
    * The lines the reader types for a program that asks while it runs (`playground/input`, D97):
    * the kit names the host feature `input`, answers each request with the next line, then with
    * the end of input, and fails a request whose params do not fit the row or that names no
@@ -191,6 +204,7 @@ export const kitOptions = strict({
   wordCompletion: optional(strict({ ...at, label: string() })),
   update: optional(string()),
   invalid: optional(strict({ text: string() })),
+  documentContext: optional(contextProbe),
   input: optional(array(string())),
   patienceMs: optional(number({ minimum: 0 })),
   remote: optional(remoteOptions),
@@ -346,6 +360,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
       options.update === undefined ? [e.expected, ...Object.values(e.expectedOutputs ?? {})] : [];
     for (const extra of [e.setup, e.prelude, e.tests, e.stdin, ...expected])
       if (extra) paths.add(extra);
+    for (const file of e.files ?? []) paths.add(file.source);
     for (const kind of TAKES)
       if (e[kind] !== undefined && !manifest.outputs.some((o) => o.takes?.includes(kind)))
         note(`example ${e.name}`, false, `it brings ${kind}, which no output takes`);
@@ -799,9 +814,14 @@ async function checkVariant(
     client.notify("initialized", {});
 
     let version = 0;
-    const open = (name: string, text: string) => {
+    /** Opens `text`, with what goes with it (D179) for the workers that take it. */
+    const open = (name: string, text: string, beside: DocumentContext = NO_CONTEXT) => {
       const uri = `playground:///conformance/${name}${manifest.extensions[0] ?? ""}`;
       checked.opened(uri, version + 1);
+      client.notify(METHODS.documentContext, {
+        ...beside,
+        textDocument: { uri, version: version + 1 },
+      });
       client.notify("textDocument/didOpen", {
         textDocument: {
           uri,
@@ -1020,6 +1040,17 @@ async function checkVariant(
       }
     }
 
+    await checkContext(
+      manifest,
+      named,
+      options.documentContext,
+      async (text, beside) =>
+        ((await diagnosticsOf(open("document-context", text, beside))) as Diagnostic[])
+          .filter((d) => (d.severity ?? 1) === 1)
+          .map((d) => `line ${(d.range?.start.line ?? 0) + 1}: ${d.message}`),
+      (ok, message) => note(at("document context"), ok, message),
+    );
+
     // 5. Outputs on every example.
     const streamed = new Map<string | number, Item[]>();
     client.onNotification(METHODS.progress, (p) => {
@@ -1126,31 +1157,10 @@ async function checkVariant(
       await writeFile(target, text);
     };
     for (const example of manifest.examples) {
-      const code = await read(example.path);
-      const [setup, prelude, tests, stdin] = await Promise.all([
-        read(example.setup),
-        read(example.prelude),
-        read(example.tests),
-        read(example.stdin),
-      ]);
-      // The document a host composes for this example: hidden parts first, `firstLine` after them.
-      const doc = composeDocument({ setup, prelude, code: code ?? "" }, manifest);
+      const { doc, hidden, beside } = await exampleSent(dir, manifest, example, named);
+      const stdin = await read(example.stdin);
       const text = doc.text;
-      const hidden = {
-        firstLine: doc.firstLine,
-        ...(tests === undefined
-          ? {}
-          : {
-              context: [
-                {
-                  name: `tests${manifest.extensions[0] ?? ""}`,
-                  text: tests,
-                  role: "tests" as const,
-                },
-              ],
-            }),
-      };
-      const uri = open(`example-${example.name.replace(/[^A-Za-z0-9-]/g, "-")}`, text);
+      const uri = open(`example-${example.name.replace(/[^A-Za-z0-9-]/g, "-")}`, text, beside);
       // What Run shows: the text of every output that runs on Run, in order (D56).
       let printed = "";
       const statuses: string[] = [];
@@ -1246,31 +1256,8 @@ async function checkVariant(
     // 5c. What outputs declare beyond version 1 (D84): each is produced as a host would ask.
     const sample = manifest.examples[0];
     if (sample) {
-      // The sample's document, composed as a host composes it.
-      const [setup, prelude, tests] = await Promise.all([
-        read(sample.setup),
-        read(sample.prelude),
-        read(sample.tests),
-      ]);
-      const doc = composeDocument(
-        { setup, prelude, code: (await read(sample.path)) ?? "" },
-        manifest,
-      );
-      const uri = open("additions", doc.text);
-      const base = {
-        firstLine: doc.firstLine,
-        ...(tests === undefined
-          ? {}
-          : {
-              context: [
-                {
-                  name: `tests${manifest.extensions[0] ?? ""}`,
-                  text: tests,
-                  role: "tests" as const,
-                },
-              ],
-            }),
-      };
+      const { doc, hidden: base, beside } = await exampleSent(dir, manifest, sample, named);
+      const uri = open("additions", doc.text, beside);
       const answer = async (
         check: string,
         output: OutputDecl,
@@ -1500,7 +1487,7 @@ async function checkOutputsAlone(
       streamed.set(params.request, list);
     });
     try {
-      await client.request(
+      const init = await client.request(
         "initialize",
         {
           processId: null,
@@ -1515,15 +1502,15 @@ async function checkOutputsAlone(
       client.notify("initialized", {});
       const read = (path: string | undefined) =>
         path === undefined ? Promise.resolve(undefined) : readFile(join(dir, path), "utf8");
-      const [code, setup, prelude, tests, stdin] = await Promise.all([
-        read(example.path),
-        read(example.setup),
-        read(example.prelude),
-        read(example.tests),
-        read(example.stdin),
-      ]);
-      const doc = composeDocument({ setup, prelude, code: code ?? "" }, manifest);
+      const { doc, hidden, beside } = await exampleSent(
+        dir,
+        manifest,
+        example,
+        workerFeatures(init),
+      );
+      const stdin = await read(example.stdin);
       const uri = `playground:///conformance/outputs-alone${manifest.extensions[0] ?? ""}`;
+      client.notify(METHODS.documentContext, { ...beside, textDocument: { uri, version: 1 } });
       client.notify("textDocument/didOpen", {
         textDocument: {
           uri,
@@ -1542,18 +1529,7 @@ async function checkOutputsAlone(
             textDocument: { uri },
             trigger: "run",
             ...inputsOf(output, stdin, example.argv),
-            ...(doc.firstLine ? { firstLine: doc.firstLine } : {}),
-            ...(tests === undefined
-              ? {}
-              : {
-                  context: [
-                    {
-                      name: `tests${manifest.extensions[0] ?? ""}`,
-                      text: tests,
-                      role: "tests" as const,
-                    },
-                  ],
-                }),
+            ...hidden,
           },
           { timeoutMs: patience },
         );

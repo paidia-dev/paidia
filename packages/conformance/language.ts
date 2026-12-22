@@ -23,6 +23,7 @@ import {
   type ActionParams,
   type Diagnostic,
   diagnostic,
+  type DocumentContext,
   formatIssues,
   type Infer,
   type Item,
@@ -30,6 +31,7 @@ import {
   type Manifest,
   METHOD,
   manifestSchema,
+  NO_CONTEXT,
   PAGE_KINDS,
   PlaygroundError,
   type ProduceParams,
@@ -127,9 +129,11 @@ export interface PackageClient {
   readonly restarts: number;
   /**
    * Opens a document with `text` and returns its URI (by default a new one, with the package's
-   * first extension). Under a URI already open here, it replaces the document's text.
+   * first extension). Under a URI already open here, it replaces the document's text. `context` is
+   * what goes with the text (docs/protocol.md §4.2, D179), for a worker that names the feature
+   * `documentContext`: the files beside the reader's code, and where that code is.
    */
-  open(text: string, options?: { uri?: string }): string;
+  open(text: string, options?: { uri?: string; context?: DocumentContext }): string;
   /**
    * The diagnostics the server published for `uri` since it was last opened: those that came,
    * or the next. Rejects with a `PlaygroundError` `timeout` after `timeoutMs` (default 60 000),
@@ -473,22 +477,23 @@ export async function startPackage(
     get restarts() {
       return restarts;
     },
-    open: (text: string, given: { uri?: string } = {}) => {
+    open: (text: string, given: { uri?: string; context?: DocumentContext } = {}) => {
+      const { context = NO_CONTEXT } = own(given);
       const uri =
         own(given).uri ?? `playground:///check/document-${++opened}${manifest.extensions[0] ?? ""}`;
       const now = ++version;
       checked.opened(uri, now);
       hear(uri);
       // Open or not as the engine's record says, which a `didClose` sent with `notify` updates.
-      if (engine.text(uri) === undefined)
-        engine.sync(METHOD.didOpen, {
-          textDocument: { uri, languageId: manifest.languageId ?? manifest.id, version: now, text },
-        });
-      else
-        engine.sync(METHOD.didChange, {
-          textDocument: { uri, version: now },
-          contentChanges: [{ text }],
-        });
+      const textDocument = { uri, version: now };
+      if (engine.text(uri) === undefined) {
+        const languageId = manifest.languageId ?? manifest.id;
+        const params = { textDocument: { ...textDocument, languageId, text } };
+        engine.sync(METHOD.didOpen, params, undefined, context);
+      } else {
+        const params = { textDocument, contentChanges: [{ text }] };
+        engine.sync(METHOD.didChange, params, undefined, context);
+      }
       return uri;
     },
     diagnostics: (uri: string, given: { timeoutMs?: number } = {}) => {

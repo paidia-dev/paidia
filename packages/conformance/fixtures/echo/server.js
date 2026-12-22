@@ -10,16 +10,33 @@ var started = fetch("data/greeting.txt").then(function (r) {
 function send(message) {
   postMessage(JSON.stringify(message));
 }
+// The files beside a document and where its code starts (docs/protocol.md §4.2, the feature
+// "documentContext"), told before its text. A line "include name" needs the file of that name.
+var contexts = {};
+function included(uri, line) {
+  return ((contexts[uri] || {}).files || []).filter(function (f) { return line === "include " + f.name; })[0];
+}
 function diagnostics(uri) {
   var lines = documents[uri].split("\n");
   var out = [];
-  for (var i = 0; i < lines.length; i++)
-    if (lines[i].charAt(0) === "!")
-      out.push({
-        range: { start: { line: i, character: 0 }, end: { line: i, character: lines[i].length } },
-        severity: 1,
-        message: "a bang",
-      });
+  function error(i, message) {
+    out.push({
+      range: { start: { line: i, character: 0 }, end: { line: i, character: lines[i].length } },
+      severity: 1,
+      message: message,
+    });
+  }
+  lines.forEach(function (line, i) {
+    if (line.charAt(0) === "!") error(i, "a bang");
+    if (line.indexOf("include ") === 0 && !included(uri, line)) error(i, "no file " + line.slice(8));
+  });
+  // What is wrong in a file is said where the code names it, else at the code's start, by its name.
+  var context = contexts[uri] || { files: [] };
+  context.files.forEach(function (f) {
+    if (!/^!/m.test(f.text)) return;
+    var at = lines.indexOf("include " + f.name);
+    error(at < 0 ? context.firstLine : at, f.name + ": a bang");
+  });
   send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: uri, diagnostics: out } });
 }
 // Sessions (docs/plan.md D98): one environment per name, counting its runs and the words its
@@ -41,6 +58,10 @@ var OUTPUTS = [
 ];
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
+  if (m.method === "playground/documentContext") {
+    contexts[m.params.textDocument.uri] = m.params;
+    return;
+  }
   if (m.method === "textDocument/didOpen") {
     documents[m.params.textDocument.uri] = m.params.textDocument.text;
     diagnostics(m.params.textDocument.uri);
@@ -70,7 +91,7 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, hoverProvider: true, completionProvider: {}, signatureHelpProvider: {}, definitionProvider: true,semanticTokensProvider: { legend: { tokenTypes: ["type"], tokenModifiers: [] }, full: true }, inlayHintProvider: true, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["files"] } } },
+        capabilities: { textDocumentSync: 1, hoverProvider: true, completionProvider: {}, signatureHelpProvider: {}, definitionProvider: true,semanticTokensProvider: { legend: { tokenTypes: ["type"], tokenModifiers: [] }, full: true }, inlayHintProvider: true, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["files", "documentContext"] } } },
         serverInfo: { name: "echo" },
       },
     });
@@ -106,9 +127,13 @@ addEventListener("message", function (event) {
     return send({ jsonrpc: "2.0", id: m.id, result: [{ label: "echo" }, { label: "shout" }, { label: "echo-back" }] });
   if (m.method === "textDocument/signatureHelp")
     return send({ jsonrpc: "2.0", id: m.id, result: { signatures: [{ label: "echo(text)", parameters: [{ label: "text" }] }], activeSignature: 0, activeParameter: 0 } });
-  if (m.method === "textDocument/definition")
-    // Every name is defined on the document's first line.
-    return send({ jsonrpc: "2.0", id: m.id, result: { uri: m.params.textDocument.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } } } });
+  if (m.method === "textDocument/definition") {
+    // Every name is defined on the document's first line; an included file, in that file.
+    var place = m.params.textDocument.uri;
+    var file = /^include (.*)/.exec(documents[place].split("\n")[m.params.position.line]);
+    if (file) place = place.slice(0, place.lastIndexOf("/") + 1) + file[1].split("/").map(encodeURIComponent).join("/");
+    return send({ jsonrpc: "2.0", id: m.id, result: { uri: place, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } } } });
+  }
   if (m.method === "playground/produce") {
     var text = documents[m.params.textDocument.uri];
     if (m.params.output === "run") {

@@ -238,7 +238,7 @@ describe("outputs computed at build time", () => {
       ],
       [
         block,
-        (s: string) => s.replace('features: ["files"]', "features: []"),
+        (s: string) => s.replace('features: ["files", "documentContext"]', "features: []"),
         /it has files beside the code, and the workers of echo do not name the feature "files"/,
       ],
     ] as const) {

@@ -18,9 +18,6 @@
  *
  * Each check is named `<label>: steps: <check>`.
  */
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { composeDocument } from "../../data/prefix.ts";
 import { Client, Router } from "../../kernel/node.ts";
 import {
   checkItem,
@@ -43,6 +40,7 @@ import {
   workerFeatures,
 } from "../../protocol/index.ts";
 import type { NodeWorker } from "../node-host.ts";
+import { type ExampleSent, exampleSent } from "./files.ts";
 
 /** The worker features this section checks: those the host sends a method of the outputs for. */
 const ASKED = WORKER_FEATURES.filter((f) =>
@@ -156,26 +154,24 @@ export async function checkSteps(
       );
       if (!example) return;
 
-      const read = (path: string | undefined) =>
-        path === undefined ? Promise.resolve(undefined) : readFile(join(dir, path), "utf8");
-      const compose = async (ex: Manifest["examples"][number]) => {
-        const [code, setup, prelude] = await Promise.all([
-          read(ex.path),
-          read(ex.setup),
-          read(ex.prelude),
-        ]);
-        return composeDocument({ setup, prelude, code: code ?? "" }, manifest);
-      };
-      const doc = await compose(example);
+      const first = await exampleSent(dir, manifest, example, [...named]);
+      const { doc } = first;
       const uri = `playground:///conformance/steps${manifest.extensions[0] ?? ""}`;
-      client.notify("textDocument/didOpen", {
-        textDocument: {
-          uri,
-          languageId: manifest.languageId ?? manifest.id,
-          version: 1,
-          text: doc.text,
-        },
-      });
+      let version = 0;
+      /** Opens an example, or puts it in place of the one open, with what goes with its text (D179). */
+      const show = ({ doc: { text }, beside }: ExampleSent) => {
+        const textDocument = { uri, version: ++version };
+        client.notify(METHODS.documentContext, { ...beside, textDocument });
+        if (version > 1)
+          client.notify("textDocument/didChange", { textDocument, contentChanges: [{ text }] });
+        else {
+          const languageId = manifest.languageId ?? manifest.id;
+          client.notify("textDocument/didOpen", {
+            textDocument: { ...textDocument, languageId, text },
+          });
+        }
+      };
+      show(first);
       const lines = doc.text.split("\n");
       const end: Position = {
         line: lines.length - 1,
@@ -240,16 +236,13 @@ export async function checkSteps(
         );
       }
 
-      // The document's version: the tag search may show the other examples.
-      let version = 1;
-
       // A tag's detail, on the first tagged item the outputs give.
       if (named.has("inspect")) {
         let found: { output: string; item: string; tag: string } | undefined;
         let asks = 0;
         const tagged = async (
           output: Manifest["outputs"][number],
-          shown: ReturnType<typeof composeDocument>,
+          { hidden }: ExampleSent,
           place: Position | undefined,
         ) => {
           const pending = client.request<ProduceResult>(
@@ -258,7 +251,7 @@ export async function checkSteps(
               output: output.id,
               textDocument: { uri },
               trigger: place ? "demand" : output.triggers[0],
-              ...(shown.firstLine ? { firstLine: shown.firstLine } : {}),
+              ...hidden,
               ...(place ? { range: { start: place, end: place } } : {}),
             },
             { timeoutMs: patience },
@@ -277,21 +270,18 @@ export async function checkSteps(
         };
         for (const [index, ex] of manifest.examples.entries()) {
           if (found || asks >= INSPECT_ASKS) break;
-          const shown = index === 0 ? doc : await compose(ex);
-          if (index > 0)
-            client.notify("textDocument/didChange", {
-              textDocument: { uri, version: ++version },
-              contentChanges: [{ text: shown.text }],
-            });
+          const sent = index === 0 ? first : await exampleSent(dir, manifest, ex, [...named]);
+          const shown = sent.doc;
+          if (index > 0) show(sent);
           const lines = shown.text.split("\n");
           const last: Position = { line: lines.length - 1, character: (lines.at(-1) ?? "").length };
-          const places = [last, ...placesOf(shown.text, shown.firstLine ?? 0)];
+          const places = [last, ...placesOf(shown.text, shown.firstLine)];
           for (const output of manifest.outputs) {
             const placed = output.needs !== undefined && output.triggers.includes("demand");
             for (const place of placed ? places : [undefined]) {
               if (found || asks >= INSPECT_ASKS) break;
               asks++;
-              found = await tagged(output, shown, place);
+              found = await tagged(output, sent, place);
             }
           }
         }
@@ -317,11 +307,7 @@ export async function checkSteps(
       }
 
       // The first example again, if the tag search showed another.
-      if (version > 1)
-        client.notify("textDocument/didChange", {
-          textDocument: { uri, version: ++version },
-          contentChanges: [{ text: doc.text }],
-        });
+      if (version > 1) show(first);
 
       // The lines in view: the worker still steps after it.
       if (named.has("viewRange")) {
