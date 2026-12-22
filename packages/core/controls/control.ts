@@ -71,6 +71,8 @@ export type ControlSnapshot = Pick<
 > & {
   /** What the language server answers; none on a model without the `lsp` feature. */
   readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined;
+  /** There is a Reset to take back (D171). */
+  readonly canUndoReset?: boolean | undefined;
   /** What `disable` turned off: a server control it names is not drawn. */
   readonly disable?: PlaygroundSnapshot["disable"] | undefined;
   readonly language: ControlLanguage | undefined;
@@ -627,6 +629,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     pinned: Object.keys(pg.snapshot.pinned ?? {}),
     steps: language?.steps,
     session: pg.snapshot.session,
+    canUndoReset: pg.snapshot.canUndoReset,
     readOnly: view.readOnly ?? readOnly,
     keymap: view.keymap ?? keymap,
     examples: view.examples ?? examples,

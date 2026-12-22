@@ -5,6 +5,7 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type { createPlayground, Playground } from "../facade.ts";
 import type { createModel, Model } from "./model.ts";
+import type { ControlSnapshot } from "../controls/index.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
 import type { ConfigureOptions, open, VariantOption } from "../../kernel/index.ts";
@@ -73,6 +74,16 @@ describe("a package's groups (D174)", () => {
     expectTypeOf<LanguageInfo["groups"]>().toEqualTypeOf<readonly OutputGroup[]>();
     expectTypeOf<LanguageInfo>().toExtend<Arranged>();
     expectTypeOf<ControlLanguage>().toExtend<Arranged>();
+  });
+});
+
+describe("a Reset that can be undone (D171)", () => {
+  it("is a method of both, a key of the snapshot, and what a control reads", () => {
+    expectTypeOf<Model["undoReset"]>().toEqualTypeOf<() => Promise<boolean>>();
+    expectTypeOf<Playground["undoReset"]>().toEqualTypeOf<Model["undoReset"]>();
+    expectTypeOf<Model["snapshot"]["canUndoReset"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<PlaygroundSnapshot["canUndoReset"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<ControlSnapshot["canUndoReset"]>().toEqualTypeOf<boolean | undefined>();
   });
 });
 

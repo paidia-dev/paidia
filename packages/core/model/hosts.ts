@@ -41,6 +41,7 @@ import type {
   Feature,
   FeatureApis,
   FeatureHost,
+  ResetUndo,
   RunInputs,
   RunRequest,
   RunServeContext,
@@ -94,7 +95,7 @@ export class HostsState {
     /** What a run is given up front (`run.inputs`). */
     inputs: new Set<(output: string, given: RunInputs, trigger: Trigger) => RunInputs>(),
     /** The playground was reset (`onReset`). */
-    reset: new Set<() => void | Promise<void>>(),
+    reset: new Set<() => ResetUndo | Promise<ResetUndo>>(),
   };
   /** The features' parts of the editor (`host.editor.part`). */
   readonly editorParts = new Set<EditorPart>();

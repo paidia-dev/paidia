@@ -116,6 +116,11 @@ the page or the browser does not let it, and never reject; Run works either way.
 `preload` asks for the same behind the page, once it is idle, one playground after the other. What it
 costs your visitors and when not to: [sites.md](sites.md#ready-before-the-reader-gets-there).
 
+`reset()` puts the page's text back, and `undoReset()` what it replaced, while
+`snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry
+(D171). A feature that forgets something on a reset (`host.onReset`) returns a function that puts it
+back.
+
 ## Queries without a view
 
 The model keeps the document open on the language server itself (the `editor` option's default

@@ -177,7 +177,14 @@ export interface PlaygroundCore extends EventTarget {
   cancel(output?: string): void;
   /** Ends runs and lets go of the engine. */
   stop(): void;
+  /** Puts the page's own text back, with its input, clears the outputs and forgets what is stored. */
   reset(): Promise<void>;
+  /**
+   * Takes the last `reset()` back while `snapshot.canUndoReset` (D171): the text it replaced,
+   * whose it was (`provenance`: foreign text comes back foreign) and the reader's input. Nothing
+   * runs, and the outputs stay empty. True if there was one to take back.
+   */
+  undoReset(): Promise<boolean>;
   /** Always answers: status `idle` before anything ran. */
   output(id: string): OutputSnapshot;
   /** The playground's own current snapshot of that output, when `snapshot` is it and not stale. */

@@ -32,6 +32,7 @@ export const english: Readonly<Messages> = Object.freeze({
   loadingLanguageUnnamed: "Loading the language…",
   stop: "Stop",
   reset: "Reset",
+  undoReset: "Undo reset",
   edit: "Edit",
   examples: "Examples",
   vimKeys: "Vim keys",
@@ -102,6 +103,7 @@ export const english: Readonly<Messages> = Object.freeze({
   srTimedOut: "Stopped: it ran too long.",
   srError: "Finished with an error.",
   srFinished: "Finished.",
+  srReset: "The code was reset. This can be undone.",
 
   refresh: "Refresh",
   pressRun: "Press Run.",

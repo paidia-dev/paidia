@@ -189,6 +189,7 @@ function coreSlices(me: Parts): CoreSlices {
     document: slice(() => ({
       code: me.model.code,
       provenance: me.document.provenance,
+      canUndoReset: me.document.beforeReset !== undefined,
       setup: me.document.setup,
       prelude: me.document.prelude,
       tests: me.document.tests,

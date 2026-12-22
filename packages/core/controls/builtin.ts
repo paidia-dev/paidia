@@ -246,4 +246,5 @@ export const CONTROLS: readonly ControlRow[] = freeze([
     load: () => import("./stepping.ts").then((m) => m.stepTo),
   },
   stop,
+  { name: "undo-reset", load: () => import("./undo-reset.ts").then((m) => m.undoReset) },
 ]);

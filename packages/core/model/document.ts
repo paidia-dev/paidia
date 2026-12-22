@@ -32,6 +32,7 @@ import type {
   DocumentContribution,
   DocumentPart,
   FilePart,
+  ResetUndo,
 } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
@@ -50,6 +51,13 @@ export function withLineFeeds<T extends object>(given: T): T {
     if (typeof text === "string") texts[key] = lineFeeds(text);
   }
   return given;
+}
+
+/** What a Reset replaced (D171): the text, whose it was, and what puts the features' part back. */
+export interface BeforeReset {
+  readonly code: string;
+  readonly provenance: Provenance;
+  readonly undos: (ResetUndo | Promise<ResetUndo>)[];
 }
 
 /**
@@ -97,6 +105,8 @@ export class DocumentState {
   /** Where code may come from at the start: a share link, a store. */
   readonly sources = new Set<StoredSource>();
   edited = false;
+  /** What the last Reset replaced, in memory only, while it can be undone (D171). */
+  beforeReset: BeforeReset | undefined;
   noted = false;
 
   constructor(options: PlaygroundOptions) {
@@ -185,6 +195,13 @@ export function provenanceIs(me: Parts, provenance: Provenance): void {
   touched(me);
 }
 
+/** The last Reset stands (D171): the reader edited, a run starts, or something else set the code. */
+export function resetStands(me: Parts): void {
+  if (!me.document.beforeReset) return;
+  me.document.beforeReset = undefined;
+  touched(me);
+}
+
 /** The reader typed here: foreign text stays foreign (D115), any other becomes theirs. */
 function readerWrote(me: Parts): void {
   if (me.document.provenance !== "foreign") provenanceIs(me, "reader");
@@ -221,6 +238,7 @@ export function load(
 ): void {
   const next = lineFeeds(given);
   const was = me.document.provenance;
+  resetStands(me);
   if (was === "foreign") foreignTexts.add(me.model.code);
   const provenance = stated ?? (foreignTexts.has(next) ? "foreign" : "page");
   // Before the write: the editor may hold the text another way.
@@ -677,6 +695,7 @@ function codeIs(
   from: CodeChange["from"],
   changes?: readonly TextChange[],
 ): void {
+  resetStands(me);
   const change: CodeChange = Object.freeze({ code, by, from, ...(changes ? { changes } : {}) });
   for (const listener of [...me.document.codeListeners]) listener(change);
 }

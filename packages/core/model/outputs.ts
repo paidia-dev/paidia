@@ -33,6 +33,7 @@ import {
   documentLayout,
   makeWhy,
   prefixNow,
+  resetStands,
   runContext,
   runDocument,
 } from "./document.ts";
@@ -645,6 +646,8 @@ async function produce(
   const over = fresh && kind === "change";
   if (fresh && !over) show(me, id, [], true);
   me.outputs.running.add(id);
+  // An output that follows the code, and an autorun, are nobody's act: the Reset can still be undone.
+  if (by !== "auto" && !isAutorun(by)) resetStands(me);
   outputMoved(me, id);
   emit(me, id, false);
 

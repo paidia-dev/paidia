@@ -341,6 +341,11 @@ describe("a feature's host, by concern", () => {
       host.hold((start) => start.kind === "auto" && !start.check);
       host.outputs.invalidate(["run", "tests"]);
       host.onReset(async () => {});
+      // What puts back what the hook took away (D171), at once or by a promise.
+      host.onReset(() => () => {});
+      host.onReset(async () => async () => {});
+      // @ts-expect-error what is no function puts nothing back.
+      host.onReset(() => "the text");
     };
     expectTypeOf(install).toBeFunction();
     expectTypeOf<RunInputs>().toEqualTypeOf<

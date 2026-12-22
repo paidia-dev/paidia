@@ -254,6 +254,11 @@ export interface ModelSnapshot {
   readonly code: string;
   /** Who wrote the code (D105): the site, the reader, or a foreign source (a share link, another user). */
   readonly provenance: Provenance;
+  /**
+   * There is a Reset that `undoReset()` takes back (D171): until the reader edits, a run starts, or
+   * anything else sets the code. False after a Reset that changed nothing.
+   */
+  readonly canUndoReset: boolean;
   readonly setup: string | undefined;
   readonly prelude: string | undefined;
   readonly tests: string | undefined;

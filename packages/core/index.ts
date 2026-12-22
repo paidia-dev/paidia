@@ -117,6 +117,7 @@ export type {
   FilePart,
   LinesContext,
   PackageInfo,
+  ResetUndo,
   RunInputs,
   RunRequest,
   RunServeContext,

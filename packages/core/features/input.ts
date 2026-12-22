@@ -203,8 +203,26 @@ export const input = coreFeature({
         ...(Object.keys(options).length > 0 ? { options } : {}),
       };
     });
-    // The page's text again: the page's `argv` and `stdin`, nothing typed.
-    host.onReset(() => slice.set({ input: initial() }));
+    // The page's text again: the page's `argv` and `stdin`, nothing typed. What was typed comes
+    // back with `undoReset()` (D171), in the fields as they are asked for then.
+    host.onReset(() => {
+      const was = slice.get().input;
+      const page = initial();
+      slice.set({ input: page });
+      const values = ({ stdin, argv, options }: InputValues) => ({ stdin, argv, options });
+      const typed = Object.entries(was).some(([id, v]) => {
+        const p = ownValue(page, id);
+        return !p || JSON.stringify(values(v)) !== JSON.stringify(values(p));
+      });
+      if (!typed) return;
+      return () => {
+        const back = Object.entries(slice.get().input).map(([id, v]) => {
+          const own = ownValue(was, id);
+          return [id, own ? { ...v, ...values(own) } : v];
+        });
+        slice.set({ input: Object.fromEntries(back) });
+      };
+    });
 
     return { set, carried, take };
   },

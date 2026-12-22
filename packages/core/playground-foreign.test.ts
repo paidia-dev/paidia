@@ -749,6 +749,42 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     pg.dispose();
   });
 
+  it("is foreign again after `undoReset()`, whatever the net of foreign texts holds (D171)", async () => {
+    const { pg } = await made(true);
+    await pg.reset();
+    expect(pg.provenance).toBe("page");
+    expect(await pg.undoReset()).toBe(true);
+    expect([pg.code, pg.provenance]).toEqual(["evil()", "foreign"]);
+    await expect(pg.run()).rejects.toEqual(refused);
+    // Whose it was is kept beside the text, not looked up in the net: as if that had forgotten it.
+    const has = vi.spyOn(foreignTexts, "has").mockReturnValue(false);
+    await pg.reset();
+    await pg.undoReset();
+    has.mockRestore();
+    expect(pg.provenance).toBe("foreign");
+    await expect(pg.run()).rejects.toEqual(refused);
+    pg.dispose();
+  });
+
+  it("is what it was after `undoReset()`, also when another playground's link holds one of the texts (D171)", async () => {
+    const { pg: a } = await made(true);
+    const { pg: b } = await made(false);
+    // The text Reset puts back is `b`'s link's too: the site's own here, and `b`'s stays foreign.
+    b.loadText("ok()", { provenance: "foreign" });
+    await a.reset();
+    expect([a.code, a.provenance, b.provenance]).toEqual(["ok()", "page", "foreign"]);
+    await a.undoReset();
+    expect([a.code, a.provenance, b.provenance]).toEqual(["evil()", "foreign", "foreign"]);
+    for (const pg of [a, b]) await expect(pg.run()).rejects.toEqual(refused);
+    // The text that comes back is `b`'s link's too: the site said that it is its own here.
+    a.loadText("tab()", { provenance: "page" });
+    b.loadText("tab()", { provenance: "foreign" });
+    await a.reset();
+    await a.undoReset();
+    expect([a.code, a.provenance, b.provenance]).toEqual(["tab()", "page", "foreign"]);
+    for (const pg of [a, b]) pg.dispose();
+  });
+
   it("is the site's again after Reset when it is the site's very text", async () => {
     const { pg, editor } = await made(false);
     pg.loadText("ok()", { provenance: "foreign" });

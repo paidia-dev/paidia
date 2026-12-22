@@ -71,10 +71,12 @@ keeps it foreign, and `loadText(text, { provenance })` states one. It also stays
 editor does not take the new text (an extension of yours filters it). After `reset()` or the site's
 other text, an undo or redo that goes back to before it makes the document foreign again; the undo of
 what the reader typed since stays theirs. The `plain` editor, and one of your own without
-`markHistory()`, cannot tell the two apart: there every undo or redo makes it foreign. The reader's
-own typing after their first press on that document carries what they admitted. A stored entry is foreign
-unless it says it is the reader's: the built-in storage saves foreign text the reader edited as
-foreign, so it is foreign again after a reload, and a custom adapter's entry says so itself.
+`markHistory()`, cannot tell the two apart: there every undo or redo makes it foreign. `undoReset()`,
+the Undo reset button, gives back the text Reset replaced as whose it was then: foreign text is foreign
+again. The reader's own typing after their first press on that document carries what they admitted. A
+stored entry is foreign unless it says it is the reader's: the built-in storage saves foreign text the
+reader edited as foreign, so it is foreign again after a reload, and a custom adapter's entry says so
+itself.
 
 If your site keeps texts it read from `code` (tabs, an undo button), keep `provenance` beside each,
 and give a foreign one back with `loadText(text, { provenance: "foreign" })`. That a foreign text set

@@ -39,6 +39,9 @@ import type { PlaygroundOptions, RunOptions } from "./types.ts";
 /** Undoes what a hook registered. */
 export type Disposer = () => void;
 
+/** What puts back what a hook of `onReset` took away (D171); nothing where it took nothing. */
+export type ResetUndo = void | (() => void | Promise<void>);
+
 /**
  * The part of the snapshot a feature owns. A built-in feature's keys sit at the top of the
  * snapshot (they are the keys of today's snapshot); a third party's are under
@@ -464,8 +467,15 @@ export interface FeatureHost {
    * already, or a call after `dispose()` is an error. Used by `input-live` and a site's feature.
    */
   state(name: string, holds: () => boolean): Disposer;
-  /** Called when the playground is reset (`reset()`): the code is the page's again. `reset()` waits for what it returns. Used by `input`, `notes`, `session` and `storage`. */
-  onReset(hook: () => void | Promise<void>): Disposer;
+  /**
+   * Called when the playground is reset (`reset()`): the code is the page's again. `reset()` waits
+   * for what it returns. Used by `input`, `notes`, `session` and `storage`.
+   *
+   * What it gives, if a function, puts back what the hook took away: `undoReset()` calls it once
+   * the text is back (D171). One given at once, not by a promise, also says that there was something
+   * to take away: the Reset can be undone though the code was the page's already.
+   */
+  onReset(hook: () => ResetUndo | Promise<ResetUndo>): Disposer;
   /** Runs once when the model is disposed, before its connection closes. Used by `autorun`, `cells`, `follow`, `lsp`, `marks`, `notes`, `session`, `steps` and `storage`. */
   onDispose(run: () => void): void;
 }

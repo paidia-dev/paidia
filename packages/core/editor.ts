@@ -41,6 +41,7 @@ import {
   history,
   historyKeymap,
   indentWithTab,
+  isolateHistory,
   simplifySelection,
 } from "@codemirror/commands";
 import {
@@ -911,6 +912,8 @@ export function createEditor(options: EditorOptions): Editor {
             to: to + start,
             insert,
           })),
+          // A step of its own, not one with what was typed just before it (D171).
+          annotations: isolateHistory.of("full"),
         });
     },
     get prefixLines() {

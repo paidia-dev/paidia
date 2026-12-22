@@ -156,7 +156,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   rename: "Opens the box for the new name of the name at the cursor.",
   "rerun-session":
     "Once the session's environment ended, runs the playgrounds that had run in it again, in order.",
-  reset: "Resets.",
+  reset: "Resets, always: a Reset is undone by `--undo-reset`.",
   "reset-session":
     "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
   run: "Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates.",
@@ -166,6 +166,8 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   "step-to":
     "Checks the code up to the cursor (D95). On a foreign document, only on a press that names `activate`, as `--step`.",
   stop: "Stops the run in progress; the engine stays.",
+  "undo-reset":
+    "Brings back what the last Reset replaced: the code, whose it was, and the reader's input (D171). Nothing once the reader edited, a run started or the page set the code.",
 };
 
 /** The built-in controls' names, in the table's order, as the reference lists them. */

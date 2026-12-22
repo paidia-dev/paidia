@@ -62,6 +62,7 @@ const LAZY = [
   "step",
   "step-back",
   "step-to",
+  "undo-reset",
 ];
 /** The built-in controls these tests read at once: every one but Copy and Download. */
 const LOADED = CONTROLS.map((row) => row.name).filter(
@@ -137,6 +138,7 @@ describe("the built-in definitions", () => {
       "step-back",
       "step-to",
       "stop",
+      "undo-reset",
     ]);
     for (const name of LOADED)
       for (const key of controlNamed(name)?.messages ?? [])
@@ -231,8 +233,17 @@ describe("the built-in definitions", () => {
     expect(stateOf("stop", snap({ state: { running: ["run"] } }))).toEqual({ label: "Stop" });
   });
 
-  test("Reset is always there", () => {
-    expect(stateOf("reset", snap())).toEqual({ label: "Reset" });
+  test("Reset is always there and always resets, Undo reset while there is one to take back (D171)", async () => {
+    const taken = snap({ canUndoReset: true });
+    for (const s of [snap(), taken]) expect(stateOf("reset", s)).toEqual({ label: "Reset" });
+    expect(stateOf("undo-reset", snap()).hidden).toBe(true);
+    expect(stateOf("undo-reset", taken)).toEqual({ label: "Undo reset" });
+    const { pg, calls } = fakePlayground({ snapshot: taken });
+    await control(pg, "reset").press();
+    await control(pg, "undo-reset").press(Object.assign(new Event("click"), { detail: 1 }));
+    // The second click of a double click on Reset, whose place it takes at the first.
+    await control(pg, "undo-reset").press(Object.assign(new Event("click"), { detail: 2 }));
+    expect(calls).toEqual([["reset"], ["undoReset"]]);
   });
 
   test("an output's own Run, Refresh and Stop", () => {
@@ -369,6 +380,7 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     run: record("run", Promise.resolve({})),
     cancel: record("cancel"),
     reset: record("reset", Promise.resolve()),
+    undoReset: record("undoReset", Promise.resolve(true)),
     activate: record("activate", Promise.resolve()),
     update: record("update"),
     edit: record("edit"),

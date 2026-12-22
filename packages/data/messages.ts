@@ -44,6 +44,8 @@ export interface Messages {
   stop: string;
   /** Button that puts the original code back. @max 16 */
   reset: string;
+  /** Button that takes Reset's place after a press of it, and brings back the reader's text that Reset replaced. Its end is cut in a narrow toolbar: the word for undoing first, where the language allows it. @max 26 */
+  undoReset: string;
   /** Button that makes read-only code editable, for a site that offers it. @max 14 */
   edit: string;
   /** Name of the menu of example programs, and its first entry. @max 18 */
@@ -182,6 +184,8 @@ export interface Messages {
   srError: string;
   /** What a screen reader hears when a run ended well. */
   srFinished: string;
+  /** What a screen reader hears after Reset put the original code back: the Undo reset button, now in Reset's place, brings the reader's code back. @max 80 */
+  srReset: string;
 
   // ---- An output
   /** Button that computes an output again. @max 16 */

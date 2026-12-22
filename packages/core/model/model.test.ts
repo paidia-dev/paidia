@@ -4,11 +4,13 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineState } from "../../kernel/engine.ts";
+import { readerToken } from "../../kernel/node.ts";
 import type { Item, Manifest } from "../../protocol/index.ts";
 import { Cells } from "../cells.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { cells } from "../features/cells.ts";
+import { input } from "../features/input.ts";
 import { lsp } from "../features/lsp.ts";
 import { Highlighter } from "../highlight.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
@@ -16,7 +18,7 @@ import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
 import { textSince } from "./since.ts";
 import type { CodeChange } from "./feature.ts";
-import type { CellsKeys, LspKeys, PlaygroundOptions } from "./types.ts";
+import type { CellsKeys, InputKeys, LspKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
@@ -437,6 +439,130 @@ describe("a change of the code", () => {
     ];
     expect(await heard(true)).toEqual(told);
     expect(await heard(false)).toEqual(told);
+  });
+});
+
+describe("a Reset undone (D171)", () => {
+  const asking = {
+    ...toy,
+    outputs: [
+      { id: "run", title: "Output", triggers: ["run"], takes: ["stdin", "argv"] },
+      { id: "graph", title: "Graph", triggers: ["change"] },
+    ],
+  } as unknown as Manifest;
+  /** A playground with an editor, whose reader has typed over the page's text and in a field. */
+  const typed = async () => {
+    const { model, engine } = rig({ inputs: true, argv: "-p" }, asking);
+    const fields = model.use(input);
+    const page = siteEditor();
+    await model.attach({} as HTMLElement, { editor: page.make });
+    page.type("b");
+    fields.set("run", { stdin: "one", argv: "-r" });
+    const values = () => (model.snapshot as unknown as InputKeys).input["run"];
+    return { model, engine, page, fields, values };
+  };
+
+  it.each<[string, (model: Model, page: ReturnType<typeof siteEditor>) => void]>([
+    ["page", (model) => model.loadText("site")],
+    ["reader", (_model, page) => page.type("b")],
+    ["foreign", (model) => model.loadText("link", { provenance: "foreign" })],
+  ])("puts the text back as whose it was: %s", async (whose, write) => {
+    for (const attached of [true, false]) {
+      const { model } = rig();
+      const page = siteEditor();
+      await model.attach({} as HTMLElement, { editor: page.make });
+      write(model, page);
+      if (!attached) model.detach();
+      const { code } = model;
+      await model.run("run", { by: readerToken() });
+      await model.reset();
+      expect(model.snapshot).toMatchObject({ code: "a", provenance: "page", canUndoReset: true });
+      expect(await model.undoReset()).toBe(true);
+      expect(model.snapshot).toMatchObject({ code, provenance: whose, canUndoReset: false });
+      // Nothing ran, and what the Reset cleared stays cleared.
+      expect(model.output("run")).toMatchObject({ status: "idle", items: [] });
+      expect(await model.undoReset()).toBe(false);
+      expect(model.code).toBe(code);
+    }
+  });
+
+  it("puts the reader's input back, also where the code was the page's", async () => {
+    const { model, fields, values } = await typed();
+    await model.reset();
+    expect(values()).toMatchObject({ stdin: "", argv: "-p" });
+    await model.undoReset();
+    expect(model.code).toBe("ab");
+    expect(values()).toMatchObject({ stdin: "one", argv: "-r" });
+
+    model.code = "a";
+    fields.set("run", { stdin: "two" });
+    await model.reset();
+    expect(model.snapshot.canUndoReset).toBe(true);
+    await model.undoReset();
+    expect(values()).toMatchObject({ stdin: "two" });
+  });
+
+  it("can be until the reader edits, a run starts, or the code is set, and not by a clock or an output that follows the code", async () => {
+    const ends: ((made: Awaited<ReturnType<typeof typed>>) => unknown)[] = [
+      ({ page }) => page.type("c"),
+      ({ fields }) => fields.set("run", { stdin: "x" }),
+      ({ model }) => model.run("run"),
+      ({ model }) => (model.code = "z"),
+      // Also to the text that is there: a key opened, another program of the site's.
+      ({ model }) => (model.code = "a"),
+      ({ model }) => model.applyChanges([{ from: 0, to: 0, insert: "r" }]),
+      ({ model }) => model.dispose(),
+    ];
+    for (const end of ends) {
+      const made = await typed();
+      const { model } = made;
+      await model.reset();
+      model.live = "all";
+      await vi.waitFor(() => expect(model.output("graph").status).toBe("idle"));
+      await model.activate();
+      await vi.waitFor(() => expect(model.output("graph").status).toBe("ok"));
+      expect(model.snapshot.canUndoReset, String(end)).toBe(true);
+      await end(made);
+      expect(model.snapshot.canUndoReset, String(end)).toBe(false);
+      const { code } = model;
+      expect(await model.undoReset()).toBe(false);
+      expect(model.code).toBe(code);
+    }
+  });
+
+  it("is none where the Reset changed nothing, which leaves an earlier one's as it was", async () => {
+    const { model } = rig();
+    await model.reset();
+    expect(model.snapshot.canUndoReset).toBe(false);
+    model.code = "b";
+    await model.reset();
+    await model.reset();
+    expect(await model.undoReset()).toBe(true);
+    expect(model.code).toBe("b");
+  });
+
+  it("asks each feature to put back what it took away, the last first", async () => {
+    const { model } = rig();
+    const told: string[] = [];
+    const feature = (name: string, late: boolean) =>
+      model.use({
+        name,
+        install: (host) =>
+          void host.onReset(() => {
+            told.push(`${name} took`);
+            const undo = () => void told.push(`${name} put back`);
+            return late ? Promise.resolve(undo) : undo;
+          }),
+      });
+    feature("acme.late", true);
+    feature("acme.one", false);
+    feature("acme.two", false);
+    await model.reset();
+    expect(await model.undoReset()).toBe(true);
+    expect(told).toEqual([
+      ...["acme.late took", "acme.one took", "acme.two took"],
+      ...["acme.two put back", "acme.one put back", "acme.late put back"],
+    ]);
   });
 });
 

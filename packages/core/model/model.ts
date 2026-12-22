@@ -53,6 +53,7 @@ import type { Provenance } from "../storage.ts";
 import type { Selection } from "../store.ts";
 import {
   applyChanges,
+  type BeforeReset,
   DocumentState,
   documentLayout,
   hidden,
@@ -60,6 +61,7 @@ import {
   load,
   loadStored,
   loadText,
+  resetStands,
   trust,
   withLineFeeds,
 } from "./document.ts";
@@ -184,6 +186,8 @@ export class Model extends EventTarget {
     };
     this.#m = me;
     startSnapshot(me, facade?.empty);
+    // The reader typed in a field: an edit, as one of the code is (D171).
+    this.addEventListener("playground-input", () => resetStands(me));
     trackSince(this, () => me.document.since);
     const loadingPackage = connectEngine(me).then(
       () => {},
@@ -474,20 +478,60 @@ export class Model extends EventTarget {
     if (l && l.state.kind === "ready" && session !== undefined)
       await l.call(METHOD.reset, { session }).catch(() => {});
     clearOutputs(this.#m);
-    // The site's change, as one undo step in an editor: the code is the page's again.
-    const original = this.#m.document.original;
+    const { document } = this.#m;
+    const { original, provenance, beforeReset: earlier } = document;
+    const code = this.code;
+    this.#replace(original, "page");
+    // What this Reset replaced can be put back at once (D171). One that changed nothing leaves an
+    // earlier one's as it was.
+    const replaced = this.code !== code;
+    const before: BeforeReset = (!replaced && earlier) || { code, provenance, undos: [] };
+    if (replaced || earlier) document.beforeReset = before;
+    const given = [...this.#m.hosts.hooks.reset].map((reset) => {
+      try {
+        return reset();
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    });
+    before.undos.push(...given);
+    // The code was the page's already, but not the reader's input.
+    if (!replaced && this.code === original && given.some((undo) => typeof undo === "function"))
+      document.beforeReset = before;
+    touched(this.#m);
+    await Promise.all(given);
+    touched(this.#m);
+  }
+
+  async undoReset(): Promise<boolean> {
+    const { document } = this.#m;
+    const before = document.beforeReset;
+    if (!before || this.#m.disposed) return false;
+    try {
+      // Whose the text was is what was kept beside it, never looked up: a stranger's stays theirs.
+      this.#replace(before.code, before.provenance);
+    } finally {
+      // An editor threw, or an extension of the site's kept the text out: it can still be undone.
+      if (this.code !== before.code) document.beforeReset = before;
+    }
+    if (this.code !== before.code) return false;
+    // The last taken away is the first put back; what is there already, before anything else runs.
+    const undos = before.undos.reverse();
+    for (const undo of undos) if (typeof undo === "function") void undo();
+    touched(this.#m);
+    for (const undo of undos)
+      if (undo instanceof Promise) await (await undo.catch(() => undefined))?.();
+    return true;
+  }
+
+  /** Makes `text` the code as the site's change, one undo step in an editor. */
+  #replace(text: string, provenance: Provenance): void {
     this.#m.document.nextBy = "host";
     try {
-      load(this.#m, "host", original, "page", (editor) => editor.setText(original));
+      load(this.#m, "host", text, provenance, (editor) => editor.setText(text));
     } finally {
       this.#m.document.nextBy = undefined;
     }
-    await Promise.all(
-      [...this.#m.hosts.hooks.reset].map(async (reset) => {
-        await reset();
-      }),
-    );
-    touched(this.#m);
   }
 
   // ---- queries
@@ -623,6 +667,7 @@ export class Model extends EventTarget {
     if (this.provenance === "foreign") foreignTexts.add(this.code);
     clearTimeout(this.#m.outputs.changeTimer);
     clearTimeout(this.#m.document.prefixTimer);
+    this.#m.document.beforeReset = undefined;
     this.#m.document.offCell?.call(this);
     this.#m.document.offCell = undefined;
     this.cancel();

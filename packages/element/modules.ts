@@ -777,6 +777,17 @@ export const MODULES = {
     entry: "core/controls/stepping.ts",
     reach: "page",
   },
+  "control-undo": {
+    holds:
+      "the Undo reset control (D171, D130), which takes Reset's place while a Reset can be undone",
+    by: [
+      'a Reset that replaced the reader\'s text, `undo-reset` in a toolbar, `<paidia-control name="undo-reset">`, `command="--undo-reset"`',
+    ],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/undo-reset.ts",
+    reach: "page",
+  },
   examples: {
     holds: "the `examples` feature (D117): the package's example programs",
     by: ['the examples menu, `feature("examples")`'],
