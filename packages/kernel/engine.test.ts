@@ -2323,6 +2323,11 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     const { stop } = await looping(engine);
     const other = engine.call(METHOD.produce, params(uri), {});
     await vi.advanceTimersByTimeAsync(500);
+    // The same text told again, as when a language server joins (D178), is no change.
+    engine.sync(METHOD.didChange, {
+      textDocument: { uri, version: 2 },
+      contentChanges: [{ text: "fine" }],
+    });
     stop();
     await vi.advanceTimersByTimeAsync(STOP_MS);
     expect(await other).toMatchObject({ status: "ok" });

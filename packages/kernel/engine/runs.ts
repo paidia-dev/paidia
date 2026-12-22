@@ -96,13 +96,17 @@ export async function callWorkers<P, R>(
   return result;
 }
 
-/** Whether the document of a request changed since: the workers hold another version, or another one. */
+/**
+ * Whether the document of a request changed since: its text or what goes with it. The same told
+ * again, as when a language server joins (D178), is a new version and no change.
+ */
 function watchDocument(me: EngineParts, row: Method, params: unknown): () => boolean {
   const uri = row.document?.(params as never);
   if (uri === undefined) return () => false;
   const doc = me.documents.open.get(uri);
-  const version = doc?.version;
-  return () => me.documents.open.get(uri) !== doc || doc?.version !== version;
+  const content = () => JSON.stringify([doc?.text, doc?.context]);
+  const before = content();
+  return () => me.documents.open.get(uri) !== doc || content() !== before;
 }
 
 /**
