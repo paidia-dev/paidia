@@ -64,6 +64,8 @@ class FakeEvent {
     return this.#init["button"] ?? 0;
   }
   get pointerId() {
+    // As the platform's, on an event that is no `PointerEvent`.
+    if (this.#init["id"] === undefined) throw new TypeError("Illegal invocation");
     return this.#init["id"];
   }
 }
@@ -84,6 +86,8 @@ interface Click {
   since: number | undefined;
   /** Made by a key that did not go down on it, or that the focus moved under. */
   stale: boolean;
+  /** The browser said that no pointer made it. */
+  unpointed: boolean;
 }
 
 /** A reader's hands, and a browser that sends what they do. */
@@ -92,12 +96,14 @@ class Browser {
   readonly clicks: Click[] = [];
   readonly #send: (init: Record<string, unknown>) => FakeEvent;
   readonly #inspect: (by: unknown, now: number) => Press | string;
+  /** Its clicks are plain `MouseEvent`s, which do not say what made them. */
+  readonly #plain: boolean;
   #focus: El = body;
   /** The mouse's main button and another one, a finger, and a tap whose click is still to come. */
   #left: { on: El; at: number } | undefined;
   #middle = false;
   #finger: { on: El; over: El; at: number; id: number } | undefined;
-  #tap: { over: El; at: number } | undefined;
+  #tap: { over: El; at: number; id: number } | undefined;
   #touches = 10;
   /** Enter and Space as they are down: since when, whether a keydown came to the focus, unmoved. */
   readonly #keys = new Map<string, { at: number; here: boolean; first: boolean }>();
@@ -105,26 +111,33 @@ class Browser {
   constructor(
     send: (init: Record<string, unknown>) => FakeEvent,
     inspect: (by: unknown, now: number) => Press | string,
+    plain: boolean,
   ) {
     this.#send = send;
     this.#inspect = inspect;
+    this.#plain = plain;
   }
 
   #event(type: string, init: Record<string, unknown> = {}): FakeEvent {
     return this.#send({ type, at: this.now, ...init });
   }
 
-  #click(on: El, since: number | undefined, stale = false): void {
-    const press = this.#inspect(this.#event("click", { on }), this.now);
+  /** A click of the pointer `id`; -1: of a key or an assistive tool. */
+  #click(on: El, id: number, since: number | undefined, stale = false): void {
+    const click = this.#event("click", { on, id: this.#plain ? undefined : id });
+    const press = this.#inspect(click, this.now);
     if (typeof press === "string") throw new Error(press);
-    this.clicks.push({ press, since, stale });
+    this.clicks.push({ press, since, stale, unpointed: id === -1 && !this.#plain });
   }
 
-  /** A tap's click comes after the finger is up, before another pointer goes down. */
+  /** A tap's mouse events and click come after the finger is up, before another pointer goes down. */
   settle(): void {
     const tap = this.#tap;
     this.#tap = undefined;
-    if (tap) this.#click(tap.over, tap.at);
+    if (!tap) return;
+    this.#event("mousedown", { on: tap.over });
+    this.#event("mouseup", { on: tap.over });
+    this.#click(tap.over, tap.id, tap.at);
   }
 
   #moved(): void {
@@ -152,7 +165,7 @@ class Browser {
       this.#left = undefined;
       if (!this.#middle) this.#event("pointerup", { on, id: 1 });
       this.#event("mouseup", { on });
-      this.#click(on, at);
+      this.#click(on, 1, at);
     } else if (step.do === "unchord" && this.#middle) {
       this.#middle = false;
       if (!this.#left) this.#event("pointerup", { on: body, id: 1, button: 1 });
@@ -181,14 +194,14 @@ class Browser {
       key.here = true;
       this.#event("keydown", { on: this.#focus, key: step.key, repeat: held !== undefined });
       if (step.key === "Enter" && this.#focus !== body)
-        this.#click(this.#focus, key.at, held !== undefined);
+        this.#click(this.#focus, -1, key.at, held !== undefined);
     } else if (step.do === "keyup") {
       const key = this.#keys.get(step.key);
       if (!key) return;
       this.#keys.delete(step.key);
       this.#event("keyup", { on: this.#focus, key: step.key });
       if (step.key === " " && key.here && this.#focus !== body)
-        this.#click(this.#focus, key.at, !key.first);
+        this.#click(this.#focus, -1, key.at, !key.first);
     } else if (step.do === "focus" && this.#focus !== PLACES[step.on]) {
       this.#focus = PLACES[step.on];
       this.#moved();
@@ -197,7 +210,7 @@ class Browser {
       // Keys stay down in the reader's hand; their next keydown here is a repeat.
       this.#moved();
       this.#event("blur");
-    } else if (step.do === "assist") this.#click(run, undefined);
+    } else if (step.do === "assist") this.#click(run, -1, undefined);
   }
 
   pass(ms: number): void {
@@ -235,7 +248,7 @@ const LET_GO: Step[] = [
 ];
 
 /** Orders that random ones seldom hit. */
-const RARE: [Step[]][] = [
+const RARE: [Step[], boolean][] = [
   // Space came with the focus to Run, and Shift between does not make it a press.
   [
     [
@@ -245,6 +258,7 @@ const RARE: [Step[]][] = [
       { do: "key", key: "Shift" },
       { do: "keyup", key: " " },
     ],
+    false,
   ],
   // The page moves Run under a finger while Space is down on it.
   [
@@ -255,11 +269,46 @@ const RARE: [Step[]][] = [
       { do: "key", key: " " },
       { do: "lift" },
     ],
+    false,
+  ],
+  // Enter clicks Run between a finger's lift and its click.
+  [
+    [
+      { do: "touch", on: "run" },
+      { do: "focus", on: "run" },
+      { do: "lift" },
+      { do: "key", key: "Enter" },
+    ],
+    false,
+  ],
+  // Run moves under the finger and Space comes up elsewhere: the tap's click is not Space's.
+  [
+    [
+      { do: "focus", on: "run" },
+      { do: "touch", on: "text" },
+      { do: "key", key: " " },
+      { do: "shift", on: "run" },
+      { do: "lift" },
+      { do: "leave" },
+    ],
+    true,
+  ],
+  [
+    [
+      { do: "focus", on: "run" },
+      { do: "touch", on: "text" },
+      { do: "key", key: " " },
+      { do: "focus", on: "other" },
+      { do: "keyup", key: " " },
+      { do: "shift", on: "run" },
+      { do: "lift" },
+    ],
+    true,
   ],
 ];
 
 describe("when a press began (D115)", () => {
-  let browser: () => Browser;
+  let browser: (plain: boolean) => Browser;
 
   beforeAll(async () => {
     const listeners = new Map<string, ((event: unknown) => void)[]>();
@@ -279,9 +328,9 @@ describe("when a press began (D115)", () => {
       return event;
     };
     let last = 0;
-    browser = () => {
+    browser = (plain) => {
       // The module keeps what it saw: a session is later than the one before, which let go of all.
-      const made = new Browser(send, inspect);
+      const made = new Browser(send, inspect, plain);
       made.now = last += 1_000_000;
       return made;
     };
@@ -292,8 +341,8 @@ describe("when a press began (D115)", () => {
     vi.unstubAllGlobals();
   });
 
-  const play = (session: readonly Step[]): Click[] => {
-    const made = browser();
+  const play = (session: readonly Step[], plain = false): Click[] => {
+    const made = browser(plain);
     vi.spyOn(performance, "now").mockImplementation(() => made.now);
     for (const step of session) {
       made.step(step);
@@ -306,20 +355,22 @@ describe("when a press began (D115)", () => {
     return clicks;
   };
 
-  it("dates no click later than the first of the events that made it, and a stale key's names nothing", async () => {
+  it("dates no click later than the first of the events that made it, and always one that no pointer made; a stale key's names nothing", async () => {
     await fc.assert(
-      fc.property(steps, (session) => {
-        for (const { press, since, stale } of play(session)) {
+      fc.property(steps, fc.boolean(), (session, plain) => {
+        for (const { press, since, stale, unpointed } of play(session, plain)) {
           const names = press.acts.size > 0;
           if (names && since !== undefined) expect(press.stamp).toBeLessThanOrEqual(since);
+          if (unpointed) expect(press.stamp).toBeGreaterThan(0);
           if (stale) expect(names).toBe(false);
         }
       }),
-      { numRuns: 20000, examples: RARE },
+      // The same orders each time: a failure prints them, and the seed. Another seed finds others.
+      { seed: 20261222, numRuns: 20000, examples: RARE },
     );
   });
 
-  it.each<[string, Step[], number]>([
+  it.each<[string, Step[], number, plain?: boolean]>([
     ["a click", [{ do: "press", on: "label" }, { do: "release" }], 0],
     [
       "Shift, and the window losing the focus, during the press",
@@ -356,19 +407,43 @@ describe("when a press began (D115)", () => {
       10,
     ],
     [
+      "the main button while another one is down, after a finger that slid off",
+      [
+        { do: "touch", on: "text" },
+        { do: "slide" },
+        { do: "chord", on: "run" },
+        { do: "press", on: "run" },
+        { do: "wait", ms: 6000 },
+        { do: "release" },
+      ],
+      30,
+    ],
+    [
+      "an assistive tool, after a click",
+      [{ do: "press", on: "run" }, { do: "release" }, { do: "assist" }],
+      20,
+    ],
+    [
       "an assistive tool, after a finger that began a scroll on Run",
       [{ do: "touch", on: "run" }, { do: "scroll" }, { do: "assist" }],
       20,
     ],
     [
-      "an assistive tool while the mouse is down elsewhere, never on a foreign text",
+      "an assistive tool while the mouse is down elsewhere",
       [{ do: "press", on: "text" }, { do: "assist" }],
-      Number.NEGATIVE_INFINITY,
+      10,
     ],
     [
-      "an assistive tool, long after a finger whose lift never came",
+      "that click never on a foreign text, in a browser that does not say what made it",
+      [{ do: "press", on: "text" }, { do: "assist" }],
+      Number.NEGATIVE_INFINITY,
+      true,
+    ],
+    [
+      "it, long after a finger whose lift never came",
       [{ do: "touch", on: "text" }, { do: "wait", ms: 6000 }, { do: "assist" }],
       6020,
+      true,
     ],
     [
       "an assistive tool, long after a press that slid off",
@@ -390,8 +465,8 @@ describe("when a press began (D115)", () => {
       [{ do: "touch", on: "run" }, { do: "slide" }, { do: "touch", on: "run" }, { do: "lift" }],
       20,
     ],
-  ])("counts %s", (_, session, since) => {
-    const { press } = play(session).at(-1) as Click;
+  ])("counts %s", (_, session, since, plain) => {
+    const { press } = play(session, plain).at(-1) as Click;
     expect([...press.acts]).toEqual(["run"]);
     expect(since < 0 ? press.stamp : press.stamp % 1_000_000).toBe(since);
   });

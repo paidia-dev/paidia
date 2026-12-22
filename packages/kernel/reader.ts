@@ -165,13 +165,26 @@ interface Begun {
 const begun = new Map<unknown, Begun>();
 
 /**
- * When the press began that a click at `stamp` on `target` ends: with the oldest that went down on
- * it. Not to be told (`-Infinity`) where a pointer went down elsewhere and its click is still to
- * come: a tap is clicked where the finger lifts, on what has moved there. Else nothing went down for
- * it (a button's access key, an assistive tool's activation): it is a press by itself.
+ * Whether a pointer made a click, else a key, an access key or an assistive tool, whose click has the
+ * `pointerId` -1. Undefined in a browser whose clicks are no `PointerEvent`, where the getter throws.
  */
-function began(target: unknown, stamp: number): number {
-  let first = Number.POSITIVE_INFINITY;
+function byPointer(click: Event, g: Getters): boolean | undefined {
+  try {
+    return g.pointer && Reflect.apply(g.pointer, click, []) !== -1;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * When the press began that a click at `stamp` on `target` ends: with the oldest that went down on
+ * it. Not to be told (`-Infinity`) for a `pointed` click (`byPointer`) if no pointer went down on the
+ * target and one went down elsewhere, whose click is still to come: a tap is clicked where the finger
+ * lifts, on what has moved there. Else nothing went down for it (a button's access key, an assistive
+ * tool's activation): it is a press by itself.
+ */
+function began(target: unknown, stamp: number, pointed: boolean | undefined): number {
+  let first = stamp;
   let last = Number.NEGATIVE_INFINITY;
   let key = false;
   let elsewhere = false;
@@ -187,12 +200,13 @@ function began(target: unknown, stamp: number): number {
     } else if (typeof by === "number")
       elsewhere ||= press.up !== undefined || stamp - press.stamp < PRESS_MS;
   }
-  // What came up last made the click. A key's leaves the pointers': a tap's click may still come.
+  // Nothing that went down on the target came up and made the click.
+  if (last < 0) return elsewhere && pointed !== false ? last : first;
+  // What came up last did. A key's click leaves the pointers': a tap's may still come.
   for (const [by, press] of begun)
     if (press.up !== undefined && isPressKey(by) === key && press.path.includes(target))
       begun.delete(by);
-  // `last` is still itself where nothing that went down on the target came up.
-  return elsewhere && last < 0 ? last : Math.min(first, stamp);
+  return first;
 }
 
 /**
@@ -438,7 +452,8 @@ function onDispatch(event: Event): void {
           : undefined;
       return;
     }
-    const recorded = record(event, type, path, type === "click" ? began(target, stamp) : stamp);
+    const since = type === "click" ? began(target, stamp, byPointer(event, g)) : stamp;
+    const recorded = record(event, type, path, since);
     if (!recorded) return;
     const onLent = lent !== undefined && path.includes(lent);
     let held = false;
@@ -480,14 +495,11 @@ function onDispatch(event: Event): void {
   }
 }
 
-/** Enter or Space came up at `stamp` (`begun`): Space clicks now, Enter did when it went down. */
-function released(key: string, stamp: number): void {
-  const press = begun.get(key);
-  if (press && isSpace(key)) press.up = stamp;
-  else begun.delete(key);
-}
-
-/** The pointers and the mouse's main button, down and up (`begun`). The other buttons press nothing. */
+/**
+ * The pointers and the mouse's main button, down and up (`begun`). The other buttons press nothing,
+ * and neither do the mouse events that a browser sends for a tap: they come once the finger is up,
+ * where it lifted, and the tap began when it went down.
+ */
 function onPointer(event: Event): void {
   const g = getters;
   if (!g) return;
@@ -502,9 +514,14 @@ function onPointer(event: Event): void {
     if (type === "pointercancel") begun.delete(by);
     else if (type === "pointerup" || type === "mouseup") {
       if (press && (main || !mouse)) press.up = stamp;
-    } else if (main) {
-      if (!mouse) for (const [other, { up }] of begun) if (up !== undefined) begun.delete(other);
-      begun.set(by, { stamp, path: event.composedPath() });
+    } else {
+      let tap = false;
+      for (const [other, { up }] of begun)
+        if (up !== undefined) {
+          if (!mouse) begun.delete(other);
+          else if (typeof other === "number") tap = true;
+        }
+      if (main && !tap) begun.set(by, { stamp, path: event.composedPath() });
     }
   } catch {
     // Not a real event: nothing began.
@@ -525,12 +542,16 @@ function onKeyup(event: Event): void {
     const target = event.composedPath().find(isElement);
     // In a text Space clicks nothing: a pointer that went down since keeps what is behind its click.
     const clicks = target?.localName === "button" || behind?.pointer !== true;
-    if (isSpace(key) && clicks && begun.get(key)?.path.includes(target)) {
+    const press = begun.get(key);
+    const here = isSpace(key) && press?.path.includes(target);
+    if (clicks && here) {
       const own = space !== undefined && !stale.has(key) && space.path[0] === target;
       behind = own ? space : { pointer: false, press: false, held: true, path: [target] };
     }
     if (isSpace(key)) space = undefined;
-    released(key, Reflect.apply(g.stamp, event, []) as number);
+    // Enter clicked when it went down, and Space clicks nothing elsewhere.
+    if (here && press) press.up = Reflect.apply(g.stamp, event, []) as number;
+    else begun.delete(key);
     down.delete(key);
     stale.delete(key);
   } catch {
@@ -540,13 +561,13 @@ function onKeyup(event: Event): void {
 
 /**
  * The window lost the focus: its own `blur`, not an element's passing through it. The keys
- * released elsewhere send no `keyup` here, so all count as released.
+ * released elsewhere send no `keyup` here, so all count as released, and none clicks anything.
  */
 function onBlur(event: Event): void {
   if (event.target !== globalThis) return;
   behind = undefined;
   space = undefined;
-  for (const key of down.keys()) released(key, performance.now());
+  for (const key of down.keys()) begun.delete(key);
   down.clear();
   stale.clear();
 }
