@@ -638,7 +638,8 @@ function workerFailed(me: EngineParts, mine: Generation, reason: string): void {
  * The workers that run failed, or left a request unanswered past its watchdog (D147). They restart
  * at once, unless this is the `FAILURES_BEFORE_PAUSE`th fault since they last ran `STAYED_UP_MS`
  * after getting ready: then they stop, the engine is `failed` with the reason, and the next run
- * or activation starts them again with the count at zero.
+ * or activation starts them again with the count at zero. One that waited behind the run whose end
+ * caused it (`again`) is such a next run.
  */
 export function workersFaulted(me: EngineParts, reason: string, again = false): void {
   noteUptime(me);
@@ -652,7 +653,7 @@ export function workersFaulted(me: EngineParts, reason: string, again = false): 
     "worker-failed",
     `${reason}; it failed ${failures} times without running ${STAYED_UP_MS / 1000} s between and is not restarted until the next run`,
   );
-  stopWorkers(me, error);
+  stopWorkers(me, again ? new Restarted(error.message, true) : error);
   me.failure = error;
   setState(me, { kind: "failed", reason: error.message });
 }

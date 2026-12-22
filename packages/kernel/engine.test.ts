@@ -2195,7 +2195,8 @@ describe("a run that is stopped, and those behind it (D180)", () => {
 
   /**
    * A worker that takes its messages up one after the other: a run of a document that says `loop`
-   * has no end, and one that says `loop loudly` prints once more each 100 ms. Every other says its text.
+   * has no end; one that says `loop loudly` prints once more each 100 ms, and `loop at length` too
+   * much after 100 ms. Every other says its text.
    */
   async function inTurn(options: Partial<EngineOptions> = {}) {
     const toy = manifest();
@@ -2221,8 +2222,11 @@ describe("a run that is stopped, and those behind it (D180)", () => {
         if (busy || (method !== produce && method !== METHOD.action.name)) return;
         const said = texts.get(textDocument.uri) ?? "";
         busy = said.startsWith("loop");
-        const print = { method: "playground/items", params: { request: id, items: [text(said)] } };
+        const length = said === "loop at length" ? METHOD.produce.limits.runItems + 1 : 1;
+        const items = Array.from({ length }, () => text(said));
+        const print = { method: "playground/items", params: { request: id, items } };
         if (said === "loop loudly") printing = setInterval(() => say(print), 100);
+        if (length > 1) printing = setTimeout(() => say(print), 100);
         if (!busy) say({ id, result: { status: "ok", items: [text(said)] } });
       },
       { ...toy, outputs },
@@ -2291,24 +2295,38 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     },
   );
 
-  it("sends again what waited behind a run that reached its limit, or prints on, in a new frame", async () => {
-    const { engine, log, open, sent } = await inTurn();
-    const { over } = await looping(engine, 200);
-    const other = engine.call(METHOD.produce, params(uri), { timeoutMs: 100 });
-    await vi.advanceTimersByTimeAsync(200 + GRACE_MS);
-    expect(await over).toBe("Timeout");
-    expect(await other).toMatchObject({ status: "ok" });
-    expect(log).toEqual(["start", "start"]);
+  it.each([
+    ["reached its limit", "loop", "Timeout", []],
+    ["printed too much, in a new frame", "loop at length", "PlaygroundError", ["close"]],
+  ])(
+    "sends again what waited behind a run that %s, also at the fault that pauses the workers",
+    async (_, program, error, close) => {
+      const { engine, log, open, sent } = await inTurn();
+      open(loop, program);
+      for (let round = 1; round <= FAILURES_BEFORE_PAUSE; round++) {
+        const { over } = await looping(engine, 200);
+        const other = engine.call(METHOD.produce, params(uri), { timeoutMs: 100 });
+        await vi.advanceTimersByTimeAsync(200 + GRACE_MS);
+        expect(await over).toBe(error);
+        expect(await other).toEqual({ status: "ok", items: [text("fine")] });
+        expect(sent(uri)).toHaveLength(2 * round);
+      }
+      expect(log.slice(0, 2 + close.length)).toEqual(["start", ...close, "start"]);
+      expect(log.filter((line) => line === "start")).toHaveLength(FAILURES_BEFORE_PAUSE + 1);
+      engine.close();
+    },
+  );
 
+  it("sends again what waited behind a stopped run that prints on, in a new frame", async () => {
+    const { engine, log, open } = await inTurn();
     open(loop, "loop loudly");
-    const loud = await looping(engine);
-    const next = engine.call(METHOD.produce, params(uri), {});
+    const { stop } = await looping(engine);
+    const other = engine.call(METHOD.produce, params(uri), {});
     await vi.advanceTimersByTimeAsync(500);
-    loud.stop();
+    stop();
     await vi.advanceTimersByTimeAsync(STOP_MS);
-    expect(await next).toMatchObject({ status: "ok" });
-    expect(log).toEqual(["start", "start", "close", "start"]);
-    expect(sent(uri)).toHaveLength(4);
+    expect(await other).toMatchObject({ status: "ok" });
+    expect(log).toEqual(["start", "close", "start"]);
     engine.close();
   });
 
