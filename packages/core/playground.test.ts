@@ -764,6 +764,34 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(by).toEqual([]);
   });
 
+  it.each([
+    ["the site's ceiling", { runTimeout: 20 }, undefined],
+    ["its own limit", {}, new Timeout("the run took longer than 1000 ms", "the run", 1000)],
+    ["the bound of its output", {}, new PlaygroundError("output-too-long", "too much")],
+  ])(
+    "starts a live output again by itself, but not on the text whose run %s ended (D180)",
+    async (_end, options, error) => {
+      const { pg, engine } = rig({ live: ["lines"], ...options });
+      let host!: FeatureHost;
+      (pg as unknown as Model).use({ name: "acme.out", install: (given) => (host = given) });
+      engine.handler = (_p, _emit, signal) =>
+        new Promise((_resolve, reject) => {
+          if (error) reject(error);
+          signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
+        });
+      await pg.run("lines");
+      // The restart took what the run came from, a session's memory say: the output is due.
+      host.outputs.invalidate(["lines"]);
+      pg.shown("lines");
+      await settle();
+      expect(engine.produced).toHaveLength(1);
+      pg.code = "let x = 2";
+      pg.shown("lines");
+      await settle();
+      expect(engine.produced).toHaveLength(2);
+    },
+  );
+
   it("shows a change run's items in place of the last run's or the seeded ones, from its first, streamed or answered (D177)", async () => {
     const { pg, engine } = rig();
     const print = (text: string): Item => ({

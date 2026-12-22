@@ -86,7 +86,10 @@ interface OutState {
   code?: string;
   firstLine?: number;
   documentHash?: string;
-  /** The document whose run was stopped, by its hash: the output does not follow the code there (D180). */
+  /**
+   * The document whose run was stopped or passed a bound, by its hash: the output does not follow
+   * the code there (D180).
+   */
   stopped?: string;
   /** The items came from `seed()`: their `ref`s belong to another session. */
   seeded: boolean;
@@ -259,7 +262,10 @@ export function followEdit(me: Parts): void {
   scheduleLive(me);
 }
 
-/** Whether the output's last run was stopped on the document as it is: it starts there only when asked. */
+/**
+ * Whether the output's last run was stopped, or passed a bound, on the document as it is: it starts
+ * there only when asked.
+ */
 const wasStopped = (me: Parts, id: string): boolean =>
   me.outputs.outs.get(id)?.stopped === composedDocument(me).hash;
 
@@ -711,6 +717,11 @@ async function produce(
     emit(me, id, true);
     return snapshotOf(me, id);
   };
+  /** Ends a run that did not end by itself: its text does not start again by itself. */
+  const ended = (status: OutputStatus, error?: unknown): OutputSnapshot => {
+    state.stopped = doc.hash;
+    return finish(status, error);
+  };
   const limit = options.timeout ?? undefined;
   try {
     const conn = await engineReady(
@@ -842,13 +853,13 @@ async function produce(
       return snapshotOf(me, id);
     }
     if (signal.reason instanceof PlaygroundError && signal.reason.code === "timeout")
-      return finish("timeout", signal.reason);
-    if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
-      if (signal.reason !== SUPERSEDED) state.stopped = doc.hash;
-      return finish("cancelled");
-    }
+      return ended("timeout", signal.reason);
+    if (signal.aborted || (error instanceof DOMException && error.name === "AbortError"))
+      return signal.reason === SUPERSEDED ? finish("cancelled") : ended("cancelled");
     if (error instanceof PlaygroundError && error.code === "timeout")
-      return finish("timeout", error);
+      return ended("timeout", error);
+    if (error instanceof PlaygroundError && error.code === "output-too-long")
+      return ended("failed", error);
     return finish("failed", error);
   }
 }
