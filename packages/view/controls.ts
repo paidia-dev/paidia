@@ -12,8 +12,8 @@
  * (`aria-keyshortcuts`, `keys.ts`). A button draws itself again when a press's acknowledgement
  * ("Copied", D143) begins or ends, which is the controls' and not the model's. The pointer or
  * the focus on a control whose press starts the workers (`starts`) fetches the engine's code
- * (D141). Reset's button is Undo reset's while there is a Reset to take back (D171). While the
- * pointer is down on a button, it stays as it was pressed (`press.ts`, D106).
+ * (D141). Reset's button is Undo reset's while there is a Reset to take back (D171). While a button
+ * is pressed, it stays as it was (`press.ts`, D106).
  */
 import {
   type BoundControl,
@@ -66,6 +66,8 @@ export interface ControlEnv {
   translator(): Translator;
   /** What only the view knows (`keymap`, `readOnly`, `examples`, `output`, `notice`, `title`). */
   facts(): ViewFacts;
+  /** Whether the view is disabled, as a form control is (D118): all its controls are then. */
+  disabled?(): boolean;
   /** The view's own part of a press, before the model's (showing a tab). */
   before?(name: string, event: Event): void;
   /** The examples menu's entries, and what choosing one does. */
@@ -197,7 +199,8 @@ function drawButton(
     icon,
     label,
   );
-  const turns = theirs && turning(button, mine, theirs);
+  const press = holdPress(button, () => state.update());
+  const turns = theirs && turning(button, mine, theirs, press);
   const soft = SAYS_DISABLED.has(name);
   if (KEEPS_FOCUS.has(name))
     button.addEventListener("mousedown", (event) => event.preventDefault());
@@ -210,12 +213,16 @@ function drawButton(
   // it is that agreement (D115, D118). The kernel registers nothing without a remote.
   const named = name === "run" ? nameRemoteHost(env.pg, button) : undefined;
   let hidden = true;
-  const press = holdPress(button, () => state.update());
   const state = {
     update() {
       let s = bound.state(env.translator());
       hidden = s.hidden === true;
-      if (hidden || press()) return;
+      if (hidden) return;
+      const off = env.disabled?.() === true;
+      // Neither waits for a press to end: a disabled playground takes none, and its own run that began
+      // during the press would be ended by it and run again.
+      if (off) set(button, "disabled", true);
+      if (press.held && !(s.busy && env.pg.state.running.length > 0)) return;
       setText(labelText, s.label);
       if (other && turns) {
         const t = env.translator();
@@ -237,7 +244,7 @@ function drawButton(
       }
       set(button, "aria-label", words);
       set(button, "title", words);
-      set(button, "disabled", !soft && (s.disabled ?? false));
+      set(button, "disabled", off || (!soft && (s.disabled ?? false)));
       if (soft) set(button, "aria-disabled", s.disabled ? "true" : undefined);
       set(button, "aria-busy", s.busy ? "true" : undefined);
       set(button, "aria-pressed", s.pressed === undefined ? undefined : String(s.pressed));
@@ -289,6 +296,7 @@ function drawKeymap(bound: BoundControl, env: ControlEnv): DrawnControl {
         pressed = s.pressed ?? false;
         input.checked = pressed;
       }
+      set(input, "disabled", env.disabled?.() ?? false);
     },
     destroy() {},
   };
@@ -321,6 +329,7 @@ function drawExamples(bound: BoundControl, env: ControlEnv): DrawnControl {
       hidden = s.hidden === true;
       if (hidden) return;
       set(select, "aria-label", s.label);
+      set(select, "disabled", env.disabled?.() ?? false);
       setText(first, s.label);
       const list = env.examples?.list() ?? [];
       const signature = JSON.stringify(list.map((e) => [e.id, e.label]));

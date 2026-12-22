@@ -30,6 +30,7 @@ import { PRESS_MS, settings } from "../kernel/index.ts";
 import { type DrawnControl, drawControl } from "../view/controls.ts";
 import { h } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
+import { type Hold, holdPress } from "../view/press.ts";
 import { modelOf } from "./bind.ts";
 import { BoundView } from "./bound.ts";
 import { adoptElementStyles, setStates } from "./common.ts";
@@ -50,6 +51,8 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
   #control: BoundControl | undefined;
   /** The attributes this element set on the site's own button, to take back. */
   #set = new Map<Element, string[]>();
+  /** Whether a site's own button is pressed now (D106): it stays as it is until the release. */
+  readonly #pressed = new WeakMap<Element, Hold>();
   /**
    * The last click from before the control was bound, kept until it is (D61): one the shell kept
    * before this was there, or one on the site's own button before its playground was.
@@ -236,6 +239,14 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
   }
 
   #follow(el: Element, state: { disabled?: boolean; busy?: boolean; pressed?: boolean }): void {
+    if (el instanceof HTMLButtonElement && !this.#pressed.has(el))
+      this.#pressed.set(
+        el,
+        holdPress(el, () => this.#sync()),
+      );
+    // As the drawn button does (view/controls.ts): the playground's own run shows.
+    const runs = state.busy === true && (this.bound?.state.running.length ?? 0) > 0;
+    if (this.#pressed.get(el)?.held && !runs) return;
     const mine = this.#set.get(el) ?? [];
     const put = (name: string, value: string | undefined) => {
       if (value === undefined) {

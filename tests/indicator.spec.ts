@@ -3,9 +3,8 @@
  * code's box is the same before Run, during the download, while running, after the output,
  * after a failure, after Reset and once it is undone (D171); a fast download shows nothing; reduced motion slows the
  * turn; the live region says the status; the static and the mounted view lay out the toolbar
- * alike; an output's own toolbar has its place from the pane's first paint; a press counts on the
- * button it began on, whatever moves or changes before the release; and the recipe of
- * docs/styling.md works on a page.
+ * alike; an output's own toolbar has its place from the pane's first paint; a press of Run counts
+ * whatever changes before the release; and the recipe of docs/styling.md works on a page.
  */
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { FULL, openPage, servePage } from "./sites.ts";
@@ -131,6 +130,18 @@ test("the code's box stays through download, run, output and Reset; the indicato
     await expect(reset).toHaveAccessibleName(name);
     await expect(a.locator(".cm-content")).toHaveText(text);
   }
+  // A press that began before the button changed hands resets once more, which changes nothing.
+  await page.waitForTimeout(600);
+  await page.mouse.down();
+  await reset.focus();
+  await page.keyboard.press("Enter");
+  await expect(a.locator(".cm-content")).toHaveText('echo "indicator"');
+  await expect(reset).toHaveAccessibleName("Reset");
+  await page.mouse.up();
+  await expect(reset).toHaveAccessibleName("Undo reset");
+  await page.waitForTimeout(600);
+  await reset.click();
+  await expect(a.locator(".cm-content")).toHaveText('echo "indicator" mine');
 });
 
 test("an output's own toolbar has its place before it loads: what is below never moves", {
@@ -169,19 +180,42 @@ test("an output's own toolbar has its place before it loads: what is below never
   expect(heights, JSON.stringify(heights)).toHaveLength(1);
 });
 
-test("a press of Run counts though Run changes or the page moves before the release; sliding off it presses nothing", {
+test("a press of Run counts, whatever changes before the release", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  // The engine is starting until the test lets its files come.
+  const held = () => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { release, released };
+  };
+  let files = held();
+  await page.route("**/blobs/**", async (route) => {
+    await files.released;
+    await route.continue();
+  });
+  // Nothing scrolls: the page alone moves Run.
+  await page.setViewportSize({ width: 1000, height: 2000 });
   const one = (id: string) =>
     `<paidia-playground id="${id}" language="echo" base="/"><pre><code>echo "${id}"</code></pre></paidia-playground>`;
   await servePage(
     page,
     `${FULL}/press.html`,
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Press</title><script type="module" src="/element/define.js"></script></head><body><main><h1>Press</h1><textarea id="late" aria-label="Late" rows="20" hidden></textarea>${["a", "b", "c"].map(one).join("")}</main></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Press</title><script type="module" src="/element/define.js"></script></head><body><main><h1>Press</h1><textarea id="late" aria-label="Late" rows="20" hidden></textarea>${["a", "b", "c", "d"].map(one).join("")}<paidia-control for="c" name="run"><button id="own" type="button">Go</button></paidia-control></main></body></html>`,
   );
   await openPage(page, `${FULL}/press.html`);
   const run = (id: string) => page.locator(`#${id} .pg-run`);
   const output = (id: string) => page.locator(`#${id} .pg-output`);
+  /** The page's own `run()` of `#a`: its status, once it has ended. */
+  const siteRuns = () =>
+    page.evaluate(async () => {
+      type El = HTMLElement & {
+        run(output: string): Promise<{ outputs: Record<string, { status: string }> }>;
+      };
+      return (await (document.getElementById("a") as El).run("run")).outputs["run"]?.status;
+    });
   /** The pointer goes down in the middle of `on`, and stays. */
   const press = async (on: Locator) => {
     await expect(on).toBeVisible();
@@ -191,27 +225,32 @@ test("a press of Run counts though Run changes or the page moves before the rele
     return box;
   };
 
-  await test.step("another playground starts the engine they share: Run loses its size", async () => {
+  await test.step("another playground starts the engine they share: Run loses its size and is disabled", async () => {
     await expect(page.locator("#a .cm-editor")).toBeVisible();
     await press(run("b").locator(".pg-size"));
-    await page.evaluate(() =>
-      (document.getElementById("a") as HTMLElement & { run(): Promise<unknown> }).run(),
-    );
-    await expect(output("a")).toContainText('echo "a"');
+    // The site's own button, by the keyboard.
+    await page.locator("#own").focus();
+    await page.keyboard.down("Space");
+    const ran = siteRuns();
+    await expect(run("d")).toBeDisabled();
     await page.mouse.up();
+    await page.keyboard.up("Space");
+    files.release();
     await expect(output("b")).toContainText('echo "b"');
+    await expect(output("c")).toContainText('echo "c"');
+    expect(await ran).toBe("ok");
     // Released, Run says what it is now.
     await expect(run("b").locator(".pg-size")).toHaveCount(0);
   });
 
   await test.step("something above it arrives: Run is no longer under the pointer", async () => {
-    const before = await press(run("c"));
+    const { x, y, height } = await press(run("d"));
     await page.locator("#late").evaluate((late) => late.removeAttribute("hidden"));
-    await expect
-      .poll(async () => (await run("c").boundingBox())?.y)
-      .toBeGreaterThan(before.y + before.height);
+    await expect.poll(async () => (await run("d").boundingBox())?.y).toBeGreaterThan(y + height);
+    // A hand moves a little.
+    await page.mouse.move(x + height / 2, y + height / 2);
     await page.mouse.up();
-    await expect(output("c")).toContainText('echo "c"');
+    await expect(output("d")).toContainText('echo "d"');
   });
 
   await test.step("the reader slides off Run: nothing is pressed, unless they come back to it", async () => {
@@ -225,6 +264,17 @@ test("a press of Run counts though Run changes or the page moves before the rele
       await page.mouse.up();
       await expect(page.locator("#a .pg-run[data-clicked]")).toHaveCount(back ? 1 : 0);
     }
+  });
+
+  await test.step("the page runs it during the press: that run goes on, and is the only one", async () => {
+    files = held();
+    await openPage(page, `${FULL}/press.html`);
+    await press(run("a"));
+    const ran = siteRuns();
+    await expect(run("a")).toBeDisabled();
+    await page.mouse.up();
+    files.release();
+    expect(await ran).toBe("ok");
   });
 });
 

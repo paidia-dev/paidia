@@ -177,6 +177,7 @@ export function mountPlayground(
       pg,
       translator: t,
       facts,
+      disabled: () => options.disabled === true,
       before: (which) => {
         if (which === "run") showRunTab();
       },
@@ -514,15 +515,6 @@ export function mountPlayground(
         drawn.delete(name);
       }
     for (const name of names) control(name).update();
-    for (const name of names) {
-      const node = control(name).node;
-      const inputs = [node, ...node.querySelectorAll("button, select, input")].filter((el) =>
-        el.matches("button, select, input"),
-      );
-      for (const el of inputs)
-        if (options.disabled) el.setAttribute("disabled", "");
-        else if (el.localName !== "button") el.removeAttribute("disabled");
-    }
     controls.set(names.filter((name) => !control(name).hidden));
     // The default controls keep one row and cut their labels (D106). Not beside what the page put
     // there, and not while Run names the remote's host: a press agrees to it, so it is read whole.

@@ -620,15 +620,27 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
     await expect.poll(value).toBe('echo "new"');
   });
 
-  await test.step("a disabled fieldset makes it read-only", async () => {
+  await test.step("a disabled fieldset makes it read-only and disables its controls, pressed or not", async () => {
+    await g.evaluate((e) => e.removeAttribute("chrome"));
+    const run = g.locator(".pg-run");
+    await run.hover();
+    await page.mouse.down();
     await page.evaluate(
       () => ((document.getElementById("fs") as HTMLFieldSetElement).disabled = true),
     );
     await expect(content).toHaveAttribute("aria-readonly", "true");
+    await expect(run).toBeDisabled();
+    await page.mouse.up();
+    await page.mouse.down();
+    await page.mouse.up();
+    // What a release leaves to do comes in a task of its own.
+    await page.evaluate(() => new Promise((done) => setTimeout(done)));
+    await expect(run).toBeDisabled();
     await page.evaluate(
       () => ((document.getElementById("fs") as HTMLFieldSetElement).disabled = false),
     );
     await expect(content).not.toHaveAttribute("aria-readonly", "true");
+    await expect(run).toBeEnabled();
   });
 });
 
@@ -1037,8 +1049,7 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
   await openPage(page, `${SITE}/element.html`);
-  // The controls of this test stand above the page's playgrounds, which change their height as they
-  // load: a press whose button moves between its down and its up is no click.
+  // Above the page's playgrounds, which change their height as they load.
   await page.evaluate(() => {
     const main = document.querySelector("main") as HTMLElement;
     main.insertAdjacentHTML(

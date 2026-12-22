@@ -18,6 +18,7 @@ import type { DrawnControl } from "./controls.ts";
 import { h, keyedList, set, setText, turning } from "./dom.ts";
 import css from "./hints-region.css?raw";
 import { diffLine, useMarksSheet } from "./marks-sheet.ts";
+import { holdPress } from "./press.ts";
 import type { ExerciseHelp, RegionView } from "./regions.ts";
 
 /**
@@ -102,7 +103,10 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
     },
     h("span", { class: "pg-says" }, useText, undoText),
   );
-  const turns = turning(use, useText, undoText);
+  /** The solution is the code. */
+  let used = false;
+  const press = holdPress(use, () => turns.turn(used));
+  const turns = turning(use, useText, undoText, press);
   const solution = h("div", { class: "pg-solution" }, lines, same, use);
   const open = h("div", { class: "pg-hints-open" }, list);
   const group = h("div", { class: "pg-hints", part: "hints", role: "group" });
@@ -118,7 +122,6 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
     let at: ChildNode | null = bar.firstChild;
     for (const control of controls) {
       control.update();
-      if (given.disabled) control.node.setAttribute("disabled", "");
       if (control.hidden) control.node.remove();
       else if (control.node !== at) bar.insertBefore(control.node, at);
       else at = at.nextSibling;
@@ -139,7 +142,8 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
     setText(same, compared.equal ? t("compareNone") : "");
     setText(useText, t("useSolution"));
     setText(undoText, t("undo"));
-    turns.turn(given.used);
+    used = given.used;
+    turns.turn(used);
     // It stays after its press, which holds the reader's focus.
     set(use, "hidden", !given.usable);
     if (!solution.parentNode) open.append(solution);

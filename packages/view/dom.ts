@@ -15,6 +15,8 @@
  *   roots: what an element is in, and whether an event is in something shown over it.
  */
 
+import type { Hold } from "./press.ts";
+
 export type Child = Node | string | null | undefined | false;
 /** An attribute's value: `true` is the empty string, `false`, `null` and `undefined` leave it out. */
 export type AttrValue = string | number | boolean | null | undefined;
@@ -269,7 +271,10 @@ export interface Turning {
   readonly turned: boolean;
   /** Whether a click is meant for what the button is now. */
   takes(event: MouseEvent): boolean;
-  /** Makes it the way back, or not any more; `false` when it is that already. */
+  /**
+   * Makes it the way back, or not any more; `false` when it is that already, and while it is pressed:
+   * the press is of what the reader read, so whoever holds the press asks again after it (D106).
+   */
   turn(back: boolean): boolean;
 }
 
@@ -277,9 +282,14 @@ export interface Turning {
  * Makes `button`, which holds the labels `first` and `back`, one whose press makes it the way back
  * (D171, D172): Reset, then Undo reset; "Use the solution", then Undo. It stays the same element, so
  * the focus stays where the reader pressed. Both labels are stacked in it, the one not shown hidden,
- * so its box is the same with either (`.pg-says`, D143).
+ * so its box is the same with either (`.pg-says`, D143). `press` keeps its presses (`holdPress`).
  */
-export function turning(button: HTMLElement, first: HTMLElement, back: HTMLElement): Turning {
+export function turning(
+  button: HTMLElement,
+  first: HTMLElement,
+  back: HTMLElement,
+  press: Hold,
+): Turning {
   let turned = false;
   /** The button was pressed and has not turned since. */
   let pressed = false;
@@ -299,12 +309,13 @@ export function turning(button: HTMLElement, first: HTMLElement, back: HTMLEleme
       return turned;
     },
     takes(event) {
-      if (at !== undefined && (event.detail > 1 || event.timeStamp - at < TURNED_MS)) return false;
+      const began = press.began ?? event.timeStamp;
+      if (at !== undefined && (event.detail > 1 || began - at < TURNED_MS)) return false;
       pressed = true;
       return true;
     },
     turn(now) {
-      if (now === turned) return false;
+      if (now === turned || press.held) return false;
       turned = now;
       at = pressed ? performance.now() : undefined;
       pressed = false;

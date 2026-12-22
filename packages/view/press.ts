@@ -10,21 +10,45 @@
  * Moving the pointer off the button before the release still presses nothing: the capture goes to
  * the page's root while the pointer is neither where the button was pressed nor on the button.
  * Letting the capture go is not enough: WebKit then still clicks the button.
+ *
+ * Space clicks where the focus is when it comes up, and a button that is disabled loses the focus:
+ * the button stays as it was pressed for Space too. A finger's tap is clicked where the finger
+ * lifts, whatever is captured, so for a finger only the button's own changes wait.
  */
 
 const inside = (box: DOMRect, { clientX: x, clientY: y }: PointerEvent): boolean =>
   x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 
-/**
- * Keeps the presses of `button`. The function returned says whether the button is pressed now, so
- * that its view leaves it as it is; `after` is called once it no longer is, the click included.
- */
-export function holdPress(button: HTMLButtonElement, after: () => void): () => boolean {
+/** How long after the finger is up a tap's click may come: up to 300 ms where a double tap zooms. */
+const TAP_MS = 350;
+
+/** What a button's view asks of its press. */
+export interface Hold {
+  /** The button is pressed now, and its view leaves it as it is. A disabled button is not. */
+  readonly held: boolean;
+  /** When that press began (`timeStamp`), its click included; undefined for a click with no press. */
+  readonly began: number | undefined;
+}
+
+/** Keeps the presses of `button`; `after` is called once one is over, its click included. */
+export function holdPress(button: HTMLButtonElement, after: () => void): Hold {
   let pointer: number | undefined;
   let press: AbortController | undefined;
+  let space = false;
+  let tapped = false;
+  let began: number | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const over = (ms = 0) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      space = tapped = false;
+      began = undefined;
+      after();
+    }, ms);
+  };
   button.addEventListener("pointerdown", (event) => {
     // A script's event has no pointer to capture.
-    if (!event.isTrusted || event.button !== 0) return;
+    if (!event.isTrusted || event.button !== 0 || button.disabled) return;
     const { pointerId } = event;
     const box = button.getBoundingClientRect();
     const page = button.ownerDocument;
@@ -32,6 +56,7 @@ export function holdPress(button: HTMLButtonElement, after: () => void): () => b
     press = new AbortController();
     const during = { capture: true, signal: press.signal };
     pointer = pointerId;
+    began = event.timeStamp;
     button.setPointerCapture(pointerId);
     page.addEventListener(
       "pointermove",
@@ -47,8 +72,33 @@ export function holdPress(button: HTMLButtonElement, after: () => void): () => b
     page.addEventListener("pointerup", end, during);
     page.addEventListener("pointercancel", end, during);
   });
-  // The capture ends just before the click, in the same task.
-  button.addEventListener("lostpointercapture", () => setTimeout(after));
-  // Asked of the browser each time: a button taken out of the page has lost the pointer.
-  return () => pointer !== undefined && button.hasPointerCapture(pointer);
+  // The click comes in the task that ends the press, but a tap's in one of its own.
+  button.addEventListener("lostpointercapture", (event) => {
+    tapped = event.pointerType === "touch";
+    over(tapped ? TAP_MS : 0);
+  });
+  button.addEventListener("click", () => tapped && over());
+  button.addEventListener("keydown", (event) => {
+    if (!event.isTrusted || event.key !== " " || space) return;
+    space = true;
+    began ??= event.timeStamp;
+  });
+  const released = () => space && over();
+  button.addEventListener("keyup", (event) => event.key === " " && released());
+  button.addEventListener("blur", released);
+  return {
+    get held() {
+      // The browser may tell a disabled button of no release.
+      if (button.disabled) {
+        space = tapped = false;
+        began = undefined;
+        return false;
+      }
+      // Asked of the browser each time: a button taken out of the page has lost the pointer.
+      return space || tapped || (pointer !== undefined && button.hasPointerCapture(pointer));
+    },
+    get began() {
+      return began;
+    },
+  };
 }
