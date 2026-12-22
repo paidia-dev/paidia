@@ -107,7 +107,7 @@ added without a new version.
 | `outputs` | what the package can produce (§5): tabs the UI shows before activation |
 | `groups?` | `{ id, title, shows }[]`, at most 8: outputs that a page shows together under one name, one below the other (§5.1). A group's `id` is no output's, and no id in `replaces` or `retired`. |
 | `retired?` | ids of outputs that are gone: a host that holds stored snapshots drops those of these outputs (§5.1, `replaces`) |
-| `examples` | `{ name, path, expected?, expectedOutputs?, status?, setup?, prelude?, tests?, stdin?, argv? }`. The conformance kit runs each and compares the text (text, ANSI and code items) of every output that runs on Run, in order, with `expected`; each output's printed text (`itemsToText`, §5.3), whatever its triggers, with its file in `expectedOutputs` (`{ <output id>: path }`); and each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `stdin` (a file) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2); a page shows the code alone. |
+| `examples` | `{ name, path, expected?, expectedOutputs?, status?, setup?, prelude?, tests?, files?, stdin?, argv? }`. The conformance kit runs each and compares the text (text, ANSI and code items) of every output that runs on Run, in order, with `expected`; each output's printed text (`itemsToText`, §5.3), whatever its triggers, with its file in `expectedOutputs` (`{ <output id>: path }`); and each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `files` is a list of `{ path, source }`: a file of the package that is beside the example's code under `path`, sent as a page's file is (§4.2, §5.2). `stdin` (a file) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2); a page shows the code alone. |
 | `renderers?` | `{ kind, module, hash? }` for each kind of your own (§5.4); `hash` as for the grammar |
 | `project?` | `{ main?, files? }`: what a reader downloads as the project. `main` names the file the reader's code is saved as (default: `main` and the first extension). Each of `files` is `{ path, source, hash? }`: a file of the package, saved under `path` (a `Cargo.toml` beside the code). At most 256, no path twice, none equal to `main`. `assemble` writes each `hash` (sha256, hex). Never `setup` or `tests`: the page's author hid them. |
 | `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } }, parts?: { <part id>: string } } }, groups?: { <group id>: string }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language when it shows the package; a missing string stays English. What a program or compiler prints is never translated. |
@@ -363,7 +363,7 @@ The host sends `initialize`. Its `capabilities` are LSP's, plus:
 ```
 
 `kinds` lists the item kinds the host renders (§5.3). Answer with your LSP capabilities,
-plus, from the worker that serves `outputs`:
+plus, from the worker that serves `outputs` (and from any worker that names a feature):
 
 ```json
 "experimental": { "playground": { "version": 1, "outputs": [ …the manifest's outputs… ] } }
@@ -388,8 +388,11 @@ none. The host names a feature only while it serves the method that needs it: `i
 page answers `playground/input` (§5.2), `checking` while it takes `playground/checking`
 (§5.2.1). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it serves.
 A worker that names `interrupt` reads its interrupt word (§4.4); what gives it one is the same
-name in its variant's `features`. A worker that names `files` is sent the files beside the reader's code and the hidden text after
-it as context (§5.2). `snapshots` (a worker's) is reserved for an addition no method of version
+name in its variant's `features`. A worker that names `files` is sent the files beside the reader's
+code and the hidden text after it as a run's context (§5.2); one that names `documentContext`, the
+files with the document's text (§4.2). A worker names what it takes itself: the host reads the
+features of the methods for `outputs` from the worker that serves them, and `documentContext` from
+each worker. `snapshots` (a worker's) is reserved for an addition no method of version
 1 carries yet. A feature is named only once the side implements it. The capabilities of both
 sides have the schema `schemas/capabilities.v1.json`. The additions of §7.1 that a package or an
 output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature:
@@ -454,6 +457,42 @@ suffix follows its own code; the host's cells feature does not pass an earlier c
 (D152), so a cell built on carries none there. The language server and a run read it in the document; the editor
 does not show it, and positions past the reader's code are not the reader's. A worker that
 names `files` is also sent the suffix as a context file of the role `after` (§5.2).
+
+**The files beside the code** (D179). A playground may have files beside the reader's code, which the
+code uses by name. A worker that names the feature `documentContext` (§4.1) is told them, and where
+the reader's code is, with the notification `playground/documentContext`:
+
+```ts
+params: {
+  textDocument: { uri: string; version: number };
+  firstLine: number;      // the line (from 0) where the reader's code starts, as a run's (§5.2)
+  codeStart: number;      // the offset where it starts
+  afterLength: number;    // the length of the hidden text after it
+  files: { name: string; text: string }[];
+}
+```
+
+- **Before the text.** It comes right before the `didOpen` or `didChange` of the same `version`: before
+  each `didOpen`, and before a `didChange` if it differs from the last one. It holds until the next one
+  or `didClose`, and is always whole: a file that is no longer listed is gone. A document you
+  were told none for has no files and is all the reader's.
+- **When a file changes** and the text does not, a `didChange` with the same whole text follows: check
+  the document again, as for any change.
+- **Offsets** are in UTF-16 code units. The reader's code ends at the text's length minus
+  `afterLength`, which stays true while they type.
+- **A file's `name`** is a relative path, as a run's file (§5.2): resolve it inside your own directory. A
+  file whose name is not one is left out.
+- **A problem in a file** is yours to report in the document: at the place where the code names the file,
+  else at the start of the reader's code, with a message that starts with the file's name. The host
+  shows no diagnostic of another URI.
+- **A definition in a file** has the document's URI with its last segment replaced by the file's name,
+  each segment percent-encoded: `playground:///<id>/lib/x.h` beside `playground:///<id>/main.c`.
+  The editor opens that file above the code.
+- **Whose text.** The host tells a document's files and its text together or tells neither: a foreign
+  document's wait for the reader's press, as its text does.
+
+`serve()` (`@paidia/worker`) gives your functions a document with `files`, `firstLine`, `codeStart` and
+`codeEnd`.
 
 `composeDocument(parts, rules)` takes `DocumentParts` (`setup`, `prelude`, `code`) and
 `DocumentRules` (the manifest's `document.terminator`) and gives a `ComposedDocument`: the `text`,
@@ -1168,6 +1207,8 @@ none. Each later addition adds its row.
 | tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` or `remote.features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
 | files and a hidden suffix | `produce.context[]` entries with `role: "file"` (`name` is the path) and `role: "after"` (§5.2); the suffix is in the document too (§4.2) | the worker's feature `files` (§4.1) | sends no file: a run sees the one document | is sent neither entry |
+| files with the document | the notification `playground/documentContext`, host to worker (§4.2) | the worker feature `documentContext`, named by each worker that takes it | tells nothing: the language server sees the one document | is told nothing |
+| an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |

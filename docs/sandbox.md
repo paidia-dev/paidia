@@ -338,7 +338,7 @@ What runs, and when:
   the input fields while it waited, nor the editor's selection.
 - **On your remote too.** A playground whose package runs a worker on your remote runs there,
   without the reader's question (under `consent: "ask"` too). The run is wholly the page's: this
-  text, with the playground's own `stdin` and `argv`, and nothing else. It is not the reader's
+  text, the page's files beside it, with the playground's own `stdin` and `argv`, and nothing else. It is not the reader's
   agreement. Nothing they wrote or typed (an edit, a stored edit, a changed file, an input
   field's text or option) goes to the remote before they agree, and their own press asks as for
   any other run there. Where they step and which tag they open go, as checks of the page's text.
@@ -485,9 +485,9 @@ Send it?". Only its button agrees; Escape or Cancel sends nothing, and pressing 
 again. After the reader agrees, that playground runs on the remote without asking until the page
 unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an output that
 follows the code never starts the remote. A playground you marked `autorun` sends its own text
-without asking, and only that text ([Autorun](#autorun)). Agreement is a press, through a control that is
+and the page's files beside it without asking, and nothing else ([Autorun](#autorun)). Agreement is a press, through a control that is
 connected, visible and has the host in its text, as the reader saw it when pressing. For a
-foreign document the question is the playground's own, agrees for that text alone (no other
+foreign document the question is the playground's own, agrees for that text and its files alone (no other
 foreign text on the same engine goes to the remote by it), and no other control agrees; typing
 in it asks again for the new text, without taking focus from the editor (only a press moves focus
 to the question); a foreign package never runs on a remote. If the remote is full, down for maintenance or does not

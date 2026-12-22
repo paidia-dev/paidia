@@ -107,6 +107,14 @@ in a child `<template data-prelude>` (folded, shown on request) or `<template da
 marked `prelude` or `setup` before a playground fence does the same. `paidia compose` prints the
 document a host sends for a playground's hidden parts.
 
+## Files beside the code
+
+Files that the code uses, such as a header, a module or data, go in children `<template
+data-file="lib/util.h">` of a playground with the attribute `notes`, or in the property `files`
+(`{ name, text }[]`). The reader sees each folded above the code. A run has them if the package's
+workers name `files`, and the editor's checks if they name `documentContext`: then code that uses a file
+is not marked for it, and F12 on a name from a file opens the file (D179).
+
 ## Cells that build on earlier cells
 
 A playground can build on earlier ones: `depends-on="defs helpers"` names the `id`s of

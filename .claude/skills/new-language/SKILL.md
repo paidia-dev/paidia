@@ -65,6 +65,9 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 3. Fill in `source.json`: id, aliases (code-fence labels), extensions, workers and variants
    (`probes` for WebAssembly features, `policy` `wasm` unless the runtime evaluates
    JavaScript), outputs as `serve()` declares them.
+4. If the language's code can use a file beside it (an include, a module, data), name the features
+   `files` (a run gets them) and `documentContext` (the language server does), and give an example
+   `files` and the kit the option `documentContext` (`docs/guide.md` §2).
 
 ## 4. Build and check
 
