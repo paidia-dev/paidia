@@ -77,6 +77,20 @@ describe("the toolbar's activity", () => {
     });
   });
 
+  test("a language server that comes after Run says its download, then its start (D178)", () => {
+    const joining = { engine: "ready", server: "starting" } as const;
+    const pg = fake({ state: { ...joining, progress: { loaded: 50, total: 200 } } });
+    expect(playgroundActivity(pg, 0, t)).toEqual({
+      kind: "busy",
+      text: "Downloading Echo… 25%",
+      fraction: 0.25,
+    });
+    expect(playgroundActivity(fake({ state: joining }), 0, t)).toEqual({
+      kind: "busy",
+      text: "Starting the language server…",
+    });
+  });
+
   test("a download of an unknown size has no fraction", () => {
     const pg = fake({ state: { engine: "loading", progress: { loaded: 50, total: 0 } } });
     expect(playgroundActivity(pg, 0, t)).toEqual({ kind: "busy", text: "Downloading Echo…" });

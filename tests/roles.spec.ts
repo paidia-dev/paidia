@@ -120,26 +120,27 @@ test("the language server comes once the reader turns to the editor, and Run doe
 }, async ({ page }) => {
   const { a, b, fetched, letGo } = await twoPlaygrounds(page);
 
-  // Run alone: the outputs' worker. The label named its download and keeps to it.
-  const size = await a.locator("[part~=run-size]").textContent();
+  // Run alone: the outputs' worker, and its label named that.
+  const size = b.locator("[part~=run-size]");
+  const alone = (await size.textContent()) ?? "";
   await a.locator(".pg-run").click();
   await expect(a.locator(".pg-output")).toContainText("from roles: !one");
   await settle(page);
   expect(fetched).toEqual(["roles-outputs"]);
 
-  // Typing before the first Run starts nothing and changes no label.
+  // Typing before the first Run starts nothing, and the label names both workers' files from then on.
   await b.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" more");
   await settle(page);
   expect(fetched).toEqual(["roles-outputs"]);
-  await expect(b.locator("[part~=run-size]")).toHaveText(size ?? "");
+  await expect(size).not.toHaveText(alone);
   // Then Run brings both; the output is there while the server's file is still on its way.
   await b.locator(".pg-run").click();
   await expect(b.locator(".pg-output")).toContainText("from roles: !one more");
   await expect.poll(() => fetched).toEqual(["roles-outputs", "roles-outputs", "roles-lsp"]);
   await expect(b.locator(".cm-lintRange-error")).toHaveCount(0);
-  await expect(b.locator(".pg-indicator")).toHaveAccessibleName("Starting the language server…");
+  await expect(b.locator(".pg-indicator")).toHaveAccessibleName(/^Downloading .* 0%$/);
 
   // A pointer that rests on the code the reader ran is a turn too.
   const box = await a.locator(".cm-content").boundingBox();
@@ -164,13 +165,16 @@ test("a press on Format brings the server to a stranger's text the reader has no
 }, async ({ page }) => {
   const { a, fetched, letGo } = await twoPlaygrounds(page, 'toolbar="run format"');
   letGo();
+  const load = (text: string) =>
+    a.evaluate(
+      (el, t) =>
+        (el as unknown as { playground: Loads }).playground.loadText(t, { provenance: "foreign" }),
+      text,
+    );
+  await load("!first");
   await a.locator(".pg-run").click();
-  await expect(a.locator(".pg-output")).toContainText("from roles: !one");
-  await a.evaluate((el) =>
-    (el as unknown as { playground: Loads }).playground.loadText("!theirs", {
-      provenance: "foreign",
-    }),
-  );
+  await expect(a.locator(".pg-output")).toContainText("from roles: !first");
+  await load("!theirs");
   const format = a.getByRole("button", { name: "Format" });
   await format.evaluate((button) => (button as HTMLButtonElement).click());
   await settle(page);

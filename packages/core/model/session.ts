@@ -474,20 +474,22 @@ function wantsServer(me: Parts): boolean {
   return session.serverWanted;
 }
 
-/** The roles that start together, which Run's label counts: Run's, and the language server's when it is wanted and does not start apart. */
+/**
+ * The roles whose workers a press of Run brings, which its label counts: Run's, and the language
+ * server's when it is wanted, also when that starts right after (D178).
+ */
 function roles(me: Parts): Role[] {
   const l = me.session.conn;
-  const later = l && (startsApart(l) || serverWaits(me, l));
-  return wantsServer(me) && !later ? ["outputs", "lsp"] : ["outputs"];
+  return wantsServer(me) && !(l && serverWaits(me, l)) ? ["outputs", "lsp"] : ["outputs"];
 }
 
 /**
- * The roles the engine starts with. A language server on the site's remote starts with its session
- * and nothing else: one place asks the remote for it, and a refusal ends no start of Run's worker
- * (D125).
+ * The roles the engine starts with. A language server that starts apart comes after (D178), and one
+ * on the site's remote starts with its session and nothing else: one place asks the remote for it,
+ * and a refusal ends no start of Run's worker (D125).
  */
 function startRoles(me: Parts, l: Connection): Role[] {
-  return reachesRemote(l, "lsp") ? ["outputs"] : roles(me);
+  return reachesRemote(l, "lsp") || startsApart(l) ? ["outputs"] : roles(me);
 }
 
 /**
@@ -579,6 +581,8 @@ export async function connect(
  */
 export async function turn(me: Parts): Promise<void> {
   me.session.turned = true;
+  // Run's label names what a press brings now.
+  refresh(me);
   const l = me.session.conn;
   if (l?.state.kind === "ready") await connect(me, l, true).catch(() => {});
 }

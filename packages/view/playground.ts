@@ -400,7 +400,9 @@ export function mountPlayground(
       return name ? tr("restarting", { name }) : tr("restartingUnnamed");
     const failed = playgroundFailure(pg, tr);
     if (failed) return failed;
-    if (pg.state.engine === "ready" && pg.state.server === "starting") return tr("serverStarting");
+    // Without the percentage, which would be said at every step.
+    if (pg.state.engine === "ready" && pg.state.server === "starting")
+      return pg.state.progress && name ? tr("loadingLanguage", { name }) : tr("serverStarting");
     const outputs = runOutputs().map((o) => pg.output(o.id));
     const statuses = outputs.map((o) => o.status);
     // A program asks for a line, and the playground draws it (D97).

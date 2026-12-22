@@ -22,8 +22,8 @@ export function formatSeconds(ms: number, t: Translator = pageLanguage()): strin
 
 /**
  * The words for what the playground is doing or why it cannot: why the package
- * did not load, the download, starting the engine, the language server, why the
- * engine failed. Empty when all is well. The toolbar's indicator takes them as
+ * did not load, the download (the engine's, or a language server's that comes later), starting the
+ * engine, the language server, why the engine failed. Empty when all is well. The toolbar's indicator takes them as
  * its name (`playgroundActivity`); a failure is also written below the code.
  */
 export function playgroundStatus(pg: Playground, t: Translator = pageLanguage()): string {
@@ -38,19 +38,20 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
   const failed = state.engine === "failed" || state.server === "failed";
   if (failed && remote?.status === "refused" && remote.retrySeconds !== undefined)
     return t("remoteMaintenance", { host: remote.host, seconds: t.number(remote.retrySeconds) });
+  // The engine's files, or those of a language server that joins it (D178).
+  const { progress } = state;
+  if (state.engine === "loading" || progress) {
+    if (!progress || progress.total <= 0)
+      return name ? t("downloading", { name }) : t("downloadingUnnamed");
+    const percent = t.number(
+      Math.min(1, Math.round((100 * progress.loaded) / progress.total) / 100),
+      { style: "percent" },
+    );
+    return name
+      ? t("downloadingPercent", { name, percent })
+      : t("downloadingPercentUnnamed", { percent });
+  }
   switch (state.engine) {
-    case "loading": {
-      const { progress } = state;
-      if (!progress || progress.total <= 0)
-        return name ? t("downloading", { name }) : t("downloadingUnnamed");
-      const percent = t.number(
-        Math.min(1, Math.round((100 * progress.loaded) / progress.total) / 100),
-        { style: "percent" },
-      );
-      return name
-        ? t("downloadingPercent", { name, percent })
-        : t("downloadingPercentUnnamed", { percent });
-    }
     case "starting":
       return name ? t("starting", { name }) : t("startingUnnamed");
     case "restarting":
@@ -151,7 +152,7 @@ export function playgroundActivity(
   const text = playgroundStatus(pg, t);
   if (text) {
     const { progress } = state;
-    return state.engine === "loading" && progress && progress.total > 0
+    return progress && progress.total > 0
       ? { kind: "busy", text, fraction: Math.min(1, Math.max(0, progress.loaded / progress.total)) }
       : { kind: "busy", text };
   }

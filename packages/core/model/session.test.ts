@@ -7,6 +7,7 @@ import type { SkippedVariant } from "../../data/snapshot.ts";
 import type { EngineState } from "../../kernel/engine.ts";
 import { readerToken } from "../../kernel/node.ts";
 import type { Manifest } from "../../protocol/index.ts";
+import type { EditorAdapter } from "../editor.ts";
 import { createPlayground } from "../facade.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { createModel } from "./model.ts";
@@ -177,6 +178,39 @@ describe("the text a run evaluates", () => {
     model.loadText("b()", { provenance: "page" });
     await model.run("run");
     expect([page.told, foreign.told]).toEqual([["a()", "b()"], ["theirs()"]]);
+  });
+});
+
+describe("a language server that starts later (D178)", () => {
+  it("is not asked for on an engine that the playground left meanwhile, which would look like a failure", async () => {
+    const apart = {
+      ...toy,
+      workers: [...toy.workers, { id: "s", serves: ["lsp"], variants: [] }],
+    } as unknown as Manifest;
+    const [page, foreign] = [new FakeEngine(), new FakeEngine()];
+    const over = (engine: FakeEngine) => async () => fakeLanguage({ manifest: apart, engine });
+    fakes.set(
+      "leaves",
+      fakeRegistry(over(page), () => fakeRegistry(over(foreign))),
+    );
+    const pg = createPlayground({ language: "toy", code: "a()", scope: "leaves" });
+    models.push(pg);
+    const host = new EventTarget();
+    const editor: Partial<EditorAdapter> = {
+      text: () => "a()",
+      selection: () => ({ from: 0, to: 0 }),
+      setReadOnly: () => {},
+      applyRemote: () => {},
+      destroy: () => {},
+    };
+    await pg.attach(host as HTMLElement, { editor: () => editor as EditorAdapter });
+    pg.loadText("theirs()", { provenance: "foreign" });
+    await pg.run(undefined, { by: readerToken() });
+    host.dispatchEvent(new Event("focusin"));
+    pg.loadText("a()", { provenance: "page" });
+    await pg.feature("lsp");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(pg.state).toMatchObject({ engine: "idle", server: "off" });
   });
 });
 

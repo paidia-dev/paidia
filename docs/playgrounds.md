@@ -64,7 +64,8 @@ before the editor break at the same places. `none` and `plain` always wrap. Mark
 **When the language server starts.** Run starts what runs the program, and its label names that
 download. The server follows once the reader turned to the editor, before Run or after it: they
 clicked into the code, tabbed to it or pressed Edit, or rest the pointer on it after their own Run
-(D178). Where one worker does both, both are there after Run. To have the server without that, call
+(D178). Before the first Run the label then names both downloads; after it the indicator shows the
+server's. Where one worker does both, both are there after Run. To have the server without that, call
 `activate()` ([model.md](model.md#queries-without-a-view)).
 
 **What the server's requests look like** (D94): the cursor's name has its

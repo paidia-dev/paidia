@@ -56,7 +56,7 @@ const SITE_EXTENSIONS = {
 
 /**
  * Why no language server answers, for a reader who asks for the type at the cursor or the next
- * problem. It starts as soon as the engine loads, which a reader may wait for longest.
+ * problem. It comes right after the engine, which a reader may wait for longest.
  */
 function unavailable({ server, engine }: PlaygroundState): MessageKey {
   if (server === "none") return "hoverNoServer";

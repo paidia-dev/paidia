@@ -96,6 +96,14 @@ function computeState(me: Parts): PlaygroundState {
     me.session.packageError ?? remoteUnknown(me) ?? me.session.engineError,
   );
   const remote = me.hosts.remote?.(remoteNow(me));
+  const server = serverNow(me);
+  // The server's own files, on an engine that runs already (D178).
+  const progress =
+    engine?.kind === "loading"
+      ? { loaded: engine.loaded, total: engine.total }
+      : engine?.kind === "ready" && server === "starting"
+        ? l?.arriving
+        : undefined;
   const variant =
     engine?.kind === "ready" && l
       ? ({
@@ -107,10 +115,8 @@ function computeState(me: Parts): PlaygroundState {
     package: me.session.packageError ? "failed" : l ? "loaded" : "loading",
     editor: me.attach.editor ? "ready" : "none",
     engine: kind,
-    server: serverNow(me),
-    ...(engine?.kind === "loading"
-      ? { progress: { loaded: engine.loaded, total: engine.total } }
-      : {}),
+    server,
+    ...(progress ? { progress } : {}),
     ...(variant ? { variant } : {}),
     running: [...me.outputs.running],
     stale: staleOuts(me),

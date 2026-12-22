@@ -150,7 +150,7 @@ export interface LanguageInfo {
    * may hold what this one does not read.
    */
   groups: readonly OutputGroup[];
-  /** What the first Run downloads, in bytes. */
+  /** What the first Run downloads, in bytes: with the language server, once the reader turned to the editor (D178). */
   download: number;
   license: string;
   /** The package comes from outside the site's own sources (D109 row 9): it has no download. */
@@ -172,7 +172,7 @@ export interface PlaygroundState {
    * answered.
    */
   server: "none" | "off" | "starting" | "ready" | "failed";
-  /** While `engine` is `loading`. */
+  /** While `engine` is `loading`, and while the files of a language server that is `starting` come (D178). */
   progress?: { loaded: number; total: number };
   variant?: { runtime: "wasm" | "js"; fallback?: Fallback };
   /** Output ids. */

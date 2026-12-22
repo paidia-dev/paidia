@@ -1951,18 +1951,25 @@ describe("the model: a language server with a worker of its own (D178)", () => {
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it("Run starts the outputs' worker alone and names its download; focus then starts the server", async () => {
-    const { pg, host, starts, come } = await mounted();
+    const { pg, engine, host, starts, come } = await mounted();
     expect(pg.language?.download).toBe(1000);
     await pg.run();
     await settle();
     expect(starts).toEqual([["outputs"]]);
     expect(pg.state.server).toBe("off");
+    // The server's files, as the kernel counts them.
+    Object.assign(engine, { arriving: { loaded: 50, total: 200 } });
     host.dispatchEvent(new Event("focusin"));
     await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
-    expect(pg.state).toMatchObject({ engine: "ready", server: "starting" });
+    expect(pg.state).toMatchObject({
+      engine: "ready",
+      server: "starting",
+      progress: { loaded: 50, total: 200 },
+    });
     come();
     await vi.waitFor(() => expect(pg.state.server).toBe("ready"));
-    expect(pg.language?.download).toBe(1000);
+    // Of other files (another playground's, on the same engine) this one says nothing.
+    expect(pg.state.progress).toBeUndefined();
   });
 
   it("focus before the first Run starts nothing; that Run brings the server too, and does not wait for it", async () => {
@@ -1970,7 +1977,8 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     host.dispatchEvent(new Event("focusin"));
     await settle();
     expect(starts).toEqual([]);
-    expect(pg.language?.download).toBe(1000);
+    // That press brings both files, and its label says so.
+    expect(pg.snapshot.language?.download).toBe(1500);
     const { outputs: ran } = await pg.run();
     expect(ran["run"]?.status).toBe("ok");
     expect(starts).toEqual([["outputs"], ["lsp"]]);
@@ -2000,8 +2008,17 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     await wait(LONG_ENOUGH);
     vi.unstubAllGlobals();
     expect(starts).toEqual([["outputs"]]);
+    // It has to rest there, and the editor to be there still.
     point("pointermove");
+    await wait(100);
+    expect(starts).toEqual([["outputs"]]);
+    const gone = await mounted();
+    await gone.pg.run(undefined, { by: reader });
+    gone.point("pointermove");
+    gone.pg.detach();
     await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+    await wait(LONG_ENOUGH);
+    expect(gone.starts).toEqual([["outputs"]]);
   });
 
   it("a query waits for a server it starts, and starts no engine", async () => {
