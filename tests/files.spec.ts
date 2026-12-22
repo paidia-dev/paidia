@@ -57,7 +57,8 @@ for (const rung of ["plain", "none"])
     await servePage(p, `${FULL}/files-test.html`, page(rung, true));
     await p.goto(`${FULL}/files-test.html`);
     const el = p.locator("#p");
-    await expect(el.locator(".pg-toolbar")).toBeVisible();
+    // The first drawing of a fresh browser, which waits for the chunk of the notes too (D182).
+    await expect(el.locator(".pg-toolbar")).toBeVisible({ timeout: 15_000 });
     await expect.poll(chunk.asked).toBe(true);
     await expect(el.locator('[data-region="files"][data-held]')).toBeVisible();
     const before = await codeTop(p);
