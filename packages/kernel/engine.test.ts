@@ -1637,12 +1637,22 @@ describe("workers by role (D113)", () => {
       ["playground/documentContext", 3],
       ["textDocument/didOpen", 3],
     ]);
-    // A text told without one has none from there on.
+    // A text told without one has none from there on, also one that is opened again.
+    const none = async (text: string) =>
+      expect([await hovers(), engine.context(uri)?.files]).toMatchObject([
+        { contents: { value: `hover ${text}` } },
+        [],
+      ]);
     engine.sync(METHOD.didChange, change(4));
-    expect([await hovers(), engine.context(uri)?.files]).toMatchObject([
-      { contents: { value: "hover v4" } },
-      [],
-    ]);
+    await none("v4");
+    engine.sync(METHOD.didChange, change(5), undefined, context("c"));
+    engine.sync(METHOD.didOpen, { textDocument: { ...document, version: 6, text: "v6" } });
+    await none("v6");
+    // While a session initializes the workers again, they still take what they took.
+    const again = engine.initialize({});
+    engine.sync(METHOD.didChange, change(7), undefined, context("d"));
+    await again;
+    expect(await hovers()).toMatchObject({ contents: { value: "hover v7d" } });
 
     // A server that does not name the feature hears what it heard before.
     const old = rig();

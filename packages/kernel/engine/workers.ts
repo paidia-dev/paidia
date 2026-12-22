@@ -724,7 +724,6 @@ export async function initializeWorkers(
 ): Promise<Infer<typeof METHOD.initialize.result>> {
   me.workers.initialize = params;
   me.workers.initializeTimeoutMs = timeoutMs;
-  me.workers.workerFeatures = [];
   if (!me.workers.generation.router) throw new RpcError(NOT_RUNNING, "not activated");
   const answer = await me.peer.call(METHOD.initialize, params, { timeoutMs }).result;
   readFeatures(me, answer);
@@ -756,6 +755,7 @@ export function closeEngine(me: EngineParts): void {
   me.workers.readySince = undefined;
   // A later activation is a fresh start: its language client initialises and opens its documents.
   me.workers.initialize = undefined;
+  me.workers.workerFeatures = [];
   me.documents.open.clear();
   me.runs.pending.clear();
   // What came ahead of the start and no role asked for (D175): its room on the page is others'.

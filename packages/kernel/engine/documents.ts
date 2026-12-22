@@ -73,8 +73,10 @@ export function trackDocument(
   if (row === METHOD.didOpen) {
     const text = p.textDocument?.text ?? "";
     admit(text);
-    documents.open.set(uri, { languageId, version: version ?? 0, text, context });
-    return context !== undefined;
+    // Opened again without one: the workers still have what went with it before.
+    const next = context ?? (documents.open.get(uri)?.context && NO_CONTEXT);
+    documents.open.set(uri, { languageId, version: version ?? 0, text, context: next });
+    return next !== undefined;
   }
   if (row === METHOD.didChange) {
     const doc = documents.open.get(uri);
