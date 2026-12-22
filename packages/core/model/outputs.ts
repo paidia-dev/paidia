@@ -625,7 +625,7 @@ async function produce(
   state.code = me.model.code;
   state.firstLine = doc.firstLine;
   state.documentHash = doc.hash;
-  // A `change` run keeps what is shown until it has items, which take its place.
+  // A `change` run keeps what is shown until it has items: its first take its place.
   const over = fresh && kind === "change";
   if (fresh && !over) show(me, id, [], true);
   me.outputs.running.add(id);
@@ -637,13 +637,15 @@ async function produce(
   let printed: Item[] = [];
   /** Whether foreign code gives this run's items: said by the engine it goes to. */
   let foreign = false;
-  /** Whether the next items take the place of the last run's. */
+  /** Whether the next items take the place of the last run's: until then this one shows none. */
   let first = over;
   const tell = () => {
     if (printed.length === 0) return;
     const items = printed;
     printed = [];
     if (me.outputs.controllers.get(id) !== controller) return;
+    // Nothing to show yet: what the last run showed stays.
+    if (first && items.every((item) => item.op === "clear")) return;
     show(me, id, items, first, foreign);
     first = false;
     outputMoved(me, id);
@@ -761,7 +763,7 @@ async function produce(
         );
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     tell();
-    show(me, id, result.items ?? [], over, foreign);
+    show(me, id, result.items ?? [], first, foreign);
     return finish(result.status);
   } catch (error) {
     if (me.outputs.controllers.get(id) !== controller) {

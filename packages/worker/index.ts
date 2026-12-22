@@ -179,9 +179,8 @@ export interface ProduceContext {
    * the last is lost if it hangs. All of it comes before what `emit` sends next, a `step`, an
    * `input` that asks, and the run's answer or error. The host shows it as one text, wherever the
    * writes were cut (docs/protocol.md §5.3), an item for each change of stream: a run may have
-   * 20,000 (§4.5). On `change`, the items the run returns replace what it printed, so it returns that
-   * too. Like `emit`, it throws only once the host has cancelled the run; what it is given after the
-   * run's answer, the host drops.
+   * 20,000 (§4.5). Like `emit`, it throws only once the host has cancelled the run; what it is given
+   * after the run's answer, the host drops.
    */
   print(stream: "stdout" | "stderr", text: string): void;
   /**

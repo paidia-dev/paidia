@@ -1,9 +1,15 @@
+import { cp, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build } from "esbuild";
+import { assemble, type ManifestSource } from "../build/assemble.ts";
+import { Precomputer } from "../build/precompute.ts";
 import { mintAutorun } from "../kernel/admit.ts";
 import { readerToken } from "../kernel/node.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toStorable } from "../data/snapshot.ts";
 import type { Item, Manifest, OutputDecl } from "../protocol/index.ts";
-import { PlaygroundError } from "../protocol/index.ts";
+import { MAX_MESSAGE_LENGTH, PlaygroundError } from "../protocol/index.ts";
 import { Cells } from "./cells.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import type * as Reader from "../kernel/reader.ts";
@@ -13,6 +19,7 @@ import { Timeout } from "../kernel/rpc.ts";
 import type { Program, Storage } from "./storage.ts";
 import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
+import { languageFrom } from "./features/node-rig.ts";
 import { FEATURES } from "./features/table.ts";
 import type { FeatureHost } from "./model/feature.ts";
 import { createModel, type Model } from "./model/model.ts";
@@ -726,7 +733,7 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(by).toEqual([]);
   });
 
-  it("shows a change run's items in place of the last run's or the seeded ones, from its first", async () => {
+  it("shows a change run's items in place of the last run's or the seeded ones, from its first, streamed or answered (D177)", async () => {
     const { pg, engine } = rig();
     const print = (text: string): Item => ({
       kind: "text/x-ansi",
@@ -738,12 +745,15 @@ describe("the model: stale, live and the table of what runs when", () => {
     );
     const prints = (run: string) => {
       engine.handler = async (_p, emit) => {
-        emit([print(`${run}1 `)]);
+        // Nothing to show yet: what is shown stays.
+        emit([{ kind: "text/plain", id: "none", op: "clear", data: null }]);
         // One event tells what a turn brings.
         await settle();
+        emit([print(`${run}1 `)]);
+        await settle();
         emit([print(`${run}2 `)]);
-        // The answer's items replace the streamed ones, and are one text as those are.
-        return { status: "ok", items: [print(`${run} a`), print("ll")] };
+        // The answer's items follow the streamed ones, one text with them.
+        return { status: "ok", items: [print(`${run}3 `), print("end")] };
       };
     };
     pg.seed({
@@ -760,11 +770,126 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(pg.isLive("lines")).toBe(true);
     prints("new");
     await pg.run("lines");
-    expect(shown).toEqual([
-      ...["stored", "old1 ", "old1 old2 ", "old all"],
-      ...["old all", "new1 ", "new1 new2 ", "new all"],
+    expect(shown.splice(0)).toEqual([
+      ...["stored", "old1 ", "old1 old2 ", "old1 old2 old3 end"],
+      ...["old1 old2 old3 end", "new1 ", "new1 new2 ", "new1 new2 new3 end"],
     ]);
+    // An answer alone, then one to a run that has nothing to show.
+    engine.handler = async () => ({ status: "ok", items: [print("on"), print("ly")] });
+    await pg.run("lines");
+    engine.handler = async () => ({ status: "ok" });
+    await pg.run("lines");
+    expect(shown).toEqual(["new1 new2 new3 end", "only", "only", ""]);
   });
+
+  it("says of a change run's items whose code gave them, from its first, and of none before (D115, D177)", async () => {
+    const { pg, engine } = rig();
+    const print = (text: string): Item => ({
+      kind: "text/x-ansi",
+      data: { stream: "stdout", text },
+    });
+    const shown: string[] = [];
+    pg.addEventListener("playground-items", (e) => {
+      const text = e.detail.items.map((i) => (i.data as { text: string }).text).join("|");
+      shown.push(`${text}${e.detail.foreign ? " (foreign)" : ""}`);
+    });
+    const runs = async (name: string) => {
+      engine.handler = async (_p, emit) => {
+        emit([print(`${name}1 `)]);
+        await settle();
+        return { status: "ok", items: [print(`${name}2`)] };
+      };
+      await pg.run("lines", { by: reader });
+      return shown.splice(0);
+    };
+    const stopped = async () => {
+      let asked = false;
+      engine.handler = (_p, _emit, signal) => {
+        asked = true;
+        return new Promise((_, refuse) =>
+          signal?.addEventListener("abort", () => refuse(signal.reason)),
+        );
+      };
+      const run = pg.run("lines", { by: reader });
+      await vi.waitFor(() => expect(asked).toBe(true));
+      run.cancel();
+      await run;
+      expect(pg.output("lines").status).toBe("cancelled");
+      return shown.splice(0);
+    };
+    expect(await runs("own")).toEqual(["", "own1 ", "own1 own2"]);
+    pg.loadText("evil()", { provenance: "foreign" });
+    expect(await stopped()).toEqual(["own1 own2", "own1 own2"]);
+    expect(await runs("evil")).toEqual(["own1 own2", "evil1  (foreign)", "evil1 evil2 (foreign)"]);
+    pg.code = "mine";
+    expect(await stopped()).toEqual(["evil1 evil2 (foreign)", "evil1 evil2 (foreign)"]);
+    expect(await runs("mine")).toEqual(["evil1 evil2 (foreign)", "mine1 ", "mine1 mine2"]);
+  });
+
+  it("shows of a worker's change run what precompute stores: what it streamed, an answer too long for one message with it (D177)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "prints-"));
+    const tests = join(import.meta.dirname, "..", "..", "tests", "packages", "degrade");
+    await cp(join(tests, "degrade.tmLanguage.json"), join(dir, "prints.tmLanguage.json"));
+    const lines = { id: "lines", title: "Lines", triggers: ["change"], kinds: ["text/x-ansi"] };
+    await build({
+      stdin: {
+        contents: `import { serve } from "./index.ts";
+          serve({
+            name: "prints",
+            outputs: [${JSON.stringify(lines)}],
+            produce: {
+              lines: ({ document, print }) => {
+                const times = Number(document.text);
+                print("stdout", "streamed ");
+                const data = { stream: "stdout", text: "answered".repeat(times) };
+                return { status: "ok", items: times ? [{ kind: "text/x-ansi", data }] : [] };
+              },
+            },
+          });`,
+        resolveDir: join(import.meta.dirname, "..", "worker"),
+      },
+      bundle: true,
+      outfile: join(dir, "worker.js"),
+    });
+    const source = {
+      ...{ id: "prints", name: "Prints", version: "1", aliases: [], extensions: [".prints"] },
+      grammar: { scopeName: "source.degrade", path: "prints.tmLanguage.json" },
+      workers: [
+        {
+          id: "main",
+          serves: ["outputs"],
+          variants: [{ runtime: "js", entry: "worker.js", files: ["worker.js"], policy: "wasm" }],
+        },
+      ],
+      outputs: [lines],
+      ...{ examples: [], license: "MIT OR Apache-2.0" },
+    };
+    await writeFile(join(dir, "source.json"), JSON.stringify(source));
+    await assemble(dir, source as unknown as ManifestSource);
+    await writeFile(
+      join(dir, "index.json"),
+      JSON.stringify({ packages: [{ id: "prints", aliases: [], path: "./" }] }),
+    );
+    const language = languageFrom(dir);
+    fakes.registries.set(
+      "prints",
+      fakeRegistry(() => language),
+    );
+    const pg = createPlayground({ language: "prints", code: "", scope: "prints" });
+    const site = new Precomputer({ playgrounds: dir });
+    const long = MAX_MESSAGE_LENGTH / 8 + 1;
+    for (const times of [1, long, 0]) {
+      pg.loadText(String(times));
+      await pg.run("lines");
+      const shown = pg.output("lines").items;
+      expect(shown.map((i) => (i.data as { text: string }).text.length)).toEqual([9 + 8 * times]);
+      const [stored] = (await site.compute("prints", { code: String(times) })) ?? [];
+      // Compared as text: a difference would print both.
+      expect(JSON.stringify(stored?.items) === JSON.stringify(shown), String(times)).toBe(true);
+    }
+    await site.close();
+    pg.dispose();
+  }, 60_000);
 
   it("with live=all brings every change and demand output, and run outputs wait for Run", async () => {
     const { pg, engine } = rig({ live: "all" });

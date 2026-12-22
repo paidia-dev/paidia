@@ -521,5 +521,6 @@ el.addEventListener("playground-items", ({ detail }) => {
 |---|---|---|
 | `playground-items`, `Run` and the snapshot had an item for each piece of text a program printed | they have one item for the text of one stream that nothing interrupts; its `data.text` grows | none: draw the whole list, not what is past the last index |
 | an iteration of a `Run` got every batch, however late | one that lags or begins late gets the newest of each output, which holds all the items so far, and always the final one | none: to hear of each batch, listen to `playground-items` |
+| on `change`, the items of a run's answer took the place of what the run had streamed | they follow it, as on any trigger | none: answer with what was not streamed, or with no items |
 | `applyItems()` kept each `text/x-ansi` item | it joins the ones that only print, on the same stream | none: give an item an `id` to keep it apart |
 | `paidia check` compared the status of an example only where the example has `expected` | it compares every example's | none: an example whose Run answers `error` says so, `"status": "error"`. It has one `status` for all the outputs Run produces, so a program for which they answer differently cannot be an example |

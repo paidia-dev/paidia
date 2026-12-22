@@ -174,8 +174,7 @@ templates import by path.
   write, as it comes. Keep no buffer, set no timer, and do not wait for whole lines: the first
   writes are sent at once, so a program that prints and then hangs has shown its last lines, and
   a program that prints much is sent in one message each 40 ms, however fast it writes. The page
-  shows one text, wherever the writes were cut. An output with the trigger `change` returns its
-  items too: on `change` the answer's items replace all that was printed or emitted.
+  shows one text, wherever the writes were cut. The items a run returns come after those.
 - Each `emit` is one message, or several for a text too long for one: past 1000 a second for a
   run they wait, and past 16 MiB waiting the run fails. So does a run of more than 20,000 items
   or 32 Mi characters in all, replaced items counted too (`docs/protocol.md` §4.5). What a program
