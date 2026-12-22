@@ -35,7 +35,8 @@ command and option. The Astro integration and `checks.playgrounds-site` run it f
 `verify` reads a site's `_headers` with the matcher `paidia serve` uses, as Cloudflare and Netlify
 do: `*` stands for any characters, `/` too, and `:name` for one path segment; a header's name counts
 whatever its case. Only a site's `_headers` holds those forms: `paidia serve` serves `headers.json`,
-which holds neither.
+which holds neither. Without `--online`, `verify` skips every rule of `_headers` whose pattern names a
+host (`https://…`), also one that your host applies.
 
 `headers.json` holds only what the build writes; every command and integration that reads it
 refuses anything else, naming the rule and the field. A pattern is a path in the directory
