@@ -58,7 +58,7 @@ import { invalidate, scheduleLive, sessionName } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import {
   asksServer,
-  closeHeadless,
+  takeHeadless,
   hasLanguageServer,
   placed,
   placeEngine,
@@ -593,7 +593,7 @@ function port(me: Parts): CorePort {
           if (next === "failed" && error !== undefined) me.session.engineError ??= asError(error);
           refresh(me, true);
         },
-        closeHeadless: () => closeHeadless(me),
+        takeHeadless: () => takeHeadless(me),
         foreign: () => me.session.conn?.foreign === true,
       });
     },

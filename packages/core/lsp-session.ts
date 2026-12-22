@@ -261,16 +261,23 @@ export class LspConnection {
 
   /**
    * Opens `uri` with `text` and returns its session, which speaks through `link`: on a page its own
-   * playground's connection, by default the link the server was started through.
+   * playground's connection, by default the link the server was started through. A document `held`
+   * already, which the page told the workers itself, is not opened: the text goes as its next version.
    */
-  open(uri: string, languageId: string, text: string, link: LspLink = this.#link): LspSession {
+  open(
+    uri: string,
+    languageId: string,
+    text: string,
+    link: LspLink = this.#link,
+    held?: HeldDocument,
+  ): LspSession {
     if (!this.#serving.has(link.on))
       this.#serving.set(
         link.on,
         serveServer(link, (edit) => this.applyEdit(edit)),
       );
     this.#sessions.get(uri)?.close();
-    const session = new LspSession(this, uri, languageId, text, link);
+    const session = new LspSession(this, uri, languageId, text, link, held);
     this.#sessions.set(uri, session);
     return session;
   }
@@ -316,6 +323,12 @@ export class LspConnection {
 export const SETTLE_MS = 1000;
 /** How long the text may sit before `didChange` goes out without a query asking (ms). */
 const FLUSH_MS = 100;
+
+/** A document the workers hold: the text they last heard, and its version. */
+export interface HeldDocument {
+  readonly version: number;
+  readonly text: string;
+}
 
 export interface SessionDiagnostics {
   items: shape.DiagnosticAnswer[];
@@ -388,19 +401,25 @@ export class LspSession {
     languageId: string,
     text: string,
     link: LspLink,
+    held?: HeldDocument,
   ) {
     this.#connection = connection;
     this.#link = link;
     this.uri = uri;
     this.languageId = languageId;
     this.#text = text;
-    this.#sent = text;
+    this.#sent = held?.text ?? text;
     this.#serves = [
       link.on(METHOD.diagnostics, (p) => {
         if (p.uri === uri) this.#received(shape.diagnostics(p.diagnostics), p.version ?? undefined);
       }),
     ];
-    this.#open();
+    if (held) {
+      this.#opened = true;
+      this.#version = held.version;
+      // Also the same text: what the server said of it, nobody here heard.
+      this.send(true);
+    } else this.#open();
   }
 
   /** Opens the document at the server with its text now, unless the link holds it back. */

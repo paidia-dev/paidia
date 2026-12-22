@@ -510,15 +510,15 @@ describe("the core's own features", () => {
             async () => engine.link.initialize({}, 1000),
             () => {},
           );
-          link.closeHeadless();
+          const { version, text } = link.takeHeadless() ?? { version: 0, text: "" };
           engine.link.sync({
             method: "textDocument/didOpen",
             params: {
               textDocument: {
                 uri: engine.uri,
                 languageId: engine.languageId,
-                version: 1,
-                text: "",
+                version: version + 1,
+                text,
               },
             },
           });
@@ -538,7 +538,10 @@ describe("the core's own features", () => {
     >();
     expectTypeOf<ServerEngine["link"]>().toEqualTypeOf<LspLink>();
     expectTypeOf<keyof ServerLink>().toEqualTypeOf<
-      "wanted" | "asked" | "state" | "closeHeadless" | "foreign"
+      "wanted" | "asked" | "state" | "takeHeadless" | "foreign"
+    >();
+    expectTypeOf<ServerLink["takeHeadless"]>().toEqualTypeOf<
+      () => { readonly version: number; readonly text: string } | undefined
     >();
     expectTypeOf<ServerLink["asked"]>().toEqualTypeOf<() => Promise<void>>();
   });

@@ -28,7 +28,7 @@ import {
   workersFor,
 } from "../../protocol/index.ts";
 import { own } from "../../protocol/freeze.ts";
-import type { LspLink } from "../lsp-session.ts";
+import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
 import {
   besideKeys,
@@ -79,7 +79,7 @@ export class SessionState {
    */
   serverGivenUp = false;
   /** The document with no session (below the `full` rung): its version, and the text the worker last heard. */
-  headless: { version: number; text: string } | undefined;
+  headless: HeldDocument | undefined;
   /**
    * The version of the document the worker last heard, from the session or the model
    * (`CorePort.told`); none before it is opened and after it is closed.
@@ -667,13 +667,16 @@ function initialized(me: Parts, l: Connection): Promise<void> {
  */
 export async function syncHeadless(me: Parts): Promise<void> {
   const text = composedDocument(me).text;
-  if (me.hosts.server?.sync(text, contextMoved(me, text))) return;
+  const bySession = () => me.hosts.server?.sync(text, contextMoved(me, text));
+  if (bySession()) return;
   const l = me.session.conn;
   if (!l) return;
   if (l.state.kind !== "ready") return;
   await initialized(me, l);
   // The playground went to another engine meanwhile: that one is told, once it is reached.
   if (me.session.conn !== l || me.session.placing) return;
+  // Nor twice: the session may have taken the document over meanwhile.
+  if (bySession()) return;
   const held = me.session.headless;
   if (!held) {
     const { id, languageId = id } = l.package.manifest;
@@ -748,14 +751,11 @@ export async function syncForCheck(me: Parts, by: By): Promise<void> {
   await syncHeadless(me);
 }
 
-export function closeHeadless(me: Parts): void {
-  const l = me.session.conn;
-  if (!me.session.headless || !l) return;
+/** The document as the model told it, handed to the session that takes it over; none once it has. */
+export function takeHeadless(me: Parts): HeldDocument | undefined {
+  const held = me.session.headless;
   me.session.headless = undefined;
-  sync(me, l, {
-    method: "textDocument/didClose",
-    params: { textDocument: { uri: uri(me) } },
-  });
+  return held;
 }
 
 export async function activate(me: Parts, options: { by?: By } = {}): Promise<void> {

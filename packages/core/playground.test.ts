@@ -105,6 +105,11 @@ class FakeEngine {
     subscribe: (handler: (text: string) => void) => this.#handlers.add(handler),
     unsubscribe: (handler: (text: string) => void) => this.#handlers.delete(handler),
   };
+  /** A worker's notification. */
+  say(method: string, params: unknown) {
+    const text = JSON.stringify({ jsonrpc: "2.0", method, params });
+    for (const handler of [...this.#handlers]) handler(text);
+  }
   onState(h: (s: EngineState) => void) {
     this.listeners.add(h);
     return () => this.listeners.delete(h);
@@ -2011,6 +2016,37 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     expect(await query).toEqual([]);
     expect(other.pg.state.server).toBe("ready");
     come();
+  });
+
+  it("goes on from the text the run read, so what the server says of that is not taken for the text now", async () => {
+    const { pg, engine, host, come } = await mounted({ code: "!one" });
+    await pg.run();
+    host.dispatchEvent(new Event("focusin"));
+    await vi.waitFor(() => expect(pg.state.server).toBe("starting"));
+    pg.code = "fine\n!two";
+    come();
+    await vi.waitFor(() => expect(pg.state.server).toBe("ready"));
+    const told = engine.sent
+      .map((text) => JSON.parse(text) as { method: string; params: { textDocument?: object } })
+      .filter(({ method }) => method.startsWith("textDocument/did"));
+    // The server got the first as it joined; no worker loses the document meanwhile.
+    expect(told.map((m) => [m.method, m.params.textDocument])).toEqual([
+      ["textDocument/didOpen", expect.objectContaining({ version: 1, text: "!one" })],
+      ["textDocument/didChange", expect.objectContaining({ version: 2 })],
+    ]);
+    const { uri } = { ...(told[0]?.params.textDocument as { uri: string } | undefined) };
+    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
+    const problem = (message: string, version: number) =>
+      engine.say("textDocument/publishDiagnostics", {
+        uri,
+        version,
+        diagnostics: [{ range, message }],
+      });
+    const settled = (await pg.feature("lsp")).diagnosticsSettled();
+    problem("one", 1);
+    expect(pg.snapshot.diagnostics).toEqual([]);
+    problem("two", 2);
+    expect((await settled).map((d) => d.message)).toEqual(["two"]);
   });
 
   it("a stranger's text brings no server to a running engine before the reader runs it", async () => {

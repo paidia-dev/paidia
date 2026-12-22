@@ -133,12 +133,12 @@ export const lsp = /* @__PURE__ */ coreFeature({
           link.state("ready");
           return;
         }
-        link.closeHeadless();
         const opened = connection.open(
           engine.uri,
           engine.languageId,
           host.document.composed().text,
           engine.link,
+          link.takeHeadless(),
         );
         session = opened;
         opened.applier = (edits) => applyServerEdits(edits);

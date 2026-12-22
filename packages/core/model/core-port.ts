@@ -14,7 +14,7 @@
 import type { PreloadStage } from "../../data/preload.ts";
 import type { By, EngineState, Prepared, RemoteFacts } from "../../kernel/index.ts";
 import type { Role } from "../../protocol/index.ts";
-import type { LspLink } from "../lsp-session.ts";
+import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
 import type { Disposer, Feature, FeatureHost, StartQuestion } from "./feature.ts";
 import type { RemoteState } from "./types.ts";
@@ -148,8 +148,8 @@ export interface ServerLink {
   asked(): Promise<void>;
   /** What the session says of itself (`state.server`); with `failed`, `error` is why. */
   state(next: "off" | "starting" | "ready" | "failed", error?: unknown): void;
-  /** The session takes the document over: the model's own, opened without a session, is closed at the worker. */
-  closeHeadless(): void;
+  /** The session takes the document over: what the model told the workers without one, if it did, is the session's from now on. */
+  takeHeadless(): HeldDocument | undefined;
   /** Whether the engine now runs foreign code (D105): what its server says is drawn as foreign markup. */
   foreign(): boolean;
 }
