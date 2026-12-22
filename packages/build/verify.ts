@@ -1201,6 +1201,18 @@ async function servedByFiles(files: Files): Promise<Reading> {
   return { documents, pages, findings: [] };
 }
 
+/** Why a browser shows no document in an answer, by the headers that say what the answer is. */
+function notShown(headers: Sent): string | undefined {
+  const disposition = headerOf(headers, "Content-Disposition")?.split(";")[0]?.trim();
+  if (disposition?.toLowerCase() === "attachment")
+    return `is sent as a download (Content-Disposition: ${disposition}): a browser does not show it`;
+  // Of a type sent twice the last counts. With none a browser looks at the content, if it may.
+  const type = headerOf(headers, "Content-Type")?.split(",").at(-1)?.split(";")[0]?.trim();
+  const looks = !/^\s*nosniff/i.test(headerOf(headers, "X-Content-Type-Options") ?? "");
+  if (type?.toLowerCase() === "text/html" || (type === undefined && looks)) return undefined;
+  return `is sent as ${type ?? "no type"}, not text/html: a browser runs nothing in it`;
+}
+
 /** What the live site at `origin` answers. An error where it does not answer `index.json`. */
 async function servedByServer(files: Files, origin: string): Promise<Reading> {
   const { dir, base, host } = files;
@@ -1241,7 +1253,8 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
 
   const documents = (await documentsOf(files)).flatMap(({ name, file, guarded, paths }) =>
     paths.map(async (path, i): Promise<ServedDocument[]> => {
-      const { headers, problem, failed } = await askFile(path, file);
+      const { headers, problem: other, failed } = await askFile(path, file);
+      const problem = other ?? (headers && notShown(headers));
       // Not every host serves the second path: only an answer that is the document counts there.
       return i > 0 && problem !== undefined && !failed
         ? []

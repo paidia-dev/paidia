@@ -508,7 +508,8 @@ describe("what the live site answers (--online)", () => {
       const text = await answer.text();
       const edited = edit(headers, text);
       headers.delete("Content-Length");
-      return new Response(typeof edited === "string" ? edited : text, { headers });
+      // As bytes: a string would bring a type of its own.
+      return new Response(Buffer.from(typeof edited === "string" ? edited : text), { headers });
     };
   const found = async (root: string, change?: Change, options: object = {}) =>
     (
@@ -637,6 +638,21 @@ describe("what the live site answers (--online)", () => {
       "rewrites a frame document",
       at(WASM, (_, text) => text.replace("</body>", "<script>x</script></body>")),
       /^frame wasm at \/paidia\/frame\/wasm\/\w+\.html: is not the directory's frame\/wasm\/\w+\.html, byte for byte/,
+    ],
+    [
+      "sends a frame as text",
+      at(WASM, (headers) => headers.set("Content-Type", "text/plain; charset=utf-8")),
+      /^frame wasm at .*\.html: is sent as text\/plain, not text\/html: a browser runs nothing in it$/,
+    ],
+    [
+      "sends a frame with no type",
+      at(WASM, (headers) => headers.delete("Content-Type")),
+      /^frame wasm at .*: is sent as no type, not text\/html: a browser runs nothing in it$/,
+    ],
+    [
+      "sends the embed page as a download",
+      at(/\/embed\/$/, (headers) => headers.set("Content-Disposition", 'Attachment; filename="a"')),
+      /^embed page at .*: is sent as a download \(Content-Disposition: Attachment\): a browser does not show it$/,
     ],
     [
       "holds another version",

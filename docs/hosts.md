@@ -72,7 +72,8 @@ headers are set elsewhere (a server framework's settings) needs no header file f
 asks for `index.json`, each frame document at its path with and without `.html`, the framed embed's
 page, and each page of `dist` that holds a playground. `index.json` and the framework's documents
 must be the ones in `dist`, byte for byte: otherwise another version is live, or something rewrites
-them.
+them. Those documents must also be sent as `text/html` and not as a download, which some object stores
+and CDNs do: a browser then shows no frame.
 
 It only reads: `GET` requests with no cookie, four at a time, and all to the origin you give. A
 redirect to another origin is a failure and is not followed, so give the origin your readers see.
