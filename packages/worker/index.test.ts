@@ -247,6 +247,9 @@ describe("serve", () => {
     expect(answer(2)).toMatchObject({ result: { contents: { value: "from the class" } } });
     expect(answer(3)).toMatchObject({ result: [{ label: "from the class" }] });
     expect(answer(4)).toMatchObject({ result: { items: [{ data: "from the class" }] } });
+    // An action runs a program too, so it says that it begins (D180).
+    const said = out.filter((m) => m["method"] === "playground/items").map((m) => m["params"]);
+    expect(said).toEqual([{ request: 4, items: [] }]);
   });
 
   it("hands a produce request's args to the output, and none when it has none (D52)", async () => {

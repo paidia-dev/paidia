@@ -785,10 +785,19 @@ describe("the model: stale, live and the table of what runs when", () => {
       pg.shown("lines");
       await settle();
       expect(engine.produced).toHaveLength(1);
+      // A text that was changed and put back is the same one.
       pg.code = "let x = 2";
+      pg.code = "let x = 1";
       pg.shown("lines");
       await settle();
-      expect(engine.produced).toHaveLength(2);
+      expect(engine.produced).toHaveLength(1);
+      // A run of that text that ends by itself lifts the mark.
+      engine.handler = async () => ({ status: "ok", items: [] });
+      await pg.run("lines");
+      host.outputs.invalidate(["lines"]);
+      pg.shown("lines");
+      await settle();
+      expect(engine.produced).toHaveLength(3);
     },
   );
 
