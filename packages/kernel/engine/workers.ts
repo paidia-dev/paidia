@@ -17,7 +17,8 @@
  *   the documents before anything else reaches the new workers; so are workers that leave a
  *   request unanswered past its watchdog (`runs.ts`). Each counts as a fault, and after
  *   `FAILURES_BEFORE_PAUSE` faults with no `STAYED_UP_MS` of running between them the workers are
- *   not restarted: the engine is `failed`, and the next run or activation starts it again.
+ *   not restarted: the engine is `failed`, and the next run or activation starts it again. A restart
+ *   that the reader's Stop caused is no fault (D180).
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
  *   places no worker on a remote unless `allowed()` says so, whoever asks (D93).
  */
@@ -601,18 +602,27 @@ function receive(me: EngineParts, message: Message, from?: Speaker, length?: num
  * listener that closes the engine, or starts it anew, at `restarting` ends this restart there.
  * The frame is kept, with what it compiled (D161), unless the last start in it never got ready: a
  * frame whose process died answers nothing, and an isolated one has a process of its own (D160).
+ * `again`: one run's end caused it (`Restarted`).
  * Never rejects: a failure is the state `failed`.
  */
-export async function restartEngine(me: EngineParts, reason: string): Promise<void> {
+export async function restartEngine(me: EngineParts, reason: string, again = false): Promise<void> {
   const before = me.workers.generation;
-  me.workers.readySince = undefined;
+  noteUptime(me);
   const ran = me.state.kind === "ready";
   setState(me, { kind: "restarting", reason });
   if (me.workers.generation !== before) return;
-  const done = restartWorkers(me, reason, !ran);
+  const done = restartWorkers(me, new Restarted(reason, again), !ran);
   me.workers.restarting = done;
   await done;
   if (me.workers.restarting === done) me.workers.restarting = undefined;
+}
+
+/** The workers stop: the count of their faults starts again if they stayed up `STAYED_UP_MS` (D147). */
+function noteUptime(me: EngineParts): void {
+  const { readySince } = me.workers;
+  me.workers.readySince = undefined;
+  if (readySince !== undefined && performance.now() - readySince >= STAYED_UP_MS)
+    me.workers.failures = 0;
 }
 
 /** A worker of `mine` that ran failed (D147): a fault of the workers, also during a restart's replay. */
@@ -628,17 +638,14 @@ function workerFailed(me: EngineParts, mine: Generation, reason: string): void {
  * after getting ready: then they stop, the engine is `failed` with the reason, and the next run
  * or activation starts them again with the count at zero.
  */
-export function workersFaulted(me: EngineParts, reason: string): void {
-  const { readySince } = me.workers;
-  if (readySince !== undefined && performance.now() - readySince >= STAYED_UP_MS)
-    me.workers.failures = 0;
+export function workersFaulted(me: EngineParts, reason: string, again = false): void {
+  noteUptime(me);
   const failures = ++me.workers.failures;
   if (failures < FAILURES_BEFORE_PAUSE) {
-    void restartEngine(me, reason);
+    void restartEngine(me, reason, again);
     return;
   }
   me.workers.failures = 0;
-  me.workers.readySince = undefined;
   const error = new PlaygroundError(
     "worker-failed",
     `${reason}; it failed ${failures} times without running ${STAYED_UP_MS / 1000} s between and is not restarted until the next run`,
@@ -654,7 +661,9 @@ export function workersFaulted(me: EngineParts, reason: string): void {
  */
 function stopWorkers(me: EngineParts, reason: Error): Generation {
   const mine = nextGeneration(me, reason);
-  me.peer.stop(new RpcError(ErrorCodes.ContentModified, reason.message));
+  me.peer.stop(
+    reason instanceof Restarted ? reason : new RpcError(ErrorCodes.ContentModified, reason.message),
+  );
   for (const id of me.runs.pending)
     me.workers.listeners.emit(
       JSON.stringify(failure(id, ErrorCodes.ContentModified, reason.message)),
@@ -671,10 +680,10 @@ function stopWorkers(me: EngineParts, reason: Error): Generation {
  * (`Generation.replaying`): a query waits for it, and a document's change is in the replay.
  * `reopen`: in a new frame. Never rejects: a failure is the state `failed`.
  */
-async function restartWorkers(me: EngineParts, reason: string, reopen: boolean): Promise<void> {
+async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolean): Promise<void> {
   // The workers that ran start again; roles that never started stay so.
   const running = [...me.workers.ran].sort((a, b) => a - b);
-  const mine = stopWorkers(me, new Restarted(reason));
+  const mine = stopWorkers(me, reason);
   if (reopen) closeLauncher(me);
   mine.replaying = true;
   try {

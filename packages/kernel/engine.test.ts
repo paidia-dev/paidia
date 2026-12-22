@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ErrorCodes,
   type Item,
   type Manifest,
   METHOD,
+  type Method,
   PlaygroundError,
   type Policy,
 } from "../protocol/index.ts";
@@ -18,6 +19,7 @@ import { open } from "./connection.ts";
 import { Engine, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
 import { FAILURES_BEFORE_PAUSE, STAYED_UP_MS, WORKER_START_MS } from "./engine/workers.ts";
 import { NODE_REQUIREMENTS, readerToken } from "./node.ts";
+import { GRACE_MS, STOP_MS } from "./peer.ts";
 import { Client, Timeout } from "./rpc.ts";
 import type { RequirementRows } from "./engine/requirements.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
@@ -120,7 +122,10 @@ type Heard = {
 };
 
 /** An engine over a worker the test speaks for: `hear` gets each message, and `say` answers. */
-function spoken(hear: (message: Heard, say: (message: object) => void) => void) {
+function spoken(
+  hear: (message: Heard, say: (message: object) => void) => void,
+  described: Manifest = manifest(),
+) {
   const log: string[] = [];
   const heard: Heard[] = [];
   let say: (message: object) => void = () => {};
@@ -156,7 +161,7 @@ function spoken(hear: (message: Heard, say: (message: object) => void) => void) 
     close: () => void log.push("close"),
   });
   const engine = new Engine({
-    manifest: manifest(),
+    manifest: described,
     base,
     launch,
     fetch: fetchFiles,
@@ -2147,6 +2152,164 @@ describe("a role placed on a remote (D125)", () => {
     state.agreed = true;
     await engine.activate(["outputs"]);
     expect(away).toEqual(["out"]);
+  });
+});
+
+describe("a run that is stopped, and those behind it (D180)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const produce = METHOD.produce.name;
+  const loop = "playground:///loop/main.toy";
+  const params = (uri: string, more: object = {}) => ({
+    output: "run",
+    textDocument: { uri },
+    trigger: "run" as const,
+    ...more,
+  });
+  const text = (data: string): Item => ({ kind: "text/plain", data });
+  const stopped = () => new PlaygroundError("cancelled", "the run was stopped");
+
+  /**
+   * A worker that takes its messages up one after the other: a run of a document that says `loop`
+   * has no end, and one that says `loop loudly` prints once more each 100 ms. Every other says its text.
+   */
+  async function inTurn() {
+    const toy = manifest();
+    const outputs = toy.outputs.map((output) => ({ ...output, session: true as const }));
+    const texts = new Map<string, string>();
+    let busy = false;
+    let printing: ReturnType<typeof setInterval> | undefined;
+    const rig = spoken(
+      (message, say) => {
+        const { id, method } = message;
+        if (method === "initialize") {
+          busy = false;
+          clearInterval(printing);
+          return say({ id, result: { capabilities: {} } });
+        }
+        const { textDocument, contentChanges } = Object(message.params) as {
+          textDocument: { uri: string; text: string };
+          contentChanges: { text: string }[];
+        };
+        if (method === "textDocument/didOpen") texts.set(textDocument.uri, textDocument.text);
+        if (method === "textDocument/didChange")
+          texts.set(textDocument.uri, contentChanges[0]?.text ?? "");
+        if (busy || (method !== produce && method !== METHOD.action.name)) return;
+        const said = texts.get(textDocument.uri) ?? "";
+        busy = said.startsWith("loop");
+        const print = { method: "playground/items", params: { request: id, items: [text(said)] } };
+        if (said === "loop loudly") printing = setInterval(() => say(print), 100);
+        if (!busy) say({ id, result: { status: "ok", items: [text(said)] } });
+      },
+      { ...toy, outputs },
+    );
+    const { engine } = rig;
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    const open = (its: string, text: string) =>
+      engine.sync(METHOD.didOpen, {
+        textDocument: { uri: its, languageId: "toy", version: 1, text },
+      });
+    open(loop, "loop");
+    open(uri, "fine");
+    /** The runs the workers were sent of a document, as each worker was. */
+    const sent = (its: string) =>
+      rig.heard.filter(
+        (m) => m.method === produce && (m.params as typeof start).textDocument.uri === its,
+      );
+    return { ...rig, open, sent };
+  }
+  /** Runs the loop, which the worker then has first. */
+  const looping = async (engine: Engine, timeoutMs = 60_000) => {
+    const stop = new AbortController();
+    const run = engine.call(METHOD.produce, params(loop), { signal: stop.signal, timeoutMs });
+    const over = run.then(
+      () => "ok",
+      (error: Error) => error.name,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    return { stop: () => stop.abort(stopped()), over };
+  };
+
+  it("restarts the workers a second after the stop, sends again what waited, and counts no fault", async () => {
+    const { engine, log, sent } = await inTurn();
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      const { stop, over } = await looping(engine);
+      const admit = vi.fn();
+      const other = engine.call(METHOD.produce, params(uri, { args: { round } }), {
+        timeoutMs: 100,
+        admit,
+      });
+      // It waits its turn: its limit has not begun.
+      await vi.advanceTimersByTimeAsync(5000);
+      stop();
+      expect(await over).toBe("AbortError");
+      await vi.advanceTimersByTimeAsync(STOP_MS - 1);
+      expect(log).toHaveLength(round);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await other).toEqual({ status: "ok", items: [text("fine")] });
+      const [first, again] = sent(uri).slice(-2);
+      expect(again?.params).toEqual(first?.params);
+      // Judged again as it is sent, by the text the new workers hold.
+      expect(admit.mock.calls).toEqual([["fine"], ["fine"]]);
+    }
+    // In the same frame, with what it compiled: the loop said nothing.
+    expect(new Set(log)).toEqual(new Set(["start"]));
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
+  it("sends again what waited behind a run that reached its limit, or prints on, in a new frame", async () => {
+    const { engine, log, open, sent } = await inTurn();
+    const { over } = await looping(engine, 200);
+    const other = engine.call(METHOD.produce, params(uri), { timeoutMs: 100 });
+    await vi.advanceTimersByTimeAsync(200 + GRACE_MS);
+    expect(await over).toBe("Timeout");
+    expect(await other).toMatchObject({ status: "ok" });
+    expect(log).toEqual(["start", "start"]);
+
+    open(loop, "loop loudly");
+    const loud = await looping(engine);
+    const next = engine.call(METHOD.produce, params(uri), {});
+    await vi.advanceTimersByTimeAsync(500);
+    loud.stop();
+    await vi.advanceTimersByTimeAsync(STOP_MS);
+    expect(await next).toMatchObject({ status: "ok" });
+    expect(log).toEqual(["start", "start", "close", "start"]);
+    expect(sent(uri)).toHaveLength(4);
+    engine.close();
+  });
+
+  it.each([
+    ["one the worker took up", {}],
+    ["one that names a session", { session: "main" }],
+    ["one whose text changed since", {}],
+    ["an item's action", { item: "i", action: "a" }],
+  ])("sends nothing again of %s", async (what, more) => {
+    const { engine, open, say, heard } = await inTurn();
+    const { stop } = await looping(engine);
+    const row = "action" in more ? METHOD.action : METHOD.produce;
+    const sent = () =>
+      heard.filter((m) => m.method === row.name).slice(row === METHOD.action ? 0 : 1);
+    const other = engine.call<unknown, unknown>(row as Method, params(uri, more), {
+      timeoutMs: 60_000,
+    });
+    const over = expect(other).rejects.toMatchObject({ code: "engine-restarted", output: "run" });
+    await vi.advanceTimersByTimeAsync(100);
+    // A worker that yields may take a run up while the one before it goes on.
+    if (what === "one the worker took up")
+      say({
+        method: "playground/items",
+        params: { request: sent()[0]?.id, items: [text("begun")] },
+      });
+    if (what === "one whose text changed since") open(uri, "other");
+    stop();
+    await vi.advanceTimersByTimeAsync(STOP_MS);
+    await over;
+    expect(sent()).toHaveLength(1);
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
   });
 });
 

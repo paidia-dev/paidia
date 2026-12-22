@@ -14,6 +14,10 @@
  *   rest of its limit to end, and of its bound to print, or the workers restart too. The session
  *   batches document changes: `session.flush()` before `produce`, so the worker has the
  *   text the reader sees.
+ * - **A run that was stopped** (D180). One the reader stops has `STOP_MS` to end, then the workers
+ *   restart, and no fault is counted. A run the worker had not taken up when another run's end
+ *   restarted it is sent again, as it was admitted; any other that waited ends with
+ *   `engine-restarted`.
  */
 
 import { own } from "../../protocol/freeze.ts";
@@ -35,9 +39,9 @@ import {
 import type { Asking } from "../engine.ts";
 import type { Sending, Sent } from "../peer.ts";
 import { RpcError, Timeout } from "./rows.ts";
-import { until } from "./generation.ts";
+import { Restarted, until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
-import { closeLauncher, NOT_RUNNING, serves, workersFaulted } from "./workers.ts";
+import { closeLauncher, NOT_RUNNING, restartEngine, serves, workersFaulted } from "./workers.ts";
 
 /** The roles whose workers take a message of `row`. */
 const rolesOf = ({ role }: Method): readonly Role[] => (role === "every" ? ROLES : [role]);
@@ -184,6 +188,7 @@ export async function runRequest<P extends { output: string }>(
   const timeoutMs = options.timeoutMs ?? defaultTimeout(output, trigger);
   /** The step under way, if the worker names its steps (D57): the limit is then each step's. */
   let step: string | undefined;
+  let sent: Sent<ProduceResult>;
   const sending: Sending = {
     ...options,
     timeoutMs,
@@ -194,21 +199,44 @@ export async function runRequest<P extends { output: string }>(
       sent.restart();
       return { ...progress, step };
     },
-    stuck: (why) => {
+    stuck: (why, { stopped, loud }) => {
       if (me.state.kind !== "ready") return;
       const tooLong = why instanceof PlaygroundError && why.code === "output-too-long";
-      if (tooLong) closeLauncher(me);
-      workersFaulted(me, tooLong ? "an output was too long" : "an output timed out");
+      // The frame hands on what a loop sent before the message that ends its worker: a new one (D133).
+      if (tooLong || (stopped && loud)) closeLauncher(me);
+      if (stopped) void restartEngine(me, "a run did not end when it was stopped", true);
+      else workersFaulted(me, tooLong ? "an output was too long" : "an output timed out", true);
     },
   };
-  const sent: Sent<ProduceResult> = await onceRunning(me, row as Method, params, options, () =>
-    me.peer.call(row, params, sending),
-  );
-  try {
-    const { status, items = [] } = await sent.result;
-    return { status, items };
-  } catch (error) {
-    if (!(error instanceof Timeout) || step === undefined) throw error;
-    throw new Timeout(`${step} took longer than ${timeoutMs} ms`, step, timeoutMs);
+  const restarted = () =>
+    new PlaygroundError(
+      "engine-restarted",
+      "the engine was restarted before this run was over: run it again",
+      { output: output.id },
+    );
+  const uri = (row as Method).document?.(params as never);
+  // An item's action, and a run that names a session, need what the workers' memory held (D145).
+  const repeats =
+    (row as Method) === METHOD.produce && (params as { session?: string }).session === undefined;
+  /** The text the workers held of the document when the run was first sent. */
+  let first: { readonly text: string | undefined } | undefined;
+  for (;;) {
+    sent = await onceRunning(me, row as Method, params, options, () => {
+      const text = uri === undefined ? undefined : me.documents.open.get(uri)?.text;
+      first ??= { text };
+      if (first.text !== text) throw restarted();
+      return me.peer.call(row, params, sending);
+    });
+    try {
+      const { status, items = [] } = await sent.result;
+      return { status, items };
+    } catch (error) {
+      if (error instanceof Restarted && error.again) {
+        if (repeats && !sent.taken) continue;
+        throw restarted();
+      }
+      if (!(error instanceof Timeout) || step === undefined) throw error;
+      throw new Timeout(`${step} took longer than ${timeoutMs} ms`, step, timeoutMs);
+    }
   }
 }

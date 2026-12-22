@@ -10,13 +10,14 @@ import {
   type Message,
   METHOD,
   notification,
+  PlaygroundError,
   type RequestMessage,
   request,
   success,
 } from "../protocol/index.ts";
 import { method } from "../protocol/methods.ts";
 import { literal, map, number, object, optional, string, union } from "../protocol/schema.ts";
-import { GRACE_MS, Peer, RpcError, type Speaker, serve, Timeout } from "./peer.ts";
+import { GRACE_MS, Peer, RpcError, type Speaker, STOP_MS, serve, Timeout } from "./peer.ts";
 
 const requestId = union([number(), string()]);
 const input = method({
@@ -177,6 +178,9 @@ describe("what the peer sends", () => {
     const wrong = peer.call(METHOD.produce, run, call);
     stop.abort();
     expect(sent.at(-3)).toEqual(notification("$/cancelRequest", { id }));
+    // At once, whatever the worker does (D180).
+    for (const over of [result, answered.result, wrong.result])
+      await expect(over).rejects.toMatchObject({ name: "AbortError" });
     says("playground/items", { request: id, items: [text("late")] });
     says("playground/progress", { request: id, step: "late" });
     expect(await asks("playground/input", { request: id })).toBe(ErrorCodes.InvalidRequest);
@@ -184,8 +188,6 @@ describe("what the peer sends", () => {
     peer.receive({ jsonrpc: "2.0", id, error: { code: -32800, message: "cancelled" } });
     peer.receive(success(answered.id, { status: "ok", items: [text("late")] }));
     peer.receive(success(wrong.id, 5));
-    for (const late of [result, answered.result, wrong.result])
-      await expect(late).rejects.toMatchObject({ name: "AbortError" });
     // Aborted before it is sent: it is not.
     const before = sent.length;
     expect(() => peer.call(METHOD.produce, run, { signal: stop.signal })).toThrow(/abort/i);
@@ -261,6 +263,58 @@ describe("what the peer sends", () => {
     expect(sent.slice(told).filter((m) => "method" in m)).toEqual([]);
   });
 
+  it("gives a stopped run a second, and one of its output that was given up before it (D180)", async () => {
+    const { peer } = rig();
+    const its = { owner: {}, timeoutMs: 60_000, stuck: vi.fn() };
+    const edit = new AbortController();
+    const older = peer.call(METHOD.produce, run, { ...its, signal: edit.signal });
+    const over = [older.result.catch((error: Error) => error.name)];
+    edit.abort();
+    vi.advanceTimersByTime(5000);
+    const stop = new AbortController();
+    const newer = peer.call(METHOD.produce, run, { ...its, signal: stop.signal });
+    over.push(newer.result.catch((error: Error) => error.name));
+    vi.advanceTimersByTime(5000);
+    expect(its.stuck).not.toHaveBeenCalled();
+    stop.abort(new PlaygroundError("cancelled", "stopped"));
+    expect(await Promise.all(over)).toEqual(["AbortError", "AbortError"]);
+    vi.advanceTimersByTime(STOP_MS - 1);
+    expect(its.stuck).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(its.stuck).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      stopped: true,
+      loud: false,
+    });
+  });
+
+  it("counts a run's time from its turn, and a stopped one's too that waited for the reader (D180)", async () => {
+    const { peer, asks } = rig({ host: ["input"] });
+    const stuck = vi.fn();
+    const stop = new AbortController();
+    const waits = peer.call(METHOD.produce, run, {
+      signal: stop.signal,
+      stuck,
+      during: [serve(input, () => new Promise<never>(() => {}))],
+    });
+    waits.result.catch(() => {});
+    const [second, third] = [100, 100].map((timeoutMs) =>
+      peer.call(METHOD.produce, run, { timeoutMs }),
+    ) as [typeof waits, typeof waits];
+    vi.advanceTimersByTime(1000);
+    // The worker goes on with the next run while the reader is asked, and hears the stop after it.
+    await asks("playground/input", { request: waits.id });
+    stop.abort(new PlaygroundError("cancelled", "stopped"));
+    vi.advanceTimersByTime(90);
+    peer.receive(success(second.id, { status: "ok" }));
+    vi.advanceTimersByTime(90);
+    peer.receive(success(third.id, { status: "ok" }));
+    expect(await Promise.all([second.result, third.result])).toHaveLength(2);
+    vi.advanceTimersByTime(STOP_MS - 1);
+    expect(stuck).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(stuck).toHaveBeenCalledTimes(1);
+  });
+
   it("counts what a cancelled request prints, and stops its worker past the bound (D133)", async () => {
     const { peer, says } = rig();
     const stuck = vi.fn();
@@ -285,6 +339,7 @@ describe("what the peer sends", () => {
     print(1);
     expect(stuck).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ code: "output-too-long" }),
+      { stopped: false, loud: true },
     );
     await over;
     expect(shown).toHaveBeenCalledTimes(1);

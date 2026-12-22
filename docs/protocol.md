@@ -533,6 +533,11 @@ requests; a site's ceiling on the whole run (`runTimeout`, the attribute `run-ti
 That ceiling can end a run sooner; it never extends `timeoutMs`, which only the `timeout` that the page
 gives one `run()` replaces.
 
+A run's time begins with its turn (docs/plan.md D180). A package's worker serves every playground of
+the page that shares its engine, and takes their runs in the order they were sent. So a run that
+waits is not timed until each run before it is answered or waits for the reader's line, or until the
+worker says something of it (items, progress, a request).
+
 When the time is up, the host:
 1. sends `$/cancelRequest`;
 2. waits 250 ms;
@@ -544,8 +549,23 @@ cancelled before. The sandbox frame counts the same and stops the worker at the 
 gathers a run's items for 40 ms, and longer the more there are (240 ms after 20,000), before it
 hands them to the page together; the first ones, the answer and every other message go at once.
 
-A run that is cancelled (Stop, a newer run, an edit) has the rest of its time to end. Its steps
-start the time no more, and a worker that is still at it then is restarted.
+A run that is cancelled is over for the reader at once, and its worker gets `$/cancelRequest`. Its
+steps start the time no more. How long the worker has to end it depends on who cancelled:
+
+| Cancelled by | The worker has |
+|---|---|
+| Stop, `cancel()`, a Run the reader presses for the same output, the site's ceiling | one second, from the run's turn on |
+| an edit, a newer run the page starts, a `signal` the page aborts | the rest of the run's time |
+
+A worker that is still at it then is restarted as above, from step 3. After Stop that is no failure
+of the worker (below).
+
+**The runs behind it.** When the host restarts the workers because one run did not end or printed too
+much, the other runs that waited are sent again after the replay, with the same parameters and their
+time from the start. Not sent again is a run the worker had taken up: it said something of it, or of
+one sent after it. Nor is one that names a `session`, an item's action, or a run whose document
+changed since. Those fail with `engine-restarted`, and the reader is told to press Run again. A
+program that must not start twice needs a `playground/progress` before it starts.
 
 The editor's requests (hover, completion, semantic tokens and the rest) are timed too: one
 left unanswered for 60 s restarts the workers the same way, so a check that never ends
@@ -557,7 +577,7 @@ restores.
 
 A worker that fails once it runs (an error or a rejection that nothing handles, §3.1; a process that
 ends) is restarted at once, also during a replay; so are workers that leave a request past its limit (an editor
-request after 60 s, an output that does not end after its cancel) or print too much (§4.5). When
+request after 60 s, an output that does not end at its limit) or print too much (§4.5). When
 that happens three times with no two minutes of running between, the host does not restart them: it
 stops them and says the failure (`worker-failed`), and the next run or activation starts them
 again. Until the replay is done, nothing else reaches the new workers: a

@@ -6,12 +6,13 @@ import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { writeEngine } from "../build/engines.ts";
 import { startEngines } from "./engines.ts";
 import { CheckedDiagnostics, declaresChecking } from "./language.ts";
-import type { HostFeature, Manifest } from "../protocol/index.ts";
+import { type HostFeature, type Manifest, PlaygroundError } from "../protocol/index.ts";
 import {
   checkPackage,
   hoverText,
   printedText,
   type RemoteOptions,
+  type RunOptions,
   RpcError,
   type StartOptions,
   startPackage,
@@ -300,6 +301,39 @@ $&`,
       await started.close();
     }
   });
+});
+
+it("ends a stopped loop with its worker on the remote, and sends again the run behind it (D180)", async () => {
+  const tests = join(import.meta.dirname, "..", "..", "tests", "packages");
+  const dir = await built(join(tests, "interrupt"), (source) => ({
+    ...source,
+    workers: source.workers.map((worker) => ({ ...worker, variants: worker.variants?.slice(1) })),
+  }));
+  const engines = await mkdtemp(join(tmpdir(), "language-engines-"));
+  const cli = join(import.meta.dirname, "..", "build", "cli.ts");
+  await writeEngine(dir, engines, { hosted: [process.execPath, cli] });
+  const started = await startEngines(engines);
+  const pkg = await startPackage(dir, { remote: started.remote });
+  try {
+    const run = (code: string, more: RunOptions = {}) =>
+      pkg.produce(
+        { output: "run", textDocument: { uri: pkg.open(code) }, trigger: "run" },
+        { timeoutMs: 60_000, ...more },
+      );
+    const stop = new AbortController();
+    const looping = new Promise<void>((resolve) => {
+      const loop = run("loop", { signal: stop.signal, onItems: () => resolve() });
+      loop.catch(() => {});
+    });
+    await looping;
+    const other = run("fine");
+    stop.abort(new PlaygroundError("cancelled", "stopped"));
+    expect(printedText((await other).items)).toBe("run 1");
+    expect(pkg.restarts).toBe(1);
+  } finally {
+    await pkg.close();
+    await started.close();
+  }
 });
 
 describe("CheckedDiagnostics", () => {

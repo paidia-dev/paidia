@@ -76,7 +76,10 @@ export {
 export interface Sending {
   /**
    * Aborting it sends `$/cancelRequest`. Nothing the worker says about the request is handed on
-   * then, and the call rejects with an `AbortError` once the worker answers or its limit is over.
+   * then, and the call rejects with an `AbortError`: a run's at once, any other once the worker
+   * answers or its limit is over. A run's worker has the rest of the limit to end it, but with a
+   * `PlaygroundError` as the reason (`cancelled`: Stop; `timeout`: a limit of the page's) at most
+   * `STOP_MS`, and so has each run of the same output that was given up before (D180).
    */
   readonly signal?: AbortSignal | undefined;
   /** How long the worker may take, in ms; by default the row's own limit. */
@@ -88,10 +91,14 @@ export interface Sending {
   /** Who asks: for a message about this request, only their handlers and the engine's count. */
   readonly owner?: Owner | undefined;
   /**
-   * The worker did not answer the cancel within `GRACE_MS` of the limit, or it printed more than
-   * the request may: `why` the request failed. Without it the request fails at the limit.
+   * The worker did not answer the cancel within `GRACE_MS` of the limit, or in the time a cancelled
+   * run has, or it printed more than the request may: `why` the request failed. `stopped`: the
+   * reader's Stop ended it; `loud`: the worker said something of it after its cancel. Without this
+   * the request fails at the limit.
    */
-  readonly stuck?: ((why: Error) => void) | undefined;
+  readonly stuck?:
+    | ((why: Error, how: { readonly stopped: boolean; readonly loud: boolean }) => void)
+    | undefined;
 }
 
 /** The worker a message came from: what it may send depends on both. */
@@ -109,6 +116,8 @@ export interface Sent<R> {
   readonly result: Promise<R>;
   /** Its limit starts again. */
   restart(): void;
+  /** For a run: something came for it, or for one sent after it, so the worker took it up (D180). */
+  readonly taken: boolean;
 }
 
 export interface PeerOptions {
@@ -123,6 +132,9 @@ export interface PeerOptions {
 
 /** How long a worker has to answer a cancel before it counts as stuck. */
 export const GRACE_MS = 250;
+
+/** How long a worker has to end a run that was stopped, from its turn on, before it counts as stuck (D180). */
+export const STOP_MS = 1000;
 
 /** What `read` makes of a worker's value. One it cannot follow (nested too deep) does not fit. */
 function safely<T>(read: () => Result<T>): Result<T> {
@@ -169,12 +181,13 @@ export const misfit = (row: Method, value: unknown, issues: readonly Issue[]): s
 
 const aborted = () => new DOMException("cancelled", "AbortError");
 
-/** A limit that can start again, and stands still while something waits. */
+/** A limit that begins once, can start again, and stands still while something waits. */
 class Clock {
-  readonly #ms: number | undefined;
+  #ms: number | undefined;
   readonly #up: () => void;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #left = 0;
+  #begun = false;
+  #left: number;
   #since = 0;
   #holds = 0;
   #over = false;
@@ -184,21 +197,47 @@ class Clock {
 
   constructor(ms: number | undefined, up: () => void) {
     this.#ms = ms;
+    this.#left = ms ?? Infinity;
     this.#up = () => {
       this.#over = true;
       up();
     };
-    this.restart();
+  }
+
+  /** Whether it stands still. */
+  get held(): boolean {
+    return this.#holds > 0;
+  }
+
+  begin(): void {
+    if (this.#begun) return;
+    this.#begun = true;
+    this.#run();
   }
 
   restart(): void {
-    this.#left = this.#ms ?? 0;
+    this.#begun = true;
+    this.#left = this.#ms ?? Infinity;
+    this.#run();
+  }
+
+  /** What is left waits for the next `begin()`. */
+  pause(): void {
+    this.#begun = false;
+    clearTimeout(this.#timer);
+  }
+
+  /** At most `ms` are left: from now on, or from its beginning. */
+  cap(ms: number): void {
+    if (this.#begun && !this.held) this.#left -= performance.now() - this.#since;
+    this.#left = Math.min(this.#left, ms);
+    this.#ms = Math.min(this.#ms ?? ms, ms);
     this.#run();
   }
 
   #run(): void {
     clearTimeout(this.#timer);
-    if (this.#ms === undefined || this.#over || this.#holds > 0) return;
+    if (this.#ms === undefined || !this.#begun || this.#over || this.#holds > 0) return;
     this.#since = performance.now();
     this.#timer = setTimeout(this.#up, this.#left);
   }
@@ -360,6 +399,12 @@ const entriesIn = (row: Method, said: unknown): number =>
 
 /** A request that waits for its answer. */
 interface Waiting {
+  /** The output it runs; none for a request that runs no program. */
+  readonly runs: string | undefined;
+  /** For a run: `Sent.taken`. */
+  taken: boolean;
+  /** The time a run that was given up has is `STOP_MS` at most; `stopped` by the reader's Stop. */
+  hurry(stopped: boolean): void;
   readonly row: Method;
   readonly owner: Owner | undefined;
   readonly during: ReadonlyMap<Method, Served>;
@@ -438,8 +483,11 @@ export class Peer {
     const cut = (error: Error) => {
       cancel();
       fail(signal?.aborted ? aborted() : error);
-      options.stuck?.(error);
+      options.stuck?.(error, { stopped, loud });
     };
+    const runs = row.admits === "run" ? (params as { output?: string }).output : undefined;
+    let stopped = false;
+    let loud = false;
     const held = ({ name, limits }: Method) =>
       tooLong(
         `${name}: more than ${limits?.heldBytes} bytes waited past ${limits?.perSecond} in a second`,
@@ -450,6 +498,7 @@ export class Peer {
     const past = (its: Method, said: unknown, more: number): Error | undefined => {
       items += entriesIn(its, said);
       length += more;
+      loud ||= gone.signal.aborted;
       return items <= runItems && length <= runLength
         ? undefined
         : tooLong(`${row.name}: more than ${runItems} items or ${runLength} characters in one run`);
@@ -489,21 +538,39 @@ export class Peer {
       // What waited past a rate goes before the answer, unless the page gave the request up.
       if (!gone.signal.aborted) for (const it of during.values()) it.pace?.flush();
       gone.abort();
-      return this.#waiting.delete(id);
+      const waited = this.#waiting.delete(id);
+      if (runs !== undefined) this.#turn();
+      return waited;
     };
     const fail = (error: Error) => {
       if (settle()) reject(error);
     };
     const abort = () => {
+      const { held } = clock;
       cancel();
       gone.abort();
+      if (runs === undefined) return;
+      // The page goes on; the worker has its time to end the run.
+      reject(aborted());
+      if (held) {
+        // It waited for the reader, so the worker may compute a later run and hear the cancel after.
+        clock.pause();
+        this.#waiting.delete(id);
+        this.#waiting.set(id, waiting);
+        this.#turn();
+      }
+      const why: unknown = signal?.reason;
+      if (!(why instanceof PlaygroundError)) return;
+      for (const w of this.#waiting.values())
+        if (w.runs === runs && w.owner === owner && w.gone.signal.aborted)
+          w.hurry(why.code === "cancelled");
     };
     const clock = new Clock(ms, () => {
       // The page gave it up before: the worker had the rest of the limit to answer the cancel.
       if (signal?.aborted) {
         const error = aborted();
         fail(error);
-        options.stuck?.(error);
+        options.stuck?.(error, { stopped, loud });
         return;
       }
       cancel();
@@ -511,10 +578,16 @@ export class Peer {
       grace = setTimeout(() => {
         const error = late();
         fail(error);
-        options.stuck?.(error);
+        options.stuck?.(error, { stopped, loud });
       }, GRACE_MS);
     });
-    this.#waiting.set(id, {
+    const waiting: Waiting = {
+      runs,
+      taken: false,
+      hurry: (byStop) => {
+        stopped ||= byStop;
+        clock.cap(STOP_MS);
+      },
       row: row as Method,
       owner,
       during,
@@ -536,7 +609,8 @@ export class Peer {
         settle();
         resolve(read.value as R);
       },
-    });
+    };
+    this.#waiting.set(id, waiting);
     signal?.addEventListener("abort", abort, { once: true });
     try {
       this.#send(request(id, row.name, params));
@@ -545,10 +619,42 @@ export class Peer {
       settle();
       throw error;
     }
-    const restart = () => {
-      if (!gone.signal.aborted) clock.restart();
+    if (runs === undefined) clock.begin();
+    else this.#turn();
+    return {
+      id,
+      result,
+      restart: () => {
+        if (!gone.signal.aborted) clock.restart();
+      },
+      get taken() {
+        return waiting.taken;
+      },
     };
-    return { id, result, restart };
+  }
+
+  /**
+   * Begins the limit of the run whose turn it is (D180). A worker takes its runs up in the order they
+   * were sent, so a run's limit counts once each run before it was answered or waits for the reader.
+   */
+  #turn(): void {
+    for (const { runs, clock } of this.#waiting.values()) {
+      if (runs === undefined) continue;
+      clock.begin();
+      if (!clock.held) return;
+    }
+  }
+
+  /** Something came for the run `of`: the worker took it up, and before it each run sent earlier. */
+  #took(of: Waiting): void {
+    if (of.taken || of.runs === undefined) return;
+    for (const w of this.#waiting.values()) {
+      if (w.runs !== undefined) {
+        w.taken = true;
+        w.clock.begin();
+      }
+      if (w === of) return;
+    }
   }
 
   /** Sends a notification; nothing if the worker did not name its feature. */
@@ -617,6 +723,7 @@ export class Peer {
     if (row.during) {
       const id = own(Object(said) as { request: Id }).request;
       of = this.#waiting.get(id);
+      if (of) this.#took(of);
       if (!of || of.gone.signal.aborted || !row.during.includes(of.row.name)) {
         // What a cancelled run prints still counts: a loop does not hear the cancel.
         if (of && row.entries && row.during.includes(of.row.name)) {
@@ -735,6 +842,8 @@ export class Peer {
     this.#answering.set(id, entry);
     const signal = AbortSignal.any([stop.signal, this.#until(it, of)]);
     const go = of && row.limits?.holdMs ? of.clock.hold(row.limits.holdMs) : undefined;
+    // The worker is free while this run waits for the reader.
+    if (go) this.#turn();
     if (go) signal.addEventListener("abort", go, { once: true });
     let answer: ResponseMessage;
     try {

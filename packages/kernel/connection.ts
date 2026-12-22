@@ -257,12 +257,17 @@ export interface Connection extends Calls, Handshake {
 export interface CallOptions {
   /** Who asks, about which document: needed by a row that admits a check or a run, unread for another. */
   readonly why?: Why;
-  /** Aborting it cancels the request (`$/cancelRequest`); the call rejects with an `AbortError`. */
+  /**
+   * Aborting it cancels the request (`$/cancelRequest`); the call rejects with an `AbortError`, a
+   * run's at once. A run's worker then has the rest of the limit to end it, or a second when the
+   * reason is a `PlaygroundError`: then the workers restart (D180).
+   */
   readonly signal?: AbortSignal;
   /**
    * How long the worker may take, in ms, before the request is cancelled and the call rejects; by
    * default the row's own limit. For a run it is the limit of each step the worker announces
-   * (D57), by default the output's, and workers that do not stop are restarted.
+   * (D57), by default the output's, counted from the run's turn, and workers that do not stop are
+   * restarted.
    */
   readonly timeoutMs?: number;
   /**

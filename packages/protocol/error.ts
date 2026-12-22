@@ -17,6 +17,7 @@ export const ERROR_CODES = [
   "frame-silent",
   "frame-policy",
   "worker-failed",
+  "engine-restarted",
   "timeout",
   "cancelled",
   "protocol",

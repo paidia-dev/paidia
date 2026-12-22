@@ -8,11 +8,24 @@
  * was overtaken reaches no worker that came after it.
  */
 
+import { ErrorCodes } from "../../protocol/index.ts";
 import type { Router } from "../router.ts";
 import type { Launched } from "../sandbox.ts";
+import { RpcError } from "./rows.ts";
 
-/** Why a restart ends a generation. A start that hears it begins again among the new workers. */
-export class Restarted extends Error {}
+/**
+ * Why a restart ends a generation, and each request that waits for its workers. A start that hears
+ * it begins again among the new workers.
+ */
+export class Restarted extends RpcError {
+  /** One run's end caused it: the runs its worker had not taken up are sent again (D180). */
+  readonly again: boolean;
+
+  constructor(reason: string, again: boolean) {
+    super(ErrorCodes.ContentModified, reason);
+    this.again = again;
+  }
+}
 
 /** What `wait` gives, or the reason of `signal` if it is aborted first. */
 export function until<T>(signal: AbortSignal | undefined, wait: Promise<T>): Promise<T> {
