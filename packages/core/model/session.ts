@@ -576,6 +576,8 @@ export async function syncHeadless(me: Parts): Promise<void> {
   if (!l) return;
   if (l.state.kind !== "ready") return;
   await initialized(me, l);
+  // The playground went to another engine meanwhile: that one is told, once it is reached.
+  if (me.session.conn !== l || me.session.placing) return;
   const held = me.session.headless;
   if (!held) {
     const opened = sync(me, l, {

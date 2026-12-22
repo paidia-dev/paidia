@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SkippedVariant } from "../../data/snapshot.ts";
 import type { EngineState } from "../../kernel/engine.ts";
+import { readerToken } from "../../kernel/node.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import { createPlayground } from "../facade.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
@@ -44,10 +45,18 @@ class FakeEngine {
   readonly negotiated = { host: [], worker: [] };
   readonly #states = new Set<(state: EngineState) => void>();
   readonly #texts = new Set<(text: string) => void>();
+  /** The texts the worker was told, the latest last. */
+  readonly told: (string | undefined)[] = [];
   /** A worker that answers `initialize`, and says nothing else. */
   readonly channel = {
     send: (text: string) => {
-      const { id, method } = JSON.parse(text) as { id?: number; method?: string };
+      const { id, method, params } = JSON.parse(text) as {
+        id?: number;
+        method?: string;
+        params?: { textDocument?: { text?: string }; contentChanges?: { text: string }[] };
+      };
+      if (method === "textDocument/didOpen") this.told.push(params?.textDocument?.text);
+      if (method === "textDocument/didChange") this.told.push(params?.contentChanges?.[0]?.text);
       if (method !== "initialize" || id === undefined) return;
       const answer = JSON.stringify({ jsonrpc: "2.0", id, result: { capabilities: {} } });
       queueMicrotask(() => {
@@ -106,6 +115,28 @@ describe("the engine's error", () => {
     engine.failure = undefined;
     engine.set({ kind: "ready", variant: 0 });
     expect(error()).toBeUndefined();
+  });
+});
+
+describe("the text a run evaluates", () => {
+  it("is told to the engine the code comes back to, though another sync was under way", async () => {
+    const [page, foreign] = [new FakeEngine(), new FakeEngine()];
+    const over = (engine: FakeEngine) => {
+      const language = fakeLanguage({ manifest: toy, engine });
+      return async () => language;
+    };
+    fakes.set(
+      "moves",
+      fakeRegistry(over(page), () => fakeRegistry(over(foreign))),
+    );
+    const model = createModel({ language: "toy", code: "a()", scope: "moves" });
+    models.push(model);
+    await model.run("run");
+    model.loadText("theirs()", { provenance: "foreign" });
+    await model.run("run", { by: readerToken() });
+    model.loadText("b()", { provenance: "page" });
+    await model.run("run");
+    expect([page.told, foreign.told]).toEqual([["a()", "b()"], ["theirs()"]]);
   });
 });
 
