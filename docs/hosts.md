@@ -11,28 +11,31 @@ paidia headers dist/paidia --base /paidia/ --for cloudflare
 paidia verify dist --base /paidia/ --host cloudflare
 ```
 
-`headers --for` is `cloudflare`, `netlify`, `nginx`, `caddy` or `json` (path, name and value of each header, for a server framework's own settings: [sites.md](sites.md)); `verify --host` also takes
-`none`, a host that sends no headers (below). `verify` reads the site as the host would serve
-it and fails on a frame with no policy or two, a frame document that is not the framework's (not
-named by its content, another script or element, another kind's policy), a page policy that does
-not allow the page sources `headers.json` lists (`frame-src 'self'`, `connect-src 'self'`,
-`script-src 'self'`, `img-src blob:`) or that limits no frame, a missing blob, an `index.json`
-path that leaves its directory, and a rule the host would refuse (too many, too long, the
-reserved header name, or a pattern the host does not take: a second `*` on Cloudflare; on Netlify a
-`:name` that does not start its segment, or one with a `*` in the same segment). A page with a playground limits its frames when one of its policies (from
-`_headers` or its meta element) has `frame-src`, else `child-src`, else `default-src`, with no
-source that allows any host: not `*`, a scheme alone (`https:`) or a host `*` (`https://*`). Without
-that the page loses the second guard behind each frame's own policy (below), and `verify` names
-the page. For nginx and Caddy, whose page headers are the site's own configuration, it reads only
-the meta elements and warns instead; `--online` reads those headers too. Each policy counts alone (two rules at a path are two
-policies), and a meta policy only in the head and not `Content-Security-Policy-Report-Only`. A
-page is one with a playground when its HTML shows `<paidia-playground>`, `<paidia-items>` or a
-code block `upgrade()` turns into one; a page whose elements only a script makes is not checked.
-`paidia --help` and [cli.md](cli.md) list every command and
-option. The Astro integration and `checks.playgrounds-site` run it for you.
-`verify` reads a site's `_headers` with the matcher `paidia serve` uses, as Cloudflare and
-Netlify do: `*` stands for any characters, `/` too, and `:name` for one path segment. Only a
-site's `_headers` holds those forms: `paidia serve` serves `headers.json`, which holds neither.
+`headers --for` is `cloudflare`, `netlify`, `nginx`, `caddy` or `json` (path, name and value of each
+header, for a server framework's own settings: [sites.md](sites.md)); `verify --host` also takes
+`none`, a host that sends no headers (below). `verify` reads the site as the host would serve it and
+fails on a frame with no policy or two, a frame document that is not the framework's (not named by
+its content, another script or element, another kind's policy), a page policy that does not allow
+the page sources `headers.json` lists (`frame-src 'self'`, `connect-src 'self'`, `script-src
+'self'`, `img-src blob:`) or that limits no frame, a missing blob, an `index.json` path that leaves
+its directory, and a rule the host would refuse (too many, too long, the reserved header name, or a
+pattern the host does not take: a second `*` on Cloudflare; on Netlify a `:name` that does not start
+its segment, or one with a `*` in the same segment). A page with a playground limits its frames when
+one of its policies (from `_headers` or its meta element) has `frame-src`, else `child-src`, else
+`default-src`, with no source that allows any host: not `*`, a scheme alone (`https:`) or a host `*`
+(`https://*`). Without that the page loses the second guard behind each frame's own policy (below),
+and `verify` names the page. For nginx and Caddy, whose page headers are the site's own
+configuration, it reads only the meta elements and warns instead; `--online` reads those headers
+too. Each policy counts alone (two rules at a path are two policies), and a meta policy only in the
+head and not `Content-Security-Policy-Report-Only`. A page is one with a playground when its HTML
+shows `<paidia-playground>`, `<paidia-items>` or a code block `upgrade()` turns into one; a page
+whose elements only a script makes is not checked. `paidia --help` and [cli.md](cli.md) list every
+command and option. The Astro integration and `checks.playgrounds-site` run it for you.
+
+`verify` reads a site's `_headers` with the matcher `paidia serve` uses, as Cloudflare and Netlify
+do: `*` stands for any characters, `/` too, and `:name` for one path segment; a header's name counts
+whatever its case. Only a site's `_headers` holds those forms: `paidia serve` serves `headers.json`,
+which holds neither.
 
 `headers.json` holds only what the build writes; every command and integration that reads it
 refuses anything else, naming the rule and the field. A pattern is a path in the directory

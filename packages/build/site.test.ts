@@ -283,7 +283,7 @@ describe("a package with a variant that needs threads (D160)", () => {
     await serve("auto");
     expect(await failed()).toEqual([]);
     await serve("off");
-    expect((await failed()).join()).toContain(`${ISOLATING} other than its own: none`);
+    expect((await failed()).join()).toContain(`is served with no ${ISOLATING}: `);
     expect(await failed({ threads: "off" })).toEqual([]);
     // The site's own header is replaced, not joined, on these frames.
     await serve("auto", `/*\n  ${COEP}: require-corp\n`);
@@ -293,15 +293,15 @@ describe("a package with a variant that needs threads (D160)", () => {
       ["Cross-Origin-Resource-Policy", "cross-origin\n", "same-origin\n"],
     ] as const) {
       await serve("auto", "", (text) => text.replaceAll(from, to));
-      expect((await failed()).join(), name).toContain(
-        `is served with a ${name} other than its own`,
+      expect((await failed()).join(), name).toMatch(
+        new RegExp(`is served with (no ${name}|a ${name} other than its own): `),
       );
     }
     // Nor may a default frame keep the site's.
     for (const name of [COEP, ISOLATING]) {
       await serve("auto", `/*\n  ${name}: x\n`, (text) => text.replaceAll(`  ! ${name}\n`, ""));
       expect(await failed(), name).toContainEqual(
-        expect.stringMatching(new RegExp(`${name} other than its own: x…$`)),
+        expect.stringMatching(new RegExp(`${name} other than its own: x, where it has none$`)),
       );
     }
   });

@@ -379,11 +379,12 @@ const headerOf = (headers: Sent, header: string): string | undefined =>
 const wordOf = (value: string | undefined): string | undefined =>
   /^\s*([a-z-]+)\s*(?:;[^,]*)?$/.exec(value ?? "")?.[1];
 
-/** The values that say what a browser does without the header. */
+/** The headers that isolate a document, with the value that says what a browser does without each. */
 const DEFAULTS: Record<string, string> = {
   [COEP]: "unsafe-none",
   "Document-Isolation-Policy": "none",
 };
+const ISOLATING = Object.keys(DEFAULTS);
 
 /** A header's value, or `undefined` where it is the browser's default, which changes nothing. */
 function setting(headers: Sent, header: string): string | undefined {
@@ -817,12 +818,48 @@ const GUARDED: readonly string[] = [
 /** An isolated frame's besides (D160): without it, a page isolated whole does not load it. */
 const ISOLATED_GUARDED: readonly string[] = [...GUARDED, "Cross-Origin-Resource-Policy"];
 
+/** The framed embed's page, as a finding names it. */
+const EMBED_PAGE = "embed page";
+
+/**
+ * How a header is not the one expected, by the parts that differ: a whole policy says neither what a
+ * proxy added at its end nor what it changed. A part is a directive with one of its sources.
+ */
+function difference(header: string, sent: string | undefined, own: string | undefined): string {
+  const parts = (value = "") =>
+    withoutSecrets(value)
+      .split(/[;,]/)
+      .flatMap((part) => {
+        const [name = "", ...sources] = part.trim().split(/\s+/);
+        return sources.length === 0 ? [name] : sources.map((source) => `${name} ${source}`);
+      })
+      .filter((part) => part !== "");
+  const list = (found: readonly string[]) => {
+    const shown = found.slice(0, 4).map((p) => (p.length > 80 ? `${p.slice(0, 80)}…` : p));
+    return `${shown.join(", ")}${found.length > 4 ? ` and ${found.length - 4} more` : ""}`;
+  };
+  const [has, needs] = [parts(sent), parts(own)];
+  if (sent === undefined) return `is served with no ${header}: its own is ${list(needs)}`;
+  const other =
+    header === "Content-Security-Policy" && splitPolicies(sent).length > 1
+      ? "is served with more than one policy"
+      : `is served with a ${header} other than its own`;
+  if (own === undefined) return `${other}: ${list(has)}, where it has none`;
+  const adds = has.filter((part) => !needs.includes(part));
+  const lacks = needs.filter((part) => !has.includes(part));
+  const told = [
+    ...(adds.length > 0 ? [`it adds ${list(adds)}`] : []),
+    ...(lacks.length > 0 ? [`it lacks ${list(lacks)}`] : []),
+  ];
+  return `${other}: ${told.join("; ") || "the same parts, in another order or twice"}`;
+}
+
 /**
  * Each frame document and the embed page, as the host serves them, carry the guarded headers the
  * build gives them, and only those. A host that sends no headers may leave them out, not change them.
  */
 const frameHeadersCheck: Check = async (loaded) => {
-  const { host, options, documents } = loaded;
+  const { host, options, documents, base } = loaded;
   if (documents.length === 0) return []; // headersFileCheck says so, or the host sends none
   const expected = await builtRules(loaded);
   const findings: Finding[] = [];
@@ -834,17 +871,22 @@ const frameHeadersCheck: Check = async (loaded) => {
     const csp = headerOf(headers, "Content-Security-Policy");
     if (csp === undefined && host !== "none")
       findings.push(fail(name, "is served with no Content-Security-Policy"));
-    else if (csp !== undefined && (csp.match(/default-src/g) ?? []).length !== 1)
-      findings.push(fail(name, `is served with more than one policy: ${csp.slice(0, 80)}…`));
     for (const header of guarded) {
       const value = setting(headers, header);
-      if ((host === "none" ? value : csp) !== undefined && value !== want[header])
-        findings.push(
-          fail(
-            name,
-            `is served with a ${header} other than its own: ${(value ?? "none").slice(0, 80)}…`,
-          ),
-        );
+      const own = want[header];
+      if ((host === "none" ? value : csp) === undefined || value === own) continue;
+      // The end of its own policy, which a meta policy ignores (`frame-ancestors`), beside the meta one.
+      if (host === "none" && own?.endsWith(`; ${value}`)) continue;
+      if (document === EMBED_PAGE && ISOLATING.includes(header)) {
+        // Which no browser reads, a page is not isolated by.
+        if (wordOf(value) !== undefined)
+          findings.push(
+            fail(
+              name,
+              `is sent ${header}: ${value}, with which it loads no frame and runs nothing: take the header off ${base}embed/ (in _headers: ! ${header})`,
+            ),
+          );
+      } else findings.push(fail(name, difference(header, value, own)));
     }
     const frameOptions = headerOf(headers, "X-Frame-Options");
     if (frameOptions === undefined) continue;
@@ -1101,16 +1143,17 @@ async function fileRules(files: Files): Promise<readonly Rule[] | undefined> {
 }
 
 /** Each frame document and the framed embed's page: its file, and its paths, first the one a page opens. */
-async function documentsOf({ dir, base, index }: Files) {
+async function documentsOf({ dir, base, host, index }: Files) {
   const found = listedFrames(index).map(({ policy, path, isolated }) => ({
     name: `frame ${policy}`,
     file: path,
-    guarded: isolated ? ISOLATED_GUARDED : GUARDED,
+    // Where no headers are sent, no page opens an isolated frame.
+    guarded: isolated && host !== "none" ? ISOLATED_GUARDED : GUARDED,
     paths: [`${base}${path}`, `${base}${path}`.replace(/\.html$/, "")],
   }));
   if ((await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile())
     found.push({
-      name: "embed page",
+      name: EMBED_PAGE,
       file: "embed/index.html",
       guarded: GUARDED,
       paths: [`${base}embed/`, `${base}embed/index.html`],

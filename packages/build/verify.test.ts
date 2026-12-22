@@ -446,10 +446,12 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
         .filter((f) => !f.ok || f.warning)
         .map((f) => `${f.ok ? "warns" : "fails"} ${f.check}: ${f.message}`);
     };
-    // The browser's own default says nothing, on a page, a frame or the embed page.
+    // The browser's own default says nothing, on a page, a frame or the embed page; nor does a value
+    // no browser reads.
     const added = await embedOptions();
     const both = await site((parts) => {
       parts.headers += embedder("unsafe-none");
+      parts.headers += embedder("require-corp").replace("/*", "/paidia/embed/*");
     }, added);
     expect(await failures(both)).toEqual([]);
 
@@ -579,8 +581,28 @@ describe("what the live site answers (--online)", () => {
     ],
     [
       "sends a second policy with a frame's",
-      at(WASM, (headers) => headers.append("Content-Security-Policy", PAGE_POLICY)),
-      /^frame wasm at .*: is served with (more than one policy|a Content-Security-Policy other than its own): /,
+      at(WASM, (headers) => headers.append("Content-Security-Policy", "frame-src https:")),
+      /^frame wasm at .*: is served with more than one policy: it adds frame-src https:$/,
+    ],
+    [
+      "adds to the end of a frame's header",
+      at(WASM, (headers) => headers.append("Permissions-Policy", "interest-cohort=()")),
+      /^frame wasm at .*: is served with a Permissions-Policy other than its own: it adds interest-cohort=\(\)$/,
+    ],
+    [
+      "changes a source of a frame's policy",
+      at(WASM, (headers) => {
+        const own = headers.get("Content-Security-Policy") ?? "";
+        headers.set("Content-Security-Policy", own.replace("worker-src blob:", "worker-src *"));
+      }),
+      /^frame wasm at .*: is served with a Content-Security-Policy other than its own: it adds worker-src \*; it lacks worker-src blob:$/,
+    ],
+    [
+      "sends a frame's header twice",
+      at(WASM, (headers) =>
+        headers.append("Permissions-Policy", headers.get("Permissions-Policy") ?? ""),
+      ),
+      /^frame wasm at .*: is served with a Permissions-Policy other than its own: the same parts, in another order or twice$/,
     ],
     [
       "adds X-Frame-Options where the site has it detached",
@@ -591,12 +613,12 @@ describe("what the live site answers (--online)", () => {
     [
       "drops the header that isolates a frame for threads",
       at(/\/frame\/threads\/plain\//, (headers) => headers.delete("Document-Isolation-Policy")),
-      /^frame threads\/plain at .*: is served with a Document-Isolation-Policy other than its own: none/,
+      /^frame threads\/plain at .*: is served with no Document-Isolation-Policy: its own is isolate-and-require-corp$/,
     ],
     [
       "isolates the embed page, whose frames then do not load",
       at(/\/embed\/$/, (headers) => headers.set("Cross-Origin-Embedder-Policy", "require-corp")),
-      /^embed page at \/paidia\/embed\/(index\.html)?: is served with a Cross-Origin-Embedder-Policy other than its own: require-corp/,
+      /^embed page at \/paidia\/embed\/(index\.html)?: is sent Cross-Origin-Embedder-Policy: require-corp, with which it loads no frame and runs nothing: take the header off \/paidia\/embed\/ \(in _headers: ! Cross-Origin-Embedder-Policy\)$/,
     ],
     [
       "drops both headers that isolate a page whole",
@@ -821,6 +843,16 @@ describe("what the live site answers (--online)", () => {
       ),
       expect.stringMatching(/^frame wasm at .*\w: is served with a Content-Security-Policy other/),
     ]);
+    // The part of a frame's header policy that its document cannot carry changes nothing alone.
+    const framed = at(/./, (headers) => {
+      headers.set("Content-Security-Policy", "frame-ancestors 'self'");
+    });
+    expect(await found(root, framed, { host: "none" })).toEqual([]);
+    // No page of such a host opens a frame for threads.
+    const own = at(/./, (headers) => headers.set("Cross-Origin-Resource-Policy", "same-origin"));
+    expect((await found(await wholeSite(), own, { host: "none" })).join()).not.toContain(
+      "threads/",
+    );
     const denied = at(WASM, (headers) => headers.set("X-Frame-Options", "DENY"));
     expect(await found(root, denied, { host: "none" })).toContainEqual(
       expect.stringMatching(
