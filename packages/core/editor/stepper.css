@@ -30,7 +30,6 @@
   .cm-editor .pg-checking-gutter {
     width: 0;
     min-width: 0;
-    overflow: visible;
   }
   .cm-editor .pg-checking-gutter .cm-gutterElement {
     position: relative;
@@ -76,4 +75,9 @@
       background: repeating-linear-gradient(to bottom, CanvasText 0 4px, transparent 4px 7px);
     }
   }
+}
+
+/* Outside the layer, as CodeMirror's own `overflow: hidden` is: the column has no width, and what is in it shows beside it. */
+.cm-editor .pg-checking-gutter {
+  overflow: visible;
 }

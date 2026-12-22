@@ -83,7 +83,7 @@ test("the step controls and keys move the checked code on basic; the bar moves n
     await expect.poll(() => checkedEnd(s)).toBe(8);
     await expect(s.locator(".cm-line .pg-checked")).toHaveText("intro n.");
     // Not the tint alone: a solid bar beside the checked line.
-    await expect(s.locator(".pg-checked-bar")).toHaveCount(1);
+    await expect(s.locator(".pg-checked-bar")).toBeInViewport();
     await s.getByRole("button", { name: "Step", exact: true }).click();
     await expect.poll(() => checkedEnd(s)).toBe(17);
     const seen = await page.evaluate(() => {

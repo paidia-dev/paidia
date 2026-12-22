@@ -51,7 +51,8 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
     await expect(mk.locator(".cm-line.pg-line-ins")).toContainText("gamma");
     await expect(mk.locator(".cm-line.pg-line-mark")).toContainText("alpha");
     await expect(mk.locator(".pg-word-mark")).toHaveText("beta");
-    await expect(mk.locator(".pg-marks-gutter")).toContainText("+");
+    // In sight, not only in the page: the column has no width and must not cut what is in it.
+    await expect(mk.locator(".pg-marks-cell:visible", { hasText: "+" })).toBeInViewport();
     await expect(df.locator(".cm-content")).toBeVisible();
     const boxes = await page.evaluate(
       () => (window as unknown as { boxes: Record<string, string[]> }).boxes,
@@ -76,7 +77,9 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
     await expect(part).toContainText("ALPHA");
     const n = await part.getAttribute("data-pg-band");
     await expect(mk.locator(`.cm-content .pg-band-${n}`).first()).toHaveText("alpha");
-    await expect(mk.locator(`.pg-marks-band.pg-band-${n}`).first()).toHaveText(String(n));
+    const number = mk.locator(`.pg-marks-band.pg-band-${n}:visible`);
+    await expect(number).toHaveText(String(n));
+    await expect(number).toBeInViewport();
   });
 
   await test.step("compare shows what a second run changed", async () => {

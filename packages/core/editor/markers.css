@@ -172,7 +172,6 @@
     color: var(--pg-gutter, var(--pgd-gutter));
     width: 0;
     min-width: 0;
-    overflow: visible;
   }
   .cm-editor .pg-marks-gutter .cm-gutterElement {
     position: relative;
@@ -231,4 +230,9 @@
       background: transparent;
     }
   }
+}
+
+/* Outside the layer, as CodeMirror's own `overflow: hidden` is: the column has no width, and what is in it shows beside it. */
+.cm-editor .pg-marks-gutter {
+  overflow: visible;
 }
