@@ -401,6 +401,8 @@ test("every pane says itself that its run failed or was stopped, and one a run l
   await page.locator("#p .pg-stop").click();
   await expect(panes).toHaveText(Array(4).fill("Stopped."));
   expect(await empty()).toEqual([]);
+  // The verdict, the other output that Run makes, was done before: the program did not finish.
+  await expect(page.locator("#p .pg-sr[role=status]")).toHaveText("");
 });
 
 test("a group is one pane with one Run, a named section for each output", {

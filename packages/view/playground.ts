@@ -414,7 +414,8 @@ export function mountPlayground(
     if (outputs.some((o) => o.error?.code === "engine-restarted")) return tr("engineRestarted");
     if (statuses.includes("failed")) return tr("couldNotRun");
     if (statuses.includes("error")) return tr("srError");
-    if (statuses.includes("ok")) return tr("srFinished");
+    // Of several outputs the ones done before a Stop are no program that finished.
+    if (statuses.includes("ok") && !statuses.includes("cancelled")) return tr("srFinished");
     return "";
   }
 
