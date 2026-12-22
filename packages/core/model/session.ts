@@ -739,14 +739,15 @@ function checkKeys(me: Parts, l: Connection): string[] {
 /**
  * The press behind `by` admits a foreign text for a check with the files beside it (D179), as the
  * language server is told both; the reader's agreement to the site's remote, asked for next, is
- * then for both too. Nothing for a worker that takes no files. What else the press does is judged
- * by itself.
+ * then for both too. A press on Run (`run`) admits both for a run as well: a server that joins may
+ * be the first worker that takes files (D178). Nothing for a worker that takes no files. What else
+ * the press does is judged by itself.
  */
-export function admitBeside(me: Parts, l: Connection, by: By): void {
+export function admitBeside(me: Parts, l: Connection, by: By, run = false): void {
   const keys = checkKeys(me, l);
   if (keys.length === 0) return;
   try {
-    l.admission.check(makeWhy(me, by, keys));
+    l.admission[run ? "admit" : "check"](makeWhy(me, by, keys));
   } catch (error) {
     if (!heldBack(error)) throw error;
   }

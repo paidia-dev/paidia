@@ -182,11 +182,12 @@ describe("the text a run evaluates", () => {
 });
 
 describe("a language server that starts later (D178)", () => {
+  const apart = {
+    ...toy,
+    workers: [...toy.workers, { id: "s", serves: ["lsp"], variants: [] }],
+  } as unknown as Manifest;
+
   it("is not asked for on an engine that the playground left meanwhile, which would look like a failure", async () => {
-    const apart = {
-      ...toy,
-      workers: [...toy.workers, { id: "s", serves: ["lsp"], variants: [] }],
-    } as unknown as Manifest;
     const [page, foreign] = [new FakeEngine(), new FakeEngine()];
     const over = (engine: FakeEngine) => async () => fakeLanguage({ manifest: apart, engine });
     fakes.set(
@@ -211,6 +212,27 @@ describe("a language server that starts later (D178)", () => {
     await pg.feature("lsp");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(pg.state).toMatchObject({ engine: "idle", server: "off" });
+  });
+
+  it("is told the files of a foreign text that the reader ran, and the site's own run of it goes on", async () => {
+    const foreign = new FakeEngine();
+    const over = (engine: FakeEngine) => async () => fakeLanguage({ manifest: apart, engine });
+    fakes.set(
+      "joins",
+      fakeRegistry(over(new FakeEngine()), () => fakeRegistry(over(foreign))),
+    );
+    const model = createModel({ language: "toy", code: "a()", scope: "joins" });
+    models.push(model);
+    const files = [{ name: "lib.toy", text: "lib()", provenance: "page" as const }];
+    model.use({
+      name: "acme.files",
+      install: (host) => void host.document.contribute(() => ({ files })),
+    });
+    model.loadText("theirs()", { provenance: "foreign" });
+    await model.run("run", { by: readerToken() });
+    // The server is there, the first worker that takes files.
+    foreign.names = ["documentContext"];
+    expect(await model.run("run")).toMatchObject({ outputs: { run: { status: "ok" } } });
   });
 });
 
