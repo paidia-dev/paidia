@@ -316,8 +316,8 @@ test("parts of one run stand where the page puts them: named, waiting and empty 
   // Two parts in one pane keep the order the program wrote in; the figure is in its own place.
   await expect(text.locator(".pg-item")).toHaveText(["run 1 hello", "careful", "again"]);
   await expect(text.locator(".pg-stderr")).toHaveText("careful");
-  await expect(figures.locator("img")).toHaveCount(1);
-  await expect(figures.locator(".pg-item")).toHaveCount(1);
+  await expect(figures.locator("img:visible")).toHaveCount(1);
+  await expect(figures.locator(".pg-item:visible")).toHaveCount(1);
   // The part the run left empty says so: a hint, not a failure.
   await expect(problems.locator(".pg-output")).toHaveText("Nothing to show.");
   await expect(problems.locator(".pg-placeholder")).toHaveCount(1);
@@ -499,7 +499,7 @@ test("the page's copy of a group stays until its sections' items can be drawn, o
   await expect(page.locator("#p .pg-section:visible")).toHaveCount(0);
   held = false;
   for (const go of waiting) go();
-  await expect(page.locator("#p .pg-section:visible img")).toHaveCount(1);
+  await expect(page.locator("#p .pg-section:visible img:visible")).toHaveCount(1);
   await expect(copy).toBeHidden();
 });
 
@@ -520,8 +520,10 @@ test("a playground's tabs hold a group in place of its outputs, and take the nam
   );
   await expect(p.locator(".pg-tab")).toHaveText(["Output", "Figures", "Lines"]);
   await p.locator(".pg-tab", { hasText: "Figures" }).click();
-  await expect(p.getByRole("tabpanel", { name: "Figures" }).locator(".pg-item")).toHaveCount(1);
-  await expect(p.locator('[role="tabpanel"] img')).toHaveCount(1);
+  await expect(
+    p.getByRole("tabpanel", { name: "Figures" }).locator(".pg-item:visible"),
+  ).toHaveCount(1);
+  await expect(p.locator('[role="tabpanel"] img:visible')).toHaveCount(1);
 });
 
 test("a page that names whole outputs has them as before parts and groups (D174)", async ({
