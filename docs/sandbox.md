@@ -64,10 +64,12 @@ where its code came from, and the snapshot says it (`provenance`):
 
 A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
 builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
-with the same foreign text keeps it foreign, and `loadText(text, { provenance })` states one. It
-also stays foreign if the editor does not take the new text (an extension of yours filters it).
-After `reset()` or the site's other text, an undo or redo in the editor makes it foreign again,
-whatever the step changes: the editor's history may hold the foreign text. The reader's own typing
+with the foreign text it holds, or the one it held last, keeps it foreign, and
+`loadText(text, { provenance })` states one. It also stays foreign if the editor does not take the
+new text (an extension of yours filters it). After `reset()` or the site's other text, an undo or
+redo that goes back to before it makes the document foreign again; the undo of what the reader
+typed since stays theirs. The `plain` editor, and one of your own without `markHistory()`, cannot
+tell the two apart: there every undo or redo makes it foreign. The reader's own typing
 after their first press on that document carries what they admitted. A stored entry is foreign
 unless it says it is the reader's: the built-in storage saves foreign text the reader edited as
 foreign, so it is foreign again after a reload, and a custom adapter's entry says so itself.

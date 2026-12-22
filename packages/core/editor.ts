@@ -81,6 +81,7 @@ import type { Marker } from "../data/fence.ts";
 import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
+import { historyMark } from "./editor/history.ts";
 import { problemsAtCursor, problemsExtension, serverProblems } from "./editor/problems.ts";
 import type { Highlighter, Token } from "./highlight.ts";
 import { ROLES } from "./highlight.ts";
@@ -444,9 +445,10 @@ export interface EditorOptions {
    * Each local transaction that changed the code: its changes, against the
    * code before it (offsets in the code, not the document), and the code after it. `typed`: the
    * reader's own typing, pasting or deleting (not undo, redo, a format, a completion or a fix).
-   * `history`: a step of the editor's undo history, back or forth. In a document that held
-   * foreign text the step makes the code foreign again (D115); an editor that leaves this out
-   * has only a step back to that whole text recognized.
+   * `history`: a step of the editor's undo history, back or forth, that may bring back what the
+   * code held at the last `markHistory()`; without that method, any step. In a document that held
+   * foreign text it makes the code foreign again (D115); an editor that leaves this out has only
+   * a step back to that whole text recognized.
    */
   onLocalChange?: (changes: TextChange[], text: string, typed: boolean, history?: boolean) => void;
   /** The editor takes focus. */
@@ -520,6 +522,12 @@ export interface EditorAdapter {
    * entry and no `onLocalChange`. Throws a RangeError for an invalid set.
    */
   applyRemote(changes: readonly TextChange[]): void;
+  /**
+   * What the undo history holds now is from before: `onLocalChange` says `history` of a step that
+   * may bring it back, and no longer of a later one. The model calls it once other text took a
+   * foreign one's place (D115). An editor that cannot tell leaves it out, and says it of each step.
+   */
+  markHistory?(): void;
   /** Applies changes as the reader's own typing: an undo entry, `onLocalChange`. */
   applyLocal(changes: readonly TextChange[]): void;
   /** The selection in the code, as offsets into it (clamped to the code). */
@@ -652,6 +660,7 @@ export function createEditor(options: EditorOptions): Editor {
   const code = (doc: Text) => doc.sliceString(start);
   /** The search's chunk did not load. */
   let noSearch = false;
+  const mark = historyMark();
   const view = new EditorView({
     parent,
     root,
@@ -742,9 +751,9 @@ export function createEditor(options: EditorOptions): Editor {
           indentWithTab,
         ]),
         EditorView.updateListener.of((u) => {
-          if (!u.docChanged) return;
           let remote = true;
           for (const tr of u.transactions) {
+            const crossed = mark.crossed(tr);
             if (!tr.docChanged || tr.annotation(Transaction.remote)) continue;
             remote = false;
             if (!options.onLocalChange) continue;
@@ -759,10 +768,10 @@ export function createEditor(options: EditorOptions): Editor {
                 tr.isUserEvent("input.paste") ||
                 tr.isUserEvent("input.drop") ||
                 tr.isUserEvent("delete"),
-              tr.isUserEvent("undo") || tr.isUserEvent("redo"),
+              crossed,
             );
           }
-          options.onChange?.(code(u.state.doc), remote);
+          if (u.docChanged) options.onChange?.(code(u.state.doc), remote);
         }),
         EditorView.domEventHandlers({
           keydown: (event, view) => {
@@ -864,6 +873,7 @@ export function createEditor(options: EditorOptions): Editor {
         annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(false)],
       });
     },
+    markHistory: () => mark.set(view.state),
     applyLocal: (changes) => {
       checkChanges(changes, view.state.doc.length - start);
       if (changes.length === 0) return;

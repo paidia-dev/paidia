@@ -134,7 +134,8 @@ export interface PlaygroundCore extends EventTarget {
   applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader" }): void;
   /**
    * Puts `text` in the editor as the site's own: its provenance is `page`, or `foreign` where the
-   * site says the text is not its own (a stranger's program it fetched). `code =` is `loadText(text)`.
+   * site says the text is not its own (a stranger's program it fetched). Where it says neither, the
+   * foreign text the code holds, or held last, stays `foreign`. `code =` is `loadText(text)`.
    */
   loadText(text: string, options?: { provenance?: "page" | "foreign" }): void;
   insertText(text: string, options?: { at?: "cursor" | "end" }): Promise<boolean>;

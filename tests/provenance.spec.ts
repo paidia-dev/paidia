@@ -193,6 +193,10 @@ for (const rung of ["full", "plain"])
       await editor.click();
       await page.locator("#p .pg-reset").click();
       await expect.poll(() => now()).toBe('page: echo "ours"');
+      // The undo of what the reader typed since is theirs; the next one goes back past Reset.
+      await typeAndUndo();
+      expect(await now()).toBe('reader: echo "ours"');
+      expect(await siteRun(page, "p")).toBe("ran");
       await press("ControlOrMeta+z");
       expect(await now()).toBe('foreign: echo "from the link"');
       expect(await siteRun(page, "p")).toBe("foreign-code");

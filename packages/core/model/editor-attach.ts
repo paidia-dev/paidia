@@ -608,7 +608,8 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     },
     onLocalChange: (changes, text, typed, history) => {
       if (history) historyMoved(me);
-      me.document.lastTyped = typed;
+      // An update of several changes is typing only if each of them is.
+      me.document.lastTyped = typed && (me.document.made === undefined || me.document.lastTyped);
       localChange(me, changes, text, me.document.nextBy ?? "reader");
     },
     onChange: (text, remote) => {
@@ -622,6 +623,8 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     return;
   }
   me.attach.editor = editor;
+  // A new editor's history is empty; one of the site's own may have kept what was replaced since.
+  if (me.document.replacedForeign) editor.markHistory?.();
   me.attach.editorPlain = plain;
   me.attach.codeStart = codeStart;
   if (options.keymap) void editor.setKeymap(options.keymap);

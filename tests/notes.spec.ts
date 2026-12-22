@@ -19,7 +19,7 @@ type Pg = HTMLElement & {
   playground: {
     code: string;
     prelude: string | undefined;
-    loadText(text: string, options?: { provenance?: "foreign" }): void;
+    loadText(text: string, options?: { provenance?: "page" | "foreign" }): void;
     feature(name: "notes"): Promise<{ list(): { kind: string }[] }>;
   };
 };
@@ -236,7 +236,11 @@ test("a foreign document hides nothing, another program draws no notes, and the 
   });
 
   await test.step("the attribute off and on", async () => {
-    await basicEl.evaluate((e, code) => (e as Pg).playground.loadText(code), CODE);
+    // The page's own text again: it was a stranger's above, so the page says whose it is (D115).
+    await basicEl.evaluate(
+      (e, code) => (e as Pg).playground.loadText(code, { provenance: "page" }),
+      CODE,
+    );
     await expect(basicEl.locator(".cm-editor .pg-note-hover")).toBeVisible();
     await expect(basicEl.locator(".cm-content")).not.toContainText("hidden");
     await basicEl.evaluate((e) => e.removeAttribute("notes"));

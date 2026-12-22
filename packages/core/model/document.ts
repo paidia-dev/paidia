@@ -45,10 +45,9 @@ export class DocumentState {
   hostOwned = false;
   /** Who wrote the code (D105). */
   provenance: Provenance = "page";
-  /**
-   * The hash of the text that other text last took the place of while the document was foreign;
-   * none if it never was. An editor's undo history may hold any part of such a text (`historyMoved`).
-   */
+  /** Other text took a foreign one's place: an editor's undo may bring it back (`historyMoved`). */
+  replacedForeign = false;
+  /** The hash of the foreign text last replaced; none once the site or a store said who wrote that very text. */
   foreignWas: string | undefined;
   /** When (`performance.now()`) the composed text or its provenance last changed: a press before it admits nothing (D115). */
   since = 0;
@@ -167,13 +166,13 @@ function readerWrote(me: Parts): void {
 }
 
 /**
- * The editor went a step back or forth in its history. In a document that held foreign text the
- * step may bring any part of it back, so the document is foreign again (D115), also when the step
- * undid the reader's own typing. What the step inserted does not tell: taking text away from the
- * site's code can leave the stranger's.
+ * The editor went a step back or forth in its history, one that may bring back what the code held
+ * when it was last marked (`markHistory`; without it, any step). In a document that held foreign
+ * text that may be any part of it, so the document is foreign again (D115). What the step inserted
+ * does not tell: taking text away from the site's code can leave the stranger's.
  */
 export function historyMoved(me: Parts): void {
-  if (me.document.foreignWas !== undefined) provenanceIs(me, "foreign");
+  if (me.document.replacedForeign) provenanceIs(me, "foreign");
 }
 
 /** Who may have written a text, the least trusted last. */
@@ -181,13 +180,14 @@ const TRUST: readonly Provenance[] = ["page", "reader", "foreign"];
 
 /** A text's lines, however it breaks them: an editor may hold every break as `\n`. */
 const lines = (text: string): string => text.replace(/\r\n?/g, "\n");
+const textHash = (text: string): string => documentHash(lines(text));
 
 /**
  * Makes `next`, which `provenance` wrote, the code: a load, by the site or from a store or a link,
  * and `reset()`. `write`: see `setCode`. At no moment is a text called more trusted than it is:
  * less trust is said before the write, more after it, and only if the model holds `next` then. An
  * editor may throw, or an extension of the site's may filter the change: the old text stays what it
- * was. A foreign text that is replaced is remembered, as an undo may bring it back.
+ * was. A foreign text that is replaced is remembered, as an undo or the site may bring it back.
  */
 export function load(
   me: Parts,
@@ -197,11 +197,18 @@ export function load(
   write?: (editor: EditorAdapter) => void,
 ): void {
   const was = me.document.provenance;
-  if (was === "foreign") me.document.foreignWas = documentHash(me.model.code);
+  const foreign = was === "foreign" ? textHash(me.model.code) : me.document.foreignWas;
   me.session.conn?.admission.dropCarry();
   if (TRUST.indexOf(provenance) > TRUST.indexOf(was)) provenanceIs(me, provenance);
   setCode(me, by, next, write);
-  if (lines(me.model.code) === lines(next)) provenanceIs(me, provenance);
+  if (lines(me.model.code) !== lines(next)) return;
+  me.document.foreignWas =
+    provenance !== "foreign" && foreign === textHash(next) ? undefined : foreign;
+  if (was === "foreign") {
+    me.document.replacedForeign = true;
+    me.attach.editor?.markHistory?.();
+  }
+  provenanceIs(me, provenance);
 }
 
 export function loadText(
@@ -210,17 +217,20 @@ export function loadText(
   options: { provenance?: "page" | "foreign" } = {},
 ): void {
   const next = String(text);
-  const as = own(options).provenance ?? "page";
-  if (as !== "page" && as !== "foreign")
+  const as = own(options).provenance;
+  if (as !== undefined && as !== "page" && as !== "foreign")
     throw new TypeError(
       `loadText(text, { provenance }): "page" or "foreign", not ${JSON.stringify(as)}`,
     );
   me.document.hostOwned = true;
-  // The site wrote all of it, unless it says the text is not its own, or it sets the foreign
-  // text it already holds (`code = code` keeps `foreign`, D115).
-  const foreign =
-    as === "foreign" || (me.document.provenance === "foreign" && next === me.model.code);
-  load(me, "host", next, foreign ? "foreign" : "page");
+  // The site wrote it, unless it says the text is not its own. Where it says nothing, the foreign
+  // text the code holds stays foreign (`code = code`), and so does the one it held last: a site's
+  // tabs or undo button read it and set it again (D115).
+  const kept =
+    lines(next) === lines(me.model.code)
+      ? me.document.provenance === "foreign"
+      : me.document.foreignWas === textHash(next);
+  load(me, "host", next, as ?? (kept ? "foreign" : "page"));
 }
 
 /**
@@ -536,7 +546,7 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   // `insertText()` does not make the code theirs (D105). The foreign text back whole, and not
   // typed, is foreign whoever put it there: an editor that does not report its history
   // (`historyMoved`), or an undo of the site's own.
-  if (!typed && me.document.foreignWas === documentHash(code)) provenanceIs(me, "foreign");
+  if (!typed && me.document.foreignWas === textHash(code)) provenanceIs(me, "foreign");
   else if (me.document.nextBy !== "host") readerWrote(me);
   if (typed) me.session.conn?.admission.carry(before, after);
   else me.session.conn?.admission.dropCarry();

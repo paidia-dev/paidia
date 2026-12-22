@@ -322,20 +322,31 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
 function siteEditor(takes = (next: string) => next) {
   let text = "";
   let options: EditorOptions | undefined;
-  const write = (next: string, how: "typed" | "history" | "other" | "remote") => {
+  let marks = 0;
+  type How = "typed" | "history" | "other" | "remote";
+  const write = (next: string, how: How) => {
     const changes = diffText(text, next);
     text = next;
     if (how !== "remote")
       options?.onLocalChange?.(changes, text, how === "typed", how === "history");
-    options?.onChange?.(text, how === "remote");
+  };
+  /** One update of the editor: a change, or several. */
+  const change = (...steps: [string, How] | [string, How][]) => {
+    const all = (typeof steps[0] === "string" ? [steps] : steps) as [string, How][];
+    for (const [next, how] of all) write(next, how);
+    options?.onChange?.(
+      text,
+      all.every(([, how]) => how === "remote"),
+    );
   };
   const editor: Partial<EditorAdapter> = {
     text: () => text,
     selection: () => ({ from: 0, to: 0 }),
     destroy: () => {},
-    applyLocal: (changes) => write(applyTextChanges(text, changes), "other"),
-    applyRemote: (changes) => write(takes(applyTextChanges(text, changes)), "remote"),
-    setText: (next) => write(takes(next), "other"),
+    applyLocal: (changes) => change(applyTextChanges(text, changes), "other"),
+    applyRemote: (changes) => change(takes(applyTextChanges(text, changes)), "remote"),
+    setText: (next) => change(takes(next), "other"),
+    markHistory: () => marks++,
   };
   return {
     make(given: EditorOptions): EditorAdapter {
@@ -343,7 +354,9 @@ function siteEditor(takes = (next: string) => next) {
       text = given.doc;
       return editor as EditorAdapter;
     },
-    change: write,
+    change,
+    /** How often the model marked the history. */
+    marks: () => marks,
   };
 }
 
@@ -427,8 +440,11 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     ]) {
       editor.change("evil(1)", "typed");
       expect(pg.provenance).toBe("foreign");
+      const marks = editor.marks();
       await lower(pg);
       expect(pg.provenance).not.toBe("foreign");
+      // Without the mark an editor would call the step below one of the reader's own.
+      expect(editor.marks()).toBe(marks + 1);
       // What the reader types is theirs, also the same text again.
       editor.change("evil(1)", "typed");
       editor.change("ok(2)", "typed");
@@ -489,11 +505,69 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     },
   );
 
-  it("is the site's in an editor that holds its line breaks another way", async () => {
+  it("is whose the site says in an editor that holds its line breaks another way", async () => {
     const { pg } = await made(true, { make: stateEditor });
     pg.code = "a()\r\nb()";
     expect(pg.code).toBe("a()\nb()");
     expect(pg.provenance).toBe("page");
+    // And the stranger's when the site sets a stranger's text again as it has it.
+    pg.code = "ok()";
+    pg.loadText("evil()\r\nb()", { provenance: "foreign" });
+    pg.code = "ok()";
+    pg.code = "evil()\r\nb()";
+    expect(pg.provenance).toBe("foreign");
+    pg.dispose();
+  });
+
+  it("is foreign when the site reads it and sets it again after other text, unless it says whose it is", async () => {
+    const { pg } = await made(true);
+    const kept = pg.code;
+    pg.code = "tab()";
+    expect(pg.provenance).toBe("page");
+    pg.code = kept;
+    expect(pg.provenance).toBe("foreign");
+    await expect(pg.run()).rejects.toEqual(refused);
+    // The site says it is its own, of the text the code holds and of the one it held: so it is from then on.
+    for (const held of [kept, "tab()"]) {
+      pg.loadText("evil()", { provenance: "foreign" });
+      pg.code = held;
+      pg.loadText(kept, { provenance: "page" });
+      expect(pg.provenance).toBe("page");
+      pg.code = "tab()";
+      pg.code = kept;
+      expect(pg.provenance).toBe("page");
+    }
+    pg.dispose();
+  });
+
+  it("is marked in an editor that comes back after the text was replaced without it", async () => {
+    const { pg, editor } = await made(true);
+    pg.detach();
+    pg.code = "ok()";
+    expect(editor.marks()).toBe(0);
+    await pg.attach({} as HTMLElement, { editor: editor.make });
+    expect(editor.marks()).toBe(1);
+    pg.dispose();
+  });
+
+  it("is the site's again after Reset when it is the site's very text", async () => {
+    const { pg, editor } = await made(false);
+    pg.loadText("ok()", { provenance: "foreign" });
+    await pg.reset();
+    expect(pg.provenance).toBe("page");
+    editor.change("ok()1", "typed");
+    editor.change("ok()", "other");
+    expect(pg.provenance).toBe("reader");
+    pg.dispose();
+  });
+
+  it("does not carry the reader's admission over an update that is typing only in part", async () => {
+    const { pg, editor } = await made(true);
+    await pg.run(undefined, { by: reader });
+    editor.change("evil(1)", "typed");
+    await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
+    editor.change(["evil(2)", "other"], ["evil(23)", "typed"]);
+    await expect(pg.run()).rejects.toEqual(refused);
     pg.dispose();
   });
 
