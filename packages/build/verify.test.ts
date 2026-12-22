@@ -666,6 +666,53 @@ describe("what the live site answers (--online)", () => {
     expect(asked).toEqual(["/paidia/index.json"]);
   });
 
+  it("prints an address as its origin and path alone, and always a reason", async () => {
+    const root = await site();
+    const secret = (host: string) => `http://SECRET:SECRET@${host}/login?token=SECRET#SECRET`;
+    const to = (location: string) =>
+      found(root, (answer, path) =>
+        /\/frame\/plain\/\w+\.html$/.test(path)
+          ? new Response(null, { status: 302, headers: { Location: location } })
+          : answer,
+      );
+    for (const [location, words] of [
+      [secret("other.example"), /redirects to http:\/\/other\.example\/login, outside /],
+      [secret("other.example:99999"), /redirects to no address/],
+      ["mailto:SECRET@other.example?SECRET", /redirects to a mailto: address, outside /],
+    ] as const) {
+      const [message, ...others] = await to(location);
+      expect(others).toEqual([]);
+      expect(message).toMatch(words);
+      expect(message).not.toContain("SECRET");
+    }
+    const reporting = at(/\/frame\/plain\//, (headers) =>
+      headers.append("Content-Security-Policy", `report-uri ${secret("r.example")}`),
+    );
+    const reported = await found(root, reporting);
+    expect(reported.length).toBeGreaterThan(0);
+    expect(reported.join()).not.toContain("SECRET");
+
+    // What Node.js words itself.
+    const spy = vi.spyOn(globalThis, "fetch");
+    onTestFinished(() => spy.mockRestore());
+    const refused = Object.assign(new Error(""), { code: "ECONNREFUSED" });
+    for (const [cause, words] of [
+      [new Error(`Invalid URL: ${secret("a.example")}`), "Invalid URL: http://a.example/login"],
+      [
+        new AggregateError([new Error("connect ECONNREFUSED ::1:80")], ""),
+        "connect ECONNREFUSED ::1:80",
+      ],
+      [new AggregateError([refused], ""), "ECONNREFUSED"],
+      [Object.assign(new AggregateError([], ""), { code: "ETIMEDOUT" }), "ETIMEDOUT"],
+      [new Error(""), "fetch failed"],
+    ] as const) {
+      spy.mockRejectedValueOnce(new TypeError("fetch failed", { cause }));
+      await expect(askSite("http://a.example")("/", 1)).rejects.toThrow(
+        expect.objectContaining({ message: `gives no answer: ${words}` }),
+      );
+    }
+  });
+
   it("ends a request that is not answered in time", async () => {
     const silent = await listen(() => {});
     await expect(askSite(silent, { withinMs: 50 })("/", 1)).rejects.toThrow(

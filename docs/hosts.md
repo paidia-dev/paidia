@@ -73,6 +73,8 @@ them.
 
 It only reads: `GET` requests with no cookie, four at a time, and all to the origin you give. A
 redirect to another origin is a failure and is not followed, so give the origin your readers see.
+What it prints of an address is the origin and the path: no query, fragment or user name, which may
+hold a token.
 Nothing the server does holds it up:
 
 - A request ends after 20 seconds, the whole run after 10 minutes. The finding then names what was

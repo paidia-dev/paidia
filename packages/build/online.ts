@@ -32,6 +32,39 @@ export function siteOrigin(value: string): string | undefined {
   return /^https?:$/.test(protocol) && href === `${origin}/` ? origin : undefined;
 }
 
+/**
+ * `text` with each address in it cut to its origin and path. A query, a fragment or a user name may
+ * hold a secret (the token of a login page's address), and what `verify` prints goes to logs.
+ */
+export const withoutSecrets = (text: string): string =>
+  text.replace(/[^\s"<>]+/g, (address) => {
+    const end = address.includes("/") ? address.search(/[?#]/) : -1;
+    const cut = end < 0 ? address : address.slice(0, end) + (/[,;:)]$/.exec(address)?.[0] ?? "");
+    return cut.replace(/\/\/[^/]*@/, "//");
+  });
+
+/** A redirect's target, for a message. */
+function shown(target: URL | undefined): string {
+  if (target === undefined) return "no address";
+  const { origin, pathname, protocol } = target;
+  return /^https?:$/.test(protocol) ? `${origin}${pathname}` : `a ${protocol} address`;
+}
+
+/**
+ * Why a request failed: `fetch` says "fetch failed" and its cause why. A name with several addresses
+ * gives an error for each, in one that may have no message; an error may have only a code.
+ */
+function reasonOf(error: Error): string {
+  const { cause } = error;
+  const told: unknown[] = [cause instanceof AggregateError ? cause.errors[0] : undefined, cause];
+  for (const why of told)
+    if (why instanceof Error) {
+      const text = why.message || (why as NodeJS.ErrnoException).code;
+      if (text) return text;
+    }
+  return error.message || error.name;
+}
+
 /** No answer because the time for the whole run was over. */
 export class OutOfTime extends Error {}
 
@@ -73,7 +106,7 @@ async function get(
     await response.body?.cancel();
     const target = URL.canParse(location, url) ? new URL(location, url) : undefined;
     if (target?.origin !== origin)
-      throw new Error(`redirects to ${location}, outside ${origin}: not followed`);
+      throw new Error(`redirects to ${shown(target)}, outside ${origin}: not followed`);
     path = `${target.pathname}${target.search}`;
   }
   throw new Error(`redirects more than ${REDIRECTS} times`);
@@ -104,10 +137,9 @@ export function askSite(
       if (!(error instanceof Error)) throw error;
       if (error.name === "TimeoutError")
         throw new Error(`gives no whole answer within ${withinMs / 1000} s`);
-      // `fetch` says "fetch failed"; its cause says why.
-      throw error.cause instanceof Error
-        ? new Error(`gives no answer: ${error.cause.message}`)
-        : error;
+      const text =
+        error.cause === undefined ? error.message : `gives no answer: ${reasonOf(error)}`;
+      throw new Error(withoutSecrets(text));
     } finally {
       // The one that waited longest takes this one's place.
       const next = waiting.shift();

@@ -97,7 +97,7 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
-import { askSite, ORIGIN, OutOfTime, siteOrigin } from "./online.ts";
+import { askSite, ORIGIN, OutOfTime, siteOrigin, withoutSecrets } from "./online.ts";
 import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
 
 export interface VerifyOptions
@@ -1282,8 +1282,11 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
     findings.unshift(...problems);
     const loaded: Loaded = { ...files, documents, pages };
     for (const check of CHECKS) findings.push(...(await check(loaded)));
-    return findings;
+    return findings.map(({ message, ...finding }) => ({
+      ...finding,
+      ...(message === undefined ? {} : { message: withoutSecrets(message) }),
+    }));
   } catch (error) {
-    return [fail(`the directory at ${base}`, messageOf(error))];
+    return [fail(`the directory at ${base}`, withoutSecrets(messageOf(error)))];
   }
 }
