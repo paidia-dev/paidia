@@ -244,8 +244,13 @@
           grep -q 'language-echo' $html || fail "$page: the code is not in the server's HTML"
           grep -qi 'content-security-policy' $html || fail "$page: no policy"
           if grep -q ' style=' $html; then fail "$page: a style attribute, which the policy refuses"; fi
-          # The setup and the examples are properties the wrapper sets, never markup of its own.
-          if grep -q '<template' $html; then fail "$page: a template child"; fi
+          # The setup and the examples are properties the wrapper sets, never markup of its own. The
+          # one template allowed is the file that the page svelte-views itself writes as a child.
+          own=0
+          if [ $page = svelte-views ]; then own=1; fi
+          all=$(grep -o '<template' $html | wc -l || true)
+          named=$(grep -o '<template data-file="lib.echo">' $html | wc -l || true)
+          if [ "$all" -ne $own ] || [ "$named" -ne $own ]; then fail "$page: a template child"; fi
           if [ $page = solid ] || [ $page = solid-views ]; then
             # Solid's server rendering leaves its hydration script to the page, admitted by hash.
             grep -q "script-src 'self' 'sha256-" $html || fail "$page: the hydration script has no hash"
