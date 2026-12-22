@@ -49,7 +49,7 @@ const seen = new WeakMap<object, { hints: number; solution: boolean }>();
 
 export const view: RegionView<ExerciseHelp> = (host, ctx) => {
   addDefaultSheet(css);
-  const bar = h("div", { class: "pg-hints-bar", part: "hints-bar" });
+  const bar = h("div", { class: "pg-hints-bar pg-one-row", part: "hints-bar" });
   let controls: readonly DrawnControl[] | undefined;
   const list = h("ol", { class: "pg-hint-list", part: "hint-list" });
   const hints = keyedList<{ n: number; text: string }>(

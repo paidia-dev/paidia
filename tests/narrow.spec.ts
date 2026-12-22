@@ -1,13 +1,16 @@
 /**
  * The playground on a phone's width (320 CSS px, the narrowest common
  * viewport), on a page with a viewport meta: nothing pushes the page
- * sideways, long code scrolls inside the editor, the default toolbar keeps one row (down to 240 px) and
- * the toolbar otherwise and the tabs wrap instead of squeezing their labels, every control is at least 24 px
+ * sideways, long code scrolls inside the editor, the default toolbar keeps one row in every language
+ * and never moves the code (D106), a page's own toolbar and the tabs wrap instead of squeezing their
+ * labels, every control is at least 24 px
  * square (WCAG 2.2, 2.5.8) and 44 px tall with a coarse pointer, and code
  * is 16 px there (smaller text makes iOS zoom in on focus).
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { FULL, hasPackage, openPage, SITE } from "./sites.ts";
+import { FULL, hasPackage, openPage, SITE, serveFile, servePage } from "./sites.ts";
 
 const NO_LAMBDA =
   "the λ-calculus template package is not in the e2e directory (PLAYGROUND_PACKAGES)";
@@ -130,6 +133,105 @@ test("the toolbar keeps its one row down to 240 px", { tag: "@cross-browser" }, 
     expect(await overflow(page)).toBe(0);
   }
 });
+
+/** English, and the three languages whose Run, Stop and Reset are the widest together. */
+for (const lang of ["en", "nl", "ru", "de"])
+  test(`the code stays in its place at every width in ${lang}, with Stop, after a Reset and with an exercise (D106, D172)`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const words = JSON.parse(
+      readFileSync(join(import.meta.dirname, "..", "locales", `${lang}.json`), "utf8"),
+    ) as Record<string, string>;
+    const WIDTHS = [240, 280, 320, 390, 480];
+    const EXERCISE =
+      "<template data-hint>a</template><template data-hint>b</template><template data-solution>c</template>";
+    const shown = [
+      ...WIDTHS.map((w) => [`plain-${w}`, w, ""] as const),
+      ...WIDTHS.map((w) => [`exercise-${w}`, w, EXERCISE] as const),
+      // A control of the page's own is never squeezed: that toolbar may wrap.
+      ["own", 240, '<button slot="toolbar">Show the answer</button>'] as const,
+    ];
+    await page.setViewportSize({ width: 2000, height: 1000 });
+    const css = [
+      "main { display: grid; grid-template-columns: repeat(5, max-content); gap: 20px }",
+      ...WIDTHS.map((w) => `.w${w} { inline-size: ${w}px }`),
+    ];
+    await serveFile(page, `${FULL}/widths.css`, "text/css", css.join("\n"));
+    const url = `${FULL}/widths-${lang}.html`;
+    await servePage(
+      page,
+      url,
+      `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>widths</title>
+<link rel="stylesheet" href="/element/static.css"><link rel="stylesheet" href="/widths.css">
+<script type="module" src="/element/define.js"></script></head><body><main>${shown
+        .map(
+          ([id, w, inner]) =>
+            `<paidia-playground id="${id}" class="w${w}" language="echo" base="/"><pre><code>hang</code></pre>${inner}</paidia-playground>`,
+        )
+        .join("")}</main></body></html>`,
+    );
+    // Where the code is in its playground, at each frame from the first one: each place once.
+    await page.addInitScript(() => {
+      const tops: Record<string, number[]> = {};
+      Object.assign(window, { tops });
+      const look = () => {
+        for (const el of document.querySelectorAll("paidia-playground")) {
+          const code = el.shadowRoot?.querySelector(".pg-editor") ?? el.querySelector("pre");
+          if (!code) continue;
+          const top = Math.round(code.getBoundingClientRect().top - el.getBoundingClientRect().top);
+          const seen = tops[el.id] ?? [];
+          tops[el.id] = seen;
+          if (!seen.includes(top)) seen.push(top);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await openPage(page, url);
+    /** Has every playground do it, and gives them a frame in which the page looked. */
+    const all = (does: "run" | "stop" | "reset") =>
+      page.evaluate(async (name) => {
+        for (const el of document.querySelectorAll("paidia-playground")) {
+          const pg = el as unknown as Record<typeof name, () => unknown> & { value: string };
+          if (name === "reset") pg.value = "changed";
+          void Promise.resolve(pg[name]()).catch(() => {});
+        }
+      }, does);
+    const looked = () =>
+      page.evaluate(async () => {
+        for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+      });
+    const buttons = (name: string) => page.getByRole("button", { name, exact: true });
+    await expect(page.locator(".pg-hints-bar button")).toHaveCount(2 * WIDTHS.length);
+    await expect(page.locator(".pg-run .pg-size")).toHaveCount(shown.length);
+    await looked();
+    await all("run");
+    await expect(buttons(words["stop"] as string)).toHaveCount(shown.length);
+    await looked();
+    // Every word fits its row or is cut in it, and a button that is cut keeps its whole name.
+    const outside = await page.evaluate(() =>
+      [...document.querySelectorAll("paidia-playground")].flatMap((el) =>
+        [...(el.shadowRoot?.querySelectorAll(".pg-one-row") ?? [])]
+          .filter((bar) => bar.scrollWidth > bar.clientWidth || bar.clientHeight !== 44)
+          .map((bar) => `${el.id}: ${bar.className}`),
+      ),
+    );
+    expect(outside).toEqual([]);
+    await all("stop");
+    await expect(buttons(words["stop"] as string)).toHaveCount(0);
+    await looked();
+    await all("reset");
+    await expect(buttons(words["undoReset"] as string)).toHaveCount(shown.length);
+    await looked();
+    const tops = await page.evaluate(
+      () => (window as unknown as { tops: Record<string, number[]> }).tops,
+    );
+    const { own, ...held } = tops;
+    expect(held).toEqual(
+      Object.fromEntries(shown.filter(([id]) => id !== "own").map(([id]) => [id, [46]])),
+    );
+    expect(Math.max(...(own ?? []))).toBeGreaterThan(46);
+  });
 
 test.describe("with a coarse pointer", () => {
   test.use({ hasTouch: true });

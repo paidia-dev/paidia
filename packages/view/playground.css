@@ -13,10 +13,9 @@
  * packages/core/tokens.ts. No rule here needs an inline style.
  *
  * Spacing is a 4px scale; the toolbar's label, the line numbers and the output
- * text share one left edge (--pg-pad). Narrow screens: the toolbar and the tabs
- * wrap instead of squeezing their labels (a column under 20.5rem keeps the default toolbar on one
- * row); long code and wide outputs scroll
- * inside their own box. With a coarse pointer, controls are 44 px tall
+ * text share one left edge (--pg-pad). Narrow screens: the default toolbar keeps one row and cuts
+ * its labels where it must; a page's own toolbar and the tabs wrap instead of squeezing theirs; long
+ * code and wide outputs scroll inside their own box. With a coarse pointer, controls are 44 px tall
  * (tests/narrow.spec.ts). Motion answers an action (a hover) and is off under
  * `prefers-reduced-motion`.
  *
@@ -360,10 +359,8 @@
     cursor: pointer;
   }
   /*
-   * A narrow column (D106): under 18.5rem of content the editor's toolbar keeps the one row the
-   * static view reserves, for the default controls with Stop shown. Run drops its size (its name
-   * and tooltip keep it), the language's name takes what is left and is cut, and the buttons pad
-   * less. Wider, or with more controls than fit, the toolbar wraps as before.
+   * Another toolbar in a column under 18.5rem of content wraps later: Run drops its size, the
+   * language's name takes what is left and is cut, and the buttons pad less.
    */
   @container (max-width: 18.5rem) {
     .pg-language {
@@ -434,6 +431,62 @@
   }
   .pg-run:hover:not(:disabled) {
     background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
+  }
+  /*
+   * One row at every width and in every language (D106): the default toolbar, so that nothing moves
+   * the code when Stop comes, and an exercise's row (D172). Where the words have too little room,
+   * these give way in turn: the language's name (it has only what the buttons leave), Run's size, the
+   * buttons' padding, and last the labels, Stop's never. A button's name and tooltip keep the whole
+   * words.
+   */
+  .pg-one-row {
+    container-type: inline-size;
+    flex-wrap: nowrap;
+  }
+  .pg-one-row > :is(.pg-language, .pg-uses, .pg-toolbar-note) {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: max-content;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .pg-one-row > button {
+    min-width: 0;
+  }
+  .pg-one-row > .pg-stop {
+    flex-shrink: 0;
+  }
+  .pg-one-row .pg-says {
+    grid-template-columns: minmax(0, auto);
+  }
+  .pg-one-row .pg-label,
+  .pg-one-row .pg-says > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @container (max-width: 26rem) {
+    .pg-one-row:has(> .pg-stop) > .pg-run > .pg-size {
+      display: none;
+    }
+    .pg-one-row:has(> .pg-stop) > button {
+      padding-inline: var(--pg-space-2, var(--pgd-space-2));
+    }
+  }
+  @container (max-width: 22rem) {
+    .pg-one-row > .pg-run > .pg-size {
+      display: none;
+    }
+    .pg-one-row:has(> .pg-stop) > button {
+      padding-inline: var(--pg-space-1, var(--pgd-space-1));
+    }
+  }
+  @container (max-width: 20rem) {
+    .pg-one-row > button {
+      padding-inline: var(--pg-space-2, var(--pgd-space-2));
+    }
   }
   .pg-examples {
     padding-inline: var(--pg-space-2, var(--pgd-space-2));

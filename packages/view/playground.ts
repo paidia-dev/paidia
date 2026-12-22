@@ -140,6 +140,7 @@ export function mountPlayground(
   const uses = h("span", { class: "pg-uses", part: "uses" });
   const indicator = createIndicator((activity) => options.onIndicator?.(activity));
   const toolbarSlot = h("slot", { name: "toolbar" });
+  toolbarSlot.addEventListener("slotchange", () => parts.toolbar.draw());
   const note = h("span", { class: "pg-toolbar-note", part: "note" });
   const toolbar = h(
     "div",
@@ -485,6 +486,13 @@ export function mountPlayground(
         else if (el.localName !== "button") el.removeAttribute("disabled");
     }
     controls.set(names.filter((name) => !control(name).hidden));
+    // The default controls keep one row and cut their labels (D106). Not beside what the page put
+    // there, and not while Run names the remote's host: a press agrees to it, so it is read whole.
+    const agrees = facts().notice && pg.snapshot.state.remote?.status === "consent";
+    toolbar.classList.toggle(
+      "pg-one-row",
+      options.toolbar === undefined && toolbarSlot.assignedNodes().length === 0 && !agrees,
+    );
     const f = pg.state.variant?.fallback;
     const fallback =
       f?.kind === "missing"

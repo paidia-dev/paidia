@@ -397,6 +397,15 @@ test("notice: the drawn Run names the host and its press sends; a site's button 
   const host = new URL(server.url).host;
   await expect(a.locator(".pg-run")).toContainText(`Run on ${host}`);
   await expect(page.locator("#drawn button")).toContainText(`Run on ${host}`);
+  // The host is read whole in a narrow column too, where other labels are cut (D106).
+  const cut = await a.evaluate((el) => {
+    el.style.inlineSize = "240px";
+    const label = el.shadowRoot?.querySelector(".pg-run .pg-label") as HTMLElement;
+    const of = label.scrollWidth - label.clientWidth;
+    el.style.inlineSize = "";
+    return of;
+  });
+  expect(cut).toBeLessThanOrEqual(0);
   // A site's own button is not the framework's: it asks.
   await page.locator("#wrapped button").click();
   await expect(a.locator(".pg-remote")).toBeVisible();
