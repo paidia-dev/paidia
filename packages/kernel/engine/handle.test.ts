@@ -71,7 +71,7 @@ function stub() {
       return () => listeners.delete(h);
     },
     sync: (row: { name: string }, params: unknown) => told.push(["sync", row.name, params]),
-    keep: (params: unknown) => told.push(["keep", params]),
+    keep: (params: unknown, context: unknown) => told.push(["keep", params, context]),
     serve: (row: { name: string }) => {
       told.push(["serve", row.name]);
       return () => told.push(["unserve", row.name]);
@@ -156,7 +156,10 @@ describe("an engine's handle before its code loads (D141)", () => {
 
   it("makes the engine with what it kept: the documents and the handlers", async () => {
     const { h, made, make } = handle();
-    h.sync(METHOD.didOpen, opened);
+    // With the files beside it (D179), which the engine is told too.
+    const files = [{ name: "lib/x", text: "x" }];
+    const context = { firstLine: 0, codeStart: 0, afterLength: 0, files };
+    h.sync(METHOD.didOpen, opened, undefined, context);
     const off = h.serve(METHOD.items, () => {}, { uri });
     const states: string[] = [];
     h.onState((s) => states.push(s.kind));
@@ -165,7 +168,7 @@ describe("an engine's handle before its code loads (D141)", () => {
     await started;
     expect(make).toHaveBeenCalledWith({ code: true }, undefined);
     expect(made.told).toEqual([
-      ["keep", opened],
+      ["keep", opened, context],
       ["serve", "playground/items"],
       ["activate", ["outputs"]],
     ]);
@@ -229,7 +232,7 @@ describe("an engine's handle before its code loads (D141)", () => {
     loads[1]?.resolve({});
     await again;
     expect(made.told.slice(0, 2)).toEqual([
-      ["keep", opened],
+      ["keep", opened, undefined],
       ["serve", "playground/items"],
     ]);
     expect(h.state.kind).toBe("ready");
