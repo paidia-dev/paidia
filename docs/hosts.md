@@ -311,11 +311,19 @@ keep working on the others. It costs that page:
   from another site (a video, a payment form) without `Cross-Origin-Embedder-Policy`.
 - `window.opener` between it and windows of another origin: sign-in popups may stop working.
 
-The rendered rules also take the site's `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy`
-off the frame documents, and `verify` fails a frame served with either. They cannot take away what is
-added after them: by an edge function or a proxy in front, nginx's `add_header_inherit merge`, or a
-deferred `header` in a Caddy `route` around the snippet (`verify --online` finds it). Leave the directory's `frame/` out of each, or
-`frame/threads/` may get a header twice and not load.
+`verify` fails a page with a playground that is sent `Cross-Origin-Embedder-Policy` and is not isolated
+by the two headers: the other is missing, or one is sent twice. Such a page pays the cost and has no
+threads in Firefox and WebKit. It also fails a page isolated whole when the directory has no frame for
+threads, since nothing runs there (a warning where a package may run on a remote), and with `--online`
+a page that is not sent what your `_headers` sets of the two.
+
+The rendered rules also take the site's `Cross-Origin-Embedder-Policy` and
+`Document-Isolation-Policy` off the frame documents, and `verify` fails a frame served with either.
+They cannot take away what is added after them: by an edge function or a proxy in front, nginx's
+`add_header_inherit merge`, or a deferred `header` in a Caddy `route` around the snippet (`verify
+--online` finds it). Leave the directory's `frame/` out of each, or `frame/threads/` may get a
+header twice and not load. Do not send `Cross-Origin-Embedder-Policy` to the framed embed's page
+(`embed/`) either: the rules leave it there, the page then loads no frame, and `verify` fails it.
 
 ## A remote behind the proxy
 

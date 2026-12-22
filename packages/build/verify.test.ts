@@ -380,6 +380,10 @@ describe("verifySite", () => {
   });
 });
 
+/** The headers that isolate a page whole, as `_headers` lines for `/page/`. */
+const ISOLATED =
+  "\n/page/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n";
+
 type Worker = { serves: string[]; variants: { requires?: string[] }[]; remote?: object };
 /** The echo package with every variant asking for threads, each worker after `change`. */
 const threadedEcho = (change: (worker: Worker) => void = () => {}) =>
@@ -389,6 +393,39 @@ const threadedEcho = (change: (worker: Worker) => void = () => {}) =>
       change(worker);
     }
   });
+
+describe("a page isolated whole (docs/hosts.md, Threads)", () => {
+  it("passes with both headers and a frame that loads there, and fails without either", async () => {
+    const of = async (lines: string, packages?: string[], options: object = {}) => {
+      const root = await site((parts) => {
+        parts.headers += lines;
+      }, packages && { packages });
+      return (await verifySite(root, { base: "/paidia/", ...options }))
+        .filter((f) => !f.ok || f.check === "isolated pages")
+        .map((f) => `${f.check}: ${f.message}`);
+    };
+    const threads = [await threadedEcho()];
+    expect(await of("", threads)).toEqual([]);
+    expect(await of(ISOLATED, threads)).toEqual([
+      "isolated pages: 1 pages isolated whole, by both headers",
+    ]);
+    const alone = ISOLATED.replace(/ {2}Cross-Origin-Opener-Policy: .*\n/, "");
+    expect(await of(alone, threads)).toEqual([
+      expect.stringMatching(
+        /^page \/page\/: is sent Cross-Origin-Embedder-Policy: require-corp and Cross-Origin-Opener-Policy: none, which do not isolate it/,
+      ),
+    ]);
+    // Two rules that both set it join to a value no browser reads.
+    expect(
+      await of(`\n/p*\n  Cross-Origin-Embedder-Policy: require-corp\n${ISOLATED}`, threads),
+    ).toContainEqual(expect.stringMatching(/^page .*: require-corp, require-corp and /));
+    expect(await of(ISOLATED)).toEqual([
+      expect.stringMatching(
+        /^page \/page\/: .* no frame that carries it: no playground on it can run$/,
+      ),
+    ]);
+  });
+});
 
 describe("what the live site answers (--online)", () => {
   const base = "/paidia/";
@@ -431,12 +468,12 @@ describe("what the live site answers (--online)", () => {
       await failures(root, { base, online: await listen(await live(root, change)), ...options })
     ).map((f) => `${f.check}: ${f.message}`);
   let whole: Promise<string> | undefined;
-  /** One site with the framed embed's page and frames for threads. */
+  /** One site with the framed embed's page, a page isolated whole and frames for threads. */
   const wholeSite = () =>
     (whole ??= (async () =>
       site(
         (parts) => {
-          parts.headers = parts.headers.replace(/ {2}X-Frame-Options: .*\n/, "");
+          parts.headers = parts.headers.replace(/ {2}X-Frame-Options: .*\n/, "") + ISOLATED;
         },
         { packages: [await threadedEcho()], ...(await embedOptions()) },
       ))());
@@ -510,6 +547,19 @@ describe("what the live site answers (--online)", () => {
       "drops the header that isolates a frame for threads",
       at(/\/frame\/threads\/plain\//, (headers) => headers.delete("Document-Isolation-Policy")),
       /^frame threads\/plain at .*: is served with a Document-Isolation-Policy other than its own: none/,
+    ],
+    [
+      "isolates the embed page, whose frames then do not load",
+      at(/\/embed\/$/, (headers) => headers.set("Cross-Origin-Embedder-Policy", "require-corp")),
+      /^embed page at \/paidia\/embed\/(index\.html)?: is served with a Cross-Origin-Embedder-Policy other than its own: require-corp/,
+    ],
+    [
+      "drops both headers that isolate a page whole",
+      at(/^\/page\//, (headers) => {
+        headers.delete("Cross-Origin-Opener-Policy");
+        headers.delete("Cross-Origin-Embedder-Policy");
+      }),
+      /^page \/page\/: is sent Cross-Origin-(Opener|Embedder)-Policy: none, and _headers sets (same-origin|require-corp)$/,
     ],
     [
       "puts another policy on a page",

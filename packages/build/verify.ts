@@ -26,7 +26,9 @@
  *   - the pages that hold a playground allow, in their own policy (a header
  *     or a meta element), the sources `headers.json` lists for pages, and
  *     limit where a frame loads from: `frame-src` (or `child-src`, or
- *     `default-src`) without `*`, a scheme alone or a host `*`.
+ *     `default-src`) without `*`, a scheme alone or a host `*`;
+ *   - one of those pages that is sent the headers which isolate a page whole gets both, and the
+ *     directory has frames that load there (D160).
  *
  * `cloudflare` and `netlify` read `_headers`; `nginx` and `caddy` have no
  * header file to apply here, so the file `paidia headers` renders for
@@ -142,6 +144,8 @@ export interface ServedPage extends Served {
   metas: readonly string[];
   /** The one its head begins with. */
   first: string | undefined;
+  /** What the site's `_headers` sets there, where there is one. */
+  file: Sent | undefined;
 }
 
 /** What the checks share: the loaded site. */
@@ -180,6 +184,10 @@ const REFUSED: Partial<Record<Host, readonly (readonly [RegExp, string])[]>> = {
     [/\/:[A-Za-z][^/]*\*/, "no * beside a placeholder in one segment"],
   ],
 };
+
+/** The two headers by which a site isolates a page whole. */
+const COOP = "Cross-Origin-Opener-Policy";
+const COEP = "Cross-Origin-Embedder-Policy";
 
 /** Headers a host refuses to have detached, or answers with a joined value (docs/plan.md D17). */
 const RESERVED = ["x-content-type-options"];
@@ -413,6 +421,12 @@ function noIsolation({ index, host, options }: Loaded): string | undefined {
   return options.threads === "off" ? "the header file leaves it out (--threads off)" : undefined;
 }
 
+/** Whether a remote may run every worker a run starts: the files do not say if the site has one. */
+function remoteMayRun({ workers }: Manifest): boolean {
+  const outputs = workers.filter((w) => w.serves.includes("outputs"));
+  return (outputs.length > 0 ? outputs : workers).every((w) => w.remote !== undefined);
+}
+
 /**
  * Each package has a variant that can run where the site is served (D160): one whose every variant
  * needs `threads` runs only in an isolated frame. Where the workers that serve its outputs also
@@ -422,15 +436,13 @@ const variantsCheck: Check = (loaded) => {
   const why = noIsolation(loaded);
   if (why === undefined) return [];
   return loaded.manifests.flatMap(({ manifest }) => {
-    const { workers } = manifest;
-    const outputs = workers.filter((w) => w.serves.includes("outputs"));
     const needsThreads = Array.from({ length: variantCount(manifest) }, (_, index) =>
       variantsAt(manifest, index).some((v) => v?.requires?.includes("threads")),
     ).every(Boolean);
     if (!needsThreads) return [];
     const check = `variants of ${manifest.id}`;
     const message = `every one needs threads, whose frame needs the header Document-Isolation-Policy, and ${why}`;
-    return (outputs.length > 0 ? outputs : workers).every((w) => w.remote !== undefined)
+    return remoteMayRun(manifest)
       ? [{ check, ok: true, warning: true, message: `${message}: its code runs only on a remote` }]
       : [fail(check, `${message}: ${manifest.name} cannot run`)];
   });
@@ -718,16 +730,18 @@ async function builtRules(loaded: Loaded): Promise<Rule[]> {
   return rulesFor(built, { base, ...pick(options) });
 }
 
-/** The headers a frame or the embed page must be sent with, by name. */
+/**
+ * The headers a frame document or the embed page must be sent with, by name. The last: with the
+ * site's, WebKit gives a frame's workers shared memory (D7), and the embed page loads no frame.
+ */
 const GUARDED: readonly string[] = [
   "Content-Security-Policy",
   "Permissions-Policy",
   "Document-Isolation-Policy",
+  COEP,
 ];
-/** A frame's besides: with the site's, WebKit gives its workers shared memory (D7). */
-const FRAME_GUARDED: readonly string[] = [...GUARDED, "Cross-Origin-Embedder-Policy"];
 /** An isolated frame's besides (D160): without it, a page isolated whole does not load it. */
-const ISOLATED_GUARDED: readonly string[] = [...FRAME_GUARDED, "Cross-Origin-Resource-Policy"];
+const ISOLATED_GUARDED: readonly string[] = [...GUARDED, "Cross-Origin-Resource-Policy"];
 
 /**
  * Each frame document and the embed page, as the host serves them, carry the guarded headers the
@@ -909,6 +923,65 @@ const pagesCheck: Check = ({ host, data, pages }) => {
   return findings;
 };
 
+/** A header's one word, without its parameters: a value sent twice (`a, a`) is none (RFC 9651). */
+const wordOf = (value: string | undefined): string | undefined =>
+  /^\s*([a-z-]+)\s*(?:;[^,]*)?$/.exec(value ?? "")?.[1];
+
+/**
+ * A page with a playground that is sent the headers which isolate it whole (docs/hosts.md,
+ * "Threads") gets both, each once: with `Cross-Origin-Embedder-Policy` alone it is not isolated and
+ * still loads no frame but the isolated ones. What `_headers` sets of them the server sends, and on
+ * a page isolated whole the directory has frames that load.
+ */
+const isolatedPagesCheck: Check = (loaded) => {
+  const findings: Finding[] = [];
+  const why = noIsolation(loaded);
+  let isolated = 0;
+  for (const { path, headers, file } of loaded.pages) {
+    if (headers === undefined) continue;
+    const name = `page ${path}`;
+    const [opener, embedder] = [COOP, COEP].map((header) => headerOf(headers, header));
+    const other = [COOP, COEP].filter((header) => {
+      const set = file && headerOf(file, header);
+      return set !== undefined && set !== headerOf(headers, header);
+    });
+    const whole =
+      wordOf(opener) === "same-origin" &&
+      ["require-corp", "credentialless"].includes(wordOf(embedder) ?? "");
+    for (const header of other)
+      findings.push(
+        fail(
+          name,
+          `is sent ${header}: ${headerOf(headers, header) ?? "none"}, and _headers sets ${headerOf(file ?? {}, header)}`,
+        ),
+      );
+    if (whole) isolated++;
+    else if (other.length === 0 && embedder !== undefined && wordOf(embedder) !== "unsafe-none")
+      findings.push(
+        fail(
+          name,
+          `is sent ${COEP}: ${embedder} and ${COOP}: ${opener ?? "none"}, which do not isolate it: that takes require-corp and same-origin, each once`,
+        ),
+      );
+    if (whole && why !== undefined) {
+      const message = `is isolated whole, where only a frame sent Cross-Origin-Embedder-Policy loads, and ${why}`;
+      findings.push(
+        loaded.manifests.some(({ manifest }) => remoteMayRun(manifest))
+          ? {
+              check: name,
+              ok: true,
+              warning: true,
+              message: `${message}: code runs only on a remote`,
+            }
+          : fail(name, `${message}: no playground on it can run`),
+      );
+    }
+  }
+  if (isolated > 0 && findings.length === 0)
+    findings.push(ok("isolated pages", `${isolated} pages isolated whole, by both headers`));
+  return findings;
+};
+
 /** Each message catalogue the index lists is there, has its hash, and is sound (D81). */
 const messagesCheck: Check = async ({ dir, index }) => {
   const findings: Finding[] = [];
@@ -941,6 +1014,7 @@ export const CHECKS: readonly Check[] = [
   frameHeadersCheck,
   renderedFileCheck,
   pagesCheck,
+  isolatedPagesCheck,
   metaPagesCheck,
 ];
 
@@ -963,7 +1037,7 @@ async function documentsOf({ dir, base, index }: Files) {
   const found = listedFrames(index).map(({ policy, path, isolated }) => ({
     name: `frame ${policy}`,
     file: path,
-    guarded: isolated ? ISOLATED_GUARDED : FRAME_GUARDED,
+    guarded: isolated ? ISOLATED_GUARDED : GUARDED,
     paths: [`${base}${path}`, `${base}${path}`.replace(/\.html$/, "")],
   }));
   if ((await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile())
@@ -1011,14 +1085,14 @@ async function servedByFiles(files: Files): Promise<Reading> {
   const pages: ServedPage[] = [];
   for await (const { html, path } of pagesOf(files)) {
     const headers = known ? headersAt(path, rules ?? []) : undefined;
-    pages.push({ path, headers, ...policiesOf(html) });
+    pages.push({ path, headers, file: headers, ...policiesOf(html) });
   }
   return { documents, pages, findings: [] };
 }
 
 /** What the live site at `origin` answers. An error where it does not answer `index.json`. */
 async function servedByServer(files: Files, origin: string): Promise<Reading> {
-  const { dir, base } = files;
+  const { dir, base, host } = files;
   const request = askSite(origin);
   /** The answer to `url`; why there is none, or none of use, as its `problem`. */
   const ask = async (url: string) => {
@@ -1056,17 +1130,19 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
     }),
   );
 
+  const rules = host === "cloudflare" || host === "netlify" ? await fileRules(files) : undefined;
   /** A page as the first of its URLs answers it that gives one with a playground. */
   const page = async (path: string, urls: readonly string[]): Promise<ServedPage> => {
+    const file = rules && headersAt(path, rules);
     const problems: string[] = [];
     for (const url of urls) {
       const { headers, body, problem, failed } = await ask(url);
       const html = body?.toString("utf8") ?? "";
-      if (holdsPlayground(html)) return { path, headers, ...policiesOf(html) };
+      if (holdsPlayground(html)) return { path, headers, file, ...policiesOf(html) };
       problems.push(problem ?? "is answered with no playground on it: another version is live");
       if (failed) break;
     }
-    return { path, headers: undefined, ...policiesOf(""), problem: problems[0] };
+    return { path, headers: undefined, file, ...policiesOf(""), problem: problems[0] };
   };
   const pages: Promise<ServedPage>[] = [];
   for await (const { path, urls } of pagesOf(files)) pages.push(page(path, urls));
