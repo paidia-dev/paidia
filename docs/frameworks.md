@@ -32,11 +32,11 @@ import { Playground, PlaygroundOutput } from "@paidia/react";
 
 A wrapper renders the element with its attributes and the code as a `<pre><code>` child (the static
 view, made once from the first value, so the server's HTML has it). It sets the properties that are
-not text (`messages`, `setup`, `prelude`, `tests`, `stdin`, `afterCode`, `files`, `noteList`,
-`examples`) and listens to the events in an effect, so it works while hydrating and before the
+not text (`messages`, `setup`, `prelude`, `tests`, `stdin`, `hints`, `solution`, `afterCode`,
+`files`, `noteList`, `examples`) and listens to the events in an effect, so it works while hydrating and before the
 element is defined. Each option the element alone reads from a `<template>` child is such a prop,
 and a set prop wins over the template: `setup`, `prelude`, `tests`, `stdin` (the input text),
-`afterCode` (hidden text after the code; `after` is the DOM's own method), `files` (`{ name, text
+`hints` and `solution` (an exercise's), `afterCode` (hidden text after the code; `after` is the DOM's own method), `files` (`{ name, text
 }[]`, beside the code) and `noteList` (a build's notes). The templates `data-after`, `data-file`
 and `data-notes` count only with the attribute `notes`; the props count without it. A prop set
 back to `undefined` leaves the last value on the element; pass `null` to clear it. The wrapper
@@ -98,6 +98,12 @@ const code = ref('print("hi")');
 </script>
 <Playground language="python" bind:value={code} onitems={(d) => log(d)} />
 ```
+
+A bound value follows what the reader changes: their typing, and their press of Reset, Undo reset, "Use
+the solution" and its Undo. Not told back: a text your own script sets, its `reset()`, and an example
+from the menu, Format and Rename. The change says who changed the code, not whose text it is: Undo reset
+can bring back a text from a link. If you store the value, store `provenance` beside it
+([sandbox.md](sandbox.md#programs-from-elsewhere)).
 
 In Vue, `v-model` with `@change(value, detail)` is the same binding, `@state`, `@items`,
 `@diagnostics`, `@link`, `@ask`, `@bind` and `@render` are the other events, the default slot is the static

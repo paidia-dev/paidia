@@ -76,13 +76,13 @@ pg.use(storageFeature);
 ```
 
 The features `@paidia/core` exports, each as `<name>Feature` with its API type (`LspApi`, …): `argv`,
-`autorun`, `cells`, `degradations`, `diff`, `examples`, `follow`, `input`, `input-live`
+`autorun`, `cells`, `degradations`, `diff`, `examples`, `follow`, `hints`, `input`, `input-live`
 (`inputLiveFeature`), `lsp`, `marks`, `notes`, `preload`, `remote`, `session`, `share`, `steps` and
 `storage`.
 They are all of `FeatureApis`, so `await pg.feature("diff")` and `await pg.feature("session")`
 type-check. A bare model reads an option only once the feature that reads it is in: `notes`,
-`after` and `files` take `notesFeature`, `followDelay` takes `followFeature`, `preload` takes
-`preloadFeature`; `features` (the
+`after` and `files` take `notesFeature`, `hints` and `solution` take `hintsFeature`, `followDelay`
+takes `followFeature`, `preload` takes `preloadFeature`; `features` (the
 site's, by name) is `createPlayground()`'s alone. A bare model's snapshot type has every
 built-in feature's keys as optional (`CoreSnapshot`, the same as `PlaygroundCoreSnapshot`):
 `pg.snapshot.diagnostics` is there once `use(lspFeature)` installed `lsp`, `undefined` before.
@@ -109,6 +109,11 @@ catalogue and `foreign`, a `SiteItemCtx`: `language` (the package that produced 
 `translator`, `linker`, `output`, the item's actions (`act`) and `feature(name)`, so a view of its
 own tags kind calls `ctx.feature("steps")?.inspect(ctx.output, item.id, tag)`.
 
+An exercise's hints and solution (D172) are in `snapshot.hints`: the hints that are open (`shown`), how
+many are left (`left`), and `solution`: its `text`, whether it is open (`shown`) and whether it is the
+code now (`used`). `feature("hints")` opens them: `next()` and `showSolution(shown)`. `useSolution()`
+makes the solution the code, and `undoSolution()` gives back what it replaced while `used`.
+
 ## Ready ahead of the reader
 
 `await pg.preload("files")` downloads what the next Run would, now; `"engine"` then starts it and
@@ -119,9 +124,11 @@ costs your visitors and when not to: [sites.md](sites.md#ready-before-the-reader
 
 `reset()` puts the page's text back, and `undoReset()` what it replaced, while
 `snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry
-(D171). Setting the code (`pg.code = …`) ends that, for a page that several readers share. A feature
-that forgets something on a reset (`host.onReset`) returns a function that puts it back, and nothing
-where there was nothing to forget: a function says that the Reset can be undone.
+(D171). Setting the code (`pg.code = …`) ends that, for a page that several readers share. `reset()`,
+`undoReset()`, `useSolution()` and `undoSolution()` take `{ by }`, the event that caused the call, as
+`run()` does: with the reader's press the change is told as theirs. A feature that forgets something
+on a reset (`host.onReset`) returns a function that puts it back, and nothing where there was nothing
+to forget: a function says that the Reset can be undone.
 
 ## Queries without a view
 

@@ -73,7 +73,10 @@ other text, an undo or redo that goes back to before it makes the document forei
 what the reader typed since stays theirs. The `plain` editor, and one of your own without
 `markHistory()`, cannot tell the two apart: there every undo or redo makes it foreign. `undoReset()`,
 the Undo reset button, gives back the text Reset replaced as whose it was then: foreign text is foreign
-again. The reader's own typing after their first press on that document carries what they admitted. A
+again. An exercise's "Use the solution" (D172) changes the code and leaves its provenance as it is, but
+for a text that came from elsewhere, which is foreign as a solution too; its Undo gives the replaced
+text back as whose it was.
+The reader's own typing after their first press on that document carries what they admitted. A
 stored entry is foreign unless it says it is the reader's: the built-in storage saves foreign text the
 reader edited as foreign, so it is foreign again after a reload, and a custom adapter's entry says so
 itself.

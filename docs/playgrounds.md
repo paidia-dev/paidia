@@ -182,13 +182,40 @@ them after the reader's code and shows a verdict for each. In OCaml (a package o
   <template data-setup>let square x = x * x</template>
   <template data-tests>let () = Check.equal "double 2" ~expected:4 (fun () -> double 2)</template>
   let double x = (* your code *) 0
+  <template data-hint>Twice a number is a sum.</template>
+  <template data-hint>Add x to itself.</template>
+  <template data-solution>let double x = x + x</template>
 </paidia-playground>
 ```
+
+**Hints and a solution** (D172). Each `<template data-hint>` is one hint, in the order you write them,
+and one `<template data-solution>` is the solution's code. Their common indentation is taken off.
+
+- A row with two buttons stands below the code. Hint opens the next hint and says how many are left.
+  Solution opens the solution as the lines it changes in the reader's code, at any time and not
+  only after the hints. "Use the solution" puts it in the editor, and the same button, "Undo" then,
+  takes it back until the code changes again.
+- If you set `toolbar`, there is no row: name `hint` and `solution` in it where you want them; or press
+  them from elsewhere with `<paidia-control for="p" name="hint">` or `command="--hint"`.
+- They are your words to the reader, shown as plain text with their line breaks, never part of the
+  program: no run, share link or stored entry holds them. Once the reader puts the solution in the
+  editor it is their code: a run and a share link have it at once, the stored entry only after they
+  edit it, so a reload finds their own attempt. What a reader opened is not kept or reported. Reset
+  closes them.
+- The solution is the code's. With files beside the code (`data-file`) it says nothing of them.
+- Give only a text of your own as the solution. Another reader's program is
+  `loadText(text, { provenance: "foreign" })` ([sandbox.md](sandbox.md#programs-from-elsewhere)).
+- **The solution is in the page's source.** A reader who looks there finds it. For graded work, keep
+  it off the page.
+- From a script they are the options `hints` (a list) and `solution`, the element's properties and
+  each wrapper's props of the same names. `chrome="none"` draws neither: read `snapshot.hints` and
+  call `feature("hints")`.
 
 In Solid, the same are `<Playground setup="…" prelude="…" context={[{ name: "tests", text,
 role: "tests" }]}>`. A site's own cells and exercises are checked against a built package in its
 build with `lib.checkExercises` or `paidia exercises <package> <dir> [--mode gaps]`
-([guide.md](guide.md#checking-a-sites-cells-and-exercises)).
+([guide.md](guide.md#checking-a-sites-cells-and-exercises)). It runs the solution, so write the same
+text in the page: a solution that passes there passes for the reader.
 
 ## Input
 

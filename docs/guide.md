@@ -691,6 +691,10 @@ missing:
 - `mode = "gaps"`: no tests file. The template must run (its Run outputs answer `ok`, even with
   warnings), and the solution must run clean, as a cell does.
 
+A page can give the reader the solution too, in `<template data-solution>`
+([playgrounds.md](playgrounds.md#exercises)). Write that template from `solution.<ext>`: the text the
+reader opens is then the one this check ran.
+
 ```nix
 checks.gaps = inputs.paidia.lib.checkExercises pkgs {
   package = config.packages.my-language;
