@@ -79,6 +79,8 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "frame/network/": "the frames for a list of origins (packages/sandbox/network/build.ts)",
   "frame/threads/": "the isolated frames (packages/sandbox/threads/build.ts)",
   "_astro/": "Astro's own output",
+  "paidia-images/":
+    "the precomputed images of pixels in a built site (packages/build/precompute.ts)",
   "node_modules/solid-js/CHEATSHEET.md": "a file of a dependency",
   "private/": "notes that are not committed",
   "playground/v2/": "the methods of a second version of the protocol, not a path",
