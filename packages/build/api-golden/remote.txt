@@ -25,6 +25,7 @@ name . BubblewrapOptions.workMiB	workMiB?: number;
 name . Jail	interface Jail { }
 name . Jail.exited	exited: Promise<JailExit>;
 name . Jail.kill	kill(): Promise<void>;
+name . Jail.runnable	runnable?(): Promise<boolean>;
 name . Jail.stderr	stderr: Readable;
 name . Jail.stdin	stdin: Writable;
 name . Jail.stdout	stdout: Readable;

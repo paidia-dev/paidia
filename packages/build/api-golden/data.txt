@@ -245,6 +245,7 @@ name . OutputSnapshot.error.message	message: string;
 name . OutputSnapshot.error.ms	ms?: number;
 name . OutputSnapshot.error.step	step?: string;
 name . OutputSnapshot.firstLine	firstLine?: number;
+name . OutputSnapshot.foreign	foreign?: boolean;
 name . OutputSnapshot.items	items: Item[];
 name . OutputSnapshot.language	language: string;
 name . OutputSnapshot.output	output: string;

@@ -1,11 +1,11 @@
 {
   "core": {
-    "packed": 1925120,
-    "unpacked": 6824960
+    "packed": 1931264,
+    "unpacked": 6842368
   },
   "react": {
     "packed": 27648,
-    "unpacked": 87040
+    "unpacked": 89088
   },
   "preact": {
     "packed": 27648,
@@ -32,19 +32,19 @@
     "unpacked": 38912
   },
   "protocol": {
-    "packed": 97280,
-    "unpacked": 466944
+    "packed": 98304,
+    "unpacked": 471040
   },
   "worker": {
     "packed": 18432,
     "unpacked": 56320
   },
   "data": {
-    "packed": 54272,
+    "packed": 55296,
     "unpacked": 181248
   },
   "remote": {
     "packed": 72704,
-    "unpacked": 232448
+    "unpacked": 233472
   }
 }

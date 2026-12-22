@@ -400,7 +400,22 @@ name . KINDS."application/vnd.playground.verdicts+json"	readonly "application/vn
 name . KINDS."application/vnd.playground.verdicts+json".message	message?: string;
 name . KINDS."application/vnd.playground.verdicts+json".name	name: string;
 name . KINDS."application/vnd.playground.verdicts+json".ok	ok: boolean;
+name . KINDS."image/jpeg"	readonly "image/jpeg": Schema<{}>;
+name . KINDS."image/jpeg".alt	alt: string;
+name . KINDS."image/jpeg".base64	base64: string;
+name . KINDS."image/jpeg".height	height?: number;
+name . KINDS."image/jpeg".width	width?: number;
+name . KINDS."image/png"	readonly "image/png": Schema<{}>;
+name . KINDS."image/png".alt	alt: string;
+name . KINDS."image/png".base64	base64: string;
+name . KINDS."image/png".height	height?: number;
+name . KINDS."image/png".width	width?: number;
 name . KINDS."image/svg+xml"	readonly "image/svg+xml": Schema<string>;
+name . KINDS."image/webp"	readonly "image/webp": Schema<{}>;
+name . KINDS."image/webp".alt	alt: string;
+name . KINDS."image/webp".base64	base64: string;
+name . KINDS."image/webp".height	height?: number;
+name . KINDS."image/webp".width	width?: number;
 name . KINDS."text/html"	readonly "text/html": Schema<string>;
 name . KINDS."text/plain"	readonly "text/plain": Schema<string>;
 name . KINDS."text/x-ansi"	readonly "text/x-ansi": Schema<{}>;
@@ -413,7 +428,7 @@ name . KernelMethod.from	readonly from: "host";
 name . KernelMethod.idle	readonly idle?: never;
 name . KernelMethod.sender	readonly sender: "kernel";
 name . KindData	type KindData<K extends KnownKind> = Infer<(typeof KINDS)[K]>;
-name . KnownKind	type KnownKind = "application/vnd.playground.code+json" | "application/vnd.playground.diagnostics+json" | "application/vnd.playground.goals+json" | "application/vnd.playground.graph+json" | "application/vnd.playground.table+json" | "application/vnd.playground.tree+json" | "application/vnd.playground.verdicts+json" | "image/svg+xml" | "text/html" | "text/plain" | "text/x-ansi";
+name . KnownKind	type KnownKind = "application/vnd.playground.code+json" | "application/vnd.playground.diagnostics+json" | "application/vnd.playground.goals+json" | "application/vnd.playground.graph+json" | "application/vnd.playground.table+json" | "application/vnd.playground.tree+json" | "application/vnd.playground.verdicts+json" | "image/jpeg" | "image/png" | "image/svg+xml" | "image/webp" | "text/html" | "text/plain" | "text/x-ansi";
 name . L10nFile	type L10nFile = Infer<typeof l10nFile>;
 name . L10nFile.description	description?: string;
 name . L10nFile.examples	examples?: Record<string, string>;
@@ -446,6 +461,8 @@ name . MAX_GOAL_NAME_LENGTH	const MAX_GOAL_NAME_LENGTH: number
 name . MAX_HYPOTHESES	const MAX_HYPOTHESES: number
 name . MAX_HYPOTHESIS_NAMES	const MAX_HYPOTHESIS_NAMES: number
 name . MAX_HYPOTHESIS_NAME_LENGTH	const MAX_HYPOTHESIS_NAME_LENGTH: number
+name . MAX_IMAGE_BOX_SIDE	const MAX_IMAGE_BOX_SIDE: number
+name . MAX_IMAGE_DATA_LENGTH	const MAX_IMAGE_DATA_LENGTH: number
 name . MAX_INPUT_PROMPT_LENGTH	const MAX_INPUT_PROMPT_LENGTH: number
 name . MAX_INPUT_TEXT_LENGTH	const MAX_INPUT_TEXT_LENGTH: number
 name . MAX_INSPECT_CONTENTS_LENGTH	const MAX_INSPECT_CONTENTS_LENGTH: number
