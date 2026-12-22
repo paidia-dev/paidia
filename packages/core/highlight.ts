@@ -97,13 +97,18 @@ export class Highlighter {
       translate?: Translate | undefined;
       /** The patterns asked for, one by one (the kit). */
       onPattern?: ((pattern: string) => void) | undefined;
-      /** Stop a line's tokenizing after this many ms (Shiki's default 500); 0 never: the kit compares tokens, which a time limit would make depend on load. */
+      /**
+       * Stops a line's tokenizing after this many ms, its rest in one colour; 0 never. Unset, it is
+       * Shiki's 500 on a page, for the reader's thread, and 0 where there is no document: what a
+       * build or a server writes must not depend on how busy the machine is (D121).
+       */
       tokenizeTimeLimit?: number | undefined;
     } = {},
   ) {
     if (!options.compiled && !options.translate && grammars.some(hasPatterns))
       throw new Error("a highlighter needs `compiled` patterns or a `translate` function (D121)");
-    this.#timeLimit = options.tokenizeTimeLimit;
+    this.#timeLimit =
+      options.tokenizeTimeLimit ?? (typeof document === "undefined" ? 0 : undefined);
     this.#shiki = createShikiPrimitive({
       engine: createGrammarEngine({
         compiled: options.compiled,
