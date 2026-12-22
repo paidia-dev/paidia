@@ -1,11 +1,12 @@
 /**
- * The `session` feature (docs/plan.md D98): playgrounds of one scope and language with the same
+ * The `session` feature (docs/plan.md D98): the playgrounds that share an engine and have the same
  * `session` name run in one live environment of the worker, in the order they run. The model
  * names the session on the wire (`host.run.session()`: the option, with `:foreign` while the
  * composed document is foreign, D145) for an output that declares `session: true`, and the worker
  * keeps what the runs leave (a REPL's bindings, a notebook's variables) until the reader resets
  * the session, a timeout or a crash restarts the worker, or the last playground of the session
- * goes. Foreign code is never in the page's environment: its name differs, so it is another one.
+ * goes. Foreign code is never in the page's environment: it runs in an engine of its own (D109), so in
+ * another worker, and its name differs too.
  *
  * The page is told what it needs to say, and nothing else: `snapshot.session` (the name, the
  * session's runs, this playground's own run and whether its code changed since, and why the
@@ -16,15 +17,15 @@
  * The `cells` feature asks `ran()` which of them the run's text leaves out
  * (`DocumentPart.inSession`).
  *
- * A plain feature on `FeatureHost`: it holds no power of the kernel's. The table loads it for a
- * playground with `session`, so a page without one downloads none of it, nor the chip
+ * A feature on `FeatureHost`: of the core's port it asks only which engine this is. The table loads
+ * it for a playground with `session`, so a page without one downloads none of it, nor the chip
  * (`view/session-chip.ts`).
  */
 import type { ItemsDetail } from "../../data/snapshot.ts";
 import type { By } from "../../kernel/index.ts";
 import { keepsSession, METHOD, PlaygroundError } from "../../protocol/index.ts";
 import { type Cell, CELL, cellsOf, chainOf } from "../cells.ts";
-import { coreFeature } from "../model/core-port.ts";
+import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { Model } from "../model/model.ts";
 import type { SessionKeys, SessionLost, SessionState } from "../model/types.ts";
@@ -80,7 +81,7 @@ interface Environment {
   ran: Member[];
 }
 
-/** The environments of the page, by scope, language and wire name: what an engine shares is one scope. */
+/** The environments of the page, by engine and wire name: a worker keeps only its own. */
 const environments = new Map<string, Environment>();
 
 /** The outputs of a model that join its session: those that declare it and are not only `change`. */
@@ -116,7 +117,7 @@ function forgotten(env: Environment): void {
 
 export const session = coreFeature<SessionApi>({
   name: "session",
-  install: (host: FeatureHost): SessionApi => {
+  install: (host: FeatureHost, core: CorePort): SessionApi => {
     const model = host.model;
     const cell = model[CELL];
     const registry = host.options().cells ?? cellsOf();
@@ -130,11 +131,9 @@ export const session = coreFeature<SessionApi>({
     /** The hash of the document each output's run in flight was sent with. */
     const pending = new Map<string, string>();
 
-    /** The registry's key of a wire name: the scope, the language and the name. */
+    /** The key of a wire name on the engine this playground is on. */
     const keyOf = (name: string | undefined): string | undefined =>
-      name === undefined
-        ? undefined
-        : [host.options().scope ?? "", model.languageId ?? "", name].join("\0");
+      name === undefined ? undefined : `${core.engineId() ?? ""} ${name}`;
 
     const me: Member = {
       model,
@@ -184,8 +183,8 @@ export const session = coreFeature<SessionApi>({
     const join = (): void => {
       const name = host.run.session();
       const next = keyOf(name);
-      // The language is known once the package is: only then is the registry's key whole.
-      if (model.languageId === undefined || gone || next === key) return;
+      // The engine is known once the package is: only then is the key whole.
+      if (core.engineId() === undefined || gone || next === key) return;
       leave();
       key = next;
       wire = name;

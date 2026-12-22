@@ -186,6 +186,8 @@ export interface Connection extends Calls, Handshake {
   readonly negotiated: Readonly<{ host: readonly string[]; worker: readonly string[] }>;
   /** Whether the engine runs in a registry of its own for foreign code (D105). */
   readonly foreign: boolean;
+  /** Which of the page's engines this is, a number: the same for the connections that share one, and no other. */
+  readonly engineId: number;
   /** Whose package it is (D109 row 9): `foreign` for a base the site did not name. */
   readonly packageProvenance: "site" | "foreign";
   /** Whether this connection's engine is the one a document of `trust` runs in (else open another, `follows` this). */
@@ -358,6 +360,10 @@ interface Line {
 
 const lines = new WeakMap<Connection, Line>();
 
+/** A number for each engine, by the entry of the registry that holds it (`Connection.engineId`). */
+const engineIds = new WeakMap<Language, number>();
+let engines = 0;
+
 /**
  * What the reader's agreement to a remote is kept under: for a foreign document its text (`text`,
  * the document's by default) and context alone (D115); for another, nothing, and it holds for the
@@ -386,6 +392,8 @@ function connect(
 ): Connection {
   const id = l.manifest.id;
   const release = holder.hold(id);
+  const engineId = engineIds.get(l) ?? ++engines;
+  engineIds.set(l, engineId);
   let closed = false;
   /** The roles this connection started (D113); an engine that stops or restarts forgets them. */
   const startedRoles = new Set<Role>();
@@ -743,6 +751,7 @@ function connect(
     remote,
     uri,
     foreign,
+    engineId,
     get state() {
       return l.engine.state;
     },

@@ -200,6 +200,12 @@ export interface CorePort {
    */
   told(): number | undefined;
   /**
+   * Which engine the playground is on, a number (`Connection.engineId`): two that share one have
+   * the same, whatever scope, remote or choice of variants keeps others apart. None before its
+   * package is loaded.
+   */
+  engineId(): number | undefined;
+  /**
    * `FeatureHost.hold` with who asks: the remote's consent records the reader's press it was given
    * (`RemoteLink.allow`), and autorun weighs again only the run it started (D115, D123). `true`
    * holds the start back; admission still decides.

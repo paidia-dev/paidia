@@ -484,6 +484,7 @@ describe("the core's own features", () => {
       server(client: ServerClient): ServerLink;
       sync(by: By): Promise<void>;
       told(): number | undefined;
+      engineId(): number | undefined;
       hold(question: (start: CoreStartQuestion) => boolean): Disposer;
     }>();
     expectTypeOf<keyof CoreStartQuestion>().toEqualTypeOf<"kind" | "by" | "check">();

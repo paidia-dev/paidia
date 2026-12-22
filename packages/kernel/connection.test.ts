@@ -180,6 +180,7 @@ describe("a connection (D111)", () => {
       "autorun",
       "call",
       "close",
+      "engineId",
       "failure",
       "foreign",
       "initialize",
@@ -344,11 +345,16 @@ describe("a connection (D111)", () => {
     expect(moved.foreign).toBe(true);
     expect(() => moved.admission.admit(why("host", foreign))).not.toThrow();
     expect(engines).toHaveLength(2);
+    // An engine of its own, for each document whose code is foreign: nothing of a session crosses.
+    const theirs = await open("toy", { scope, uri: "playground:///2/main.toy", trust: "foreign" });
+    expect(new Set([conn, moved, theirs].map((c) => c.engineId)).size).toBe(3);
+    expect(engines).toHaveLength(3);
     // Back and forth: one registry of its own for the line, not one per move.
     const back = await open("toy", { scope, uri: conn.uri, trust: "page", follows: moved });
     const again = await open("toy", { scope, uri: conn.uri, trust: "foreign", follows: back });
-    expect(engines).toHaveLength(2);
-    for (const c of [moved, back, again]) c.close();
+    expect(engines).toHaveLength(3);
+    expect([back.engineId, again.engineId]).toEqual([conn.engineId, moved.engineId]);
+    for (const c of [moved, theirs, back, again]) c.close();
   });
 });
 

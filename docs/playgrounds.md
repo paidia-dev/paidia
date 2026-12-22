@@ -91,9 +91,9 @@ or `dependency-missing`. In the model, `createPlayground({ id, dependsOn })` and
 `precompute` follows the same chain, and a Markdown fence takes `depends-on=defs`
 ([fences.md](fences.md), D92).
 
-`session="nb"` runs the playgrounds of one scope and language that carry the same name in one live
-environment of the worker, for the outputs that declare `session`: a run sees what earlier runs
-defined, and a chip at the end of the toolbar says so, with Reset session (D98;
+`session="nb"` runs the playgrounds that carry the same name and share an engine (one language, `base`,
+`scope`, `remote` and choice of variants) in one live environment of the worker, for the outputs that
+declare `session`: a run sees what earlier runs defined, and a chip at the end of the toolbar says so, with Reset session (D98;
 [elements.md](elements.md) has the rules). For a program that must give the same result whatever
 the reader ran before, prefer `depends-on` alone.
 

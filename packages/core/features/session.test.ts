@@ -18,7 +18,8 @@ import { session } from "./session.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../../kernel/registry.ts", () => ({
-  registry: (_base: unknown, scope: string) => fakes.get(scope),
+  registry: (_base: unknown, scope: string, _remote: unknown, own?: { indices: number[] }) =>
+    fakes.get(own ? `${scope} ${own.indices}` : scope),
 }));
 
 const models: Model[] = [];
@@ -30,20 +31,16 @@ let scopes = 0;
 /** A page: one scope (one engine, one worker) and one set of cells. */
 function page() {
   const scope = `session-${++scopes}`;
-  // One package, one engine: the playgrounds of a scope share its worker. Foreign code runs in
-  // the foreign registry's engine, a worker of its own (D109).
+  // One package, one engine: the playgrounds of a scope share its worker. Each playground whose
+  // code is foreign runs it in an engine of its own (D109, D115), a worker of its own.
   const language = echoLanguage();
-  let foreign: ReturnType<typeof fakeRegistry> | undefined;
   fakes.set(
     scope,
     fakeRegistry(
       () => language,
       () => {
-        if (!foreign) {
-          const theirs = echoLanguage();
-          foreign = fakeRegistry(() => theirs);
-        }
-        return foreign;
+        const theirs = echoLanguage();
+        return fakeRegistry(() => theirs);
       },
     ),
   );
@@ -84,6 +81,23 @@ describe("the session feature", () => {
     // Its own code changed since its run.
     b.model.code = "use a\n";
     expect(state(b.model)).toMatchObject({ run: 3, edited: true });
+  }, 30000);
+
+  it("keeps an environment for each engine: playgrounds that choose other variants share none (D160)", async () => {
+    const cell = page();
+    // The same package on a second engine, a worker of its own.
+    const other = echoLanguage();
+    fakes.set(
+      `session-${scopes} 0`,
+      fakeRegistry(() => other),
+    );
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb", variant: [0] });
+    await Promise.all([a.model.ready, b.model.ready]);
+    await said(a.model);
+    expect(await said(b.model)).toBe("session nb: run 1\na: undefined");
+    expect(state(a.model)).toMatchObject({ runs: 1, run: 1 });
+    expect(state(b.model)).toMatchObject({ runs: 1, run: 1 });
   }, 30000);
 
   it("runs the cells it builds on first, those that have not run since their last edit", async () => {
@@ -314,7 +328,7 @@ describe("a session and who wrote the code (D98, D145)", () => {
     expect(state(a.model)?.run).toBeUndefined();
   }, 30000);
 
-  it("runs again, on Run all again, only the pressed foreign playground: the others are refused", async () => {
+  it("keeps each foreign playground's environment its own: Run all again runs that one alone", async () => {
     const cell = page();
     const f1 = cell({ code: "def a", session: "nb" });
     const f2 = cell({ code: "use a", session: "nb" });
@@ -322,12 +336,13 @@ describe("a session and who wrote the code (D98, D145)", () => {
     f1.model.loadText("def a", { provenance: "foreign" });
     f2.model.loadText("use a", { provenance: "foreign" });
     expect(await said(f1.model, readerToken())).toBe("session nb:foreign: run 1");
-    expect(await said(f2.model, readerToken())).toBe("session nb:foreign: run 2\na: defined");
-    // Text the reader has not run yet: only a press of theirs admits it (D115).
-    f2.model.loadText("use a\nuse b", { provenance: "foreign" });
+    // The same name in another worker: what the first defined is not there.
+    expect(await said(f2.model, readerToken())).toBe("session nb:foreign: run 1\na: undefined");
+    expect(await said(f1.model, readerToken())).toBe("session nb:foreign: run 2");
     await f1.api?.reset({ rerun: true, by: readerToken() });
     expect(state(f1.model)).toMatchObject({ runs: 1, run: 1 });
-    expect(state(f2.model)).toEqual({ name: "nb", runs: 1, edited: false });
+    expect(f2.model.snapshot.state.stale).toEqual([]);
+    expect(state(f2.model)).toEqual({ name: "nb", runs: 1, run: 1, edited: false });
   }, 30000);
 
   it("lets a site's feature name no session: its hook's name reaches no environment", async () => {
