@@ -184,6 +184,7 @@ describe("a connection (D111)", () => {
     const names = (o: object) => Object.keys(o).sort();
     expect(names(conn)).toEqual([
       "admission",
+      "arriving",
       "autorun",
       "call",
       "close",
@@ -386,6 +387,7 @@ describe("the engine's code (D141)", () => {
     const engine = {
       state: { kind: "idle" } as EngineState,
       onState: () => () => {},
+      onArriving: () => () => {},
       sync: () => {},
       serve: () => () => {},
       text: () => undefined,

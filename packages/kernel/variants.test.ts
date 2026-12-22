@@ -18,6 +18,7 @@ vi.mock("./engine/load.ts", async (original) => ({
           made.push(options.variants);
         }
         onState = () => () => {};
+        onArriving = () => () => {};
         activate = async () => {};
         text = () => undefined;
       },

@@ -66,6 +66,7 @@ function stub() {
     state: { kind: "idle" } as EngineState,
     failure: undefined,
     told,
+    onArriving: () => () => {},
     onState: (h: (s: EngineState) => void) => {
       listeners.add(h);
       return () => listeners.delete(h);

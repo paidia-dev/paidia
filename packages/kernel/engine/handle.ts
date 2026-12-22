@@ -175,11 +175,20 @@ export class EngineHandle {
     return downloadOf(this.manifest, choice.index, placement, roles, this.#early?.files);
   }
 
-  /** `handler` is called when what `downloadOf` says changed though the state did not (D175). */
+  /** The files on their way (`Engine.arriving`); those that come ahead of a start are not told (D175). */
+  get arriving(): { loaded: number; total: number } | undefined {
+    return this.#engine?.arriving;
+  }
+
+  /** `handler` is called when what `downloadOf` or `arriving` says changed though the state did not (D175, D178). */
   onDownload(handler: () => void): () => void {
     this.#downloads.add(handler);
     return () => this.#downloads.delete(handler);
   }
+
+  #downloaded = (): void => {
+    for (const h of [...this.#downloads]) h();
+  };
 
   /** What the two sides named at `initialize`: nothing before the engine. */
   get negotiated(): { host: readonly string[]; worker: readonly string[]; locale?: string } {
@@ -293,9 +302,7 @@ export class EngineHandle {
     this.#early ??= new Early(this.#options, {
       facts: () => this.#facts(),
       make: (ahead) => this.#options.make(code, ahead),
-      changed: () => {
-        for (const h of [...this.#downloads]) h();
-      },
+      changed: this.#downloaded,
     });
     return this.#early.preload(stage, roles, there);
   }
@@ -367,6 +374,7 @@ export class EngineHandle {
       for (const kept of this.#kept)
         moved.push(engine.serve(kept.row as Method<never>, kept.handler, kept.owner));
       engine.onState((state) => this.#emit(state));
+      engine.onArriving(this.#downloaded);
       for (const [i, kept] of this.#kept.entries()) kept.off = moved[i] as Disposer;
       this.#kept = [];
       this.#documents.open.clear();

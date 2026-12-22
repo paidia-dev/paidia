@@ -44,6 +44,8 @@ export class FilesState {
   /** Those of them still on their way, and the stored bytes since none was: what came, of what was asked for. */
   readonly arriving = new Set<string>();
   progress = { loaded: 0, total: 0 };
+  /** Told when `arriving` or `progress` changed though the engine's state did not (D178). */
+  readonly listeners = new Set<() => void>();
   /** What the page fetched ahead of the first start (D175). */
   ahead: Ahead | undefined;
 }
@@ -99,7 +101,11 @@ export async function fetchFiles(
   for (const size of sizes.values()) progress.total += size;
   for (const k of todo.keys()) arriving.add(k);
   const tell = () => setState(me, { kind: "loading", ...progress });
+  const moved = () => {
+    for (const h of [...me.files.listeners]) h();
+  };
   if (report && variants.some((v) => v?.files.some((f) => arriving.has(key(f))))) tell();
+  else if (todo.size > 0) moved();
   me.files.ahead?.end(index);
   const piece = (file: FileEntry, part: Piece): Promise<ArrayBuffer | Blob> => {
     let pending = pieces.get(part.hash);
@@ -111,6 +117,7 @@ export async function fetchFiles(
           (await fetchPiece(me.options, doFetch, file, part, (r) => r.arrayBuffer()));
         progress.loaded += part.compressed;
         if (me.state.kind === "loading") tell();
+        else moved();
         return data;
       })();
       pieces.set(part.hash, pending);
@@ -118,7 +125,10 @@ export async function fetchFiles(
     return pending;
   };
   for (const [k, file] of todo) {
-    const made = fetchFile(file, (part) => piece(file, part)).finally(() => arriving.delete(k));
+    const made = fetchFile(file, (part) => piece(file, part)).finally(() => {
+      arriving.delete(k);
+      if (arriving.size === 0) moved();
+    });
     me.files.fileBlobs.set(k, made);
     made.catch(() => {
       if (me.files.fileBlobs.get(k) === made) me.files.fileBlobs.delete(k);

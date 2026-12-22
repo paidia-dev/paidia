@@ -46,6 +46,12 @@ describe("what a connection does with no admission (D175)", () => {
     }>();
     expectTypeOf<Connection["onDownload"]>().toEqualTypeOf<(handler: () => void) => () => void>();
   });
+
+  it("says how much of the engine's files came, two numbers and nothing of the files (D178)", () => {
+    expectTypeOf<Connection["arriving"]>().toEqualTypeOf<
+      Readonly<{ loaded: number; total: number }> | undefined
+    >();
+  });
 });
 
 describe("what the kernel sends for its connection", () => {

@@ -190,7 +190,8 @@ export function firstPlacement(
 /**
  * What the reader downloads for `roles` (D113): the workers that run here only, each file counted
  * once. Run's label says the `outputs` role's, or both when the editor has a server. With no
- * variant that runs here, nothing; nor where the page fetched all of it `ahead` (D175).
+ * variant that runs here, nothing. The files of a worker that the page fetched `ahead` (D175) are
+ * not counted, nor those that another worker shares with it.
  */
 export function downloadOf(
   manifest: Manifest,
@@ -203,16 +204,11 @@ export function downloadOf(
   const variants = index === undefined ? [] : variantsAt(manifest, index);
   const wanted = workersFor(manifest, roles).filter((i) => variants[i] && !placement[i]);
   const local = wanted.flatMap((i) => variants[i] ?? []);
+  const bytesOf = (some: (worker: number) => boolean) =>
+    roleBytes(manifest, variant, roles, (i) => !wanted.includes(i) || !some(i)).bytes;
   return {
     variant,
     runtime: local.length === 0 ? "remote" : local.map((v) => v.runtime).join("+"),
-    bytes: ahead?.has(variant, wanted)
-      ? 0
-      : roleBytes(
-          manifest,
-          variant,
-          roles,
-          (i) => variants[i] === undefined || placement[i] === true,
-        ).bytes,
+    bytes: bytesOf(() => true) - bytesOf((i) => ahead?.has(variant, [i]) === true),
   };
 }

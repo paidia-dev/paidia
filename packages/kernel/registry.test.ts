@@ -390,6 +390,7 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
         this.#remote = remote;
       }
       onState = () => () => {};
+      onArriving = () => () => {};
       activate = async () => void allowed.push(this.#remote.allowed());
     };
     const { Registry, configure } = await page();

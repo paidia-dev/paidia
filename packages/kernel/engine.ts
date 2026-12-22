@@ -320,6 +320,18 @@ export class Engine {
     );
   }
 
+  /** The files on their way, as stored bytes: what came, of what was asked for; none while none is. */
+  get arriving(): { loaded: number; total: number } | undefined {
+    const { arriving, progress } = this.#m.files;
+    return arriving.size > 0 ? { ...progress } : undefined;
+  }
+
+  /** `handler` is called when `arriving` changed though the state did not: a role joins a ready engine. */
+  onArriving(handler: () => void): () => void {
+    this.#m.files.listeners.add(handler);
+    return () => this.#m.files.listeners.delete(handler);
+  }
+
   /**
    * Why the engine failed, as the error it threw; while it is ready, why the remote refused the
    * workers that run only there.

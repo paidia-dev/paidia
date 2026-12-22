@@ -173,7 +173,8 @@ describe("a package made ready ahead of the reader (D175)", () => {
     expect(await h.preload("files", ["outputs"])).toMatchObject({ ready: true });
     expect(fetched).toEqual(["toy-outputs.js"]);
     expect(told).toHaveBeenCalled();
-    expect([h.downloadOf(["outputs"]).bytes, h.download.bytes]).toEqual([0, 20]);
+    // For both roles the server's file is what is left.
+    expect([h.downloadOf(["outputs"]).bytes, h.download.bytes]).toEqual([0, 10]);
     expect(log).toEqual([]);
     expect(frozen()).toBe(false);
     // The reader's start fetches the rest.

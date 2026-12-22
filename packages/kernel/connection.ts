@@ -226,7 +226,15 @@ export interface Connection extends Calls, Handshake {
    * the place of an engine that waits for none. Resolves with what came of it; never rejects.
    */
   preload(stage: PreloadStage, roles: readonly Role[], there: () => boolean): Promise<Prepared>;
-  /** `handler` is called when `package.downloadOf` changed though the state did not: files came ahead of a start. */
+  /**
+   * The engine's files on their way, as stored bytes: what came, of what was asked for. For a role
+   * that joins while the engine is ready (D178); `state` says it of a first start.
+   */
+  readonly arriving: Readonly<{ loaded: number; total: number }> | undefined;
+  /**
+   * `handler` is called when `package.downloadOf` or `arriving` changed though the state did not:
+   * files came ahead of a start, or for a role that joins.
+   */
   onDownload(handler: () => void): () => void;
   /**
    * Sends this connection's document to the workers; nothing once the connection is closed.
@@ -844,6 +852,9 @@ function connect(
     },
     preload: async (stage, roles, there) =>
       closed ? { ready: false } : l.engine.preload(stage, roles, there),
+    get arriving() {
+      return l.engine.arriving;
+    },
     onDownload: (handler) => l.engine.onDownload(handler),
     sync: (message, why, given) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.

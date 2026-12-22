@@ -1489,7 +1489,11 @@ describe("workers by role (D113)", () => {
     });
     const states: string[] = [];
     engine.onState((s) => states.push(s.kind));
+    const came: unknown[] = [];
+    engine.onArriving(() => came.push(engine.arriving));
     await engine.activate(["lsp"]);
+    // What comes for it is told beside the state: the shared file is here.
+    expect(came).toEqual([{ loaded: 0, total: 20 }, { loaded: 20, total: 20 }, undefined]);
     expect(started.sort()).toEqual(["lsp", "out"]);
     // The shared file was fetched before: only the server's own script comes now.
     expect(fetched.sort()).toEqual(["lsp.js", "out.js", "shared.txt"]);
