@@ -6,8 +6,8 @@
  *   for one last line break; else `<template data-code>`; else its text without the children that
  *   fill a slot. The last two are dedented. With `diff`, the text after the change (D90).
  * - **Language**: the attribute `language`, else the class `language-x` of that `<pre>`.
- * - **Beside the code**: `data-setup`, `data-prelude` and `data-stdin` templates, `argv`, and with
- *   the attribute `notes` the `data-after` and `data-file` ones (D96).
+ * - **Beside the code**: `data-setup`, `data-prelude`, `data-tests` and `data-stdin` templates,
+ *   `argv`, and with the attribute `notes` the `data-after` and `data-file` ones (D96).
  *
  * What is no element of the page is not read: a comment, the text of a `<script>`, `<style>`,
  * `<noscript>` and the like. A `<template>` holds a page of its own, whose ids and sessions are its
@@ -28,6 +28,8 @@ import type { SiblingFile } from "../data/notes.ts";
 export interface ElementParts extends ChainPart {
   /** Its `<template data-file="<path>">` children, in order (D96). */
   files?: SiblingFile[];
+  /** Its `<template data-tests>`: hidden tests that every run gets beside the document. */
+  tests?: string;
   /** Its `<template data-stdin>`: the standard input of an output that takes one (D152). */
   stdin?: string;
   /** Its `argv`, split into arguments, for an output that takes them (D91). */
@@ -262,6 +264,7 @@ function playground(
         return typeof name === "string" ? [{ name, text: heldBy(c as ElementNode) }] : [];
       })
     : [];
+  const tests = dedented("tests");
   const stdin = dedented("stdin");
   const argv = attributes.get("argv");
   return {
@@ -274,6 +277,7 @@ function playground(
       code: attributes.has("diff") ? splitDiff(text).code : text,
       ...(after ? { after } : {}),
       ...(files.length > 0 ? { files } : {}),
+      ...(tests ? { tests } : {}),
       ...(stdin ? { stdin } : {}),
       // With either, a run sends the arguments, if only that there are none.
       ...(argv || stdin ? { argv: splitArgv(argv ?? "") } : {}),

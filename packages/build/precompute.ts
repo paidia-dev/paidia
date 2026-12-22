@@ -22,6 +22,9 @@
  * package's workers do not name `files`, or whose path is not relative, fails the build, naming
  * the page and the playground.
  *
+ * Its `<template data-tests>` goes with every run as context of the role `tests`, as the page sends
+ * it: no part of the document or of its hash, and nothing a playground that builds on it gets.
+ *
  * Its `argv` and `<template data-stdin>` go to the outputs that take them, as the page's Run sends
  * them (D91, D152). `page.ts` reads the page.
  *
@@ -383,10 +386,17 @@ export class Precomputer {
             : []),
         ]
       : [];
-    const sent = (firstLine: number, context: ContextFile[]): Sent => ({
-      ...(firstLine > 0 ? { firstLine } : {}),
-      ...(context.length > 0 ? { context } : {}),
-    });
+    // The tests first, as the element sends them, whatever the output is.
+    const tests: ContextFile[] = parts.tests
+      ? [{ name: "tests", text: parts.tests, role: "tests" }]
+      : [];
+    const sent = (firstLine: number, beside: ContextFile[]): Sent => {
+      const context = [...tests, ...beside];
+      return {
+        ...(firstLine > 0 ? { firstLine } : {}),
+        ...(context.length > 0 ? { context } : {}),
+      };
+    };
     const { text, firstLine } = composeChain([...uses, parts], manifest);
     const plain = sent(firstLine, files);
     if (!inSession) return outputsOf(pkg, text, timeoutMs, warn, parts, plain);

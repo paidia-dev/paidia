@@ -75,9 +75,16 @@ describe("the playgrounds of a page", () => {
   it("have what is beside the code: hidden parts, input, and with notes the files and the text after it", () => {
     const beside = `
       <template data-setup>\n  s &amp; t\n</template><template data-prelude>p</template>
-      <template data-stdin>\n  1\n  2\n</template>
+      <template data-tests>\n  t\n</template><template data-stdin>\n  1\n  2\n</template>
       <template data-after>  tail\n</template><template data-file="lib.x">  lib\n</template>x`;
-    const parts = { setup: "s & t", prelude: "p", code: "x", stdin: "1\n2", argv: ["-v", "a b"] };
+    const parts = {
+      setup: "s & t",
+      prelude: "p",
+      code: "x",
+      tests: "t",
+      stdin: "1\n2",
+      argv: ["-v", "a b"],
+    };
     const [plain, noted] = playgroundsOf(
       `<paidia-playground language="x" argv="-v 'a b'">${beside}</paidia-playground>
        <paidia-playground language="x" argv="-v 'a b'" notes>${beside}</paidia-playground>`,

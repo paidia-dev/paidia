@@ -24,7 +24,8 @@ const keeping = (id: string) =>
     },
     // `fail`: an error, with its reason last. `die`: an answer, then the worker's end at
     // the next message. `flood`: more than a run may print, and no end. `!`: a diagnostic on its
-    // line of the text sent. `sessions`: how many environments the worker holds.
+    // line of the text sent. `sessions`: how many environments the worker holds. Hidden tests that
+    // come with a run are said.
     (server) =>
       server.replace(
         '      text.split("\\n").forEach(function (l) {\n        var def',
@@ -33,6 +34,7 @@ const keeping = (id: string) =>
       if (text === "flood") return send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: Array(${METHOD.produce.limits.runItems + 1}).fill({ kind: "text/plain", data: "x" }) } });
       var bad = text.split("\\n").findIndex(function (l) { return l === "!"; });
       if (bad >= 0) return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "application/vnd.playground.diagnostics+json", data: [{ range: { start: { line: bad, character: 0 }, end: { line: bad, character: 1 } }, message: "no" }] }] } });
+      (m.params.context || []).forEach(function (c, n) { if (c.role === "tests") said.push(c.name + " " + n + ": " + c.text); });
       if (text.indexOf("sessions") >= 0) said.push("sessions: " + sessions.size);
 $&`,
       ),
@@ -40,6 +42,8 @@ $&`,
 
 const cell = (attributes: string, code: string, language = "echo") =>
   `<paidia-playground language="${language}" ${attributes}>\n  ${code.replaceAll("\n", "\n  ")}\n</paidia-playground>`;
+
+const tests = (of: string) => `<template data-tests>\n    of ${of}\n  </template>`;
 
 /** A site of these pages in a directory of its own, its lines ended as on Windows: a page's text has none of it. */
 async function siteOf(pages: Record<string, string[]>): Promise<string> {
@@ -79,7 +83,7 @@ describe("the cells of a session, computed at build time", () => {
       const packages = [await keeping("echo"), await keeping("other")];
       const playgrounds = await echoDirectory({ packages });
       const notebook = [
-        cell('id="a" session="nb"', "def w"),
+        cell('id="a" session="nb"', `${tests("a")}def w`),
         cell('id="b" session="nb" precompute', "use w", "echo-alias"),
         // Another name, another scope, another language: nothing of `nb`'s.
         cell('id="name" session="nb2" precompute', "use w"),
@@ -89,10 +93,14 @@ describe("the cells of a session, computed at build time", () => {
         // What it builds on ran there, `d` first though it comes later: only its own code is sent,
         // after what is outside the session.
         cell('id="helper"', "def u"),
-        cell('id="c" session="nb" depends-on="a helper d" precompute', "use w\nuse v\nuse u\nsize"),
+        cell(
+          'id="c" session="nb" depends-on="a helper d" precompute',
+          `${tests("c")}use w\nuse v\nuse u\nsize`,
+        ),
         cell('id="d" session="nb"', "def v"),
         // Sent without the cell it builds on: its places count from its own first line.
         cell('id="e" session="nb" depends-on="a b" precompute', "use w\n!"),
+        cell('id="alone" depends-on="a" precompute', `${tests("alone")}use w`),
         // After the last marked one: it does not run, or its failure would be heard.
         cell('session="nb"', "fail"),
       ];
@@ -125,7 +133,9 @@ describe("the cells of a session, computed at build time", () => {
         name: "run 1\nw: undefined",
         scope: "run 1\nsessions: 1\nw: undefined",
         ...(engines.length > 0 ? {} : { language: "run 1\nw: undefined" }),
-        c: "run 4\nw: defined\nv: defined\nu: defined\nsize: 5",
+        // Its own tests, not those of what it builds on, and first in what a run sends.
+        c: "run 4\ntests 0: of c\nw: defined\nv: defined\nu: defined\nsize: 5",
+        alone: "run 1\ntests 0: of alone\nw: defined",
         d: "undefined",
       });
       // Run once for both pages: the very same sessions.
@@ -134,7 +144,7 @@ describe("the cells of a session, computed at build time", () => {
         a: "undefined",
         b: "run 2\nw: undefined",
       });
-      const filled = engines.length > 0 ? 11 : 13;
+      const filled = engines.length > 0 ? 13 : 15;
       const add = (page: string, cells: string) =>
         `precompute: ${join(site, page)}: session "nb": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add to depends-on what ran before: ${cells}`;
       // What the page's Run would not run first is said, with what to write.
