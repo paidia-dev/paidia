@@ -73,8 +73,9 @@ asks for:
 
 - `index.json`, each frame document at its path with and without `.html`, and the framed embed's page.
   Each must be the one in `dist`, byte for byte: otherwise another version is live, or something
-  rewrites it. The documents must be sent as `text/html` and not as a download, as some object stores
-  send them: a browser then shows no frame.
+  rewrites it. One `<script>` added to a document is only a warning
+  ([Cloudflare](#cloudflare-and-netlify)). The documents must be sent as `text/html` and not as a
+  download, as some object stores send them: a browser then shows no frame.
 - Each page of `dist` that holds a playground.
 - One path that no site has, `paidia-verify-no-such-page`. A host may answer it with your home page; a
   page that gets the same answer, scripts aside, is not live.
@@ -84,8 +85,8 @@ redirect to another origin is a failure and is not followed, so give the origin 
 an address it prints the origin and the path: a query, a fragment or a user name may hold a token.
 
 Nothing the server does holds it up. A request ends after 20 seconds and the whole run after 10
-minutes; the finding then names what was not read. An answer is read, as it is unpacked, up to the
-size of the file in `dist`, a page up to 25 MiB.
+minutes; the finding then names what was not read. An answer is read, as it is unpacked, up to
+64 KiB past the size of the file in `dist`, a page up to 25 MiB.
 
 `lib.checkSite` and `checks.playgrounds-site` have no such option: a build has no network.
 
@@ -224,8 +225,11 @@ On Cloudflare, **one console error per page** appears under a strict policy: Clo
 detection injects an inline script, which `script-src 'self'` refuses. Nothing breaks. To
 remove it, turn off JavaScript detections: Security, Settings, then the edit icon for
 "JS detections" (not possible with Bot Fight Mode). A nonce in a `<meta>` policy does not
-help; Cloudflare reads only the header. `verify --online` fails a frame document that such a script was
-added to.
+help; Cloudflare reads only the header. Where the script is also in a frame document or the framed
+embed's page, the document's own policy refuses it and the playground runs. `verify --online` then
+warns once and names the documents. The warning ends when the script is off: for the playgrounds
+directory alone where your host can leave out a path, or for the site. What else changes a document
+is a failure.
 
 ## nginx
 

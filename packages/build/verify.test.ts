@@ -656,7 +656,7 @@ describe("what the live site answers (--online)", () => {
     ],
     [
       "rewrites a frame document",
-      at(WASM, (_, text) => text.replace("</body>", "<script>x</script></body>")),
+      at(WASM, (_, text) => text.replace("</body>", "<script>x</script><p></p></body>")),
       /^frame wasm at \/paidia\/frame\/wasm\/\w+\.html: is not the directory's frame\/wasm\/\w+\.html, byte for byte/,
     ],
     [
@@ -694,6 +694,44 @@ describe("what the live site answers (--online)", () => {
     const failed = await found(await wholeSite(), change, options);
     expect(failed.length).toBeGreaterThan(0);
     for (const line of failed) expect(line).toMatch(words);
+  });
+
+  it("warns of a script the host adds to a document whose policy refuses it", async () => {
+    const root = await wholeSite();
+    const script = "<script>(() => {})()</script>";
+    /** What is found where each document gets `added` before the first `mark`. */
+    const of = async (mark: string, added = script, host = "cloudflare") => {
+      const change = at(/\/(frame|embed)\//, (_, text) => text.replace(mark, () => added + mark));
+      const online = await listen(await live(root, change));
+      return (await verifySite(root, { base, online, host: host as "none" })).filter(
+        (f) => !f.ok || f.warning,
+      );
+    };
+    const warned = [
+      {
+        check: "frame documents",
+        ok: true,
+        warning: true,
+        message: expect.stringMatching(
+          /adds a script, as Cloudflare's .* to: .*frame wasm, .*embed page\. .*Turn it off for \/paidia\//,
+        ),
+      },
+    ];
+    for (const mark of ["<meta", "</head>", "</body>"])
+      expect(await of(mark), mark).toEqual(warned);
+    // With no header the document's own policy is the only one: it refuses what comes after it.
+    const onNone = async (mark: string) =>
+      (await of(mark, script, "none")).filter((f) => /frame|embed/.test(f.check));
+    expect(await onNone("</body>")).toEqual(warned);
+    const before = await onNone("<meta");
+    expect(before.length).toBeGreaterThan(0);
+    // The embed page's policy lets the site's own files run; and this text hides the script after it.
+    const others = [await of("</head>", '<script src="/a.js"></script>')];
+    others.push(await of("<script", "<script><!--<script></script>"));
+    for (const found of [before, ...others])
+      expect(found).toContainEqual(
+        expect.objectContaining({ ok: false, message: expect.stringMatching(/byte for byte/) }),
+      );
   });
 
   it("follows a redirect within the site only", async () => {
@@ -815,7 +853,7 @@ describe("what the live site answers (--online)", () => {
       );
     expect(await of(/\/frame\/plain\/\w+\.html$/)).toContainEqual(
       expect.stringMatching(
-        /^frame plain at .*: is not the directory's .*, byte for byte \(it is longer than the file's \d+ bytes: read no further\)/,
+        /^frame plain at .*: is not the directory's .*, byte for byte \(it is over 64 KiB longer: read no further\)/,
       ),
     );
     expect(await of(/^\/page\//)).toEqual(["page /page/: is longer than 25 MiB: read no further"]);
@@ -958,11 +996,34 @@ describe("what the live site answers (--online)", () => {
       ),
       expect.stringMatching(/^frame wasm at .*\w: is served with a Content-Security-Policy other/),
     ]);
-    // The part of a frame's header policy that its document cannot carry changes nothing alone.
-    const framed = at(/./, (headers) => {
-      headers.set("Content-Security-Policy", "frame-ancestors 'self'");
-    });
-    expect(await found(root, framed, { host: "none" })).toEqual([]);
+    // What a document cannot carry itself, or says too, changes nothing beside its own policy.
+    const sends = (value: string, header = "Content-Security-Policy") =>
+      found(
+        root,
+        at(/\/frame\/plain\//, (headers) => headers.set(header, value)),
+        { host: "none" },
+      );
+    for (const value of [
+      "frame-ancestors 'self'",
+      "frame-ancestors 'self';",
+      "upgrade-insecure-requests",
+      "upgrade-insecure-requests, sandbox allow-scripts; frame-ancestors 'self'",
+    ])
+      expect(await sends(value), value).toEqual([]);
+    expect(await sends("camera=()", "Permissions-Policy")).toEqual([]);
+    // A list of sources stands in for those it leaves out.
+    for (const [value, words] of [
+      ["default-src 'none'; frame-ancestors 'self'", /: it lacks (?!.*(sandbox|frame-ancestors))/],
+      [
+        "frame-ancestors 'none'",
+        /: it adds frame-ancestors 'none'; it lacks frame-ancestors 'self'$/,
+      ],
+      ["frame-ancestors 'self', sandbox", /more than one policy: it adds sandbox/],
+    ] as const)
+      expect(await sends(value), value).toEqual([
+        expect.stringMatching(words),
+        expect.stringMatching(words),
+      ]);
     // No page of such a host opens a frame for threads.
     const own = at(/./, (headers) => headers.set("Cross-Origin-Resource-Policy", "same-origin"));
     expect((await found(await wholeSite(), own, { host: "none" })).join()).not.toContain(

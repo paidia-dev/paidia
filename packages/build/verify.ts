@@ -52,7 +52,8 @@
  * With `online`, an origin, the same checks read what the live site answers in place of the header
  * file (./online.ts): the headers of each frame document, the framed embed's page and each page
  * that holds a playground, and a page's HTML. The documents and `index.json` must be the
- * directory's, byte for byte, and the documents sent as HTML.
+ * directory's, byte for byte, and the documents sent as HTML; a script that something in front of the
+ * site adds to a document is a warning, since the document's policy refuses it.
  *
  * Each check is a function of the loaded site that returns findings, so a
  * later check (a `connect-src` source that is a server the site operates,
@@ -136,6 +137,8 @@ export interface ServedDocument extends Served {
   name: string;
   /** The headers that must be the ones the build gives it. */
   guarded: readonly string[];
+  /** Online: the answer is the document with one script more, which its policy refuses. */
+  added?: boolean;
 }
 
 /** A page that holds a playground. */
@@ -446,6 +449,22 @@ function withoutScripts(html: string): string {
     from = at + tag.length;
   }
   return text + html.slice(from);
+}
+
+/** The tag of the one script that makes `html` another document than `own`; undefined if more differs. */
+function addedScript(html: string, own: string): string | undefined {
+  const tags = [...tagsOf(html)];
+  return tags.find(({ name, at }, i) => {
+    const close = tags[i + 1];
+    if (name !== "script" || close?.name !== "/script") return false;
+    const end = close.at + close.tag.length;
+    return (
+      html.length - (end - at) === own.length &&
+      html.slice(0, at) + html.slice(end) === own &&
+      // After it a browser may read `</script>` as text, and the document's own script with it.
+      !html.slice(at, end).includes("<!--")
+    );
+  })?.tag;
 }
 
 // ---- the checks ---------------------------------------------------------------
@@ -881,6 +900,40 @@ function difference(header: string, sent: string | undefined, own: string | unde
   return `${other}: ${told.join("; ") || "the same parts, in another order or twice"}`;
 }
 
+/** A header's parts by name: a policy's directives, or the entries of a list. */
+const partsOf = (header: string, value: string): Map<string, string> =>
+  header === "Content-Security-Policy"
+    ? new Map(
+        Array.from(parsePolicy(value), ([name, sources]) => [
+          name,
+          [name, ...sources.toSorted()].join(" "),
+        ]),
+      )
+    : new Map(value.split(",").map((one) => [one.split("=")[0]?.trim() ?? "", one.trim()]));
+
+/**
+ * The parts of a document's own header that count beside the one sent, on a host that sends none by
+ * itself: the document carries its policy, so what the header leaves out is not missed. But where it
+ * lists sources it must list them all: `script-src` alone stands in for `worker-src` too.
+ */
+function ownBeside(header: string, sent: string, own: string): string {
+  const has = [...partsOf(header, sent).keys()];
+  const lists = has.some((name) => name.endsWith("-src"));
+  return Array.from(partsOf(header, own))
+    .filter(([name]) => has.includes(name) || (lists && name.endsWith("-src")))
+    .map(([, part]) => part)
+    .toSorted()
+    .join("; ");
+}
+
+/** Whether a header changes nothing for a document that carries its policy: each policy acts alone. */
+const changesNothing = (header: string, sent: string, own: string): boolean =>
+  (header === "Content-Security-Policy" ? splitPolicies(sent) : [sent]).every((one) => {
+    const parts = partsOf(header, one);
+    parts.delete("upgrade-insecure-requests"); // these documents load nothing from an `http:` address
+    return [...parts.values()].toSorted().join("; ") === ownBeside(header, one, own);
+  });
+
 /**
  * Each frame document and the embed page, as the host serves them, carry the guarded headers the
  * build gives them, and only those. A host that sends no headers may leave them out, not change them.
@@ -902,8 +955,8 @@ const frameHeadersCheck: Check = async (loaded) => {
       const value = setting(headers, header);
       const own = want[header];
       if ((host === "none" ? value : csp) === undefined || value === own) continue;
-      // The end of its own policy, which a meta policy ignores (`frame-ancestors`), beside the meta one.
-      if (host === "none" && own?.endsWith(`; ${value}`)) continue;
+      const beside = host === "none" && value !== undefined && own !== undefined;
+      if (beside && changesNothing(header, value, own)) continue;
       if (document === EMBED_PAGE && ISOLATING.includes(header)) {
         // Which no browser reads, a page is not isolated by.
         if (wordOf(value) !== undefined)
@@ -913,7 +966,10 @@ const frameHeadersCheck: Check = async (loaded) => {
               `is sent ${header}: ${value}, with which it loads no frame and runs nothing: take the header off ${base}embed/ (in _headers: ! ${header})`,
             ),
           );
-      } else findings.push(fail(name, difference(header, value, own)));
+      } else
+        findings.push(
+          fail(name, difference(header, value, beside ? ownBeside(header, value, own) : own)),
+        );
     }
     const frameOptions = headerOf(headers, "X-Frame-Options");
     if (frameOptions === undefined) continue;
@@ -938,6 +994,14 @@ const frameHeadersCheck: Check = async (loaded) => {
         ),
       );
   }
+  const added = new Set(documents.filter((document) => document.added).map(({ name }) => name));
+  if (added.size > 0)
+    findings.push({
+      check: "frame documents",
+      ok: true,
+      warning: true,
+      message: `something in front of the site adds a script, as Cloudflare's JavaScript detections do, to: ${[...added].join(", ")}. The document's policy refuses it and the playground runs, with an error in the console. Turn it off for ${base}, or for the site (docs/hosts.md, "Cloudflare and Netlify")`,
+    });
   if (!findings.some((f) => !f.ok))
     findings.push(
       ok(
@@ -1266,6 +1330,8 @@ type Ask = (url: string, atMost?: number, also?: number) => Promise<Answered>;
 
 /** A path no site has: a host answers it with its page for unknown paths, which may be the home page. */
 const NOWHERE = "paidia-verify-no-such-page";
+/** How much longer than its file a document's answer is read: what a host adds to it. */
+const ADDED_BYTES = 64 * 1024;
 /** The files a host may answer an unknown path with. */
 const FALLBACKS = ["index.html", "404.html", "200.html"];
 
@@ -1368,13 +1434,22 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
     }
   };
   /** The answer that must be the directory's `file`; that it has none is another check's finding. */
-  const askFile = async (url: string, file: string) => {
+  const askFile = async (url: string, file: string): Promise<Answered & { added?: boolean }> => {
     const own = await readFile(join(dir, file)).catch(() => undefined);
-    const answer = await ask(url, own?.length);
+    const answer = await ask(url, own && own.length + ADDED_BYTES);
     if (answer.body === undefined || own === undefined || (!answer.cut && own.equals(answer.body)))
       return answer;
-    const longer = `(it is longer than the file's ${own.length} bytes: read no further)`;
-    const problem = `is not the directory's ${file}, byte for byte${answer.cut ? ` ${longer}` : ""}: another version is live, or something in front of the site rewrites it`;
+    if (!answer.cut && file.endsWith(".html")) {
+      const [html, text] = [answer.body.toString("latin1"), own.toString("latin1")];
+      const script = addedScript(html, text);
+      // Refused by the policy of every frame, and by the embed page's when it is inline. With no
+      // header the document's own policy says so, for what comes after it.
+      const refused = file.startsWith("frame/") || !/\bsrc\b/i.test(script ?? "");
+      const after = files.host !== "none" || headPolicies(html).first === headPolicies(text).first;
+      if (script !== undefined && refused && after) return { ...answer, added: true };
+    }
+    const longer = ` (it is over ${ADDED_BYTES / 1024} KiB longer: read no further)`;
+    const problem = `is not the directory's ${file}, byte for byte${answer.cut ? longer : ""}: another version is live, or something in front of the site rewrites it`;
     return { ...answer, problem };
   };
 
@@ -1385,12 +1460,12 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
 
   const documents = (await documentsOf(files)).flatMap(({ name, file, guarded, paths }) =>
     paths.map(async (path, i): Promise<ServedDocument[]> => {
-      const { headers, problem: other, failed } = await askFile(path, file);
+      const { headers, problem: other, failed, added = false } = await askFile(path, file);
       const problem = other ?? (headers && notShown(headers));
       // Not every host serves the second path: only an answer that is the document counts there.
       return i > 0 && problem !== undefined && !failed
         ? []
-        : [{ name, guarded, path, headers, problem }];
+        : [{ name, guarded, path, headers, problem, added: added && problem === undefined }];
     }),
   );
 
