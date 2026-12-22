@@ -50,6 +50,17 @@ export function templateText(host: Element, role: string): string | undefined {
 }
 
 /**
+ * An exercise's hints (D172): the text of each `<template data-hint>` child, in order, dedented;
+ * undefined if there is none or each is empty.
+ */
+export function hintsOf(host: Element): string[] | undefined {
+  const texts = [...host.querySelectorAll(":scope > template[data-hint]")].flatMap((t) =>
+    t instanceof HTMLTemplateElement ? dedent(templateContent(t)) || [] : [],
+  );
+  return texts.length > 0 ? texts : undefined;
+}
+
+/**
  * The page's `<template data-after>` and each `<template data-file="<path>">` (D96), as they are,
  * while the attribute `notes` is on (`on`): they hide code a run evaluates, so content gives them
  * only with the flag the site's build allows. Off, or with no such template, none.
@@ -96,11 +107,16 @@ export function preOf(host: Element): HTMLPreElement | undefined {
   return host.hasAttribute("attach") && before instanceof HTMLPreElement ? before : undefined;
 }
 
-/** The element's own text: a child that fills a slot (an icon in Run, D106) and a comment are not code. */
+/**
+ * The element's own text: a child that fills a slot (an icon in Run, D106), a comment and a
+ * template (a framework's holds its text as a child) are not code.
+ */
 function plainText(host: Element): string {
   return [...host.childNodes]
     .filter((node) =>
-      node instanceof Element ? !node.hasAttribute("slot") : !(node instanceof Comment),
+      node instanceof Element
+        ? !node.hasAttribute("slot") && node.localName !== "template"
+        : !(node instanceof Comment),
     )
     .map((node) => node.textContent ?? "")
     .join("");

@@ -8,7 +8,7 @@
  *   code as a `<pre><code>` child (the static view, D80), made once from the first value:
  *   the element reads a later change of its children as the site's new text;
  * - sets the properties that are not text (also `setup`, `prelude`, `tests`, `stdin`,
- *   `afterCode` and `examples`: no markup of the wrapper's own), and listens to the events, after
+ *   `solution`, `afterCode` and `examples`: no markup of the wrapper's own), and listens to the events, after
  *   mounting (which is also after hydration);
  * - binds the code both ways with `v-model` (`modelValue`, and `defaultValue` when it is
  *   not bound), written to the element when it changes, never over the reader's edits (the

@@ -8,7 +8,7 @@
  *   static view, which a crawler and a reader without scripts have, and which the
  *   element reads as the site's text, so it never changes after hydration;
  * - sets the properties that are not text (also `setup`, `prelude`, `tests`, `stdin`,
- *   `afterCode` and `examples`: no markup of the wrapper's own), and listens to the events, in a layout
+ *   `solution`, `afterCode` and `examples`: no markup of the wrapper's own), and listens to the events, in a layout
  *   effect, so it works while hydrating (React does not set a custom element's
  *   properties or listeners then) and before the element is defined;
  * - binds the code both ways: `value` (or `defaultValue`) and `onChange(value, detail)`,

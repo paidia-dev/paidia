@@ -239,7 +239,7 @@ export const API: ElementApi[] = [
     tag: "paidia-playground",
     className: "PaidiaPlayground",
     summary:
-      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
+      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
     attributes: attributesOf(ATTRIBUTES, {
       name: "The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`).",
       language: "The language package: a name from the package index, or an alias.",
@@ -322,6 +322,16 @@ export const API: ElementApi[] = [
         "stdin",
         "string | undefined",
         "The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template.",
+      ),
+      m(
+        "hints",
+        "readonly string[] | undefined",
+        "An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, shown as text and never part of the program. Set, they win over the templates and are read back as a frozen copy.",
+      ),
+      m(
+        "solution",
+        "string | undefined",
+        "An exercise's solution, as `<template data-solution>` gives it (D172): the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Set, it wins over the template.",
       ),
       m(
         "afterCode",
@@ -1124,7 +1134,7 @@ data (\`custom-elements.json\`, \`html-custom-data.json\`, \`web-types.json\`). 
 attribute is the camelCase DOM property (\`storageKey\`, \`readOnly\`, \`htmlFor\`, \`className\`); in the Solid, Vue and Svelte
 wrappers and in Angular's inputs it is the attribute's own name, camelCased (\`readonly\`, \`storageKey\`, \`for\`,
 \`class\`). In the React, Preact and Solid wrappers the code is \`value\` and
-\`defaultValue\`, \`setup\`, \`prelude\`, \`tests\`, \`stdin\`, \`afterCode\`, \`files\`, \`noteList\` and \`examples\` are props set as properties, a slot is a prop
+\`defaultValue\`, \`setup\`, \`prelude\`, \`tests\`, \`stdin\`, \`hints\`, \`solution\`, \`afterCode\`, \`files\`, \`noteList\` and \`examples\` are props set as properties, a slot is a prop
 (\`runIcon\`), and an event \`playground-x\` is the prop \`onX\` (\`playground-change\` is \`onChange(value, detail)\`).
 A Vue event is \`@x\` (\`@change\`, \`v-model\`) and a Svelte one the prop \`onx\` (\`onchange\`, \`bind:value\`; Svelte 5.7 or later). The
 handler of a cancelable event (\`playground-ask\`) is given the event beside the detail, in every wrapper.

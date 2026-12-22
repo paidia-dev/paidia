@@ -53,6 +53,7 @@ import {
   codeOf,
   type ExampleItem,
   exampleTemplates,
+  hintsOf,
   idleSnapshot,
   isModel,
   liveOf,
@@ -94,6 +95,10 @@ export interface PlaygroundMembers {
   set tests(value: unknown);
   get stdin(): string | undefined;
   set stdin(value: unknown);
+  get hints(): readonly string[] | undefined;
+  set hints(value: unknown);
+  get solution(): string | undefined;
+  set solution(value: unknown);
   get afterCode(): string | undefined;
   set afterCode(value: unknown);
   get files(): readonly SiblingFile[] | undefined;
@@ -181,6 +186,8 @@ const CHECK = {
   // does not fit, as it does with `createPlayground()`'s.
   files: array(object({ name: string(), text: string() })),
   notes: array(object({ kind: string(), range: object({}) })),
+  /** An exercise's hints (D172). */
+  hints: array(string()),
   examples: array(
     object({
       id: optional(union([string(), number()])),
@@ -267,6 +274,8 @@ const playgroundEarly = {
   prelude: (host) => templateText(host, "prelude"),
   tests: (host) => templateText(host, "tests"),
   stdin: (host) => templateText(host, "stdin"),
+  hints: hintsOf,
+  solution: (host) => templateText(host, "solution"),
   afterCode: (host) => notePartsOf(host, notesOn(host)).after,
   files: (host) => notePartsOf(host, notesOn(host)).files,
   noteList: none,
@@ -290,6 +299,8 @@ export const paidiaPlayground: ShellSpec = {
     "prelude",
     "tests",
     "stdin",
+    "hints",
+    "solution",
     "afterCode",
     "files",
     "noteList",
@@ -305,6 +316,8 @@ export const paidiaPlayground: ShellSpec = {
     prelude: CHECKS.text,
     tests: CHECKS.text,
     stdin: CHECKS.text,
+    hints: CHECKS.hints,
+    solution: CHECKS.text,
     afterCode: CHECKS.text,
     files: CHECKS.files,
     noteList: CHECKS.notes,

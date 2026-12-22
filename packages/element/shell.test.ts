@@ -74,7 +74,7 @@ it("gives <paidia-playground> the small surface: a form control's, its content's
   const surface = [
     ...["value", "defaultValue", "form", "labels"],
     ...["setup", "prelude", "tests", "examples", "messages", "markers", "editorExtensions"],
-    ...["stdin", "afterCode", "files", "noteList"],
+    ...["stdin", "hints", "solution", "afterCode", "files", "noteList"],
     ...["storage", "live", "playground", "ready"],
     ...["run", "activate", "stop", "reset", "focus"],
   ];

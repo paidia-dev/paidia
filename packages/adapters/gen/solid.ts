@@ -8,7 +8,7 @@
  *   `<pre><code>` child (the static view, D80), made once from the first value: the element
  *   reads a later change of its children as the site's new text;
  * - sets the properties that are not text (also `setup`, `prelude`, `tests`, `stdin`,
- *   `afterCode` and `examples`: no markup of the wrapper's own) and the listeners from the
+ *   `solution`, `afterCode` and `examples`: no markup of the wrapper's own) and the listeners from the
  *   element, in effects: Solid 2 has no `prop:` or `on:` namespace;
  * - binds the code both ways: `value` (or `defaultValue`) and `onChange(value, detail)`, written
  *   to the element when the prop changes, never over the reader's edits (the element ignores an

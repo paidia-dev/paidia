@@ -54,6 +54,7 @@ import {
   parsedOf,
   colouredOf,
   exampleTemplates,
+  hintsOf,
   languageClass,
   languageOf,
   liveOf,
@@ -203,14 +204,16 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #parts: { setup?: string | undefined; prelude?: string | undefined; tests?: string | undefined } =
     {};
   /**
-   * What the page set as `stdin`, `afterCode`, `files` and `noteList` (D152): each, while it is
-   * set, wins over its template.
+   * What the page set as `stdin`, `afterCode`, `files`, `noteList` (D152), `hints` and `solution`
+   * (D172): each, while it is set, wins over its template.
    */
   #own: {
     stdin?: string | undefined;
     after?: string | undefined;
     files?: readonly SiblingFile[] | undefined;
     notes?: readonly Note[] | undefined;
+    hints?: readonly string[] | undefined;
+    solution?: string | undefined;
   } = {};
   #storage: PgStorage | undefined;
   /** The last value of each attribute that was dropped, warned of once. */
@@ -455,6 +458,15 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     return "stdin" in this.#own ? this.#own.stdin : templateText(this.#host, "stdin");
   }
 
+  /** An exercise's hints and solution (D172): what the page set, else its templates. */
+  #help(): { hints: readonly string[] | undefined; solution: string | undefined } {
+    const own = this.#own;
+    return {
+      hints: "hints" in own ? own.hints : hintsOf(this.#host),
+      solution: "solution" in own ? own.solution : templateText(this.#host, "solution"),
+    };
+  }
+
   /** A `remake` row changed: a new model, if what the model was made with changed. */
   #remakeIfChanged(): void {
     if (this.#model && this.#identity() !== this.#made) this.#remake();
@@ -485,6 +497,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const removed = this.#removed();
     // The text after the code and the files beside it (D96), with the attribute `notes`.
     const { after, files } = this.#beside(this.#value("notes"));
+    const { hints, solution } = this.#help();
     return {
       ...(given as Pick<PlaygroundOptions, "language">),
       locale: resolveLanguage(host),
@@ -497,6 +510,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       ...(stdin ? { stdin } : {}),
       ...(after !== undefined ? { after } : {}),
       ...(files !== undefined ? { files } : {}),
+      ...(hints !== undefined ? { hints } : {}),
+      ...(solution !== undefined ? { solution } : {}),
       ...(host.id ? { id: host.id } : {}),
       // The cells of this root: `id`s and `depends-on` look in the root the element is in (D92).
       cells: cellsOf(host.getRootNode()),
@@ -599,10 +614,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   /**
    * The code is what the form submits under the element's `name`, and the state the browser
    * restores after Back as the reader's edit (`formRestore`). A foreign text keeps no state: a
-   * restore would make a share link's text the reader's (D105).
+   * restore would make a share link's text the reader's (D105). Nor does an exercise's solution
+   * that nobody edited (D172): a reload then finds what the reader wrote before, in the store.
    */
   #setForm(value: string): void {
-    const state = this.#model?.provenance === "foreign" ? null : value;
+    const model = this.#model;
+    const theirs = model?.provenance === "foreign" || model?.snapshot.hints?.solution?.used;
+    const state = theirs ? null : value;
     if (this.#form && this.#form.value === value && this.#form.state === state) return;
     this.#form = { value, state };
     this.#internals?.setFormValue(value, state);
@@ -619,8 +637,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * The page's text is live (D118): after start, a change of the code in the light DOM (the
    * `<pre><code>`, the `<template>` parts, the attached `<pre>`) is the site's new text, as a write
    * of `value`. An observer on the element's own subtree, and on the attached `<pre>`; never the
-   * document. A changed `<template data-stdin>` is the page's new input (D152), and a changed
-   * `<template data-notes>`, `data-after` or `data-file` the page's new notes (D96). A template's
+   * document. A changed `<template data-stdin>` is the page's new input (D152), a changed
+   * `<template data-notes>`, `data-after` or `data-file` the page's new notes (D96), and a changed
+   * `<template data-hint>` or `data-solution` its new hints or solution (D172). A template's
    * content is a fragment of its own, outside the element's subtree: each template's is observed
    * too, so a template edited in place (`innerHTML`, `content`) counts as one replaced.
    */
@@ -630,6 +649,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const on = () => this.#value("notes");
     const noted = () => JSON.stringify([this.#give("notes"), this.#beside(on())]);
     let notes = noted();
+    const helps = () => JSON.stringify(this.#help());
+    let help = helps();
     const init = { childList: true, subtree: true, characterData: true } as const;
     // Observing a node again only renews its options: each call takes in a template added since.
     const templates = () => {
@@ -647,6 +668,11 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       if (now !== notes) {
         notes = now;
         this.#model?.update({ notes: this.#give("notes"), ...this.#beside(on()) });
+      }
+      const helped = helps();
+      if (helped !== help) {
+        help = helped;
+        this.#model?.update(this.#help());
       }
       const text = this.#pageCode();
       if (text === this.#pageText) return;
@@ -970,6 +996,28 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const stdin = textOf(value);
     this.#own = { ...this.#own, stdin };
     this.#model?.update({ stdin });
+  }
+
+  get hints(): readonly string[] | undefined {
+    return this.#help().hints;
+  }
+
+  /** Checked by the shell: a list of texts, kept as a frozen copy. */
+  set hints(value: unknown) {
+    const hints =
+      value === undefined || value === null ? undefined : plainCopy(value as readonly string[]);
+    this.#own = { ...this.#own, hints };
+    this.#model?.update({ hints });
+  }
+
+  get solution(): string | undefined {
+    return this.#help().solution;
+  }
+
+  set solution(value: unknown) {
+    const solution = textOf(value);
+    this.#own = { ...this.#own, solution };
+    this.#model?.update({ solution });
   }
 
   get afterCode(): string | undefined {
