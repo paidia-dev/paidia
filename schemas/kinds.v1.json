@@ -508,6 +508,87 @@
     "image/svg+xml": {
       "type": "string"
     },
+    "image/png": {
+      "type": "object",
+      "properties": {
+        "base64": {
+          "type": "string",
+          "pattern": "^iVBORw0KGg[o-r][A-Za-z0-9+/]*={0,2}$",
+          "maxLength": 12582912
+        },
+        "alt": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "base64",
+        "alt"
+      ]
+    },
+    "image/jpeg": {
+      "type": "object",
+      "properties": {
+        "base64": {
+          "type": "string",
+          "pattern": "^\\/9j\\/[A-Za-z0-9+/]*={0,2}$",
+          "maxLength": 12582912
+        },
+        "alt": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "base64",
+        "alt"
+      ]
+    },
+    "image/webp": {
+      "type": "object",
+      "properties": {
+        "base64": {
+          "type": "string",
+          "pattern": "^UklGR[g-v][A-Za-z0-9+/]{4}[BFJNRVZdhlptx159]XRUJQ[A-Za-z0-9+/]*={0,2}$",
+          "maxLength": 12582912
+        },
+        "alt": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "base64",
+        "alt"
+      ]
+    },
     "text/html": {
       "type": "string"
     }
@@ -523,6 +604,9 @@
     "application/vnd.playground.goals+json",
     "application/vnd.playground.verdicts+json",
     "image/svg+xml",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
     "text/html"
   ],
   "$defs": {

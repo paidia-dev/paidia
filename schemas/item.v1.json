@@ -28,6 +28,9 @@
             "application/vnd.playground.goals+json",
             "application/vnd.playground.verdicts+json",
             "image/svg+xml",
+            "image/png",
+            "image/jpeg",
+            "image/webp",
             "text/html"
           ]
         },
