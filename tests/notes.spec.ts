@@ -4,11 +4,12 @@
  * hides the hidden span, its text kept in the code; CodeMirror's gutter counts the lines shown; a
  * remade editor keeps the notes; an edit that touches a hidden span is made and shows it; the
  * language server's answer replaces a hover's; a foreign document hides nothing; the attribute is
- * live; a file beside the code is folded above it.
+ * live; a file beside the code is folded above it; from the static view to the editor no frame shows
+ * a hidden line or lacks a note.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -45,10 +46,117 @@ async function basic(el: Locator): Promise<void> {
   await expect(el.locator(".cm-lineNumbers .cm-gutterElement:visible")).toHaveText(["1", "2", "3"]);
 }
 
+/** Holds what the page asks for at `url` until the function returned is called. */
+async function hold(page: Page, url: RegExp): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(url, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+/**
+ * From now on, at each frame: the lines the reader sees of each block, and how many notes, in the
+ * page's own `<pre>`, in the code the view draws before the editor, in the field or in CodeMirror.
+ */
+const watchLines = (page: Page) =>
+  page.evaluate(() => {
+    const seen: Record<string, string[]> = {};
+    Object.assign(globalThis, { seen });
+    const shows = (el: Element) => el.getClientRects().length > 0;
+    /** The code of a `<pre>` without the lines that have no box. */
+    const shown = (code: Element) => {
+      let text = code.textContent ?? "";
+      for (const line of code.querySelectorAll(".pg-line, .pg-line-cut"))
+        if (!shows(line)) text = text.replace(line.textContent ?? "", "");
+      return text;
+    };
+    const frame = () => {
+      for (const el of document.querySelectorAll('[id^="noted-"]')) {
+        const editor = el.shadowRoot?.querySelector(".pg-editor");
+        const code = editor ? editor.querySelector(".pg-static") : el.querySelector("pre");
+        const inner = editor?.shadowRoot;
+        const lines = code
+          ? shown(code)
+          : (inner?.querySelector("textarea")?.value ??
+            [...(inner?.querySelectorAll(".cm-line") ?? [])].map((l) => l.textContent).join("\n"));
+        const notes = [...((code ?? inner)?.querySelectorAll(".pg-note, .pg-noted") ?? [])];
+        const now = `${lines.trimEnd()} +${notes.filter(shows).length}`;
+        seen[el.id] ??= [];
+        if (!seen[el.id]?.includes(now)) seen[el.id]?.push(now);
+      }
+      requestAnimationFrame(frame);
+    };
+    frame();
+  });
+
+test("what the static view hides or notes stays so until the editor has it (D182)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // Every block in sight, so that each asks for its editor.
+  await page.setViewportSize({ width: 1000, height: 2400 });
+  const notes = await hold(page, /\/element\/notes-[\w-]{8}\.js$/);
+  const editors = await hold(page, /\/element\/(editor|plain)-[\w-]{8}\.js$/);
+  await openPage(page, `${FULL}/notes.html`);
+  await watchLines(page);
+  const ids = ["noted-basic", "noted-plain", "noted-none", "noted-full"];
+  // One whose note wraps too: its box is as many rows in the editor.
+  const boxes = [...ids, "noted-long"];
+  const heights = (): Promise<Record<string, number>> =>
+    page.evaluate(
+      (ids) =>
+        Object.fromEntries(
+          ids.map((id) => [
+            id,
+            Math.round(document.getElementById(id)?.getBoundingClientRect().height ?? 0),
+          ]),
+        ),
+      boxes,
+    );
+  const drawn = page.locator(boxes.map((id) => `#${id} .pg-editor > .pg-static`).join(", "));
+
+  // The model is made and the feature is on its way: the page's own code stays.
+  for (const id of ids)
+    await expect
+      .poll(() => page.locator(`#${id}`).evaluate((el) => (el as Pg).playground !== undefined))
+      .toBe(true);
+  await expect(drawn).toHaveCount(0);
+  const before = await heights();
+
+  notes();
+  await expect(drawn).toHaveCount(boxes.length);
+  // On plain a note is beside its line from here on, in the field's way: a box lower (D96).
+  const during = await heights();
+  expect(during).toEqual({ ...before, "noted-plain": during["noted-plain"] });
+  await page.emulateMedia({ media: "print" });
+  for (const id of ids) {
+    const el = page.locator(`#${id}`);
+    await expect(el.locator("pre", { hasText: "gamma" }).filter({ visible: true })).toHaveCount(1);
+    await expect(el.locator(".pg-line", { hasText: "hidden" })).toBeHidden();
+  }
+  await page.emulateMedia({ media: null });
+
+  editors();
+  await expect(drawn).toHaveCount(1);
+  await basic(page.locator("#noted-basic"));
+  await basic(page.locator("#noted-full"));
+  await expect(page.locator("#noted-long .cm-editor .pg-note-hover")).toBeVisible();
+  await expect(page.locator("#noted-plain .pg-lines .pg-noted")).toHaveCount(2);
+  expect(await heights()).toEqual(during);
+
+  // One look each, in every frame.
+  const seen = await page.evaluate(() => (globalThis as unknown as { seen: unknown }).seen);
+  for (const id of ids) expect(seen).toMatchObject({ [id]: ["alpha\nbeta e\ngamma +2"] });
+});
+
 test("each rung draws the notes, hides the span and keeps its text (D96)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/notes.html`);
+  await openPage(page, `${FULL}/notes.html`);
   const code = (id: string) => page.locator(`#${id}`).evaluate((el) => (el as Pg).playground?.code);
 
   await test.step("basic", async () => {
@@ -59,11 +167,11 @@ test("each rung draws the notes, hides the span and keeps its text (D96)", {
   await test.step("plain: a box after its line's end, said with the field, the hidden line out of it", async () => {
     const el = page.locator("#noted-plain");
     await expect(el.locator("textarea")).toHaveValue("alpha\nbeta e\ngamma");
-    await expect(el.locator(".pg-lines > .pg-noted").first()).toHaveAttribute(
+    await expect(el.locator(".pg-lines .pg-noted").first()).toHaveAttribute(
       "data-pg-note",
       "built answer",
     );
-    await expect(el.locator(".pg-lines > .pg-noted").nth(1)).toHaveAttribute(
+    await expect(el.locator(".pg-lines .pg-noted").nth(1)).toHaveAttribute(
       "data-pg-note",
       "echo-back  echo-twice",
     );
@@ -96,8 +204,10 @@ test("each rung draws the notes, hides the span and keeps its text (D96)", {
     await expect.poll(() => code("noted-none")).toBe(CODE);
   });
 
-  // A highlight in CodeMirror is a mark; the other two rungs give the shared highlight a range each.
-  expect(await highlights(page)).toBe(2);
+  // A highlight in CodeMirror is a mark; the other two rungs give the shared highlight a range each,
+  // as a block does whose editor is still to come (D182).
+  await page.locator("#noted-full").scrollIntoViewIfNeeded();
+  await expect.poll(() => highlights(page)).toBe(2);
 
   await test.step("a prelude remakes the editor, and the notes stay", async () => {
     const el = page.locator("#noted-basic");
@@ -139,7 +249,7 @@ test("each rung draws the notes, hides the span and keeps its text (D96)", {
 test("an edit that touches a hidden span is made whole and shows the span from then on (D96)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/notes.html`);
+  await openPage(page, `${FULL}/notes.html`);
   const code = (id: string) => page.locator(`#${id}`).evaluate((el) => (el as Pg).playground.code);
   /** The kinds of the notes the feature still draws. */
   const kinds = (id: string) =>
@@ -191,7 +301,7 @@ test("an edit that touches a hidden span is made whole and shows the span from t
 test("select all, then type: CodeMirror replaces the hidden line with the code, plain keeps and shows it (D96)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/notes.html`);
+  await openPage(page, `${FULL}/notes.html`);
   const code = (id: string) => page.locator(`#${id}`).evaluate((el) => (el as Pg).playground.code);
 
   await test.step("basic: the selection is the code, the folded line in it, as a fold's", async () => {
@@ -218,12 +328,12 @@ test("select all, then type: CodeMirror replaces the hidden line with the code, 
 test("a foreign document hides nothing, another program draws no notes, and the attribute is live (D96)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/notes.html`);
+  await openPage(page, `${FULL}/notes.html`);
   const basicEl = page.locator("#noted-basic");
   const plainEl = page.locator("#noted-plain");
   const noneEl = page.locator("#noted-none");
   await expect(basicEl.locator(".cm-editor .pg-note-hover")).toBeVisible();
-  await expect(plainEl.locator(".pg-lines > .pg-noted")).toHaveCount(2);
+  await expect(plainEl.locator(".pg-lines .pg-noted")).toHaveCount(2);
   await expect(noneEl.locator(".pg-editor > .pg-static > .pg-line").nth(2)).toBeHidden();
 
   await test.step("the page's own lines, as foreign text: the span shows on every rung", async () => {
@@ -241,7 +351,7 @@ test("a foreign document hides nothing, another program draws no notes, and the 
     for (const el of [basicEl, plainEl, noneEl])
       await el.evaluate((e) => (e as Pg).playground.loadText("other\nlines"));
     await expect(basicEl.locator(".cm-editor .pg-note")).toHaveCount(0);
-    await expect(plainEl.locator(".pg-lines > .pg-noted")).toHaveCount(0);
+    await expect(plainEl.locator(".pg-lines .pg-noted")).toHaveCount(0);
     await expect(noneEl.locator(".pg-editor > .pg-static small.pg-note")).toHaveCount(0);
   });
 
@@ -287,7 +397,7 @@ test("a foreign document hides nothing, another program draws no notes, and the 
 test("a note's text is text, and the element reads its notes again when the page changes them (D96)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/notes.html`);
+  await openPage(page, `${FULL}/notes.html`);
   const hostile = '<img src="x" onerror="window.pwned = 1">';
   const ids = ["noted-basic", "noted-plain", "noted-none"];
   for (const id of ids) {
@@ -304,7 +414,7 @@ test("a note's text is text, and the element reads its notes again when the page
     }, hostile);
   }
   await expect(page.locator("#noted-basic .cm-editor .pg-note-hover")).toHaveText(hostile);
-  await expect(page.locator("#noted-plain .pg-lines > .pg-noted")).toHaveAttribute(
+  await expect(page.locator("#noted-plain .pg-lines .pg-noted")).toHaveAttribute(
     "data-pg-note",
     hostile,
   );
@@ -323,7 +433,7 @@ test("a note's text is text, and the element reads its notes again when the page
 test("a hover note is asked again once the server runs, and after the reader types (D96)", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/notes.html`);
+  await openPage(page, `${FULL}/notes.html`);
   // The language server runs with the full editor only.
   const el = page.locator("#noted-full");
   // Below the fold: its editor loads once it is seen.

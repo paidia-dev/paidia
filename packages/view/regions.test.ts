@@ -306,6 +306,15 @@ describe("the regions' loop", () => {
     finish();
     await settle();
     expect(host()?.hasAttribute("data-held")).toBe(false);
+    // The value is there first: the place is held for the view as well (D182).
+    const first = createRegions(["above-code"], {} as ViewContext, () => {}, [row]);
+    first.draw(first.pick({ v: 1 } as unknown as PlaygroundSnapshot, { output: undefined }));
+    expect(first.hosts("above-code")).toHaveLength(1);
+    // One that comes later without a promise, as a hint the reader opens: no place before its view.
+    const later = createRegions(["above-code"], {} as ViewContext, () => {}, [row]);
+    later.draw(later.pick({} as unknown as PlaygroundSnapshot, { output: undefined }));
+    later.draw(later.pick({ v: 1 } as unknown as PlaygroundSnapshot, { output: undefined }));
+    expect(later.hosts("above-code")).toHaveLength(0);
     // A promise the snapshot does not keep: the place goes.
     const other = createRegions(["above-code"], {} as ViewContext, () => {}, [row]);
     other.draw(other.pick({ promised: true } as unknown as PlaygroundSnapshot, { output: "x" }));

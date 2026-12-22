@@ -233,8 +233,9 @@ export interface EditorContext {
 }
 
 /**
- * The lines of the reader's code on the `plain` and `none` rungs (D152): the browser's own field and
- * the static code. One element per line, in order, that a `lines` part may mark and number, and
+ * The lines of the reader's code outside CodeMirror (D152): the browser's own field on `plain`, and
+ * the static code on `none` and, on any rung, until its editor is there (D182). One element per
+ * line, in order, that a `lines` part may mark and number, and
  * lines it may hide. The rung draws the lines again when the code changes (the reader's typing, a
  * site's call) and then calls the `onChange` listeners: a part reads `elements()` anew then and keeps
  * no element. The elements are in a shadow root; a part's sheet goes into `getRootNode()`. On
@@ -265,7 +266,10 @@ export interface CodeLines {
 
 /** What a `lines` part is called with: the rung it draws on, as it is now. */
 export interface LinesContext {
-  /** `plain`: the browser's field (D120); `none`: the static code (D114). */
+  /**
+   * `plain`: the browser's field (D120) and the static code before it, where nothing may change a
+   * line's height; `none`: the static code (D114), also before CodeMirror is there (D182).
+   */
   readonly rung: "plain" | "none";
   /** The editor features the playground turned off (`disable`). */
   readonly disabled: ReadonlySet<EditorFeature>;
@@ -281,7 +285,8 @@ export interface EditorPart {
   /**
    * `plain`, `none`: loaded once, then called with the lines of every field or static code that is
    * shown and whenever its context changes; the disposer it gives is called when they go, before
-   * a call for new ones. Not loaded on `basic` or `full`.
+   * a call for new ones. On `basic` and `full` only a part that was there when the static code was
+   * first drawn is loaded and called, until the editor is there (D182).
    */
   readonly lines?:
     | { load(): Promise<(lines: CodeLines, context: LinesContext) => Disposer> }

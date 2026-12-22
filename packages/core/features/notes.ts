@@ -9,7 +9,8 @@
  *   program, and the editor's lines stay the reader's. A worker that names `files` gets them as
  *   context; a file whose name is no relative path is left out.
  * - **The drawing.** Each rung draws the notes through the feature's part: CodeMirror on `basic`
- *   and `full` (`notes.editor.ts`), the lines on `plain` and `none` (`notes.lines.ts`). The files
+ *   and `full` (`notes.editor.ts`), the lines on `plain`, on `none` and on the static code until any
+ *   editor is there (`notes.lines.ts`, in this chunk; D182). The files
  *   are the snapshot's `files` too: on `plain` and `none` the view draws them above the code.
  *   The feature keeps the notes where the reader's edits moved them, so a remade editor draws them
  *   where they are: by the edits that made the code (`CodeChange.changes`), by the rule the
@@ -32,6 +33,7 @@ import { reaches } from "../editor/lines.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { NotesKeys, PlaygroundOptions } from "../model/types.ts";
+import { notesLines } from "./notes.lines.ts";
 
 /** What `feature("notes")` gives. */
 export interface NotesApi {
@@ -82,9 +84,8 @@ export interface NotesSide {
 /** How long the code rests before the hover notes are asked again (ms). */
 export const SETTLE_MS = 500;
 
-/** The feature's parts of the editor: chunks of their own, loaded by the rung that draws them. */
+/** The feature's CodeMirror part: a chunk of its own, loaded with an editor on `basic` or `full`. */
 const CODEMIRROR = { load: () => import("./notes.editor.ts").then((m) => m.notesPart) };
-const LINES = { load: () => import("./notes.lines.ts").then((m) => m.notesLines) };
 
 /** A note as the feature keeps it: offsets in the reader's code. */
 interface Kept {
@@ -268,7 +269,8 @@ export const notes = coreFeature({
     };
     host.editor.part({
       codemirror: { load: () => CODEMIRROR.load().then((make) => make(side)) },
-      lines: { load: () => LINES.load().then((make) => make(side)) },
+      // In this chunk: every rung shows the static code first, with its notes (D182).
+      lines: { load: () => Promise.resolve(notesLines(side)) },
     });
 
     // Hover notes are asked again where they are now; the server's answer replaces the build's.

@@ -1,8 +1,8 @@
 /**
- * The hidden lines of the `plain` and `none` rungs (docs/plan.md D152): what `CodeLines.hide()`
- * keeps, by offsets in the code, so that the lines follow an edit around them. The field and the
- * static code ask which lines are hidden now and what number the reader sees for a line; the
- * static code's `CodeLines` are made here of the lines a page hands to `attach()`.
+ * The hidden lines of the `plain` field and of the static code (docs/plan.md D152, D182): what
+ * `CodeLines.hide()` keeps, by offsets in the code, so that the lines follow an edit around them. The
+ * field and the static code ask which lines are hidden now and what number the reader sees for a
+ * line; the static code's `CodeLines` are made here of the lines a page hands to `attach()`.
  */
 import { diffText, type TextChange } from "../changes.ts";
 import type { CodeLines } from "../model/feature.ts";

@@ -28,7 +28,7 @@ import {
   replaceForReader,
   trackText,
 } from "./document.ts";
-import { editorPartsChanged, linesPartsChanged } from "./editor-attach.ts";
+import { editorPartsChanged, linesPartsChanged, linesReady } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import {
   forwarded,
@@ -187,7 +187,12 @@ export function feature<N extends keyof FeatureApis>(me: Parts, name: N): Promis
         ),
       );
     }
-    loading = row.load().then((loaded) => me.model.use(loaded));
+    loading = row.load().then(async (loaded) => {
+      const api = me.model.use(loaded);
+      // One the page declares, in before the code is drawn, draws on it from the first frame (D182).
+      if (row.when.option && !me.attach.host) await linesReady(me);
+      return api;
+    });
     me.hosts.loading.set(name, loading);
     const done = () => me.hosts.loading.delete(name);
     loading.then(done, done);

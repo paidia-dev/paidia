@@ -669,7 +669,7 @@
       --_gutter: 0px;
     }
   }
-  .pg-numbered > .pg-line {
+  .pg-numbered > .pg-line:not([hidden]) {
     display: block;
     margin-inline-start: var(--_gutter);
     padding-inline: var(--pg-editor-padding-inline, var(--pgd-editor-padding-inline));

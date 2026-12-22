@@ -109,7 +109,8 @@ export interface RegionRow<T> {
    * The region will show, as the page's markup says before the snapshot can (D106): while `when`
    * gives nothing yet and `holds` is true, the place keeps the region's host, empty and marked
    * `data-held`, and the base sheet gives it the view's size. Once `when` gives a value it stays
-   * held until the view is there; once both give nothing, it goes.
+   * held until the view is there, also where the first drawing has that value (D182); once both give
+   * nothing, it goes.
    */
   readonly holds?: (s: PlaygroundSnapshot, at: RegionAt) => boolean;
 }
@@ -325,6 +326,8 @@ export function createRegions(
   }
   const drawn = new Map<RegionRow<unknown>, Drawn>();
   let destroyed = false;
+  /** Nothing was drawn yet: a value there now was not awaited, and its place is held too. */
+  let first = true;
 
   /** Shown: its view with a value, or its place held. */
   const shown = (d: Drawn): boolean => (d.view ? d.value !== undefined : d.held);
@@ -360,7 +363,8 @@ export function createRegions(
         const value = given === HELD ? undefined : given;
         const before = shown(d);
         // Held while the page says so, and from then on until the view is there.
-        hold(d, !d.view && (given === HELD || (value !== undefined && d.held)));
+        const kept = d.held || (first && row.holds !== undefined);
+        hold(d, !d.view && (given === HELD || (value !== undefined && kept)));
         const was = d.value;
         const next = share(was, value, true);
         const said = next === undefined || d.words === ctx.translator;
@@ -391,6 +395,7 @@ export function createRegions(
           );
         }
       });
+      first = false;
       if (moved) placed();
     },
     // A region shows once its view is there; a held one before.

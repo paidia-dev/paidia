@@ -365,7 +365,9 @@ export const MODULES = {
   "editor-lines": {
     holds:
       "the lines a feature's `lines` part marks, numbers and hides on the `plain` field and the static code (D152)",
-    by: ["a site's feature with a `lines` part, on the `plain` and `none` rungs"],
+    by: [
+      "a feature with a `lines` part, on the `plain` and `none` rungs, and where it is there before the code is drawn (`notes`, D182)",
+    ],
     loads: "mount",
     needs: ["playground"],
     entry: "core/editor/lines.ts",
@@ -528,10 +530,10 @@ export const MODULES = {
   },
   notes: {
     holds:
-      "the `notes` feature (D96): the notes a build answered, kept where the reader's edits move them, the text after the code and the files beside it in the document, the hover asked again",
+      "the `notes` feature (D96): the notes a build answered, kept where the reader's edits move them, the text after the code and the files beside it in the document, the hover asked again; and its part on the `plain` field and the static code: boxes, highlights, hidden spans (D182)",
     by: ["a playground with `notes` (the attribute, or a fence's flag where the build allows it)"],
     loads: "near",
-    needs: ["playground"],
+    needs: ["playground", "editor-lines"],
     entry: "core/features/notes.ts",
     reach: "page",
   },
@@ -542,15 +544,6 @@ export const MODULES = {
     loads: "edit",
     needs: ["notes", "editor-basic"],
     entry: "core/features/notes.editor.ts",
-    reach: "page",
-  },
-  "notes-lines": {
-    holds:
-      "the `notes` feature's part on the `plain` field and the static code (D96): boxes, highlights, hidden spans",
-    by: ["the `notes` feature, on the `plain` and `none` rungs"],
-    loads: "mount",
-    needs: ["notes", "editor-lines"],
-    entry: "core/features/notes.lines.ts",
     reach: "page",
   },
   hints: {

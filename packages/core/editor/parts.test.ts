@@ -243,7 +243,7 @@ describe("a feature's editor part (D138)", () => {
 });
 
 describe("a feature's lines part (D152)", () => {
-  it("is called with the field's lines on plain and the static code's on none, at each mount and change of rung, its disposer first", async () => {
+  it("is called with the static code's lines until an editor is there and on none, and with the field's on plain, at each mount and change of rung, its disposer first", async () => {
     const model = modelOf({ editor: "plain", code: "a\nb\nc" });
     const calls: string[] = [];
     let held: CodeLines | undefined;
@@ -273,12 +273,28 @@ describe("a feature's lines part (D152)", () => {
     };
     const host = {} as HTMLElement;
     // `Playground.attach` types `lines`; `Model.attach` passes them on untyped.
-    await (model as unknown as Playground).attach(host, { lines: shown });
-    await vi.waitFor(() => expect(calls).toEqual(["on field1 plain "]));
+    const attached = (model as unknown as Playground).attach(host, { lines: shown });
+    // A part that comes after the first drawing waits for the editor (D182).
+    const late: string[] = [];
+    addPart(model, "acme.late", {
+      lines: {
+        load:
+          async () =>
+          (_, { rung }) => {
+            late.push(rung);
+            return () => {};
+          },
+      },
+    });
+    await attached;
+    await vi.waitFor(() =>
+      expect(calls).toEqual(["on static plain ", "off static", "on field1 plain "]),
+    );
+    expect(late).toEqual(["plain"]);
 
     // Down to none: the field's lines go, the core's of the static code come.
     model.update({ editor: "none" });
-    await vi.waitFor(() => expect(calls.slice(1)).toEqual(["off field1", "on static none "]));
+    await vi.waitFor(() => expect(calls.slice(3)).toEqual(["off field1", "on static none "]));
     expect(held?.elements()).toBe(elements);
     held?.hide(1, 1);
     expect(elements.map((e) => e.hidden)).toEqual([false, true, false]);
@@ -289,21 +305,28 @@ describe("a feature's lines part (D152)", () => {
     expect(held?.number(2)).toBeUndefined();
     // A change of context calls the part again.
     model.update({ disable: ["hover"] });
-    await vi.waitFor(() => expect(calls.slice(3)).toEqual(["off static", "on static none hover"]));
-    // Up to plain: a new field and its lines.
+    await vi.waitFor(() => expect(calls.slice(5)).toEqual(["off static", "on static none hover"]));
+    // Up to plain: the static code's lines until the new field is there, then the field's.
     model.update({ editor: "plain" });
-    await vi.waitFor(() => expect(calls.slice(5)).toEqual(["off static", "on field2 plain hover"]));
-    // A site's own editor gives no lines on plain.
+    await vi.waitFor(() =>
+      expect(calls.slice(7)).toEqual([
+        "off static",
+        "on static plain hover",
+        "off static",
+        "on field2 plain hover",
+      ]),
+    );
+    // A site's own editor gives no lines on plain: the static code's until it is there.
     const editors = siteEditors();
     model.detach();
     await model.attach(host, { editor: editors.make });
     await vi.waitFor(() => expect(editors.made.length).toBeGreaterThan(0));
-    expect(calls.slice(7)).toEqual(["off field2"]);
+    expect(calls.slice(11)).toEqual(["off field2", "on static plain hover", "off static"]);
     // Back to none: the static code's lines stay with the host after the detach.
     model.update({ editor: "none" });
-    await vi.waitFor(() => expect(calls.slice(8)).toEqual(["on static none hover"]));
+    await vi.waitFor(() => expect(calls.slice(14)).toEqual(["on static none hover"]));
     model.detach();
-    expect(calls.slice(9)).toEqual(["off static"]);
+    expect(calls.slice(15)).toEqual(["off static"]);
   });
 
   it("hides nothing while the document is foreign, and shows every hidden line when it becomes foreign, on plain and none", async () => {

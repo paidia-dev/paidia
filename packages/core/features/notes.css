@@ -4,7 +4,8 @@
  * field's layer and the static code) add it to every root, in the default look's cascade layer.
  * The boxes of the static code are the static view's (`static.css`): empty, their text drawn from
  * `data-text`, so that the code's text stays the code. On `plain` nothing may change a line's
- * height: a box is the first line of its text after the line's end.
+ * height, in the field nor in the static code before it: a box is the first line of its text after
+ * the line's end.
  */
 @layer paidia {
   .cm-editor .pg-note,
@@ -12,19 +13,26 @@
     display: block;
     border-inline-start: 3px solid var(--pg-info, var(--pgd-info, currentColor));
     color: var(--pg-muted, var(--pgd-muted, currentColor));
+    font-size: 0.9em;
     white-space: pre-wrap;
   }
+  /* It wraps in the width the code has and adds none, so it is as many rows as in the static code (D182). */
   .cm-editor .pg-note {
-    padding-inline: 6px;
-    font-size: 0.9em;
+    padding-inline: var(--pg-editor-padding-inline, var(--pgd-editor-padding-inline));
+    contain: inline-size;
   }
   .pg-static .pg-note::after {
     content: attr(data-text);
   }
-  .pg-lines .pg-noted {
+  .pg-noted {
     position: relative;
   }
-  .pg-lines .pg-noted::after {
+  /* The static code before the field: a note ends where its line does, as the field's layer cuts it. */
+  .pg-static .pg-line:not([hidden]):has(> .pg-noted) {
+    display: block;
+    overflow: clip;
+  }
+  .pg-noted::after {
     content: attr(data-pg-note);
     position: absolute;
     margin-inline-start: 2ch;

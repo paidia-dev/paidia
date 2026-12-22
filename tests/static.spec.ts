@@ -619,7 +619,8 @@ const readCode = (page: Page, phase: Phase) =>
           const range = document.createRange();
           const walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
           for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text) {
-            if (node.parentElement?.closest("button, .pg-prelude-reserve, .pg-sr")) continue;
+            if (node.parentElement?.closest("button, .pg-prelude-reserve, .pg-sr, .pg-note"))
+              continue;
             for (let i = 0; i < node.length; i++) {
               range.setStart(node, i);
               range.setEnd(node, i + 1);
@@ -657,7 +658,15 @@ const readCode = (page: Page, phase: Phase) =>
 test("wrapped code breaks at the same places with scripts off, before the editor and in it (D170)", {
   tag: "@cross-browser",
 }, async ({ browser }) => {
-  const WRAPPED = ["wrap-full", "wrap-basic", "wrap-cell", "wrap-unnumbered", "wrap-attached"];
+  const WRAPPED = [
+    "wrap-full",
+    "wrap-basic",
+    "wrap-cell",
+    "wrap-unnumbered",
+    "wrap-attached",
+    // A note wider than the box and a hidden line change neither (D182).
+    "wrap-noted",
+  ];
   for (const width of [800, 320]) {
     const seen = await phases(
       browser,

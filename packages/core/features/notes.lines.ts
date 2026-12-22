@@ -1,13 +1,14 @@
 /// <reference types="vite/client" />
 /**
- * The `notes` feature's part on the `plain` and `none` rungs (docs/plan.md D96, D152): the notes
- * drawn on the lines of the browser's own field and of the static code, which `CodeLines` gives.
- * A chunk of its own, with no CodeMirror; `notes.editor.ts` draws them in the editor.
+ * The `notes` feature's part on the lines of the browser's own field (`plain`) and of the static code
+ * (`none`, and every rung until its editor is there), which `CodeLines` gives (docs/plan.md D96, D152,
+ * D182). No CodeMirror; `notes.editor.ts` draws them in the editor.
  *
- * - **A box** on `none` is an empty `<small class="pg-note" role="note">` after its line, its text in
- *   `aria-label` and `data-text`, drawn by the sheet as the static view draws it. On `plain` a line
- *   may not grow, so it is the first line of the text after the line's end (`data-pg-note`), and
- *   the field's description says the whole note with its line's number (`CodeLines.describe`).
+ * - **A box** is an empty `<small class="pg-note" role="note">` after its line, its text in `aria-label`
+ *   and `data-text`, drawn by the sheet as the static view draws it. On `plain` a line may not grow,
+ *   in the field nor in the static code before it, so it is an empty span at the end of the line's
+ *   text, drawn as the first line of the note's (`data-pg-note`), and the field's description says the
+ *   whole note with its line's number (`CodeLines.describe`).
  * - **A highlight** is a range of the CSS Custom Highlight API (`::highlight(pg-note)`): the lines'
  *   nodes stay as they are. A browser without the API draws none.
  * - **A hidden span** is `CodeLines.hide()` over its lines: the core keeps them hidden while the
@@ -74,11 +75,7 @@ export function notesLines(side: NotesSide): (lines: CodeLines, context: LinesCo
     const clear = () => {
       for (const unsay of said) unsay();
       said = [];
-      for (const box of boxes) {
-        if (box.localName === "small") box.remove();
-        box.classList.remove("pg-noted");
-        box.removeAttribute("data-pg-note");
-      }
+      for (const box of boxes) box.remove();
       boxes = [];
       const all = highlight();
       for (const range of ranges) all?.delete(range);
@@ -101,22 +98,24 @@ export function notesLines(side: NotesSide): (lines: CodeLines, context: LinesCo
         } else if ((n.kind === "hover" || n.kind === "completion") && n.text) {
           const label = n.text.replace(/\s+/g, " ").trim().slice(0, LABEL);
           said.push(lines.describe(n.start.line, label));
-          if (context.rung === "plain") {
+          const beside = context.rung === "plain";
+          const text = beside ? (n.text.split("\n")[0] ?? "") : n.text;
+          const had = beside ? element.querySelector(".pg-noted") : null;
+          if (had) {
             // Two notes on one line share it, in order.
-            const had = element.getAttribute("data-pg-note");
-            const first = n.text.split("\n")[0] ?? "";
-            element.classList.add("pg-noted");
-            element.setAttribute("data-pg-note", had ? `${had}  ${first}` : first);
-            boxes.push(element);
-          } else {
-            const box = document.createElement("small");
-            box.className = `pg-note pg-note-${n.kind}`;
-            box.setAttribute("role", "note");
-            box.setAttribute("aria-label", label);
-            box.setAttribute("data-text", n.text);
-            element.append(box);
-            boxes.push(box);
+            had.setAttribute("data-pg-note", `${had.getAttribute("data-pg-note")}  ${text}`);
+            had.setAttribute("aria-label", `${had.getAttribute("aria-label")}  ${label}`);
+            continue;
           }
+          const box = document.createElement(beside ? "span" : "small");
+          box.className = beside ? "pg-noted" : `pg-note pg-note-${n.kind}`;
+          box.setAttribute("role", "note");
+          box.setAttribute("aria-label", label);
+          box.setAttribute(beside ? "data-pg-note" : "data-text", text);
+          // Beside its line: before the static code's line feed, which starts the next row.
+          const feed = beside && element.textContent?.endsWith("\n") ? element.lastChild : null;
+          element.insertBefore(box, feed);
+          boxes.push(box);
         }
       }
     };

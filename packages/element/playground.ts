@@ -771,7 +771,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       const mounted = this.#view !== undefined;
       this.#drop();
       this.#make();
-      if (mounted && this.#host.isConnected) this.#mount();
+      if (!this.#host.isConnected) return;
+      if (mounted) this.#mount();
+      else this.#show();
     });
   }
 
@@ -838,6 +840,24 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (this.#view && this.#model) this.#view.update(this.#viewOptions());
   }
 
+  /**
+   * Draws the view in place of the page's own `<pre>`. With notes, once the feature that draws them
+   * is in: the page's code hides the cut lines and shows the notes until then, as the view does from
+   * its first frame (D182). A feature that does not load holds nothing up.
+   */
+  #show(): void {
+    const model = this.#model;
+    if (this.#view || !model) return;
+    if (!this.#give("notes")?.length) {
+      this.#mount();
+      return;
+    }
+    const then = () => {
+      if (this.#model === model && !this.#view && this.#host.isConnected) this.#mount();
+    };
+    void model.feature("notes").then(then, then);
+  }
+
   #mount(): void {
     const model = this.#model as Model;
     const root = this.#host.shadowRoot ?? this.#host.attachShadow({ mode: "open" });
@@ -892,7 +912,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       return;
     }
     if (!this.#model) this.#make();
-    if (!this.#view) this.#mount();
+    this.#show();
   }
 
   disconnected(): void {

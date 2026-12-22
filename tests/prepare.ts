@@ -748,16 +748,21 @@ const notedCode = [
   "// ---cut-after---",
   "tail",
 ].join("\n");
-const notedBlock = (id: string, code: string, editor?: string) =>
+const notedBlock = (
+  id: string,
+  code: string,
+  attributes: Record<string, string> = {},
+  answer = "built answer",
+) =>
   annotatePage(
     renderStatic(
-      { language: "echo", code, attributes: { id, ...(editor ? { editor } : {}) } },
+      { language: "echo", code, attributes: { id, ...attributes } },
       { base: "/", notes: { comment: "//" } },
     ),
     async (_, __, notes) =>
       notes.map((n) =>
         n.kind === "hover"
-          ? { ...n, text: "built answer" }
+          ? { ...n, text: answer }
           : n.kind === "completion"
             ? { ...n, items: ["echo-back", "echo-twice"] }
             : n,
@@ -772,14 +777,21 @@ await writeFile(
     '<link rel="stylesheet" href="/element/static.css">',
     '<script type="module" src="/element/define.js"></script></head>',
     "<body><main>",
-    await notedBlock("noted-basic", notedCode, "basic"),
-    await notedBlock("noted-plain", notedCode, "plain"),
-    await notedBlock("noted-none", notedCode, "none"),
+    await notedBlock("noted-basic", notedCode, { editor: "basic" }),
+    await notedBlock("noted-plain", notedCode, { editor: "plain" }),
+    await notedBlock("noted-none", notedCode, { editor: "none" }),
     await notedBlock("noted-full", notedCode),
     await notedBlock(
       "noted-files",
       ["// @filename: lib.echo", "lib line", "// @filename: main.echo", "main line"].join("\n"),
-      "basic",
+      { editor: "basic" },
+    ),
+    // A note wider than the box: two rows.
+    await notedBlock(
+      "noted-long",
+      "alpha\n// ^?\nbeta",
+      { editor: "basic" },
+      "a long answer ".repeat(14).trim(),
     ),
     "</main></body>",
     "</html>",
@@ -890,7 +902,7 @@ await writeFile(
 // Wrapped code (D170), where it can break: after spaces at a line's start, between words, within a
 // word wider than the box and beside a tab; two of its lines are marked. In both forms: on `full` and
 // `basic`, a cell with a hidden prelude, a site's code without line numbers; `plain`, which wraps in
-// its own way; and code that scrolls.
+// its own way; code with a note wider than the box and a hidden line; and code that scrolls.
 const wrapCode = [
   "echo first",
   `        indented ${"several words ".repeat(12)}`,
@@ -908,6 +920,17 @@ const wrapBlock = (id: string, more: Record<string, string> = {}) =>
     },
     { base: "/" },
   );
+/** The same code with a note after its first line and a hidden line after its second. */
+const wrapNoted = () => {
+  const [first = "", second = "", ...rest] = wrapCode.split("\n");
+  const cut = ["// ---cut-start---", `hidden ${"several words ".repeat(12)}`, "// ---cut-end---"];
+  return notedBlock(
+    "wrap-noted",
+    [first, "//   ^?", second, ...cut, ...rest].join("\n"),
+    { tabs: "none" },
+    "a long answer ".repeat(14).trim(),
+  );
+};
 /** The page's author wraps, not the block's: the renderer takes no `wrap` from its content. */
 const wrapped = (html: string) => html.replace("<paidia-playground", "<paidia-playground wrap");
 await writeFile(
@@ -926,6 +949,7 @@ await writeFile(
     wrapped(wrapBlock("wrap-cell", { "depends-on": "wrap-full" })),
     wrapped(wrapBlock("wrap-unnumbered")),
     wrapped(wrapBlock("wrap-plain", { editor: "plain" })),
+    wrapped(await wrapNoted()),
     `<pre id="wrap-attached-pre"><code class="language-echo">${wrapCode}</code></pre>`,
     '<paidia-playground id="wrap-attached" attach wrap base="/" tabs="none"></paidia-playground>',
     wrapBlock("scrolls"),

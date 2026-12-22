@@ -2,7 +2,8 @@
  * The model's editor (docs/plan.md D114, D120, D137, D138): `attach()` and `detach()`, the rung
  * the options ask for, the adapter made for it (each a dynamic import), read-only and `edit()`,
  * and the features' editor parts, extended into every editor that is mounted, or called with the
- * lines of the field or of the static code shown (D152).
+ * lines of the field or of the static code shown (D152), so that what a part hides or notes is there
+ * from the first drawing to the editor (D182).
  */
 
 import type { Extension } from "@codemirror/state";
@@ -97,17 +98,22 @@ export class AttachState {
   sitePart: EditorPart | undefined;
   /**
    * The static code's lines a page handed to `attach`; the `CodeLines` over them are made, in a
-   * chunk of their own, only once a feature's `lines` part needs them on `none` (D152).
+   * chunk of their own, only once a feature's `lines` part needs them (D152). `drawn` holds the
+   * parts that draw on it: where an editor follows, those that were there at its first drawing
+   * (`linesParts`, D182).
    */
   staticLines:
     | {
         host: HTMLElement;
         shown: StaticLines;
         lines: (CodeLines & { destroy(): void }) | undefined;
+        drawn?: Set<EditorPart>;
       }
     | undefined;
   /** The module of the lines, once a part needed it (`LINES`). */
   linesModule: LinesModule | undefined;
+  /** Its loading, asked for once. */
+  linesLoading: Promise<void> | undefined;
   /** What shows again each line a part hid, until it is shown: all at once when the document becomes foreign. */
   readonly hidden = new Set<() => void>();
   /** Each part's `lines` module, loaded once for the playground's life. */
@@ -353,37 +359,69 @@ export function editorPartsChanged(me: Parts): void {
   }
 }
 
+/** The static code's lines while it is what the reader sees: on `none`, and on every rung until its editor is there (D182). */
+function staticShown(me: Parts): AttachState["staticLines"] {
+  const { editor, host, staticLines } = me.attach;
+  return !editor && host && staticLines?.host === host ? staticLines : undefined;
+}
+
 /**
- * The lines shown now and what a `lines` part is called with: the built-in field's on `plain`
- * (a site's own editor gives none), the static code's on `none`.
+ * The lines shown now and what a `lines` part is called with: the static code's until an editor
+ * is there, then the built-in field's on `plain` (a site's own editor gives none).
  */
 function linesNow(me: Parts): { lines: CodeLines; context: LinesContext } | undefined {
-  const rung = editorRung(me);
-  const host = me.attach.host;
   const module = me.attach.linesModule;
-  const shown = me.attach.staticLines;
-  if (module && rung === "none" && shown && shown.host === host && !shown.lines)
-    shown.lines = module.staticCodeLines(shown.shown, () => me.document.code);
-  const lines =
-    rung === "plain" && me.attach.editorPlain && module
-      ? (me.attach.editor as PlainEditor | undefined)?.linesWith(module)
-      : rung === "none" && host && shown?.host === host
-        ? shown.lines
-        : undefined;
-  if (!lines || !host || (rung !== "plain" && rung !== "none")) return undefined;
+  if (!module) return undefined;
+  const shown = staticShown(me);
+  if (shown) shown.lines ??= module.staticCodeLines(shown.shown, () => me.document.code);
+  const field = editorRung(me) === "plain" && me.attach.editorPlain && me.attach.editor;
+  const lines = shown?.lines ?? (field ? (field as PlainEditor).linesWith(module) : undefined);
+  if (!lines) return undefined;
   return {
     lines: guarded(me, lines),
-    context: { rung, disabled: new Set(me.options.disable ?? []) },
+    context: {
+      rung: editorRung(me) === "plain" ? "plain" : "none",
+      disabled: new Set(me.options.disable ?? []),
+    },
   };
 }
 
-/** Whether a `lines` part would have lines now, once the module of the lines is in. */
-function linesWanted(me: Parts): boolean {
-  const rung = editorRung(me);
-  const host = me.attach.host;
-  if (!host) return false;
-  if (rung === "plain") return me.attach.editorPlain && me.attach.editor !== undefined;
-  return rung === "none" && me.attach.staticLines?.host === host;
+/**
+ * The parts that draw on the lines shown now. Where an editor follows the static code, only those
+ * that were there when it was first drawn: a later one would move the code twice, and the editor
+ * soon has it (D182).
+ */
+function linesParts(me: Parts): EditorPart[] {
+  const parts = [...me.hosts.editorParts].filter((part) => linesOf(part));
+  const shown = staticShown(me);
+  if (!shown)
+    return editorRung(me) === "plain" && me.attach.editorPlain && me.attach.editor ? parts : [];
+  shown.drawn ??= new Set(parts);
+  const { drawn } = shown;
+  if (editorRung(me) !== "none") return parts.filter((part) => drawn.has(part));
+  for (const part of parts) drawn.add(part);
+  return parts;
+}
+
+/** Loads the module of the lines, once a playground, if a feature has a `lines` part; one that fails to load is said once. */
+export function linesReady(me: Parts): Promise<void> {
+  if (![...me.hosts.editorParts].some((part) => linesOf(part))) return Promise.resolve();
+  me.attach.linesLoading ??= LINES.load().then(
+    (module) => {
+      me.attach.linesModule = module;
+      linesPartsChanged(me);
+    },
+    (error: unknown) => console.error(PART_FAILED, error),
+  );
+  return me.attach.linesLoading;
+}
+
+/** Loads what the features' parts draw with on the rung as it is: a new editor has it in its first frame (D182). */
+function partsReady(me: Parts): Promise<unknown> {
+  const parts = [...me.hosts.editorParts];
+  return editorRung(me) === "plain"
+    ? Promise.all([linesReady(me), ...parts.map((part) => loadLines(me, part))])
+    : Promise.all(parts.map((part) => loadPart(me, part)));
 }
 
 /** The lines a part is given, one object for each lines shown (see `guarded`). */
@@ -463,13 +501,8 @@ function undo(held: LinesHeld): void {
  */
 export function linesPartsChanged(me: Parts): void {
   const now = linesNow(me);
-  const parts = [...me.hosts.editorParts].filter((part) => linesOf(part));
-  if (parts.length > 0 && !me.attach.linesModule && linesWanted(me))
-    void LINES.load().then((module) => {
-      if (me.attach.linesModule) return;
-      me.attach.linesModule = module;
-      linesPartsChanged(me);
-    });
+  const parts = linesParts(me);
+  if (parts.length > 0 && !me.attach.linesModule) void linesReady(me);
   for (const [part, held] of me.attach.linesHeld)
     if (
       !now ||
@@ -553,7 +586,8 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     plain ? undefined : HIGHLIGHTER.load(),
     me.session.ready,
     me.document.loaded,
-    installed(me),
+    // A site's own editor may take no part (`extend()`), so nothing is loaded for one ahead.
+    installed(me).then(() => (me.attach.adapter ? undefined : partsReady(me))),
   ]).catch((e) => {
     me.attach.editorMaking = undefined;
     throw asError(e);

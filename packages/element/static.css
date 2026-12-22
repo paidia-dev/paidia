@@ -458,6 +458,7 @@
     margin-inline: calc(-1 * var(--_px));
     padding-inline: var(--_px);
     border-inline-start: 3px solid var(--pg-info, var(--pgd-info));
+    font-size: 0.9em;
     opacity: 0.8;
   }
   .pg-static .pg-note::after {

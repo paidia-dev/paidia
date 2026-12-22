@@ -3,7 +3,7 @@
  * The `notes` feature's part of the editor on the `basic` and `full` rungs (docs/plan.md D96): what a
  * build answered for the code's `^?`, `^|` and `^^^` lines, the spans the code hides, and the files
  * beside it. A chunk of its own, loaded with an editor above `plain` for a playground with notes;
- * `notes.lines.ts` draws them on `plain` and `none`.
+ * `notes.lines.ts` draws them on `plain`, on `none` and until this editor is there.
  *
  * - **A hover or a completion note** is a block widget after its line, its text set as text.
  * - **A highlight** is a mark over its range.
