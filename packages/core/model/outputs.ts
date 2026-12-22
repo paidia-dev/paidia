@@ -86,6 +86,8 @@ interface OutState {
   code?: string;
   firstLine?: number;
   documentHash?: string;
+  /** The document whose run was stopped, by its hash: the output does not follow the code there (D180). */
+  stopped?: string;
   /** The items came from `seed()`: their `ref`s belong to another session. */
   seeded: boolean;
   /** Some of the items came from foreign code or a foreign package, as each run was sent (D115). */
@@ -229,7 +231,7 @@ export function scheduleLive(me: Parts): void {
   clearTimeout(me.outputs.changeTimer);
   me.outputs.changeTimer = setTimeout(() => {
     const due = l.package.manifest.outputs.filter(
-      (o) => o.triggers.includes("change") && isLiveOutput(me, o.id),
+      (o) => o.triggers.includes("change") && isLiveOutput(me, o.id) && !wasStopped(me, o.id),
     );
     for (const o of due) void produce(me, o.id, "auto", "change").catch(() => {});
   }, DEBOUNCE_MS);
@@ -258,6 +260,10 @@ export function followEdit(me: Parts): void {
     void me.model.activate().catch(() => {});
   scheduleLive(me);
 }
+
+/** Whether the output's last run was stopped on the document as it is: it starts there only when asked. */
+const wasStopped = (me: Parts, id: string): boolean =>
+  me.outputs.outs.get(id)?.stopped === composedDocument(me).hash;
 
 function isLiveOutput(me: Parts, id: string): boolean {
   if (me.outputs.follows.has(id)) return true;
@@ -296,7 +302,7 @@ export function produceDue(me: Parts): void {
   if (!l || me.disposed || l.state.kind !== "ready") return;
   for (const o of l.package.manifest.outputs) {
     if (!o.triggers.includes("change") && !o.triggers.includes("demand")) continue;
-    if (!isLiveOutput(me, o.id) || me.outputs.running.has(o.id)) continue;
+    if (!isLiveOutput(me, o.id) || me.outputs.running.has(o.id) || wasStopped(me, o.id)) continue;
     if ([...me.outputs.coming].some((ids) => ids.has(o.id))) continue;
     if (me.outputs.autoTried.get(o.id) === composedDocument(me).hash && !isStaleOut(me, o.id))
       continue;
@@ -662,6 +668,7 @@ async function produce(
   state.status = "running";
   delete state.error;
   delete state.step;
+  delete state.stopped;
   state.startedAt = Date.now();
   state.code = me.model.code;
   state.firstLine = doc.firstLine;
@@ -838,8 +845,10 @@ async function produce(
     }
     if (signal.reason instanceof PlaygroundError && signal.reason.code === "timeout")
       return finish("timeout", signal.reason);
-    if (signal.aborted || (error instanceof DOMException && error.name === "AbortError"))
+    if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+      if (signal.reason instanceof PlaygroundError) state.stopped = doc.hash;
       return finish("cancelled");
+    }
     if (error instanceof PlaygroundError && error.code === "timeout")
       return finish("timeout", error);
     return finish("failed", error);

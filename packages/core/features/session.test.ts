@@ -295,6 +295,32 @@ describe("the session feature", () => {
     a.model.code = "use a";
     expect(await said(a.model)).toBe("session nb: run 1\na: undefined");
   }, 60000);
+
+  it("starts a live output again by itself, but not on the text it was stopped on (D180)", async () => {
+    const { model } = page()({ code: "def a", session: "nb", live: ["session"] });
+    /** The texts it ran on by itself. */
+    const auto = new Set<string | undefined>();
+    model.addEventListener("playground-items", (event) => {
+      const { run, code } = (event as CustomEvent<{ run?: { by: string }; code?: string }>).detail;
+      if (run?.by === "auto") auto.add(code);
+    });
+    await model.ready;
+    await said(model);
+    model.code = "hang";
+    const run = model.run("session");
+    await vi.waitFor(() => expect(model.output("session").status).toBe("running"));
+    run.cancel();
+    await run;
+    await vi.waitFor(() => expect(state(model)?.lost).toEqual({ cause: "crash" }), 5000);
+    await vi.waitFor(() => expect(model.snapshot.state.engine).toBe("ready"), 5000);
+    expect(model.snapshot.state.stale).toEqual(["session"]);
+    model.shown("session")();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(auto).not.toContain("hang");
+    model.code = "use a";
+    model.shown("session");
+    await vi.waitFor(() => expect(auto).toContain("use a"), 5000);
+  }, 60000);
 });
 
 describe("a session and who wrote the code (D98, D145)", () => {
