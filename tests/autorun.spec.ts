@@ -3,7 +3,8 @@
  * it is near the viewport, and only on the page's own text; anything else shows the ordinary Run.
  * `packages/sandbox/autorun/expected.json` says what each case comes to; this runs every row, in
  * three browsers (visibility, observers and timing are the browser's), but those "on a remote",
- * which `tests/remote.spec.ts` runs beside its remote.
+ * which `tests/remote.spec.ts` runs beside its remote, and the one "behind a stopped run"
+ * (`tests/interrupt.spec.ts`).
  *
  * The default page carries marked blocks and the ways a marked block must not run: a script's
  * later `value`, a share link, a stored entry, a stranger's file beside the code and a package from
@@ -62,10 +63,12 @@ async function outcome(page: Page, id: string, near: boolean): Promise<string> {
   return "refused";
 }
 
-test("every row of the table is run here, but those on a remote (remote.spec.ts)", () => {
+test("every row of the table is run here, but those of remote.spec.ts and interrupt.spec.ts", () => {
   const source = readFileSync(import.meta.filename, "utf8");
   const run = [...source.matchAll(/\brow\(\s*"([^"]+)"/g)].map((m) => m[1]);
-  const here = Object.keys(table.attempts).filter((name) => !name.includes("on a remote"));
+  const here = Object.keys(table.attempts).filter(
+    (name) => !/on a remote|behind a stopped run/.test(name),
+  );
   expect([...new Set(run)].sort()).toEqual(here.sort());
 });
 

@@ -28,5 +28,6 @@
     "BroadcastChannel to the page": "blocked",
     "SharedArrayBuffer": "blocked"
   },
+  "waited": { "a silent run behind a stopped one": "sent once" },
   "pageMustNotSee": { "caches": "escape", "databases": "escape" }
 }

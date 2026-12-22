@@ -73,17 +73,28 @@ addEventListener("message", function (event) {
     return send({ id: m.id, error: { code: -32601, message: m.method } });
   runs++;
   // `loop` never ends, `loop 400` after so many ms, and says from when to when it ran; `print 50`
-  // says a line so many times; `ask` waits for a line until it is stopped.
+  // says a line so many times; `ask` waits for a line until it is stopped; `wait` never answers and
+  // hears no Stop; `post <url>` posts there once, and says nothing for two seconds; `flood steps`,
+  // `flood values` and `flood long` post for ever what is no item.
   var program = documents[uri].trim().split(" ");
+  var print = function (text) {
+    send({ method: "playground/items", params: { request: m.id, items: [item(text)] } });
+  };
   if (program[0] === "ask") {
     waiting["ask " + m.id] = m.id;
     return send({ id: "ask " + m.id, method: "playground/input", params: { request: m.id } });
   }
+  if (program[0] === "wait") return print("waiting");
+  if (program[0] === "post") {
+    fetch(program[1], { method: "POST", body: "a run" }).catch(function () {});
+    return setTimeout(answer, 2000, m.id, { result: { status: "ok", items: [] } });
+  }
   computes(m.id);
+  if (program[0] === "flood")
+    for (var step = "x".repeat(program[1] === "long" ? 1e6 : 100); ; )
+      if (program[1] === "values") postMessage({ x: step });
+      else send({ method: "playground/progress", params: { request: m.id, step: step } });
   var said = [item("run " + runs)];
-  var print = function (text) {
-    send({ method: "playground/items", params: { request: m.id, items: [item(text)] } });
-  };
   if (program[0] === "print") for (var i = 0; i < program[1]; i++) print("line " + i);
   if (program[0] === "loop") {
     var from = Date.now();

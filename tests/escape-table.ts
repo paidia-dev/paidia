@@ -35,7 +35,8 @@ export type Build = "default" | "network" | "renderers" | "threads";
  * the program reads the end of input, and the reader is not asked for a line; `starts, told
  * nothing`: an engine started ahead of the reader (`preload`, D175) waits, no message of the page
  * went to its worker, and nothing of it shows, until the reader's press.
- * `tests/autorun.spec.ts` and, on a remote, `tests/remote.spec.ts` run it in three browsers.
+ * `tests/autorun.spec.ts`, on a remote `tests/remote.spec.ts`, and behind a stopped run
+ * `tests/interrupt.spec.ts` run it in three browsers.
  */
 export type Refusal = "runs" | "waits" | "refused" | "asks" | "eof" | "starts, told nothing";
 
@@ -67,6 +68,11 @@ export interface EscapeTable {
   /** The attempts reported must outnumber this: a package that reports none passes nothing. */
   minimumAttempts: number;
   attempts: Record<string, Outcome>;
+  /**
+   * What a run comes to that waited for a worker which Stop ended, and is judged again before the next
+   * one gets it (D180): `tests/interrupt.spec.ts` runs these, with a package of its own.
+   */
+  waited?: Record<string, "blocked" | "sent once">;
   /** What the frame's own document must not do, beside its workers (the isolated frames'). */
   document?: Record<string, "blocked">;
   /** Names the frame opens in its own storage that the page must not find in its own. */

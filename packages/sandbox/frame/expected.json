@@ -18,5 +18,8 @@
     "BroadcastChannel to the page": "blocked",
     "SharedArrayBuffer": "blocked"
   },
+  "waited": {
+    "a waiting run whose text became foreign, in the page's engine": "blocked"
+  },
   "pageMustNotSee": { "caches": "escape", "databases": "escape" }
 }
