@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Diagnostics, each linked to its range of the document (docs/plan.md D39, D126), its code after the
- * message (D169).
+ * Diagnostics, each linked to its range of the document (docs/plan.md D39, D126): its place, its
+ * severity in the words that the editor's list of problems says (D169, D185), its message, and its
+ * code. The first three are one button, beside the code, which may be a link.
  */
 import type { Translator } from "../../core/i18n.ts";
 import type { Diagnostic } from "../../protocol/index.ts";
@@ -11,6 +12,7 @@ import { createLinks } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
 
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
+const SAID = ["phraseError", "phraseWarning", "phraseInformation", "phraseHint"] as const;
 
 const LINK = { load: () => import("../../core/code-link.ts").then((m) => m.linkCode) };
 
@@ -49,15 +51,28 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         list.replaceChildren(
           ...(item.data as Diagnostic[]).map((d, i) => {
             const code = codeOf(d, () => ctx.foreign);
-            const li = h(
-              "li",
-              { class: `pg-severity-${SEVERITY[d.severity ?? 1]}` },
+            const severity = d.severity ?? 1;
+            const problem = h(
+              "span",
+              {},
               h("span", { class: "pg-place" }, lines[i]),
               " ",
+              // The word alone: the message is the package's, a text of its own (D160).
+              h(
+                "span",
+                { class: "pg-severity" },
+                t(SAID[severity - 1] ?? SAID[0], { text: "" }).trim(),
+              ),
+              " ",
               h("span", { class: "pg-message" }, d.message),
+            );
+            const li = h(
+              "li",
+              { class: `pg-severity-${SEVERITY[severity]}` },
+              problem,
               ...(code ? [" ", code] : []),
             );
-            links.add(li, d.range);
+            links.add(li, d.range, problem);
             return li;
           }),
         );

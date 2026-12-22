@@ -432,6 +432,7 @@ test("draws HTML in a renderer frame, where scripts stay put; a package's own ki
   await expect(frames).toHaveCount(1);
   await expect(second.locator(".pg-item-unknown")).toContainText("needs a renderer");
   await expect(frames.nth(0)).toHaveAttribute("sandbox", "allow-scripts");
+  await expect(frames.nth(0)).toHaveAttribute("title", "Outputs");
   await expect(
     page
       .frameLocator("#second iframe.pg-render-frame >> nth=0")
@@ -447,6 +448,9 @@ test("draws HTML in a renderer frame, where scripts stay put; a package's own ki
   expect(await page.evaluate(() => (window as unknown as { ran?: boolean }).ran ?? false)).toBe(
     false,
   );
+  // The frame is named in the playground's language (WCAG 3.1.2).
+  await second.evaluate((e) => e.setAttribute("lang", "de"));
+  await expect(frames.nth(0)).toHaveAttribute("title", "Ausgaben");
 });
 
 test("keymap=vim loads Vim's bindings, and switching back restores the default", async ({

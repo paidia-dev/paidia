@@ -94,6 +94,8 @@
   "refresh": "Ανανέωση",
   "pressRun": "Πατήστε Εκτέλεση.",
   "nothingToShow": "Τίποτα προς εμφάνιση.",
+  "outdated": "Αυτή η έξοδος μπορεί να μην είναι ενημερωμένη.",
+  "errorStream": "Έξοδος σφαλμάτων:",
   "layingOutGraph": "Διάταξη του γράφου…",
   "downloadSvg": "Λήψη SVG",
   "graphLabel_one": "Γράφος με {count} κόμβο",

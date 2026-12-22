@@ -70,6 +70,40 @@ test("fits a 320 px screen before and after a run, with every output open", {
   );
   expect(scale).toBeGreaterThanOrEqual(0.75);
 
+  await test.step("a table or a graph wider than the screen is a tab stop while it scrolls", async () => {
+    await page.evaluate(() => {
+      const view = document.createElement("paidia-items") as HTMLElement & { items: unknown[] };
+      const names = Array.from({ length: 9 }, (_, i) => `column ${i}`);
+      view.items = [
+        { kind: "application/vnd.playground.table+json", data: { columns: names, rows: [names] } },
+        {
+          kind: "application/vnd.playground.graph+json",
+          data: { nodes: names.map((id) => ({ id, label: id })), edges: [] },
+        },
+        { kind: "text/x-ansi", data: { stream: "stdout", text: "long".repeat(100) } },
+      ];
+      document.querySelector("main")?.append(view);
+    });
+    const items = page.locator("paidia-items");
+    const wide = [
+      items.getByRole("table", { name: /^column 0, column 1/ }),
+      items.getByRole("img", { name: /9/ }),
+    ];
+    for (const box of wide) {
+      await expect(box).toHaveAttribute("tabindex", "0");
+      await box.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => box.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+    }
+    // A long word of a text wraps.
+    expect(await overflow(page)).toBe(0);
+    expect(await items.locator("pre").evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+    await page.setViewportSize({ width: 2000, height: 640 });
+    await expect(items.locator("[tabindex]")).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(items.locator("[tabindex]")).toHaveCount(2);
+  });
+
   for (const control of await page.locator("button").all()) {
     if (!(await control.isVisible())) continue;
     const box = await control.boundingBox();

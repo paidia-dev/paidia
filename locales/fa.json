@@ -94,6 +94,8 @@
   "refresh": "تازه‌سازی",
   "pressRun": "«اجرا» را بزنید.",
   "nothingToShow": "چیزی برای نمایش نیست.",
+  "outdated": "این خروجی ممکن است به‌روز نباشد.",
+  "errorStream": "خروجی خطا:",
   "layingOutGraph": "در حال چیدمان گراف…",
   "downloadSvg": "دانلود SVG",
   "graphLabel_one": "گرافی با {count} گره",

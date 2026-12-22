@@ -94,6 +94,8 @@
   "refresh": "Обновить",
   "pressRun": "Нажмите «Запустить».",
   "nothingToShow": "Показывать нечего.",
+  "outdated": "Возможно, этот вывод устарел.",
+  "errorStream": "Вывод ошибок:",
   "layingOutGraph": "Построение графа…",
   "downloadSvg": "Скачать SVG",
   "graphLabel_one": "Граф из {count} узла",

@@ -6,6 +6,7 @@
  * pieces is one block, whose nodes stay (D177); a long one is cut into blocks of whole lines and
  * drawn over several frames (D181). Parts of an output and groups of outputs (D174).
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
@@ -518,6 +519,61 @@ test("a long text is found, printed and copied whole", {
   // Firefox copies the last line break too, Chromium and WebKit do not.
   const pasted = async () => (await page.locator("textarea").inputValue()).trimEnd();
   await expect.poll(pasted).toBe(text.trimEnd());
+
+  await test.step("the error stream is said and not copied (WCAG 1.3.1, 1.4.1)", async () => {
+    await page.evaluate(() => {
+      const view = document.querySelector("paidia-items") as HTMLElement & { items: unknown[] };
+      const print = (stream: string, text: string) => ({
+        kind: "text/x-ansi",
+        data: { stream, text },
+      });
+      view.items = [print("stdout", "one\n"), print("stderr", "two\n"), print("stdout", "three\n")];
+      const field = document.querySelector("textarea") as HTMLTextAreaElement;
+      field.value = "";
+      field.blur();
+    });
+    const items = page.locator("paidia-items");
+    await expect(items.locator(".pg-item-body")).toHaveText(["one", "Error output:two", "three"]);
+    await expect(items.locator(".pg-stderr")).toHaveCSS("border-inline-start-style", "solid");
+    await items.evaluate((e) => {
+      const texts = e.shadowRoot?.querySelectorAll("pre") ?? [];
+      const [first, last] = [texts[0], texts[texts.length - 1]] as [Element, Element];
+      getSelection()?.setBaseAndExtent(first, 0, last, last.childNodes.length);
+    });
+    await page.keyboard.press("ControlOrMeta+c");
+    await page.locator("textarea").focus();
+    await page.keyboard.press("ControlOrMeta+v");
+    await expect.poll(async () => (await pasted()).match(/.+/g)).toEqual(["one", "two", "three"]);
+  });
+
+  await test.step("a verdict's message and dim text in an error keep their contrast (WCAG 1.4.3)", async () => {
+    await page.evaluate(() => {
+      const view = document.querySelector("paidia-items") as HTMLElement & { items: unknown[] };
+      view.items = [
+        {
+          kind: "application/vnd.playground.verdicts+json",
+          data: [
+            { name: "sorts", ok: true, message: "in 3 steps" },
+            { name: "keeps", ok: false, message: "expected 2" },
+          ],
+        },
+        {
+          kind: "text/x-ansi",
+          data: { stream: "stderr", text: "bad \u001b[2mat line 3\u001b[0m" },
+        },
+      ];
+    });
+    const items = page.locator("paidia-items");
+    await expect(items.locator(".pg-verdict-message")).toHaveText(["in 3 steps", "expected 2"]);
+    await expect(items.locator(".pg-ansi-dim")).toHaveText("at line 3");
+    const { violations } = await new AxeBuilder({ page })
+      .include("paidia-items")
+      .withRules(["color-contrast"])
+      .analyze();
+    expect(
+      violations.flatMap((v) => v.nodes.map((n) => `${n.target}: ${n.any[0]?.message}`)),
+    ).toEqual([]);
+  });
 });
 
 /** A playground of the package whose run has parts (`tests/packages/parts`), and panes beside it. */
@@ -561,7 +617,8 @@ test("parts of one run stand where the page puts them: named, waiting and empty 
   // Two parts in one pane keep the order the program wrote in; the figure is in its own place.
   await expect(text.locator(".pg-item")).toHaveText(["run 1 hello", "careful", "again"]);
   await expect(text.locator(".pg-stderr")).toHaveText("careful");
-  await expect(figures.locator("img:visible")).toHaveCount(1);
+  // An SVG without a title of its own has its output's: it is not passed over (WCAG 1.1.1).
+  await expect(figures.getByRole("img", { name: "Output" })).toHaveCount(1);
   await expect(figures.locator(".pg-item:visible")).toHaveCount(1);
   // The part the run left empty says so: a hint, not a failure.
   await expect(problems.locator(".pg-output")).toHaveText("Nothing to show.");
@@ -702,6 +759,7 @@ test("a group is one pane with one Run, a named section for each output", {
       '<paidia-output id="group" for="p" output="result" controls></paidia-output>',
       // What the package shows first: its group.
       '<paidia-output id="first" for="p"></paidia-output>',
+      '<paidia-output id="tree" for="p" output="tree"></paidia-output>',
     ),
   );
   // The pane's height from its first paint on: the group's chunk comes into a box of its size (D106).
@@ -742,8 +800,20 @@ test("a group is one pane with one Run, a named section for each output", {
   };
   // The group's Run fills the output that waits for a Refresh too, and an output with nothing to
   // show says so under its title.
+  const tall = () =>
+    page
+      .locator("paidia-output")
+      .evaluateAll((panes) => panes.map((e) => e.getBoundingClientRect().height));
+  const still = await tall();
   await edit("quiet");
   await expect(group.locator(".pg-output.pg-stale")).toHaveCount(3);
+  // The output that waits for a Refresh says so on its own too: only `change` follows the code.
+  for (const pane of [group, page.locator("#tree")])
+    await expect(pane.locator('[part="outdated"]:visible')).toHaveText([
+      "This output may be out of date.",
+    ]);
+  // The words have their place before they come (D106).
+  expect(await tall()).toEqual(still);
   await group.locator(".pg-run").click();
   await expect(group.locator(".pg-section")).toHaveText([
     "Verdictwords: 1",
@@ -751,6 +821,7 @@ test("a group is one pane with one Run, a named section for each output", {
     "Treetree of 2",
   ]);
   await expect(group.locator(".pg-output.pg-stale")).toHaveCount(0);
+  await expect(group.locator('[part="outdated"]:visible')).toHaveText([""]);
 
   // One press that fails is one failure, though every output was to come from it.
   await edit("fail no paper");
@@ -833,9 +904,10 @@ test("a page that names whole outputs has them as before parts and groups (D174)
   await expect(p.locator(".pg-tab")).toHaveText(["Verdict", "Output"]);
   const pane = page.locator("#whole .pg-output");
   // An output stored or built before the package had parts.
-  await expect(pane).toHaveText("kept");
+  await expect(pane.locator("pre")).toHaveText("kept");
   // Its name for a reader who does not see it is its title; no other attribute is new.
-  await expect(page.locator("#whole").getByRole("group", { name: "Output" })).toHaveText("kept");
+  const named = page.locator("#whole").getByRole("group", { name: "Output" });
+  await expect(named.locator("pre")).toHaveText("kept");
   expect(await pane.evaluate((e) => e.getAttributeNames().sort())).toEqual([
     "aria-label",
     "aria-live",

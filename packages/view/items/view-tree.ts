@@ -19,7 +19,7 @@ export function node(tree: Tree, links: Links): HTMLElement {
   const li = h("li", { class: kindClass(tree.kind) });
   if (tree.children?.length) {
     const summary = h("summary", {}, tree.label);
-    links.add(summary, tree.range, { focusable: false });
+    links.add(summary, tree.range, null);
     li.append(
       h(
         "details",

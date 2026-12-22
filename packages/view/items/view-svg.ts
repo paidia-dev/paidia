@@ -4,13 +4,15 @@
  * reach nothing. Its `var(--pg-…)` and `currentColor` take the page's values where it is
  * shown (`data/svg.ts`), again when the colour scheme or a theme attribute changes. A second image
  * has the values of paper, which are the light ones (D170): an image loads too late to be drawn again
- * as the page is printed. The sheet shows one of the two.
+ * as the page is printed. The sheet shows one of the two. Its own `<title>` names it, else the title
+ * of its output (D185).
  */
+import { svgTitle } from "../../data/svg-title.ts";
 import { themeSvgFor } from "../tokens.ts";
-import { h } from "../dom.ts";
+import { h, set } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
 
-const view: ItemViewFactory = (host) => {
+const view: ItemViewFactory = (host, _first, ctx) => {
   const img = h("img", { class: "pg-item pg-item-svg", part: "item-svg", alt: "" });
   const paper = h("img", { class: "pg-item", part: "item-svg", alt: "" });
   // The values are read beside an image, so the one for paper has a parent of its own, with paper's.
@@ -57,6 +59,8 @@ const view: ItemViewFactory = (host) => {
       const text = String(item.data);
       if (text === svg) return;
       svg = text;
+      const title = svgTitle(svg) || (ctx.title ?? "");
+      for (const image of [img, paper]) set(image, "alt", title);
       cancelAnimationFrame(frame);
       settle(60);
     },

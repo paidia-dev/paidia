@@ -94,6 +94,8 @@
   "refresh": "Odśwież",
   "pressRun": "Naciśnij Uruchom.",
   "nothingToShow": "Nie ma nic do pokazania.",
+  "outdated": "Ten wynik może być nieaktualny.",
+  "errorStream": "Wyjście błędów:",
   "layingOutGraph": "Rozmieszczanie grafu…",
   "downloadSvg": "Pobierz SVG",
   "graphLabel_one": "Graf z {count} węzłem",

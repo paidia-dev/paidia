@@ -67,6 +67,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
       catalog: c.catalog,
       module,
       data: item.data,
+      title: t("outputsLabel"),
       // The frame's own words are in the view's language; a switch draws it again.
       texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },
       // A frame that loaded a second document, or reported another policy, is gone (D105).

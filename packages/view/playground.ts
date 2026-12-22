@@ -238,7 +238,9 @@ export function mountPlayground(
     h("button", { type: "button", class: "pg-tab", tabindex: -1, disabled: true }, " "),
   );
   const copySlot = h("slot");
-  const copyPane = h("div", { class: "pg-output" }, copySlot);
+  // The place of the line above it that says an output may be out of date (D185).
+  const copyLine = h("p", { class: "pg-dated" });
+  const copyPane = h("div", { class: "pg-output" }, copyLine, copySlot);
   const tablist = h("div", { class: "pg-tabs", role: "tablist", part: "tabs" });
   /** A tab, by its name: an output's, a part's or a group's (D174). */
   interface Tab {
@@ -646,6 +648,7 @@ export function mountPlayground(
         : undefined;
     // Always a name: the unnamed slot would show the page's `<pre>`.
     set(copySlot, "name", copy ?? "output-");
+    set(copyLine, "hidden", !copy);
     shown.held = Boolean(copy) || known === undefined;
     drawPane();
   }

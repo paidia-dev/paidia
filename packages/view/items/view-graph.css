@@ -44,8 +44,7 @@
     padding-inline: var(--pg-space-2, var(--pgd-space-2));
   }
   .pg-graph-node.pg-linked rect,
-  .pg-graph-node.pg-linkable:hover rect,
-  .pg-graph-node.pg-linkable:focus-visible rect {
+  .pg-graph-node.pg-linkable:hover rect {
     stroke: var(--pg-accent, var(--pgd-accent));
     stroke-width: 2;
   }
@@ -56,5 +55,11 @@
     stroke: var(--pg-accent, var(--pgd-accent));
     stroke-dasharray: 4 2;
     stroke-width: 2;
+  }
+  /* The focus ring: an outline around a part of an SVG is not every browser's. */
+  .pg-graph-node.pg-linkable:focus-visible rect {
+    stroke: var(--pg-focus, var(--pgd-focus));
+    stroke-dasharray: none;
+    stroke-width: 4;
   }
 }

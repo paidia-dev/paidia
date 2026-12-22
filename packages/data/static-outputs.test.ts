@@ -46,7 +46,7 @@ const read = (html: string): string[] =>
 
 describe("the static copies of outputs", () => {
   test("are one for each output, in their order, with no groups or parts named", () => {
-    const plain = ["check: |fine", "run: |a|b", "lines: |1"];
+    const plain = ["check: |fine", "run: |a|Error output:|b", "lines: |1"];
     expect(read(outputCopies(outputs))).toEqual(plain);
     expect(read(outputCopies(outputs, { declared: { outputs: declared.outputs } }))).toEqual(plain);
     expect(read(outputCopies(outputs, { declared, tabs: "run" }))).toEqual(plain);
@@ -56,12 +56,16 @@ describe("the static copies of outputs", () => {
   test("start with the group or the part the element shows first (D174)", () => {
     for (const tabs of [undefined, "all", "lines result"])
       expect(read(outputCopies(outputs, { declared, tabs }))).toEqual([
-        "result: |Verdict|fine|Output|a|b",
+        "result: |Verdict|fine|Output|a|Error output:|b",
         "lines: |1",
       ]);
-    expect(read(outputCopies(outputs, { declared, tabs: "run.stderr" }))[0]).toBe("run.stderr: |b");
+    expect(read(outputCopies(outputs, { declared, tabs: "run.stderr" }))[0]).toBe(
+      "run.stderr: |Error output:|b",
+    );
     // An output with nothing computed has no section, and a group of none no copy.
-    expect(read(outputCopies(outputs.slice(1, 2), { declared }))).toEqual(["result: |Output|a|b"]);
+    expect(read(outputCopies(outputs.slice(1, 2), { declared }))).toEqual([
+      "result: |Output|a|Error output:|b",
+    ]);
     expect(read(outputCopies(outputs.slice(2), { declared }))).toEqual(["lines: |1"]);
   });
 

@@ -4,7 +4,9 @@
  * A graph (docs/plan.md D14, D126), laid out by the host (`core/graph.ts`, which loads dagre
  * on the first graph) and drawn as SVG with classes. It shrinks to fit down to three quarters
  * of its size; a wider one scrolls in its own box (`pg-graph-wide`), so its labels stay
- * readable on a phone (D34).
+ * readable on a phone (D34), and is a tab stop while it does. To a screen reader that box is an image,
+ * with a hidden list beside it: each node, and what its edges go to. Where nodes are buttons it is a
+ * group, and the list describes them (D185).
  */
 import { classToken } from "../../data/items-html.ts";
 import { edgePath, graphSvg, labelPoint, type Layout, layoutGraph } from "../../core/graph.ts";
@@ -37,6 +39,32 @@ export function graphNode(n: Layout["nodes"][number]): SVGGElement {
   );
 }
 
+/**
+ * The graph as a list: each node, and under it an arrow to each node its edges go to. What
+ * `described` gives for a node, its button's description, is read there and hidden in the list.
+ */
+export function graphList(
+  { nodes, edges }: Pick<Layout, "nodes" | "edges">,
+  described: (index: number) => string | undefined = () => undefined,
+): HTMLElement {
+  const label = new Map(nodes.map((n) => [n.id, n.label]));
+  // Each word is the package's: isolated, none turns the letters of another.
+  const said = (text: string) => h("bdi", {}, text);
+  return h(
+    "ul",
+    { class: "pg-sr" },
+    ...nodes.map((n, index) => {
+      const id = described(index);
+      const to = edges
+        .filter((e) => e.from === n.id)
+        .map(({ to, label: word }) =>
+          h("li", {}, "→ ", said(label.get(to) ?? to), ...(word ? [" ", said(word)] : [])),
+        );
+      return h("li", { hidden: !!id }, said(n.label), to.length > 0 && h("ul", { id }, ...to));
+    }),
+  );
+}
+
 let nextArrow = 0;
 
 const view: ItemViewFactory = (host, _first, ctx) => {
@@ -56,9 +84,15 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   const observer = new ResizeObserver(([entry]) => {
     if (!entry) return;
     space = entry.contentRect.width;
-    box.classList.toggle("pg-graph-wide", wide());
+    resize();
   });
-  const wide = () => (layout ? layout.width * 0.75 > space : false);
+  const named = () => ctx.translator("graphLabel", { count: layout?.nodes.length ?? 0 });
+  /** Wider than its place it scrolls, and takes the focus so that the arrow keys scroll it. */
+  const resize = () => {
+    const wide = !!layout && layout.width * 0.75 > space;
+    box.classList.toggle("pg-graph-wide", wide);
+    set(box, "tabindex", wide && 0);
+  };
 
   save.addEventListener("click", () => {
     if (!layout) return;
@@ -74,7 +108,6 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   function draw(laid: Layout): void {
     layout = laid;
     links.clear();
-    const t = ctx.translator;
     const edges = laid.edges.map((e) => {
       const at = e.label ? labelPoint(e.points) : undefined;
       return s(
@@ -84,11 +117,18 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         e.label && at ? s("text", { x: at.x, y: at.y }, e.label) : null,
       );
     });
-    const nodes = laid.nodes.map((n) => {
+    const described = (index: number) =>
+      ctx.linker && laid.nodes[index]?.range ? `${arrow}-${index}` : undefined;
+    const nodes = laid.nodes.map((n, index) => {
       const g = graphNode(n);
       links.add(g, n.range);
+      const id = described(index);
+      if (id && laid.edges.some((e) => e.from === n.id)) set(g, "aria-describedby", id);
       return g;
     });
+    // An image has no parts to a screen reader: nodes that are buttons need a group.
+    set(box, "role", laid.nodes.some((_, index) => described(index)) ? "group" : "img");
+    set(box, "aria-label", named());
     box.replaceChildren(
       s(
         "svg",
@@ -97,8 +137,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
           viewBox: `0 0 ${laid.width} ${laid.height}`,
           width: laid.width,
           height: laid.height,
-          role: "img",
-          "aria-label": t("graphLabel", { count: laid.nodes.length }),
+          role: "none",
         },
         s(
           "defs",
@@ -121,8 +160,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
         ...nodes,
       ),
     );
-    box.classList.toggle("pg-graph-wide", wide());
-    if (!box.parentNode) host.replaceChildren(save, box);
+    resize();
+    host.replaceChildren(save, box, graphList(laid, described));
     observer.disconnect();
     observer.observe(box);
   }
@@ -132,9 +171,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       const t = ctx.translator;
       setText(loading, t("layingOutGraph"));
       setText(save, t("downloadSvg"));
-      const picture = box.firstElementChild;
-      if (layout && picture)
-        set(picture, "aria-label", t("graphLabel", { count: layout.nodes.length }));
+      if (layout) set(box, "aria-label", named());
       if (item.data !== shown) {
         shown = item.data;
         linked = !!ctx.linker;

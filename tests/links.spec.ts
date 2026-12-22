@@ -10,6 +10,7 @@
  * so Playwright waits for it to be visible forever. What the tests check is
  * the wiring of those events; the editor and graph nodes take a real pointer.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { openPage, RENDERERS_FULL } from "./sites.ts";
 
@@ -40,7 +41,8 @@ async function run(page: Page): Promise<Locator> {
   await openPage(page, `${RENDERERS_FULL}/links.html`);
   const el = page.locator("#links");
   await el.locator(".pg-run").click();
-  await expect(el.locator(".pg-item-code")).toContainText("BETA");
+  // Coloured: it is drawn a second time then.
+  await expect(el.locator(".pg-item-code [class*=pg-t-]", { hasText: "BETA" })).toBeVisible();
   return el;
 }
 
@@ -106,6 +108,19 @@ test("tree and graph nodes link to their ranges; the graph's edges stay inside i
   });
   expect(outside).toEqual([]);
   await expect(el.locator(".pg-graph-edge")).toHaveCount(4);
+
+  // In words: the graph's nodes and edges, and the title an SVG gives itself (WCAG 1.1.1).
+  for (const [name, edges] of [
+    ["alpha", "→ beta → gamma skip"],
+    ["beta", "→ gamma → beta loop"],
+    ["gamma", ""],
+  ] as const) {
+    const button = el.locator(".pg-graph").getByRole("button", { name, exact: true });
+    await expect(button).toHaveAccessibleDescription(edges);
+  }
+  // Each node once: the hidden list describes the buttons.
+  await expect(el.getByRole("listitem").filter({ hasText: "→" })).toHaveCount(0);
+  await expect(el.getByRole("img", { name: "A square in the page's colour" })).toHaveCount(1);
 });
 
 test("diagnostics link to their ranges, and the editor marks tree and graph nodes", async ({
@@ -114,7 +129,7 @@ test("diagnostics link to their ranges, and the editor marks tree and graph node
   const el = await run(page);
   // A diagnostic, output → document.
   const diagnostic = el.locator(".pg-item-diagnostics li");
-  await expect(diagnostic).toContainText("the second line");
+  await expect(diagnostic).toHaveText("2:1 Warning: the second line L2");
   await pointer(diagnostic, "mouseenter");
   await expect(linked(el)).toHaveText("beta");
   await expect(linked(el)).toHaveCSS("border-block-end-style", "solid");
@@ -137,6 +152,47 @@ test("diagnostics link to their ranges, and the editor marks tree and graph node
   await expect(el.locator(".pg-item-diagnostics li.pg-linked")).toContainText("the second line");
   await el.locator(".pg-toolbar").hover();
   await expect(el.locator(".pg-linked")).toHaveCount(0);
+
+  await test.step("by keyboard: each part is a button that scrolls to its code (WCAG 2.1.1, 4.1.2)", async () => {
+    await page.setViewportSize({ width: 800, height: 200 });
+    const line = el.locator(".cm-line", { hasText: "beta" });
+    const named = (name: string | RegExp) => el.getByRole("button", { name, exact: true });
+    const parts = [
+      named("BETA"),
+      // A leaf of the tree and a node of the graph.
+      ...["beta", "beta"].map((name, i) => named(name).nth(i)),
+      named("2:1 Warning: the second line"),
+    ];
+    for (const part of parts)
+      for (const key of ["Enter", "Space"]) {
+        await part.focus();
+        await part.evaluate((e) => e.scrollIntoView({ block: "start" }));
+        await expect(line).not.toBeInViewport();
+        await page.keyboard.press(key);
+        await expect(line).toBeInViewport();
+        await expect(part).toBeFocused();
+        // A ring shows it (WCAG 2.4.7), in a graph the node's own line.
+        const [style, width] = await part.evaluate((e) => {
+          const { outlineStyle } = getComputedStyle(e);
+          const box = e.querySelector(":scope > rect");
+          return [outlineStyle, box && getComputedStyle(box).strokeWidth];
+        });
+        expect(width === null ? style : width).toBe(width === null ? "solid" : "4px");
+      }
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .include("#links")
+      .analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`)).toEqual([]);
+  });
+
+  await test.step("a range of several words is one button, and a blank one none (WCAG 4.1.2)", async () => {
+    await runText(el, "ready steady\n  \ngo");
+    const mapped = el.locator(".pg-item-code [role=button]");
+    await expect(el.locator(".pg-map [class*=pg-t-]")).toHaveCount(3);
+    await expect(mapped).toHaveText(["READY STEADY", "GO"]);
+    await expect(el.locator(".pg-item-code .pg-map")).toHaveCount(3);
+  });
 });
 
 type Links = HTMLElement & {

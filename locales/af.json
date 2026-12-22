@@ -94,6 +94,8 @@
   "refresh": "Verfris",
   "pressRun": "Druk Voer uit.",
   "nothingToShow": "Niks om te wys nie.",
+  "outdated": "Hierdie afvoer is dalk verouderd.",
+  "errorStream": "Foutuitvoer:",
   "layingOutGraph": "Lê die grafiek uit…",
   "downloadSvg": "Laai SVG af",
   "graphLabel_one": "'n Grafiek met {count} knoop",

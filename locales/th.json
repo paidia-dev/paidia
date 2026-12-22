@@ -94,6 +94,8 @@
   "refresh": "รีเฟรช",
   "pressRun": "กด “เรียกใช้”",
   "nothingToShow": "ไม่มีอะไรให้แสดง",
+  "outdated": "เอาต์พุตนี้อาจไม่เป็นปัจจุบัน",
+  "errorStream": "เอาต์พุตข้อผิดพลาด:",
   "layingOutGraph": "กำลังจัดวางกราฟ…",
   "downloadSvg": "ดาวน์โหลด SVG",
   "graphLabel_other": "กราฟที่มี {count} โหนด",

@@ -94,6 +94,8 @@
   "refresh": "Vernieuwen",
   "pressRun": "Druk op Uitvoeren.",
   "nothingToShow": "Niets om te tonen.",
+  "outdated": "Deze uitvoer is mogelijk verouderd.",
+  "errorStream": "Foutuitvoer:",
   "layingOutGraph": "Graaf indelen…",
   "downloadSvg": "SVG downloaden",
   "graphLabel_one": "Een graaf met {count} knoop",

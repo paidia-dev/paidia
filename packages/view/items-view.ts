@@ -97,6 +97,8 @@ export function mountItems(
     translator: () => messages.translator(),
     linker: () => linker,
     output,
+    title: () =>
+      ownOutput ? props.playground?.outputs.find((o) => o.id === output())?.title : undefined,
     items: () => content.items,
     live: (item) => live && !!output() && !!item.id,
     act: (item, action, args, event) =>

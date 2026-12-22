@@ -754,6 +754,11 @@ export const API: ElementApi[] = [
         "",
         "A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160).",
       ),
+      m(
+        "outdated",
+        "",
+        "A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185).",
+      ),
       m("remote", "", "The question whether the code may go to the site's remote, in an output."),
       m("remote-text", "", "Its words, with the host's name."),
       m("remote-send", "", "Its button that agrees and runs."),
@@ -986,6 +991,11 @@ export const API: ElementApi[] = [
         "lacks",
         "",
         "A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160).",
+      ),
+      m(
+        "outdated",
+        "",
+        "A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185).",
       ),
       m("remote", "", "The question whether the code may go to the site's remote, in an output."),
       m("remote-text", "", "Its words, with the host's name."),

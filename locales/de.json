@@ -94,6 +94,8 @@
   "refresh": "Aktualisieren",
   "pressRun": "Drücken Sie „Ausführen“.",
   "nothingToShow": "Nichts anzuzeigen.",
+  "outdated": "Diese Ausgabe ist möglicherweise veraltet.",
+  "errorStream": "Fehlerausgabe:",
   "layingOutGraph": "Graph wird angeordnet…",
   "downloadSvg": "SVG herunterladen",
   "graphLabel_one": "Ein Graph mit einem Knoten",

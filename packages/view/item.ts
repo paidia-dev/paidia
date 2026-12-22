@@ -3,15 +3,16 @@
  * One item in its frame (docs/plan.md D40, D65, D69, D118, D126): what an output pane and
  * `<paidia-items>` draw for each item. The frame keeps what every kind shares: hover and focus
  * on the item mark its source in the editor, `pg-linked` and `pg-marked` follow the document,
- * the item's buttons (`act`). Text without tags and ANSI are drawn here, in the base; any other
- * kind, and text with tags (D95), is a view of its own (`items/`), loaded with the first item of
- * its kind.
+ * the item's buttons (`act`). What a program wrote to its error stream has a hidden word before it,
+ * outside its text, which is copied as the program wrote it (D185). Text without tags and ANSI are
+ * drawn here, in the base; any other kind, and text with tags (D95), is a view of its own
+ * (`items/`), loaded with the first item of its kind.
  */
 import { openEscapeAt, parseAnsi, type Run, sgrAt } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
-import { blocksIn, type Entry, h, frame as nextFrame, set } from "./dom.ts";
+import { blocksIn, type Entry, h, frame as nextFrame, set, setText } from "./dom.ts";
 import { siteViews } from "./site-views.ts";
 import { type Linker, linkState, paintBand } from "./linker.ts";
 import type { ItemView } from "./items/types.ts";
@@ -28,6 +29,8 @@ export interface ItemEnv {
   linker(): Linker | undefined;
   /** The output the items belong to; none where they belong to none. */
   output(): string | undefined;
+  /** That output's title. */
+  title(): string | undefined;
   /** The items shown there, in order. */
   items(): readonly Item[];
   /** Whether the item's buttons work now (its snapshot is live and it has an id). */
@@ -188,6 +191,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   let current = first;
   let kind: string | undefined;
   let text: { content: HTMLElement; sink: ReturnType<typeof textSink> } | undefined;
+  const errorStream = h("span", { class: "pg-sr" });
   const dropText = () => {
     text?.sink.destroy();
     text = undefined;
@@ -236,6 +240,10 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
       body.replaceChildren(content);
     }
     set(text.content, "class", `pg-item pg-item-${ansi ? `ansi pg-${ansi.stream}` : "text"}`);
+    if (ansi?.stream === "stderr") {
+      setText(errorStream, env.translator()("errorStream"));
+      if (!errorStream.parentNode) body.prepend(errorStream);
+    } else errorStream.remove();
     text.sink.update(ansi ? ansi.text : String(item.data));
   }
 

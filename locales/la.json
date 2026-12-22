@@ -94,6 +94,8 @@
   "refresh": "Renova",
   "pressRun": "Preme Exsequere.",
   "nothingToShow": "Nihil ostendendum.",
+  "outdated": "Hic exitus fortasse iam non recens est.",
+  "errorStream": "Exitus errorum:",
   "layingOutGraph": "Graphum disponitur…",
   "downloadSvg": "SVG deprome",
   "graphLabel_one": "Graphum {count} nodi",

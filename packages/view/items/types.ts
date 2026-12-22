@@ -29,6 +29,8 @@ export interface ItemCtx {
    * D95); none where the items belong to no output.
    */
   readonly output: string | undefined;
+  /** That output's title, in the package's words; none where there is none. */
+  readonly title: string | undefined;
   /** The items the item is drawn among, itself included: what is counted over an output (D168). */
   readonly items: readonly Item[];
   /** Runs one of the item's actions; none while the item's buttons are off. */

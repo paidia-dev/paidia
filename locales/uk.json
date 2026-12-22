@@ -94,6 +94,8 @@
   "refresh": "Оновити",
   "pressRun": "Натисніть «Запустити».",
   "nothingToShow": "Немає чого показати.",
+  "outdated": "Можливо, це виведення застаріло.",
+  "errorStream": "Вивід помилок:",
   "layingOutGraph": "Побудова графа…",
   "downloadSvg": "Завантажити SVG",
   "graphLabel_one": "Граф із {count} вузла",

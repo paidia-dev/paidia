@@ -119,6 +119,8 @@ export const english: Readonly<Messages> = Object.freeze({
   refresh: "Refresh",
   pressRun: "Press Run.",
   nothingToShow: "Nothing to show.",
+  outdated: "This output may be out of date.",
+  errorStream: "Error output:",
   layingOutGraph: "Laying out the graph…",
   downloadSvg: "Download SVG",
   graphLabel_one: "A graph of {count} node",

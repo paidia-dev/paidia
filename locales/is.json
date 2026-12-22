@@ -94,6 +94,8 @@
   "refresh": "Uppfæra",
   "pressRun": "Ýttu á Keyra.",
   "nothingToShow": "Ekkert til að sýna.",
+  "outdated": "Þetta úttak gæti verið úrelt.",
+  "errorStream": "Villuúttak:",
   "layingOutGraph": "Raðar upp grafinu…",
   "downloadSvg": "Sækja SVG",
   "graphLabel_one": "Graf með {count} hnúti",

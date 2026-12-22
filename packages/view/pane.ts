@@ -9,7 +9,8 @@
  *
  * Showing an output makes it live (`shown`): a `change` or `demand` output is produced once the
  * engine is ready and it is empty or stale. A `run` output shows "Press Run" until Run fills it.
- * Stale items stay, marked, until replaced. A failure is words in the pane. The page's own copy of
+ * Stale items stay until replaced, under words that say so, unless they are replaced by themselves
+ * (D185). A failure is words in the pane. The page's own copy of
  * the output (`<div slot="output-<id>">`, what a build writes beside the code, D86) shows in the
  * empty pane, so what a reader saw before the element mounted stays until items replace it, and the
  * views those items need have loaded: nothing moves. An output that ran in the page shows its copy
@@ -66,6 +67,19 @@ const ranIn = new WeakMap<Playground, Set<string>>();
 export const hasRun = (pg: Playground, output: string): boolean =>
   ranIn.get(pg)?.has(output) === true;
 
+/**
+ * The line above items that says they may be out of date. It is there while there are items, empty
+ * until it has something to say, so that its words move nothing (docs/plan.md D106, D185).
+ */
+export function datedLine(translator: () => Translator) {
+  // Not for a live region to say: it would talk into the reader's typing.
+  const node = h("p", { class: "pg-dated", part: "outdated", "aria-live": "off" });
+  return {
+    node,
+    draw: (old: boolean) => setText(node, old ? translator()("outdated") : ""),
+  };
+}
+
 /** Whether an item under `root` waits for its view (`item.ts`). */
 export const viewsWait = (root: HTMLElement): boolean => !!root.querySelector("[data-pg-waits]");
 
@@ -99,6 +113,7 @@ export function createPane(options: PaneOptions): Pane {
   const status = h("p", { part: "status" });
   const slot = h("slot", { name: `output-${options.name ?? output}` });
   const degraded = h("p", { class: "pg-note-line", part: "degraded" });
+  const dated = datedLine(options.translator);
   const lead = h("span");
   const list = h("ul");
   const lacking = h("div", { class: "pg-note-line", part: "lacks" }, lead, list);
@@ -145,6 +160,7 @@ export function createPane(options: PaneOptions): Pane {
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "host" }).catch(() => {}),
     siteOwner: () => (foreign() ? undefined : options.owner),
     output: () => output,
+    title: () => pg.outputs.find((o) => o.id === output)?.title,
     items: () => its,
     playground: () => pg,
     viewDrawn: () => {
@@ -227,6 +243,12 @@ export function createPane(options: PaneOptions): Pane {
       lacked.set(words);
       if (!lacking.parentNode) root.insertBefore(lacking, slot);
     } else lacking.remove();
+    if (its.length > 0 || (slotted && !ran.has(output))) {
+      // An output that follows the code is produced again by itself while the engine is there.
+      const follows = triggers.includes("change") && pg.state.engine === "ready";
+      dated.draw(stale && its.length > 0 && !follows);
+      if (!dated.node.parentNode) root.insertBefore(dated.node, slot);
+    } else dated.node.remove();
     const showPlaceholder =
       none &&
       (!slotted || ran.has(output)) &&

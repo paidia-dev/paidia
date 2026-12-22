@@ -30,6 +30,7 @@ import { h, keyedList, set, setText } from "./dom.ts";
 import type { Side } from "./compare.ts";
 import {
   createPane,
+  datedLine,
   hasRun,
   type Pane,
   type PaneOptions,
@@ -178,9 +179,10 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
       role: options.role,
       "aria-labelledby": options.labelledBy,
     },
-    slot,
     head,
+    slot,
   );
+  const dated = datedLine(translator);
   const regions = startRegions(root, options);
   /** The lines said once for all: copies, for a section draws its own again. */
   const lines = keyedList<HTMLElement>(
@@ -227,6 +229,8 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
     const parts = <T extends HTMLElement>(selector: string) =>
       sections.flatMap(({ its }) => [...its.root.querySelectorAll<T>(`:scope > ${selector}`)]);
     const said = parts(":is(.pg-sr, .pg-status, .pg-note-line)");
+    const datings = parts(".pg-dated");
+    for (const line of datings) line.hidden = true;
     const shared = said.filter(
       (line) =>
         line.className === "pg-sr" ||
@@ -255,6 +259,11 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
     const before = !ran && (nothing || !replaced);
     const copied = before && slot.assignedNodes().length > 0;
     slot.hidden = !before;
+    // One line and one place for all, which the page's copy has too.
+    if (copied || datings.length > 0) {
+      dated.draw(datings.some((line) => line.textContent !== ""));
+      if (!dated.node.parentNode) root.insertBefore(dated.node, slot);
+    } else dated.node.remove();
     sections.forEach(({ node, title, one }, index) => {
       node.hidden = copied || !(showing[index]?.length || status(one) === "running");
       setText(title, translator().list(titlesOf(pg.language ?? { outputs: [] }, [nameOf(one)])));

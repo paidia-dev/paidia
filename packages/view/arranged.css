@@ -29,10 +29,16 @@
     color: var(--pg-muted, var(--pgd-muted));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
+  /* Its place reaches into the title's padding. */
+  .pg-sections > .pg-dated {
+    margin: 2px 0 calc(2px - var(--pg-space-2, var(--pgd-space-2)));
+    padding-inline: var(--pg-pad, var(--pgd-pad));
+  }
   .pg-section-title:not([hidden]) + .pg-output {
     padding-top: var(--pg-space-1, var(--pgd-space-1));
     min-height: 0;
   }
+  .pg-sections.pg-bare > .pg-dated,
   .pg-sections.pg-bare > .pg-sections-head > *,
   .pg-sections.pg-bare > .pg-section > .pg-section-title {
     padding-inline: 0;

@@ -94,6 +94,8 @@
   "refresh": "Actualiser",
   "pressRun": "Appuyez sur Exécuter.",
   "nothingToShow": "Rien à afficher.",
+  "outdated": "Cette sortie n’est peut-être plus à jour.",
+  "errorStream": "Sortie d’erreur :",
   "layingOutGraph": "Disposition du graphe…",
   "downloadSvg": "Télécharger le SVG",
   "graphLabel_one": "Un graphe à {count} nœud",

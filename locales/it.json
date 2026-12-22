@@ -94,6 +94,8 @@
   "refresh": "Aggiorna",
   "pressRun": "Premi Esegui.",
   "nothingToShow": "Niente da mostrare.",
+  "outdated": "Questo output potrebbe non essere aggiornato.",
+  "errorStream": "Output di errore:",
   "layingOutGraph": "Disposizione del grafo…",
   "downloadSvg": "Scarica SVG",
   "graphLabel_one": "Grafo con {count} nodo",

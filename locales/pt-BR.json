@@ -94,6 +94,8 @@
   "refresh": "Atualizar",
   "pressRun": "Pressione Executar.",
   "nothingToShow": "Nada para mostrar.",
+  "outdated": "Esta saída pode estar desatualizada.",
+  "errorStream": "Saída de erro:",
   "layingOutGraph": "Organizando o grafo…",
   "downloadSvg": "Baixar SVG",
   "graphLabel_one": "Um grafo de {count} nó",

@@ -152,6 +152,13 @@ export interface ItemWords {
   /** Said before a verdict's name (screen readers); English by default. */
   passed: string;
   failed: string;
+  /** Before a problem's message: how grave it is; English by default. */
+  error: string;
+  warning: string;
+  information: string;
+  hint: string;
+  /** Said before what a program wrote to its error stream (screen readers); English by default. */
+  errorStream: string;
   /** Under the `alt` of an image with too many pixels; none by default. */
   imageTooLarge: string;
 }
@@ -184,6 +191,18 @@ export interface ItemsHtmlOptions {
 const preText = (html: string): string => (html.startsWith("\n") ? `\n${html}` : html);
 
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
+const SAID = ["error", "error", "warning", "information", "hint"] as const;
+/** The words without the page's: those of the English catalogue. */
+const ENGLISH: ItemWords = {
+  passed: "passed",
+  failed: "failed",
+  error: "Error:",
+  warning: "Warning:",
+  information: "Information:",
+  hint: "Hint:",
+  errorStream: "Error output:",
+  imageTooLarge: "",
+};
 const MAX_DEPTH = 64;
 
 function treeHtml(node: Tree, depth: number): string {
@@ -199,7 +218,7 @@ function treeHtml(node: Tree, depth: number): string {
 
 /** One checked item as HTML ("" for a kind not drawn). */
 function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undefined): string {
-  const words = { passed: "passed", failed: "failed", imageTooLarge: "", ...options.words };
+  const words = { ...ENGLISH, ...options.words };
   switch (item.kind) {
     case "text/plain":
       return `<pre class="pg-item pg-item-text">${preText(escapeText(String(item.data)))}</pre>`;
@@ -212,7 +231,10 @@ function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undef
             : escapeText(r.text),
         )
         .join("");
-      return `<pre class="pg-item pg-item-ansi pg-${stream === "stderr" ? "stderr" : "stdout"}">${preText(runs)}</pre>`;
+      if (stream !== "stderr")
+        return `<pre class="pg-item pg-item-ansi pg-stdout">${preText(runs)}</pre>`;
+      // The word is outside the program's own text, as in the pane (D185).
+      return `<span class="pg-sr">${escapeText(words.errorStream)}</span><pre class="pg-item pg-item-ansi pg-stderr">${preText(runs)}</pre>`;
     }
     case "application/vnd.playground.code+json": {
       const { language, text } = item.data as KindData<"application/vnd.playground.code+json">;
@@ -234,7 +256,7 @@ function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undef
         .map((d) => {
           // The page's view makes a link of a code that a page describes; here it is text (D169).
           const code = String(d.code ?? "");
-          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> <span class="pg-message">${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
+          return `<li class="pg-severity-${SEVERITY[d.severity ?? 1]}"><span class="pg-place">${d.range.start.line + 1}:${d.range.start.character + 1}</span> <span class="pg-severity">${escapeText(words[SAID[d.severity ?? 1] ?? "error"])}</span> <span class="pg-message">${escapeText(d.message)}</span>${code && ` <span class="pg-diagnostic-code">${escapeText(code)}</span>`}</li>`;
         })
         .join("")}</ul>`;
     case "application/vnd.playground.verdicts+json":

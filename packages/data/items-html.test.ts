@@ -34,7 +34,7 @@ describe("itemsToHtml", () => {
       { kind: "text/x-ansi", data: { stream: "stderr", text: "a\u001b[31m<b>\u001b[0m" } },
     ]);
     expect(html).toBe(
-      '<pre class="pg-item pg-item-ansi pg-stderr">a<span class="pg-ansi-fg-1">&lt;b&gt;</span></pre>',
+      '<span class="pg-sr">Error output:</span><pre class="pg-item pg-item-ansi pg-stderr">a<span class="pg-ansi-fg-1">&lt;b&gt;</span></pre>',
     );
     expect(html).not.toContain("style=");
   });
@@ -81,7 +81,9 @@ describe("itemsToHtml", () => {
     ]);
     expect(html).toContain('<th scope="col">a&lt;</th>');
     expect(html).toContain("<td>1</td><td></td><td>x&amp;</td>");
-    expect(html).toContain('<li class="pg-severity-warning"><span class="pg-place">2:3</span>');
+    expect(html).toContain(
+      '<li class="pg-severity-warning"><span class="pg-place">2:3</span> <span class="pg-severity">Warning:</span> ',
+    );
     // A code that a page describes is text in the static copy (D169).
     expect(html).toContain(
       '<span class="pg-message">&lt;bad&gt;</span> <span class="pg-diagnostic-code">E&lt;1&gt;</span></li>',
@@ -92,12 +94,19 @@ describe("itemsToHtml", () => {
     expect(html).toContain('<li class="pg-kind-x"><span class="pg-tree-leaf">leaf&lt;</span></li>');
   });
 
-  test("verdict words come from the page's language", () => {
+  test("a verdict, a problem and the error stream are told in the words of the page's language", () => {
+    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
     const html = itemsToHtml(
-      [{ kind: "application/vnd.playground.verdicts+json", data: [{ name: "a", ok: true }] }],
-      { words: { passed: "bestanden" } },
+      [
+        { kind: "application/vnd.playground.verdicts+json", data: [{ name: "a", ok: true }] },
+        { kind: "application/vnd.playground.diagnostics+json", data: [{ range, message: "m" }] },
+        { kind: "text/x-ansi", data: { stream: "stderr", text: "t" } },
+      ],
+      { words: { passed: "bestanden", error: "Fehler:", errorStream: "<Fehlerausgabe>:" } },
     );
     expect(html).toContain('<span class="pg-sr">bestanden</span>');
+    expect(html).toContain('<span class="pg-severity">Fehler:</span>');
+    expect(html).toContain('<span class="pg-sr">&lt;Fehlerausgabe&gt;:</span><pre');
   });
 
   test("code is highlighted by the caller's tokens, its language class cut to a name", () => {

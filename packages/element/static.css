@@ -498,7 +498,8 @@
     display: block;
     box-sizing: border-box;
     min-height: var(--_ctl);
-    margin: calc(-1 * var(--_s3)) calc(-1 * var(--_px)) var(--_s3);
+    /* Below it, as in the pane, the place of the line that says the output may be out of date (D185). */
+    margin: calc(-1 * var(--_s3)) calc(-1 * var(--_px)) calc(1.3em + 4px);
     padding-bottom: var(--pg-border-width, var(--pgd-border-width));
     border-bottom: var(--_line);
     font-family: var(--pg-font, var(--pgd-font));
@@ -514,6 +515,22 @@
     @media print {
       overflow-wrap: anywhere;
     }
+  }
+  /* Words for a screen reader alone, as in the pane (docs/plan.md D185). */
+  .pg-static-output .pg-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* The error stream's sign, as the pane draws it. */
+  .pg-static-output .pg-stderr {
+    border-inline-start: 2px solid;
+    padding-inline-start: var(--pg-space-2, var(--pgd-space-2));
   }
   /* As the pane's tables on paper (`playground.css`). */
   @media print {
@@ -547,7 +564,7 @@
       var(--pg-space-3, var(--pgd-space-3));
   }
   .pg-static-output > .pg-section:first-child {
-    margin-top: calc(-1 * var(--pg-space-3, var(--pgd-space-3)));
+    margin-top: calc(-1 * var(--pg-space-2, var(--pgd-space-2)));
   }
   .pg-static-output > .pg-section:last-child {
     margin-bottom: calc(-1 * var(--pg-space-3, var(--pgd-space-3)));

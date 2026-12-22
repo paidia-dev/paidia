@@ -202,7 +202,10 @@
   }
 
   /*! required:begin */
+  /* Words for a screen reader alone: never in what a reader selects and copies (docs/plan.md D185). */
   .pg-sr {
+    -webkit-user-select: none;
+    user-select: none;
     position: absolute;
     width: 1px;
     height: 1px;
@@ -590,6 +593,22 @@
     color: var(--pg-muted, var(--pgd-muted));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
+  /* Its place is most of the pane's padding: with no words it is hardly to be seen (docs/plan.md D185). */
+  .pg-dated {
+    margin: calc(2px - var(--pg-space-3, var(--pgd-space-3))) 0 2px;
+    color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    min-height: 1lh;
+    line-height: 1.3;
+  }
+  @media print {
+    .pg-dated:empty {
+      display: none;
+    }
+  }
+  .pg-bare > .pg-dated {
+    margin-top: 2px;
+  }
   .pg-status-failed,
   .pg-status-timeout,
   .pg-output .pg-status-failed,
@@ -783,6 +802,8 @@
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
     line-height: var(--pg-line-height, var(--pgd-line-height));
     white-space: pre-wrap;
+    /* A long word goes on in the next line; a table or a graph scrolls. */
+    overflow-wrap: break-word;
     overflow-x: auto;
   }
   .pg-item-frame:last-child .pg-item:last-child {
@@ -796,6 +817,11 @@
   .pg-severity-error,
   .pg-fail {
     color: var(--pg-error, var(--pgd-error));
+  }
+  /* The error stream's sign that is no colour, as the static copy draws it (docs/plan.md D185). */
+  .pg-stderr {
+    border-inline-start: 2px solid;
+    padding-inline-start: var(--pg-space-2, var(--pgd-space-2));
   }
   .pg-severity-warning {
     color: var(--pg-warning, var(--pgd-warning));
@@ -1026,7 +1052,6 @@
   summary.pg-linkable:focus-visible,
   summary.pg-linked,
   .pg-item-diagnostics li.pg-linkable:hover,
-  .pg-item-diagnostics li.pg-linkable:focus-visible,
   .pg-item-diagnostics li.pg-linked {
     background: var(--pg-linked, var(--pgd-linked));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
@@ -1034,6 +1059,10 @@
   .pg-map,
   .pg-linkable {
     cursor: pointer;
+  }
+  /* What can be pressed in a line is 24 px from what can in the next (WCAG 2.5.8). */
+  .pg-item-code:has(.pg-map) > code {
+    line-height: max(1lh, 24px);
   }
   /* Marks the page keeps (`el.mark`, D52), and items linked through their source. */
   .pg-map.pg-marked,

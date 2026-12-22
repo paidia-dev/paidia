@@ -2,14 +2,14 @@
 /**
  * Code, highlighted by its language's grammar (docs/protocol.md §5.3, docs/plan.md D112, D126),
  * shown as plain text while the grammar loads. Its `mappings` link ranges of this text with
- * ranges of the document, both ways: hovering a mapped piece marks its document range (a click
- * scrolls to it), and the pointer over the document marks the pieces mapped from there. Its tags
- * (D95) are pointed at as a tagged text's are, by `view-tags.ts`, fetched with the first code item
- * that has tags.
+ * ranges of the document, both ways: hovering a mapped range marks its document range (a click,
+ * Enter or Space scrolls to it), and the pointer over the document marks the ranges mapped from
+ * there. Its tags (D95) are pointed at as a tagged text's are, by `view-tags.ts`, fetched with the
+ * first code item that has tags.
  */
 import { offsetIn } from "../../core/ranges.ts";
 import type { Item, KindData } from "../../protocol/index.ts";
-import { h } from "../dom.ts";
+import { h, set } from "../dom.ts";
 import { linkState, paintBand } from "../linker.ts";
 import type { ItemViewFactory } from "./types.ts";
 import type { Tagger } from "./view-tags.ts";
@@ -25,40 +25,40 @@ type Code = KindData<"application/vnd.playground.code+json">;
 const TAGS = { load: () => import("./view-tags.ts") };
 
 /**
- * Splits the text nodes under `root` at the mappings' ranges (offsets in the text `root` shows)
- * and wraps each mapped piece in a `<span class="pg-map">` whose `data-maps` lists the mappings
- * it is in. Only text is split: the highlighter's spans stay as they were.
+ * Wraps each mapped range of the text under `root` (offsets in it) in one `<span class="pg-map">`,
+ * whose `data-maps` lists the mappings it is in: a button, whose name is its text, but for blanks
+ * alone. `root` holds text and the highlighter's spans of it, one deep: a span that a range begins or
+ * ends in is cut in two. Where ranges overlap, each part with mappings of its own is a button.
  */
 export function wrapMappings(root: Element, ranges: readonly { from: number; to: number }[]): void {
   const cuts = [...new Set(ranges.flatMap((r) => [r.from, r.to]))].sort((a, b) => a - b);
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const texts: Text[] = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n as Text);
-  let offset = 0;
-  for (const node of texts) {
-    const start = offset;
-    offset += node.data.length;
-    const pieces: Text[] = [];
-    let rest = node;
-    let restStart = start;
-    for (const cut of cuts.filter((c) => c > start && c < offset)) {
-      const tail = rest.splitText(cut - restStart);
-      pieces.push(rest);
-      rest = tail;
-      restStart = cut;
-    }
-    pieces.push(rest);
-    let at = start;
-    for (const piece of pieces) {
-      const maps = ranges.flatMap((r, i) => (r.from <= at && at < r.to ? [i] : []));
-      if (maps.length > 0) {
-        const span = h("span", { class: "pg-map", "data-maps": maps.join(" "), tabindex: 0 });
-        piece.replaceWith(span);
-        span.append(piece);
+  const drawn = document.createDocumentFragment();
+  let into: Node = drawn;
+  let key = "";
+  let at = 0;
+  for (const node of root.childNodes) {
+    const text = node.textContent ?? "";
+    const start = at;
+    const end = start + text.length;
+    for (const cut of [...cuts.filter((c) => c > start && c < end), end]) {
+      const maps = ranges.flatMap((r, i) => (r.from <= at && at < r.to ? [i] : [])).join(" ");
+      if (maps !== key) {
+        key = maps;
+        into = maps ? h("span", { class: "pg-map", "data-maps": maps }) : drawn;
+        if (maps) drawn.appendChild(into);
       }
-      at += piece.data.length;
+      const piece = node.cloneNode();
+      piece.textContent = text.slice(at - start, cut - start);
+      into.appendChild(piece);
+      at = cut;
     }
   }
+  for (const map of drawn.children)
+    if (map.matches(".pg-map") && map.textContent?.trim()) {
+      set(map, "role", "button");
+      set(map, "tabindex", 0);
+    }
+  root.replaceChildren(drawn);
 }
 
 const view: ItemViewFactory = (host, first, ctx) => {
@@ -75,7 +75,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
 
   const mappings = () => data?.mappings ?? [];
 
-  /** Sets the classes of the mapped pieces: hovered here or linked now, and marked. */
+  /** Sets the classes of the mapped ranges: hovered here or linked now, and marked. */
   function refresh(): void {
     const states = mappings().map((m) => linkState(ctx.linker, m.to));
     for (const span of code.querySelectorAll<HTMLElement>(".pg-map")) {
@@ -96,7 +96,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
     }
   }
 
-  /** Puts the text in, wrapping its mapped pieces once the highlighting is in. */
+  /** Puts the text in, its mapped ranges wrapped. */
   function put(content: Node): void {
     if (!data) return;
     code.replaceChildren(content);
@@ -114,6 +114,9 @@ const view: ItemViewFactory = (host, first, ctx) => {
       void TAGS.load().then((m) => {
         if (data !== now || !m.taggable(ctx, current)) return;
         m.wrapTags(code, tags ?? []);
+        // A tag is a button itself, and none may stand in another: its range is worked through it.
+        for (const span of code.querySelectorAll(".pg-map:has(.pg-tag)"))
+          for (const name of ["role", "tabindex"]) span.removeAttribute(name);
         tagging ??= m.tagger(host, pre, ctx, () => current);
         tagging.drawn();
       });
@@ -155,7 +158,10 @@ const view: ItemViewFactory = (host, first, ctx) => {
   });
   code.addEventListener("keydown", (e) => {
     const maps = mapsAt(e.target);
-    if (e.key === "Enter" && maps.length > 0) show(maps, true);
+    if ((e.key !== "Enter" && e.key !== " ") || maps.length === 0) return;
+    // Space would scroll the page.
+    e.preventDefault();
+    show(maps, true);
   });
 
   return {

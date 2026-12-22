@@ -166,7 +166,7 @@ test("the build runs a session's cells as the page reads them, and its results a
   });
 
   await test.step("a place in the result is the line of the code, whatever it builds on", async () => {
-    await expect(place).toHaveText("5:1 no");
+    await expect(place).toHaveText("5:1 Error: no");
     await place.hover();
     await expect(exact.locator(".cm-content .pg-linked")).toHaveText("!");
   });
@@ -184,7 +184,7 @@ test("the build runs a session's cells as the page reads them, and its results a
     await expect(exact.locator(".pg-output")).toContainText("session read: run 3");
     for (const word of ["w: defined", "v: defined", "x: undefined"])
       await expect(exact.locator(".pg-output")).toContainText(word);
-    await expect(place).toHaveText("5:1 no");
+    await expect(place).toHaveText("5:1 Error: no");
   });
 });
 

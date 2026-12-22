@@ -94,6 +94,8 @@
   "refresh": "تحديث",
   "pressRun": "اضغط «تشغيل».",
   "nothingToShow": "لا شيء للعرض.",
+  "outdated": "قد يكون هذا المخرج قديمًا.",
+  "errorStream": "مخرجات الخطأ:",
   "layingOutGraph": "جارٍ ترتيب الرسم البياني…",
   "downloadSvg": "تنزيل SVG",
   "graphLabel_zero": "رسم بياني بلا عقد",

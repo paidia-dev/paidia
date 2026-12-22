@@ -63,6 +63,9 @@ export async function mountItemView(
     get output() {
       return env.output();
     },
+    get title() {
+      return env.title();
+    },
     get items() {
       return env.items();
     },

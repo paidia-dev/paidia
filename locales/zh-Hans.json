@@ -94,6 +94,8 @@
   "refresh": "刷新",
   "pressRun": "请按“运行”。",
   "nothingToShow": "没有可显示的内容。",
+  "outdated": "此输出可能已过时。",
+  "errorStream": "错误输出：",
   "layingOutGraph": "正在计算图的布局…",
   "downloadSvg": "下载 SVG",
   "graphLabel_other": "包含 {count} 个节点的图",

@@ -94,6 +94,8 @@
   "refresh": "Uppdatera",
   "pressRun": "Tryck på Kör.",
   "nothingToShow": "Inget att visa.",
+  "outdated": "Den här utdatan kan vara inaktuell.",
+  "errorStream": "Felutdata:",
   "layingOutGraph": "Beräknar grafens layout…",
   "downloadSvg": "Ladda ner SVG",
   "graphLabel_one": "En graf med {count} nod",

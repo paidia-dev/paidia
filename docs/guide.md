@@ -157,6 +157,7 @@ would not load.
 
 - `alt` says what the image shows, for readers who do not see it and for the page's text copies: take
   it from the program (a plot's title), else name what made it. `""` is for decoration only.
+- An SVG says the same in a `<title>`, the first child of its root.
 - `width` and `height` are the box in CSS pixels, both or neither. Without them it is the file's own
   size, so give them for an image drawn at twice the density, and for a JPEG that its EXIF data
   turns: the page reads the size before the turn, so the box would change when the image loads.

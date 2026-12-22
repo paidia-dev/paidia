@@ -153,6 +153,8 @@
     content: attr(data-pg-band);
     margin-inline-start: 0.2em;
     font-size: 0.7em;
+    /* Raised, it makes its line no higher. */
+    line-height: 0;
     vertical-align: super;
   }
   @media (forced-colors: active) {

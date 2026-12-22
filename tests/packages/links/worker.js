@@ -1,10 +1,10 @@
 // Outputs that link to the document, for the browser tests (docs/plan.md
 // D39). Run gives, for a document of lines:
-// - code: each line upper-cased, mapped to its line (`mappings`), the item's
-//   `source` the first line;
+// - code: each line upper-cased, each word of it a token, mapped to its line (`mappings`), the
+//   item's `source` the first line;
 // - a tree and a graph with a node per line (`range`), the graph with a
 //   rank-skipping edge and a self-loop;
-// - an SVG filled with the page's foreground colour;
+// - an SVG filled with the page's foreground colour, with a title;
 // - a diagnostic on the second line, whose code a page describes, and one on the fourth, whose
 //   description is no link, and one per line `!{…}`, whose JSON is what it adds (D169);
 // - the run's args, if the page gave any (D52);
@@ -36,7 +36,7 @@ function items(text) {
       kind: "application/vnd.playground.code+json",
       source: lineRange(0, lines[0]),
       data: {
-        language: "text",
+        language: "links",
         text: text.toUpperCase(),
         mappings: lines.map(function (line, i) {
           return { from: lineRange(i, line), to: lineRange(i, line) };
@@ -56,7 +56,7 @@ function items(text) {
     {
       kind: "image/svg+xml",
       data:
-        '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="var(--pg-fg, #ff00ff)"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><title>A square in the page\'s colour</title><rect width="20" height="20" fill="var(--pg-fg, #ff00ff)"/></svg>',
     },
     {
       kind: "application/vnd.links.steps+json",

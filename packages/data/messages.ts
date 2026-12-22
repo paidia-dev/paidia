@@ -112,7 +112,7 @@ export interface Messages {
   degraded: string;
   /** Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser. */
   variantLacks: string;
-  /** Name of the row of tabs, one per output. @max 18 */
+  /** Name of the row of tabs, one per output, and of a frame that shows one: the word for a program's outputs, not "tabs". @max 18 */
   outputsLabel: string;
   /** Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. @max 32 */
   filesLabel: string;
@@ -216,6 +216,10 @@ export interface Messages {
   pressRun: string;
   /** Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. */
   nothingToShow: string;
+  /** Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. @max 60 */
+  outdated: string;
+  /** Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. @max 30 */
+  errorStream: string;
   /** Shown while a graph is laid out. */
   layingOutGraph: string;
   /** Button that saves a graph as an image file. @max 22 */

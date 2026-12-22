@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { afterEach, expect, test, vi } from "vitest";
-import { graphNode } from "./view-graph.ts";
+import { graphList, graphNode } from "./view-graph.ts";
 
 /** Just enough of a document for `s()`: elements that keep their attributes. */
 function fakeDocument() {
@@ -33,4 +33,35 @@ test("a graph node's kind is one class token", () => {
     ).getAttribute("class");
   expect(classOf("a b")).toBe("pg-graph-node pg-kind-ab");
   expect(classOf(undefined)).toBe("pg-graph-node");
+});
+
+// A picture's words for who does not see it (WCAG 1.1.1): every node, and where its edges go.
+test("a graph's list says each node and what its edges go to, each word of the package isolated", () => {
+  type Said = { name: string; text: string; children: Said[] };
+  const node = (name: string, text = ""): Said & Record<string, unknown> => {
+    const children: Said[] = [];
+    return {
+      name,
+      text,
+      children,
+      hasAttribute: () => false,
+      getAttribute: () => null,
+      setAttribute: () => {},
+      appendChild: (child: Said) => children.push(child),
+    };
+  };
+  vi.stubGlobal("document", {
+    createElement: (name: string) => node(name),
+    createTextNode: (text: string) => node("", text),
+  });
+  const read = ({ name, text, children }: Said): string =>
+    name ? `<${name}>${children.map(read).join("")}</${name}>` : text;
+  const nodes = ["a", "b"].map((id) => ({ id, label: `n${id}` }));
+  const edges = [
+    { from: "a", to: "b", label: "goes" },
+    { from: "a", to: "a" },
+  ];
+  expect(read(graphList({ nodes, edges } as never) as unknown as Said)).toBe(
+    "<ul><li><bdi>na</bdi><ul><li>→ <bdi>nb</bdi> <bdi>goes</bdi></li><li>→ <bdi>na</bdi></li></ul></li><li><bdi>nb</bdi></li></ul>",
+  );
 });
