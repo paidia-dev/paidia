@@ -68,6 +68,8 @@ export const storage = coreFeature({
     let pending = false;
     /** A Reset reads and deletes the entry: a save waits, or it would be deleted too. */
     let forgetting: Promise<unknown> | undefined;
+    /** Counts the edits and what the store is asked to forget: a Reset undone gives way to them. */
+    let asked = 0;
     let pageListeners: (() => void) | undefined;
 
     /** Saves at once when the page becomes hidden, and on `pagehide`: the last events a page reliably sees. */
@@ -88,6 +90,7 @@ export const storage = coreFeature({
     function scheduleSave(): void {
       if (!store || !key) return;
       pending = true;
+      asked++;
       clearTimeout(saveTimer);
       saveTimer = setTimeout(() => void flush(), SAVE_MS);
     }
@@ -116,31 +119,37 @@ export const storage = coreFeature({
     async function clearStored(): Promise<void> {
       clearTimeout(saveTimer);
       pending = false;
+      asked++;
       if (store && key) await store.delete(key).catch(() => {});
     }
 
     /**
-     * Forgets what is kept under the key, and gives what puts it back at once (D171): the edits
-     * that waited to be saved, or the entry as it was, which is another text than the code where a
-     * link's took its place.
+     * Forgets what is kept under the key, and gives what puts it back (D171): the edits that waited
+     * to be saved, or the entry as it was, which is another text than the code where a link's took
+     * its place. A slow store may still be forgetting when the Reset is undone: what the reader has
+     * typed, reset or opened by then stands.
      */
     async function forget(): Promise<(() => Promise<void>) | undefined> {
-      const [from, under, mine] = [store, key, ours];
-      if (pending) {
-        await clearStored();
-        return () => {
-          pending = true;
-          return flush();
-        };
-      }
+      const [from, under, mine, waited] = [store, key, ours, pending];
+      clearTimeout(saveTimer);
+      pending = false;
+      const turn = ++asked;
       if (!from || !under) return undefined;
-      const entry = await from.load(under).catch(() => undefined);
+      const entry = waited ? undefined : await from.load(under).catch(() => undefined);
       await from.delete(under).catch(() => {});
+      if (waited)
+        return async () => {
+          if (turn !== asked || store !== from || key !== under) return;
+          pending = true;
+          await flush();
+        };
       if (!entry) return undefined;
       const { version: _, provenance, ...program } = own(entry);
       // A site's store is never told "reader", as in `flush()`.
       const says = provenance && (provenance === "foreign" || mine) ? { provenance } : {};
-      return async () => void (await from.save(under, { ...program, ...says }).catch(() => {}));
+      return async () => {
+        if (turn === asked) await from.save(under, { ...program, ...says }).catch(() => {});
+      };
     }
 
     async function openKey(opened: string, fallback: string): Promise<void> {

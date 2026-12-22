@@ -118,8 +118,9 @@ costs your visitors and when not to: [sites.md](sites.md#ready-before-the-reader
 
 `reset()` puts the page's text back, and `undoReset()` what it replaced, while
 `snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry
-(D171). A feature that forgets something on a reset (`host.onReset`) returns a function that puts it
-back.
+(D171). Setting the code (`pg.code = …`) ends that, for a page that several readers share. A feature
+that forgets something on a reset (`host.onReset`) returns a function that puts it back, and nothing
+where there was nothing to forget: a function says that the Reset can be undone.
 
 ## Queries without a view
 

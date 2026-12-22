@@ -512,15 +512,21 @@ export class Model extends EventTarget {
       this.#replace(before.code, before.provenance, false);
     } finally {
       // An editor threw, or an extension of the site's kept the text out: it can still be undone.
-      if (this.code !== before.code) document.beforeReset = before;
+      if (this.code !== before.code) {
+        document.beforeReset = before;
+        touched(this.#m);
+      }
     }
     if (this.code !== before.code) return false;
-    // The last taken away is the first put back; what is there already, before anything else runs.
-    const undos = before.undos.reverse();
-    for (const undo of undos) if (typeof undo === "function") void undo();
+    // The last taken away is the first put back, each by itself: one that throws, or whose feature
+    // still waits for something, holds up no other.
+    const given = before.undos
+      .reverse()
+      .map(async (undo) =>
+        typeof undo === "function" ? undo() : (await undo?.catch(() => undefined))?.(),
+      );
     touched(this.#m);
-    for (const undo of undos)
-      if (undo instanceof Promise) await (await undo.catch(() => undefined))?.();
+    await Promise.all(given);
     return true;
   }
 

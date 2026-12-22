@@ -19,7 +19,7 @@ import { noStorage, type Program, type Storage } from "../storage.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
 import { textSince } from "./since.ts";
-import type { CodeChange } from "./feature.ts";
+import type { CodeChange, ResetUndo } from "./feature.ts";
 import type { CellsKeys, InputKeys, LspKeys, PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -544,9 +544,10 @@ describe("a Reset undone (D171)", () => {
     expect(model.code).toBe("b");
   });
 
-  it("puts the stored entry back at once, as it was, and tells a site's store of no reader", async () => {
+  /** A playground of the reader's program `mine` in a site's store that deletes when `forget()` lets it. */
+  const stored = async () => {
     const entries = new Map<string, Program>();
-    let slow = () => {};
+    const asked: (() => void)[] = [];
     const store: Storage = {
       ...noStorage(),
       load: async (key) => entries.get(key),
@@ -555,24 +556,33 @@ describe("a Reset undone (D171)", () => {
         return { key, updated: "" };
       },
       delete: async (key) => {
-        await new Promise<void>((resolve) => (slow = resolve));
+        await new Promise<void>((resolve) => asked.push(resolve));
         entries.delete(key);
       },
     };
-    const mine = { language: "toy", files: [{ name: "main", text: "mine" }] };
-    entries.set("k", { ...mine, provenance: "reader", meta: { title: "T" } });
+    const program = (text: string) => ({ language: "toy", files: [{ name: "main", text }] });
+    entries.set("k", { ...program("mine"), provenance: "reader", meta: { title: "T" } });
+    entries.set("other", program("other"));
     const { model } = rig({ storage: store, storageKey: "k" });
     const page = siteEditor();
     model.use(storage);
     await vi.waitFor(() => expect(model.code).toBe("mine"));
     await model.attach({} as HTMLElement, { editor: page.make });
-    const kept = () => entries.get("k");
     /** A turn: the store was asked to delete, and has not yet. */
     const turn = () => new Promise((resolve) => setTimeout(resolve));
+    const forget = async () => {
+      await turn();
+      for (const done of asked.splice(0)) done();
+      await turn();
+    };
+    return { model, page, entries, program, turn, forget, kept: () => entries.get("k") };
+  };
+
+  it("puts the stored entry back at once, as it was, and tells a site's store of no reader", async () => {
+    const { model, page, program, forget, kept } = await stored();
     const reset = async () => {
       const done = model.reset();
-      await turn();
-      slow();
+      await forget();
       await done;
       expect(kept()).toBeUndefined();
     };
@@ -581,7 +591,7 @@ describe("a Reset undone (D171)", () => {
     await reset();
     await model.undoReset();
     expect(model.snapshot).toMatchObject({ code: "link", provenance: "foreign" });
-    expect(kept()).toEqual({ ...mine, meta: { title: "T" } });
+    expect(kept()).toEqual({ ...program("mine"), meta: { title: "T" } });
     // An edit that waited to be saved, of the stranger's text: stored now, and as theirs.
     page.type("!");
     await reset();
@@ -593,10 +603,39 @@ describe("a Reset undone (D171)", () => {
     page.type("b");
     const saved = (await model.feature("storage")).flush();
     model.code = "other";
-    await turn();
-    slow();
+    await forget();
     await Promise.all([done, saved]);
     expect(kept()).toMatchObject({ files: [{ text: "ab" }] });
+  });
+
+  it("gives way to what the reader did while a slow store still forgot", async () => {
+    type Made = Awaited<ReturnType<typeof stored>>;
+    /** Reset and undone with the store still forgetting, the entry or an edit that waited; then `act`. */
+    const during = async (edit: string, act: (made: Made) => unknown) => {
+      const made = await stored();
+      if (edit) made.page.type(edit);
+      void made.model.reset();
+      await made.turn();
+      void made.model.undoReset();
+      await act(made);
+      await made.forget();
+      await made.forget();
+      return made;
+    };
+    const typed = await during("", async ({ model, page }) => {
+      page.type("?");
+      void (await model.feature("storage")).flush();
+    });
+    expect(typed.kept()).toMatchObject({ files: [{ text: "mine?" }] });
+    for (const edit of ["", "!"]) {
+      const again = await during(edit, ({ model }) => void model.reset());
+      expect([again.model.code, again.kept()]).toEqual(["a", undefined]);
+    }
+    const opened = await during("!", ({ model }) => {
+      void model.installed("storage")?.openKey("other", "");
+    });
+    await vi.waitFor(() => expect(opened.model.code).toBe("other"));
+    expect(opened.entries.get("other")).toEqual(opened.program("other"));
   });
 
   it("asks each feature to put back what it took away, the last first", async () => {
@@ -615,12 +654,61 @@ describe("a Reset undone (D171)", () => {
     feature("acme.late", true);
     feature("acme.one", false);
     feature("acme.two", false);
-    await model.reset();
+    // One that failed at the Reset has nothing to put back, and is no trouble to the undo.
+    const failed = Promise.reject(new Error("gone"));
+    model.use({ name: "acme.failed", install: (host) => void host.onReset(() => failed) });
+    await expect(model.reset()).rejects.toThrow("gone");
     expect(await model.undoReset()).toBe(true);
     expect(told).toEqual([
       ...["acme.late took", "acme.one took", "acme.two took"],
       ...["acme.two put back", "acme.one put back", "acme.late put back"],
     ]);
+  });
+
+  it("asks each, whatever another does: one that throws at the Reset or the undo, or never ends", async () => {
+    const { model } = rig();
+    const told: string[] = [];
+    const never = () => new Promise<never>(() => {});
+    const fails = (what: string) => (): never => {
+      throw new Error(what);
+    };
+    const hooks: (() => ResetUndo | Promise<ResetUndo>)[] = [
+      fails("the hook"),
+      async () => () => void told.push("late"),
+      () => () => void told.push("at once"),
+      async () => never,
+      () => fails("the undo"),
+    ];
+    for (const [i, hook] of hooks.entries())
+      model.use({ name: `acme.hook${i}`, install: (host) => void host.onReset(hook) });
+    await expect(model.reset()).rejects.toThrow("the hook");
+    await expect(model.undoReset()).rejects.toThrow("the undo");
+    await vi.waitFor(() => expect(told).toEqual(["at once", "late"]));
+  });
+
+  it("can be tried again where an extension of the editor kept the text out, and in a playground made read-only", async () => {
+    const { model } = rig();
+    const page = siteEditor();
+    let out = false;
+    await model.attach({} as HTMLElement, {
+      editor: (given) => {
+        const made = page.make(given);
+        const { setText } = made;
+        return Object.assign(made, {
+          setText: (text: string) => void (out || setText(text)),
+          setReadOnly: () => {},
+        });
+      },
+    });
+    page.type("b");
+    await model.reset();
+    out = true;
+    expect(await model.undoReset()).toBe(false);
+    expect(model.snapshot).toMatchObject({ code: "a", canUndoReset: true });
+    out = false;
+    model.update({ readOnly: true });
+    expect(await model.undoReset()).toBe(true);
+    expect(model.snapshot).toMatchObject({ code: "ab", provenance: "reader", canUndoReset: false });
   });
 });
 
@@ -630,6 +718,7 @@ describe("the editor's history (D171)", () => {
     expect(model.snapshot.history).toBeUndefined();
     const page = siteEditor();
     const steps: string[] = [];
+    let redoable = false;
     await model.attach({} as HTMLElement, {
       editor: (given) =>
         Object.assign(page.make(given), {
@@ -638,7 +727,9 @@ describe("the editor's history (D171)", () => {
             get undoable() {
               return page.text() !== "a";
             },
-            redoable: false,
+            get redoable() {
+              return redoable;
+            },
             undo: () => void steps.push("undo"),
             redo: () => void steps.push("redo"),
           },
@@ -652,8 +743,9 @@ describe("the editor's history (D171)", () => {
     page.type("c");
     expect(model.snapshot.history).toBe(history);
     expect([model.undo(), model.redo()]).toEqual([true, false]);
+    redoable = true;
     model.update({ readOnly: true });
-    expect(model.undo()).toBe(false);
+    expect([model.undo(), model.redo()]).toEqual([false, false]);
     expect(steps).toEqual(["undo"]);
     model.detach();
     expect(model.snapshot.history).toBeUndefined();

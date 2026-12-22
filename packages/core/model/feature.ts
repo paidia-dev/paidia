@@ -472,8 +472,9 @@ export interface FeatureHost {
    * for what it returns. Used by `input`, `notes`, `session` and `storage`.
    *
    * What it gives, if a function, puts back what the hook took away: `undoReset()` calls it once
-   * the text is back (D171). One given at once, not by a promise, also says that there was something
-   * to take away: the Reset can be undone though the code was the page's already.
+   * the text is back, whatever the other features' do (D171). One given at once, not by a promise,
+   * also says that there was something to take away: the Reset can be undone though the code was the
+   * page's already.
    */
   onReset(hook: () => ResetUndo | Promise<ResetUndo>): Disposer;
   /** Runs once when the model is disposed, before its connection closes. Used by `autorun`, `cells`, `follow`, `lsp`, `marks`, `notes`, `session`, `steps` and `storage`. */

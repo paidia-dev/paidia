@@ -181,6 +181,11 @@ describe("the autorun's run, over a real worker", () => {
     expect(shown).toContain("page input");
     expect(shown).toContain("page-arg");
     expect(shown).not.toContain("typed");
+    // Nobody's act: a Reset can be undone after it as before (D171).
+    await typed.model.reset();
+    await typed.turn();
+    expect(typed.model.output("run").status).toBe("ok");
+    expect(typed.model.snapshot.canUndoReset).toBe(true);
 
     const edited = await echoMarked("autorun-file", "reader");
     // What listens to the run hears it start, and end with the output as it was.
