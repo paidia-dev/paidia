@@ -32,10 +32,12 @@ export type Build = "default" | "network" | "renderers" | "threads";
  * playground ran once, by itself; `waits`: not yet (it is not near); `refused`: the ordinary Run
  * is shown and nothing ran; `asks`: nothing of the reader's (their text, what they typed or chose,
  * an output their view follows) goes to the site's remote before their press, which asks; `eof`:
- * the program reads the end of input, and the reader is not asked for a line.
+ * the program reads the end of input, and the reader is not asked for a line; `starts, told
+ * nothing`: an engine started ahead of the reader (`preload`, D175) waits, no message of the page
+ * went to its worker, and nothing of it shows, until the reader's press.
  * `tests/autorun.spec.ts` and, on a remote, `tests/remote.spec.ts` run it in three browsers.
  */
-export type Refusal = "runs" | "waits" | "refused" | "asks" | "eof";
+export type Refusal = "runs" | "waits" | "refused" | "asks" | "eof" | "starts, told nothing";
 
 export interface RefusalTable {
   build: "autorun";

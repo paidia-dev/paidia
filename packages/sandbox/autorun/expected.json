@@ -12,6 +12,8 @@
     "a foreign package's marked block": "refused",
     "Save-Data": "refused",
     "sandbox.autorun off": "refused",
+    "an engine started ahead of the reader": "starts, told nothing",
+    "an engine started ahead of the reader, sandbox.autorun off": "refused",
     "a marked block on a remote": "runs",
     "a marked block on a remote far from the viewport": "waits",
     "a share link on a remote": "refused",

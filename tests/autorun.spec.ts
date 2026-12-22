@@ -9,12 +9,13 @@
  * later `value`, a share link, a stored entry and a package from a directory the site did not
  * list. Save-Data is set through the page's
  * `navigator.connection`, which only Chromium has: the others get one defined, as the rule
- * reads it. A directory built with `--autorun off` refuses every mark.
+ * reads it. A directory built with `--autorun off` refuses every mark, and an engine started
+ * ahead of the reader (`preload`, D175), whose two rows are here too.
  */
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { refusalTable, sharePayload } from "./escape-table.ts";
-import { AUTORUN_FULL, FULL } from "./sites.ts";
+import { AUTORUN_FULL, FULL, servePage } from "./sites.ts";
 
 const table = refusalTable();
 
@@ -161,4 +162,90 @@ test("a directory built with autorun off shows Run for every mark", {
   // The reader's own press still runs it.
   await page.locator("#first .pg-run").click();
   await expect(page.locator("#first .pg-output")).toContainText('echo "first"');
+});
+
+/**
+ * Opens a page of the spec's own at `origin` whose site wants an engine started ahead of the reader
+ * (D175), and says what came of it: the table's word, once the page has long been idle. `told` lists
+ * what the page has a frame do: `start` for a worker started, a message's method for one sent to it.
+ */
+async function ahead(page: Page, origin: string, script: string) {
+  const files: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/blobs/")) files.push(request.url());
+  });
+  await page.addInitScript(() => {
+    const told: string[] = [];
+    Object.assign(window, { __told: told });
+    const { postMessage } = MessagePort.prototype;
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...args: [never]) {
+      const [said] = args as [{ type?: string; message?: string } | null];
+      if (said?.type === "start") told.push("start");
+      if (said?.type === "send") told.push(JSON.parse(said.message ?? "{}").method ?? "an answer");
+      return postMessage.apply(this, args);
+    } as typeof postMessage;
+  });
+  await servePage(
+    page,
+    `${origin}/ahead.html`,
+    [
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ahead</title>',
+      `<script type="module" src="${script}"></script></head><body><main>`,
+      '<paidia-playground id="ahead" language="echo" base="/" preload="engine">echo "ahead"</paidia-playground>',
+      "</main></body></html>",
+    ].join("\n"),
+  );
+  await page.goto(`${origin}/ahead.html`);
+  await expect.poll(() => files.length).toBeGreaterThan(0);
+  const told = () => page.evaluate(() => (window as unknown as { __told: string[] }).__told);
+  if (origin === FULL) await expect.poll(told).toContain("start");
+  // Nothing more happens to wait for: what a started worker would be told comes at once.
+  await page.waitForTimeout(1500);
+  const said = await told();
+  const quiet =
+    said.every((what) => what === "start") &&
+    (await page.locator("#ahead .pg-item, #ahead .cm-diagnostic").count()) === 0 &&
+    (await page.evaluate(
+      () =>
+        (
+          document.getElementById("ahead") as HTMLElement & {
+            playground: { state: { engine: string } };
+          }
+        ).playground.state.engine,
+    )) === "idle";
+  const frames = page.frames().length - 1;
+  const word = !quiet
+    ? "told"
+    : frames === 0 && said.length === 0
+      ? "refused"
+      : "starts, told nothing";
+  return { word, told, files };
+}
+
+test("an engine the site wants started ahead waits, told nothing, and the reader's press uses it", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const { word, told, files } = await ahead(page, FULL, "/element/define.js");
+  row("an engine started ahead of the reader", word);
+  const [started, came] = [(await told()).length, files.length];
+  await page.locator("#ahead .pg-run").click();
+  await expect(page.locator("#ahead .pg-output")).toContainText('echo "ahead"');
+  const said = await told();
+  expect(said[started]).toBe("initialize");
+  expect(said.filter((what) => what === "start")).toHaveLength(started);
+  expect(files).toHaveLength(came);
+});
+
+test("a directory built with autorun off starts no engine ahead: it has the files, and the console says why once", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const warnings: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "warning" && m.text().includes("preload")) warnings.push(m.text());
+  });
+  const { word } = await ahead(page, AUTORUN_FULL, "/element/sandbox.js");
+  row("an engine started ahead of the reader, sandbox.autorun off", word);
+  expect(warnings).toEqual([expect.stringContaining("sandbox.autorun is off")]);
+  await page.locator("#ahead .pg-run").click();
+  await expect(page.locator("#ahead .pg-output")).toContainText('echo "ahead"');
 });
