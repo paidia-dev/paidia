@@ -20,6 +20,8 @@ const fakes = vi.hoisted(() => ({
   registries: new Map<string, unknown>(),
   enlisted: [] as AutorunEntry[],
   permits: false,
+  /** Told of each entry. */
+  heard: () => {},
 }));
 vi.mock("../../kernel/registry.ts", async (original) => ({
   ...(await original<object>()),
@@ -29,6 +31,7 @@ vi.mock("../../kernel/registry.ts", async (original) => ({
     permits: () => fakes.permits,
     enlist: (entry: AutorunEntry) => {
       fakes.enlisted.push(entry);
+      fakes.heard();
       return () => {};
     },
   }),
@@ -40,6 +43,15 @@ afterEach(() => {
   fakes.enlisted.length = 0;
   fakes.permits = false;
 });
+
+/** Resolves once `count` playgrounds wait for their turn, however long a worker takes to start. */
+const enlisted = (count: number) =>
+  new Promise<void>((resolve) => {
+    fakes.heard = () => {
+      if (fakes.enlisted.length >= count) resolve();
+    };
+    fakes.heard();
+  });
 
 const manifest = {
   manifest: 1,
@@ -93,7 +105,7 @@ describe("the autorun feature", () => {
   it("counts a part before the code that says nobody wrote it as foreign: such a document never runs by itself (D123)", async () => {
     marked({ name: "page's", code: "p", provenance: "page" });
     marked({ name: "unsaid", code: "q" });
-    await vi.waitFor(() => expect(fakes.enlisted).toHaveLength(2));
+    await enlisted(2);
     const told = fakes.enlisted.map((entry) => entry.facts().provenances);
     expect(told).toEqual([
       ["page", "page"],
@@ -106,7 +118,7 @@ describe("the autorun feature", () => {
     marked(page, { after: [{ name: "unsaid", code: "check()" }] });
     marked(page, { files: [{ name: "lib.toy", text: "lib()", provenance: "page" }] });
     marked(page, { files: [{ name: "lib.toy", text: "evil()", provenance: "foreign" }] });
-    await vi.waitFor(() => expect(fakes.enlisted).toHaveLength(3));
+    await enlisted(3);
     expect(fakes.enlisted.map((entry) => entry.facts().provenances)).toEqual([
       ["page", "foreign", "page"],
       ["page", "page", "page"],
@@ -151,7 +163,7 @@ describe("the autorun's run, over a real worker", () => {
     });
     model.use(input);
     model.use(autorun);
-    await vi.waitFor(() => expect(fakes.enlisted).toHaveLength(1));
+    await enlisted(1);
     const [entry] = fakes.enlisted.splice(0);
     return { model, turn: () => (entry as AutorunEntry).start(mintAutorun()) };
   }

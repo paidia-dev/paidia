@@ -43,6 +43,22 @@ function askingModel(code: string, away?: TestRemote) {
 }
 const asking = (model: Model) => (model.snapshot as unknown as AskingKeys).asking;
 const printed = (model: Model) => JSON.stringify(model.output("run").items);
+/** Resolves once `holds` says yes of the model, however long its worker takes to start. */
+const until = (model: Model, holds: () => boolean) =>
+  new Promise<void>((resolve) => {
+    const look = () => {
+      if (!holds()) return;
+      stop();
+      resolve();
+    };
+    const stop = model.subscribe(look);
+    look();
+  });
+/** The model's next request, once it has one. */
+const asked = async (model: Model) => {
+  await until(model, () => asking(model) !== null);
+  return asking(model);
+};
 
 describe("the input-live feature", () => {
   it("is loaded for a package whose variant declares `input`, and for no other", () => {
@@ -64,7 +80,7 @@ describe("the input-live feature", () => {
     model.addEventListener("playground-ask", (e) => events.push((e as CustomEvent).detail));
     expect(asking(model)).toBeNull();
     const run = model.run("run");
-    await vi.waitFor(() => expect(asking(model)).not.toBeNull());
+    await asked(model);
     // The site's own call is not the reader's press: no focus. Nobody cancelled: the line is drawn.
     expect(asking(model)).toEqual({
       output: "run",
@@ -84,8 +100,8 @@ describe("the input-live feature", () => {
     expect(() => api.answer({ line: "x" } as never)).toThrow(TypeError);
     expect(() => api.answer({ eof: false } as never)).toThrow(TypeError);
     expect(api.answer({ text: "Ada" }, run.id)).toBe(true);
-    await vi.waitFor(() => expect(printed(model)).toContain("heard: Ada"));
-    await vi.waitFor(() => expect(asking(model)).not.toBeNull());
+    await until(model, () => printed(model).includes("heard: Ada"));
+    await asked(model);
     expect(api.answer({ eof: true as const })).toBe(true);
     expect((await run).outputs["run"]?.status).toBe("ok");
     expect(printed(model)).toContain("end of input");
@@ -98,12 +114,12 @@ describe("the input-live feature", () => {
     const { model, api } = askingModel("Say?");
     await model.ready;
     const pressed = model.run("run", { by: readerToken() });
-    await vi.waitFor(() => expect(asking(model)).toMatchObject({ focus: true, line: true }));
+    expect(await asked(model)).toMatchObject({ focus: true, line: true });
     api.answer({ eof: true });
     await pressed;
     model.addEventListener("playground-ask", (e) => e.preventDefault());
     const run = model.run("run");
-    await vi.waitFor(() => expect(asking(model)).toMatchObject({ prompt: "Say?", line: false }));
+    expect(await asked(model)).toMatchObject({ prompt: "Say?", line: false });
     run.cancel();
     expect((await run).outputs["run"]?.status).toBe("cancelled");
     expect(asking(model)).toBeNull();
@@ -122,10 +138,10 @@ describe("the input-live feature", () => {
     expect([events, asking(model), away.asked]).toEqual([[], null, 1]);
     // The reader's press through an element that names the host agrees, and their run asks them.
     const pressed = model.run("run", { by: readerToken({ named: "label" }) });
-    await vi.waitFor(() => expect(asking(model)).toMatchObject({ focus: true, line: true }));
+    expect(await asked(model)).toMatchObject({ focus: true, line: true });
     api.answer({ text: "Ada" });
-    await vi.waitFor(() => expect(printed(model)).toContain("heard: Ada"));
-    await vi.waitFor(() => expect(asking(model)).not.toBeNull());
+    await until(model, () => printed(model).includes("heard: Ada"));
+    await asked(model);
     api.answer({ eof: true });
     expect((await pressed).outputs["run"]?.status).toBe("ok");
   }, 10000);
@@ -137,12 +153,12 @@ describe("the input-live feature", () => {
     vi.useFakeTimers();
     try {
       const run = model.run("run");
-      await vi.waitFor(() => expect(asking(model)).toMatchObject({ timed: false }));
+      expect(await asked(model)).toMatchObject({ timed: false });
       await vi.advanceTimersByTimeAsync(600_000);
       expect(asking(model)).toMatchObject({ timed: true });
       api.answer({ text: "now" });
       // The next request of the same run holds nothing: it says so at once.
-      await vi.waitFor(() => expect(asking(model)).toMatchObject({ timed: true }));
+      expect(await asked(model)).toMatchObject({ timed: true });
       api.answer({ eof: true });
       expect((await run).outputs["run"]?.status).toBe("ok");
     } finally {
