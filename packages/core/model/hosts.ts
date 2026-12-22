@@ -85,6 +85,8 @@ export class HostsState {
     ready: new Set<() => void | Promise<void>>(),
     /** A connection became the model's, the first or after a move (`engine.on`). */
     bind: new Set<(conn: Connection) => void>(),
+    /** The connection is about to close for one to another engine (`CorePort.onMove`). */
+    leave: new Set<() => void>(),
     /** A start about to happen, which a hook may hold back (`hold`). */
     hold: new Set<(start: CoreStartQuestion) => boolean>(),
     /** A run is about to start; it waits for each (`run.beforeRun`). */
@@ -592,6 +594,13 @@ function port(me: Parts): CorePort {
     },
     sync: (by) => syncForCheck(me, by),
     engineId: () => me.session.conn?.engineId,
+    onMove: (leave, arrive) => {
+      const offs = [hook(me.hosts.hooks.leave, leave), hook(me.hosts.hooks.bind, () => arrive())];
+      if (me.session.conn && !me.session.placing) arrive();
+      return () => {
+        for (const off of offs) off();
+      };
+    },
     told: () => me.session.told,
     hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
   };

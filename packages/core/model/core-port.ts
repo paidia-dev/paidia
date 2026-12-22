@@ -206,6 +206,12 @@ export interface CorePort {
    */
   engineId(): number | undefined;
   /**
+   * Follows the playground from engine to engine, as its code's provenance moves it: `leave` runs
+   * while the connection to the engine it goes from is still open, so a message still reaches that
+   * worker; `arrive` runs once a connection is the model's (now, if it has one), the first too.
+   */
+  onMove(leave: () => void, arrive: () => void): Disposer;
+  /**
    * `FeatureHost.hold` with who asks: the remote's consent records the reader's press it was given
    * (`RemoteLink.allow`), and autorun weighs again only the run it started (D115, D123). `true`
    * holds the start back; admission still decides.

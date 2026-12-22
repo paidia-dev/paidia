@@ -223,6 +223,8 @@ export function remoteNow(me: Parts): RemoteNow | undefined {
 export function placeEngine(me: Parts): void {
   const current = me.session.conn;
   if (!current || me.disposed || me.session.placing || current.suits(trust(me))) return;
+  // While the connection is open: what a feature kept in that engine is released there.
+  for (const leave of me.hosts.hooks.leave) leave();
   me.session.offEngine?.call(me.model);
   me.session.offEngine = undefined;
   dropConnection(me);

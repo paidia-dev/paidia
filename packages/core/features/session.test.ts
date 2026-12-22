@@ -345,6 +345,24 @@ describe("a session and who wrote the code (D98, D145)", () => {
     expect(state(f2.model)).toEqual({ name: "nb", runs: 1, run: 1, edited: false });
   }, 30000);
 
+  it("releases its environment in the worker that held it, when its code moves to another", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    await a.model.ready;
+    expect(await said(a.model)).toBe("session nb: run 1");
+    a.model.loadText("def x", { provenance: "foreign" });
+    expect(await said(a.model, readerToken())).toBe("session nb:foreign: run 1");
+    // The page's environment had no playground left: whoever joins the session finds none of it.
+    const b = cell({ code: "use a", session: "nb" });
+    await b.model.ready;
+    expect(await said(b.model)).toBe("session nb: run 1\na: undefined");
+    // Back on the page's engine, it is in the session again before it runs.
+    a.model.loadText("use a", { provenance: "page" });
+    await vi.waitFor(() => expect(state(a.model)).toEqual({ name: "nb", runs: 1, edited: false }));
+    expect(await said(a.model)).toBe("session nb: run 2\na: undefined");
+    expect(state(b.model)).toMatchObject({ runs: 2, run: 1 });
+  }, 30000);
+
   it("lets a site's feature name no session: its hook's name reaches no environment", async () => {
     const cell = page();
     const a = cell({ code: "def a", session: "nb" });

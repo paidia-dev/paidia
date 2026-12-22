@@ -6,7 +6,8 @@
  * keeps what the runs leave (a REPL's bindings, a notebook's variables) until the reader resets
  * the session, a timeout or a crash restarts the worker, or the last playground of the session
  * goes. Foreign code is never in the page's environment: it runs in an engine of its own (D109), so in
- * another worker, and its name differs too.
+ * another worker, and its name differs too. The playground leaves an environment while its engine
+ * still hears it, so the worker that holds one is the one told to release it.
  *
  * The page is told what it needs to say, and nothing else: `snapshot.session` (the name, the
  * session's runs, this playground's own run and whether its code changed since, and why the
@@ -17,9 +18,9 @@
  * The `cells` feature asks `ran()` which of them the run's text leaves out
  * (`DocumentPart.inSession`).
  *
- * A feature on `FeatureHost`: of the core's port it asks only which engine this is. The table loads
- * it for a playground with `session`, so a page without one downloads none of it, nor the chip
- * (`view/session-chip.ts`).
+ * A feature on `FeatureHost`: of the core's port it asks only which engine this is and when the
+ * playground moves to another. The table loads it for a playground with `session`, so a page without
+ * one downloads none of it, nor the chip (`view/session-chip.ts`).
  */
 import type { ItemsDetail } from "../../data/snapshot.ts";
 import type { By } from "../../kernel/index.ts";
@@ -166,14 +167,15 @@ export const session = coreFeature<SessionApi>({
       env.members.delete(cell);
       env.ran = env.ran.filter((m) => m !== me);
       me.run = me.hash = undefined;
-      const left = env;
-      env = undefined;
+      pending.clear();
+      const [left, itsKey, itsWire] = [env, key as string, wire as string];
+      env = key = wire = undefined;
       if (left.members.size > 0) {
         touchAll(left);
         return;
       }
-      environments.delete(key as string);
-      if (left.sent) host.engine.tell(METHOD.release, { refs: [], sessions: [wire as string] });
+      environments.delete(itsKey);
+      if (left.sent) host.engine.tell(METHOD.release, { refs: [], sessions: [itsWire] });
     };
 
     /**
@@ -203,9 +205,9 @@ export const session = coreFeature<SessionApi>({
       touchAll(env);
     };
 
-    // Joined as soon as the package is loaded, so the chip counts the session's runs before this
-    // playground's first.
-    void model.ready.then(join, () => {});
+    // Left before the engine is (its worker holds the environment), and joined as soon as there is
+    // one, so the chip counts the session's runs before this playground's first.
+    const offMove = core.onMove(leave, join);
 
     const offItems = model.onEvent((name, detail) => {
       if (name !== "playground-items") return;
@@ -242,6 +244,7 @@ export const session = coreFeature<SessionApi>({
     });
 
     host.onDispose(() => {
+      offMove();
       offItems();
       offState();
       leave();

@@ -485,6 +485,7 @@ describe("the core's own features", () => {
       sync(by: By): Promise<void>;
       told(): number | undefined;
       engineId(): number | undefined;
+      onMove(leave: () => void, arrive: () => void): Disposer;
       hold(question: (start: CoreStartQuestion) => boolean): Disposer;
     }>();
     expectTypeOf<keyof CoreStartQuestion>().toEqualTypeOf<"kind" | "by" | "check">();
