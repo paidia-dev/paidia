@@ -42,7 +42,11 @@ class FakeEngine {
   readonly download = { variant: 0, runtime: "wasm", bytes: 1 };
   readonly remoteWorkers: string[] = [];
   readonly remote = undefined;
-  readonly negotiated = { host: [], worker: [] };
+  /** The features its worker names once it runs. */
+  names: readonly string[] = [];
+  get negotiated() {
+    return { host: [], worker: this.state.kind === "ready" ? this.names : [] };
+  }
   readonly #states = new Set<(state: EngineState) => void>();
   readonly #texts = new Set<(text: string) => void>();
   /** The texts the worker was told, the latest last. */
@@ -151,6 +155,7 @@ describe("the text a run evaluates", () => {
   it("is told to the engine the code comes back to, though another sync was under way", async () => {
     const [page, foreign] = [new FakeEngine(), new FakeEngine()];
     const over = (engine: FakeEngine) => {
+      engine.names = ["documentContext"];
       const language = fakeLanguage({ manifest: toy, engine });
       return async () => language;
     };
@@ -160,6 +165,12 @@ describe("the text a run evaluates", () => {
     );
     const model = createModel({ language: "toy", code: "a()", scope: "moves" });
     models.push(model);
+    // The reader's first press admits the file too (D179), on an engine that was told nothing yet.
+    const files = [{ name: "lib.toy", text: "lib()", provenance: "page" as const }];
+    model.use({
+      name: "acme.files",
+      install: (host) => void host.document.contribute(() => ({ files })),
+    });
     await model.run("run");
     model.loadText("theirs()", { provenance: "foreign" });
     await model.run("run", { by: readerToken() });

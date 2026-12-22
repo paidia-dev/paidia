@@ -261,6 +261,7 @@ export async function placed(me: Parts): Promise<Connection> {
 /** The engine's connection is gone: a new activation makes a new one. */
 function dropConnection(me: Parts): void {
   me.session.headless = undefined;
+  me.session.told = undefined;
   me.session.heard = undefined;
   sessionIs(me, "off");
   me.hosts.server?.dropped();
