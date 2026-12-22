@@ -946,6 +946,15 @@ describe("the model: code, events and subscription", () => {
     expect(changes).toEqual([
       { changes: [{ from: 0, to: 1, insert: "X" }], code: "Xbcd", by: "host" },
     ]);
+    // A Reset and its undo are told without an editor too.
+    changes.length = 0;
+    await pg.reset();
+    const original = pg.code;
+    await pg.undoReset();
+    expect(changes).toMatchObject([
+      { code: original, by: "host" },
+      { code: "Xbcd", by: "host" },
+    ]);
   });
 
   it("notifies subscribers of any change, and stops after unsubscribe", async () => {
