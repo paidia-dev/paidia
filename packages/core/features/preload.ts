@@ -28,16 +28,13 @@ const SMALL_GB = 4;
 /**
  * What to make ready on this device. Not every one has the memory of a running language to spare
  * (D175's table), and a phone's browser ends a page that takes too much; the page cannot tell. So
- * the setting downloads the files alone on a device with little memory, or, where the browser does
- * not say how much (Safari, Firefox), on one with no mouse or trackpad. A script's
+ * the setting downloads the files alone on a device with little memory (Safari and Firefox do not
+ * say how much) and on one with a touch screen alone, whatever memory it says. A script's
  * `pg.preload("engine")` is not asked.
  */
 function fitting(stage: PreloadStage): PreloadStage {
-  const { deviceMemory } = globalThis.navigator as { deviceMemory?: number };
-  const small =
-    deviceMemory === undefined
-      ? !matchMedia("(any-pointer: fine)").matches
-      : deviceMemory <= SMALL_GB;
+  const { deviceMemory = Infinity } = globalThis.navigator as { deviceMemory?: number };
+  const small = deviceMemory <= SMALL_GB || !matchMedia("(any-pointer: fine)").matches;
   return small ? "files" : stage;
 }
 

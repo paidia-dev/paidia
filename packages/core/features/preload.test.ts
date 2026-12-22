@@ -119,7 +119,8 @@ it("asks for what the site's default says, but not for a playground that says no
 
 it.each([
   ["little memory", { deviceMemory: 4, fine: true }, "files"],
-  ["more", { deviceMemory: 8, fine: false }, "engine"],
+  ["enough memory, and a mouse", { deviceMemory: 8, fine: true }, "engine"],
+  ["a touch screen alone, whatever its memory", { deviceMemory: 8, fine: false }, "files"],
   ["a mouse, and a browser that does not say", { fine: true }, "engine"],
   ["fingers alone, and a browser that does not say", { fine: false }, "files"],
 ])("starts an engine ahead by the device: %s", async (_name, given, stage) => {

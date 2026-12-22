@@ -325,16 +325,19 @@ about 200 kB with the full editor.
   about it.
 - **Use `engine`** for a page that is a playground with some text, where waiting would lose the reader.
   Not for a language that holds hundreds of megabytes (Haskell): on a phone the browser may close the
-  page. So on a device with 4 GB of memory or less, or with a touch screen alone, the setting downloads
-  only; `playground.preload("engine")` from your script is not held back. One waits on a page at a
-  time; the others get their files. It is given back once the page has been hidden for five minutes. It
-  lets the package's code run before the reader acts
+  page. It lets the package's code run before the reader acts
   ([sandbox.md](sandbox.md#an-engine-started-ahead)).
+- **What `engine` does by itself:** on a device with 4 GB of memory or less, or with a touch screen
+  alone, the setting only downloads; `playground.preload("engine")` from your script is not held back.
+  One engine waits on a page at a time, and the others get their files. It is given back once the page
+  has been hidden for five minutes.
 - **Use neither** on a page where a playground is a side remark, on a front page, in a list of posts, or
   for a language of tens of megabytes that few will run. A visitor who asked for less data (Save-Data)
-  gets nothing, but only Chromium's browsers tell a page: an iPhone on mobile data downloads it all.
-- **Several languages on a page** are kept up to 128 MiB beside the first, unpacked: Python (35 MiB of
-  a 12 MB download) and TypeScript (52 MiB of 10 MB) fit with a few small ones. One that does not
+  or whose connection is as slow as 2G gets nothing, but only Chromium's browsers tell a page: an iPhone
+  on mobile data downloads it all.
+- **Several languages on a page:** at most 128 MiB are kept, unpacked; the first language is kept
+  whatever it weighs. Python (35 MiB of a 12 MB download) and TypeScript (52 MiB of 10 MB) fit with a
+  few small ones; after Haskell (50 MiB) and Python there is no room for TypeScript. One that does not
   fit downloads at the press.
 - To show a result at once, without the language, compute it when the site builds
   ([playgrounds.md](playgrounds.md)) or mark the playground `autorun`.
