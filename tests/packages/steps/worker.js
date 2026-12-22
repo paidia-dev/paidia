@@ -135,7 +135,7 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        contents: "**nat**, the [natural numbers](https://example.com/nat) of " + intro.name + " ![zero](https://example.com/0.png)",
+        contents: "**nat**, the \u202e[natural numbers](https://example.com/nat) of " + intro.name + " ![zero](https://example.com/0.png)",
         definition: range(text, intro.from, intro.to),
       },
     });

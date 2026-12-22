@@ -4,7 +4,8 @@
  * from the package's grammar before activation, and diagnostics and Run from
  * its server after (docs/plan.md D9–D11).
  */
-import { FULL } from "./sites.ts";
+import { drawnHosts } from "./drawn-hosts.ts";
+import { FULL, openPage } from "./sites.ts";
 import { expect, test } from "@playwright/test";
 import * as fc from "fast-check";
 import { markup } from "./markup-arbitrary.ts";
@@ -80,7 +81,7 @@ test("a server's Markdown is reduced to formatting and safe links", async ({ pag
     "<p>a <em>b</em> <code>c</code></p>",
   );
   expect(await clean('<a href="https://example.org/" onclick="x()">l</a>')).toBe(
-    '<a href="https://example.org/" rel="noopener noreferrer" target="_blank">l</a> (example.org)',
+    '<a href="https://example.org/" rel="noopener noreferrer" target="_blank">l</a> <bdi>(example.org)</bdi>',
   );
   // A link shows where it goes; one that could carry a long query or fragment is its text only (D115).
   expect(await clean(`<a href="https://example.org/?${"q".repeat(80)}">l</a>`)).toBe(
@@ -188,6 +189,51 @@ test("a link in a server's Markdown opens the address it shows, whatever the pag
     "https:docs.example.org@evil.test",
   ])
     expect(await link(href), href).toEqual({ shown: "l", opens: [undefined, undefined] });
+});
+
+test("a link's host is drawn in its own order, whatever the server wrote before it (D115)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const markdown = [
+    // An override in the link's words, and before the link: it lasts to the end of the paragraph.
+    "[\u202eE1](https://docs.example.org/1)",
+    "See \u202ehere [E1](https://docs.example.org/2)",
+    "See &#x202E;here [E1](https://docs.example.org/3)",
+    // More of them than the bidirectional algorithm nests: from the 63rd on, no isolate holds.
+    `See ${"\u202e".repeat(130)}here [E1](https://docs.example.org/4)`,
+    // In a sentence from right to left, the first digit would stand after the letters.
+    "\u2067[\u05d0\u05d1](https://4.example.org/)",
+  ].join("\n\n");
+  const hosts = [...Array(4).fill("(docs.example.org)"), "(4.example.org)"];
+  await openPage(page, `${FULL}/markup.html`);
+  const row = page.locator("#row0");
+  for (const provenance of ["page", "foreign"] as const) {
+    await row.evaluate(
+      async (el, [text, provenance]) => {
+        type Model = { loadText(text: string, options: { provenance: string }): void };
+        (await (el as unknown as { ready: Promise<Model> }).ready).loadText(text, { provenance });
+      },
+      [`md:${markdown}`, provenance] as const,
+    );
+    await row.locator(".pg-run").click();
+    await expect(row.locator(".pg-output")).toContainText("from roles");
+    // The pointer at rest on the code, as an event: WebKit's own does not reach the editor here.
+    const box = await row.locator(".cm-line").first().boundingBox();
+    await row
+      .locator(".cm-line")
+      .first()
+      .dispatchEvent("mousemove", {
+        bubbles: true,
+        composed: true,
+        clientX: (box?.x ?? 0) + 20,
+        clientY: (box?.y ?? 0) + 8,
+      });
+    const tooltip = row.locator(".cm-lsp-documentation");
+    await expect(tooltip).toContainText("4.example.org");
+    // Foreign code's answer is text, with no link (D115).
+    await expect(tooltip.locator("a")).toHaveCount(provenance === "page" ? 5 : 0);
+    expect(await drawnHosts(tooltip), provenance).toEqual(hosts);
+  }
 });
 
 test("the HTML sink's nodes parse again to the same tree, and hold only listed elements and attributes", async ({

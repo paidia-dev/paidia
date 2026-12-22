@@ -7,6 +7,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { drawnHosts } from "./drawn-hosts.ts";
 import { FULL, servePage } from "./sites.ts";
 
 test.use({ actionTimeout: 15_000 });
@@ -146,6 +147,8 @@ test("the step controls and keys move the checked code on basic; the bar moves n
     await nat.hover();
     await expect(detail).toContainText("natural numbers");
     await expect(detail.locator("strong")).toHaveText("nat");
+    // The link's host, once and in its own order: the words before it hold an override (D115).
+    expect(await drawnHosts(detail)).toEqual(["(example.com)"]);
     await expect(nat).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Escape");
     await expect(detail).toBeEmpty();

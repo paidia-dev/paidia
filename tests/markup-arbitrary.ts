@@ -6,7 +6,7 @@ import * as fc from "fast-check";
 
 export const markup: fc.Arbitrary<string> = (() => {
   const tags = fc.constantFrom(
-    ..."a b p div span pre listing li ul ol dl dd dt h1 h2 table caption colgroup col tbody tr td th".split(
+    ..."a b bdi p div span pre listing li ul ol dl dd dt h1 h2 table caption colgroup col tbody tr td th".split(
       " ",
     ),
     ..."section address custom-tag font nobr ruby rt marquee template select option form".split(
@@ -51,6 +51,7 @@ export const markup: fc.Arbitrary<string> = (() => {
     "\u00a0",
     "&#13;",
     "a\r\nb",
+    "\u202e",
   );
   const { node } = fc.letrec<{ node: string; element: string }>((tie) => ({
     node: fc.oneof({ depthSize: "small" }, text, tie("element")),

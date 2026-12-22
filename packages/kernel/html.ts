@@ -66,7 +66,7 @@ const words = (text: string) => new Set(text.split(" "));
 
 /** The elements Markdown makes, and a few more of plain formatting. */
 export const ALLOWED: ReadonlySet<string> = words(
-  "a abbr b blockquote br caption code col colgroup dd del details div dl dt em h1 h2 h3 h4 h5 " +
+  "a abbr b bdi blockquote br caption code col colgroup dd del details div dl dt em h1 h2 h3 h4 h5 " +
     "h6 hr i ins kbd li mark ol p pre q s samp small span strong sub summary sup table tbody td " +
     "tfoot th thead tr u ul var",
 );
@@ -126,9 +126,39 @@ function rename(el: Element, name: string): Element {
   return renamed;
 }
 
+/**
+ * RIGHT-TO-LEFT OVERRIDE, left out of every text (D115): it alone draws a host's letters backwards,
+ * and 63 of them exhaust the depth of the bidirectional algorithm, so that no isolate holds.
+ */
+const OVERRIDE = "\u202e";
+
+/** Shows the host of a link after it, in an isolate: the words before it cannot take it apart (D115). */
+function showHost(a: Element, host: string): void {
+  const text = `(${host})`;
+  const next = a.nextSibling;
+  const after = next?.nextSibling;
+  // Markup this file has cleaned before (`htmlOf`) has it already.
+  if (
+    next?.nodeType === Node.TEXT_NODE &&
+    next.nodeValue === " " &&
+    after instanceof Element &&
+    after.localName === "bdi" &&
+    after.attributes.length === 0 &&
+    after.childElementCount === 0 &&
+    after.textContent === text
+  )
+    return;
+  const shown = a.ownerDocument.createElement("bdi");
+  shown.textContent = text;
+  a.after(" ", shown);
+}
+
 function clean(parent: ParentNode): void {
   for (const node of [...parent.childNodes]) {
-    if (node.nodeType === Node.TEXT_NODE) continue;
+    if (node.nodeType === Node.TEXT_NODE) {
+      node.nodeValue = (node.nodeValue ?? "").replaceAll(OVERRIDE, "");
+      continue;
+    }
     if (node.nodeType !== Node.ELEMENT_NODE) {
       node.parentNode?.removeChild(node);
       continue;
@@ -158,7 +188,7 @@ function clean(parent: ParentNode): void {
         el.setAttribute("target", "_blank");
         clean(el);
         // The link shows where it goes: its words, then the host, never shortened (D115).
-        if (shown.host !== "") el.after(el.ownerDocument.createTextNode(` (${shown.host})`));
+        if (shown.host !== "") showHost(el, shown.host);
         continue;
       }
     }
@@ -265,15 +295,21 @@ const BREAKS = words(
   "address blockquote br dd div dl dt h1 h2 h3 h4 h5 h6 hr li ol p pre table tr ul",
 );
 
-/** The words in `box`, with a line break where a block ends, as one text node. */
+/**
+ * The words in `box`, with a line break where a block ends, as one text node. A `bdi` is between
+ * U+2068 and U+2069, the isolate of plain text.
+ */
 function textOf(box: Element): Text {
   let text = "";
   const walk = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) text += node.nodeValue ?? "";
     else if (node.nodeType === Node.ELEMENT_NODE) {
       const breaks = BREAKS.has((node as Element).localName);
+      const isolate = (node as Element).localName === "bdi";
       if (breaks && !text.endsWith("\n")) text += "\n";
+      if (isolate) text += "\u2068";
       for (const child of node.childNodes) walk(child);
+      if (isolate) text += "\u2069";
       if (breaks && !text.endsWith("\n")) text += "\n";
     }
   };
