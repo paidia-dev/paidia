@@ -125,6 +125,7 @@ name . PaidiaPlaygroundElement.tests	tests: string | undefined;
 name . PaidiaPlaygroundElement.toolbar	toolbar: string;
 name . PaidiaPlaygroundElement.unstyled	unstyled: boolean;
 name . PaidiaPlaygroundElement.value	value: string;
+name . PaidiaPlaygroundElement.variant	get variant(): string; ; set variant(value: string | readonly number[] | null | undefined);
 name . PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name . PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name . PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
@@ -276,7 +277,8 @@ name . PlaygroundProps.toolbar	toolbar?: string;
 name . PlaygroundProps.toolbarSlot	toolbarSlot?: ComponentChildren;
 name . PlaygroundProps.unstyled	unstyled?: boolean;
 name . PlaygroundProps.value	value?: string;
-name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & StepsKeys;
+name . PlaygroundProps.variant	variant?: string;
+name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & StepsKeys;
 name . Selectable	interface Selectable<S> { }
 name . Selectable.select	select<T>(pick: (snapshot: S) => T): { get(): T; subscribe(listener: () => void): () => void; };
 name . SiteItem	type SiteItem<T> = Readonly<Omit<Item, "data">> & { readonly data: Readonly<T>; };

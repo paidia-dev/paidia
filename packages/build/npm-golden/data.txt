@@ -7,6 +7,7 @@ chain.js
 diff-fence.js
 encoding.js
 fence.js
+images.js
 index.js
 items-html.js
 markdown.js
@@ -17,3 +18,4 @@ package.json
 prefix.js
 snapshot.js
 svg.js
+variant.js

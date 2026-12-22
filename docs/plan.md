@@ -183,3 +183,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D163](decisions/D163.md). A worker's limits by one name each, kept by serve(), and named goals (2026-12-18)
 - [D164](decisions/D164.md). The files beside the code, seen on every rung (2026-12-18)
 - [D168](decisions/D168.md). Images of pixels as item kinds: PNG, JPEG and WebP (2026-12-21)
+- [D176](decisions/D176.md). The cells of a session, computed at build time (2026-12-21)

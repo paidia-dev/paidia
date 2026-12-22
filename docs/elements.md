@@ -185,8 +185,9 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `name` : `string` | The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`). |
 | `language` : `string` | The language package: a name from the package index, or an alias. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `base` : `string` | Where the packages are served from; the default is beside the built element. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
-| `scope` : `string` | Playgrounds share one engine (one loaded runtime and language server) only when their language, base and scope are equal; with no scope, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
+| `scope` : `string` | Playgrounds share one engine (one loaded runtime and language server) only when their language, base, scope, remote and choice of variants (`variant`) are equal; with none of these set, all of a language's playgrounds on the page share it. A scope shares no definitions: every run is a fresh program that sees neither another run nor another playground's code. Give playgrounds whose authors do not trust each other different scopes (docs/plan.md D63). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `remote` : `string` | Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93); a playground marked `autorun` sends its own original text without asking (D123). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
+| `variant` : `string` | Which of the language's variants may run here, in place of what `configure({ variants })` says of the language: `auto` (all of them, in the package's order), `single` (those that need no threads), `threads` (those that do, and no other in their place), or indices in its manifest, in its order, separated by spaces. It only leaves variants out: threads still need a build with them on, a host that sends their headers and the site's own code, and one whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content (docs/plan.md D160). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
 | `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
@@ -200,12 +201,12 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `inputs` : `string` | Shows the fields an output asks the reader for up front (docs/plan.md D91): below the code, standard input, arguments and a group of choices for each option. Present and empty, every field the selected output declares; a list of `stdin`, `argv` and `options`, only those. Without it no field is drawn, a run sends only the page's `argv` and `stdin`, and nothing stored or shared is applied. A fence's `inputs` and a block's `data-pg-inputs` set it too. The fields appear when the manifest arrives, below the code, and their place is not kept before; `<paidia-output>` has none. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `depends-on` : `string` | The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92). |
 | `disable` : `string` | Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. |
-| `session` : `string` | The name of a session (docs/plan.md D98): playgrounds of one scope and language with the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic, survives a restart and matches the build. |
+| `session` : `string` | The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout or a crash ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. |
 | `notes` : `boolean` | The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia annotate`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files for a package whose workers name `files`. An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. |
 | `share` : `string` | A name under which `#<name>=…` in the address pre-fills this playground. |
 | `storage` : `string` | Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. |
 | `storage-key` : `string` | The key edits are kept under; by default the page and the share name. |
-| `run-timeout` : `number` | Milliseconds before a run is stopped. |
+| `run-timeout` : `number` | A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. |
 | `follow-delay` : `number` | Milliseconds the cursor rests in the editor (`basic`, `full`) before an output with `follow: "cursor"` is produced again: 250 by default, 0 at once. While the reader steps (D95), it is produced at the step position at once. On a foreign document the reader presses Run first. Live. Not read from content. |
 | `precompute` : `boolean` | Outputs computed at build time are in a `<template data-outputs>`. Only the build reads it: a change on the page does nothing. |
 | `autorun` : `boolean` | Runs the playground by itself, once, when it comes near the viewport and the document is visible: only the page's own text (what this markup says, not a script's later `value`, a stored edit, a share link or a changed page text), in the browser or on the site's remote (which gets this text alone, without the reader's question), one playground at a time in document order, never with Save-Data set. Anything else shows Run. The site's `configure({ sandbox: { autorun: "off" } })` refuses every mark; `configure({ defaults: { autorun: true } })` marks every playground (docs/plan.md D123). Set later, it marks the new playground only if no playground of this element had the mark; removed before the run, it withdraws the mark. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
@@ -243,6 +244,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `base` : `string` | As the `base` attribute. |
 | `scope` : `string` | As the `scope` attribute. |
 | `remote` : `string` | As the `remote` attribute. |
+| `variant` : `string` | As the `variant` attribute; set it to its text or to a list of indices. Any other value is a `TypeError`. |
 | `chrome` : `string` | As the `chrome` attribute. |
 | `tabs` : `string` | As the `tabs` attribute. |
 | `toolbar` : `string` | As the `toolbar` attribute. |
@@ -258,7 +260,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `readOnly` : `boolean` | As the `readonly` attribute. |
 | `editor` : `string` | As the `editor` attribute. |
 | `storageKey` : `string` | As the `storage-key` attribute. |
-| `runTimeout` : `number \| undefined` | As the `run-timeout` attribute: undefined when absent or not a number above zero. |
+| `runTimeout` : `number \| undefined` | As the `run-timeout` attribute, a ceiling that never extends the package's `timeoutMs`: undefined when absent or not a number above zero. |
 | `followDelay` : `number \| undefined` | As the `follow-delay` attribute: undefined when absent or not a number; below 0 counts as 0. |
 | `unstyled` : `boolean` | As the `unstyled` attribute. |
 | `autorun` : `boolean` | As the `autorun` attribute. |
@@ -357,7 +359,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `stdin` | The standard input's text area. |
 | `argv` | The command-line arguments' field. |
 | `option` | The group of choices for one of the output's options. |
-| `stdin-note` | A note under the standard input's text area: this browser cannot pause a program for input, so the reader types it before Run (docs/plan.md D97). |
+| `stdin-note` | A note under the standard input's text area: here a program cannot pause for input, so the reader types it before Run (docs/plan.md D97). |
 | `ask` | The line below the output while a running program waits for the reader to type: the prompt, the field and the end-of-input button. Drawn unless a listener of `playground-ask` cancelled it, or `chrome="none"` (docs/plan.md D97). |
 | `ask-prompt` | The prompt the program gave, the field's label. |
 | `ask-line` | The text field the reader types the line in: Enter sends it, Ctrl+D ends the input. |
@@ -390,7 +392,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `tab` | One tab. |
 | `output` | The selected output. |
 | `placeholder` | The text in an output that has not run. |
-| `degraded` | A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94). |
+| `degraded` | A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94). |
 | `lacks` | A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160). |
 | `remote` | The question whether the code may go to the site's remote, in an output. |
 | `remote-text` | Its words, with the host's name. |
@@ -406,6 +408,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
 | `item-goals` | The goals of a proof (D95). |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |
 | `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
@@ -630,7 +633,7 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `stop-label` | Stop's label. |
 | `status` | A line of status: why a run failed or timed out. |
 | `placeholder` | The text in an output that has not run. |
-| `degraded` | A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94). |
+| `degraded` | A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94). |
 | `lacks` | A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160). |
 | `remote` | The question whether the code may go to the site's remote, in an output. |
 | `remote-text` | Its words, with the host's name. |
@@ -646,6 +649,7 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
 | `item-goals` | The goals of a proof (D95). |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |
 | `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
@@ -733,6 +737,7 @@ Draws output items: of a `paidia-playground` (by `for`), or the ones it is given
 | `item-verdicts` | A list of verdicts. |
 | `item-graph` | A graph, drawn as SVG. |
 | `item-svg` | An SVG image. |
+| `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
 | `item-goals` | The goals of a proof (D95). |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |
 | `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |

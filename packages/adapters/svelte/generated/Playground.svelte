@@ -13,6 +13,7 @@
     base,
     scope,
     remote,
+    variant,
     chrome,
     tabs,
     live,
@@ -98,7 +99,7 @@
   const firstLanguage = untrack(() => language);
   // What the element has been given: the first value is already its text.
   let applied: string | undefined = first;
-  const attrs = $derived({ name, language, base, scope, remote, chrome, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, argv, inputs, "depends-on": dependsOn, disable, session, notes: notes ? true : undefined, share, storage, "storage-key": storageKey, "run-timeout": runTimeout, "follow-delay": followDelay, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, markers, bands: bands ? true : undefined, diff: diff ? true : undefined, attach: attach ? true : undefined, unstyled: unstyled ? true : undefined, load });
+  const attrs = $derived({ name, language, base, scope, remote, variant, chrome, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, argv, inputs, "depends-on": dependsOn, disable, session, notes: notes ? true : undefined, share, storage, "storage-key": storageKey, "run-timeout": runTimeout, "follow-delay": followDelay, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, markers, bands: bands ? true : undefined, diff: diff ? true : undefined, attach: attach ? true : undefined, unstyled: unstyled ? true : undefined, load });
   const slotted = $derived(
     Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "edit-icon": editIcon, "edit-label": editLabel, "activate-icon": activateIcon, "activate-label": activateLabel, "diff-icon": diffIcon, "diff-label": diffLabel, "format-icon": formatIcon, "format-label": formatLabel, "rename-icon": renameIcon, "rename-label": renameLabel, "code-actions-icon": codeActionsIcon, "code-actions-label": codeActionsLabel, "copy-icon": copyIcon, "copy-label": copyLabel, "download-icon": downloadIcon, "download-label": downloadLabel, "step-back-icon": stepBackIcon, "step-back-label": stepBackLabel, "step-icon": stepIcon, "step-label": stepLabel, "step-to-icon": stepToIcon, "step-to-label": stepToLabel }).filter(
       (entry): entry is [string, Snippet] => entry[1] !== undefined,

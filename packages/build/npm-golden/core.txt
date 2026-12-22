@@ -114,6 +114,7 @@ cdn/element/view-diagnostics-HASH.js
 cdn/element/view-frame-HASH.js
 cdn/element/view-goals-HASH.js
 cdn/element/view-graph-HASH.js
+cdn/element/view-image-HASH.js
 cdn/element/view-svg-HASH.js
 cdn/element/view-tags-HASH.js
 cdn/element/view.controls-HASH.js
@@ -239,6 +240,7 @@ cdn/mapped/view-diagnostics-HASH.js
 cdn/mapped/view-frame-HASH.js
 cdn/mapped/view-goals-HASH.js
 cdn/mapped/view-graph-HASH.js
+cdn/mapped/view-image-HASH.js
 cdn/mapped/view-svg-HASH.js
 cdn/mapped/view-tags-HASH.js
 cdn/mapped/view.controls-HASH.js
@@ -261,6 +263,8 @@ dist/build/module-report.js
 dist/build/native-exec.js
 dist/build/native-lsp.js
 dist/build/packages.js
+dist/build/page.js
+dist/build/precompute-session.js
 dist/build/precompute.js
 dist/build/remote-control.js
 dist/build/sandbox-record.js
@@ -394,6 +398,7 @@ dist/data/chain.js
 dist/data/diff-fence.js
 dist/data/encoding.js
 dist/data/fence.js
+dist/data/images.js
 dist/data/index.js
 dist/data/items-html.js
 dist/data/markdown.js
@@ -403,6 +408,7 @@ dist/data/notes.js
 dist/data/prefix.js
 dist/data/snapshot.js
 dist/data/svg.js
+dist/data/variant.js
 dist/element/bind.js
 dist/element/bound.js
 dist/element/chunks.js
@@ -450,6 +456,7 @@ dist/kernel/engine/documents.js
 dist/kernel/engine/files.js
 dist/kernel/engine/generation.js
 dist/kernel/engine/handle.js
+dist/kernel/engine/judge.js
 dist/kernel/engine/load.js
 dist/kernel/engine/parts.js
 dist/kernel/engine/placement.js
@@ -537,6 +544,7 @@ dist/view/items/view-goals.css.js
 dist/view/items/view-goals.js
 dist/view/items/view-graph.css.js
 dist/view/items/view-graph.js
+dist/view/items/view-image.js
 dist/view/items/view-svg.js
 dist/view/items/view-table.js
 dist/view/items/view-tags.css.js

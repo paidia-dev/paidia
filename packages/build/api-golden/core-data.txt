@@ -31,6 +31,7 @@ attribute ATTRIBUTES storage-key	{"type":"string"}
 attribute ATTRIBUTES tabs	{"type":"words","content":{"fence":"default","upgrade":true,"static":true}}
 attribute ATTRIBUTES toolbar	{"type":"words","content":{"fence":"allow"}}
 attribute ATTRIBUTES unstyled	{"type":"boolean"}
+attribute ATTRIBUTES variant	{"type":"string"}
 attribute CONTROL_ATTRIBUTES for	{"type":"string"}
 attribute CONTROL_ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
 attribute CONTROL_ATTRIBUTES name	{"type":"string"}
@@ -95,6 +96,7 @@ catalogue graphLabel_other	key
 catalogue hoverNoServer	key
 catalogue hoverNothing	key
 catalogue hoverServerStarting	key
+catalogue imageTooLarge	key
 catalogue inputArgv	key
 catalogue inputCannotPause	key
 catalogue inputEnd	key
@@ -482,6 +484,7 @@ element paidia-items part item-custom
 element paidia-items part item-diagnostics	
 element paidia-items part item-goals	
 element paidia-items part item-graph	
+element paidia-items part item-image	
 element paidia-items part item-svg	
 element paidia-items part item-table	
 element paidia-items part item-text	
@@ -639,6 +642,7 @@ element paidia-output part item-custom
 element paidia-output part item-diagnostics	
 element paidia-output part item-goals	
 element paidia-output part item-graph	
+element paidia-output part item-image	
 element paidia-output part item-svg	
 element paidia-output part item-table	
 element paidia-output part item-text	
@@ -712,6 +716,7 @@ element paidia-playground attribute storage-key	string
 element paidia-playground attribute tabs	string
 element paidia-playground attribute toolbar	string
 element paidia-playground attribute unstyled	boolean
+element paidia-playground attribute variant	string
 element paidia-playground css-property --pg-accent	
 element paidia-playground css-property --pg-accent-fg	
 element paidia-playground css-property --pg-active-line	
@@ -878,6 +883,7 @@ element paidia-playground member tests	field string | undefined
 element paidia-playground member toolbar	field string
 element paidia-playground member unstyled	field boolean
 element paidia-playground member value	field string
+element paidia-playground member variant	field string
 element paidia-playground part action	
 element paidia-playground part actions	
 element paidia-playground part activate	
@@ -925,6 +931,7 @@ element paidia-playground part item-custom
 element paidia-playground part item-diagnostics	
 element paidia-playground part item-goals	
 element paidia-playground part item-graph	
+element paidia-playground part item-image	
 element paidia-playground part item-svg	
 element paidia-playground part item-table	
 element paidia-playground part item-text	

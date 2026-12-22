@@ -170,11 +170,13 @@ internal Highlighter.toHtml	toHtml(language: string, code: string): string;
 internal Highlighter.tokenize	tokenize(language: string, code: string): Token[];
 internal Highlighter.tokenizeLine	tokenizeLine(language: string, line: string, state: GrammarState | undefined): { tokens: Token[]; state: GrammarState | undefined; };
 internal Hook	type Hook = keyof PageHooks;
+internal ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
 internal ItemCtx	interface ItemCtx { }
 internal ItemCtx.act	readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
 internal ItemCtx.catalog	readonly catalog: CatalogView;
 internal ItemCtx.feature	readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
 internal ItemCtx.foreign	readonly foreign: boolean;
+internal ItemCtx.items	readonly items: readonly Item[];
 internal ItemCtx.language	readonly language: string | undefined;
 internal ItemCtx.linker	readonly linker: Linker | undefined;
 internal ItemCtx.output	readonly output: string | undefined;
@@ -394,6 +396,7 @@ name . ConfigureOptions.remote	remote?: RemoteConfig;
 name . ConfigureOptions.remotes	remotes?: Record<string, RemoteConfig>;
 name . ConfigureOptions.sandbox	sandbox?: SandboxOptions;
 name . ConfigureOptions.sources	sources?: (string | Source)[];
+name . ConfigureOptions.variants	variants?: Record<string, VariantOption>;
 name . Consent	type Consent = "ask" | "notice" | "site";
 name . Contribution	interface Contribution { }
 name . Contribution.invalidate	invalidate(): void;
@@ -1564,7 +1567,7 @@ name . NotesApi	interface NotesApi { }
 name . NotesApi.list	list(): readonly Note[];
 name . NotesApi.refresh	refresh(): Promise<void>;
 name . NotesKeys	interface NotesKeys { }
-name . NotesKeys.files	readonly files?: readonly Readonly<SiblingFile>[];
+name . NotesKeys.files	readonly files: readonly Readonly<SiblingFile>[] | undefined;
 name . PackageInfo	interface PackageInfo { }
 name . PackageInfo.base	readonly base: URL;
 name . PackageInfo.manifest	readonly manifest: Manifest;
@@ -1712,7 +1715,8 @@ name . PlaygroundOptions.stdin	stdin?: string;
 name . PlaygroundOptions.storage	storage?: StorageOption;
 name . PlaygroundOptions.storageKey	storageKey?: string;
 name . PlaygroundOptions.tests	tests?: string;
-name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & StepsKeys;
+name . PlaygroundOptions.variant	variant?: VariantOption;
+name . PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & StepsKeys;
 name . PlaygroundState	interface PlaygroundState { }
 name . PlaygroundState.editor	editor: "none" | "ready";
 name . PlaygroundState.engine	engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
@@ -1883,6 +1887,7 @@ name . Trigger	type Trigger = "change" | "demand" | "run";
 name . Use	interface Use { }
 name . Use.id	id: string;
 name . Use.label	label: string;
+name . VariantOption	type VariantOption = "auto" | "single" | "threads" | readonly number[];
 name . VariantState	interface VariantState { }
 name . VariantState.index	index: number;
 name . VariantState.lacks	lacks: readonly string[];
@@ -2023,6 +2028,7 @@ name ./conformance PackageClient.onNotification	onNotification(method: string, h
 name ./conformance PackageClient.open	open(text: string, options?: { uri?: string; }): string;
 name ./conformance PackageClient.produce	produce(params: ProduceParams, options?: RunOptions): Promise<Produced>;
 name ./conformance PackageClient.request	request(method: string, params?: unknown, options?: { timeoutMs?: number; }): Promise<unknown>;
+name ./conformance PackageClient.restarts	readonly restarts: number;
 name ./conformance PackageClient.unchecked	unchecked(uri: string): boolean;
 name ./conformance PackageClient.variant	readonly variant: number;
 name ./conformance Position	interface Position { }
@@ -2189,7 +2195,7 @@ name ./data DocumentParts.setup	setup?: string | undefined;
 name ./data DocumentRules	interface DocumentRules { }
 name ./data DocumentRules.document	document?: { terminator?: string | undefined; } | undefined;
 name ./data FENCE_ATTRIBUTES	const FENCE_ATTRIBUTES: readonly FenceAttribute[]
-name ./data Fallback	type Fallback = { kind: "unmet"; requires: string[]; reason: string; } | { kind: "missing"; probes: Probe[]; } | { kind: "refused"; error: PlaygroundError; };
+name ./data Fallback	type Fallback = { kind: "excluded"; } | { kind: "unmet"; requires: string[]; reason: string; } | { kind: "missing"; probes: Probe[]; } | { kind: "refused"; error: PlaygroundError; };
 name ./data Fence	interface Fence { }
 name ./data Fence.attributes	attributes: Record<string, string>;
 name ./data Fence.autorun	autorun: boolean;
@@ -2205,13 +2211,18 @@ name ./data Fence.role	role?: FenceRole;
 name ./data FenceAttribute	type FenceAttribute = "id" | "title" | "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs";
 name ./data FenceRole	type FenceRole = "prelude" | "setup" | "stdin" | "tests";
 name ./data HiddenPart	type HiddenPart = "setup" | "prelude";
+name ./data ItemImage	interface ItemImage { }
+name ./data ItemImage.base64	base64: string;
+name ./data ItemImage.kind	kind: ImageKind;
 name ./data ItemWords	interface ItemWords { }
 name ./data ItemWords.failed	failed: string;
+name ./data ItemWords.imageTooLarge	imageTooLarge: string;
 name ./data ItemWords.passed	passed: string;
 name ./data ItemsDetail	interface ItemsDetail extends OutputSnapshot { }
 name ./data ItemsDetail.final	final: boolean;
 name ./data ItemsDetail.run	run: RunInfo;
 name ./data ItemsHtmlOptions	interface ItemsHtmlOptions { }
+name ./data ItemsHtmlOptions.imageUrl	imageUrl?: (image: ItemImage) => string | undefined;
 name ./data ItemsHtmlOptions.tokens	tokens?: Tokenizer;
 name ./data ItemsHtmlOptions.words	words?: Partial<ItemWords>;
 name ./data LineMark	interface LineMark { }
@@ -2262,6 +2273,7 @@ name ./data Messages.graphLabel_other	graphLabel_other: string;
 name ./data Messages.hoverNoServer	hoverNoServer: string;
 name ./data Messages.hoverNothing	hoverNothing: string;
 name ./data Messages.hoverServerStarting	hoverServerStarting: string;
+name ./data Messages.imageTooLarge	imageTooLarge: string;
 name ./data Messages.inputArgv	inputArgv: string;
 name ./data Messages.inputCannotPause	inputCannotPause: string;
 name ./data Messages.inputEnd	inputEnd: string;
@@ -2398,7 +2410,7 @@ name ./data OutputSnapshot.output	output: string;
 name ./data OutputSnapshot.snapshot	snapshot: 1;
 name ./data OutputSnapshot.status	status: OutputStatus;
 name ./data OutputStatus	type OutputStatus = "cancelled" | "error" | "failed" | "idle" | "ok" | "running" | "timeout";
-name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
+name ./data PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
 name ./data PluralKey	type PluralKey = PluralBase<keyof Messages>;
 name ./data RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name ./data RemovedLine	interface RemovedLine { }
@@ -2481,6 +2493,7 @@ name ./element ConfigureOptions.remote	remote?: RemoteConfig;
 name ./element ConfigureOptions.remotes	remotes?: Record<string, RemoteConfig>;
 name ./element ConfigureOptions.sandbox	sandbox?: SandboxOptions;
 name ./element ConfigureOptions.sources	sources?: (string | Source)[];
+name ./element ConfigureOptions.variants	variants?: Record<string, VariantOption>;
 name ./element Consent	type Consent = "ask" | "notice" | "site";
 name ./element ControlViewContext	interface ControlViewContext { }
 name ./element ControlViewContext.pg	readonly pg: Playground;
@@ -2677,6 +2690,7 @@ name ./element PaidiaPlaygroundAttributes."storage-key"	"storage-key"?: string;
 name ./element PaidiaPlaygroundAttributes."tabs"	"tabs"?: string;
 name ./element PaidiaPlaygroundAttributes."toolbar"	"toolbar"?: string;
 name ./element PaidiaPlaygroundAttributes."unstyled"	"unstyled"?: boolean;
+name ./element PaidiaPlaygroundAttributes."variant"	"variant"?: string;
 name ./element PaidiaPlaygroundElement	interface PaidiaPlaygroundElement extends HTMLElement { }
 name ./element PaidiaPlaygroundElement.activate	activate(): Promise<void>;
 name ./element PaidiaPlaygroundElement.addEventListener	addEventListener<K extends keyof PaidiaPlaygroundEventMap>(type: K, listener: (this: PaidiaPlaygroundElement, event: PaidiaPlaygroundEventMap[K]) => unknown, options?: boolean | AddEventListenerOptions): void; ; addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
@@ -2732,6 +2746,7 @@ name ./element PaidiaPlaygroundElement.tests	tests: string | undefined;
 name ./element PaidiaPlaygroundElement.toolbar	toolbar: string;
 name ./element PaidiaPlaygroundElement.unstyled	unstyled: boolean;
 name ./element PaidiaPlaygroundElement.value	value: string;
+name ./element PaidiaPlaygroundElement.variant	get variant(): string; ; set variant(value: string | readonly number[] | null | undefined);
 name ./element PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name ./element PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name ./element PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
@@ -2745,7 +2760,7 @@ name ./element PaidiaPlaygroundEventMap."playground-link"	"playground-link": Cus
 name ./element PaidiaPlaygroundEventMap."playground-link".origin	origin: "hover" | "mark";
 name ./element PaidiaPlaygroundEventMap."playground-link".ranges	ranges: CodeRange[] | null;
 name ./element PaidiaPlaygroundEventMap."playground-state"	"playground-state": CustomEvent<PlaygroundState>;
-name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">>;
+name ./element PaidiaPlaygroundProperties	type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "value" | "name" | "setup" | "prelude" | "tests" | "stdin" | "afterCode" | "files" | "noteList" | "examples" | "live" | "storage" | "messages" | "editorExtensions" | "language" | "base" | "scope" | "remote" | "chrome" | "tabs" | "toolbar" | "keymap" | "start" | "label" | "dependsOn" | "disable" | "session" | "notes" | "share" | "precompute" | "readOnly" | "editor" | "storageKey" | "runTimeout" | "followDelay" | "unstyled" | "autorun" | "markers" | "bands" | "diff" | "attach" | "load">> & { variant?: string | readonly number[] | null | undefined; };
 name ./element Placement	interface Placement { }
 name ./element Placement.lacks	readonly lacks: readonly string[];
 name ./element Placement.remote	readonly remote: boolean;
@@ -2755,7 +2770,7 @@ name ./element PlaygroundModel	interface Playground extends PlaygroundCore { }
 name ./element PlaygroundModel.getSnapshot	readonly getSnapshot: () => PlaygroundSnapshot;
 name ./element PlaygroundModel.select	select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
 name ./element PlaygroundModel.snapshot	readonly snapshot: PlaygroundSnapshot;
-name ./element PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & StepsKeys;
+name ./element PlaygroundSnapshot	type PlaygroundSnapshot = ModelSnapshot & LspKeys & CellsKeys & MarksKeys & DiffKeys & DegradationsKeys & InputKeys & SessionKeys & AskingKeys & NotesKeys & StepsKeys;
 name ./element PlaygroundState	interface PlaygroundState { }
 name ./element PlaygroundState.editor	editor: "none" | "ready";
 name ./element PlaygroundState.engine	engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
@@ -2817,6 +2832,7 @@ name ./element UpgradeOptions.language	language?: string | ((code: Element) => s
 name ./element UpgradeOptions.observe	observe?: boolean;
 name ./element UpgradeOptions.root	root?: ParentNode;
 name ./element UpgradeOptions.signal	signal?: AbortSignal;
+name ./element VariantOption	type VariantOption = "auto" | "single" | "threads" | readonly number[];
 name ./element addStyleSheet	function addStyleSheet(sheet: CSSStyleSheet | string): () => void;
 name ./element configure	function configure(given: ConfigureOptions): void;
 name ./element defineItemView	const defineItemView: <T>(spec: ItemViewSpec<T>) => void
@@ -2836,6 +2852,7 @@ name ./element/define ConfigureOptions.remote	remote?: RemoteConfig;
 name ./element/define ConfigureOptions.remotes	remotes?: Record<string, RemoteConfig>;
 name ./element/define ConfigureOptions.sandbox	sandbox?: SandboxOptions;
 name ./element/define ConfigureOptions.sources	sources?: (string | Source)[];
+name ./element/define ConfigureOptions.variants	variants?: Record<string, VariantOption>;
 name ./element/define Consent	type Consent = "ask" | "notice" | "site";
 name ./element/define Defaults	interface Defaults { }
 name ./element/define Defaults.autorun	autorun?: boolean;
@@ -2957,6 +2974,7 @@ name ./element/define PaidiaPlaygroundElement.tests	tests: string | undefined;
 name ./element/define PaidiaPlaygroundElement.toolbar	toolbar: string;
 name ./element/define PaidiaPlaygroundElement.unstyled	unstyled: boolean;
 name ./element/define PaidiaPlaygroundElement.value	value: string;
+name ./element/define PaidiaPlaygroundElement.variant	get variant(): string; ; set variant(value: string | readonly number[] | null | undefined);
 name ./element/define PaidiaPlaygroundEventMap	interface PaidiaPlaygroundEventMap extends Omit<PlaygroundEventMap, "playground-change" | "playground-state" | "playground-items" | "playground-diagnostics" | "playground-link" | "playground-ask"> { }
 name ./element/define PaidiaPlaygroundEventMap."playground-ask"	"playground-ask": CustomEvent<AskDetail>;
 name ./element/define PaidiaPlaygroundEventMap."playground-change"	"playground-change": CustomEvent<{}>;
@@ -2992,6 +3010,7 @@ name ./element/define SiteFeatureWhen.placement	placement?(placement: Placement,
 name ./element/define Source	interface Source { }
 name ./element/define Source.base	base: string;
 name ./element/define Source.integrity	integrity?: string;
+name ./element/define VariantOption	type VariantOption = "auto" | "single" | "threads" | readonly number[];
 name ./element/define addStyleSheet	function addStyleSheet(sheet: CSSStyleSheet | string): () => void;
 name ./element/define configure	function configure(given: ConfigureOptions): void;
 name ./element/define setDefaultStyles	function setDefaultStyles(on: boolean): void;
@@ -3160,6 +3179,7 @@ name ./i18n Messages.graphLabel_other	graphLabel_other: string;
 name ./i18n Messages.hoverNoServer	hoverNoServer: string;
 name ./i18n Messages.hoverNothing	hoverNothing: string;
 name ./i18n Messages.hoverServerStarting	hoverServerStarting: string;
+name ./i18n Messages.imageTooLarge	imageTooLarge: string;
 name ./i18n Messages.inputArgv	inputArgv: string;
 name ./i18n Messages.inputCannotPause	inputCannotPause: string;
 name ./i18n Messages.inputEnd	inputEnd: string;
@@ -3433,8 +3453,13 @@ name ./markdown-it MarkdownOptions.script	script?: boolean;
 name ./markdown-it default	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./markdown-it playgroundsPlugin	function playgroundsPlugin(md: MarkdownIt, options: MarkdownOptions): void;
 name ./precompute ElementParts	interface ElementParts extends ChainPart { }
+name ./precompute ElementParts.argv	argv?: string[];
 name ./precompute ElementParts.files	files?: SiblingFile[];
-name ./precompute Outputs	type Outputs = Record<string, Item[]>;
+name ./precompute ElementParts.stdin	stdin?: string;
+name ./precompute ElementParts.tests	tests?: string;
+name ./precompute PageRunner	interface PageRunner { }
+name ./precompute PageRunner.compute	compute(language: string, parts: ElementParts, uses: readonly Used[]): Promise<readonly OutputSnapshot[] | undefined>;
+name ./precompute PageRunner.session	session(name: string, cells: readonly SessionCell[], problem: (message: string) => void): Promise<SessionOutputs>;
 name ./precompute PrecomputeOptions	interface PrecomputeOptions { }
 name ./precompute PrecomputeOptions.playgrounds	playgrounds: string;
 name ./precompute PrecomputeOptions.remote	remote?: RemoteOptions;
@@ -3443,16 +3468,23 @@ name ./precompute PrecomputeOptions.warn	warn?: (message: string) => void;
 name ./precompute Precomputer	class Precomputer { }
 name ./precompute Precomputer.#private	#private;
 name ./precompute Precomputer.close	close(): Promise<void>;
-name ./precompute Precomputer.compute	compute(language: string, parts: ElementParts, uses?: readonly Used[]): Promise<Outputs | undefined>;
+name ./precompute Precomputer.compute	compute(language: string, parts: ElementParts, uses?: readonly Used[]): Promise<readonly OutputSnapshot[] | undefined>;
 name ./precompute Precomputer.new()	constructor(options: PrecomputeOptions);
+name ./precompute Precomputer.session	session(name: string, cells: readonly SessionCell[], problem?: (message: string) => void): Promise<SessionOutputs>;
+name ./precompute SessionCell	interface SessionCell { }
+name ./precompute SessionCell.failure	failure?: string;
+name ./precompute SessionCell.id	id?: string;
+name ./precompute SessionCell.language	language: string | undefined;
+name ./precompute SessionCell.name	name: string;
+name ./precompute SessionCell.parts	parts: ElementParts;
+name ./precompute SessionCell.uses	uses: readonly (number | Used)[];
+name ./precompute SessionCell.wanted	wanted: boolean;
+name ./precompute SessionOutputs	type SessionOutputs = (readonly OutputSnapshot[] | undefined)[];
 name ./precompute Used	interface Used { }
 name ./precompute Used.language	language: string;
 name ./precompute Used.parts	parts: ElementParts;
-name ./precompute outputsTemplate	function outputsTemplate(outputs: Outputs): string;
-name ./precompute partsOf	function partsOf(inner: string): ElementParts;
-name ./precompute precomputePage	function precomputePage(html: string, compute: (language: string, parts: ElementParts, uses: readonly Used[]) => Promise<Outputs | undefined>, problem?: (message: string) => void): Promise<string>;
+name ./precompute precomputePage	function precomputePage(html: string, run: PageRunner, problem?: (message: string) => void, options?: ItemsHtmlOptions & { page?: string; }): Promise<string>;
 name ./precompute precomputeSite	function precomputeSite(site: string, options: PrecomputeOptions): Promise<{ pages: number; playgrounds: number; }>;
-name ./precompute textOf	function textOf(html: string): string;
 name ./rehype FenceDefaults	interface FenceDefaults { }
 name ./rehype FenceDefaults.autorun	autorun?: boolean;
 name ./rehype FenceDefaults.disable	disable?: string;
@@ -3540,6 +3572,13 @@ name ./testing BrowserPage	interface BrowserPage { }
 name ./testing BrowserPage.evaluate	evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
 name ./testing BrowserPage.waitForFunction	waitForFunction<A>(fn: (arg: A) => unknown, arg: A, options?: { timeout?: number; }): Promise<unknown>;
 name ./testing Mode	type Mode = "full" | "none" | "site";
+name ./testing OpeningPage	interface OpeningPage { }
+name ./testing OpeningPage.goto	goto(url: string, options: { waitUntil: "commit"; }): Promise<unknown>;
+name ./testing OpeningPage.route	route(url: string, handler: (route: OpeningRoute) => Promise<void>): Promise<unknown>;
+name ./testing OpeningPage.unroute	unroute(url: string, handler: (route: OpeningRoute) => Promise<void>): Promise<void>;
+name ./testing OpeningPage.waitForLoadState	waitForLoadState(): Promise<void>;
+name ./testing OpeningRoute	interface OpeningRoute { }
+name ./testing OpeningRoute.fallback	fallback(): Promise<void>;
 name ./testing PlaygroundHandle	interface PlaygroundHandle { }
 name ./testing PlaygroundHandle.call	call(method: string, ...args: unknown[]): Promise<unknown>;
 name ./testing PlaygroundHandle.code	code(): Promise<string>;
@@ -3564,6 +3603,7 @@ name ./testing TestServerOptions.mode	mode?: Mode;
 name ./testing TestServerOptions.port	port?: number;
 name ./testing TestServerOptions.remote	remote?: Pick<RemoteOptions, "url" | "token">;
 name ./testing TestServerOptions.trustedTypes	trustedTypes?: readonly string[] | true;
+name ./testing openPage	function openPage(page: OpeningPage, url: string, until?: "load" | "commit"): Promise<void>;
 name ./testing playground	function playground(page: BrowserPage, selector?: string): PlaygroundHandle;
 name ./testing requestsOf	function requestsOf(url: string): Promise<string[]>;
 name ./testing startTestServer	function startTestServer(options: TestServerOptions): Promise<TestServer>;

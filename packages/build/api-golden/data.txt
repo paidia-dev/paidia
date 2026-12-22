@@ -1,5 +1,6 @@
 export .	{"types":"./index.d.ts","default":"./index.js"}
 internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
+internal ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
 internal KeyOf	type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
 internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
 internal Texts	type Texts = Readonly<Record<string, string | undefined>>;
@@ -43,7 +44,7 @@ name . DocumentParts.setup	setup?: string | undefined;
 name . DocumentRules	interface DocumentRules { }
 name . DocumentRules.document	document?: { terminator?: string | undefined; } | undefined;
 name . FENCE_ATTRIBUTES	const FENCE_ATTRIBUTES: readonly FenceAttribute[]
-name . Fallback	type Fallback = { kind: "unmet"; requires: string[]; reason: string; } | { kind: "missing"; probes: Probe[]; } | { kind: "refused"; error: PlaygroundError; };
+name . Fallback	type Fallback = { kind: "excluded"; } | { kind: "unmet"; requires: string[]; reason: string; } | { kind: "missing"; probes: Probe[]; } | { kind: "refused"; error: PlaygroundError; };
 name . Fence	interface Fence { }
 name . Fence.attributes	attributes: Record<string, string>;
 name . Fence.autorun	autorun: boolean;
@@ -59,13 +60,18 @@ name . Fence.role	role?: FenceRole;
 name . FenceAttribute	type FenceAttribute = "id" | "title" | "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs";
 name . FenceRole	type FenceRole = "prelude" | "setup" | "stdin" | "tests";
 name . HiddenPart	type HiddenPart = "setup" | "prelude";
+name . ItemImage	interface ItemImage { }
+name . ItemImage.base64	base64: string;
+name . ItemImage.kind	kind: ImageKind;
 name . ItemWords	interface ItemWords { }
 name . ItemWords.failed	failed: string;
+name . ItemWords.imageTooLarge	imageTooLarge: string;
 name . ItemWords.passed	passed: string;
 name . ItemsDetail	interface ItemsDetail extends OutputSnapshot { }
 name . ItemsDetail.final	final: boolean;
 name . ItemsDetail.run	run: RunInfo;
 name . ItemsHtmlOptions	interface ItemsHtmlOptions { }
+name . ItemsHtmlOptions.imageUrl	imageUrl?: (image: ItemImage) => string | undefined;
 name . ItemsHtmlOptions.tokens	tokens?: Tokenizer;
 name . ItemsHtmlOptions.words	words?: Partial<ItemWords>;
 name . LineMark	interface LineMark { }
@@ -116,6 +122,7 @@ name . Messages.graphLabel_other	graphLabel_other: string;
 name . Messages.hoverNoServer	hoverNoServer: string;
 name . Messages.hoverNothing	hoverNothing: string;
 name . Messages.hoverServerStarting	hoverServerStarting: string;
+name . Messages.imageTooLarge	imageTooLarge: string;
 name . Messages.inputArgv	inputArgv: string;
 name . Messages.inputCannotPause	inputCannotPause: string;
 name . Messages.inputEnd	inputEnd: string;
@@ -252,7 +259,7 @@ name . OutputSnapshot.output	output: string;
 name . OutputSnapshot.snapshot	snapshot: 1;
 name . OutputSnapshot.status	status: OutputStatus;
 name . OutputStatus	type OutputStatus = "cancelled" | "error" | "failed" | "idle" | "ok" | "running" | "timeout";
-name . PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
+name . PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
 name . PluralKey	type PluralKey = PluralBase<keyof Messages>;
 name . RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name . RemovedLine	interface RemovedLine { }
