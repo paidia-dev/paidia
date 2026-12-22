@@ -21,6 +21,18 @@ export function streamedItems(params: unknown): { request: Id; items: unknown[] 
   return Array.isArray(items) ? { request, items } : undefined;
 }
 
+/** How many lines end in the texts of `items`, which nothing has checked; another kind has none. */
+export function linesIn(items: readonly unknown[]): number {
+  let lines = 0;
+  for (const item of items) {
+    const { kind, data } = Object(item) as { kind?: unknown; data?: unknown };
+    const text = kind === "text/x-ansi" ? (Object(data) as { text?: unknown }).text : data;
+    if ((kind !== "text/plain" && kind !== "text/x-ansi") || typeof text !== "string") continue;
+    for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) lines++;
+  }
+  return lines;
+}
+
 /** The members of an item that only prints; any other (one a later version adds too) sets it apart. */
 const PRINTS: ReadonlySet<string> = /* @__PURE__ */ new Set(["kind", "data", "op"]);
 

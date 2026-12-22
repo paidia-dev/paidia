@@ -249,7 +249,7 @@ describe("the cells of a session, computed at build time", () => {
       [
         `${file("error")}playground "b" failed in the session "nb": session ended with an error: no such word${last('playground "c", playground #4')}`,
         `${file("crash")}playground "c" failed in the session "nb": the package's workers stopped and started again${last('playground "c", playground #4')}`,
-        `${file("flood")}playground "b" failed in the session "nb": session: playground/produce: more than ${METHOD.produce.limits.runItems} items or ${METHOD.produce.limits.runLength} characters in one run, so the output stops here; the package's workers stopped and started again${last('playground "b", playground "c", playground #4')}`,
+        `${file("flood")}playground "b" failed in the session "nb": session: playground/produce: more than ${METHOD.produce.limits.runItems} items, ${METHOD.produce.limits.runLines} lines or ${METHOD.produce.limits.runLength} characters in one run, so the output stops here; the package's workers stopped and started again${last('playground "b", playground "c", playground #4')}`,
         `${file("missing")}playground "b" failed in the session "nb": b depends on "nowhere", which is not a cell here${last('playground "b", playground "c", playground #4')}`,
         `${file("unread")}playground "b" failed in the session "nb": it names no language${last('playground "b", playground "c", playground #4')}`,
         `${file("stranger")}playground "b" failed in the session "nb": a other cell cannot be used by a echo cell${last('playground "b", playground "c", playground #5')}`,

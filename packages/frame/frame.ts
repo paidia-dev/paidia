@@ -29,6 +29,7 @@
  *   frame lives (docs/plan.md D161): a worker started again compiles nothing
  *   twice. One frame serves one engine (D113), so no package reaches another's.
  */
+import { linesIn } from "../protocol/items.ts";
 import { isResponse } from "../protocol/jsonrpc.ts";
 import {
   array,
@@ -126,6 +127,7 @@ const gatherMs = (sent: number): number => 40 + sent / 100;
 /** What a run may still send, and the items it sent. */
 interface Left {
   items: number;
+  lines: number;
   length: number;
   sent: number;
   /** Whether a list came for it, and whether the last one was empty and not the first. */
@@ -260,6 +262,7 @@ function counted({ runs, stopped }: Running, text: string): Left | undefined {
   left.idle = left.begun && items.length === 0;
   left.begun = true;
   left.items -= items.length;
+  left.lines -= linesIn(items);
   left.length -= text.length;
   left.sent += items.length;
   return left;
@@ -564,7 +567,7 @@ export function serve(frame: Window): void {
       if (running.length + text.length > MAX_TEXT) handOn(id, running);
       running.gathered.push(text);
       running.length += text.length;
-      const past = left.items < 0 || left.length < 0;
+      const past = left.items < 0 || left.lines < 0 || left.length < 0;
       const wait = gatherMs(left.sent);
       // A loop leaves the timer no turn, so the time is looked at with each message too.
       if (past || performance.now() - running.handed >= wait) handOn(id, running);
@@ -601,15 +604,13 @@ export function serve(frame: Window): void {
       case "start":
         start(data.worker, data.entry, data.module, data.files, data.interrupt);
         break;
-      case "run":
-        workers.get(data.worker)?.runs.set(data.id, {
-          items: data.items,
-          length: data.length,
-          sent: 0,
-          begun: false,
-          idle: false,
-        });
+      case "run": {
+        const { items, lines, length } = data;
+        workers
+          .get(data.worker)
+          ?.runs.set(data.id, { items, lines, length, sent: 0, begun: false, idle: false });
         break;
+      }
       case "send":
         workers.get(data.worker)?.worker.postMessage(data.message);
         break;

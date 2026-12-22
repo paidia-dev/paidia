@@ -252,19 +252,20 @@ describe("the frame's compiled WebAssembly (D161)", () => {
 });
 
 describe("the frame's count of a run (D133)", () => {
-  const items = (request: number, count: number) =>
+  const items = (request: number, count: number, item: unknown = 0) =>
     JSON.stringify({
       method: "playground/items",
-      params: { request, items: Array(count).fill(0) },
+      params: { request, items: Array(count).fill(item) },
     });
 
-  /** A worker sent the runs 1 and 2, each of at most 3 items and `length` characters. */
+  /** A worker sent the runs 1 and 2, each of at most 3 items, 5 lines and `length` characters. */
   async function running(length = 1000) {
     // The clock stands still, from before the worker starts: only the timer ends the frame's gathering.
     vi.spyOn(performance, "now").mockReturnValue(0);
     const frame = connectedFrame(PLAIN_POLICY);
     const worker = await frame.start("w", {});
-    for (const id of [1, 2]) frame.tell({ type: "run", worker: "w", id, items: 3, length });
+    for (const id of [1, 2])
+      frame.tell({ type: "run", worker: "w", id, items: 3, lines: 5, length });
     // The port hands messages on in order: what was told before a start that was seen was read.
     await frame.start("after", {});
     /** Every message handed to the page, in order. */
@@ -277,9 +278,10 @@ describe("the frame's count of a run (D133)", () => {
   it("hands on the message that goes past, then stops the worker and says it failed", async () => {
     // No answer, so the page's run goes on, and the count with it.
     const malformed = [{ id: 1 }, { ...success(1, null), error: { code: 0, message: "" } }];
-    for (const past of [items(1, 1), items(1, 0).padEnd(1001)]) {
+    const lines = { kind: "text/plain", data: "\n".repeat(6) };
+    for (const past of [items(1, 2), items(1, 1, lines), items(1, 0).padEnd(1001)]) {
       const { worker, heard, handed } = await running();
-      const said = [items(1, 2), ...malformed.map((m) => JSON.stringify(m)), items(1, 1), past];
+      const said = [items(1, 1), ...malformed.map((m) => JSON.stringify(m)), items(1, 1), past];
       for (const message of said) worker.say(message);
       expect(worker.stopped).toBe(true);
       // What the worker still had on its way goes nowhere.
@@ -409,7 +411,7 @@ describe("the interrupt word (D165)", () => {
     // Started without: what its control port says of a word is not taken.
     expect((await started(frame, "none", [none], {})).interrupt).toBe(false);
     for (const worker of ["one", "two", "none"])
-      frame.tell({ type: "run", worker, id: 1, items: 1, length: 1 });
+      frame.tell({ type: "run", worker, id: 1, items: 1, lines: 1, length: 1 });
     for (const worker of ["none", "three"]) frame.tell({ type: "interrupt", worker, id: 1 });
     // Nothing beside the two names is taken.
     frame.tell({ type: "interrupt", worker: "two", id: 1, value: 7 });
@@ -423,7 +425,7 @@ describe("the interrupt word (D165)", () => {
     const its = word();
     const worker = await started(frame, "w", [its]);
     for (const id of [1, 2, 3, 4])
-      frame.tell({ type: "run", worker: "w", id, items: 1, length: 1 });
+      frame.tell({ type: "run", worker: "w", id, items: 1, lines: 1, length: 1 });
     const stopped = (id: number) => frame.tell({ type: "interrupt", worker: "w", id });
     /** Whether the word is written while the worker says that it computes `id`. */
     const interrupted = async (id: number) => {
@@ -469,7 +471,8 @@ describe("the interrupt word (D165)", () => {
       const frame = connectedFrame(PLAIN_POLICY);
       const its = word();
       const worker = await started(frame, "w", [its]);
-      for (const id of [1, 2]) frame.tell({ type: "run", worker: "w", id, items: 1, length: 1 });
+      for (const id of [1, 2])
+        frame.tell({ type: "run", worker: "w", id, items: 1, lines: 1, length: 1 });
       let steps = 0;
       let read = false;
       const spies = (["load", "store", "compareExchange"] as const).map((name) =>

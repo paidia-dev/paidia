@@ -38,11 +38,11 @@ const count = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEG
 
 /**
  * A request that runs a program, and the most its worker may send for it (docs/plan.md D133): the
- * id the worker knows it by, how many items, and how long their messages are together. The page
- * says it just before it sends the request.
+ * id the worker knows it by, how many items, how many lines in their texts, and how long their
+ * messages are together. The page says it just before it sends the request.
  */
 const run = object(
-  { type: literal("run"), worker: workerId, id: count, items: count, length: count },
+  { type: literal("run"), worker: workerId, id: count, items: count, lines: count, length: count },
   { strict: true },
 );
 export type RunBound = Omit<Infer<typeof run>, "type" | "worker">;

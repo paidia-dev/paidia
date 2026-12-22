@@ -210,8 +210,8 @@ templates import by path.
   a program that prints much is sent in one message each 40 ms, however fast it writes. The page
   shows one text, wherever the writes were cut. The items a run returns come after those.
 - Each `emit` is one message, or several for a text too long for one: past 1000 a second for a
-  run they wait, and past 16 MiB waiting the run fails. So does a run of more than 20,000 items
-  or 32 Mi characters in all, replaced items counted too (`docs/protocol.md` §4.5). What a program
+  run they wait, and past 16 MiB waiting the run fails. So does a run of more than 20,000
+  items, 524,288 lines or 32 Mi characters in all, replaced items counted too (`docs/protocol.md` §4.5). What a program
   prints on one stream is few items; one that writes to stdout and stderr in turn, line by line,
   has an item for each line, and fails after 20,000.
 

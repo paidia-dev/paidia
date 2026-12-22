@@ -44,12 +44,15 @@ function produce(output, text) {
   });
   return items;
 }
-/** Prints 10,000 lines each 40 ms, as often as `ctx.print` sends for a program that never stops. */
+/**
+ * Prints 1000 lines of 100 characters each 40 ms, as often as `ctx.print` sends for a program that
+ * never stops: more than a frame draws, and some 13 s before the run's bound ends it (D133).
+ */
 function prints(request) {
   var line = 0;
   flood = setInterval(function () {
     var text = "";
-    for (var i = 0; i < 10000; i++) text += "line " + line++ + "\n";
+    for (var i = 0; i < 1000; i++) text += ("line " + line++).padEnd(99, ".") + "\n";
     var item = { kind: ANSI, data: { stream: "stdout", text: text } };
     send({ jsonrpc: "2.0", method: "playground/items", params: { request: request, items: [item] } });
   }, 40);

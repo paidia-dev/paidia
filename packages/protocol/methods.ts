@@ -79,11 +79,12 @@ export interface Limits {
    */
   readonly heldBytes?: number;
   /**
-   * A run: the most items it may print in all, and the most characters of JSON their messages may
-   * have together, its answer among them. Past either, it fails (`output-too-long`) with its output
-   * cut there, and its worker is stopped.
+   * A run: the most items it may print in all, the most lines that may end in their texts, and the
+   * most characters of JSON their messages may have together, its answer among them. Past any, it
+   * fails (`output-too-long`) with its output cut there, and its worker is stopped.
    */
   readonly runItems?: number;
+  readonly runLines?: number;
   readonly runLength?: number;
   /** A request to a worker: how long it may take, in ms, unless the call says. */
   readonly timeoutMs?: number;
@@ -303,14 +304,15 @@ const formatting = object({
 const kernel = { from: "host", role: "every", sender: "kernel" } as const;
 const sync = { ...kernel, kind: "notification", document: itsDocument } as const;
 // What one run may print (docs/plan.md D133): twice a message's longest, so a single print longer
-// than a message still fits, and more items than a worker that batches sends in minutes.
+// than a message still fits; more items than a worker that batches sends in minutes; and as many
+// lines as every browser still draws, also at a larger text size (D181).
 const run = {
   from: "host",
   kind: "request",
   role: "outputs",
   admits: "run",
   document: itsDocument,
-  limits: limit({ runItems: 20_000, runLength: 2 * MAX_MESSAGE_LENGTH }),
+  limits: limit({ runItems: 20_000, runLines: 2 ** 19, runLength: 2 * MAX_MESSAGE_LENGTH }),
   result: produceResult,
   entries: { items: checkedItem },
 } as const;

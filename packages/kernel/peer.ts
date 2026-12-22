@@ -21,7 +21,7 @@
  * | its parameters do not fit | `InvalidParams` | reported, dropped |
  * | the handler failed, or its answer does not fit | `InternalError` | reported to the console |
  * | more than `perSecond` | | reported once; the newest kept, or with `heldBytes` all of them, handed on together the next second |
- * | more than `heldBytes` waiting, or than `runItems` or `runLength` in all | | the run it belongs to fails (`output-too-long`), its output cut there, and its worker counts as stuck; so does a cancelled run's, which still counts |
+ * | more than `heldBytes` waiting, or than `runItems`, `runLines` or `runLength` in all | | the run it belongs to fails (`output-too-long`), its output cut there, and its worker counts as stuck; so does a cancelled run's, which still counts |
  */
 import {
   type Deferred,
@@ -33,6 +33,7 @@ import {
   isNotification,
   isRequest,
   isResponse,
+  linesIn,
   type Message,
   METHOD,
   type Method,
@@ -391,12 +392,12 @@ function merged(row: Method, held: readonly unknown[]): unknown {
   return { ...first, ...Object.fromEntries(joined) };
 }
 
-/** How many entries what a worker said has, in the lists `row` judges entry by entry. */
-const entriesIn = (row: Method, said: unknown): number =>
-  Object.keys(row.entries ?? {}).reduce((sum, list) => {
+/** The entries of what a worker said, in the lists `row` judges entry by entry. */
+const entriesIn = (row: Method, said: unknown): unknown[] =>
+  Object.keys(row.entries ?? {}).flatMap((list) => {
     const entries = own(Object(said) as Record<string, unknown>)[list];
-    return sum + (Array.isArray(entries) ? entries.length : 0);
-  }, 0);
+    return Array.isArray(entries) ? entries : [];
+  });
 
 /** A request that waits for its answer. */
 interface Waiting {
@@ -495,16 +496,21 @@ export class Peer {
       tooLong(
         `${name}: more than ${limits?.heldBytes} bytes waited past ${limits?.perSecond} in a second`,
       );
-    const { runItems = Infinity, runLength = Infinity } = row.limits ?? {};
+    const { runItems = Infinity, runLines = Infinity, runLength = Infinity } = row.limits ?? {};
     let items = 0;
+    let lines = 0;
     let length = 0;
     const past = (its: Method, said: unknown, more: number): Error | undefined => {
-      items += entriesIn(its, said);
+      const entries = entriesIn(its, said);
+      items += entries.length;
+      lines += linesIn(entries);
       length += more;
       loud ||= gone.signal.aborted;
-      return items <= runItems && length <= runLength
+      return items <= runItems && lines <= runLines && length <= runLength
         ? undefined
-        : tooLong(`${row.name}: more than ${runItems} items or ${runLength} characters in one run`);
+        : tooLong(
+            `${row.name}: more than ${runItems} items, ${runLines} lines or ${runLength} characters in one run`,
+          );
     };
     for (const it of options.during ?? []) {
       this.#own(it.row, "worker");

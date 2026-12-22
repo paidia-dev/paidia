@@ -1723,14 +1723,19 @@ describe("workers by role (D113)", () => {
   });
 
   describe("what one run prints in all", () => {
-    const { runItems, runLength } = METHOD.produce.limits;
+    const { runItems, runLines, runLength } = METHOD.produce.limits;
     const item = (data: string): Item => ({ kind: "text/plain", data });
     const lines = (count: number) => Array.from({ length: count }, () => item("x"));
     /** A run's messages: every one but the last still fits, and the last, an answer or not, does not. */
     const half = "x".repeat(runLength / 2 - 1000);
+    const printed = (count: number): Item[] => [
+      { kind: "text/x-ansi", data: { stream: "stdout", text: "\n".repeat(count) } },
+    ];
     const cases: [string, Item[][], Item[]][] = [
       ["items, streamed", [lines(runItems - 1), lines(1), lines(1)], []],
       ["items, the answer's too", [lines(runItems)], lines(1)],
+      ["lines, streamed", [printed(runLines - 1), [item("\nx")], printed(1)], []],
+      ["lines, the answer's too", [printed(1), [item("\n".repeat(runLines - 1))]], printed(1)],
       ["characters, streamed", [[item(half)], [item(half)], [item("x".repeat(3000))]], []],
       ["characters, the answer's too", [[item(half)], [item(half)]], [item("x".repeat(3000))]],
     ];

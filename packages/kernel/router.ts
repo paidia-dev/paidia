@@ -298,11 +298,11 @@ export class Router implements Channel {
       this.#emit(failure(message.id, ErrorCodes.MethodNotFound, "no worker"));
       return;
     }
-    const { runItems: items, runLength: length } = row?.limits ?? {};
-    const run = items !== undefined && length !== undefined;
+    const { runItems: items, runLines: lines, runLength: length } = row?.limits ?? {};
+    const run = items !== undefined && lines !== undefined && length !== undefined;
     this.#routed.set(id, { worker, id: message.id, initialize, run });
     this.#sent.set(message.id, { id, to: [worker] });
-    if (run) worker.bound?.({ id, items, length });
+    if (run) worker.bound?.({ id, items, lines, length });
     this.sendTo([worker], sent);
   }
 
