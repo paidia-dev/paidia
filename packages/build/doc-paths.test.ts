@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { anchors, brokenLinks, ELSEWHERE, unknownPaths } from "./doc-paths.ts";
 
@@ -74,5 +76,65 @@ describe("the links a document makes (docs/plan.md D144)", () => {
       "a_b-c",
       "a_b-c-1",
     ]);
+  });
+});
+
+// docs/accessibility.md claims only what a test holds (docs/plan.md D185).
+describe("the accessibility page", () => {
+  const read = (file: string) => readFileSync(join(import.meta.dirname, "..", "..", file), "utf8");
+  const page = read("docs/accessibility.md");
+  /** The rows of the page's tables, each a list of cells. */
+  const rows = page
+    .split("\n")
+    .filter((line) => line.startsWith("| "))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split(/(?<!\\)\|/)
+        .map((cell) => cell.trim()),
+    );
+  const criteria = rows.filter(([name]) => /^\d\.\d+\.\d+ /.test(name as string));
+  const tests = new Map(rows.filter(([n]) => /^T\d+$/.test(n as string)).map((r) => [r[0], r]));
+  const named = (text: string) => text.match(/T\d+/g) ?? [];
+
+  test("each test it names is there, by its title, and runs where it says", () => {
+    expect(tests.size).toBeGreaterThan(30);
+    for (const [id, [, file, title, where]] of tests) {
+      const source = read((file as string).replaceAll("`", ""));
+      const words = (title as string)
+        .replaceAll("\\|", "|")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
+        .replaceAll('"', '\\\\?"')
+        // A title made in a loop.
+        .replaceAll("…", ".+");
+      const at = new RegExp(`\\(\\s*["'\`]${words}["'\`],([^]*?)=>`).exec(source);
+      expect(at, `${id}: no test "${title}" in ${file}`).not.toBeNull();
+      if (where === "unit") expect(file, id).toMatch(/\.test\.ts`$/);
+      else expect(at?.[1]?.includes("@cross-browser"), `${id} runs in`).toBe(where !== "Chromium");
+    }
+  });
+
+  test("a met criterion names its tests, every test is named, and the counts are the table's", () => {
+    const used = new Set<string>();
+    const count: Record<string, number> = { met: 0, partly: 0, "not tested": 0 };
+    for (const [name, state, how, held] of criteria as string[][]) {
+      count[state as string] = (count[state as string] ?? 0) + 1;
+      for (const id of [...named(held as string), ...named(how as string)]) {
+        expect(tests.has(id), `${name}: ${id}`).toBe(true);
+        used.add(id);
+      }
+      if (state === "met") expect(named(held as string), name).not.toEqual([]);
+      if (state === "not tested") expect(held, name).toBe("");
+    }
+    for (const id of named(
+      page.slice(page.indexOf("## Known limits"), page.indexOf("## The tests")),
+    ))
+      used.add(id);
+    expect([...tests.keys()].filter((id) => !used.has(id as string))).toEqual([]);
+    const words = `${criteria.length} criteria that apply, a playground meets ${count["met"]}, meets ${count["partly"]} in part, and ${count["not tested"]} `;
+    expect(page.replace(/\s+/g, " ")).toContain(words);
+    expect(Object.keys(count)).toHaveLength(3);
   });
 });
