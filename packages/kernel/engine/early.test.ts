@@ -153,6 +153,13 @@ const frozen = () => {
     return true;
   }
 };
+/** Whether the page keeps no file: only then is a package fetched that is larger than its room. */
+async function nothingKept(): Promise<boolean> {
+  const large = manifest("large");
+  for (const v of large.workers[0]?.variants ?? [])
+    for (const f of v.files) Object.assign(f, { bytes: 2 ** 40 });
+  return (await handle("large", { manifest: large }).h.preload("files", ["outputs"])).ready;
+}
 const settled = () => new Promise((r) => setTimeout(r, 20));
 /** The page goes away: its own `pagehide`. */
 let leave = () => {};
@@ -205,6 +212,25 @@ describe("a package made ready ahead of the reader (D175)", () => {
     vi.stubGlobal("fetch", asks);
     expect(await handle("other").h.preload("engine", ["outputs"])).toEqual({ ready: false });
     expect(asks).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches nothing more ahead once a start took over: each file comes once", async () => {
+    let come = () => {};
+    const get = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: URL) => {
+      const answer = await get(url);
+      if (fetched.length === 1) await new Promise<void>((resolve) => (come = resolve));
+      return answer;
+    });
+    const { h } = handle();
+    const early = h.preload("files", ["outputs", "lsp"]);
+    await vi.waitFor(() => expect(fetched).toEqual(["toy-outputs.js"]));
+    const pressed = h.activate();
+    await settled();
+    come();
+    await pressed;
+    expect(await early).toEqual({ ready: true });
+    expect(fetched).toEqual(["toy-outputs.js", "toy-lsp.js"]);
   });
 
   it("tells an engine that waits nothing and hands on nothing it says; the first start takes it", async () => {
@@ -272,13 +298,41 @@ describe("a package made ready ahead of the reader (D175)", () => {
     expect(warned.mock.calls).toEqual([[expect.stringMatching(/sandbox\.autorun is off/)]]);
   });
 
-  it("does nothing for foreign code nor with Save-Data, and in a hidden document only once it is shown", async () => {
+  it.each([
+    ["another language starts", true],
+    ["the page is hidden", false],
+  ])(
+    "starts nothing where the switch went off while the start waited: %s",
+    async (_name, starts) => {
+      const { startGoes } = await import("./starts.ts");
+      const { h, log } = handle();
+      let go = () => {};
+      const get = globalThis.fetch;
+      vi.stubGlobal("fetch", (url: URL) => {
+        if (starts) startGoes({}, new Promise<void>((resolve) => (go = resolve)));
+        else page.visibilityState = "hidden";
+        return get(url);
+      });
+      const early = h.preload("engine", ["outputs"]);
+      await settled();
+      expect(fetched).toEqual(["toy-outputs.js"]);
+      configure({ sandbox: { autorun: "off" } });
+      go();
+      show("visible");
+      expect(await early).toEqual({ ready: false });
+      expect(log).toEqual([]);
+    },
+  );
+
+  it("does nothing for foreign code nor with Save-Data or on 2G, and in a hidden document only once it is shown", async () => {
     expect(await handle("a", { foreign: true }).h.preload("engine", ["outputs"])).toMatchObject({
       ready: false,
     });
     vi.stubGlobal("navigator", { connection: { saveData: true } });
     expect(await handle("b").h.preload("files", ["outputs"])).toMatchObject({ ready: false });
-    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("navigator", { connection: { saveData: false, effectiveType: "slow-2g" } });
+    expect(await handle("b").h.preload("files", ["outputs"])).toMatchObject({ ready: false });
+    vi.stubGlobal("navigator", { connection: { saveData: false, effectiveType: "3g" } });
     show("hidden");
     const shown = handle("c").h.preload("files", ["outputs"]);
     await settled();
@@ -317,6 +371,39 @@ describe("a package made ready ahead of the reader (D175)", () => {
     expect(frozen()).toBe(true);
   });
 
+  it("downloads for a second playground what the engine that waits does not have, and says so where the size is read", async () => {
+    const { h, log } = handle();
+    await h.preload("engine", ["outputs"]);
+    expect(await h.preload("files", ["outputs", "lsp"])).toMatchObject({ ready: true });
+    expect(fetched).toEqual(["toy-outputs.js", "toy-lsp.js"]);
+    expect(h.download.bytes).toBe(0);
+    // The engine is given back: the files stay, also those that it did not take.
+    configure({ sandbox: { network: [] } });
+    expect(log).toEqual(["start outputs", "close"]);
+    expect(h.download.bytes).toBe(0);
+  });
+
+  it("keeps nothing of what a second playground had come while the engine failed, and says so", async () => {
+    const { h, log, start } = handle();
+    let [fail, come] = [(_: Error) => {}, () => {}];
+    start.ready = () => new Promise((_, reject) => (fail = reject));
+    const get = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: URL) => {
+      const answer = await get(url);
+      if (url.pathname === "/toy-lsp.js") await new Promise<void>((resolve) => (come = resolve));
+      return answer;
+    });
+    const engine = h.preload("engine", ["outputs"]);
+    const files = h.preload("files", ["outputs", "lsp"]);
+    await vi.waitFor(() => expect([log.length, fetched.length]).toEqual([1, 2]));
+    fail(new Error("no such thing"));
+    expect(await engine).toEqual({ ready: false });
+    come();
+    expect(await files).toEqual({ ready: false });
+    // Nothing is kept of it: the room is another's.
+    expect(await nothingKept()).toBe(true);
+  });
+
   it("keeps one engine waiting on the page, and says when the place is free: once the reader started that one", async () => {
     const [first, second] = [handle("a"), handle("b")];
     expect(await first.h.preload("engine", ["outputs"])).toMatchObject({ ready: true });
@@ -325,6 +412,7 @@ describe("a package made ready ahead of the reader (D175)", () => {
     expect(second.log).toEqual([]);
     expect(fetched).toEqual(["a-outputs.js", "b-outputs.js"]);
     await first.h.activate(["outputs"]);
+    expect(again).toBeInstanceOf(Promise);
     await again;
     expect(await second.h.preload("engine", ["outputs"])).toMatchObject({ ready: true });
     expect(second.log).toEqual(["start outputs"]);
@@ -352,6 +440,7 @@ describe("a package made ready ahead of the reader (D175)", () => {
     const { ready: is, again } = await early;
     expect(is).toBe(false);
     expect(ahead.log).toEqual(["start outputs", "close"]);
+    expect(again).toBeInstanceOf(Promise);
     await again;
     ahead.start.ready = async () => {};
     const next = ahead.h.preload("engine", ["outputs"]);
@@ -377,6 +466,7 @@ describe("a package made ready ahead of the reader (D175)", () => {
       const { again } = await h.preload("engine", ["outputs"]);
       configure({ sandbox });
       expect(log).toEqual(["start outputs", "close"]);
+      expect(again).toBeInstanceOf(Promise);
       await again;
       const off = "autorun" in sandbox;
       expect(await h.preload("engine", ["outputs"])).toMatchObject({ ready: !off });
@@ -455,5 +545,10 @@ describe("a package made ready ahead of the reader (D175)", () => {
     expect(log).toEqual(["start outputs", "close"]);
     expect(h.downloadOf(["outputs"]).bytes).toBe(10);
     expect(await handle("next").h.preload("engine", ["outputs"])).toMatchObject({ ready: true });
+    // So do those of a package that was only downloaded: a large one has the page's room again.
+    const only = handle("only").h;
+    await only.preload("files", ["outputs"]);
+    only.close();
+    expect(await nothingKept()).toBe(true);
   });
 });

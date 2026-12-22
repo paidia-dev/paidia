@@ -261,7 +261,7 @@ export class EngineHandle {
   /**
    * Makes the package ready ahead of the reader (D175): with `files` its files are downloaded, with
    * `engine` its workers for `roles` are then started and wait, told nothing (`./early.ts`). The
-   * state stays as it is. Never for foreign code, nor with Save-Data; in a hidden document, once
+   * state stays as it is. Never for foreign code, nor with Save-Data or on 2G; in a hidden document, once
    * it is shown. `there` says whether the playground that asks is still in the page. Resolves with
    * what came of it; never rejects.
    */

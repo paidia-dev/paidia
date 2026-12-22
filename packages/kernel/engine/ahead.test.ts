@@ -84,7 +84,10 @@ function ahead(id: string, get: (url: URL) => Promise<Response>, bytes?: number)
   return a;
 }
 afterEach(() => {
-  for (const a of made.splice(0)) a.drop();
+  for (const a of made.splice(0)) {
+    a.stop();
+    a.drop();
+  }
   vi.unstubAllGlobals();
 });
 
@@ -142,8 +145,9 @@ describe("files fetched ahead of a start (D175)", () => {
     expect(await other).toEqual({ ready: true });
     expect(log).toEqual(["toy-js"]);
     a.end(0);
+    a.stop();
     expect(a.take(hex("toy-js"))).toBeUndefined();
-    expect(await a.fetch(0, [0])).toEqual({ ready: true });
+    expect(await a.fetch(0, [0])).toEqual({ ready: false });
     expect(log).toEqual(["toy-js"]);
   });
 
@@ -180,12 +184,30 @@ describe("files fetched ahead of a start (D175)", () => {
     expect(await small.fetch(0, [0])).toEqual({ ready: true });
   });
 
+  it("holds the room of what is on its way, and gives it back where a file does not come", async () => {
+    const { broken, get } = server();
+    broken.add("large-run");
+    const [large, other] = [ahead("large", get, ROOM), ahead("other", get, ROOM)];
+    // Asked for at once: the room is the first one's until its file fails.
+    const [first, second] = await Promise.all([large.fetch(0, [0]), other.fetch(0, [0])]);
+    expect([first, second]).toEqual([
+      { ready: false },
+      { ready: false, again: expect.any(Promise) },
+    ]);
+    await second.again;
+    expect(await other.fetch(0, [0])).toEqual({ ready: true });
+  });
+
   it("lets go of what no start took once the engine closed, and says so of that alone", async () => {
     const { get } = server();
     const a = ahead("toy", get, ROOM + 1);
     await a.fetch(0, [0, 1]);
     a.end(0);
     await Promise.all(["toy-both", "toy-0", "toy-1"].map((name) => a.take(hex(name))));
+    // An engine that only waited leaves its files to the next one; the reader's start ends that.
+    a.drop();
+    expect(a.has(0, [0])).toBe(true);
+    a.stop();
     a.drop();
     // The start has the second worker's files; the first's are gone, and their room is free.
     expect([a.has(0, [1]), a.has(0, [0])]).toEqual([true, false]);

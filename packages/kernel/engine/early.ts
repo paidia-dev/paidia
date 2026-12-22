@@ -130,6 +130,7 @@ export class Early {
     const engine = this.#engine;
     this.#engine = undefined;
     this.#over = true;
+    this.files.stop();
     this.#leave();
     return engine;
   }
@@ -137,6 +138,7 @@ export class Early {
   /** The package's last playground left: nothing is kept. */
   drop(): void {
     this.#over = true;
+    this.files.stop();
     this.giveBack();
     this.files.drop();
   }
@@ -180,6 +182,9 @@ export class Early {
   /** Starts the engine and leaves it waiting; resolves with what came of it. */
   async #start(roles: readonly Role[]): Promise<Prepared> {
     if (roles.length === 0 || this.#failed) return NOT;
+    // Before the question: from the page's answer to the start nothing waits.
+    await mayGoOn();
+    if (this.#over) return DONE;
     const refused = this.#options.refused?.();
     if (refused !== undefined) {
       if (!said)
@@ -189,8 +194,6 @@ export class Early {
       said = true;
       return NOT;
     }
-    await mayGoOn();
-    if (this.#over) return DONE;
     if (waits && waits !== this) {
       if ([...waits.#askers].some((there) => there())) return { ready: false, again: whenFree() };
       waits.giveBack();
@@ -225,6 +228,7 @@ export class Early {
     this.giveBack();
     if (!ended) return;
     this.#engine = undefined;
+    this.files.stop();
     this.files.drop();
     this.files = new Ahead(this.#options);
     this.#host.changed();

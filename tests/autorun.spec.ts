@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { refusalTable, sharePayload } from "./escape-table.ts";
-import { AUTORUN_FULL, FULL, servePage } from "./sites.ts";
+import { AUTORUN_FULL, FULL, NONE, servePage } from "./sites.ts";
 
 const table = refusalTable();
 
@@ -249,3 +249,71 @@ test("a directory built with autorun off starts no engine ahead: it has the file
   await page.locator("#ahead .pg-run").click();
   await expect(page.locator("#ahead .pg-output")).toContainText('echo "ahead"');
 });
+
+for (const [waits, hidden] of [
+  ["behind another language's start", false],
+  ["in a hidden page", true],
+] as const)
+  test(`no engine starts ahead once the site says autorun off, though its start waited ${waits}`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    // Inline frames, as with the elements on a CDN: no directory's record of its switches refuses it.
+    const script = `import { configure } from "/element/index.js";
+      const { frames } = await (await fetch("/index.json")).json();
+      const frameDocument = async (kind) => (await fetch("/" + frames[kind])).text();
+      globalThis.configure = configure;
+      configure({ frames: "inline", frameDocument });
+      await import("/element/define.js");`;
+    await page.route(`${NONE}/ahead.js`, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: script }),
+    );
+    await page.route(`${NONE}/ahead.html`, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><title>ahead</title><script type="module" src="/ahead.js"></script>
+          <paidia-playground id="ahead" language="echo" base="/" editor="none" preload="engine">echo "ahead"</paidia-playground>
+          <paidia-playground id="other" language="steps" base="/" editor="none">1</paidia-playground>`,
+      }),
+    );
+    // Each file waits to be let through; those of a download ahead are asked for one by one.
+    const files: (() => void)[] = [];
+    let free = false;
+    await page.route("**/blobs/**", async (route) => {
+      if (!free) await new Promise<void>((resolve) => files.push(resolve));
+      await route.continue();
+    });
+    await page.goto(`${NONE}/ahead.html`);
+    await expect(page.locator("#other .pg-run")).toBeVisible();
+    await expect.poll(() => files.length).toBe(1);
+    files[0]?.();
+    // The second is the last: what follows waits.
+    await expect.poll(() => files.length).toBe(2);
+    if (hidden)
+      await page.evaluate(() =>
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          get: () => "hidden",
+        }),
+      );
+    else {
+      await page.locator("#other .pg-run").click();
+      await expect.poll(() => files.length).toBeGreaterThan(2);
+    }
+    files[1]?.();
+    await expect(page.locator("#ahead .pg-size")).toBeHidden();
+    await page.evaluate(() => {
+      const { configure } = globalThis as unknown as { configure(options: object): void };
+      configure({ sandbox: { autorun: "off" } });
+      Reflect.deleteProperty(document, "visibilityState");
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    free = true;
+    for (const go of files) go();
+    // Nothing happens to wait for: the start would come at once.
+    await page.waitForTimeout(1500);
+    const frames = page.frames().length - 1;
+    row(
+      "an engine started ahead of the reader, sandbox.autorun off",
+      frames === (hidden ? 0 : 1) ? "refused" : `${frames} frames`,
+    );
+  });

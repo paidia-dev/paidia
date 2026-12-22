@@ -35,8 +35,9 @@ export const DONE: Prepared = Object.freeze({ ready: true });
 export const NOT: Prepared = Object.freeze({ ready: false });
 
 /**
- * The most bytes kept on a page beside a first package, as the files are stored: unpacked where the
- * server compresses them. Python and TypeScript fit beside each other, with a few small ones.
+ * The most bytes kept on a page, as the files are stored: unpacked where the server compresses them.
+ * A first package counts too, and is kept whatever it weighs. Python and TypeScript fit beside each
+ * other, with a few small ones.
  */
 export const ROOM = 128 * 1024 * 1024;
 
@@ -74,7 +75,7 @@ export class Ahead {
   readonly #kept = new Map<string, { bytes: number; blob: Promise<Blob | undefined> }>();
   /** The pieces that came: a start that took one has it still. */
   readonly #came = new Set<string>();
-  /** A start began, or the engine is gone: nothing more is fetched here. */
+  /** Nothing more is fetched here (`stop`). */
   #over = false;
   /** The calls go one after the other: each finds what the one before it fetched. */
   #turn: Promise<unknown> = Promise.resolve();
@@ -107,16 +108,19 @@ export class Ahead {
     return kept.blob;
   }
 
-  /** A start of the variant at `index` began: it fetches what is not kept, and only its files stay. */
+  /** A start of the variant at `index` began: only its files stay. */
   end(index: number): void {
-    this.#over = true;
     this.#keep(new Set(this.#pieces(index).keys()));
   }
 
-  /** The engine closed, or is gone: what no start took is let go. */
+  /** The engine closed: what no start took is let go. One that only waited leaves its files for the next. */
   drop(): void {
+    if (this.#over) this.#keep(new Set());
+  }
+
+  /** The reader's start took this over, or the package is gone: nothing more is fetched here. */
+  stop(): void {
     this.#over = true;
-    this.#keep(new Set());
   }
 
   #keep(hashes: ReadonlySet<string>): void {
@@ -147,8 +151,10 @@ export class Ahead {
   }
 
   async #fetch(index: number, wanted: readonly number[]): Promise<Prepared> {
-    if (this.#over) return DONE;
-    const todo = [...this.#pieces(index, wanted)].filter(([hash]) => !this.#kept.has(hash));
+    if (this.#over) return NOT;
+    const todo = [...this.#pieces(index, wanted)].filter(
+      ([hash]) => !this.#kept.has(hash) && !this.#came.has(hash),
+    );
     let own = 0;
     for (const { bytes } of this.#kept.values()) own += bytes;
     /** The bytes of this call's pieces that are not kept yet: the room is theirs until it ends. */
@@ -159,7 +165,7 @@ export class Ahead {
     try {
       for (const [hash, { file, piece }] of todo) {
         await mayGoOn();
-        if (this.#over) return DONE;
+        if (this.#over) return NOT;
         const get = this.#from.fetch ?? lowly;
         const blob = fetchPiece(this.#from, get, file, piece, (r) => r.blob()).catch(
           () => undefined,
@@ -171,12 +177,11 @@ export class Ahead {
           continue;
         }
         this.#forget(hash, piece.bytes);
-        return this.#over ? DONE : NOT;
+        return NOT;
       }
-      return DONE;
+      return this.#over ? NOT : DONE;
     } finally {
       held -= coming;
-      if (coming > 0) freed();
     }
   }
 }

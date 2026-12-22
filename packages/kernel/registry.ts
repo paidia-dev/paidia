@@ -63,27 +63,20 @@ const host: PageHost = {
 /** The autorun switch's rules for a playground that carries the mark, or none when the site turned autorun off (D123). */
 export const autorunGate = (): ReturnType<typeof gate> => gate(host);
 
-/** A frame of this page had two workers share memory: it is not asked again. */
-let shares = false;
-
 /**
  * How an engine of the site's own code gets a frame whose workers share memory (D160): refused by the
- * page's settings, else tried in a frame that is closed again, until one worked. Foreign code's
- * registry gives none.
+ * page's settings, else tried in a frame that is closed again. Foreign code's registry gives none.
  */
 const ISOLATION: Isolation = Object.freeze({
   refused: () => isolationRefused(),
-  probe: async () => {
-    if (shares) return undefined;
-    return openIsolated(host, "wasm").then(
+  probe: () =>
+    openIsolated(host, "wasm").then(
       (launcher) => {
         launcher.close();
-        shares = true;
         return undefined;
       },
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
-    );
-  },
+    ),
 });
 
 /** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
