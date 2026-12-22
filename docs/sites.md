@@ -258,7 +258,7 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
   playgrounds in one live environment of the worker (D98).
 - **Exercises.** `<template data-tests>` holds hidden tests with a verdict for each.
 - **Input.** `inputs` shows fields for standard input, arguments and options; a program that
-  reads while it runs asks for each line.
+  reads while it runs asks for each line, unless the input field gave it text.
 - **Marks.** `markers`, `diff` and `bands` mark lines, words and ranges; `<paidia-output
   compare>` shows what changed.
 - **Kept and shared.** `storage` keeps the reader's edits in this browser; `share` names the

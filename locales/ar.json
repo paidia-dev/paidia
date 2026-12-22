@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "نهاية الإدخال",
   "inputTimed": "يُحتسب حدّ وقت التشغيل مجددًا أثناء الانتظار.",
+  "inputAsks": "إذا تُرك فارغًا، يطلب البرنامج الإدخال أثناء تشغيله",
   "inputCannotPause": "هنا لا يمكن إيقاف البرنامج مؤقتًا لطلب الإدخال: اكتبه قبل التشغيل.",
   "jsFallback": "بديل JavaScript",
   "missingFeatures": "يفتقر هذا المتصفح إلى {features}",

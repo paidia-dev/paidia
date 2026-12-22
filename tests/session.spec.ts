@@ -243,6 +243,7 @@ test("a browser that runs the fallback variant is told what it lacks, once, belo
   await expect(d.locator("[part=stdin-note]")).toHaveText(
     "Here a program cannot pause for input: type it before Run.",
   );
+  await expect(d.locator("[part=stdin]")).toHaveAttribute("placeholder", "");
   // Below the code: the editor's box did not move.
   expect(await d.locator(".pg-editor").boundingBox()).toEqual(code);
 });

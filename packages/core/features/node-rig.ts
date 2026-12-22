@@ -32,6 +32,11 @@ export const echoPackage = () => assembledPackage(fixture);
 export interface TestEngine {
   /** Restarts the workers, as the engine does when one of them fails. Set by the rig. */
   restart?: (reason: string) => Promise<void>;
+  /**
+   * The package has a first variant that declares `input` and needs threads, which the engine
+   * finds missing only as it starts: it then runs the second.
+   */
+  fallsBack?: boolean;
 }
 
 /** A site's remote, as a test sets it while the model lives. */
@@ -83,7 +88,12 @@ export async function echoLanguage(
   server?: TestRemote,
   driven: TestEngine = server ?? {},
 ): Promise<unknown> {
-  const { dir, manifest: whole } = await echoPackage();
+  const { dir, manifest: echo } = await echoPackage();
+  const twice = (variants: readonly Variant[]) =>
+    variants.flatMap((v) => [{ ...v, features: ["input" as const], requires: ["threads"] }, v]);
+  const whole = driven.fallsBack
+    ? { ...echo, workers: echo.workers.map((w) => ({ ...w, variants: twice(w.variants) })) }
+    : echo;
   const manifest: Manifest = server
     ? {
         ...whole,
@@ -111,6 +121,7 @@ export async function echoLanguage(
     },
     fetch: async (url) => new Response(await readFile(fileURLToPath(url))),
     missing: () => [],
+    isolation: { refused: () => undefined, probe: async () => "no shared memory" },
     ...(remote ? { remote } : {}),
   });
   if (server) {

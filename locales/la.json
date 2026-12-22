@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Finis inductionis",
   "inputTimed": "Dum exspectat, tempus exsecutionis iterum numeratur.",
+  "inputAsks": "Si vacuum relinquitur, programma inter exsecutionem inductionem petit",
   "inputCannotPause": "Hic programma inductionis causa sisti non potest: scribe eam antequam Exsequere premas.",
   "jsFallback": "JavaScript subsidiarium",
   "missingFeatures": "Huic navigatro desunt: {features}",

@@ -109,7 +109,9 @@ describe("the types a public function takes or a callback receives are exported 
     expectTypeOf<Parameters<Serve>[0]>().toMatchTypeOf<core.RunRequest<unknown, unknown>>();
     expectTypeOf<Parameters<Parameters<Serve>[1]>[1]>().toEqualTypeOf<core.RunServeContext>();
     expectTypeOf<Parameters<core.LspApi["applyCodeAction"]>[0]>().toEqualTypeOf<core.CodeAction>();
-    expectTypeOf<Parameters<core.InputApi["set"]>[1]>().toEqualTypeOf<Partial<core.InputValues>>();
+    expectTypeOf<Parameters<core.InputApi["set"]>[1]>().toEqualTypeOf<
+      Partial<Omit<core.InputValues, "asks">>
+    >();
     expectTypeOf<Parameters<core.EditorAdapter["applyLocal"]>[0]>().toEqualTypeOf<
       readonly core.TextChange[]
     >();

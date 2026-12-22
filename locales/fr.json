@@ -31,6 +31,7 @@
   "inputFrom": "{output} : {prompt}",
   "inputEnd": "Fin de la saisie",
   "inputTimed": "Le délai d’exécution court de nouveau pendant l’attente.",
+  "inputAsks": "Si ce champ reste vide, le programme demande la saisie en s’exécutant",
   "inputCannotPause": "Ici, un programme ne peut pas être suspendu pour une saisie : saisissez-la avant d’exécuter.",
   "jsFallback": "Repli JavaScript",
   "missingFeatures": "Ce navigateur ne prend pas en charge : {features}",

@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Kết thúc nhập",
   "inputTimed": "Từ giờ, thời gian chờ cũng được tính vào giới hạn thời gian chạy.",
+  "inputAsks": "Nếu để trống, chương trình sẽ hỏi đầu vào khi đang chạy",
   "inputCannotPause": "Ở đây không thể tạm dừng chương trình để chờ nhập: hãy nhập trước khi bấm Chạy.",
   "jsFallback": "Chế độ dự phòng JavaScript",
   "missingFeatures": "Trình duyệt này thiếu {features}",

@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Einde van invoer",
   "inputTimed": "Die lopie se tydsbeperking geld weer terwyl dit wag.",
+  "inputAsks": "Los dit leeg, dan vra die program terwyl dit loop",
   "inputCannotPause": "Hier kan 'n program nie vir invoer wag nie: tik dit in voordat jy Voer uit druk.",
   "jsFallback": "JavaScript as terugval",
   "missingFeatures": "Hierdie blaaier het nie {features} nie",

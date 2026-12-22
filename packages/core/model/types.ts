@@ -355,6 +355,11 @@ export interface InputValues {
   readonly argv: string;
   /** The options the reader chose: an option's id and one of its values' ids. */
   readonly options: Readonly<Record<string, string>>;
+  /**
+   * A program that finds `stdin` empty can ask while it runs (D97, D177): the variant that runs, or
+   * the remote, declares `input`. The view says so in the empty field.
+   */
+  readonly asks: boolean;
 }
 
 /** The keys of the `input` feature (D91): by output id, for each output that asks for input. */

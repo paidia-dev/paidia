@@ -558,7 +558,11 @@ export const API: ElementApi[] = [
         "",
         "The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them.",
       ),
-      m("stdin", "", "The standard input's text area."),
+      m(
+        "stdin",
+        "",
+        "The standard input's text area. Empty, its placeholder says when the program can ask while it runs (docs/plan.md D177).",
+      ),
       m("argv", "", "The command-line arguments' field."),
       m("option", "", "The group of choices for one of the output's options."),
       m(

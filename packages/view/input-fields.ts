@@ -6,9 +6,10 @@
  * below the code. A region (D140, `regions.ts`): its chunk loads for the selected output once it
  * `takes` input or declares `options` and the `input` feature holds values for it. The values
  * live in the model (the snapshot's `input` key); typing writes them through the feature, and
- * every run of the output sends them. Where this browser runs a variant that cannot pause a program
- * for input (D94, D97), a note under the stdin field says to type it before Run. Parts `input`,
- * `stdin`, `argv`, `option`, `stdin-note`.
+ * every run of the output sends them. Where the variant that runs can pause a program for input, the
+ * empty stdin field says the program will ask (D177); where it lacks that (D94, D97), a note under
+ * the field says to type the input before Run. Parts `input`, `stdin`, `argv`, `option`,
+ * `stdin-note`.
  */
 import type { OutputDecl } from "../protocol/index.ts";
 import type { Translator } from "../core/i18n.ts";
@@ -99,6 +100,7 @@ function build(
     setText(argvLabel, t("inputArgv"));
     cannotPause.hidden = !cannot;
     setText(cannotPause, t("inputCannotPause"));
+    stdin.placeholder = v.asks ? t("inputAsks") : "";
     // A field the reader is typing in keeps its text and caret.
     if (stdin.value !== v.stdin) stdin.value = v.stdin;
     if (argv.value !== v.argv) argv.value = v.argv;

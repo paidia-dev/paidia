@@ -31,6 +31,7 @@
   "inputFrom": "{output}：{prompt}",
   "inputEnd": "結束輸入",
   "inputTimed": "從現在起，等待的時間也會計入執行時限。",
+  "inputAsks": "留空時，程式會在執行過程中要求輸入",
   "inputCannotPause": "在這裡無法暫停程式來等待輸入：請在按下「執行」之前輸入。",
   "jsFallback": "JavaScript 備援模式",
   "missingFeatures": "此瀏覽器缺少 {features}",

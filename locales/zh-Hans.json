@@ -31,6 +31,7 @@
   "inputFrom": "{output}：{prompt}",
   "inputEnd": "结束输入",
   "inputTimed": "从现在起，等待的时间也计入运行时限。",
+  "inputAsks": "留空时，程序会在运行过程中请求输入",
   "inputCannotPause": "在这里无法暂停程序来等待输入：请在按“运行”之前输入。",
   "jsFallback": "JavaScript 回退模式",
   "missingFeatures": "此浏览器缺少 {features}",

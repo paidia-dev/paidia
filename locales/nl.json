@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Einde invoer",
   "inputTimed": "De tijdslimiet telt weer mee terwijl het programma wacht.",
+  "inputAsks": "Blijft dit leeg, dan vraagt het programma tijdens het uitvoeren om invoer",
   "inputCannotPause": "Hier kan een programma niet pauzeren voor invoer: typ die vóór Uitvoeren.",
   "jsFallback": "JavaScript als terugvaloptie",
   "missingFeatures": "Deze browser mist {features}",

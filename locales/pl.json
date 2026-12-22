@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Koniec danych",
   "inputTimed": "Podczas oczekiwania limit czasu znów jest liczony.",
+  "inputAsks": "Jeśli zostanie puste, program poprosi o dane w trakcie działania",
   "inputCannotPause": "Tutaj programu nie można wstrzymać, by poprosić o dane: wpisz je przed uruchomieniem.",
   "jsFallback": "Tryb zastępczy JavaScript",
   "missingFeatures": "Tej przeglądarce brakuje: {features}",

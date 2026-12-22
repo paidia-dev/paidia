@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "입력 종료",
   "inputTimed": "기다리는 동안에도 실행 시간 제한이 다시 적용됩니다.",
+  "inputAsks": "비워 두면 프로그램이 실행 중에 입력을 요청합니다",
   "inputCannotPause": "여기서는 입력을 받기 위해 프로그램을 일시 중지할 수 없습니다. 실행 전에 입력하세요.",
   "jsFallback": "JavaScript 대체 실행",
   "missingFeatures": "이 브라우저에 없는 기능: {features}",

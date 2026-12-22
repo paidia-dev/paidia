@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Akhiri input",
   "inputTimed": "Batas waktu jalannya program kembali dihitung selama menunggu.",
+  "inputAsks": "Jika dikosongkan, program meminta input saat berjalan",
   "inputCannotPause": "Di sini program tidak bisa dijeda untuk meminta input: ketik input sebelum menekan Jalankan.",
   "jsFallback": "Cadangan JavaScript",
   "missingFeatures": "Browser ini tidak memiliki {features}",

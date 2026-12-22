@@ -20,6 +20,10 @@
     width: 100%;
     font: inherit;
   }
+  .pg-field-text::placeholder {
+    color: var(--pg-muted, var(--pgd-muted));
+    opacity: 1;
+  }
   .pg-field-note {
     margin: 0;
     color: var(--pg-muted, var(--pgd-muted));

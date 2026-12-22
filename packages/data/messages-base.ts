@@ -52,6 +52,7 @@ export const english: Readonly<Messages> = Object.freeze({
   inputFrom: "{output}: {prompt}",
   inputEnd: "End of input",
   inputTimed: "The run's time limit counts again while it waits.",
+  inputAsks: "Left empty, the program asks while it runs",
   inputCannotPause: "Here a program cannot pause for input: type it before Run.",
   jsFallback: "JavaScript fallback",
   missingFeatures: "This browser lacks {features}",

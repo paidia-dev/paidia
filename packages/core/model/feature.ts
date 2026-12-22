@@ -327,7 +327,7 @@ export interface FeatureHost {
   /**
    * The package once it is loaded (after `model.ready`), frozen; none before, or when it failed
    * to load. The variant and what was negotiated may change with the engine, so a feature reads
-   * them when it needs them. Used by `degradations` and `examples`.
+   * them when it needs them. Used by `degradations`, `examples` and `input`.
    */
   package(): PackageInfo | undefined;
   /**
@@ -440,7 +440,7 @@ export interface FeatureHost {
     /**
      * Called each time the engine is ready, and again before a run or `activate()` uses it, so
      * once or more per start; the run and `activate()` wait for what it returns. Used by
-     * `degradations` and `steps`.
+     * `degradations`, `input` and `steps`.
      */
     onReady(hook: () => void | Promise<void>): Disposer;
   };

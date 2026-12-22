@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Ljúka inntaki",
   "inputTimed": "Tímamörk keyrslunnar gilda aftur á meðan hún bíður.",
+  "inputAsks": "Ef þetta er autt biður forritið um inntak á meðan það keyrir",
   "inputCannotPause": "Hér getur forrit ekki gert hlé til að bíða eftir inntaki: sláðu það inn áður en þú ýtir á Keyra.",
   "jsFallback": "JavaScript til vara",
   "missingFeatures": "Þennan vafra vantar {features}",

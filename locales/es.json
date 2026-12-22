@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Fin de la entrada",
   "inputTimed": "El límite de tiempo de la ejecución vuelve a contar mientras espera.",
+  "inputAsks": "Si se deja vacío, el programa pide la entrada mientras se ejecuta",
   "inputCannotPause": "Aquí un programa no puede pausarse para pedir entrada: escríbela antes de ejecutar.",
   "jsFallback": "Alternativa en JavaScript",
   "missingFeatures": "Este navegador no admite: {features}",

@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "入力を終了",
   "inputTimed": "待機中も実行の制限時間が再びカウントされます。",
+  "inputAsks": "空のままにすると、プログラムが実行中に入力を求めます",
   "inputCannotPause": "ここでは入力のためにプログラムを一時停止できません。「実行」の前に入力してください。",
   "jsFallback": "JavaScript 版で実行",
   "missingFeatures": "このブラウザーには {features} がありません",

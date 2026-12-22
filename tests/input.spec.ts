@@ -359,6 +359,11 @@ test("a program that asks gets the reader's lines and the end of input; Stop end
   await expect(ask).toHaveCount(0);
 
   await test.step("the reader's Run opens the line below the output, with the prompt and the focus; Enter sends it", async () => {
+    // The empty field says that the program will ask (D177).
+    await expect(own.locator("[part=stdin]")).toHaveAttribute(
+      "placeholder",
+      "Left empty, the program asks while it runs",
+    );
     await own.locator(".pg-run").click();
     await expect(ask).toBeVisible();
     await expect(prompt).toHaveText("Name?");

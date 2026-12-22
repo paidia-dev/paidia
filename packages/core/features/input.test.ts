@@ -4,15 +4,16 @@
  * carries stdin and options but never arguments.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Manifest } from "../../protocol/index.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
 import { createModel, type Model } from "../model/model.ts";
 import type { InputKeys, PlaygroundOptions } from "../model/types.ts";
 import { decodeProgram, encodeProgram, type Program, type Storage } from "../storage.ts";
 import { storage } from "./stored.ts";
-import { echoLanguage } from "./node-rig.ts";
+import { echoLanguage, type TestEngine } from "./node-rig.ts";
 import { splitArgv } from "../argv.ts";
 import { argv } from "./argv.ts";
-import { cleanInput, input } from "./input.ts";
+import { canAsk, cleanInput, input } from "./input.ts";
 import { share } from "./share.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -26,11 +27,11 @@ afterEach(() => {
 });
 
 let scopes = 0;
-function echoModel(options: Omit<PlaygroundOptions, "language">): Model {
+function echoModel(options: Omit<PlaygroundOptions, "language">, engine?: TestEngine): Model {
   const scope = `input-${++scopes}`;
   fakes.set(
     scope,
-    fakeRegistry(() => echoLanguage()),
+    fakeRegistry(() => echoLanguage(undefined, engine)),
   );
   const model = createModel({ ...options, language: "echo", scope });
   models.push(model);
@@ -57,7 +58,44 @@ describe("splitArgv", () => {
   });
 });
 
+describe("whether a program can ask while it runs (D177)", () => {
+  const variant = (features: string[]) => ({ features });
+  const workers = (...workers: object[]) => ({ workers }) as unknown as Pick<Manifest, "workers">;
+  const outputs = workers({ serves: ["outputs"], variants: [variant(["input"]), variant([])] });
+  const away = { ...outputs.workers[0], remote: { build: "", features: ["input"] } };
+  it.each([
+    ["the variant that runs declares it", outputs, 0, false, true],
+    ["the fallback does not", outputs, 1, false, false],
+    ["the remote declares it", workers({ ...away, variants: [] }), 0, true, true],
+    ["the remote does not, a variant does", workers({ ...away, remote: {} }), 0, true, false],
+    ["a worker with nothing for the remote runs its variant there", outputs, 0, true, true],
+    [
+      "only the language server declares it",
+      workers(
+        { serves: ["lsp"], variants: [variant(["input"])] },
+        { serves: ["outputs"], variants: [variant([])] },
+      ),
+      0,
+      false,
+      false,
+    ],
+  ])("%s", (_, manifest, at, remote, expected) => {
+    expect(canAsk(manifest, at, remote)).toBe(expected);
+  });
+});
+
 describe("the input feature", () => {
+  it("says whether the program can ask as the variant that started does (D177)", async () => {
+    const model = echoModel({ code: "x", inputs: true }, { fallsBack: true });
+    model.use(input);
+    await model.ready;
+    const asks = () => (model.snapshot as unknown as InputKeys).input["run"]?.asks;
+    expect(asks()).toBe(true);
+    await model.run("run");
+    expect(model.snapshot.variant?.index).toBe(1);
+    expect(asks()).toBe(false);
+  }, 30000);
+
   it("sends the fields' values with each run, and a call's own values win", async () => {
     const model = echoModel({ code: "x", argv: "--page one", inputs: true });
     const api = model.use(input);
@@ -159,6 +197,7 @@ describe("the input feature", () => {
     expect((model.snapshot as unknown as InputKeys).input["run"]).toEqual({
       kinds: ["stdin", "options"],
       stdin: "kept",
+      asks: false,
       argv: "page",
       options: { mode: "upper" },
     });

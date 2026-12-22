@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Girdi sonu",
   "inputTimed": "Bekleme süresi yeniden çalıştırmanın süre sınırına sayılıyor.",
+  "inputAsks": "Boş bırakılırsa program çalışırken girdi ister",
   "inputCannotPause": "Burada bir program girdi için duraklatılamaz: girdiyi Çalıştır'dan önce yazın.",
   "jsFallback": "JavaScript yedek modu",
   "missingFeatures": "Bu tarayıcıda şunlar yok: {features}",

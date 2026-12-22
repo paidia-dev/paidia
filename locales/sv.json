@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Slut på indata",
   "inputTimed": "Körningens tidsgräns gäller igen medan den väntar.",
+  "inputAsks": "Lämnas fältet tomt frågar programmet efter indata medan det körs",
   "inputCannotPause": "Här kan ett program inte pausas för indata: skriv in allt innan du trycker på Kör.",
   "jsFallback": "JavaScript som reservlösning",
   "missingFeatures": "Den här webbläsaren saknar {features}",

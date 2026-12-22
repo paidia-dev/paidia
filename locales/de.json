@@ -31,6 +31,7 @@
   "inputFrom": "{output}: {prompt}",
   "inputEnd": "Ende der Eingabe",
   "inputTimed": "Beim Warten zählt das Zeitlimit der Ausführung wieder mit.",
+  "inputAsks": "Bleibt das Feld leer, fragt das Programm während der Ausführung nach",
   "inputCannotPause": "Hier kann ein Programm nicht für eine Eingabe anhalten: Geben Sie sie vor dem Ausführen ein.",
   "jsFallback": "JavaScript-Fallback",
   "missingFeatures": "In diesem Browser nicht verfügbar: {features}",

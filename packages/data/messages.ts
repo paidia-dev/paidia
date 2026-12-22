@@ -84,6 +84,8 @@ export interface Messages {
   inputEnd: string;
   /** Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it. @max 80 */
   inputTimed: string;
+  /** Shown in the empty standard-input field, in place of text: a reader who types nothing there is asked for each line while the program runs. @max 80 */
+  inputAsks: string;
   /** Note under the standard-input field: here a program cannot pause to ask for input, so the reader types it before Run. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. */
   inputCannotPause: string;
   /** Note: the engine runs as plain JavaScript because this browser lacks something. @max 36 */
