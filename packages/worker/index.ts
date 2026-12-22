@@ -328,8 +328,11 @@ export interface Server {
   release?(refs: string[], sessions: string[]): void;
   /** Forget the session named, or every one when none is (D98). */
   reset?(session?: string): void | Promise<void>;
-  /** Any other request, by method. */
-  requests?: Record<string, (params: unknown, signal: AbortSignal) => unknown>;
+  /** Any other request, by method, with the open document that its `textDocument` names, if any. */
+  requests?: Record<
+    string,
+    (params: unknown, signal: AbortSignal, document: Document | undefined) => unknown
+  >;
 }
 
 /** Where messages come from and go to: by default the worker's own scope. */
@@ -718,9 +721,12 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     );
   };
 
+  const uriOf = (params: unknown): unknown =>
+    (params as { textDocument?: { uri?: unknown } } | undefined)?.textDocument?.uri;
+  const openAt = (uri: unknown) => (typeof uri === "string" ? documents.get(uri) : undefined);
   const doc = (params: unknown): Document => {
-    const uri = (params as { textDocument?: { uri?: unknown } })?.textDocument?.uri;
-    const document = typeof uri === "string" ? documents.get(uri) : undefined;
+    const uri = uriOf(params);
+    const document = openAt(uri);
     if (!document) throw new RpcError(ErrorCodes.InvalidParams, `no open document ${String(uri)}`);
     return document;
   };
@@ -960,7 +966,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     }
     const own = server.requests;
     const custom = own && Object.hasOwn(own, method) ? own[method] : undefined;
-    if (custom) return custom(params, signal);
+    if (custom) return custom(params, signal, openAt(uriOf(params)));
     throw new RpcError(ErrorCodes.MethodNotFound, `unknown method ${method}`);
   };
 

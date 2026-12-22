@@ -559,7 +559,8 @@ describe("a document's context (D179)", () => {
   /** A server with no outputs, as a language server beside a runner is, and one run in a session. */
   function begin() {
     const out: Record<string, unknown>[] = [];
-    const seen: Document[] = [];
+    const seen: (Document | undefined)[] = [];
+    let asked = 0;
     let receive: (text: string) => void = () => {};
     serve(
       {
@@ -575,6 +576,12 @@ describe("a document's context (D179)", () => {
             return "ok";
           },
         },
+        requests: {
+          "textDocument/definition": (_params, _signal, document) => {
+            seen.push(document);
+            return null;
+          },
+        },
       },
       {
         post: (m) => out.push(JSON.parse(m) as Record<string, unknown>),
@@ -586,7 +593,7 @@ describe("a document's context (D179)", () => {
     const tell = (method: string, params: object) =>
       receive(JSON.stringify({ jsonrpc: "2.0", method, params }));
     const ask = (method: string, params: object) =>
-      receive(JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }));
+      receive(JSON.stringify({ jsonrpc: "2.0", id: ++asked, method, params }));
     ask("initialize", {});
     return { out, seen, tell, ask };
   }
@@ -626,7 +633,12 @@ describe("a document's context (D179)", () => {
     change("pre\ncode", 4);
     tell("textDocument/didClose", { textDocument: { uri } });
     tell("textDocument/didOpen", open("code"));
+    ask("textDocument/definition", { textDocument: { uri }, position: { line: 0, character: 0 } });
+    ask("textDocument/definition", {});
     await new Promise((resolve) => setTimeout(resolve, 0));
+    // A request of the worker's own gets the document the others get, or none where it names none.
+    expect(seen.pop()).toBeUndefined();
+    expect(seen.pop()).toBe(seen.at(-1));
     expect(out.find((m) => m["id"] === 1)).toMatchObject({
       result: {
         capabilities: { experimental: { playground: { features: ["documentContext"] } } },
