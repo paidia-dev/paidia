@@ -441,6 +441,8 @@ export class Model extends EventTarget {
   }
 
   cancel(output?: string): void {
+    const { cancels } = this.#m.outputs;
+    cancels.set(output, (cancels.get(output) ?? 0) + 1);
     for (const [id, controller] of [...this.#m.outputs.controllers])
       if (output === undefined || id === output)
         controller.abort(new DOMException("cancelled", "AbortError"));

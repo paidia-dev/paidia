@@ -64,6 +64,8 @@ export class OutputsState {
   changeTimer: ReturnType<typeof setTimeout> | undefined;
   running = new Set<string>();
   serial = 0;
+  /** How often `cancel()` was called for an output, or for all (undefined): a run skips what was cancelled before it started. */
+  readonly cancels = new Map<string | undefined, number>();
   readonly autoTried = new Map<string, string>();
 
   constructor(options: PlaygroundOptions) {
@@ -436,7 +438,12 @@ export function run(me: Parts, outputs?: string | readonly string[], given: RunO
   const serial = ++me.outputs.serial;
   const cancel = new AbortController();
   const signal = options.signal ? AbortSignal.any([options.signal, cancel.signal]) : cancel.signal;
-  const result = runMany(me, run, outputs, own({ ...options, signal }), serial);
+  const { cancels } = me.outputs;
+  const before = new Map(cancels);
+  const over = (id: string) =>
+    [undefined, id].some((name) => cancels.get(name) !== before.get(name)) ||
+    (outputs === undefined && me.outputs.serial !== serial);
+  const result = runMany(me, run, outputs, own({ ...options, signal }), over);
   return runHandle(me.model, run.id, result, () =>
     cancel.abort(new DOMException("cancelled", "AbortError")),
   );
@@ -447,7 +454,7 @@ async function runMany(
   run: RunInfo,
   wanted: string | readonly string[] | undefined,
   options: RunOptions,
-  serial: number,
+  over: (id: string) => boolean,
 ): Promise<RunResult> {
   await me.session.ready.catch((e) => {
     throw asError(e);
@@ -504,7 +511,7 @@ async function runMany(
         );
   try {
     for (const id of ids) {
-      if ((serial !== me.outputs.serial && wanted === undefined) || options.signal?.aborted) {
+      if (over(id) || options.signal?.aborted) {
         result.outputs[id] = { ...snapshotOf(me, id), status: "cancelled" };
         continue;
       }

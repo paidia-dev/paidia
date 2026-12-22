@@ -155,7 +155,7 @@ export interface PlaygroundCore extends EventTarget {
     args?: unknown,
     options?: { by?: By },
   ): Promise<RunResult>;
-  /** Ends runs, keeps the engine. */
+  /** Ends an output's run, or every run; an output not started yet is skipped. Keeps the engine. */
   cancel(output?: string): void;
   /** Ends runs and lets go of the engine. */
   stop(): void;

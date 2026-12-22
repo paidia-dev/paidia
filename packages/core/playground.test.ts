@@ -1524,6 +1524,42 @@ describe("the model: a Run", () => {
     expect(engine.produced.map((p) => p.output)).toEqual(["run"]);
   });
 
+  it.each([undefined, ["run", "lines"]])(
+    "the model's cancel() ends a run of %j with the outputs not yet started",
+    async (wanted) => {
+      const { pg, engine } = rig();
+      engine.handler = hangs;
+      const run = pg.run(wanted);
+      await settle();
+      expect(pg.state.running).toEqual(["run"]);
+      pg.cancel();
+      const statuses = Object.values((await run).outputs).map((o) => o.status);
+      expect(statuses.length).toBeGreaterThan(1);
+      expect(new Set(statuses)).toEqual(new Set(["cancelled"]));
+      expect(engine.produced.map((p) => p.output)).toEqual(["run"]);
+      // The next run starts as ever.
+      engine.handler = () => Promise.resolve({ status: "ok", items: items(0) });
+      expect((await pg.run("run")).outputs["run"]?.status).toBe("ok");
+    },
+  );
+
+  it("cancel(output) ends that output, started or not, and leaves the run its others", async () => {
+    const statuses = async (cancelled: string[]) => {
+      const { pg, engine } = rig();
+      engine.handler = (p, e, signal) =>
+        p.output === "run"
+          ? hangs(p, e, signal)
+          : Promise.resolve({ status: "ok", items: items(0) });
+      const run = pg.run(["run", "lines"]);
+      await settle();
+      for (const output of cancelled) pg.cancel(output);
+      const { outputs } = await run;
+      return [outputs["run"]?.status, outputs["lines"]?.status];
+    };
+    expect(await statuses(["run"])).toEqual(["cancelled", "ok"]);
+    expect(await statuses(["lines", "run"])).toEqual(["cancelled", "cancelled"]);
+  });
+
   it("honours the caller's own signal as well", async () => {
     const { pg, engine } = rig();
     engine.handler = hangs;
