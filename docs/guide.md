@@ -504,7 +504,7 @@ packages.my-language = inputs.paidia.lib.mkLanguage pkgs {
         { name = "run"; argv = [ "${myTool}/bin/mytool" "run" "{file}" ]; }
       ];
     };
-    closure = [ myTool ];   # what the jail may read, besides Node and the worker files
+    closure = [ myTool ];   # what the jail may read, besides nodejs-slim_24 and the worker files
     limits = { memoryMiB = 256; cpuSeconds = 20; };
     startMs = 5000;                           # patience for a cold start (a prover's libraries)
   };

@@ -21,7 +21,7 @@
 #       output becomes items: `paidia worker exec`), `{ lsp = [ command… ]; }` (a native
 #       language server behind the wire: `paidia worker lsp`) or `{ command = [ … ]; }`
 #       (a program that speaks the protocol on stdio itself), with `closure` (the
-#       packages the jail may read besides Node and the framework's worker files),
+#       packages the jail may read besides `nodejs-slim_24` and the framework's worker files),
 #       `env`, `limits`, `warm` and `startMs`. A step is `{ name, argv, diagnostics? }`.
 #       The worker is declared in `source' with `remote = { }`; its entry (command and
 #       closure: store paths, so never in the package, D74) goes to `passthru.native`,
@@ -171,7 +171,7 @@ let
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
       let
-        node = pkgs.nodejs_24;
+        node = pkgs.nodejs-slim_24;
         cli = "${config.packages.remote-world}/packages/build/native-cli.ts";
         step = s: "${s.name}=${builtins.toJSON s.argv}";
         entry =
@@ -380,7 +380,7 @@ let
           chmod -R u+w kit
           ln -s ${config.packages.node-modules}/node_modules kit/node_modules
           cli=$PWD/kit/packages/build/cli.ts
-          node $cli engines ${package} engines --node ${pkgs.nodejs_24}/bin/node --cli $cli ${
+          node $cli engines ${package} engines --node ${pkgs.nodejs-slim_24}/bin/node --cli $cli ${
             lib.optionalString (package ? native) "--native ${package.native}"
           }
           node $cli check ${package} $optionsJsonPath --engines engines
@@ -390,7 +390,7 @@ let
 
   # A directory of engines for a remote (`paidia engines`, D71): each
   # package as `<id>.<build>/`, whose hosted workers run through the world
-  # alone (`packages.remote-world`: Node and a few files, no npm packages) and
+  # alone (`packages.remote-world`: Node without npm and a few files) and
   # whose jails may read the closure of those two. `passthru.closure` is that
   # closure (`closureInfo`), for engines of another kind.
   mkRemoteEngines =
@@ -398,7 +398,7 @@ let
     withSystem pkgs.stdenv.hostPlatform.system (
       { config, ... }:
       let
-        node = pkgs.nodejs_24;
+        node = pkgs.nodejs-slim_24;
         world = config.packages.remote-world;
         closure = pkgs.closureInfo {
           rootPaths = [

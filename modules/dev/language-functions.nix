@@ -7,6 +7,8 @@
 #                               checks.native-template-conformance. Both forms start the same
 #                               program, written on `@paidia/worker' from the node_modules that
 #                               `lib.npmWorkerOverrides' gives (D82), as a language's own would be.
+#   checks.engines-closure      what the engines of `lib.mkRemoteEngines' let a jail read, one
+#                               hosted and one native: no npm, no Corepack
 #   checks.template-exercises   `lib.checkExercises' on the TypeScript template: its examples as
 #                               cells, and one exercise without tests (`mode = "gaps"')
 #   checks.language-module      the module of `lib.mkLanguageModule', imported by a site
@@ -69,7 +71,7 @@ in
         ln -s ${nodeModules}/node_modules $out/node_modules
       '';
       command = [
-        "${pkgs.nodejs_24}/bin/node"
+        "${pkgs.nodejs-slim_24}/bin/node"
         "${server}/server.mjs"
       ];
       closure = [ server ];
@@ -143,6 +145,22 @@ in
           contains = "file: 3 characters";
         };
       };
+      checks.engines-closure =
+        let
+          engines = flakeLib.mkRemoteEngines pkgs [
+            config.packages.echo
+            config.packages.native-template
+          ];
+          closure = pkgs.closureInfo { rootPaths = [ engines ]; };
+        in
+        pkgs.runCommand "check-engines-closure" { } ''
+          grep -q -- '-nodejs-slim-' ${closure}/store-paths
+          if grep -E -- '-(npm|corepack)$|-nodejs-[0-9]' ${closure}/store-paths; then
+            echo 'a jail could read the packages above' >&2
+            exit 1
+          fi
+          touch $out
+        '';
       checks.language-module = flakeLib.checkFlakeModule pkgs {
         id = "echo";
         module = flakeLib.mkLanguageModule {
