@@ -230,6 +230,24 @@ describe("worker exec", () => {
     });
   });
 
+  it("begins a run when the one before has ended, for the directory holds one document (D183)", async () => {
+    const w = await start([
+      `run=${js("setTimeout(() => process.stdout.write(require('fs').readFileSync('main.txt')), 50)")}`,
+    ]);
+    for (const [id, text] of [
+      [2, "one"],
+      [3, "stopped"],
+      [4, "two"],
+    ] as const) {
+      w.open(text);
+      w.produce(id);
+    }
+    w.send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 3 } });
+    await w.answer(4);
+    // Each prints its own document; the one stopped while it waited saved nothing and prints nothing.
+    expect(w.items().map((i) => i["data"].text)).toEqual(["one", "two"]);
+  });
+
   it("ends the program when the host cancels the request", async () => {
     const w = await start([`run=${js("setTimeout(() => {}, 60000)")}`]);
     w.open("x");

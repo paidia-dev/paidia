@@ -291,7 +291,7 @@ these (`packages/build/native-cli.ts`, `docs/guide.md` §7); neither adds a meth
 
 - `paidia worker exec <package-dir> <worker> --file <name> --step <name>=<argv>…` saves the
   document as `<name>` in the working directory and runs the steps as commands, one after the
-  other. It serves the package's own outputs: an output named for a step runs the steps up to it,
+  other. The directory holds one document, so a run begins when the one before has ended. It serves the package's own outputs: an output named for a step runs the steps up to it,
   any other runs all. A step's output is an item per stream (`text/x-ansi`), a step marked
   `--diagnostics` also gives its `file:line:column: severity: message` lines as diagnostics, a step
   that fails stops the run with status `error`.

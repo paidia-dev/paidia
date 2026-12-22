@@ -12,6 +12,7 @@
  *
  * The package's own outputs (its manifest) are served; an output whose id is a
  * step's name runs the steps up to that one, any other output runs them all.
+ * A run begins when the one before has ended: the directory holds one document (D183).
  * A step that exits non-zero ends the run with status `error`. The output of
  * a step is a text item per stream, shown as it comes; a step marked
  * `--diagnostics` is shown when it ends, its `file:line:column: severity: message`
@@ -307,11 +308,21 @@ export async function execServer(
     return stopped ? "error" : ("ok" as const);
   }
 
+  let before: Promise<unknown> = Promise.resolve();
+  /** `produce` once the run before has ended; a run that was stopped meanwhile does not begin. */
+  const inTurn = (output: string, ctx: ProduceContext) => {
+    const mine = before.then(() =>
+      ctx.signal.aborted || ended?.aborted ? ("error" as const) : produce(output, ctx),
+    );
+    before = mine.catch(() => {});
+    return mine;
+  };
+
   return {
     name: "exec",
     outputs,
     produce: Object.fromEntries(
-      outputs.map((o) => [o.id, (ctx: ProduceContext) => produce(o.id, ctx)]),
+      outputs.map((o) => [o.id, (ctx: ProduceContext) => inTurn(o.id, ctx)]),
     ),
   };
 }
