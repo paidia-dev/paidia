@@ -377,6 +377,7 @@ function stateEditor(options: EditorOptions): EditorAdapter {
     selection: () => ({ from: 0, to: 0 }),
     destroy: () => {},
     applyRemote: (changes) => write([...changes], true),
+    applyLocal: (changes) => write([...changes], false),
     setText: (next) => write(diffText(text(), next), false),
   };
   return editor as EditorAdapter;
@@ -580,4 +581,131 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
     pg.dispose();
   });
+});
+
+describe("line breaks (D38)", () => {
+  /** A text as another system or an old program writes it, and as the model holds it. */
+  const TEXTS = [
+    { theirs: "a()\r\nb()", held: "a()\nb()" },
+    { theirs: "a()\rb()", held: "a()\nb()" },
+    { theirs: "\ra()\r\n\r\nb()\n\r", held: "\na()\n\nb()\n\n" },
+  ];
+  const stored = (text: string) => ({ language: "toy", files: [{ name: "main", text }] });
+  const started = async (
+    code: string,
+    editor: ((options: EditorOptions) => EditorAdapter) | undefined,
+  ) => {
+    vi.stubGlobal("location", { href: "https://site.test/", hash: "" });
+    const pg = createPlayground({
+      language: "toy",
+      code,
+      scope: scoped(fake("page", [])),
+      share: "a",
+      storage: {
+        ...noStorage(),
+        load: async (key) =>
+          key.startsWith("mine:") ? { ...stored(key.slice(5)), provenance: "reader" } : undefined,
+      },
+      storageKey: "none",
+    });
+    await pg.ready;
+    if (editor) await pg.attach({} as HTMLElement, { editor });
+    return pg;
+  };
+  type Pg = Awaited<ReturnType<typeof started>>;
+  const SETS: Record<string, (pg: Pg, text: string) => unknown> = {
+    "code =": (pg, text) => {
+      pg.code = text;
+    },
+    "loadText()": (pg, text) => pg.loadText(text),
+    "a collaborator's change": (pg, text) => pg.applyChanges(diffText(pg.code, text)),
+    "a change made for the reader": (pg, text) =>
+      pg.applyChanges(diffText(pg.code, text), { as: "reader" }),
+    "a stored program": async (pg, text) =>
+      (await pg.feature("storage")).openKey(`mine:${text}`, ""),
+    "a key's first text": async (pg, text) =>
+      (await pg.feature("storage")).openKey("nothing", text),
+    "reset()": (pg) => pg.reset(),
+  };
+  const EDITORS = [
+    { where: "an editor", editor: stateEditor },
+    { where: "no editor", editor: undefined },
+  ];
+
+  it.each(
+    EDITORS.flatMap((at) => Object.entries(SETS).map(([name, set]) => ({ ...at, name, set }))),
+  )("are one kind in $where after $name", async ({ editor, set }) => {
+    // Over the same text, which gains no line, and over another.
+    for (const { theirs, held } of TEXTS)
+      for (const before of [held, "x()"]) {
+        const pg = await started(theirs, editor);
+        expect(pg.code).toBe(held);
+        pg.code = before;
+        await set(pg, theirs);
+        expect(pg.code).toBe(held);
+        pg.dispose();
+        expect(pg.code).toBe(held);
+      }
+  });
+
+  it("are one kind in what an editor is asked to insert, and in what it says it holds", async () => {
+    const given: string[] = [];
+    const said: string[] = [];
+    let options: EditorOptions | undefined;
+    const make = (o: EditorOptions): EditorAdapter => {
+      options = o;
+      const insert = (text: string) => given.push(text) > 0;
+      return { ...stateEditor(o), insert, text: () => "a()\r\nb()" };
+    };
+    const pg = await started("ok()", make);
+    pg.addEventListener("playground-change", (e) =>
+      said.push((e as CustomEvent<{ code: string }>).detail.code),
+    );
+    (pg as unknown as Model).use({
+      name: "acme.log",
+      install: (host: FeatureHost) => host.document.onCode((change) => void said.push(change.code)),
+    });
+    await pg.insertText("\r\nc()");
+    expect(given).toEqual(["\nc()"]);
+    options?.onLocalChange?.([{ from: 0, to: 4, insert: "a()\r\nb()" }], "a()\r\nb()", true);
+    options?.onChange?.("a()\r\nb()", false);
+    expect([...said, pg.snapshot.code, pg.code]).toEqual(Array(4).fill("a()\nb()"));
+    pg.dispose();
+  });
+
+  it("are one kind in a link's text and the hidden parts", async () => {
+    for (const { theirs, held } of TEXTS) {
+      const pg = await started("ok()", undefined);
+      Object.assign(pg, { setup: theirs, prelude: theirs, tests: theirs });
+      expect([pg.setup, pg.prelude, pg.tests]).toEqual([held, held, held]);
+      pg.dispose();
+      await link(theirs);
+      const scope = scoped(fake("page", []));
+      const linked = createPlayground({ language: "toy", scope, share: "a" });
+      await vi.waitFor(() => expect(linked.provenance).toBe("foreign"));
+      expect(linked.code).toBe(held);
+      linked.dispose();
+    }
+  });
+
+  it.each(["\r\n", "\r"])(
+    "make no other text of a stranger's: set again with %j it stays foreign, in an editor that writes them so too",
+    async (feed) => {
+      const site = siteEditor((next) => next.replace(/\r?\n/g, feed));
+      for (const editor of [stateEditor, undefined, site.make]) {
+        const pg = await started("ok()", editor);
+        pg.loadText("evil()\nb()", { provenance: "foreign" });
+        for (const other of [undefined, "ok()\nb()"]) {
+          if (other !== undefined) {
+            pg.code = other;
+            expect(pg.provenance).toBe("page");
+          }
+          pg.code = `evil()${feed}b()`;
+          expect(pg.code).toBe("evil()\nb()");
+          expect(pg.provenance).toBe("foreign");
+        }
+        pg.dispose();
+      }
+    },
+  );
 });

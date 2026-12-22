@@ -16,6 +16,7 @@ test.use({ actionTimeout: 15_000 });
 const CODE = "alpha\nbeta e\nhidden\ngamma";
 
 type Pg = HTMLElement & {
+  value: string;
   playground: {
     code: string;
     prelude: string | undefined;
@@ -233,6 +234,28 @@ test("a foreign document hides nothing, another program draws no notes, and the 
     await expect(basicEl.locator(".cm-editor .pg-note")).toHaveCount(0);
     await expect(plainEl.locator(".pg-lines > .pg-noted")).toHaveCount(0);
     await expect(noneEl.locator(".pg-editor > .pg-static small.pg-note")).toHaveCount(0);
+  });
+
+  await test.step("the page's own text again, with other line breaks: its notes, not edited (D38)", async () => {
+    const edited = () => basicEl.evaluate((e) => e.matches(":state(edited)"));
+    expect(await edited()).toBe(true);
+    await basicEl.evaluate(
+      (e, code) => {
+        (e.querySelector("pre code, pre") as Element).textContent = `${code}\r\n`;
+        (e as Pg).playground.loadText(code, { provenance: "page" });
+      },
+      CODE.replaceAll("\n", "\r\n"),
+    );
+    await expect(basicEl.locator(".cm-editor .pg-note-hover")).toBeVisible();
+    await expect(basicEl.locator(".cm-content")).not.toContainText("hidden");
+    await expect.poll(edited).toBe(false);
+    // Written by script too, as a `<textarea>`'s `value`.
+    expect(
+      await basicEl.evaluate((e, code) => {
+        (e as Pg).value = `${code}\r\n`;
+        return (e as Pg).value;
+      }, CODE),
+    ).toBe(`${CODE}\n`);
   });
 
   await test.step("the attribute off and on", async () => {

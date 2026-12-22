@@ -2,7 +2,7 @@
  * What a shell knows before its chunk is there (docs/plan.md D69): the code and
  * the templates from the element's children, and the empty answers.
  */
-import { dedent } from "../core/dedent.ts";
+import { dedent, lineFeeds } from "../core/dedent.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Live } from "../core/model/types.ts";
@@ -106,11 +106,15 @@ function plainText(host: Element): string {
     .join("");
 }
 
-/** The code the element's `<pre><code>`, a `<template data-code>` or its text gives. */
+/** The code the element's `<pre><code>`, a `<template data-code>` or its text gives, with `lineFeeds()`. */
 export function codeOf(host: Element): string {
   const pre = preOf(host);
   // A `<pre>` is exact text; the one newline a generator ends it with is not a line.
-  if (pre) return (pre.querySelector(":scope > code") ?? pre).textContent?.replace(/\n$/, "") ?? "";
+  if (pre)
+    return lineFeeds((pre.querySelector(":scope > code") ?? pre).textContent ?? "").replace(
+      /\n$/,
+      "",
+    );
   return templateText(host, "code") ?? dedent(plainText(host));
 }
 

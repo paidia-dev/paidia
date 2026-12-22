@@ -413,7 +413,7 @@ function editorSheets() {
 export interface EditorOptions {
   /** The element whose shadow root holds the editor (created when it has none). */
   host: HTMLElement;
-  /** The reader's code. */
+  /** The reader's code, with `\n` for each line break. */
   doc: string;
   /** Text before the code that the package sees, not the reader's (D49). */
   prefix?: Prefix;
@@ -505,6 +505,8 @@ export const hoverReader = Facet.define<
  * (the session's diagnostics and completion, the marks) comes as editor parts through
  * `extend()`; an adapter without it draws none. An editor with an undo of its own says which
  * changes are its steps (`onLocalChange`'s `history`), as they may bring a stranger's text back.
+ * The code has `\n` for each line break (D38): in what the editor is given, in what it says
+ * (`text()`, `onChange`, `onLocalChange`) and in every offset.
  */
 export interface EditorAdapter {
   /**

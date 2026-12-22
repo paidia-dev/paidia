@@ -10,8 +10,15 @@ import { documentHash, type Prefix } from "../../data/prefix.ts";
 import type { By, Why, WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { type ContextFile, contextKey, isFilePath, PlaygroundError } from "../../protocol/index.ts";
-import { applyTextChanges, composeChanges, diffText, type TextChange } from "../changes.ts";
+import {
+  applyTextChanges,
+  composeChanges,
+  diffText,
+  lineFeedChanges,
+  type TextChange,
+} from "../changes.ts";
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
+import { lineFeeds } from "../dedent.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import type { Provenance } from "../storage.ts";
@@ -31,7 +38,24 @@ import { placeEngine, syncHeadless } from "./session.ts";
 import { fire, refresh, touched } from "./state.ts";
 import type { PlaygroundOptions } from "./types.ts";
 
-/** A model's document: the code and its hidden parts, who wrote it, what features add to it. */
+/** The members that hold text of the document, in the options and in what a feature contributes. */
+const TEXTS = ["code", "setup", "prelude", "after", "tests", "text"] as const;
+
+/** `given`, a copy the caller may change, with the model's line breaks in each text of the document (D38). */
+export function withLineFeeds<T extends object>(given: T): T {
+  const texts = given as { [K in (typeof TEXTS)[number]]?: unknown };
+  for (const key of TEXTS) {
+    const text = texts[key];
+    if (typeof text === "string") texts[key] = lineFeeds(text);
+  }
+  return given;
+}
+
+/**
+ * A model's document: the code and its hidden parts, who wrote it, what features add to it. Every
+ * text of it has `\n` for each line break (D38), made so where the model is given one: the options,
+ * `load`, `applyChanges`, `insertText`, `hidden`, `contributed`, and what an editor says it holds.
+ */
 export class DocumentState {
   readonly original: string;
   code: string;
@@ -178,10 +202,6 @@ export function historyMoved(me: Parts): void {
 /** Who may have written a text, the least trusted last. */
 const TRUST: readonly Provenance[] = ["page", "reader", "foreign"];
 
-/** A text's lines, however it breaks them: an editor may hold every break as `\n`. */
-const lines = (text: string): string => text.replace(/\r\n?/g, "\n");
-const textHash = (text: string): string => documentHash(lines(text));
-
 /**
  * Makes `next`, which `provenance` wrote, the code: a load, by the site or from a store or a link,
  * and `reset()`. `write`: see `setCode`. At no moment is a text called more trusted than it is:
@@ -192,18 +212,19 @@ const textHash = (text: string): string => documentHash(lines(text));
 export function load(
   me: Parts,
   by: "host" | "remote",
-  next: string,
+  given: string,
   provenance: Provenance,
   write?: (editor: EditorAdapter) => void,
 ): void {
+  const next = lineFeeds(given);
   const was = me.document.provenance;
-  const foreign = was === "foreign" ? textHash(me.model.code) : me.document.foreignWas;
+  const foreign = was === "foreign" ? documentHash(me.model.code) : me.document.foreignWas;
   me.session.conn?.admission.dropCarry();
   if (TRUST.indexOf(provenance) > TRUST.indexOf(was)) provenanceIs(me, provenance);
   setCode(me, by, next, write);
-  if (lines(me.model.code) !== lines(next)) return;
+  if (me.model.code !== next) return;
   me.document.foreignWas =
-    provenance !== "foreign" && foreign === textHash(next) ? undefined : foreign;
+    provenance !== "foreign" && foreign === documentHash(next) ? undefined : foreign;
   if (was === "foreign") {
     me.document.replacedForeign = true;
     me.attach.editor?.markHistory?.();
@@ -216,7 +237,7 @@ export function loadText(
   text: string,
   options: { provenance?: "page" | "foreign" } = {},
 ): void {
-  const next = String(text);
+  const next = lineFeeds(String(text));
   const as = own(options).provenance;
   if (as !== undefined && as !== "page" && as !== "foreign")
     throw new TypeError(
@@ -227,9 +248,9 @@ export function loadText(
   // text the code holds stays foreign (`code = code`), and so does the one it held last: a site's
   // tabs or undo button read it and set it again (D115).
   const kept =
-    lines(next) === lines(me.model.code)
+    next === me.model.code
       ? me.document.provenance === "foreign"
-      : me.document.foreignWas === textHash(next);
+      : me.document.foreignWas === documentHash(next);
   load(me, "host", next, as ?? (kept ? "foreign" : "page"));
 }
 
@@ -265,8 +286,9 @@ export function setCode(
 /** The hidden parts changed: an editor holds them in its document, so it is made again. */
 export function hidden(
   me: Parts,
-  parts: { setup?: string | undefined; prelude?: string | undefined },
+  given: { setup?: string | undefined; prelude?: string | undefined },
 ): void {
+  const parts = withLineFeeds({ ...given });
   if ("setup" in parts) me.document.setup = parts.setup;
   if ("prelude" in parts) me.document.prelude = parts.prelude;
   remakeEditor(me);
@@ -297,9 +319,9 @@ export function contributed(me: Parts): Contributions {
     // Own keys only, of the contribution and of each part: a `before`, `provenance`, `since` or
     // `setup` on `Object.prototype` adds no part and says nothing of one (D115).
     const { before: b = [], after: a = [], files: f = [], error: failed } = own(given);
-    before.push(...b.map((part) => own(part)));
-    after.push(...a.map((part) => own(part)));
-    files.push(...f.map((part) => own(part)));
+    before.push(...b.map((part) => withLineFeeds(own(part))));
+    after.push(...a.map((part) => withLineFeeds(own(part))));
+    files.push(...f.map((part) => withLineFeeds(own(part))));
     error ??= failed;
   }
   return { before, after, files, ...(error ? { error } : {}) };
@@ -442,9 +464,10 @@ function documentChanged(me: Parts, by: "host" | "remote"): void {
 
 export function applyChanges(
   me: Parts,
-  changes: readonly TextChange[],
+  given: readonly TextChange[],
   options: { as?: "host" | "reader" } = {},
 ): void {
+  const changes = lineFeedChanges(me.model.code, given);
   // The caller's own key: an `as` on `Object.prototype` makes no collaborator's change the reader's.
   if (own(options).as === "reader") {
     // A server's edit or the site's call for the reader: not typing, so no admission follows it.
@@ -457,7 +480,7 @@ export function applyChanges(
       // the event, the document and its time, the code's listeners, the snapshot, and the
       // language server, which the editor's session would tell.
       const code = applyTextChanges(me.document.code, changes);
-      localChange(me, [...changes], code, "host");
+      localChange(me, changes, code, "host");
       codeChanged(me, code, false);
       touched(me);
       void syncHeadless(me).catch(() => {});
@@ -484,7 +507,7 @@ export async function insertText(
   const editor = await needEditor(me);
   me.document.nextBy = "host";
   try {
-    return editor.insert(String(text), own(options).at ?? "end");
+    return editor.insert(lineFeeds(String(text)), own(options).at ?? "end");
   } finally {
     me.document.nextBy = undefined;
   }
@@ -546,7 +569,7 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   // `insertText()` does not make the code theirs (D105). The foreign text back whole, and not
   // typed, is foreign whoever put it there: an editor that does not report its history
   // (`historyMoved`), or an undo of the site's own.
-  if (!typed && me.document.foreignWas === textHash(code)) provenanceIs(me, "foreign");
+  if (!typed && me.document.foreignWas === documentHash(code)) provenanceIs(me, "foreign");
   else if (me.document.nextBy !== "host") readerWrote(me);
   if (typed) me.session.conn?.admission.carry(before, after);
   else me.session.conn?.admission.dropCarry();

@@ -5,8 +5,10 @@ import {
   checkChanges,
   composeChanges,
   diffText,
+  lineFeedChanges,
   type TextChange,
 } from "./changes.ts";
+import { dedent, lineFeeds } from "./dedent.ts";
 
 describe("text changes", () => {
   it("apply against the text before the set", () => {
@@ -114,5 +116,38 @@ describe("text changes", () => {
     // 😀 and 😁 share their high surrogate.
     const [change] = diffText("a😀b", "a😁b");
     expect(change).toEqual({ from: 1, to: 3, insert: "😁" });
+  });
+});
+
+describe("line breaks of a text and of changes (D38)", () => {
+  it("become one kind: \\r\\n and \\r are \\n", () => {
+    expect(lineFeeds("a\r\nb\rc\nd\r\r\n")).toBe("a\nb\nc\nd\n\n");
+    expect(lineFeeds("a\nb")).toBe("a\nb");
+    expect(dedent("\r\n  a\r\n    b\r\n  \r\n")).toBe("a\n  b");
+  });
+
+  it("changes make the text they would have made, with one kind of line break", async () => {
+    const text = (...units: string[]) =>
+      fc.array(fc.constantFrom(...units), { maxLength: 8 }).map((parts) => parts.join(""));
+    await fc.assert(
+      fc.property(
+        text("a", "\n"),
+        fc.array(fc.tuple(fc.nat(3), fc.nat(2), text("b", "\r", "\n"))),
+        (code, steps) => {
+          const changes: TextChange[] = [];
+          let at = 0;
+          for (const [skip, take, insert] of steps) {
+            const from = Math.min(at + skip, code.length);
+            at = Math.min(from + take, code.length);
+            changes.push({ from, to: at, insert });
+          }
+          const made = lineFeedChanges(code, changes);
+          expect(applyTextChanges(code, made)).toBe(lineFeeds(applyTextChanges(code, changes)));
+          expect(made.map((c) => [c.from, c.to])).toEqual(changes.map((c) => [c.from, c.to]));
+        },
+      ),
+      { numRuns: 1000 },
+    );
+    expect(() => lineFeedChanges("a", [{ from: 0, to: 2, insert: "\r" }])).toThrow(RangeError);
   });
 });

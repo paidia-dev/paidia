@@ -10,6 +10,15 @@
 | `precompute` sent a playground's `<template data-after>` and `<template data-file>` always | only with the attribute `notes`, as the page does; `renderStatic` and the Markdown plugins write it | none |
 | `precompute` and `annotate` took a character written by name (`&hellip;`) as its letters | a playground with one is left out, and the build says so; write the character or its number. `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and `&nbsp;` are read | none |
 
+## One kind of line break (D38)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `code` or `value` set to a text with `\r\n` or `\r` read back as it was set until there was an editor, then with `\n` | it always has `\n`. A site that compares it with its own text makes that one's line breaks alike first: `text.replace(/\r\n?/g, "\n")` | none |
+| the offsets of `applyChanges()` and `playground-change` counted a `\r\n` as two until there was an editor | they count one `\n`: a shared document holds `\n` | none |
+| an editor of the site's own (`attach(host, { editor })`) was given the text's own line breaks | it is given `\n`, and says `\n` in `text()`, its reports and its offsets | none |
+| an output kept from a program with `\r\n` (`seed()`) counted as current | it counts as stale until it runs again, as the program's hash is another | none |
+
 ## Sites that isolate every page (D109)
 
 | Before | Now | `sed` |

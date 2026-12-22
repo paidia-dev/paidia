@@ -85,7 +85,10 @@ export interface PlaygroundCore extends EventTarget {
    */
   readonly workerFeatures: readonly string[];
   readonly selection: CodeRange;
-  /** Set: the host's write, silent. */
+  /**
+   * The code, with `\n` for each line break whatever the text given had (D38): a text set with
+   * `\r\n` reads back with `\n`. Set: the host's write, silent.
+   */
   code: string;
   /**
    * Who wrote the code (D105). Foreign code (a share link, another user's program, a
@@ -131,6 +134,10 @@ export interface PlaygroundCore extends EventTarget {
   live: Live;
   /** The catalogue this playground's package comes from: its renderers, frames and messages. */
   readonly catalog: CatalogView;
+  /**
+   * Changes the code in place, as a collaborator's edits do (`foreign`) or as the reader's
+   * (`as: "reader"`). The offsets are into `code` as it reads now: a line break counts as one.
+   */
   applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader" }): void;
   /**
    * Puts `text` in the editor as the site's own: its provenance is `page`, or `foreign` where the

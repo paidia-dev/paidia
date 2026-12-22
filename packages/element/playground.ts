@@ -12,6 +12,7 @@
 import type { EditorFeature } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
 import { controlNamed, isBuiltIn, pressControl } from "../core/controls/index.ts";
+import { lineFeeds } from "../core/dedent.ts";
 import { createTranslator, type MessageOverrides, resolveLanguage } from "../core/i18n.ts";
 import {
   createPlayground,
@@ -921,7 +922,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   set value(value: unknown) {
-    this.#siteWrote(String(value));
+    this.#siteWrote(lineFeeds(String(value)));
   }
 
   get defaultValue(): string {

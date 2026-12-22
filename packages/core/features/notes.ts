@@ -27,6 +27,7 @@ import { isFilePath, type Position } from "../../protocol/index.ts";
 import { offsetAt } from "../../protocol/text.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import { positionOf } from "../code-range.ts";
+import { lineFeeds } from "../dedent.ts";
 import { reaches } from "../editor/lines.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
@@ -149,7 +150,7 @@ function filesOf(options: Readonly<PlaygroundOptions>): NoteFile[] {
   return checkFiles(options.files ?? []).flatMap(({ name, text }) => {
     if (!isFilePath(name) || seen.has(name)) return [];
     seen.add(name);
-    return [Object.freeze({ name, text })];
+    return [Object.freeze({ name, text: lineFeeds(text) })];
   });
 }
 

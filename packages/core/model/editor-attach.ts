@@ -14,6 +14,7 @@ import type { EditorAdapter, EditorFactory } from "../editor.ts";
 import type { ExtensionSlot } from "../editor/extend.ts";
 import type { LinesModule, PlainEditor } from "../editor/plain.ts";
 import type { MessageKey } from "../i18n.ts";
+import { lineFeeds } from "../dedent.ts";
 import { codeChanged, editorPrefix, historyMoved, localChange, trust } from "./document.ts";
 import { asError } from "./errors.ts";
 import type { CodeLines, Disposer, EditorContext, EditorPart, LinesContext } from "./feature.ts";
@@ -124,7 +125,7 @@ export class AttachState {
 export function remakeEditor(me: Parts): void {
   const host = me.attach.host;
   if (me.attach.editor && host) {
-    me.document.code = me.attach.editor.text();
+    me.document.code = me.model.code;
     me.model.detach();
     void me.model.attach(host);
   }
@@ -494,7 +495,7 @@ function dropEditor(me: Parts): void {
   const editor = me.attach.editor;
   if (!editor) return;
   editorIs(me, undefined);
-  me.document.code = editor.text();
+  me.document.code = me.model.code;
   me.attach.editor = undefined;
   me.attach.editorMaking = undefined;
   editor.destroy();
@@ -506,7 +507,7 @@ export function detach(me: Parts): void {
   const editor = me.attach.editor;
   if (editor) {
     editorIs(me, undefined);
-    me.document.code = editor.text();
+    me.document.code = me.model.code;
   }
   me.attach.editor = undefined;
   me.attach.editorMaking = undefined;
@@ -610,10 +611,10 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
       if (history) historyMoved(me);
       // An update of several changes is typing only if each of them is.
       me.document.lastTyped = typed && (me.document.made === undefined || me.document.lastTyped);
-      localChange(me, changes, text, me.document.nextBy ?? "reader");
+      localChange(me, changes, lineFeeds(text), me.document.nextBy ?? "reader");
     },
     onChange: (text, remote) => {
-      codeChanged(me, text, remote);
+      codeChanged(me, lineFeeds(text), remote);
       if (!remote) followEdit(me);
       touched(me);
     },

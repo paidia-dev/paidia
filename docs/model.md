@@ -140,7 +140,9 @@ own editor.
 A host that keeps code and outputs in a shared document listens for `playground-change`,
 `playground-items` and `playground-state`, and calls `applyChanges()`, `seed()` and `run()`
 (which, as the Run button, produces every output that runs on Run, D56) or sets `code`
-(D38). A page can start the language server on a reader's action
+(D38). The code holds each line break as one `\n`: a text set with `\r\n` or `\r` reads back with
+`\n`, and the offsets of `playground-change` and `applyChanges()` count in that text, so the shared
+document holds `\n` too. A page can start the language server on a reader's action
 without running anything (`activate()`, D54), pass a run its own parameters
 (`run(output, { args })`), keep ranges marked in the editor and every output (the `marks` feature's `mark(ranges)`), and
 follow what is linked through `playground-link` (D52).

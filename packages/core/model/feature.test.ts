@@ -710,10 +710,11 @@ function suffixed(by: { provenance?: "page" | "foreign" }, file: { text: string 
 describe("hidden text after the code and files beside it (D152)", () => {
   it("are what a run reads: the text after the code, and both as context for a worker that names `files`", async () => {
     const { model, produced } = spokenModel({}, answers, {}, ["files"]);
-    model.use(suffixed({ provenance: "page" }, { text: "lib()" }));
+    // The model holds one line break, whoever wrote the part (D38).
+    model.use(suffixed({ provenance: "page" }, { text: "lib()\r\nb()" }));
     await model.run("run");
     expect(produced()[0]?.params.context).toEqual([
-      { name: "lib.toy", text: "lib()", role: "file" },
+      { name: "lib.toy", text: "lib()\nb()", role: "file" },
       { name: "after", text: "check()", role: "after" },
     ]);
     let host!: FeatureHost;

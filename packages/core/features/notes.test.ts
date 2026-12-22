@@ -123,7 +123,8 @@ describe("the notes feature (D96)", () => {
       code: "abc",
       after: "tail",
       files: [
-        { name: "lib.echo", text: "lib\n" },
+        // One line break, whoever wrote it (D38).
+        { name: "lib.echo", text: "lib\r\n" },
         // Not a relative path, or a name given twice: left out.
         { name: "../up.echo", text: "x" },
         { name: "/abs.echo", text: "x" },
@@ -136,6 +137,7 @@ describe("the notes feature (D96)", () => {
     expect(text).toContain("abc\\ntail");
     expect(text).toContain("[file lib.echo: 4]");
     expect(text).toContain("[after after: 4]");
+    expect((model.snapshot as NotesKeys).files).toEqual([{ name: "lib.echo", text: "lib\n" }]);
     expect(text).not.toContain("up.echo");
     expect(text).not.toContain("abs.echo");
     // The page's own text: the document is not foreign, as a part that says nothing would make it.
@@ -215,6 +217,19 @@ describe("the notes feature (D96)", () => {
     model.update({ notes: [{ kind: "hover", range: "nowhere" }] });
     expect(api.list()).toEqual([]);
   }, 30000);
+
+  it("keeps the notes of a page's text with other line breaks, in an editor that has one kind", async () => {
+    const page = siteEditor();
+    const model = echoModel({
+      code: "one\r\ntwo\r\nh\r\nend",
+      notes: [hover(1, 1, "built"), hidden(2, 3)],
+    });
+    const api = model.use(notes);
+    // As CodeMirror and a `<textarea>` do with any text.
+    const make = (o: EditorOptions) => page.make({ ...o, doc: o.doc.replace(/\r\n?/g, "\n") });
+    await model.attach({} as HTMLElement, { editor: make });
+    expect(api.list().map((n) => n.range.start)).toEqual([at(1, 1), at(2, 0)]);
+  });
 
   it("moves by every edit of one update of the editor, which the code's change carries as one set", async () => {
     const page = siteEditor();

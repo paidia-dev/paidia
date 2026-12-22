@@ -3,8 +3,10 @@
  * D37): each replaces `from`–`to` of the text before the change set with
  * `insert`. A set is sorted and its ranges do not overlap, as CodeMirror's
  * `ChangeSet.iterChanges` gives them (`fromA`, `toA`). Offsets count UTF-16
- * code units, as JavaScript strings and CodeMirror do.
+ * code units, as JavaScript strings and CodeMirror do, in the text the model
+ * holds: each of its line breaks is one `\n` (`lineFeeds`, D38).
  */
+import { lineFeeds } from "./dedent.ts";
 
 export interface TextChange {
   from: number;
@@ -42,6 +44,26 @@ export function applyTextChanges(text: string, changes: readonly TextChange[]): 
     at = c.to;
   }
   return out + text.slice(at);
+}
+
+/**
+ * `changes` of `code`, a text with `\n` alone, so that they make `lineFeeds()` of the text they
+ * would have made: an inserted `\r` that comes to stand before a `\n` is one line break with it.
+ */
+export function lineFeedChanges(code: string, changes: readonly TextChange[]): TextChange[] {
+  checkChanges(changes, code.length);
+  const made: TextChange[] = [];
+  // From the last: what follows an insertion is the code after it, or the next one's text.
+  let from = code.length;
+  let next: string | undefined;
+  for (const change of [...changes].reverse()) {
+    const follows = change.to < from ? code[change.to] : next;
+    const insert = follows === "\n" ? change.insert.replace(/\r$/, "") : change.insert;
+    made.push({ ...change, insert: lineFeeds(insert) });
+    from = change.from;
+    next = change.insert[0] ?? follows;
+  }
+  return made.reverse();
 }
 
 const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;

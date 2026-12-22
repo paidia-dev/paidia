@@ -42,6 +42,7 @@ import { METHOD, type OutputDecl, type Range } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
 import { codeRangeOf, firstLineOf, toCodeRange as toCode } from "../code-range.ts";
+import { lineFeeds } from "../dedent.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
 import type { PlaygroundCore } from "../facade.ts";
 import type {} from "../features/input.ts";
@@ -58,6 +59,7 @@ import {
   loadStored,
   loadText,
   trust,
+  withLineFeeds,
 } from "./document.ts";
 import {
   AttachState,
@@ -160,7 +162,7 @@ export class Model extends EventTarget {
     super();
     const facade = (new.target as { [FACADE]?: () => Facade })[FACADE]?.();
     // Its own keys, read once, as they come in: nothing on `Object.prototype` is an option.
-    const options = own(given);
+    const options = withLineFeeds(own(given));
     checkSession(options.session);
     // The kernel reads it again as it opens (D160): what is none throws here, not later.
     if (options.variant !== undefined) checkVariant(options.variant);
@@ -232,7 +234,7 @@ export class Model extends EventTarget {
     void loadWanted(this.#m);
     const host = this.#m.attach.host;
     if (rebuild && this.#m.attach.editor && host) {
-      this.#m.document.code = this.#m.attach.editor.text();
+      this.#m.document.code = this.code;
       this.detach();
       void this.attach(host);
     }
@@ -290,7 +292,8 @@ export class Model extends EventTarget {
   // ---- the document
 
   get code(): string {
-    return this.#m.attach.editor?.text() ?? this.#m.document.code;
+    const editor = this.#m.attach.editor;
+    return editor ? lineFeeds(editor.text()) : this.#m.document.code;
   }
 
   get provenance(): Provenance {
@@ -330,7 +333,7 @@ export class Model extends EventTarget {
   }
 
   set tests(value: string | undefined) {
-    this.#m.document.tests = value || undefined;
+    this.#m.document.tests = withLineFeeds({ tests: value || undefined }).tests;
     refresh(this.#m);
   }
 
@@ -619,7 +622,7 @@ export class Model extends EventTarget {
     this.#m.session.offEngine?.call(this);
     // The code stays what the reader typed: `onDispose` hooks read it after the editor is gone.
     if (this.#m.attach.editor) {
-      this.#m.document.code = this.#m.attach.editor.text();
+      this.#m.document.code = this.code;
       editorIs(this.#m, undefined);
     }
     this.#m.attach.editor?.destroy();
