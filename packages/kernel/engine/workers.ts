@@ -692,6 +692,8 @@ async function restartWorkers(me: EngineParts, reason: string, reopen: boolean):
       me.peer.tell(METHOD.initialized, {});
     }
     for (const { row, params } of openDocuments(me.documents)) me.peer.tell(row, params);
+    // What a remote does not take ends its worker as it is sent: this generation is over then.
+    mine.signal.throwIfAborted();
     mine.replaying = false;
     me.workers.readySince = performance.now();
     setState(me, {

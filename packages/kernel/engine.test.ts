@@ -2421,6 +2421,43 @@ describe("a worker's faults and the restarts (D147)", () => {
     }
   });
 
+  it("is failed with the reason, not ready without a worker, when each worker ends as it is told the documents", async () => {
+    let starts = 0;
+    const launch = async (): Promise<Launcher> => ({
+      start() {
+        starts++;
+        const [host, worker] = pair();
+        let fail = (_message: string) => {};
+        serve({ name: "toy" }, { post: worker.send, listen: worker.subscribe });
+        // As a remote's channel does with a message over its limit.
+        const send = (message: string) =>
+          message.includes("didOpen") ? fail("over its limit") : host.send(message);
+        return {
+          channel: { ...host, send },
+          ready: Promise.resolve(),
+          onFailed: (handler) => {
+            fail = handler;
+          },
+          refused: [],
+          stop: () => {},
+        };
+      },
+      close: () => {},
+    });
+    const missing = () => [];
+    const engine = new Engine({ manifest: manifest(), base, launch, fetch: fetchFiles, missing });
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    const document = { uri, languageId: "toy", version: 1, text: "a" };
+    engine.sync(METHOD.didOpen, { textDocument: document });
+    await vi.waitFor(() => expect(starts).toBe(FAILURES_BEFORE_PAUSE));
+    await settled();
+    expect(engine.state).toMatchObject({
+      kind: "failed",
+      reason: expect.stringContaining("over its limit"),
+    });
+  });
+
   it("restarts again when a worker fails during a restart's replay", async () => {
     const { engine, log, rig, fail } = answering();
     await engine.activate();
