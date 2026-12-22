@@ -11,7 +11,7 @@
  * the page's root while the pointer is neither where the button was pressed nor on the button.
  * Letting the capture go is not enough: WebKit then still clicks the button.
  *
- * Space clicks where the focus is when it comes up, and a button that is disabled loses the focus:
+ * Space clicks where the focus is when it comes up, and a button with `disabled` loses the focus:
  * the button stays as it was pressed for Space too. A finger's tap is clicked where the finger
  * lifts, whatever is captured, so for a finger only the button's own changes wait.
  */

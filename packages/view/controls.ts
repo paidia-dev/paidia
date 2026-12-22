@@ -136,8 +136,25 @@ export const standsIn = (name: string, names: readonly string[]): boolean =>
  */
 const KEEPS_FOCUS: ReadonlySet<string> = new Set(["undo", "redo"]);
 
-/** Hint too keeps the focus it has at its last press (D172), but a press gives it the focus. */
-const SAYS_DISABLED: ReadonlySet<string> = new Set([...KEEPS_FOCUS, "hint"]);
+/** The controls that start a run, and cannot be pressed while it goes on. */
+const RUNS: ReadonlySet<string> = new Set(["run", "activate", "refresh"]);
+
+/**
+ * Hint too keeps the focus it has at its last press (D172), and Run during its run (D185), but a
+ * press gives them the focus.
+ */
+const SAYS_DISABLED: ReadonlySet<string> = new Set([...KEEPS_FOCUS, ...RUNS, "hint"]);
+
+/**
+ * A Stop that goes with its run gives the focus it has to the button that starts one (D185): a toolbar
+ * calls this before it takes from the page what no longer applies.
+ */
+export function passFocus(drawn: ReadonlyMap<string, DrawnControl>): void {
+  const stop = drawn.get("stop");
+  if (!stop?.hidden || !stop.node.matches(":focus")) return;
+  const next = [...RUNS].map((name) => drawn.get(name)).find((other) => other && !other.hidden);
+  next?.node.focus({ preventScroll: true });
+}
 
 export function drawControl(
   name: string,
@@ -177,6 +194,8 @@ function drawButton(
     ? h("span", { class: "pg-label pg-says", part: `${part}-label` }, mine, ...stacked)
     : h("span", { class: "pg-label", part: `${part}-label` }, slot);
   const size = h("span", { class: "pg-size", part: `${part}-size` });
+  // Run's label and size: side by side, or in a narrow column one below the other (D185).
+  const text = h("span", { class: "pg-words" }, label);
   const gap = document.createTextNode(" ");
   const button = h(
     "button",
@@ -186,6 +205,8 @@ function drawButton(
       part,
       "aria-keyshortcuts": shortcutOf(name),
       onclick: (event: MouseEvent) => {
+        // As it was drawn when it was pressed.
+        if (button.getAttribute("aria-disabled") === "true") return;
         if (turns && !turns.takes(event)) return;
         // The other control has the button, as it is drawn: the press is what the reader read.
         if (other && turns?.turned) {
@@ -197,13 +218,18 @@ function drawButton(
       },
     },
     icon,
-    label,
+    text,
   );
   const press = holdPress(button, () => state.update());
   const turns = theirs && turning(button, mine, theirs, press);
   const soft = SAYS_DISABLED.has(name);
   if (KEEPS_FOCUS.has(name))
     button.addEventListener("mousedown", (event) => event.preventDefault());
+  // It keeps the focus after a run: Enter held down is one press, not a run after a run.
+  if (RUNS.has(name))
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
+    });
   // On the way to a control that starts the workers, the engine's code (D141): nothing else.
   if (controlNamed(name)?.starts) {
     button.addEventListener("pointerenter", prepareEngine, { once: true });
@@ -252,7 +278,7 @@ function drawButton(
       if (s.detail) {
         setText(size, s.detail);
         set(size, "class", "pg-size");
-        if (!size.parentNode) button.append(gap, size);
+        if (!size.parentNode) text.append(gap, size);
       } else if (size.parentNode && COMING.has(env.pg.snapshot.state.engine)) {
         // The files came before the reader's press (D175): the size goes and its place stays.
         set(size, "class", "pg-size pg-ghost");

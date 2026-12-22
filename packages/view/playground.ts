@@ -31,7 +31,13 @@ import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import { settings } from "../kernel/index.ts";
-import { type DrawnControl, drawControl, type ExampleEntry, standsIn } from "./controls.ts";
+import {
+  type DrawnControl,
+  drawControl,
+  type ExampleEntry,
+  passFocus,
+  standsIn,
+} from "./controls.ts";
 import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
@@ -527,6 +533,7 @@ export function mountPlayground(
         drawn.delete(name);
       }
     for (const name of names) control(name).update();
+    passFocus(drawn);
     controls.set(names.filter((name) => !control(name).hidden));
     // The default controls keep one row and cut their labels (D106). Not beside what the page put
     // there, and not while Run names the remote's host: a press agrees to it, so it is read whole,

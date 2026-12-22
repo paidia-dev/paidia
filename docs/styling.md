@@ -324,8 +324,11 @@ set. The status words are the indicator's accessible name and tooltip, and the l
 them.
 
 - **No flash.** The ring shows after 500 ms and, once shown, stays at least 600 ms; a quick download
-  shows nothing. Run keeps its own label while the package loads and while a run goes (it is disabled
-  and `aria-busy`); only the ring carries the status words. A failure shows at once and stays.
+  shows nothing. Run keeps its own label while the package loads and while a run goes; only the ring
+  carries the status words. A failure shows at once and stays.
+- **Run keeps the focus.** While a run goes it is `aria-disabled` and `aria-busy`, and a press does
+  nothing. It has the attribute `disabled` only when the whole playground is disabled. Style it with
+  `paidia-playground:state(running)::part(run)`.
 - **Reduced motion** slows the turn to four times its duration (6 s) instead of stopping it.
 - **Failures stay words.** A package, engine or language-server failure is a line (part `status`)
   below the code, and only when no output shows it; a run's failure or timeout is the line in the

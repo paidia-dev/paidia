@@ -8,7 +8,7 @@
 import { NO_ACTIVITY, onAcknowledgement, outputActivity } from "../core/controls/index.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
-import { type DrawnControl, drawControl } from "./controls.ts";
+import { type DrawnControl, drawControl, passFocus } from "./controls.ts";
 import { type Entry, h, keyedList, setText } from "./dom.ts";
 import { createIndicator } from "./indicator.ts";
 
@@ -54,6 +54,7 @@ export function createPaneToolbar(
   function update(): void {
     setText(title, subject.title());
     for (const control of drawn.values()) control.update();
+    passFocus(drawn);
     shown.set(NAMES.filter((name) => !(drawn.get(name) as DrawnControl).hidden));
     const does = outputs.map((id) => outputActivity(pg, id, Date.now(), translator()));
     indicator.set(

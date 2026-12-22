@@ -20,8 +20,8 @@ const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /**
- * Lines a button's label takes: the distinct tops of its text. A button's label and size are
- * separate boxes (D106) whose tops may differ by a fraction of a pixel.
+ * Lines a button's label takes: the distinct tops of its text. The words of one label may be
+ * separate boxes (D106) whose tops differ by a fraction of a pixel.
  */
 const lines = (control: Locator) =>
   control.evaluate((e) => {
@@ -46,7 +46,8 @@ test("fits a 320 px screen before and after a run, with every output open", {
   const lambda = page.locator("#lambda");
   await expect(lambda.locator(".pg-run")).toBeVisible();
   expect(await overflow(page)).toBe(0);
-  for (const run of await page.locator(".pg-run").all()) expect(await lines(run)).toBe(1);
+  for (const label of await page.locator("[part=run-label]").all())
+    expect(await lines(label)).toBe(1);
 
   // A line far wider than the screen scrolls inside the editor.
   await echo.locator(".cm-content").click();
@@ -132,7 +133,8 @@ test("the toolbar keeps its one row down to 240 px", { tag: "@cross-browser" }, 
     for (const id of ["echo", "lambda", "checker"])
       expect(await toolbar(id), `${id} at ${width}`).toBe(row);
     expect(await overflow(page)).toBe(0);
-    for (const run of await page.locator(".pg-run").all()) expect(await lines(run)).toBe(1);
+    for (const label of await page.locator("[part=run-label]").all())
+      expect(await lines(label)).toBe(1);
   }
   // Undo reset has Reset's box, in a row that has little room for it and in one that wraps (D171).
   const checker = page.locator("#checker");
@@ -238,6 +240,22 @@ for (const lang of ["en", "nl", "ru", "de"])
     const buttons = (name: string) => page.getByRole("button", { name, exact: true });
     await expect(page.locator(".pg-hints-bar button")).toHaveCount(2 * WIDTHS.length);
     await expect(page.locator(".pg-run .pg-size")).toHaveCount(shown.length);
+    // The size of the download is there at every width, whole and in the button (WCAG 1.4.10).
+    const sizes = await page.evaluate(() =>
+      [...document.querySelectorAll("paidia-playground")].flatMap((el) => {
+        const [run, size] = [".pg-run", ".pg-size"].map((part) =>
+          el.shadowRoot?.querySelector(part)?.getBoundingClientRect(),
+        ) as [DOMRect, DOMRect];
+        const whole =
+          size.width > 0 &&
+          size.left >= run.left &&
+          size.right <= run.right &&
+          size.top >= run.top &&
+          size.bottom <= run.bottom + 1;
+        return whole ? [] : [`${el.id}: ${JSON.stringify([run, size])}`];
+      }),
+    );
+    expect(sizes).toEqual([]);
     await looked();
     await all("run");
     await expect(buttons(words["stop"] as string)).toHaveCount(shown.length);

@@ -54,7 +54,8 @@ test("the code's box stays through download, run, output and Reset; the indicato
   await expect(a.locator(".pg-indicator")).toHaveAttribute("data-state", "none");
   await expect(a.locator(".pg-indicator")).toHaveAttribute("aria-hidden", "true");
 
-  await a.locator(".pg-run").click();
+  await a.locator(".pg-run").focus();
+  await page.keyboard.press("Enter");
   // Past its delay the indicator is a progress bar named by the status words.
   const indicator = a.locator(".pg-indicator");
   await expect(indicator).toHaveAttribute("data-state", "busy", { timeout: 5000 });
@@ -65,6 +66,18 @@ test("the code's box stays through download, run, output and Reset; the indicato
   await expect(a.locator(".pg-run [part=run-label]")).toHaveText("Run");
   await expect(a.locator(".pg-run")).toHaveAttribute("aria-busy", "true");
   await expect(a.locator(".pg-run")).toBeDisabled();
+  // It keeps the focus, and a press does nothing (WCAG 2.4.3).
+  await expect(a.locator(".pg-run")).toBeFocused();
+  await a.evaluate((el) => {
+    const changes: string[] = [];
+    Object.assign(window, { changes });
+    el.addEventListener("playground-state", (e) => {
+      const running = String((e as CustomEvent<{ running: string[] }>).detail.running);
+      if (running !== changes.at(-1)) changes.push(running);
+    });
+  });
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
   // Nothing was added above the code: no status line, the same boxes.
   await expect(a.locator(".pg-toolbar ~ .pg-status")).toHaveCount(0);
   expect(await boxes(page, "a")).toEqual(before);
@@ -77,6 +90,9 @@ test("the code's box stays through download, run, output and Reset; the indicato
   await expect(indicator).toHaveAttribute("data-state", "none", { timeout: 5000 });
   await expect(a.locator('[role="status"]')).toHaveText(/\S/);
   expect(await boxes(page, "a")).toEqual(before);
+  await expect(a.locator(".pg-run")).toBeFocused();
+  const changes = await page.evaluate(() => (window as unknown as { changes: string[] }).changes);
+  expect(changes.filter((running, i) => i > 0 || running === "")).toEqual([""]);
 
   // A second run: the same.
   await a.locator(".pg-run").click();

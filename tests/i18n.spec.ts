@@ -146,6 +146,8 @@ const overflowing = (root: Element): string[] => {
     if (!container) continue;
     for (const el of [container, ...container.querySelectorAll(":not(option, slot)")]) {
       if (!(el.textContent ?? "").trim()) continue;
+      // It has no box: what is in it is measured by itself.
+      if (getComputedStyle(el).display === "contents") continue;
       const rect = el.getBoundingClientRect();
       if (el.scrollWidth > el.clientWidth + 1)
         bad.push(

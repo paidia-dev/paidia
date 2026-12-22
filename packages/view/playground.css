@@ -348,9 +348,13 @@
     white-space: nowrap;
     cursor: pointer;
   }
+  /* A button's label and size are pieces of the button's own line. */
+  .pg-words {
+    display: contents;
+  }
   /*
-   * Another toolbar in a column under 18.5rem of content wraps later: Run drops its size, the
-   * language's name takes what is left and is cut, and the buttons pad less.
+   * Another toolbar in a column under 18.5rem of content wraps later: the language's name takes what
+   * is left and is cut, and the buttons pad less.
    */
   @container (max-width: 18.5rem) {
     .pg-language {
@@ -359,9 +363,6 @@
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-    }
-    .pg-run .pg-size {
-      display: none;
     }
     .pg-run,
     .pg-reset,
@@ -411,7 +412,8 @@
     background: var(--pg-accent, var(--pgd-accent));
     font-weight: 500;
   }
-  .pg-run:disabled {
+  .pg-run:disabled,
+  .pg-run[aria-disabled="true"] {
     opacity: 0.55;
     cursor: progress;
   }
@@ -419,7 +421,7 @@
     opacity: 0.55;
     cursor: default;
   }
-  .pg-run:hover:not(:disabled) {
+  .pg-run:hover:not(:disabled, [aria-disabled="true"]) {
     background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
   }
   /* Where the toolbar may wrap, a label wider than the column breaks: Run may name the site's remote,
@@ -429,6 +431,29 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /*
+   * In a narrow toolbar Run's size goes below its label, within the button's height, so that the row
+   * keeps its own (WCAG 1.4.10, D185). The label's line is as low as its letters, with room around
+   * them where it is cut.
+   */
+  @container (max-width: 22rem) {
+    .pg-run > .pg-words {
+      display: grid;
+      justify-items: center;
+      min-width: 0;
+      line-height: 1;
+    }
+    .pg-run .pg-label {
+      padding-block: 0.25em;
+      margin-block: -0.25em;
+    }
+    .pg-run .pg-size {
+      max-width: 100%;
+      overflow: hidden;
+      font-size: 0.7em;
+      text-overflow: ellipsis;
+    }
+  }
   /* WebKit takes `anywhere` for no narrower width in Arabic: the label may be cut to the button's. */
   .pg-run .pg-label {
     min-width: 0;
@@ -436,8 +461,9 @@
   /*
    * One row at every width and in every language (D106): the default toolbar, so that nothing moves
    * the code when Stop comes, and an exercise's row (D172). Where the words have too little room,
-   * these give way in turn: the language's name (it has only what the buttons leave), Run's size, the
-   * buttons' padding, and last the labels, Stop's never. A button's name and tooltip keep the whole
+   * these give way in turn: the language's name (it has only what the buttons leave), Run's size,
+   * which goes below the label (above) and beside Stop away, the buttons' padding, and last the
+   * labels, Stop's never. A button's name and tooltip keep the whole
    * words.
    */
   .pg-one-row {
@@ -469,7 +495,7 @@
     text-overflow: ellipsis;
   }
   @container (max-width: 26rem) {
-    .pg-one-row:has(> .pg-stop) > .pg-run > .pg-size {
+    .pg-one-row:has(> .pg-stop) > .pg-run .pg-size {
       display: none;
     }
     .pg-one-row:has(> .pg-stop) > button {
@@ -477,9 +503,6 @@
     }
   }
   @container (max-width: 22rem) {
-    .pg-one-row > .pg-run > .pg-size {
-      display: none;
-    }
     .pg-one-row:has(> .pg-stop) > button {
       padding-inline: var(--pg-space-1, var(--pgd-space-1));
     }

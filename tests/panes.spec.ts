@@ -730,11 +730,14 @@ test("Stop is heard while a run prints without end, and what it printed is then 
   });
   const drawn = () => page.evaluate(() => (window as unknown as { drawn: number[] }).drawn);
   await expect.poll(async () => (await drawn()).at(-1)).toBeGreaterThan(500_000);
-  await page.locator("#p .pg-stop").click();
+  await page.locator("#p .pg-stop").focus();
+  await page.keyboard.press("Enter");
   await expect(page.locator("paidia-output .pg-output")).toHaveAttribute(
     "data-status",
     "cancelled",
   );
+  // Stop goes, and Run has its focus (WCAG 2.4.3).
+  await expect(page.locator("#p .pg-run")).toBeFocused();
 
   const all = await page.locator("#p").evaluate((e) => {
     type Pg = { playground: { output(id: string): { items: { data: { text: string } }[] } } };
