@@ -69,6 +69,9 @@ describe("serve", () => {
     expect(answer(5)).toMatchObject({
       error: { code: -32001, message: "refused", data: { line: 3 } },
     });
+    // Each run whose program is called says so first, by items of which there are none (D180).
+    const begun = out.filter((m) => m["method"] === "playground/items").map((m) => m["params"]);
+    expect(begun).toEqual([2, 5].map((request) => ({ request, items: [] })));
   });
 
   it("keeps the protocol's limits: cuts a long print, and ends a run with an item it cannot send, never throwing from emit (D163)", async () => {
@@ -190,7 +193,7 @@ describe("serve", () => {
     expect(answer(6)).toMatchObject({
       error: { code: -32603, message: expect.stringContaining("playground/items: an item of") },
     });
-    expect(items(6)).toEqual([]);
+    expect(texts(6)).toEqual([]);
     // An answer past a message's length with no items to stream is the error.
     expect(answer(8)).toMatchObject({
       error: {

@@ -536,7 +536,7 @@ gives one `run()` replaces.
 A run's time begins with its turn (docs/plan.md D180). A package's worker serves every playground of
 the page that shares its engine, and takes their runs in the order they were sent. So a run that
 waits is not timed until each run before it is answered or waits for the reader's line, or until the
-worker says something of it (items, progress, a request).
+worker says something of it (items, an empty list too, progress, a request).
 
 When the time is up, the host:
 1. sends `$/cancelRequest`;
@@ -564,8 +564,13 @@ A worker that is still at it then is restarted as above, from step 3. After a ru
 much, the other runs that waited are sent again after the replay, with the same parameters and their
 time from the start. Not sent again is a run the worker had taken up: it said something of it, or said
 something of one sent after it or answered it. Nor is one that names a `session`, an item's action, a run whose document
-changed since, or any run on a page whose programs may reach a network. Those fail with `engine-restarted`, and the reader is told to press Run again. A
-program that must not start twice needs a `playground/progress` before it starts.
+changed since, or any run on a page whose programs may reach a network. Those fail with
+`engine-restarted`, and the reader is told to press Run again.
+
+**Say that a run begins,** before it computes: a `playground/items` with an empty list. Without it a run
+that says nothing counts as not begun, also where it waits (for a timer, say) while your worker computes
+another. The reader then cannot stop that other one before the first one's time is up, and the first one
+may start twice. `serve()` says it for you.
 
 The editor's requests (hover, completion, semantic tokens and the rest) are timed too: one
 left unanswered for 60 s restarts the workers the same way, so a check that never ends

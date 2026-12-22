@@ -22,11 +22,12 @@ const OPEN = [
 ].map((message) => JSON.stringify({ jsonrpc: "2.0", ...message }));
 
 type Message = { id?: number | string; method?: string; [key: string]: unknown };
-/** What one message says, in short: the texts of its items by stream, or its method or answer. */
+/** What one message says, in short: the texts of its items by stream, that a run begins, or its method or answer. */
 const said = (m: Message): string => {
   const { items } = (m["params"] ?? {}) as {
     items?: { data: { stream: string; text: string } }[];
   };
+  if (items?.length === 0) return "begins";
   if (items) return items.map(({ data }) => `${data.stream}:${data.text}`).join("|");
   return m.method ?? (m["error"] ? "error" : "answer");
 };
@@ -43,7 +44,7 @@ function running(program: (ctx: ProduceContext) => Promise<"ok">) {
     {
       post: (text) => {
         const message = JSON.parse(text) as Message;
-        if (ofRun(message)) out.push(said(message));
+        if (ofRun(message) && said(message) !== "begins") out.push(said(message));
       },
       listen: (handler) => {
         receive = handler;
@@ -165,7 +166,7 @@ describe("print", () => {
   });
 });
 
-it("shows what a program printed before it hangs, in a worker that never yields again", async () => {
+it("shows that a program began, and what it printed before it hangs, in a worker that never yields again (D180)", async () => {
   // The library in a thread of its own: only what was posted before the loop can arrive.
   const worker = new Worker(
     new URL(
@@ -188,11 +189,11 @@ it("shows what a program printed before it hangs, in a worker that never yields 
       worker.on("message", (text: string) => {
         const message = JSON.parse(text) as Message;
         if (ofRun(message)) heard.push(said(message));
-        if (heard.length === 3) shown();
+        if (heard.length === 4) shown();
       });
       for (const text of OPEN) worker.postMessage(text);
     });
-    expect(heard).toEqual(["stdout:one\n", "stdout:two\n", "stdout:three\n"]);
+    expect(heard).toEqual(["begins", "stdout:one\n", "stdout:two\n", "stdout:three\n"]);
   } finally {
     await worker.terminate();
   }

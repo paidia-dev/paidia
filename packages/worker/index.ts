@@ -645,6 +645,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     flush();
     return ended;
   };
+  /** Says that a run begins, before it computes: the host then knows which runs have begun (D180). */
+  const begins = (request: Id) => send(notification(METHOD.items.name, { request, items: [] }));
   let initialized = false;
   let host: HostInfo = { features: [], kinds: [] };
   /** The worker's own requests of the host, each waiting for its answer (D97). */
@@ -797,6 +799,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     const open = doc(p);
     const own = p.context?.find((c) => c.role === "document");
     const after = p.context?.find((c) => c.role === "after");
+    begins(ctx.id);
     const produced = await run({
       document: own ? sessionDocument(open, own.text, p.firstLine) : open,
       trigger: p.trigger,
@@ -822,7 +825,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     return settle(produced);
   });
   if (action)
-    on(METHOD.action, true, async (p, { emit, print, step, signal }) => {
+    on(METHOD.action, true, async (p, { id, emit, print, step, signal }) => {
+      begins(id);
       const produced = await action({
         document: doc(p),
         item: p.item,

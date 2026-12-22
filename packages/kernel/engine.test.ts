@@ -2312,6 +2312,33 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     engine.close();
   });
 
+  it("ends a stopped run beside one that waits in silence, since the library says that each began", async () => {
+    // Every program waits for ever and says nothing, not even that it was cancelled.
+    const { log, launch } = launcher(() => ({
+      name: "toy",
+      outputs: manifest().outputs,
+      produce: { run: () => new Promise<never>(() => {}) },
+    }));
+    const engine = new Engine({ manifest: manifest(), base, launch, fetch: fetchFiles });
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    for (const its of [uri, loop])
+      engine.sync(METHOD.didOpen, {
+        textDocument: { uri: its, languageId: "toy", version: 1, text: "" },
+      });
+    const waits = engine.call(METHOD.produce, params(uri), { timeoutMs: 60_000 });
+    const over = expect(waits).rejects.toMatchObject({ code: "engine-restarted" });
+    const { stop } = await looping(engine);
+    stop();
+    const starts = () => log.filter((line) => line.startsWith("start"));
+    await vi.advanceTimersByTimeAsync(STOP_MS - 1);
+    expect(starts()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await over;
+    expect(starts()).toHaveLength(2);
+    engine.close();
+  });
+
   it("sends nothing again after a crash", async () => {
     const { engine, sent, fail } = await inTurn();
     const { over } = await looping(engine);
