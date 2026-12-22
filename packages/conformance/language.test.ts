@@ -38,7 +38,8 @@ const echo = () => built(join(import.meta.dirname, "fixtures", "echo"));
 /**
  * The echo package whose variant declares `checking` and whose worker checks in two parts: on each
  * open it says the first line is left, publishes the empty list, then the whole list and that
- * nothing is left; and whose Run asks for a line (`playground/input`) and prints what it heard.
+ * nothing is left; and whose Run says that it begins, asks for a line (`playground/input`) and
+ * prints what it heard.
  */
 const asking = (edit = (text: string) => text) =>
   built(
@@ -75,6 +76,7 @@ function whole(uri) {`,
           "return started.then(function (greeting) {",
           `return new Promise(function (heard) {
         asked["in" + m.id] = heard;
+        send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: [] } });
         send({ jsonrpc: "2.0", id: "in" + m.id, method: "playground/input", params: { request: m.id } });
       }).then(function (line) { text = line; return started; }).then(function (greeting) {`,
         ),
@@ -233,14 +235,20 @@ describe.concurrent("a language's own checks, through @paidia/core/conformance",
     const pkg = await startPackage(dir, { features: { checking: true, input: ["alpha"] } });
     const plain = await startPackage(dir);
     try {
+      const printed: number[] = [];
       const run = (on: typeof pkg) =>
         on
-          .produce({ output: "run", textDocument: { uri: on.open("x") }, trigger: "run" })
+          .produce(
+            { output: "run", textDocument: { uri: on.open("x") }, trigger: "run" },
+            { onItems: (items) => printed.push(items.length) },
+          )
           .then((r) => printedText(r.items));
       // A line from the list, then the end of input; without the option, no such method.
       expect(await run(pkg)).toBe("hello, alpha");
       expect(await run(pkg)).toBe("hello, the end");
       expect(await run(plain)).toBe("hello, refused -32601");
+      // The empty list that says that a run begins (D180) is no print of its program.
+      expect(printed).toEqual([1, 1, 1]);
       // Diagnostics once the document is checked; without `checking`, the first published.
       const found = async (on: typeof pkg) =>
         (await on.diagnostics(on.open("!wrong"))).map((d) => d.message);

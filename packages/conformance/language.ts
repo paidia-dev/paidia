@@ -461,7 +461,8 @@ export async function startPackage(
     const result = await call(
       (streamed) => {
         items.push(...streamed);
-        onItems?.(streamed);
+        // An empty list says that the run begins (D180): its program printed nothing.
+        if (streamed.length > 0) onItems?.(streamed);
       },
       { ...(timeoutMs === undefined ? {} : { timeoutMs }), ...(onStep ? { onStep } : {}) },
     ).catch((error: unknown) => {
