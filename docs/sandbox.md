@@ -112,7 +112,8 @@ younger than 5 s, and no other playground used it. A key held down presses nothi
 repeats nor the click the browser gives for one name an act or a host, and a key that was down
 when the focus moved presses nothing until it is released, so Enter held on Run does not answer
 the question that takes the focus. Space clicks when it is released: held on a button and released
-there, it is one press. `click()`, `dispatchEvent`, an object that
+there, it is one press. A press is made when the pointer or the key goes down: a foreign text that
+comes before the release is not admitted, and the output says that the run was refused. `click()`, `dispatchEvent`, an object that
 looks like an event, a `Proxy` of one and an event from another frame's realm do not count.
 Only a press on a control that names the act admits a foreign document: the toolbar's Run and
 Activate, the notice's buttons, a site's button with `command="--run"` or `--activate` (or

@@ -107,12 +107,14 @@ describe("a click with no press of its own (D157)", () => {
     pointer: true,
     press: false,
     held: false,
+    stamp: 0,
     path,
   });
   const key = (press: boolean, ...path: unknown[]): Behind => ({
     pointer: false,
     press,
     held: false,
+    stamp: 0,
     path,
   });
 
@@ -163,7 +165,7 @@ describe("a click with no press of its own (D157)", () => {
   it("names nothing after a held key, whatever the target (D158)", () => {
     // The repeat of an Enter held since the press that raised a question, on the question's button.
     const send = button({ type: "button" });
-    const held: Behind = { pointer: false, press: false, held: true, path: [send] };
+    const held: Behind = { pointer: false, press: false, held: true, stamp: 0, path: [send] };
     expect(refusal(held, send, undefined)).toBe("held");
     expect(refusal(held, { localName: "paidia-control" } as Element, undefined)).toBe("held");
     // A new press of the same button names what is on its path; a label's click stays forwarded.
@@ -201,9 +203,10 @@ describe("a focus that is not the reader's (D157)", () => {
     pointer: true,
     press: false,
     held: false,
+    stamp: 0,
     path,
   });
-  const key: Behind = { pointer: false, press: false, held: false, path: [{}] };
+  const key: Behind = { pointer: false, press: false, held: false, stamp: 0, path: [{}] };
 
   it("is the reader's after a pointer went down on the target, or a key", () => {
     expect(lends(target, pointer(target), true, true, true)).toBe(false);

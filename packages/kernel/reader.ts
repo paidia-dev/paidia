@@ -22,7 +22,9 @@
  * either, nor the click the browser gives for it (`refusal`): its repeats, and the key that was
  * already down when the focus came to a control, until it is released (D158). Space clicks when
  * it is released, so its click is judged by its first keydown, if the focus stayed where that
- * was. An agreement is a press that began after its question was on the page.
+ * was. An agreement is a press that began after its question was on the page. A press is as old as
+ * its beginning, the pointer or the key going down: a text that came before the release is not the
+ * one the reader pressed for.
  *
  * Nothing here runs when the module is imported (the build drops modules without side
  * effects): `startReader()` installs the listener and takes the getters. It refuses to start a
@@ -62,7 +64,7 @@ export type Act = "run" | "activate";
 export interface Press {
   /** The event (a `command`'s own, or the click behind it). */
   readonly event: object;
-  /** `event.timeStamp`. */
+  /** When it began: the `timeStamp` of the pointer or the key going down behind a click, else the event's. */
   readonly stamp: number;
   /** The acts the controls on its path name. */
   readonly acts: ReadonlySet<Act>;
@@ -132,6 +134,8 @@ export interface Behind {
    * presses nothing until it is released, and the click the browser gives for it names nothing.
    */
   readonly held: boolean;
+  /** The event's `timeStamp`. */
+  readonly stamp: number;
   /** The event's path, its target first. */
   readonly path: readonly unknown[];
 }
@@ -306,8 +310,13 @@ export function actOf(path: readonly Element[]): Act | undefined {
   return next?.localName === "paidia-control" ? named(next) : undefined;
 }
 
-/** The act the path names and the hosts it passed through, as the elements are now. */
-function record(event: Event, type: string, path: readonly Element[]): Press | undefined {
+/** The act the path names and the hosts it passed through, as the elements are now, of a press that began at `stamp`. */
+function record(
+  event: Event,
+  type: string,
+  path: readonly Element[],
+  stamp: number,
+): Press | undefined {
   const g = getters;
   if (!g) return undefined;
   const acts = new Set<Act>();
@@ -337,7 +346,7 @@ function record(event: Event, type: string, path: readonly Element[]): Press | u
   const meta = type === "keydown" && g.meta ? (Reflect.apply(g.meta, event, []) as boolean) : false;
   return {
     event,
-    stamp: Reflect.apply(g.stamp, event, []) as number,
+    stamp,
     acts,
     chord: key === "Enter" && (ctrl || meta),
     hosts,
@@ -356,8 +365,9 @@ function onDispatch(event: Event): void {
     if (type !== "focusin") behind = undefined;
     const path = event.composedPath().filter(isElement);
     const target = path[0];
+    const stamp = Reflect.apply(g.stamp, event, []) as number;
     if (type === "pointerdown") {
-      behind = { pointer: true, press: false, held: false, path };
+      behind = { pointer: true, press: false, held: false, stamp, path };
       if (lent !== undefined && path.includes(lent)) lent = undefined;
       return;
     }
@@ -375,7 +385,8 @@ function onDispatch(event: Event): void {
           : undefined;
       return;
     }
-    const recorded = record(event, type, path);
+    const began = type === "click" && ownClick(before, target) ? before?.stamp : undefined;
+    const recorded = record(event, type, path, began ?? stamp);
     if (!recorded) return;
     const onLent = lent !== undefined && path.includes(lent);
     let held = false;
@@ -385,7 +396,7 @@ function onDispatch(event: Event): void {
       if (down.has(key) && down.get(key) !== target) stale.add(key);
       held = isPressKey(key) && (repeat || stale.has(key));
       if (isPressKey(key) && !down.has(key)) down.set(key, target);
-      behind = { pointer: false, press: isPressKey(key) && !onLent && !held, held, path };
+      behind = { pointer: false, press: isPressKey(key) && !onLent && !held, held, stamp, path };
       if (isSpace(key) && !held) space = behind;
     }
     // What the browser gave the target names nothing, nor the click a held key gives, and neither

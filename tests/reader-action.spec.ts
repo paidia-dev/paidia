@@ -488,6 +488,25 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
+  test("that came between the pointer going down on Run and its release is refused; the next press runs it", {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    await open(page);
+    await page.locator("#a .pg-run").hover();
+    await page.mouse.down();
+    await page.evaluate(() =>
+      (
+        document.getElementById("a") as El & {
+          playground?: { loadText(text: string, options: object): void };
+        }
+      ).playground?.loadText('echo "late"', { provenance: "foreign" }),
+    );
+    await page.mouse.up();
+    await expect(page.locator("#a .pg-output")).toContainText("Could not run: run() was refused");
+    await page.locator("#a .pg-run").click();
+    await expect(page.locator("#a .pg-output")).toContainText('echo "late"');
+  });
+
   test("is admitted by Space held on Run and released there: one press (D158)", {
     tag: "@cross-browser",
   }, async ({ page }) => {
