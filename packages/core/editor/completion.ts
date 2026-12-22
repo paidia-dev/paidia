@@ -2,14 +2,16 @@
  * The session's completion in the editor (docs/plan.md D85): a completion
  * source that asks the model's `LspSession`.
  */
-import type {
-  Completion,
-  CompletionContext,
-  CompletionResult,
-  CompletionSource,
+import {
+  type Completion,
+  type CompletionContext,
+  type CompletionResult,
+  type CompletionSource,
+  startCompletion,
 } from "@codemirror/autocomplete";
-import { EditorState } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
+import { EditorState, type Extension } from "@codemirror/state";
+import { type EditorView, ViewPlugin } from "@codemirror/view";
+import { justTyped } from "../editor.ts";
 import { render } from "../queries/markup.ts";
 import type { CompletionItem } from "../queries/shape.ts";
 import { linkOf, positionOf } from "./link.ts";
@@ -117,10 +119,28 @@ export function sessionCompletion(): CompletionSource {
   };
 }
 
+/**
+ * The server came while the cursor stands behind a trigger that the reader typed (D178): asks now, as
+ * nobody was there to ask then. In a turn of its own, as an update of the editor brings the session.
+ */
+const late = ViewPlugin.define((view) => {
+  const timer = setTimeout(() => {
+    const { state, hasFocus } = view;
+    const at = state.selection.main.head;
+    const triggers = linkOf(view)?.session.triggerCharacters("completion") ?? [];
+    if (hasFocus && state.field(justTyped, false) && triggers.includes(state.sliceDoc(at - 1, at)))
+      startCompletion(view);
+  });
+  return { destroy: () => clearTimeout(timer) };
+});
+
 const source = sessionCompletion();
 
 /**
  * The extension: the source as language data, so the editor's own `autocompletion()` calls it.
  * One function for all: CodeMirror tells a source's results apart by its identity.
  */
-export const completionExtension = EditorState.languageData.of(() => [{ autocomplete: source }]);
+export const completionExtension: Extension = [
+  EditorState.languageData.of(() => [{ autocomplete: source }]),
+  late,
+];

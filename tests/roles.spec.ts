@@ -186,3 +186,24 @@ test("a press on Format brings the server to a stranger's text the reader has no
   await expect(a.locator(".pg-output")).not.toContainText("theirs");
   await expect(format).toHaveCount(0);
 });
+
+for (const moves of [false, true])
+  test(`a "." typed before the server is there is completed once it is${moves ? ", unless the cursor moved" : ""} (D178)`, {
+    tag: "@cross-browser",
+  }, async ({ page }) => {
+    const { a, fetched, letGo } = await twoPlaygrounds(page);
+    await a.locator(".pg-run").click();
+    await expect(a.locator(".pg-output")).toContainText("from roles: !one");
+    await a.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(".");
+    // Back behind it: not where the typing left it.
+    if (moves) for (const key of ["ArrowLeft", "ArrowRight"]) await page.keyboard.press(key);
+    await expect.poll(() => fetched).toContain("roles-lsp");
+    letGo();
+    await expect(a.locator(".cm-lintRange-error")).toHaveCount(1);
+    await settle(page);
+    const list = a.locator(".cm-tooltip-autocomplete");
+    if (moves) await expect(list).toHaveCount(0);
+    else await expect(list).toContainText("dotted");
+  });

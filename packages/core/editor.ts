@@ -500,6 +500,12 @@ export interface EditorDecorations {
 /** What `disable` may name (docs/plan.md D69): the words of the attribute's row, `EDITOR_FEATURES`. */
 export type { EditorFeature } from "../data/attributes.ts";
 
+/** Whether the last change of the text or the cursor was the reader's typing: a server that comes later asks (D178). */
+export const justTyped = StateField.define<boolean>({
+  create: () => false,
+  update: (typed, tr) => (tr.docChanged || tr.selection ? tr.isUserEvent("input.type") : typed),
+});
+
 /** Reads the hover at the cursor as text for a screen reader; the language-server extensions provide it. */
 export const hoverReader = Facet.define<
   (view: EditorView) => Promise<string | null>,
@@ -780,6 +786,7 @@ export function createEditor(options: EditorOptions): Editor {
         bracketMatching(),
         closeBrackets(),
         autocompletion(),
+        justTyped,
         indentUnit.of(options.indent ?? "  "),
         options.wordChars
           ? EditorState.languageData.of(() => [{ wordChars: options.wordChars }])
