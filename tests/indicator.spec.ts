@@ -140,8 +140,35 @@ test("the code's box stays through download, run, output and Reset; the indicato
   await page.mouse.up();
   await expect(reset).toHaveAccessibleName("Undo reset");
   await page.waitForTimeout(600);
-  await reset.click();
-  await expect(a.locator(".cm-content")).toHaveText('echo "indicator" mine');
+  // Nor is a press of Undo reset, off the button while the reader types, one of the Reset it became.
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y + 4 * at.height, { steps: 3 });
+  await a.locator(".cm-content").focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" more");
+  await expect(reset).toHaveAccessibleName("Reset");
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 3 });
+  await page.mouse.up();
+  await expect(a.locator(".cm-content")).toHaveText('echo "indicator" more');
+  // It goes on turning when the page moved the playground during a press, as one that sorts a list does.
+  const space = {
+    down: () => page.keyboard.down("Space"),
+    up: () => page.keyboard.up("Space"),
+  };
+  for (const by of [page.mouse, space]) {
+    await reset.focus();
+    await reset.hover();
+    await by.down();
+    await a.evaluate((playground) => playground.parentNode?.append(playground));
+    await by.up();
+    await reset.press("Enter");
+    await expect(reset).toHaveAccessibleName("Undo reset");
+    await page.waitForTimeout(600);
+    await reset.press("Enter");
+    await expect(reset).toHaveAccessibleName("Reset");
+    await expect(a.locator(".cm-content")).toHaveText('echo "indicator" more');
+    await page.waitForTimeout(600);
+  }
 });
 
 test("an output's own toolbar has its place before it loads: what is below never moves", {

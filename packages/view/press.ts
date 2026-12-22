@@ -19,7 +19,7 @@
 const inside = (box: DOMRect, { clientX: x, clientY: y }: PointerEvent): boolean =>
   x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 
-/** How long after the finger is up a tap's click may come: up to 300 ms where a double tap zooms. */
+/** How long after the finger or the pen is up its click may come: up to 300 ms where a double tap zooms. */
 const TAP_MS = 350;
 
 /** What a button's view asks of its press. */
@@ -34,6 +34,7 @@ export interface Hold {
 export function holdPress(button: HTMLButtonElement, after: () => void): Hold {
   let pointer: number | undefined;
   let press: AbortController | undefined;
+  let key: AbortController | undefined;
   let space = false;
   let tapped = false;
   let began: number | undefined;
@@ -52,6 +53,9 @@ export function holdPress(button: HTMLButtonElement, after: () => void): Hold {
     const { pointerId } = event;
     const box = button.getBoundingClientRect();
     const page = button.ownerDocument;
+    // A tap before it that got no click is over.
+    clearTimeout(timer);
+    tapped = false;
     press?.abort();
     press = new AbortController();
     const during = { capture: true, signal: press.signal };
@@ -68,23 +72,39 @@ export function holdPress(button: HTMLButtonElement, after: () => void): Hold {
       },
       during,
     );
-    const end = (up: PointerEvent) => up.pointerId === pointerId && press?.abort();
+    const end = (up: PointerEvent) => {
+      if (up.pointerId !== pointerId) return;
+      press?.abort();
+      lifted(up);
+    };
     page.addEventListener("pointerup", end, during);
     page.addEventListener("pointercancel", end, during);
   });
-  // The click comes in the task that ends the press, but a tap's in one of its own.
-  button.addEventListener("lostpointercapture", (event) => {
-    tapped = event.pointerType === "touch";
+  // The click comes in the task that ends the press, but a tap's in one of its own. The page hears of
+  // the release also when the button was moved in it meanwhile, which took the capture away.
+  const lifted = (event: PointerEvent) => {
+    tapped = event.pointerType !== "mouse";
     over(tapped ? TAP_MS : 0);
+  };
+  button.addEventListener("lostpointercapture", (event) => {
+    // Slid off, the pointer still down: the button is drawn as it is, and the press is as old as it was.
+    if (press?.signal.aborted === false) after();
+    else lifted(event);
   });
   button.addEventListener("click", () => tapped && over());
+  const released = () => {
+    key?.abort();
+    if (space) over();
+  };
   button.addEventListener("keydown", (event) => {
     if (!event.isTrusted || event.key !== " " || space) return;
     space = true;
     began ??= event.timeStamp;
+    key?.abort();
+    key = new AbortController();
+    const during = { capture: true, signal: key.signal };
+    button.ownerDocument.addEventListener("keyup", (up) => up.key === " " && released(), during);
   });
-  const released = () => space && over();
-  button.addEventListener("keyup", (event) => event.key === " " && released());
   button.addEventListener("blur", released);
   return {
     get held() {

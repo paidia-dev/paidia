@@ -171,7 +171,13 @@ test("the solution is the lines it changes in the reader's code, and the button 
     await expect(diff.locator("ins")).toHaveText(["echo 2"]);
     // An edit does.
     await turned();
-    await use.click();
+    // The button turns once the press is over (D106): a key came into it.
+    await use.hover();
+    await p.mouse.down();
+    await use.press("Enter");
+    await expect.poll(value).toBe("echo one\necho 2");
+    await expect(use).toBeVisible();
+    await p.mouse.up();
     await expect(undo).toBeVisible();
     await editor.press("ControlOrMeta+End");
     await p.keyboard.type("?");

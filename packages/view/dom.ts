@@ -293,8 +293,9 @@ export function turning(
   let turned = false;
   /** The button was pressed and has not turned since. */
   let pressed = false;
-  /** When it last did, if a press was the cause. */
-  let at: number | undefined;
+  /** When it last did, and whether a press was the cause. */
+  let at = Number.NEGATIVE_INFINITY;
+  let byPress = false;
   const show = (label: HTMLElement, shown: boolean): void => {
     set(label, "class", shown ? undefined : "pg-ghost");
     set(label, "aria-hidden", shown ? undefined : "true");
@@ -309,15 +310,17 @@ export function turning(
       return turned;
     },
     takes(event) {
-      const began = press.began ?? event.timeStamp;
-      if (at !== undefined && (event.detail > 1 || began - at < TURNED_MS)) return false;
+      const since = (press.began ?? event.timeStamp) - at;
+      // It can turn during a press while the pointer is off it: the reader pressed what it was before.
+      if (since < 0 || (byPress && (event.detail > 1 || since < TURNED_MS))) return false;
       pressed = true;
       return true;
     },
     turn(now) {
       if (now === turned || press.held) return false;
       turned = now;
-      at = pressed ? performance.now() : undefined;
+      at = performance.now();
+      byPress = pressed;
       pressed = false;
       show(first, !turned);
       show(back, turned);
