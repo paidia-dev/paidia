@@ -237,7 +237,7 @@ const refusal = (cls: Class) => {
       : [
           "the language server was not started",
           "activated or run it yet",
-          "starts when the reader presses Activate or Run",
+          "starts when the reader presses Run, Activate, Step, Format, Rename or Code actions",
         ];
   return new PlaygroundError(
     "foreign-code",

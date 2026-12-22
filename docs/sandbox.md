@@ -163,7 +163,8 @@ foreign when you set it again, also if it is your own example. Only a visitor wh
 link sees that. If the text is yours, say so: `loadText(text, { provenance: "page" })`.
 
 **No worker sees a foreign document before the press.** The language server too: a foreign
-document gets no diagnostics, hover or completion until the reader presses Run or Activate.
+document gets no diagnostics, hover or completion until the reader presses Run, Activate, Step,
+Format, Rename or Code actions.
 
 **Foreign code and foreign packages run in an engine of their own**, at the default, on every
 page, whatever `sandbox` says. A package is foreign when its directory is neither the elements'
