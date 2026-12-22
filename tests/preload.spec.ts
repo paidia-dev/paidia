@@ -47,6 +47,15 @@ const run = (page: Page, id: string) => page.locator(`#${id} .pg-run`);
 test("downloads a language below the page's text once the page is idle, and Run uses it where it stands", {
   tag: "@cross-browser",
 }, async ({ page }) => {
+  // The files come once Run's size has been seen.
+  let look = () => {};
+  const looked = new Promise<void>((resolve) => {
+    look = resolve;
+  });
+  await page.route(/\/blobs\//, async (route) => {
+    await looked;
+    await route.fallback();
+  });
   const files = await open(
     page,
     [
@@ -61,6 +70,7 @@ test("downloads a language below the page's text once the page is idle, and Run 
   await expect(size).toBeVisible();
   const width = async () => (await run(page, "near").boundingBox())?.width;
   const before = await width();
+  look();
   // The one the reader sees shares the engine, and its label says so.
   await expect(size).toBeHidden();
   expect(await width()).toBe(before);
