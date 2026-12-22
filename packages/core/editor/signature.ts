@@ -4,7 +4,7 @@
  * Control or Command+Shift+Space, kept current while the cursor moves, closed
  * by Escape.
  */
-import { Prec, StateEffect, StateField } from "@codemirror/state";
+import { Prec, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import {
   type EditorView,
   keymap,
@@ -107,6 +107,17 @@ async function ask(
   return true;
 }
 
+/** The one of the `triggers` that `tr` typed: what it inserted up to the cursor, as the bracket that closes a typed one stands after it. */
+export function typedTrigger(tr: Transaction, triggers: readonly string[]): string | undefined {
+  const head = tr.newSelection.main.head;
+  let typed: string | undefined;
+  tr.changes.iterChanges((_fromA, _toA, from, _to, inserted) => {
+    const text = inserted.toString().slice(0, Math.max(0, head - from));
+    if (triggers.includes(text)) typed = text;
+  });
+  return typed;
+}
+
 const plugin = ViewPlugin.fromClass(
   class {
     readonly view: EditorView;
@@ -118,12 +129,7 @@ const plugin = ViewPlugin.fromClass(
       if (!link || !u.docChanged || !u.transactions.some((t) => t.isUserEvent("input"))) return;
       const triggers = link.session.triggerCharacters("signatureHelp");
       const open = u.state.field(shownField) !== null;
-      let typed: string | undefined;
-      for (const tr of u.transactions)
-        tr.changes.iterChanges((_a, _b, _c, _d, inserted) => {
-          const text = inserted.toString();
-          if (text.length === 1 && triggers.includes(text)) typed = text;
-        });
+      const typed = u.transactions.map((tr) => typedTrigger(tr, triggers)).find(Boolean);
       if (typed !== undefined || open)
         // After the update: a view cannot be dispatched to inside one.
         queueMicrotask(
