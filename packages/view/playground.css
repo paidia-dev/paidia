@@ -649,6 +649,9 @@
     @container style(--pg-editor-gutters: none) {
       --_gutter: 0px;
     }
+    @media print {
+      --_gutter: 0px;
+    }
   }
   .pg-numbered > .pg-line {
     display: block;
@@ -835,6 +838,11 @@
   }
   .pg-item-svg {
     max-width: 100%;
+  }
+  /* The scheme and the text's colour that its image is drawn with (D170). */
+  .pg-svg-paper {
+    color: var(--pg-fg, var(--pgt-fg, CanvasText));
+    color-scheme: light;
   }
   /* The view sets the box and its proportions, kept when it is narrowed; an image of others stands within it. */
   .pg-item-image {
@@ -1031,6 +1039,70 @@
     outline: 2px solid var(--pg-accent, var(--pgd-accent));
     outline-offset: 2px;
   }
+
+  /*
+   * On paper (docs/plan.md D170) the code and the outputs drawn are whole and what a reader operates is
+   * left out: each button, but a file's, which is its name. A hairline still parts the output from the
+   * code. Colours are the light ones, and a look that takes the page's text colour is black on white; a
+   * preset's or a site's own two colours stay.
+   */
+  @media print {
+    .pg {
+      color: var(--pg-fg, var(--pgt-fg, CanvasText));
+      background: var(--pg-bg, var(--pgt-bg, Canvas));
+      color-scheme: light;
+    }
+    .pg.pg-control,
+    .pg .pg-toolbar,
+    .pg .pg-pane-toolbar,
+    .pg button:not(.pg-file-name),
+    .pg .pg-actions,
+    .pg .pg-placeholder,
+    .pg .pg-region[data-held],
+    .pg .pg-input,
+    .pg .pg-ask,
+    .pg .pg-remote {
+      display: none;
+    }
+    .pg .pg-files-names {
+      flex-wrap: wrap;
+      block-size: auto;
+      overflow: visible;
+    }
+    .pg .pg-tabs {
+      border-bottom: 0;
+    }
+    .pg .pg-output {
+      min-height: 0;
+    }
+    .pg .pg-output:has(> .pg-placeholder) {
+      display: none;
+    }
+    .pg .pg-static {
+      white-space: break-spaces;
+      overflow-wrap: anywhere;
+    }
+    .pg .pg-item {
+      overflow-wrap: anywhere;
+    }
+    /* A column would shrink to a letter then: the words of a table with room for them stay whole. */
+    .pg .pg-item-table:not(:has(tr > :nth-child(9))) :is(th, td) {
+      min-width: 6ch;
+    }
+    .pg .pg-item-table:not(:has(tr > :nth-child(6))) :is(th, td) {
+      min-width: 10ch;
+    }
+    /* An SVG's image with the values of paper (`items/view-svg.ts`). */
+    .pg .pg-item-svg:has(+ .pg-svg-paper) {
+      display: none;
+    }
+    .pg .pg-svg-paper {
+      display: block;
+    }
+    .pg .pg-graph .pg-item-graph {
+      max-width: 100%;
+    }
+  }
 }
 
 /*
@@ -1054,4 +1126,11 @@
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
+}
+/* Paper has nothing to scroll (D170). */
+@media print {
+  .pg-static,
+  .pg-item:where(:not(.pg-item-graph)) {
+    overflow-x: visible;
+  }
 }

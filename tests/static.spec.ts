@@ -869,6 +869,179 @@ test("a smooth scroll goes where it was going when the editors it passed arrive 
   await context.close();
 });
 
+test("on paper the code and its output are whole, in the light colours, with nothing to operate (D170)", async ({
+  browser,
+}) => {
+  // More lines than the screen shows, and a last one wider than the page, on a dark page.
+  const code = [
+    'echo "printed"',
+    ...Array.from({ length: 120 }, (_, i) => `line ${i}`),
+    `last ${"wide ".repeat(60)}end`,
+  ].join("\n");
+  const body = [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>print</title>',
+    '<meta name="color-scheme" content="dark"><link rel="stylesheet" href="/element/static.css">',
+    '<script type="module" src="/element/define.js"></script></head><body><main>',
+    `<paidia-playground id="paper" language="echo" base="/" load="eager"><pre><code><span class="pg-t-keyword">echo</span>${code.slice(4)}</code></pre></paidia-playground>`,
+    "</main></body></html>",
+  ].join("\n");
+  const keyword = TOKENS.find((t) => t.name === "token-keyword")?.light as string;
+  for (const mounted of [false, true]) {
+    const context = await browser.newContext({
+      javaScriptEnabled: mounted,
+      viewport: { width: 700, height: 600 },
+    });
+    const page = await context.newPage();
+    await servePage(page, `${FULL}/print.html`, body);
+    await openPage(page, `${FULL}/print.html`);
+    const paper = page.locator("#paper");
+    if (mounted) {
+      await paper.locator(".pg-run").click();
+      await expect(paper.locator(".pg-output")).toContainText("printed");
+    } else await page.emulateMedia({ media: "print" });
+    // Of a mounted one, as the page turns to print: CodeMirror draws every line then, for 500 ms.
+    const drawn = page.evaluate(
+      (mounted) =>
+        new Promise<Record<string, unknown>>((resolve) => {
+          const read = () => {
+            const element = document.getElementById("paper") as HTMLElement;
+            const editor = element.shadowRoot?.querySelector(".pg-editor")?.shadowRoot;
+            const box = (editor?.querySelector(".cm-editor") ??
+              element.querySelector("pre")) as Element;
+            const content = (editor?.querySelector(".cm-content") ?? box) as Element;
+            const walk = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+            let last: Node = content;
+            while (walk.nextNode()) last = walk.currentNode;
+            const range = document.createRange();
+            range.selectNodeContents(last);
+            const end = [...range.getClientRects()].at(-1) as DOMRect;
+            const frame = box.getBoundingClientRect();
+            const scroller = editor?.querySelector(".cm-scroller") ?? box;
+            resolve({
+              last: content.textContent?.trimEnd().endsWith("wide end"),
+              inside: end.bottom <= frame.bottom && end.right <= frame.right,
+              scrolls: scroller.scrollWidth > scroller.clientWidth,
+              above: frame.top - element.getBoundingClientRect().top,
+              ground: getComputedStyle(element.shadowRoot?.querySelector(".pg") ?? element)
+                .backgroundColor,
+              text: getComputedStyle(content).color,
+              keyword: getComputedStyle(content.querySelector(".pg-t-keyword") as Element).color,
+            });
+          };
+          // After CodeMirror's own listener, which was there before.
+          if (mounted) matchMedia("print").addEventListener("change", read, { once: true });
+          else read();
+        }),
+      mounted,
+    );
+    if (mounted) {
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+      await page.emulateMedia({ media: "print" });
+    }
+    expect(await drawn, mounted ? "mounted" : "scripts off").toEqual({
+      last: true,
+      inside: true,
+      scrolls: false,
+      above: 1,
+      ground: "rgb(255, 255, 255)",
+      text: "rgb(0, 0, 0)",
+      keyword: rgb(keyword),
+    });
+    if (mounted) {
+      await expect(paper.locator(".pg-output")).toBeVisible();
+      for (const part of [".pg-toolbar", ".pg-tab", ".pg-indicator", ".cm-gutters"])
+        await expect(paper.locator(part).first()).toBeHidden();
+    }
+    await context.close();
+  }
+});
+
+test("on paper a plain field, files, marks, tables and images are what a reader needs of them (D170)", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 760, height: 3000 } });
+  const page = await context.newPage();
+  const plain = Array.from({ length: 80 }, (_, i) => `plain ${i}`).join("\n");
+  await servePage(
+    page,
+    `${FULL}/paper.html`,
+    [
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>paper</title>',
+      '<meta name="color-scheme" content="dark"><link rel="stylesheet" href="/element/static.css">',
+      '<script type="module" src="/element/define.js"></script></head><body><main>',
+      `<paidia-playground id="plain" editor="plain" language="echo" base="/"><pre><code>${plain}</code></pre></paidia-playground>`,
+      '<paidia-playground id="files" editor="plain" notes language="echo" base="/"><pre><code>main</code></pre>',
+      '<template data-file="a.echo">in a</template><template data-file="b.echo">in b</template></paidia-playground>',
+      '<paidia-playground id="marked" markers="{1}" language="echo" base="/"><pre><code>marked\nlast</code></pre></paidia-playground>',
+      "<paidia-items></paidia-items></main></body></html>",
+    ].join("\n"),
+  );
+  await openPage(page, `${FULL}/paper.html`);
+  const files = page.locator("#files");
+  const items = page.locator("paidia-items");
+  await files.getByRole("button", { name: "a.echo" }).click();
+  await page.locator("#marked .cm-line").first().click();
+  await items.evaluate((e) => {
+    const words = ["identifier", "expression", "type", "message"];
+    Object.assign(e, {
+      items: [
+        {
+          kind: "application/vnd.playground.table+json",
+          data: { columns: words, rows: [[...words.slice(0, 3), "a longer message ".repeat(20)]] },
+        },
+        {
+          kind: "image/svg+xml",
+          data: "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9' fill='currentColor'/></svg>",
+        },
+      ],
+    });
+  });
+  /** The colour of the one image shown. */
+  const picture = () =>
+    items.locator("img:visible").evaluate(async (e) => {
+      const image = e as HTMLImageElement;
+      await image.decode();
+      const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+      context.drawImage(image, 0, 0);
+      return [...context.getImageData(4, 4, 1, 1).data];
+    });
+  await expect.poll(picture).toEqual([255, 255, 255, 255]);
+  await page.emulateMedia({ media: "print" });
+
+  // The field's text in its place, without the field, which cannot be parted over pages; the lines the
+  // notes are drawn on, where it has them.
+  for (const [id, shown, last] of [
+    ["plain", "pg-paper", "plain 79"],
+    ["files", "pg-lines", "main"],
+  ]) {
+    await expect(page.locator(`#${id} textarea`)).toBeHidden();
+    const text = page.locator(`#${id}`).locator(".pg-paper:visible, .pg-lines:visible");
+    await expect(text).toHaveClass(shown as string);
+    await expect(text).toContainText(last as string);
+    await expect(text).toHaveCSS("-webkit-text-fill-color", "rgb(0, 0, 0)");
+  }
+  // A file keeps its name, though it is a button; its text shows only where it was open.
+  await expect(files.locator(".pg-file-name:visible")).toHaveText(["a.echo", "b.echo"]);
+  await expect(files.locator(".pg-file-text:visible")).toHaveText(["in a"]);
+  await expect(files.locator(".pg-run")).toBeHidden();
+  // The mark of the line that has the cursor.
+  await expect(page.locator("#marked .cm-activeLine.pg-line-mark")).not.toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  // Short words stay whole beside a cell of many words, and the image has the colours of paper.
+  const rows = await items.locator("tbody td").evaluateAll((cells) =>
+    cells.map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return range.getClientRects().length;
+    }),
+  );
+  expect(rows.slice(0, 3)).toEqual([1, 1, 1]);
+  expect(await picture()).toEqual([0, 0, 0, 255]);
+  await context.close();
+});
+
 test.describe("a playground is as tall with scripts off as once mounted (D80)", () => {
   // Within 1 px in every phase: the static view, the view's own drawing, the editor (D106).
   const same = (phases: Awaited<ReturnType<typeof heights>>, ids: string[]) => {

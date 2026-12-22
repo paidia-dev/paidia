@@ -60,6 +60,7 @@ const REQUIRED_CSS = `
 :host { display: block; position: relative; }
 :host([hidden]) { display: none; }
 .pg-lines { position: absolute; inset-block-start: 0; inset-inline: 0; box-sizing: border-box;
+  block-size: var(--_field);
   margin: 0; overflow: hidden; pointer-events: none; color: transparent; border: 0 solid transparent;
   white-space: pre-wrap; overflow-wrap: normal; direction: ltr; unicode-bidi: isolate; }
 `;
@@ -127,7 +128,11 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   field.setAttribute("aria-describedby", described);
   field.readOnly = options.readOnly ?? false;
   field.value = options.doc;
-  root.append(description, field);
+  // The text to print: a field cannot be parted over pages (D170). The sheet shows it on paper alone.
+  const paper = document.createElement("pre");
+  paper.className = "pg-paper";
+  paper.hidden = true;
+  root.append(description, field, paper);
   keepSlot(root);
 
   /** The whole code: the lines the field shows and the hidden ones (D152). */
@@ -233,6 +238,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
   // CSSOM (no `style` attribute) whenever the text or the width changes.
   let width = -1;
   const grow = () => {
+    paper.textContent = field.value;
     field.style.blockSize = "auto";
     // Not laid out (hidden): nothing to fit yet; the observer fits it when it appears.
     if (field.scrollHeight === 0) return;
@@ -256,7 +262,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     if (!layer) return;
     const computed = getComputedStyle(field);
     for (const name of GEOMETRY) layer.style.setProperty(name, computed.getPropertyValue(name));
-    layer.style.blockSize = `${field.offsetHeight}px`;
+    layer.style.setProperty("--_field", `${field.offsetHeight}px`);
     layer.scrollLeft = field.scrollLeft;
   };
   /** The lines again, new elements each: after a change of the code or of the hidden lines. */
@@ -536,6 +542,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
       lineListeners.clear();
       layer?.remove();
       field.remove();
+      paper.remove();
       description.remove();
     },
   };

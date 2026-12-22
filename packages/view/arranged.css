@@ -8,7 +8,10 @@
     .pg-bare,
     :has(> .pg-section:not([hidden]), > .pg-sections-head > :not(.pg-sr))
   )::after {
-    content: "";
+    /* Paper has nothing to come (D170). */
+    @media not print {
+      content: "";
+    }
     display: block;
     height: calc(var(--pg-space-6, var(--pgd-space-6)) + 2 * var(--pg-space-3, var(--pgd-space-3)));
   }

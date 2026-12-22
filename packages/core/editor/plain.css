@@ -51,15 +51,12 @@
   );
   /* tokens:end */
 }
-textarea {
-  display: block;
+textarea,
+.pg-paper {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
   margin: 0;
-  resize: none;
-  overflow-x: auto;
-  overflow-y: hidden;
   direction: ltr;
   unicode-bidi: isolate;
   white-space: pre-wrap;
@@ -75,6 +72,12 @@ textarea {
   font-family: var(--pg-font-mono, var(--pgd-font-mono));
   font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
   line-height: var(--pg-line-height, var(--pgd-line-height));
+}
+textarea {
+  display: block;
+  resize: none;
+  overflow-x: auto;
+  overflow-y: hidden;
   caret-color: currentColor;
 }
 textarea:focus-visible {
@@ -85,7 +88,29 @@ textarea::selection {
   background: var(--pg-selection, var(--pgd-selection));
 }
 @media (pointer: coarse) {
-  textarea {
+  textarea,
+  .pg-paper {
     font-size: max(16px, var(--pg-font-size-code, var(--pgd-font-size-code)));
+  }
+}
+/*
+ * On paper (docs/plan.md D170) the text stands in the field's place, whole and over as many pages: its
+ * lines with what is drawn on them, where the field has them.
+ */
+@media print {
+  .pg-paper {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  textarea,
+  .pg-paper:has(~ .pg-lines) {
+    display: none;
+  }
+  .pg-lines {
+    position: static;
+    block-size: auto;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    color: var(--pg-fg, var(--pgd-fg));
   }
 }

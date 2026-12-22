@@ -6,6 +6,10 @@
  * defaults between the markers are generated from packages/core/tokens.ts and
  * read a preset's `--pgt-x` first (D83), so the static code takes the look
  * the playground will have.
+ *
+ * On paper (D170) the code and the output are whole, as playground.css prints them: long lines wrap,
+ * the colours are the light ones, a look that takes the page's text colour is black on white, and no
+ * place is kept for what is not printed (`not print`).
  */
 @layer paidia.static {
   paidia-playground,
@@ -109,7 +113,15 @@
     font-family: var(--pg-font-mono, var(--pgd-font-mono));
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
     line-height: var(--pg-line-height, var(--pgd-line-height));
+    /* Left to right, isolated from the page's direction, as the editor is (D81). */
+    direction: ltr;
+    unicode-bidi: isolate;
     white-space: pre;
+    @media print {
+      overflow-x: visible;
+      white-space: break-spaces;
+      overflow-wrap: anywhere;
+    }
   }
   paidia-playground[attach]:not(:state(mounted)),
   pre:has(+ paidia-playground[attach]:state(mounted)) {
@@ -134,6 +146,11 @@
     /* The frame's text and ground, as `.pg` has them. */
     color: var(--pg-fg, var(--pgd-fg));
     background: var(--_ground);
+    @media print {
+      --_ground: var(--pg-bg, var(--pgt-bg, Canvas));
+      color: var(--pg-fg, var(--pgt-fg, CanvasText));
+      color-scheme: light;
+    }
   }
   @media (pointer: coarse) {
     paidia-playground:not(:state(mounted)),
@@ -155,7 +172,9 @@
     border-radius: var(--pg-radius, var(--pgd-radius));
   }
   paidia-playground:not(:state(mounted)):not([chrome="none"])::before {
-    content: "";
+    @media not print {
+      content: "";
+    }
     display: block;
     height: var(--_bar);
     border-bottom: var(--_line);
@@ -170,9 +189,14 @@
     background:
       linear-gradient(var(--_code-bg), var(--_code-bg)) 0 var(--_bar) / 100%
       calc(100% - var(--_bar) - var(--_out, 0px)) no-repeat var(--_ground);
+    @media print {
+      background: linear-gradient(var(--_code-bg), var(--_code-bg)) var(--_ground);
+    }
   }
   pre:has(+ paidia-playground[attach]:not(:state(mounted)):not([chrome="none"]))::before {
-    content: "";
+    @media not print {
+      content: "";
+    }
     display: block;
     box-sizing: border-box;
     height: var(--_bar);
@@ -231,6 +255,9 @@
     @container style(--pg-editor-gutters: none) {
       --_gutter: 0px;
     }
+    @media print {
+      --_gutter: 0px;
+    }
     > code {
       display: block;
       overflow-x: clip;
@@ -259,7 +286,9 @@
       var(--pg-space-6, var(--pgd-space-6))
     );
     &::after {
-      content: "";
+      @media not print {
+        content: "";
+      }
       display: block;
       box-sizing: border-box;
       height: var(--_out);
@@ -293,8 +322,10 @@
       > template[data-file]
     ):not(:state(mounted))
     > pre {
-    margin-top: var(--_ctl);
-    border-top: var(--_line);
+    @media not print {
+      margin-top: var(--_ctl);
+      border-top: var(--_line);
+    }
   }
   /*
    * The code's tokens, in the colours the view and the editor give them. Only a playground's: a
@@ -349,7 +380,11 @@
       text-decoration: underline;
     }
   }
-  /* Marks (docs/fences.md) and precomputed outputs, as a build writes them. */
+  /* Marks (docs/fences.md) and precomputed outputs, as a build writes them; printed also where the browser leaves backgrounds out (D170). */
+  .pg-static
+    :is(.pg-line-mark, .pg-line-ins, .pg-line-del, .pg-word-mark, .pg-word-ins, .pg-word-del) {
+    print-color-adjust: exact;
+  }
   .pg-static .pg-line-mark,
   .pg-static .pg-line-ins,
   .pg-static .pg-line-del {
@@ -439,7 +474,9 @@
     display: none;
   }
   paidia-playground:not(:state(mounted)) > .pg-static-output::before {
-    content: "\200b";
+    @media not print {
+      content: "\200b";
+    }
     display: block;
     box-sizing: border-box;
     min-height: var(--_ctl);
@@ -456,6 +493,18 @@
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
     line-height: var(--pg-line-height, var(--pgd-line-height));
     white-space: pre-wrap;
+    @media print {
+      overflow-wrap: anywhere;
+    }
+  }
+  /* As the pane's tables on paper (`playground.css`). */
+  @media print {
+    .pg-static-output .pg-item-table:not(:has(tr > :nth-child(9))) :is(th, td) {
+      min-width: 6ch;
+    }
+    .pg-static-output .pg-item-table:not(:has(tr > :nth-child(6))) :is(th, td) {
+      min-width: 10ch;
+    }
   }
   .pg-static-output > .pg-item:last-child,
   .pg-static-output > .pg-section > .pg-item:last-child {

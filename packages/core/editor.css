@@ -492,3 +492,40 @@
 .cm-editor .cm-searchMatch-selected {
   outline: 1px solid var(--pg-accent, var(--pgd-accent));
 }
+/*
+ * On paper (docs/plan.md D170): the whole code, wrapped, with no box that scrolls or ends. CodeMirror
+ * draws every line for print by itself. Its boxes are flex ones, important; a flex item keeps its
+ * height where a page break moves its lines down, and would run into what follows: blocks do not. The
+ * line numbers stand where the lines were on the screen, so they are left out, with the cursor, the
+ * selection and what opens over or below the code.
+ */
+@media print {
+  .cm-editor.cm-editor,
+  .cm-editor .cm-scroller {
+    /* biome-ignore lint/complexity/noImportantStyles: over CodeMirror's own `flex !important`. */
+    display: block !important;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    outline: none;
+  }
+  .cm-editor .cm-content {
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+  }
+  /* Without the tint of the current line: a mark it has shows. */
+  .cm-editor .cm-activeLine {
+    background: revert-layer;
+  }
+  .cm-editor
+    :is(
+      .cm-gutters,
+      .cm-panels,
+      .cm-tooltip,
+      .cm-cursorLayer,
+      .cm-selectionLayer,
+      .pg-prelude-toggle
+    ) {
+    display: none;
+  }
+}

@@ -2,7 +2,9 @@
 /**
  * An SVG as an image (docs/protocol.md §5.3, docs/plan.md D126): its scripts never run, and it can
  * reach nothing. Its `var(--pg-…)` and `currentColor` take the page's values where it is
- * shown (`data/svg.ts`), again when the colour scheme or a theme attribute changes.
+ * shown (`data/svg.ts`), again when the colour scheme or a theme attribute changes. A second image
+ * has the values of paper, which are the light ones (D170): an image loads too late to be drawn again
+ * as the page is printed. The sheet shows one of the two.
  */
 import { themeSvgFor } from "../tokens.ts";
 import { h } from "../dom.ts";
@@ -10,18 +12,22 @@ import type { ItemViewFactory } from "./types.ts";
 
 const view: ItemViewFactory = (host) => {
   const img = h("img", { class: "pg-item pg-item-svg", part: "item-svg", alt: "" });
-  host.replaceChildren(img);
+  const paper = h("img", { class: "pg-item", part: "item-svg", alt: "" });
+  // The values are read beside an image, so the one for paper has a parent of its own, with paper's.
+  host.replaceChildren(img, h("div", { class: "pg-svg-paper", hidden: true }, paper));
   let svg = "";
-  let url: string | undefined;
-  let themed: string | undefined;
-  /** Draws the image from the SVG with the page's values, when those or the SVG differ from what is drawn. */
+  const drawn = new Map<HTMLImageElement, { text: string; url: string }>();
+  /** Draws the images from the SVG with the page's values, when those or the SVG differ from what is drawn. */
   const draw = () => {
-    const next = img.isConnected ? themeSvgFor(svg, img) : svg;
-    if (next === themed) return;
-    themed = next;
-    if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(new Blob([next], { type: "image/svg+xml" }));
-    img.src = url;
+    for (const image of [img, paper]) {
+      const text = image.isConnected ? themeSvgFor(svg, image) : svg;
+      const was = drawn.get(image);
+      if (was?.text === text) continue;
+      if (was) URL.revokeObjectURL(was.url);
+      const url = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+      drawn.set(image, { text, url });
+      image.src = url;
+    }
   };
   const scheme = matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener("change", draw);
@@ -58,8 +64,8 @@ const view: ItemViewFactory = (host) => {
       cancelAnimationFrame(frame);
       scheme.removeEventListener("change", draw);
       observer.disconnect();
-      if (url) URL.revokeObjectURL(url);
-      img.remove();
+      for (const { url } of drawn.values()) URL.revokeObjectURL(url);
+      host.replaceChildren();
     },
   };
 };

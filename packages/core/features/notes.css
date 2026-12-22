@@ -30,8 +30,14 @@
     margin-inline-start: 2ch;
     white-space: pre;
     color: var(--pg-muted, var(--pgd-muted, currentColor));
+    /* Paper has room for the line to grow (D170). */
+    @media print {
+      position: static;
+      white-space: break-spaces;
+    }
   }
   .cm-editor .pg-note-hl {
+    print-color-adjust: exact;
     background: var(--pg-mark, var(--pgd-mark, color-mix(in oklab, currentColor 14%, transparent)));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small, 2px));
   }

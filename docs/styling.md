@@ -525,8 +525,8 @@ and tooltip keep the whole). A toolbar you set, or add controls to in the slot `
 as the tabs do. Long code and wide outputs scroll inside their own box, never the page,
 controls are 44px with a coarse pointer, and code is at least 16px there. The default look has
 no rule that depends on the viewport's width: its media queries are `(pointer: coarse)`, reduced
-motion and forced colours, and its one container query for a size is the toolbar's own. A playground
-sits in a column of any width, so if you add a rule that depends on width, query the
+motion, forced colours and print, and its one container query for a size is the toolbar's own. A
+playground sits in a column of any width, so if you add a rule that depends on width, query the
 playground's container, not the viewport. Make the element a container and re-lay it out with
 parts:
 
@@ -548,6 +548,21 @@ paidia-playground {
 (`tests/styles.spec.ts` holds this working in Chromium.) The default sets `container-type` only on
 the toolbar, never on the element or `root`: containment would make a playground in an auto-sized
 flex or grid item collapse.
+
+## Printing
+
+On paper the default look prints the whole code and the outputs drawn, wrapped, with no toolbar, tabs,
+buttons, input fields, line numbers or empty output (docs/plan.md D170). It uses the light colours: a
+preset's, or black on white where the look takes the page's text colour. Your own `--pg-fg` and
+`--pg-bg` stay; set light ones in `@media print` if yours are dark. To leave the outputs out, say:
+
+```css
+@media print {
+  paidia-playground::part(output) {
+    display: none;
+  }
+}
+```
 
 ## Strings and languages
 

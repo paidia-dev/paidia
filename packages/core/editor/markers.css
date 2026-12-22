@@ -107,6 +107,19 @@
   /* tokens:end */
 }
 @layer paidia {
+  /* Printed also where the browser leaves backgrounds out: nothing else marks them (D170). */
+  .cm-editor
+    :is(
+      .pg-line-mark,
+      .pg-line-ins,
+      .pg-line-del,
+      .pg-word-mark,
+      .pg-word-ins,
+      .pg-word-del,
+      .pg-band
+    ) {
+    print-color-adjust: exact;
+  }
   .cm-editor .pg-line-mark {
     background: var(--pg-mark, var(--pgd-mark));
   }

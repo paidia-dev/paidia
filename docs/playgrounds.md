@@ -21,6 +21,9 @@ code and a `<template data-code>` have no static view: plain text shows collapse
 mounts, and a template shows nothing (the element dedents plain text, which CSS cannot do). An HTML
 comment in the element is no code.
 
+On paper a playground, static or not, shows its whole code and the outputs drawn, in light colours,
+without the toolbar and line numbers (D170).
+
 ```html
 <link rel="stylesheet" href="/paidia/element/static.css">
 <paidia-playground language="my-language"><pre><code>print("Hello")</code></pre></paidia-playground>
