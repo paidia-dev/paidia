@@ -178,14 +178,18 @@ export interface PlaygroundCore extends EventTarget {
   cancel(output?: string): void;
   /** Ends runs and lets go of the engine. */
   stop(): void;
-  /** Puts the page's own text back, with its input, clears the outputs and forgets what is stored. */
-  reset(): Promise<void>;
+  /**
+   * Puts the page's own text back, with its input, clears the outputs and forgets what is stored.
+   * `by`: the reader's press that caused it: `playground-change` then tells the change as theirs,
+   * so that what a page bound to the code follows, else as the site's own. So does `undoReset()`.
+   */
+  reset(options?: { by?: By }): Promise<void>;
   /**
    * Takes the last `reset()` back while `snapshot.canUndoReset` (D171): the text it replaced,
    * whose it was (`provenance`: foreign text comes back foreign) and the reader's input. Nothing
    * runs, and the outputs stay empty. True if there was one to take back.
    */
-  undoReset(): Promise<boolean>;
+  undoReset(options?: { by?: By }): Promise<boolean>;
   /**
    * Takes a step back in the editor's undo history, as its key does (D171): an edit of the reader's,
    * so a stranger's text comes back foreign. False where there is none (`snapshot.history`) and in a

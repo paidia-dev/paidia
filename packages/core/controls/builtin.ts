@@ -129,8 +129,8 @@ export const reset: Control = {
   name: "reset",
   messages: ["reset"],
   state: (_s, t) => ({ label: t("reset") }),
-  async press(pg) {
-    await pg.reset();
+  async press(pg, event) {
+    await pg.reset({ by: event ?? "host" });
   },
 };
 

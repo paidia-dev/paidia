@@ -248,8 +248,12 @@ describe("the built-in definitions", () => {
     expect(stateOf("undo-reset", taken)).toEqual({ label: "Undo reset" });
     const { pg, calls } = fakePlayground({ snapshot: taken });
     await control(pg, "reset").press();
-    await control(pg, "undo-reset").press();
-    expect(calls).toEqual([["reset"], ["undoReset"]]);
+    const event = new Event("click");
+    await control(pg, "undo-reset").press(event);
+    expect(calls).toEqual([
+      ["reset", { by: "host" }],
+      ["undoReset", { by: event }],
+    ]);
   });
 
   test("Undo and Redo follow the editor's history, and are not there where the editor has none (D171)", async () => {
@@ -548,7 +552,7 @@ describe("control(pg, name)", () => {
     expect(calls).toEqual([
       ["run", undefined, { by: event }],
       ["cancel", "a"],
-      ["reset"],
+      ["reset", { by: event }],
       ["activate", { by: event }],
       ["run", "b", { by: event }],
       ["setKeymap", "vim"],

@@ -21,7 +21,10 @@ export function forwarded(name: string): boolean {
 export interface PlaygroundEvents {
   /** The package, the engine, the server or the editor changed state. */
   "playground-state": PlaygroundState;
-  /** The code changed here: the reader's edit, `insertText()` or a fix. Not the site's own write. */
+  /**
+   * The code changed here: the reader's edit, a Reset, `insertText()` or a fix. Not the site's own
+   * write. `by`: `reader` also for what their press of Reset or of the solution's button changed.
+   */
   "playground-change": Readonly<{
     changes: readonly Readonly<TextChange>[];
     code: string;

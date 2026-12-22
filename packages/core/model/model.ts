@@ -470,7 +470,7 @@ export class Model extends EventTarget {
     this.#m.session.conn?.stop();
   }
 
-  async reset(): Promise<void> {
+  async reset(options: { by?: By } = {}): Promise<void> {
     const l = this.#m.session.conn;
     this.cancel();
     // This playground's session (D145). Without one there is nothing of its own in the worker to
@@ -482,7 +482,7 @@ export class Model extends EventTarget {
     const { document } = this.#m;
     const { original, provenance, beforeReset: earlier } = document;
     const code = this.code;
-    resetCode(this.#m);
+    resetCode(this.#m, own(options).by);
     // What this Reset replaced can be put back at once (D171). One that changed nothing leaves an
     // earlier one's as it was.
     const replaced = this.code !== code;
@@ -504,13 +504,13 @@ export class Model extends EventTarget {
     touched(this.#m);
   }
 
-  async undoReset(): Promise<boolean> {
+  async undoReset(options: { by?: By } = {}): Promise<boolean> {
     const { document } = this.#m;
     const before = document.beforeReset;
     if (!before || this.#m.disposed) return false;
     try {
       // Whose the text was is what was kept beside it, never looked up: a stranger's stays theirs.
-      putText(this.#m, before.code, before.provenance);
+      putText(this.#m, before.code, before.provenance, own(options).by);
     } finally {
       // An editor threw, or an extension of the site's kept the text out: it can still be undone.
       if (this.code !== before.code) {

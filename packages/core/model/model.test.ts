@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { EngineState } from "../../kernel/engine.ts";
 import { readerToken } from "../../kernel/node.ts";
+import { isReaderPress } from "../../kernel/reader.ts";
 import type { Item, Manifest } from "../../protocol/index.ts";
 import { Cells } from "../cells.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
@@ -30,6 +31,8 @@ vi.mock("../../kernel/registry.ts", () => ({
 
 // The snapshots of outputs that the model's snapshot asks for, counted.
 vi.mock("./outputs.ts", { spy: true });
+// No event under Node is a reader's press: a test says which is.
+vi.mock("../../kernel/reader.ts", { spy: true });
 
 const models: Model[] = [];
 afterEach(() => {
@@ -1057,20 +1060,30 @@ describe("an exercise's hints and solution (D172)", () => {
       const page = siteEditor();
       const api = model.use(hints);
       const used = () => model.snapshot.hints?.solution?.used;
+      const told: string[] = [];
+      model.onEvent((name, detail) => {
+        if (name === "playground-change")
+          told.push(`${(detail as { by: string }).by}: ${(detail as { code: string }).code}`);
+      });
       expect(api.undoSolution()).toBe(false);
       await model.attach({} as HTMLElement, { editor: page.make });
       page.type("b");
       if (!attached) model.detach();
-      api.useSolution();
+      told.length = 0;
+      // The page hears a press as the reader's, and a call of its own as its own, with no editor too.
+      const press = { by: new Event("click") };
+      vi.mocked(isReaderPress).mockImplementation((by) => by === press.by);
+      api.useSolution(press);
       expect(used()).toBe(true);
       // Neither a run nor a Reset that is undone ends it.
       await model.run("run");
       await model.reset();
       expect(used()).toBe(false);
-      await model.undoReset();
+      await model.undoReset(press);
       expect(used()).toBe(true);
       expect(api.undoSolution()).toBe(true);
       expect(model.snapshot).toMatchObject({ code: "ab", provenance: "reader" });
+      expect(told).toEqual(["reader: answer", "host: a", "reader: answer", "host: ab"]);
       expect([used(), api.undoSolution()]).toEqual([false, false]);
       // Another solution from the page is not the one that was used.
       api.useSolution();

@@ -8,7 +8,7 @@ import type { createModel, Model } from "./model.ts";
 import type { ControlSnapshot } from "../controls/index.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
-import type { ConfigureOptions, open, VariantOption } from "../../kernel/index.ts";
+import type { By, ConfigureOptions, open, VariantOption } from "../../kernel/index.ts";
 import type { Arranged, OutputGroup } from "../../protocol/index.ts";
 import type { ControlLanguage } from "../controls/control.ts";
 import type {
@@ -80,7 +80,8 @@ describe("a package's groups (D174)", () => {
 
 describe("a Reset that can be undone (D171)", () => {
   it("is a method of both, a key of the snapshot, and what a control reads", () => {
-    expectTypeOf<Model["undoReset"]>().toEqualTypeOf<() => Promise<boolean>>();
+    type Undo = (options?: { by?: By }) => Promise<boolean>;
+    expectTypeOf<Model["undoReset"]>().toEqualTypeOf<Undo>();
     expectTypeOf<Playground["undoReset"]>().toEqualTypeOf<Model["undoReset"]>();
     expectTypeOf<Model["snapshot"]["canUndoReset"]>().toEqualTypeOf<boolean>();
     expectTypeOf<PlaygroundSnapshot["canUndoReset"]>().toEqualTypeOf<boolean>();
