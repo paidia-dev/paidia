@@ -7,7 +7,7 @@
  * one that reaches into hidden code (setup, prelude) refuses the whole.
  */
 import { EditorSelection } from "@codemirror/state";
-import { type EditorView, keymap } from "@codemirror/view";
+import { EditorView, keymap } from "@codemirror/view";
 import type { EditorFeature } from "../../data/attributes.ts";
 import { codeChanges } from "../queries/edits.ts";
 import type { TextEdit } from "../queries/shape.ts";
@@ -44,10 +44,44 @@ async function definition(view: EditorView): Promise<void> {
     .definition(positionOf(view.state.doc, view.state.selection.main.head))
     .catch(() => []);
   const here = found.find((l) => l.uri === link.session.uri);
+  if (!here && found[0]) return toFile(view, found[0].uri, link.session.uri);
   const at = here ? link.place(version, here.range.start, 1) : null;
   if (at === null || at > view.state.doc.length) return;
   view.dispatch({ selection: EditorSelection.cursor(at), scrollIntoView: true });
   view.focus();
+}
+
+/**
+ * A definition in a file beside the code, named in place of the document's last segment (D179):
+ * opens the file's box above the code and goes to it. Nothing where no box shows such a file.
+ */
+function toFile(view: EditorView, uri: string, own: string): void {
+  const directory = own.slice(0, own.lastIndexOf("/") + 1);
+  if (!uri.startsWith(directory)) return;
+  let name: string;
+  try {
+    name = decodeURIComponent(uri.slice(directory.length));
+  } catch {
+    return; // The server's own words.
+  }
+  // The editor draws what is in view alone: its decorations say which files have a box.
+  const start = view.state.facet(sessionSetup)?.codeStart ?? 0;
+  let shown = false;
+  for (const set of view.state.facet(EditorView.decorations))
+    if (typeof set !== "function")
+      set.between(start, start, (_from, _to, { spec }) => {
+        shown ||= spec.file === name;
+      });
+  if (!shown) return;
+  view.dispatch({ effects: EditorView.scrollIntoView(start) });
+  // Reading the layout makes that scroll now, not after the one below.
+  view.coordsAtPos(start);
+  for (const summary of view.dom.querySelectorAll<HTMLElement>(".pg-note-file > summary")) {
+    if (summary.textContent !== name) continue;
+    (summary.parentElement as HTMLDetailsElement).open = true;
+    summary.scrollIntoView({ block: "nearest" });
+    summary.focus({ preventScroll: true });
+  }
 }
 
 async function format(view: EditorView): Promise<void> {

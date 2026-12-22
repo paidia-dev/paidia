@@ -2,7 +2,8 @@
  * The files beside the code on the rungs without CodeMirror (docs/plan.md D96, D164): on
  * `editor="plain"` and `"none"` a row above the code names each `<template data-file>`, and a press
  * shows its text, read only. Its place is held from the static view on, so the code's box stays
- * where it was when the region's chunk arrives; a playground without files fetches no chunk.
+ * where it was when the region's chunk arrives; a playground without files fetches no chunk. On
+ * `"full"` the language server is told the files with the code (D179).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
@@ -117,4 +118,68 @@ test("a playground without files fetches no region's chunk; basic draws them in 
   await expect(p.locator("#p .cm-editor details.pg-note-file summary")).toHaveText("lib.echo");
   await expect(p.locator('#p [data-region="files"]')).toHaveCount(0);
   expect(chunk.asked()).toBe(false);
+});
+
+test("full: the language server knows the files, and F12 opens the one a name is in (D179)", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  const name = "lib/a b.echo";
+  const code = [...Array.from({ length: 80 }, (_, i) => `line ${i}`), `include ${name}`, "! end"];
+  await servePage(
+    p,
+    `${FULL}/files-full.html`,
+    page("full", true)
+      .replace("main line", code.join("\n"))
+      .replace("<template data-file", "<template data-setup>hidden</template><template data-file")
+      .replace("lib.echo", name),
+  );
+  await p.goto(`${FULL}/files-full.html`);
+  const el = p.locator("#p");
+  await el.getByRole("button", { name: "Run", exact: true }).click();
+  type Pg = HTMLElement & {
+    files: object[];
+    playground: {
+      feature(name: "lsp"): Promise<{ definition(at: number): Promise<unknown> }>;
+      snapshot: { diagnostics: { range: { start: { line: number } }; message: string }[] };
+    };
+  };
+  const errors = () =>
+    el.evaluate((e) =>
+      (e as Pg).playground.snapshot.diagnostics.map((d) => `${d.range.start.line}: ${d.message}`),
+    );
+  const give = (files: object[]) =>
+    el.evaluate((e, given) => {
+      (e as Pg).files = given;
+    }, files);
+  // The line that uses the file is no error, while another line is.
+  await expect.poll(errors).toEqual(["81: a bang"]);
+
+  // What is wrong in a file is said where the code names it, else at the code's start, by its name.
+  await give([{ name, text: "fine\n!" }]);
+  await expect.poll(errors).toEqual(["81: a bang", `80: ${name}: a bang`]);
+  await give([
+    { name, text: "fine" },
+    { name: "other.echo", text: "!" },
+  ]);
+  await expect.poll(errors).toEqual(["81: a bang", "0: other.echo: a bang"]);
+
+  // A name from a file the page does not show: F12 leaves the reader where they are.
+  await give([{ name: "other.echo", text: "" }]);
+  await el.locator(".cm-content").click();
+  await p.keyboard.press("ControlOrMeta+End");
+  await p.keyboard.press("ArrowUp");
+  await p.keyboard.press("F12");
+  // A later request is answered after it.
+  await el.evaluate(async (e) => (await (e as Pg).playground.feature("lsp")).definition(0));
+  await expect(el.locator(".cm-line", { hasText: "! end" })).toBeInViewport();
+  await expect(el.locator(".cm-content")).toBeFocused();
+
+  // One it shows is far above the line: its box comes into view, open, though it is a tall one.
+  await give([{ name, text: "fine\n".repeat(100) }]);
+  await expect.poll(errors).toEqual(["81: a bang"]);
+  const box = el.locator("details.pg-note-file", { hasText: name });
+  await p.keyboard.press("F12");
+  await expect(box).toHaveAttribute("open", "");
+  await expect(box.locator("summary")).toBeFocused();
+  await expect(box.locator("summary")).toBeInViewport();
 });

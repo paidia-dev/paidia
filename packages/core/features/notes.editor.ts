@@ -152,8 +152,11 @@ function drawn(state: EditorState, notes: readonly Held[], files: readonly NoteF
   const doc = state.doc;
   const start = Math.min(state.facet(codeStart), doc.length);
   const ranges: Range<Decoration>[] = [];
-  for (const file of files)
-    ranges.push(Decoration.widget({ widget: new File(file), block: true, side: -1 }).range(start));
+  for (const file of files) {
+    // `file`: by which F12 finds the box (`editor/actions.ts`, D179).
+    const spec = { widget: new File(file), block: true, side: -1, file: file.name };
+    ranges.push(Decoration.widget(spec).range(start));
+  }
   // Whole lines only: a span that starts or ends inside a line hides nothing. Spans that overlap
   // or follow each other are one, so that each line is hidden once.
   const spans: { from: number; to: number }[] = [];
