@@ -19,6 +19,7 @@ import { MAX_MESSAGE_LENGTH, requestId } from "./jsonrpc.ts";
 import {
   actionParams,
   checkItem,
+  documentContextParams,
   MAX_INPUT_TEXT_LENGTH,
   type Item,
   initializeParams,
@@ -394,6 +395,13 @@ export const METHOD = Object.freeze({
     }),
   }),
   didClose: method({ ...sync, name: "textDocument/didClose", params: object({ textDocument }) }),
+  // What goes with that text, right before it (D179).
+  documentContext: method({
+    ...sync,
+    name: "playground/documentContext",
+    feature: { side: "worker", name: "documentContext" },
+    params: documentContextParams,
+  }),
 
   // Outputs (§5.2).
   produce: method({ ...run, name: "playground/produce", params: produceParams }),
@@ -707,5 +715,6 @@ export const METHODS = Object.freeze({
   step: METHOD.step.name,
   inspect: METHOD.inspect.name,
   viewRange: METHOD.viewRange.name,
+  documentContext: METHOD.documentContext.name,
   checking: METHOD.checking.name,
 });

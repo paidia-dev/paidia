@@ -103,6 +103,7 @@ export {
   type ContextFile,
   checkItem,
   type Diagnostic,
+  type DocumentContextParams,
   type InputResult,
   type Item,
   type ItemsParams,

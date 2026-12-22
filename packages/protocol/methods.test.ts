@@ -102,6 +102,24 @@ const SAMPLES: Record<keyof typeof METHOD, { params: Sample; answer?: Sample }> 
     },
   },
   viewRange: { params: { takes: { textDocument, range }, refuses: { textDocument } } },
+  documentContext: {
+    params: {
+      takes: {
+        textDocument: { uri, version: 1 },
+        firstLine: 2,
+        codeStart: 20,
+        afterLength: 0,
+        files: [{ name: "lib/x.h", text: "" }],
+      },
+      refuses: {
+        textDocument: { uri, version: 1 },
+        firstLine: 2,
+        codeStart: 20,
+        afterLength: 0,
+        files: [{ name: "../x.h", text: "" }],
+      },
+    },
+  },
   checking: {
     params: {
       takes: { textDocument: { uri, version: 3 }, ranges: [range] },
@@ -291,6 +309,7 @@ describe("the table of methods", () => {
       step: "playground/step",
       inspect: "playground/inspect",
       viewRange: "playground/viewRange",
+      documentContext: "playground/documentContext",
       checking: "playground/checking",
     });
     expectTypeOf(METHODS).toEqualTypeOf<{
@@ -304,6 +323,7 @@ describe("the table of methods", () => {
       readonly step: "playground/step";
       readonly inspect: "playground/inspect";
       readonly viewRange: "playground/viewRange";
+      readonly documentContext: "playground/documentContext";
       readonly checking: "playground/checking";
     }>();
   });

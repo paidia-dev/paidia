@@ -24,7 +24,7 @@ import {
   tuple,
 } from "./schema.ts";
 import { featureList, featureName, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
-import { namedList, outputDecl, ownKind } from "./outputs.ts";
+import { filePath, namedList, outputDecl, ownKind } from "./outputs.ts";
 import { MAX_GROUPS, MAX_PARTS, type OutputGroup, outputGroup, outputPart } from "./parts.ts";
 import { arrangementProblem } from "./parts-check.ts";
 
@@ -446,6 +446,17 @@ export const hostManifestSchema = refine(
         setup: optional(packagePath),
         prelude: optional(packagePath),
         tests: optional(packagePath),
+        /**
+         * The files beside this example's code (D179): `path` as the code names it, `source` a file
+         * of the package. The kit alone reads them.
+         */
+        files: optional(
+          refine(array(object({ path: filePath, source: packagePath })), (files) =>
+            new Set(files.map((f) => f.path)).size === files.length
+              ? undefined
+              : "two files have one path",
+          ),
+        ),
         /**
          * The input and the arguments the example runs with, as a reader would give them: a file
          * of the package, and strings. The kit sends each to the outputs that take it.

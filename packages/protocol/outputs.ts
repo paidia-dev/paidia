@@ -18,11 +18,13 @@
  *   playground/step      request    move the checked text (worker feature `steps`, `steps.ts`)
  *   playground/inspect   request    the detail of a tag (worker feature `inspect`)
  *   playground/viewRange notification  → worker  the lines in view (worker feature `viewRange`)
+ *   playground/documentContext notification → worker  the files beside the code, and where it starts
+ *                                      and ends in its document (worker feature `documentContext`)
  *   playground/checking  notification  → host    ranges still being checked (host feature `checking`)
  *   $/cancelRequest      notification  LSP's own, on produce, action, step and inspect
  */
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
-import { member } from "./freeze.ts";
+import { freeze, member } from "./freeze.ts";
 import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
 import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, MAX_VENDOR_KIND_LENGTH } from "./kinds.ts";
 import type { OutputPart } from "./parts.ts";
@@ -432,6 +434,41 @@ export function isFilePath(name: string): boolean {
  */
 export const contextKey = (file: ContextFile): string =>
   file.role === "file" ? JSON.stringify([file.name, file.text]) : file.text;
+
+/** A file's path, as a schema. */
+export const filePath = refine(string({ minLength: 1, maxLength: 256 }), (name) =>
+  isFilePath(name) ? undefined : "is not a relative path inside the document's own directory",
+);
+
+const offset = number({ integer: true, minimum: 0 });
+
+/**
+ * What goes with a document's text (D179, worker feature `documentContext`): the files beside the
+ * reader's code, and where that code is in the text. It holds for the `didOpen` or `didChange` of
+ * the same version, which follows it, and until the next one. Each member stays true while the
+ * reader types: the text after the code is given by its length, not by where it starts.
+ */
+export const documentContextParams = object({
+  textDocument: object({ uri: string({ maxLength: 2048 }), version: number({ integer: true }) }),
+  /** The line, from 0, where the reader's code starts, as `produce.firstLine`. */
+  firstLine: offset,
+  /** The offset where the reader's code starts, in UTF-16 units. */
+  codeStart: offset,
+  /** The length of the hidden text after the reader's code, in UTF-16 units. */
+  afterLength: offset,
+  /** As a run's `context` of the role `file`. */
+  files: array(object({ name: filePath, text: string() })),
+});
+export type DocumentContextParams = Infer<typeof documentContextParams>;
+/** The same without the version it is told for: what the document has, whatever is typed. */
+export type DocumentContext = Omit<DocumentContextParams, "textDocument">;
+/** What a document has that nobody told one of: no file, and all of its text the reader's. */
+export const NO_CONTEXT: DocumentContext = /* @__PURE__ */ freeze({
+  firstLine: 0,
+  codeStart: 0,
+  afterLength: 0,
+  files: [],
+});
 
 const utf8Bytes = (text: string) => new TextEncoder().encode(text).length;
 

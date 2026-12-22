@@ -54,9 +54,13 @@ describe("manifest", () => {
     expect(check(m)).toBe("ok");
   });
 
-  it("accepts an example's input and arguments (D177)", () => {
+  it("accepts an example's input, arguments and files (D177, D179)", () => {
     const m = toyManifest() as Loose;
-    Object.assign(m.examples[0], { stdin: "examples/id.in", argv: ["-v", ""] });
+    Object.assign(m.examples[0], {
+      stdin: "examples/id.in",
+      argv: ["-v", ""],
+      files: [{ path: "lib/my file.x", source: "examples/id.x" }],
+    });
     expect(check(m)).toBe("ok");
   });
 
@@ -302,6 +306,16 @@ describe("manifest", () => {
       "an example's input out of the package",
       (m: Loose) => (m.examples[0].stdin = "../x"),
       "stdin",
+    ],
+    [
+      "an example's file with a path out of its directory",
+      (m: Loose) => (m.examples[0].files = [{ path: "../x", source: "x" }]),
+      "files",
+    ],
+    [
+      "two files of an example with one path",
+      (m: Loose) => (m.examples[0].files = ["a", "b"].map((source) => ({ path: "x", source }))),
+      "one path",
     ],
     [
       "more arguments than a run takes",
