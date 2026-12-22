@@ -415,13 +415,14 @@ test("notice: the drawn Run names the host and its press sends; a site's button 
   const a = page.locator("#a");
   await expect(a.locator(".pg-run")).toContainText(`Run on ${host}`);
   await expect(page.locator("#drawn button")).toContainText(`Run on ${host}`);
-  // The host is read whole in a narrow column too, where other labels are cut (D106).
+  // The host is read whole also in a column narrower than Run, where other labels are cut (D106).
   const cut = await a.evaluate((el) => {
-    el.style.inlineSize = "240px";
-    const label = el.shadowRoot?.querySelector(".pg-run .pg-label") as HTMLElement;
-    const of = label.scrollWidth - label.clientWidth;
+    el.style.inlineSize = "110px";
+    const shown = document.createRange();
+    shown.selectNodeContents(el.shadowRoot?.querySelector(".pg-run .pg-label") as HTMLElement);
+    const [text, column] = [shown.getBoundingClientRect(), el.getBoundingClientRect()];
     el.style.inlineSize = "";
-    return of;
+    return Math.max(column.left - text.left, text.right - column.right);
   });
   expect(cut).toBeLessThanOrEqual(0);
   // Nor does a press of a Run that does not show the host agree: with the page's words in its slot.

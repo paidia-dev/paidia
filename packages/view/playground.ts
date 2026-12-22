@@ -522,7 +522,8 @@ export function mountPlayground(
     for (const name of names) control(name).update();
     controls.set(names.filter((name) => !control(name).hidden));
     // The default controls keep one row and cut their labels (D106). Not beside what the page put
-    // there, and not while Run names the remote's host: a press agrees to it, so it is read whole.
+    // there, and not while Run names the remote's host: a press agrees to it, so it is read whole,
+    // on more lines where it is wider than the column.
     const agrees = facts().notice && pg.snapshot.state.remote?.status === "consent";
     toolbar.classList.toggle(
       "pg-one-row",

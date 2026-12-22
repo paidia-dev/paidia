@@ -432,6 +432,17 @@
   .pg-run:hover:not(:disabled) {
     background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
   }
+  /* Where the toolbar may wrap, a label wider than the column breaks: Run may name the site's remote,
+     whose host is read whole (D106). */
+  .pg-toolbar:not(.pg-one-row) > .pg-run {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* WebKit takes `anywhere` for no narrower width in Arabic: the label may be cut to the button's. */
+  .pg-run .pg-label {
+    min-width: 0;
+  }
   /*
    * One row at every width and in every language (D106): the default toolbar, so that nothing moves
    * the code when Stop comes, and an exercise's row (D172). Where the words have too little room,
