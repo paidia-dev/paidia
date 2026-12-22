@@ -111,6 +111,6 @@ textarea::selection {
     block-size: auto;
     overflow: visible;
     overflow-wrap: anywhere;
-    color: var(--pg-fg, var(--pgd-fg));
+    -webkit-text-fill-color: currentColor;
   }
 }

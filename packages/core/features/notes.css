@@ -30,6 +30,7 @@
     margin-inline-start: 2ch;
     white-space: pre;
     color: var(--pg-muted, var(--pgd-muted, currentColor));
+    -webkit-text-fill-color: currentColor;
     /* Paper has room for the line to grow (D170). */
     @media print {
       position: static;

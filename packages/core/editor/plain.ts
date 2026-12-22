@@ -56,12 +56,17 @@ export interface PlainEditor extends EditorAdapter {
   linesWith(module: LinesModule): CodeLines;
 }
 
+/**
+ * The lines' text is transparent by its fill, not its `color`: what a feature draws on a line takes
+ * that colour, or a mix of it.
+ */
 const REQUIRED_CSS = `
 :host { display: block; position: relative; }
 :host([hidden]) { display: none; }
 .pg-lines { position: absolute; inset-block-start: 0; inset-inline: 0; box-sizing: border-box;
   block-size: var(--_field);
-  margin: 0; overflow: hidden; pointer-events: none; color: transparent; border: 0 solid transparent;
+  margin: 0; overflow: hidden; pointer-events: none; border: 0 solid transparent;
+  -webkit-text-fill-color: transparent;
   white-space: pre-wrap; overflow-wrap: normal; direction: ltr; unicode-bidi: isolate; }
 `;
 

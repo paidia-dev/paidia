@@ -67,6 +67,15 @@ test("each rung draws the notes, hides the span and keeps its text (D96)", {
       "data-pg-note",
       "echo-back  echo-twice",
     );
+    // Seen, in the colour the static code's notes have: the lines around them are transparent.
+    const fill = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((e) => getComputedStyle(e, "::after").webkitTextFillColor);
+    expect(await fill("#noted-plain .pg-noted")).toBe(
+      await fill("#noted-none .pg-editor .pg-note"),
+    );
     // A screen reader hears the notes with the field, by the numbers of the lines shown.
     await expect(el.locator("textarea")).toHaveAccessibleDescription(
       /Line 1: built answer\. Line 2: echo-back echo-twice\.$/,
