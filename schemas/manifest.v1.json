@@ -507,6 +507,66 @@
           },
           "session": {
             "const": true
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "text/plain",
+                          "text/x-ansi",
+                          "application/vnd.playground.code+json",
+                          "application/vnd.playground.tree+json",
+                          "application/vnd.playground.graph+json",
+                          "application/vnd.playground.table+json",
+                          "application/vnd.playground.diagnostics+json",
+                          "application/vnd.playground.goals+json",
+                          "application/vnd.playground.verdicts+json",
+                          "image/svg+xml",
+                          "image/png",
+                          "image/jpeg",
+                          "image/webp",
+                          "text/html"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^application\\/vnd\\.[a-z][a-z0-9-]*\\.[a-z][a-z0-9.-]*\\+json$",
+                        "maxLength": 128
+                      }
+                    ]
+                  }
+                },
+                "stream": {
+                  "enum": [
+                    "stdout",
+                    "stderr"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "kinds"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 16
           }
         },
         "required": [
@@ -517,6 +577,39 @@
         ]
       },
       "maxItems": 32
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "shows": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}$"
+            },
+            "maxItems": 16,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "shows"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 8
     },
     "examples": {
       "type": "array",
@@ -566,6 +659,19 @@
             "type": "string",
             "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
             "maxLength": 512
+          },
+          "stdin": {
+            "type": "string",
+            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
+            "maxLength": 512
+          },
+          "argv": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 4096
+            },
+            "maxItems": 64
           }
         },
         "required": [

@@ -347,6 +347,7 @@
               }
             ]
           },
+          "codeDescription": {},
           "source": {
             "type": "string",
             "maxLength": 100

@@ -113,7 +113,7 @@ export class Playground implements FormValueControl<string> {
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
   readonly chrome = input<string>();
 
-  /** The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. */
+  /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
   readonly tabs = input<string>();
 
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
@@ -343,7 +343,7 @@ export class PlaygroundControl {
   /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. */
   readonly name = input<string>("");
 
-  /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
+  /** The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. */
   readonly output = input<string>();
 
   /** Leaves out the default look; what function needs stays. */
@@ -377,7 +377,7 @@ export class PlaygroundControl {
   }
 }
 
-/** <paidia-output>. Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
+/** <paidia-output>. Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
 @Component({
   selector: "paidia-output",
   exportAs: "paidiaPlaygroundOutput",
@@ -403,10 +403,10 @@ export class PlaygroundOutput {
   /** The id of the `paidia-playground` to show. */
   readonly htmlFor = input<string | undefined>(undefined, { alias: "for" });
 
-  /** The output to show; without it, the playground's first output, once its package has said which outputs it has. */
+  /** What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174). */
   readonly output = input<string>();
 
-  /** Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
+  /** Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `diff` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
   readonly compare = input<string>();
 
   /** How `compare` draws the diff: `unified` (default) or `split`, side by side. */

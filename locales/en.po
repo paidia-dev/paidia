@@ -171,6 +171,11 @@ msgstr "End of input"
 msgid "inputTimed"
 msgstr "The run's time limit counts again while it waits."
 
+#. Shown in the empty standard-input field, in place of text: a reader who types nothing there is asked for each line while the program runs.
+#, max-length:80
+msgid "inputAsks"
+msgstr "Left empty, the program asks while it runs"
+
 #. Note under the standard-input field: here a program cannot pause to ask for input, so the reader types it before Run. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser.
 #, max-length:120
 msgid "inputCannotPause"
@@ -411,6 +416,11 @@ msgstr "Refresh"
 msgid "pressRun"
 msgstr "Press Run."
 
+#. Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure.
+#, max-length:40
+msgid "nothingToShow"
+msgstr "Nothing to show."
+
 #. Shown while a graph is laid out.
 #, max-length:45
 msgid "layingOutGraph"
@@ -536,9 +546,19 @@ msgid "keysIndent"
 msgstr "Tab indents; Escape, then Tab, leaves the editor."
 
 #. Instruction: {mod} is the name of the modifier key.
-#, max-length:75, placeholders:"{mod}", python-brace-format
+#, max-length:105, placeholders:"{mod}", python-brace-format
 msgid "keysType"
-msgstr "{mod}+I reads the type at the cursor."
+msgstr "{mod}+I reads the problem or the type at the cursor."
+
+#. Instruction: the keys that go to the next problem of the code and list the problems. {mod} is the name of the modifier key; F8 and the letters stay.
+#, max-length:110, placeholders:"{mod}", python-brace-format
+msgid "keysProblems"
+msgstr "F8 goes to the next problem, {mod}+Shift+M lists them."
+
+#. Instruction: the key that opens the search in the code. {mod} is the name of the modifier key.
+#, max-length:55, placeholders:"{mod}", python-brace-format
+msgid "keysSearch"
+msgstr "{mod}+F searches the code."
 
 #. Instruction: {mod} is the name of the modifier key.
 #, max-length:55, placeholders:"{mod}", python-brace-format
@@ -624,6 +644,96 @@ msgstr "Code actions"
 #, max-length:40
 msgid "phraseNoCodeActions"
 msgstr "No code actions here"
+
+#. Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers).
+#, max-length:40, placeholders:"{text}", python-brace-format
+msgid "phraseError"
+msgstr "Error: {text}"
+
+#. The same for a warning.
+#, max-length:40, placeholders:"{text}", python-brace-format
+msgid "phraseWarning"
+msgstr "Warning: {text}"
+
+#. The same for a piece of information.
+#, max-length:40, placeholders:"{text}", python-brace-format
+msgid "phraseInformation"
+msgstr "Information: {text}"
+
+#. The same for a hint.
+#, max-length:40, placeholders:"{text}", python-brace-format
+msgid "phraseHint"
+msgstr "Hint: {text}"
+
+#. The editor's own phrase: the name of the list of errors and warnings in the code (screen readers).
+#, max-length:30
+msgid "phraseProblems"
+msgstr "Problems"
+
+#. The editor's own phrase: the list's only line when the code has no error or warning; also said when the reader asks for the next one.
+#, max-length:40
+msgid "phraseNoProblems"
+msgstr "No problems"
+
+#. The editor's own phrase: the field for the text to search for in the code.
+#, max-length:24
+msgid "phraseFind"
+msgstr "Find"
+
+#. The editor's own phrase: the button that goes to the next match of the search.
+#, max-length:24
+msgid "phraseNext"
+msgstr "next"
+
+#. The editor's own phrase: the button that goes to the match before.
+#, max-length:24
+msgid "phrasePrevious"
+msgstr "previous"
+
+#. The editor's own phrase: a check box of the search: capital and small letters differ.
+#, max-length:36
+msgid "phraseMatchCase"
+msgstr "match case"
+
+#. The editor's own phrase: a check box of the search: the text is a regular expression.
+#, max-length:36
+msgid "phraseRegexp"
+msgstr "regexp"
+
+#. The editor's own phrase: a check box of the search: whole words only.
+#, max-length:36
+msgid "phraseByWord"
+msgstr "by word"
+
+#. The editor's own phrase: the field for the text that replaces a match, and the button that replaces one.
+#, max-length:24
+msgid "phraseReplace"
+msgstr "replace"
+
+#. The editor's own phrase: the button that replaces every match.
+#, max-length:24
+msgid "phraseReplaceAll"
+msgstr "replace all"
+
+#. The editor's own phrase: said before the text of the match the search went to (screen readers).
+#, max-length:40
+msgid "phraseCurrentMatch"
+msgstr "current match"
+
+#. The editor's own phrase: said between the match's text and its line's number: "current match. let x = 1 on line 3." (screen readers).
+#, max-length:24
+msgid "phraseOnLine"
+msgstr "on line"
+
+#. The editor's own phrase: said when one match was replaced, {line} is its line's number (screen readers).
+#, max-length:60, placeholders:"{line}", python-brace-format
+msgid "phraseReplacedLine"
+msgstr "replaced match on line {line}"
+
+#. The editor's own phrase: said when every match was replaced, {n} is how many (screen readers).
+#, max-length:45, placeholders:"{n}", python-brace-format
+msgid "phraseReplacedAll"
+msgstr "matches replaced: {n}"
 
 #. The same, {count} runs.
 #, max-length:40, placeholders:"{name}", python-brace-format

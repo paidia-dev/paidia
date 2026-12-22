@@ -36,7 +36,7 @@ export interface PaidiaPlaygroundAttributes {
   "variant"?: string;
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
   "chrome"?: string;
-  /** The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. */
+  /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
   "tabs"?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   "live"?: string;
@@ -112,7 +112,7 @@ export type PaidiaPlaygroundProperties = Partial<Pick<PaidiaPlaygroundElement, "
 
 /** An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export interface PaidiaPlaygroundElement extends HTMLElement {
-  /** The program: what a form submits, as a `<textarea>`'s `value`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored. */
+  /** The program: what a form submits, as a `<textarea>`'s `value`, each line break `\n`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored. */
   value: string;
   /** The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it. */
   readonly defaultValue: string;
@@ -247,7 +247,7 @@ export interface PaidiaControlAttributes {
   "for"?: string;
   /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. */
   "name"?: string;
-  /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
+  /** The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. */
   "output"?: string;
   /** Leaves out the default look; what function needs stays. */
   "unstyled"?: boolean;
@@ -306,9 +306,9 @@ export interface PaidiaControlElement extends HTMLElement {
 export interface PaidiaOutputAttributes {
   /** The id of the `paidia-playground` to show. */
   "for"?: string;
-  /** The output to show; without it, the playground's first output, once its package has said which outputs it has. */
+  /** What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174). */
   "output"?: string;
-  /** Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
+  /** Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `diff` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
   "compare"?: string;
   /** How `compare` draws the diff: `unified` (default) or `split`, side by side. */
   "layout"?: string;
@@ -332,14 +332,14 @@ export interface PaidiaOutputEventMap {
 /** The properties of `<paidia-output>` a page may set. */
 export type PaidiaOutputProperties = Partial<Pick<PaidiaOutputElement, "messages" | "htmlFor" | "output" | "compare" | "layout" | "controls" | "chrome" | "unstyled" | "load">> & { playground?: PlaygroundModel | Element | null | undefined };
 
-/** Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
+/** Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
 export interface PaidiaOutputElement extends HTMLElement {
   /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
   get playground(): PlaygroundModel | undefined;
   set playground(value: PlaygroundModel | Element | null | undefined);
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages: MessageOverrides | undefined;
-  /** What is shown: the output's snapshot, `idle` while unbound. */
+  /** What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. */
   readonly snapshot: OutputSnapshot;
   /** As `for`. */
   htmlFor: string;

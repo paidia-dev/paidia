@@ -98,6 +98,7 @@ catalogue hoverNothing	key
 catalogue hoverServerStarting	key
 catalogue imageTooLarge	key
 catalogue inputArgv	key
+catalogue inputAsks	key
 catalogue inputCannotPause	key
 catalogue inputEnd	key
 catalogue inputFrom	key
@@ -106,7 +107,9 @@ catalogue inputTimed	key
 catalogue inputWaiting	key
 catalogue jsFallback	key
 catalogue keysIndent	key
+catalogue keysProblems	key
 catalogue keysRun	key
+catalogue keysSearch	key
 catalogue keysType	key
 catalogue layingOutGraph	key
 catalogue lineNote	key
@@ -121,20 +124,39 @@ catalogue modControl	key
 catalogue needsRenderer	key
 catalogue noGoals	key
 catalogue noVariant	key
+catalogue nothingToShow	key
 catalogue nothingYet	key
 catalogue outputTooLong	key
 catalogue outputsLabel	key
 catalogue packageNotLoaded	key
 catalogue passed	key
+catalogue phraseByWord	key
 catalogue phraseClose	key
 catalogue phraseCodeActions	key
 catalogue phraseCompletions	key
 catalogue phraseControlCharacter	key
+catalogue phraseCurrentMatch	key
+catalogue phraseError	key
+catalogue phraseFind	key
+catalogue phraseHint	key
+catalogue phraseInformation	key
+catalogue phraseMatchCase	key
+catalogue phraseNext	key
 catalogue phraseNoCodeActions	key
+catalogue phraseNoProblems	key
 catalogue phraseNoReferences	key
+catalogue phraseOnLine	key
+catalogue phrasePrevious	key
+catalogue phraseProblems	key
 catalogue phraseReferences	key
+catalogue phraseRegexp	key
 catalogue phraseRenameTo	key
+catalogue phraseReplace	key
+catalogue phraseReplaceAll	key
+catalogue phraseReplacedAll	key
+catalogue phraseReplacedLine	key
 catalogue phraseSelectionDeleted	key
+catalogue phraseWarning	key
 catalogue pin	key
 catalogue prelude	key
 catalogue preludeToggle_one	key
@@ -660,6 +682,9 @@ element paidia-output part remote-text
 element paidia-output part root	
 element paidia-output part run	
 element paidia-output part run-label	
+element paidia-output part section	
+element paidia-output part section-title	
+element paidia-output part sections	
 element paidia-output part status	
 element paidia-output part stop	
 element paidia-output part stop-label	
@@ -675,6 +700,7 @@ element paidia-output slot stop-icon
 element paidia-output slot stop-label	
 element paidia-output state bound	
 element paidia-output state cancelled	
+element paidia-output state empty	
 element paidia-output state error	
 element paidia-output state failed	
 element paidia-output state idle	
@@ -957,6 +983,9 @@ element paidia-playground part root
 element paidia-playground part run	
 element paidia-playground part run-label	
 element paidia-playground part run-size	
+element paidia-playground part section	
+element paidia-playground part section-title	
+element paidia-playground part sections	
 element paidia-playground part session	
 element paidia-playground part session-cell	
 element paidia-playground part session-label	

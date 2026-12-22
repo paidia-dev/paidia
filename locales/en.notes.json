@@ -191,6 +191,12 @@
     "placeholders": [],
     "flags": "max-length:80"
   },
+  "inputAsks": {
+    "note": "Shown in the empty standard-input field, in place of text: a reader who types nothing there is asked for each line while the program runs.",
+    "max": 80,
+    "placeholders": [],
+    "flags": "max-length:80"
+  },
   "inputCannotPause": {
     "note": "Note under the standard-input field: here a program cannot pause to ask for input, so the reader types it before Run. \"Here\" names no cause: the page, its settings or the browser may be why, so do not blame the browser.",
     "max": 120,
@@ -479,6 +485,12 @@
     "placeholders": [],
     "flags": "max-length:40"
   },
+  "nothingToShow": {
+    "note": "Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
   "layingOutGraph": {
     "note": "Shown while a graph is laid out.",
     "max": 45,
@@ -637,9 +649,21 @@
   },
   "keysType": {
     "note": "Instruction: {mod} is the name of the modifier key.",
-    "max": 75,
+    "max": 105,
     "placeholders": ["mod"],
-    "flags": "max-length:75, placeholders:\"{mod}\""
+    "flags": "max-length:105, placeholders:\"{mod}\""
+  },
+  "keysProblems": {
+    "note": "Instruction: the keys that go to the next problem of the code and list the problems. {mod} is the name of the modifier key; F8 and the letters stay.",
+    "max": 110,
+    "placeholders": ["mod"],
+    "flags": "max-length:110, placeholders:\"{mod}\""
+  },
+  "keysSearch": {
+    "note": "Instruction: the key that opens the search in the code. {mod} is the name of the modifier key.",
+    "max": 55,
+    "placeholders": ["mod"],
+    "flags": "max-length:55, placeholders:\"{mod}\""
   },
   "keysRun": {
     "note": "Instruction: {mod} is the name of the modifier key.",
@@ -742,6 +766,114 @@
     "max": 40,
     "placeholders": [],
     "flags": "max-length:40"
+  },
+  "phraseError": {
+    "note": "Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers).",
+    "max": 40,
+    "placeholders": ["text"],
+    "flags": "max-length:40, placeholders:\"{text}\""
+  },
+  "phraseWarning": {
+    "note": "The same for a warning.",
+    "max": 40,
+    "placeholders": ["text"],
+    "flags": "max-length:40, placeholders:\"{text}\""
+  },
+  "phraseInformation": {
+    "note": "The same for a piece of information.",
+    "max": 40,
+    "placeholders": ["text"],
+    "flags": "max-length:40, placeholders:\"{text}\""
+  },
+  "phraseHint": {
+    "note": "The same for a hint.",
+    "max": 40,
+    "placeholders": ["text"],
+    "flags": "max-length:40, placeholders:\"{text}\""
+  },
+  "phraseProblems": {
+    "note": "The editor's own phrase: the name of the list of errors and warnings in the code (screen readers).",
+    "max": 30,
+    "placeholders": [],
+    "flags": "max-length:30"
+  },
+  "phraseNoProblems": {
+    "note": "The editor's own phrase: the list's only line when the code has no error or warning; also said when the reader asks for the next one.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "phraseFind": {
+    "note": "The editor's own phrase: the field for the text to search for in the code.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "phraseNext": {
+    "note": "The editor's own phrase: the button that goes to the next match of the search.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "phrasePrevious": {
+    "note": "The editor's own phrase: the button that goes to the match before.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "phraseMatchCase": {
+    "note": "The editor's own phrase: a check box of the search: capital and small letters differ.",
+    "max": 36,
+    "placeholders": [],
+    "flags": "max-length:36"
+  },
+  "phraseRegexp": {
+    "note": "The editor's own phrase: a check box of the search: the text is a regular expression.",
+    "max": 36,
+    "placeholders": [],
+    "flags": "max-length:36"
+  },
+  "phraseByWord": {
+    "note": "The editor's own phrase: a check box of the search: whole words only.",
+    "max": 36,
+    "placeholders": [],
+    "flags": "max-length:36"
+  },
+  "phraseReplace": {
+    "note": "The editor's own phrase: the field for the text that replaces a match, and the button that replaces one.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "phraseReplaceAll": {
+    "note": "The editor's own phrase: the button that replaces every match.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "phraseCurrentMatch": {
+    "note": "The editor's own phrase: said before the text of the match the search went to (screen readers).",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "phraseOnLine": {
+    "note": "The editor's own phrase: said between the match's text and its line's number: \"current match. let x = 1 on line 3.\" (screen readers).",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "phraseReplacedLine": {
+    "note": "The editor's own phrase: said when one match was replaced, {line} is its line's number (screen readers).",
+    "max": 60,
+    "placeholders": ["line"],
+    "flags": "max-length:60, placeholders:\"{line}\""
+  },
+  "phraseReplacedAll": {
+    "note": "The editor's own phrase: said when every match was replaced, {n} is how many (screen readers).",
+    "max": 45,
+    "placeholders": ["n"],
+    "flags": "max-length:45, placeholders:\"{n}\""
   },
   "sessionLabel_one": {
     "note": "The session chip's name for the session: one run so far; {name} is the session's name chosen by the page.",

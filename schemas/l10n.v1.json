@@ -39,9 +39,23 @@
               },
               "required": []
             }
+          },
+          "parts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 64
+            }
           }
         },
         "required": []
+      }
+    },
+    "groups": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 64
       }
     },
     "examples": {

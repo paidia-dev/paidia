@@ -70,7 +70,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The outputs the tabs show: ids separated by spaces, `all` (default) or `none`."
+              "description": "The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174)."
             },
             {
               "name": "live",
@@ -262,7 +262,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The program: what a form submits, as a `<textarea>`'s `value`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored."
+              "description": "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored."
             },
             {
               "kind": "field",
@@ -962,7 +962,7 @@
             },
             {
               "name": "stdin",
-              "description": "The standard input's text area."
+              "description": "The standard input's text area. Empty, its placeholder says when the program can ask while it runs (docs/plan.md D177)."
             },
             {
               "name": "argv",
@@ -1099,6 +1099,18 @@
             {
               "name": "output",
               "description": "The selected output."
+            },
+            {
+              "name": "sections",
+              "description": "Several outputs in one pane, one below the other: a group, a list of names."
+            },
+            {
+              "name": "section",
+              "description": "One of them: its title and its output."
+            },
+            {
+              "name": "section-title",
+              "description": "Its title."
             },
             {
               "name": "placeholder",
@@ -1889,7 +1901,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none."
+              "description": "The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none."
             },
             {
               "name": "unstyled",
@@ -2647,7 +2659,7 @@
         {
           "kind": "class",
           "name": "PaidiaOutput",
-          "description": "Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property.",
+          "description": "Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property.",
           "customElement": true,
           "tagName": "paidia-output",
           "superclass": {
@@ -2666,14 +2678,14 @@
               "type": {
                 "text": "string"
               },
-              "description": "The output to show; without it, the playground's first output, once its package has said which outputs it has."
+              "description": "What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174)."
             },
             {
               "name": "compare",
               "type": {
                 "text": "string"
               },
-              "description": "Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90)."
+              "description": "Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `diff` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90)."
             },
             {
               "name": "layout",
@@ -2734,7 +2746,7 @@
               "type": {
                 "text": "OutputSnapshot"
               },
-              "description": "What is shown: the output's snapshot, `idle` while unbound."
+              "description": "What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's."
             },
             {
               "kind": "field",
@@ -2857,6 +2869,10 @@
             {
               "name": "seeded",
               "description": "It shows a seeded output."
+            },
+            {
+              "name": "empty",
+              "description": "The run is over and gave this pane nothing to show: `paidia-output:state(empty) { display: none }` hides it."
             }
           ],
           "cssParts": [
@@ -2869,12 +2885,24 @@
               "description": "The output."
             },
             {
+              "name": "sections",
+              "description": "Several outputs in one pane, one below the other: a group, a list of names."
+            },
+            {
+              "name": "section",
+              "description": "One of them: its title and its output."
+            },
+            {
+              "name": "section-title",
+              "description": "Its title."
+            },
+            {
               "name": "toolbar",
               "description": "The toolbar, with `controls`."
             },
             {
               "name": "title",
-              "description": "The output's title in the toolbar."
+              "description": "The title in the toolbar: the output's, the part's or the group's."
             },
             {
               "name": "indicator",

@@ -62,6 +62,7 @@ name . ProduceContext.firstLine	firstLine: number;
 name . ProduceContext.host	host: HostInfo;
 name . ProduceContext.input	input(prompt?: string): Promise<string | null>;
 name . ProduceContext.options	options: Record<string, string>;
+name . ProduceContext.print	print(stream: "stdout" | "stderr", text: string): void;
 name . ProduceContext.range	range?: Range;
 name . ProduceContext.session	session?: string;
 name . ProduceContext.signal	signal: AbortSignal;
@@ -92,6 +93,7 @@ name . Server.version	version?: string;
 name . Server.viewRange	viewRange?(document: Document, range: Range): void;
 name . Serving	interface Serving { }
 name . Serving.checking	checking(document: Document, ranges: Range[]): void;
+name . Serving.interrupt	readonly interrupt: Int32Array | undefined;
 name . Status	type Status = "ok" | "error";
 name . StepContext	interface StepContext { }
 name . StepContext.document	document: Document;

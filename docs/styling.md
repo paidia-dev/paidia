@@ -678,6 +678,7 @@ The keys:
 | `inputFrom` | `{output}: {prompt}` | Label of the line a running program waits on, in a package with more than one output: {output} is the title of the output that asks (as its tab says), {prompt} what its program asked, or the label of standard input. |
 | `inputEnd` | `End of input` | Button that tells a program waiting for a line that the reader has no more input. |
 | `inputTimed` | `The run's time limit counts again while it waits.` | Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it. |
+| `inputAsks` | `Left empty, the program asks while it runs` | Shown in the empty standard-input field, in place of text: a reader who types nothing there is asked for each line while the program runs. |
 | `inputCannotPause` | `Here a program cannot pause for input: type it before Run.` | Note under the standard-input field: here a program cannot pause to ask for input, so the reader types it before Run. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. |
 | `jsFallback` | `JavaScript fallback` | Note: the engine runs as plain JavaScript because this browser lacks something. |
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
@@ -726,6 +727,7 @@ The keys:
 | `srFinished` | `Finished.` | What a screen reader hears when a run ended well. |
 | `refresh` | `Refresh` | Button that computes an output again. |
 | `pressRun` | `Press Run.` | Shown in an output that Run has not filled yet. |
+| `nothingToShow` | `Nothing to show.` | Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. |
 | `layingOutGraph` | `Laying out the graph…` | Shown while a graph is laid out. |
 | `downloadSvg` | `Download SVG` | Button that saves a graph as an image file. |
 | `graphLabel_one` | `A graph of {count} node` | Screen-reader name of a graph: one node. |
@@ -752,7 +754,9 @@ The keys:
 | `markMarked` | `marked` | Said before a line of code that the page marked, with its label after it when it has one (screen readers). |
 | `uses` | `Uses:` | Said before the links to the cells that this one builds on (D92), with its colon. |
 | `keysIndent` | `Tab indents; Escape, then Tab, leaves the editor.` | Instruction read with the code field: the keys that leave it. |
-| `keysType` | `{mod}+I reads the type at the cursor.` | Instruction: {mod} is the name of the modifier key. |
+| `keysType` | `{mod}+I reads the problem or the type at the cursor.` | Instruction: {mod} is the name of the modifier key. |
+| `keysProblems` | `F8 goes to the next problem, {mod}+Shift+M lists them.` | Instruction: the keys that go to the next problem of the code and list the problems. {mod} is the name of the modifier key; F8 and the letters stay. |
+| `keysSearch` | `{mod}+F searches the code.` | Instruction: the key that opens the search in the code. {mod} is the name of the modifier key. |
 | `keysRun` | `{mod}+Enter runs the code.` | Instruction: {mod} is the name of the modifier key. |
 | `lineNote` | `Line {line}: {text}.` | Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop. |
 | `modControl` | `Control` | The Control key's name. |
@@ -770,6 +774,24 @@ The keys:
 | `phraseNoReferences` | `No references found` | The editor's own phrase: said when the name at the cursor is used nowhere else. |
 | `phraseCodeActions` | `Code actions` | The editor's own phrase: the name of the list of fixes and refactorings the language server offers (screen readers). |
 | `phraseNoCodeActions` | `No code actions here` | The editor's own phrase: said when the language server offers no fix at the cursor. |
+| `phraseError` | `Error: {text}` | Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers). |
+| `phraseWarning` | `Warning: {text}` | The same for a warning. |
+| `phraseInformation` | `Information: {text}` | The same for a piece of information. |
+| `phraseHint` | `Hint: {text}` | The same for a hint. |
+| `phraseProblems` | `Problems` | The editor's own phrase: the name of the list of errors and warnings in the code (screen readers). |
+| `phraseNoProblems` | `No problems` | The editor's own phrase: the list's only line when the code has no error or warning; also said when the reader asks for the next one. |
+| `phraseFind` | `Find` | The editor's own phrase: the field for the text to search for in the code. |
+| `phraseNext` | `next` | The editor's own phrase: the button that goes to the next match of the search. |
+| `phrasePrevious` | `previous` | The editor's own phrase: the button that goes to the match before. |
+| `phraseMatchCase` | `match case` | The editor's own phrase: a check box of the search: capital and small letters differ. |
+| `phraseRegexp` | `regexp` | The editor's own phrase: a check box of the search: the text is a regular expression. |
+| `phraseByWord` | `by word` | The editor's own phrase: a check box of the search: whole words only. |
+| `phraseReplace` | `replace` | The editor's own phrase: the field for the text that replaces a match, and the button that replaces one. |
+| `phraseReplaceAll` | `replace all` | The editor's own phrase: the button that replaces every match. |
+| `phraseCurrentMatch` | `current match` | The editor's own phrase: said before the text of the match the search went to (screen readers). |
+| `phraseOnLine` | `on line` | The editor's own phrase: said between the match's text and its line's number: "current match. let x = 1 on line 3." (screen readers). |
+| `phraseReplacedLine` | `replaced match on line {line}` | The editor's own phrase: said when one match was replaced, {line} is its line's number (screen readers). |
+| `phraseReplacedAll` | `matches replaced: {n}` | The editor's own phrase: said when every match was replaced, {n} is how many (screen readers). |
 | `sessionLabel_one` | `Session {name} · {count} run` | The session chip's name for the session: one run so far; {name} is the session's name chosen by the page. |
 | `sessionLabel_other` | `Session {name} · {count} runs` | The same, {count} runs. |
 | `sessionRun` | `Run {n}` | The chip's note on this playground's own latest run in the session: {n} is the run's number, counted over all the session's playgrounds. |

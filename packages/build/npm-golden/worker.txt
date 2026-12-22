@@ -4,3 +4,4 @@ README.md
 REUSE.toml
 index.js
 package.json
+print.js

@@ -234,7 +234,7 @@ export interface PlaygroundProps extends HostProps {
   variant?: string;
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
   chrome?: string;
-  /** The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. */
+  /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
   tabs?: string;
   /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
   live?: string;
@@ -480,7 +480,7 @@ export interface PlaygroundControlProps extends HostProps {
   for?: string;
   /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. */
   name?: string;
-  /** The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. */
+  /** The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. */
   output?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
@@ -531,9 +531,9 @@ export function PlaygroundControl(props: PlaygroundControlProps): JSX.Element {
 export interface PlaygroundOutputProps extends HostProps {
   /** The id of the `paidia-playground` to show. */
   for?: string;
-  /** The output to show; without it, the playground's first output, once its package has said which outputs it has. */
+  /** What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174). */
   output?: string;
-  /** Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
+  /** Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `diff` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
   compare?: string;
   /** How `compare` draws the diff: `unified` (default) or `split`, side by side. */
   layout?: string;
@@ -600,7 +600,7 @@ const playgroundOutputSpec = {
   value: false,
 } satisfies Spec<PlaygroundOutputProps>;
 
-/** <paidia-output>. Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
+/** <paidia-output>. Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
 export function PlaygroundOutput(props: PlaygroundOutputProps): JSX.Element {
   return host(playgroundOutputSpec, props);
 }

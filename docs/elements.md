@@ -161,8 +161,10 @@ Features see the public model only (`FeatureHost`), whose interface is stable fr
 **CodeMirror extensions** (the `basic` and `full` editors): `configure({ editorExtensions })` takes an
 array or a lazy import of a module whose default export or `extensions` are them, and the
 `editorExtensions` property of a playground adds its own. They come after the editor's own, whose
-keys and marks keep their precedence. A bundler must give the site and Paidia one copy of
-`@codemirror/state` and `@codemirror/view`; a failed load leaves the editor without them.
+keys and marks keep their precedence: a keymap that takes one of
+[the editor's keys](playgrounds.md#the-editor) needs CodeMirror's `Prec.high`. A bundler must give the
+site and Paidia one copy of `@codemirror/state` and `@codemirror/view`; a failed load leaves the
+editor without them.
 
 **Words:** `registerMessages` of `@paidia/core/i18n` takes the texts of your controls, features and views,
 by language; their `t` and `ctx.translator` say them in the page's language
@@ -189,7 +191,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `remote` : `string` | Where the code runs beside the browser: `off`, or the name of a remote the site set in `configure({ remotes })` (a playground with no `remote` uses the site's `default` one, if it has one). Only a name: a URL, or a name the site does not have, is the error `remote-unknown`. The code goes to the remote only after the reader agrees, in a notice that names its host, unless the site set `sandbox.consent` to `"site"` (docs/plan.md D93); a playground marked `autorun` sends its own original text without asking (D123). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `variant` : `string` | Which of the language's variants may run here, in place of what `configure({ variants })` says of the language: `auto` (all of them, in the package's order), `single` (those that need no threads), `threads` (those that do, and no other in their place), or indices in its manifest, in its order, separated by spaces. It only leaves variants out: threads still need a build with them on, a host that sends their headers and the site's own code, and one whose requirement does not hold is passed over with its reason (`snapshot.variant`). With none left the playground says that the language cannot run here, unless the site's remote takes it. Playgrounds share an engine when what they name leaves the same variants; one that names none shares it with the others that name none. Anything else is dropped with one console warning. Not read from content (docs/plan.md D160). A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. |
 | `chrome` : `string` | `none` is the editor alone, with no toolbar, tabs or outputs. |
-| `tabs` : `string` | The outputs the tabs show: ids separated by spaces, `all` (default) or `none`. |
+| `tabs` : `string` | The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). |
 | `live` : `string` | Which outputs follow the code: `shown` (default), `all`, `none`, or ids. |
 | `toolbar` : `string` | The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see `start`), so the toolbar never changes its line, and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. |
 | `readonly` : `boolean` | The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. |
@@ -221,7 +223,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 
 | Property | Meaning |
 |---|---|
-| `value` : `string` | The program: what a form submits, as a `<textarea>`'s `value`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored. |
+| `value` : `string` | The program: what a form submits, as a `<textarea>`'s `value`, each line break `\n`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored. |
 | `defaultValue` : `string` | The page's own text: the `<pre><code>`, the `<template data-code>` or the text. A form reset and `reset()` return to it. |
 | `name` : `string` | As the `name` attribute. |
 | `form` : `HTMLFormElement \| null` | The form the element belongs to (read-only). |
@@ -356,7 +358,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `step-to` | The Step to cursor button, where the page names `step-to` in `toolbar` (D95). |
 | `step-to-label` | Step to cursor's label. |
 | `input` | The fields below the code, for a playground with `inputs`: standard input, arguments, one group of choices for each option, as far as the selected output declares them. |
-| `stdin` | The standard input's text area. |
+| `stdin` | The standard input's text area. Empty, its placeholder says when the program can ask while it runs (docs/plan.md D177). |
 | `argv` | The command-line arguments' field. |
 | `option` | The group of choices for one of the output's options. |
 | `stdin-note` | A note under the standard input's text area: here a program cannot pause for input, so the reader types it before Run (docs/plan.md D97). |
@@ -391,6 +393,9 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `tabs` | The row of tabs. |
 | `tab` | One tab. |
 | `output` | The selected output. |
+| `sections` | Several outputs in one pane, one below the other: a group, a list of names. |
+| `section` | One of them: its title and its output. |
+| `section-title` | Its title. |
 | `placeholder` | The text in an output that has not run. |
 | `degraded` | A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94). |
 | `lacks` | A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160). |
@@ -488,7 +493,7 @@ One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Ac
 |---|---|
 | `for` : `string` | The id of the `paidia-playground` to control. |
 | `name` : `string` | The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `format`, `keymap`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `step`, `step-back`, `step-to`, `stop`) or one the site defined with `defineControl`. |
-| `output` : `string` | The output a control such as Run, Refresh or Copy is for; every output by default. Copy then copies the output's text (its items' text form, plain text only), and is disabled while it has none. |
+| `output` : `string` | The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. |
 | `unstyled` : `boolean` | Leaves out the default look; what function needs stays. |
 | `load` : `string` | When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. |
 
@@ -560,15 +565,15 @@ One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Ac
 
 ## `<paidia-output>`
 
-Shows one output of a `paidia-playground`, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property.
+Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property.
 
 ### Attributes
 
 | Attribute | Meaning |
 |---|---|
 | `for` : `string` | The id of the `paidia-playground` to show. |
-| `output` : `string` | The output to show; without it, the playground's first output, once its package has said which outputs it has. |
-| `compare` : `string` | Compares the output with another instead of showing it: an output's id, or `pinned`, the result a reader pinned from this output (the `diff` control). A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). |
+| `output` : `string` | What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174). |
+| `compare` : `string` | Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `diff` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). |
 | `layout` : `string` | How `compare` draws the diff: `unified` (default) or `split`, side by side. |
 | `controls` : `boolean` | A run button and the status. |
 | `chrome` : `string` | `full` or `none`. |
@@ -581,7 +586,7 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 |---|---|
 | `playground` : `Playground \| undefined` | The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. |
 | `messages` : `MessageOverrides \| undefined` | Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). |
-| `snapshot` : `OutputSnapshot` | What is shown: the output's snapshot, `idle` while unbound. |
+| `snapshot` : `OutputSnapshot` | What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. |
 | `htmlFor` : `string` | As `for`. |
 | `output` : `string` | As the attribute. |
 | `compare` : `string` | As the attribute. |
@@ -612,6 +617,7 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 | `cancelled` | The last run was stopped. |
 | `stale` | It shows an earlier version of the code. |
 | `seeded` | It shows a seeded output. |
+| `empty` | The run is over and gave this pane nothing to show: `paidia-output:state(empty) { display: none }` hides it. |
 
 ### Parts (`::part()`)
 
@@ -619,8 +625,11 @@ Shows one output of a `paidia-playground`, anywhere on the page. It finds the pl
 |---|---|
 | `root` | The outer container. |
 | `output` | The output. |
+| `sections` | Several outputs in one pane, one below the other: a group, a list of names. |
+| `section` | One of them: its title and its output. |
+| `section-title` | Its title. |
 | `toolbar` | The toolbar, with `controls`. |
-| `title` | The output's title in the toolbar. |
+| `title` | The title in the toolbar: the output's, the part's or the group's. |
 | `indicator` | The status indicator in the toolbar, with `controls`. |
 | `indicator-track` | The indicator's ring behind the arc. |
 | `indicator-arc` | The indicator's arc. |

@@ -23,6 +23,8 @@ manifest.js
 methods.js
 outputs.js
 package.json
+parts-check.js
+parts.js
 public.js
 published.js
 remote.js

@@ -17,5 +17,6 @@ notes.js
 package.json
 prefix.js
 snapshot.js
+static-outputs.js
 svg.js
 variant.js
