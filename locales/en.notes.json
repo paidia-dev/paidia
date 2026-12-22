@@ -463,27 +463,27 @@
   },
   "timedOut": {
     "note": "A run was stopped because it took too long, step and time unknown.",
-    "max": 105,
+    "max": 55,
     "placeholders": [],
-    "flags": "max-length:105"
+    "flags": "max-length:55"
   },
   "timedOutOver": {
     "note": "A run was stopped: {time} is the limit.",
-    "max": 135,
+    "max": 80,
     "placeholders": ["time"],
-    "flags": "max-length:135, placeholders:\"{time}\""
+    "flags": "max-length:80, placeholders:\"{time}\""
   },
   "timedOutStep": {
     "note": "A run was stopped: {step} is the step that took too long.",
-    "max": 115,
+    "max": 60,
     "placeholders": ["step"],
-    "flags": "max-length:115, placeholders:\"{step}\""
+    "flags": "max-length:60, placeholders:\"{step}\""
   },
   "timedOutStepOver": {
     "note": "A run was stopped: {step} is the step, {time} the limit.",
-    "max": 140,
+    "max": 90,
     "placeholders": ["step", "time"],
-    "flags": "max-length:140, placeholders:\"{step}\":\"{time}\""
+    "flags": "max-length:90, placeholders:\"{step}\":\"{time}\""
   },
   "couldNotRun": {
     "note": "A run could not start or crashed.",
@@ -508,6 +508,12 @@
     "max": 70,
     "placeholders": [],
     "flags": "max-length:70"
+  },
+  "engineRestarted": {
+    "note": "A run ended before it was done, since the program of another playground on the page had to be ended with its engine.",
+    "max": 80,
+    "placeholders": [],
+    "flags": "max-length:80"
   },
   "srRunning": {
     "note": "What a screen reader hears while a run is in progress.",

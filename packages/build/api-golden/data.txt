@@ -57,8 +57,9 @@ name . Fence.playground	playground: boolean;
 name . Fence.precompute	precompute: boolean;
 name . Fence.readonly	readonly: boolean;
 name . Fence.role	role?: FenceRole;
+name . Fence.wrap	wrap: boolean;
 name . FenceAttribute	type FenceAttribute = "id" | "title" | "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs";
-name . FenceRole	type FenceRole = "prelude" | "setup" | "stdin" | "tests";
+name . FenceRole	type FenceRole = "hint" | "prelude" | "setup" | "solution" | "stdin" | "tests";
 name . HiddenPart	type HiddenPart = "setup" | "prelude";
 name . ItemImage	interface ItemImage { }
 name . ItemImage.base64	base64: string;
@@ -110,6 +111,7 @@ name . Messages.edit	edit: string;
 name . Messages.editorLabel	editorLabel: string;
 name . Messages.editorLabelNamed	editorLabelNamed: string;
 name . Messages.engineFailed	engineFailed: string;
+name . Messages.engineRestarted	engineRestarted: string;
 name . Messages.exampleN	exampleN: string;
 name . Messages.examples	examples: string;
 name . Messages.expand	expand: string;
@@ -293,7 +295,7 @@ name . OutputSnapshot.output	output: string;
 name . OutputSnapshot.snapshot	snapshot: 1;
 name . OutputSnapshot.status	status: OutputStatus;
 name . OutputStatus	type OutputStatus = "cancelled" | "error" | "failed" | "idle" | "ok" | "running" | "timeout";
-name . PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "preload" | "chrome" | "wrap" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
+name . PlaygroundAttribute	type PlaygroundAttribute = "depends-on" | "argv" | "label" | "tabs" | "editor" | "inputs" | "readonly" | "autorun" | "wrap" | "diff" | "bands" | "precompute" | "markers" | "toolbar" | "keymap" | "live" | "start" | "disable" | "session" | "notes" | "name" | "language" | "base" | "scope" | "remote" | "variant" | "preload" | "chrome" | "share" | "storage" | "storage-key" | "run-timeout" | "follow-delay" | "attach" | "unstyled" | "load";
 name . PluralKey	type PluralKey = PluralBase<keyof Messages>;
 name . RangeInput	type RangeInput = ({ from: number; to: number; } | { start: Position; end: Position; }) & { part?: HiddenPart; };
 name . RemovedLine	interface RemovedLine { }

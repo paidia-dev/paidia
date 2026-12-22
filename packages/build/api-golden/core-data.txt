@@ -33,7 +33,7 @@ attribute ATTRIBUTES tabs	{"type":"words","content":{"fence":"default","upgrade"
 attribute ATTRIBUTES toolbar	{"type":"words","content":{"fence":"allow"}}
 attribute ATTRIBUTES unstyled	{"type":"boolean"}
 attribute ATTRIBUTES variant	{"type":"string"}
-attribute ATTRIBUTES wrap	{"type":"boolean"}
+attribute ATTRIBUTES wrap	{"type":"boolean","content":{"fence":"default","upgrade":true,"static":true}}
 attribute CONTROL_ATTRIBUTES for	{"type":"string"}
 attribute CONTROL_ATTRIBUTES load	{"type":"string","values":["visible","idle","click","eager"]}
 attribute CONTROL_ATTRIBUTES name	{"type":"string"}
@@ -86,6 +86,7 @@ catalogue edit	key
 catalogue editorLabel	key
 catalogue editorLabelNamed	key
 catalogue engineFailed	key
+catalogue engineRestarted	key
 catalogue exampleN	key
 catalogue examples	key
 catalogue expand	key

@@ -42,7 +42,8 @@
       "/element/sandbox.frame.policy-*.js",
       "/element/start-*.js",
       "/frame/wasm/*.html"
-    ]
+    ],
+    "edit": []
   },
   "roles": {
     "parse": [
@@ -77,15 +78,18 @@
     "active": [
       "/blobs/*.js",
       "/blobs/*.txt",
-      "/element/core.queries.markup-*.js",
-      "/element/editor-lsp-*.js",
       "/element/kernel.diagnosis-*.js",
       "/element/kernel.sink-*.js",
-      "/element/lsp-*.js",
-      "/element/lsp.editor-*.js",
       "/element/sandbox.frame.policy-*.js",
       "/element/start-*.js",
       "/frame/wasm/*.html"
+    ],
+    "edit": [
+      "/blobs/*.js",
+      "/element/core.queries.markup-*.js",
+      "/element/editor-lsp-*.js",
+      "/element/lsp-*.js",
+      "/element/lsp.editor-*.js"
     ]
   },
   "lambda-template": {
@@ -131,7 +135,8 @@
       "/element/start-*.js",
       "/element/view-code-*.js",
       "/frame/wasm/*.html"
-    ]
+    ],
+    "edit": []
   },
   "lambda-template-rust": {
     "parse": [
@@ -177,6 +182,7 @@
       "/element/start-*.js",
       "/element/view-code-*.js",
       "/frame/wasm/*.html"
-    ]
+    ],
+    "edit": []
   }
 }

@@ -397,24 +397,24 @@ msgid "progressTime"
 msgstr "{what}… {time}"
 
 #. A run was stopped because it took too long, step and time unknown.
-#, max-length:105
+#, max-length:55
 msgid "timedOut"
-msgstr "Stopped: it took too long. The engine was restarted."
+msgstr "Stopped: it took too long."
 
 #. A run was stopped: {time} is the limit.
-#, max-length:135, placeholders:"{time}", python-brace-format
+#, max-length:80, placeholders:"{time}", python-brace-format
 msgid "timedOutOver"
-msgstr "Stopped: it took too long (over {time}). The engine was restarted."
+msgstr "Stopped: it took too long (over {time})."
 
 #. A run was stopped: {step} is the step that took too long.
-#, max-length:115, placeholders:"{step}", python-brace-format
+#, max-length:60, placeholders:"{step}", python-brace-format
 msgid "timedOutStep"
-msgstr "Stopped: {step} took too long. The engine was restarted."
+msgstr "Stopped: {step} took too long."
 
 #. A run was stopped: {step} is the step, {time} the limit.
-#, max-length:140, placeholders:"{step}":"{time}", python-brace-format
+#, max-length:90, placeholders:"{step}":"{time}", python-brace-format
 msgid "timedOutStepOver"
-msgstr "Stopped: {step} took too long (over {time}). The engine was restarted."
+msgstr "Stopped: {step} took too long (over {time})."
 
 #. A run could not start or crashed.
 #, max-length:40
@@ -435,6 +435,11 @@ msgstr "Stopped."
 #, max-length:70
 msgid "outputTooLong"
 msgstr "Stopped: the output was too long."
+
+#. A run ended before it was done, since the program of another playground on the page had to be ended with its engine.
+#, max-length:80
+msgid "engineRestarted"
+msgstr "The engine was restarted. Run it again."
 
 #. What a screen reader hears while a run is in progress.
 #, max-length:40

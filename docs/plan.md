@@ -193,4 +193,8 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D175](decisions/D175.md). A site may download or start a language ahead of the reader (2026-12-21)
 - [D176](decisions/D176.md). The cells of a session, computed at build time (2026-12-21)
 - [D177](decisions/D177.md). What a program prints is one text (2026-12-22)
+- [D178](decisions/D178.md). The language server starts when the reader turns to the editor (2026-12-22)
 - [D179](decisions/D179.md). The language server is told the files beside the code (2026-12-22)
+- [D180](decisions/D180.md). Stop ends a program that computes, within about a second (2026-12-22)
+- [D181](decisions/D181.md). Long output does not make the page deaf (2026-12-22)
+- [D182](decisions/D182.md). What the static view hides or notes stays so until the editor has it (2026-12-22)
