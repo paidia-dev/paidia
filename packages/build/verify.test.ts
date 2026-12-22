@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer, type IncomingMessage, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   type HeadersData,
   headersAt,
@@ -12,7 +14,9 @@ import {
   toHeadersFile,
   toNginx,
 } from "../headers/index.ts";
+import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { echoPackage, fakeFrames, HOST_READING } from "./fixtures.ts";
+import { askSite } from "./online.ts";
 import { assembleSite } from "./site.ts";
 import { allows, parseHeadersFile, verifySite } from "./verify.ts";
 
@@ -49,6 +53,15 @@ async function site(
   await mkdir(join(root, "page"), { recursive: true });
   await writeFile(join(root, "page", "index.html"), parts.page);
   return root;
+}
+
+/** The framed embed's page (D101) needs the elements; their content is not read here. */
+async function embedOptions(): Promise<{ element: string; embedPage: string }> {
+  const element = await mkdtemp(join(tmpdir(), "element-"));
+  await writeFile(join(element, "define.js"), "x\n");
+  const embedPage = join(element, "embed-page.js");
+  await writeFile(embedPage, "page\n");
+  return { element, embedPage };
 }
 
 const failures = async (
@@ -120,24 +133,17 @@ describe("verifySite", () => {
   });
 
   it("holds the embed page's served policies to its own, on every host that sends headers", async () => {
-    // The framed embed's page (D101) needs the elements; their content is not read here.
-    const element = await mkdtemp(join(tmpdir(), "element-"));
-    await writeFile(join(element, "define.js"), "x\n");
-    const script = join(element, "embed-page.js");
-    await writeFile(script, "page\n");
+    const embed = await embedOptions();
     const embedded = (edit: (rule: Rule) => void = () => {}) =>
-      site(
-        async (parts) => {
-          const file = join(parts.dir, "headers.json");
-          const data = JSON.parse(await readFile(file, "utf8")) as HeadersData;
-          const rule = data.rules.find((r) => r.embed);
-          if (rule === undefined) throw new Error("no embed rule");
-          edit(rule);
-          await writeFile(file, JSON.stringify(data));
-          parts.headers = `/*\n  Content-Security-Policy: ${PAGE_POLICY}\n${toHeadersFile(rulesFor(data, { base: "/paidia/" }))}`;
-        },
-        { element, embedPage: script },
-      );
+      site(async (parts) => {
+        const file = join(parts.dir, "headers.json");
+        const data = JSON.parse(await readFile(file, "utf8")) as HeadersData;
+        const rule = data.rules.find((r) => r.embed);
+        if (rule === undefined) throw new Error("no embed rule");
+        edit(rule);
+        await writeFile(file, JSON.stringify(data));
+        parts.headers = `/*\n  Content-Security-Policy: ${PAGE_POLICY}\n${toHeadersFile(rulesFor(data, { base: "/paidia/" }))}`;
+      }, embed);
     const hosts = ["cloudflare", "nginx", "caddy"] as const;
     const onEmbed = async (root: string, host: (typeof hosts)[number]) =>
       (await failures(root, { base: "/paidia/", host }))
@@ -374,6 +380,250 @@ describe("verifySite", () => {
   });
 });
 
+type Worker = { serves: string[]; variants: { requires?: string[] }[]; remote?: object };
+/** The echo package with every variant asking for threads, each worker after `change`. */
+const threadedEcho = (change: (worker: Worker) => void = () => {}) =>
+  echoPackage((source) => {
+    for (const worker of source.workers as Worker[]) {
+      for (const variant of worker.variants) variant.requires = ["threads"];
+      change(worker);
+    }
+  });
+
+describe("what the live site answers (--online)", () => {
+  const base = "/paidia/";
+  const listen = async (handler: RequestListener): Promise<string> => {
+    const server = createServer(handler);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    onTestFinished(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  };
+  type Change = (answer: Response, path: string) => Response | Promise<Response>;
+  /** `root` on a host that serves `x.html` at `x` and reads `headers`, its answers after `change`. */
+  const live = async (root: string, change: Change = (answer) => answer, headers?: string) => {
+    const text = headers ?? (await readFile(join(root, "_headers"), "utf8"));
+    const { blocks } = parseHeadersFile(text);
+    const files = serveDirectory(root, {
+      htmlHandling: "cloudflare",
+      siteHeaders: (path) => headersAt(path, blocks),
+    });
+    return toNodeHandler(async (request) => {
+      const answer = await files(request);
+      return answer && change(answer, new URL(request.url).pathname);
+    });
+  };
+  /** A change of the answers whose path matches: their headers, and their text when `edit` gives one. */
+  const at =
+    (path: RegExp, edit: (headers: Headers, text: string) => unknown): Change =>
+    async (answer, asked) => {
+      if (answer.status !== 200 || !path.test(asked)) return answer;
+      const headers = new Headers(answer.headers);
+      const text = await answer.text();
+      const edited = edit(headers, text);
+      headers.delete("Content-Length");
+      return new Response(typeof edited === "string" ? edited : text, { headers });
+    };
+  const found = async (root: string, change?: Change, options: object = {}) =>
+    (
+      await failures(root, { base, online: await listen(await live(root, change)), ...options })
+    ).map((f) => `${f.check}: ${f.message}`);
+  let whole: Promise<string> | undefined;
+  /** One site with the framed embed's page and frames for threads. */
+  const wholeSite = () =>
+    (whole ??= (async () =>
+      site(
+        (parts) => {
+          parts.headers = parts.headers.replace(/ {2}X-Frame-Options: .*\n/, "");
+        },
+        { packages: [await threadedEcho()], ...(await embedOptions()) },
+      ))());
+
+  it("passes the site as it is served, and asks nothing but GET, with no cookie, a few at a time", async () => {
+    const root = await wholeSite();
+    const asked: IncomingMessage[] = [];
+    let running = 0;
+    let most = 0;
+    // Counted until just before the answer goes out: the next request may come before its end is seen.
+    const handler = await live(root, async (answer) => {
+      await new Promise((resolve) => setTimeout(resolve, 5)); // requests that may overlap do
+      running--;
+      return answer;
+    });
+    const online = await listen((request, response) => {
+      asked.push(request);
+      most = Math.max(most, ++running);
+      response.setHeader("Set-Cookie", "seen=1");
+      handler(request, response);
+    });
+    const findings = await verifySite(root, { base, online });
+    expect(findings.filter((f) => !f.ok)).toEqual([]);
+    expect(findings.map((f) => f.check)).toEqual(
+      expect.arrayContaining(["index.json at /paidia/index.json", `frame headers (${online})`]),
+    );
+    const { frames, isolatedFrames } = JSON.parse(
+      await readFile(join(root, "paidia", "index.json"), "utf8"),
+    ) as Record<string, Record<string, string>>;
+    const documents = [frames, isolatedFrames].flatMap((listed) =>
+      Object.values(listed ?? {}).map((path) => base + path),
+    );
+    expect(new Set(asked.map((r) => r.url))).toEqual(
+      new Set([
+        "/paidia/index.json",
+        "/page/",
+        "/paidia/embed/",
+        "/paidia/embed/index.html",
+        ...documents,
+        ...documents.map((path) => path.replace(".html", "")),
+      ]),
+    );
+    for (const { method, headers } of asked) {
+      expect([method, headers["user-agent"]]).toEqual(["GET", "paidia-verify"]);
+      expect(Object.keys(headers)).not.toEqual(
+        expect.arrayContaining([expect.stringMatching(/^(cookie|authorization|referer)$/)]),
+      );
+    }
+    expect(most).toBeLessThanOrEqual(4);
+  });
+
+  const WASM = /^\/paidia\/frame\/wasm\//;
+  it.each<[string, Change, RegExp, object?]>([
+    [
+      "drops a frame's policy",
+      at(WASM, (headers) => headers.delete("Content-Security-Policy")),
+      /^frame wasm at \/paidia\/frame\/wasm\/\w+(\.html)?: is served with no Content-Security-Policy$/,
+    ],
+    [
+      "sends a second policy with a frame's",
+      at(WASM, (headers) => headers.append("Content-Security-Policy", PAGE_POLICY)),
+      /^frame wasm at .*: is served with (more than one policy|a Content-Security-Policy other than its own): /,
+    ],
+    [
+      "adds X-Frame-Options where the site has it detached",
+      at(WASM, (headers) => headers.set("X-Frame-Options", "SAMEORIGIN")),
+      /^frame wasm at .*: is sent X-Frame-Options: SAMEORIGIN, which --x-frame-options detach removes$/,
+      { xFrameOptions: "detach" },
+    ],
+    [
+      "drops the header that isolates a frame for threads",
+      at(/\/frame\/threads\/plain\//, (headers) => headers.delete("Document-Isolation-Policy")),
+      /^frame threads\/plain at .*: is served with a Document-Isolation-Policy other than its own: none/,
+    ],
+    [
+      "puts another policy on a page",
+      at(/^\/page\//, (headers) => headers.append("Content-Security-Policy", "frame-src https:")),
+      /^page \/page\/: its policy does not allow 'self' in frame-src$/,
+    ],
+    [
+      "rewrites a frame document",
+      at(WASM, (_, text) => text.replace("</body>", "<script>x</script></body>")),
+      /^frame wasm at \/paidia\/frame\/wasm\/\w+\.html: is not the directory's frame\/wasm\/\w+\.html, byte for byte/,
+    ],
+    [
+      "holds another version",
+      at(/index\.json$/, (_, text) => `${text}\n`),
+      /^index\.json at \/paidia\/index\.json: is not the directory's index\.json, byte for byte/,
+    ],
+    [
+      "answers a page with another",
+      at(/^\/page\//, () => "<h1>Moved</h1>"),
+      /^page \/page\/: is answered with no playground on it: another version is live$/,
+    ],
+  ])("fails a server that %s", async (_, change, words, options) => {
+    const failed = await found(await wholeSite(), change, options);
+    expect(failed.length).toBeGreaterThan(0);
+    for (const line of failed) expect(line).toMatch(words);
+  });
+
+  it("follows a redirect within the site only", async () => {
+    const root = await site();
+    const elsewhere: string[] = [];
+    const other = await listen((request, response) => {
+      elsewhere.push(request.url ?? "");
+      response.end();
+    });
+    const failed = await found(root, (answer, path) =>
+      /\/frame\/plain\//.test(path)
+        ? new Response(null, { status: 302, headers: { Location: `${other}${path}` } })
+        : answer,
+    );
+    expect(failed).toHaveLength(2);
+    for (const line of failed)
+      expect(line).toMatch(
+        /^frame plain at .*: redirects to http:\S+, outside http:\S+: not followed$/,
+      );
+    expect(elsewhere).toEqual([]);
+    // Nothing more is asked of a site that answers no index.
+    const asked: string[] = [];
+    const online = await listen((request, response) => {
+      asked.push(request.url ?? "");
+      response.writeHead(404).end();
+    });
+    expect(await failures(root, { base, online })).toEqual([
+      {
+        check: "the directory at /paidia/",
+        ok: false,
+        message: `${online}/paidia/index.json is answered with status 404`,
+      },
+    ]);
+    expect(asked).toEqual(["/paidia/index.json"]);
+  });
+
+  it("ends a request that is not answered in time, and refuses what is no origin", async () => {
+    const silent = await listen(() => {});
+    await expect(askSite(silent, { atOnce: 1, withinMs: 50 })("/")).rejects.toThrow(
+      "gives no whole answer within 0.05 s",
+    );
+    for (const online of ["example.org", "https://example.org/docs/", "https://a:b@example.org"])
+      await expect(verifySite("/nowhere", { base, online }), online).rejects.toThrow(TypeError);
+  });
+
+  it("needs no header file, and reads what nginx sends the pages", async () => {
+    const root = await site();
+    const headers = await readFile(join(root, "_headers"), "utf8");
+    await rm(join(root, "_headers"));
+    const on = async (host: "cloudflare" | "nginx", text: string) =>
+      (
+        await verifySite(root, {
+          base,
+          host,
+          online: await listen(await live(root, undefined, text)),
+        })
+      )
+        .filter((f) => !f.ok || f.warning)
+        .map((f) => `${f.check}: ${f.message}`);
+    expect(await on("cloudflare", headers)).toEqual([]);
+    expect(await on("nginx", headers)).toEqual([]);
+    expect(await on("nginx", headers.replace("frame-src 'self'", "frame-src 'none'"))).toEqual([
+      "page /page/: its policy does not allow 'self' in frame-src",
+    ]);
+  });
+
+  it("holds a host that sends no headers to that, for the frames", async () => {
+    const root = await site((parts) => {
+      parts.headers = "";
+    });
+    expect(await found(root, undefined, { host: "none" })).toEqual([]);
+    const added = at(WASM, (headers) => {
+      headers.set("Content-Security-Policy", PAGE_POLICY);
+    });
+    expect(await found(root, added, { host: "none" })).toEqual([
+      expect.stringMatching(
+        /^frame wasm at .*\.html: is served with a Content-Security-Policy other/,
+      ),
+      expect.stringMatching(/^frame wasm at .*\w: is served with a Content-Security-Policy other/),
+    ]);
+    const denied = at(WASM, (headers) => headers.set("X-Frame-Options", "DENY"));
+    expect(await found(root, denied, { host: "none" })).toContainEqual(
+      expect.stringMatching(
+        /^frame wasm at .*: is sent X-Frame-Options: DENY and no frame-ancestors/,
+      ),
+    );
+  });
+});
+
 describe("a host that sends no headers", () => {
   /** A site as GitHub Pages would serve it: no `_headers`, the policy in a meta. */
   const bare = async (change: (parts: { page: string }) => void = () => {}) => {
@@ -440,15 +690,7 @@ describe("a host that sends no headers", () => {
 });
 
 describe("a package whose every variant needs threads (D160)", () => {
-  type Worker = { serves: string[]; variants: { requires?: string[] }[]; remote?: object };
-  const packages = async (change: (worker: Worker) => void = () => {}) => [
-    await echoPackage((source) => {
-      for (const worker of source.workers as Worker[]) {
-        for (const variant of worker.variants) variant.requires = ["threads"];
-        change(worker);
-      }
-    }),
-  ];
+  const packages = async (change?: (worker: Worker) => void) => [await threadedEcho(change)];
   const NEEDS = /every one needs threads.*Document-Isolation-Policy, and /;
 
   it("fails where no frame is isolated: threads off, or a host with no headers", async () => {

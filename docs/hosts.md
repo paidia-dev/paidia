@@ -24,7 +24,7 @@ reserved header name, or a pattern the host does not take: a second `*` on Cloud
 source that allows any host: not `*`, a scheme alone (`https:`) or a host `*` (`https://*`). Without
 that the page loses the second guard behind each frame's own policy (below), and `verify` names
 the page. For nginx and Caddy, whose page headers are the site's own configuration, it reads only
-the meta elements and warns instead. Each policy counts alone (two rules at a path are two
+the meta elements and warns instead; `--online` reads those headers too. Each policy counts alone (two rules at a path are two
 policies), and a meta policy only in the head and not `Content-Security-Policy-Report-Only`. A
 page is one with a playground when its HTML shows `<paidia-playground>`, `<paidia-items>` or a
 code block `upgrade()` turns into one; a page whose elements only a script makes is not checked.
@@ -54,6 +54,27 @@ Two options change what the frames' headers say:
 - `--x-frame-options keep|detach`: `keep` (default) leaves the site's own
   `X-Frame-Options` on the frames, which refuses a frame embedded from another origin;
   `detach` removes it there, so `frame-ancestors` decides.
+
+### The live site
+
+`verify` reads files. A CDN or a proxy in front of the host can drop a header, send it twice, add
+one, or rewrite the HTML, and none of that is in a file. After a deploy, ask the site:
+
+```sh
+paidia verify dist --base /paidia/ --host cloudflare --online https://example.org
+```
+
+The same checks then read the headers the server answers, not the header file's. A site whose
+headers are set elsewhere (a server framework's settings) needs no header file for this. `verify`
+asks for `index.json`, each frame document at its path with and without `.html`, the framed embed's
+page, and each page of `dist` that holds a playground. `index.json` and the framework's documents
+must be the ones in `dist`, byte for byte: otherwise another version is live, or something rewrites
+them.
+
+It only reads: `GET` requests with no cookie, four at a time, each within 20 seconds, and all to
+the origin you give. A redirect to another origin is a failure and is not followed, so give the
+origin your readers see. `lib.checkSite` and `checks.playgrounds-site` have no such option: a build
+has no network.
 
 ## Files from a CDN
 
@@ -181,8 +202,9 @@ documents alone.
 Both read a `_headers` file in the published directory: `headers/_headers`, or the file the
 integration appends to the site's. The frames' rules come after the site's `/*` rule, remove
 the site's policy with `!` and set their own. Cloudflare documents `!`; Netlify's page on custom headers
-(read 2026-12-19) neither names it nor says how two rules for one path combine, so look at what a
-deployed frame document is sent (`curl -I`): a second strict policy there stops the frame. Cloudflare
+(read 2026-12-19) neither names it nor says how two rules for one path combine, so run
+`paidia verify --host netlify --online <origin>` after a deploy ([above](#the-live-site)): a second
+strict policy on a frame document stops the frame. Cloudflare
 Workers static assets refuse a file over 25 MiB; the build splits files over 16 MiB (protocol §1).
 
 On Cloudflare, **one console error per page** appears under a strict policy: Cloudflare's bot
@@ -292,7 +314,7 @@ keep working on the others. It costs that page:
 The rendered rules also take the site's `Cross-Origin-Embedder-Policy` and `Document-Isolation-Policy`
 off the frame documents, and `verify` fails a frame served with either. They cannot take away what is
 added after them: by an edge function or a proxy in front, nginx's `add_header_inherit merge`, or a
-deferred `header` in a Caddy `route` around the snippet. Leave the directory's `frame/` out of each, or
+deferred `header` in a Caddy `route` around the snippet (`verify --online` finds it). Leave the directory's `frame/` out of each, or
 `frame/threads/` may get a header twice and not load.
 
 ## A remote behind the proxy

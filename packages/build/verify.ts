@@ -1,6 +1,6 @@
 /**
  * Checks a site that holds a playgrounds directory, as its host will serve
- * it (docs/plan.md D68): `verifySite(siteDir, { base, host })`, `paidia
+ * it (docs/plan.md D68): `verifySite(siteDir, { base, host, online })`, `paidia
  * verify`, `lib.checkSite`. It reads the site's final header file and applies
  * it as the host does, with no server, by the matcher `paidia serve` uses
  * (`headersAt` of packages/headers):
@@ -47,6 +47,11 @@
  * whose `connect-src` is exactly the list recorded in `index.json`, in the document and
  * in the header, and no `*`; the default frames keep no network source.
  *
+ * With `online`, an origin, the same checks read what the live site answers in place of the header
+ * file (./online.ts): the headers of each frame document, the framed embed's page and each page
+ * that holds a playground, and a page's HTML. The documents and `index.json` must be the
+ * directory's, byte for byte.
+ *
  * Each check is a function of the loaded site that returns findings, so a
  * later check (a `connect-src` source that is a server the site operates,
  * D71) is one more entry of `CHECKS`.
@@ -90,6 +95,7 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
+import { askSite, ORIGIN, siteOrigin } from "./online.ts";
 import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
 
 export interface VerifyOptions
@@ -103,6 +109,39 @@ export interface VerifyOptions
   directory?: string;
   /** Default `cloudflare`. `none`: a host that sends no headers. */
   host?: Host;
+  /**
+   * The origin of the live site (`https://example.org`): what it answers is read in place of the
+   * header file, which may then be absent. Only `GET` requests, to that origin alone.
+   */
+  online?: string;
+}
+
+/** The headers sent at a path, by name. */
+type Sent = Readonly<Record<string, string>>;
+
+/** One path of the site, with what is sent there: by the header file, or online by the server. */
+export interface Served {
+  /** The URL path. */
+  path: string;
+  /** Undefined where the site's files do not say (a page's, for nginx and Caddy) or no answer came. */
+  headers: Sent | undefined;
+  /** Online: why the answer is not this document. */
+  problem?: string | undefined;
+}
+
+/** A frame document or the framed embed's page, at one of its paths. */
+export interface ServedDocument extends Served {
+  name: string;
+  /** The headers that must be the ones the build gives it. */
+  guarded: readonly string[];
+}
+
+/** A page that holds a playground. */
+export interface ServedPage extends Served {
+  /** The policies of its head's meta elements. */
+  metas: readonly string[];
+  /** The one its head begins with. */
+  first: string | undefined;
 }
 
 /** What the checks share: the loaded site. */
@@ -118,7 +157,13 @@ export interface Loaded {
   index: DirectoryIndex;
   data: HeadersData;
   manifests: { path: string; manifest: Manifest }[];
+  /** Empty where nothing says what they are sent with (`none`, or no header file). */
+  documents: readonly ServedDocument[];
+  pages: readonly ServedPage[];
 }
+
+/** The site's files, before what is sent for them is known. */
+type Files = Omit<Loaded, "documents" | "pages">;
 
 export type Check = (loaded: Loaded) => Promise<Finding[]> | Finding[];
 
@@ -145,6 +190,7 @@ const ok = (check: string, message?: string): Finding => ({
   ...(message ? { message } : {}),
 });
 const fail = (check: string, message: string): Finding => ({ check, ok: false, message });
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // ---- the header file, as a host reads it -----------------------------------
 
@@ -256,11 +302,9 @@ const splitPolicies = (value: string): string[] =>
     .map((policy) => policy.trim())
     .filter((policy) => policy !== "");
 
-/** The `Content-Security-Policy` values of headers, whatever the case of their names. */
-const headerPolicies = (headers: Readonly<Record<string, string>>): string[] =>
-  Object.entries(headers)
-    .filter(([name]) => name.toLowerCase() === "content-security-policy")
-    .flatMap(([, value]) => splitPolicies(value));
+/** A header's value, whatever the case of its name. */
+const headerOf = (headers: Sent, header: string): string | undefined =>
+  Object.entries(headers).find(([name]) => name.toLowerCase() === header.toLowerCase())?.[1];
 
 /**
  * Whether a page holds a playground, as its HTML shows it: `<paidia-playground>`,
@@ -567,17 +611,11 @@ const frameReleaseCheck: Check = async ({ dir, index }) => {
  * Pages, for a host that sends no headers: each page that holds a playground
  * has a meta policy first in its head, and one that a browser honours.
  */
-const metaPagesCheck: Check = async ({ site, base, prefix, dir, host }) => {
+const metaPagesCheck: Check = ({ host, pages }) => {
   if (host !== "none") return [];
   const findings: Finding[] = [];
-  let pages = 0;
-  for (const file of await walk(site)) {
-    if (!file.endsWith(".html") || (base !== "/" && join(site, file).startsWith(dir))) continue;
-    const html = await readFile(join(site, file), "utf8");
-    if (!holdsPlayground(html)) continue;
-    pages++;
-    const path = `${prefix}${file}`.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
-    const csp = firstMetaPolicy(html);
+  for (const { path, first: csp, problem } of pages) {
+    if (problem !== undefined) continue; // pagesCheck says so
     if (csp === undefined) {
       findings.push(
         fail(
@@ -600,22 +638,23 @@ const metaPagesCheck: Check = async ({ site, base, prefix, dir, host }) => {
     findings.push(
       ok(
         "page meta policies",
-        pages === 0
+        pages.length === 0
           ? "no page holds a playground"
-          : `${pages} pages carry their policy first in the head, without directives a meta policy ignores`,
+          : `${pages.length} pages carry their policy first in the head, without directives a meta policy ignores`,
       ),
     );
   return findings;
 };
 
 /**
- * `_headers`: there, within the host's limits, with no pattern the host does not take, and
- * detaching no header the host reserves.
+ * `_headers`: there (online, only the answers count), within the host's limits, with no pattern the
+ * host does not take, and detaching no header the host reserves.
  */
-const headersFileCheck: Check = async ({ site, host }) => {
+const headersFileCheck: Check = async ({ site, host, options }) => {
   if (host === "nginx" || host === "caddy" || host === "none") return [];
   const findings: Finding[] = [];
   const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
+  if (text === undefined && options.online !== undefined) return [];
   if (text === undefined)
     return [
       fail("_headers", `the site has no _headers: render it with paidia headers --for ${host}`),
@@ -691,61 +730,65 @@ const FRAME_GUARDED: readonly string[] = [...GUARDED, "Cross-Origin-Embedder-Pol
 const ISOLATED_GUARDED: readonly string[] = [...FRAME_GUARDED, "Cross-Origin-Resource-Policy"];
 
 /**
- * Each frame document and the embed page, as the host serves them: `_headers` applied as the host
- * does, or the nginx and Caddy files' rules (which `renderedFileCheck` holds to `headers.json`, and
- * which match a path once each), carry the guarded headers the build gives them, and only those.
+ * Each frame document and the embed page, as the host serves them, carry the guarded headers the
+ * build gives them, and only those. A host that sends no headers may leave them out, not change them.
  */
 const frameHeadersCheck: Check = async (loaded) => {
-  const { site, dir, base, host, index, data, options } = loaded;
-  if (host === "none") return [];
-  let served: readonly Rule[];
-  if (host === "nginx" || host === "caddy") served = rulesFor(data, { base, ...pick(options) });
-  else {
-    const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
-    if (text === undefined) return []; // headersFileCheck says so
-    served = parseHeadersFile(text).blocks;
-  }
+  const { host, options, documents } = loaded;
+  if (documents.length === 0) return []; // headersFileCheck says so, or the host sends none
   const expected = await builtRules(loaded);
   const findings: Finding[] = [];
-  const documents = listedFrames(index).map(({ policy, path, isolated }) => ({
-    name: `frame ${policy}`,
-    guarded: isolated ? ISOLATED_GUARDED : FRAME_GUARDED,
-    paths: [`${base}${path}`, `${base}${path}`.replace(/\.html$/, "")],
-  }));
-  if ((await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile())
-    documents.push({
-      name: "embed page",
-      guarded: GUARDED,
-      paths: [`${base}embed/`, `${base}embed/index.html`],
-    });
-  for (const { name: document, guarded, paths } of documents)
-    for (const at of paths) {
-      const headers = headersAt(at, served);
-      const want = headersAt(at, expected);
-      const name = `${document} at ${at}`;
-      const csp = headers["Content-Security-Policy"];
-      if (csp === undefined) findings.push(fail(name, "is served with no Content-Security-Policy"));
-      else if ((csp.match(/default-src/g) ?? []).length !== 1)
-        findings.push(fail(name, `is served with more than one policy: ${csp.slice(0, 80)}…`));
-      for (const header of guarded)
-        if (csp !== undefined && headers[header] !== want[header])
-          findings.push(
-            fail(
-              name,
-              `is served with a ${header} other than its own: ${(headers[header] ?? "none").slice(0, 80)}…`,
-            ),
-          );
-      const frameOptions = headers["X-Frame-Options"];
-      if (frameOptions !== undefined && options.xFrameOptions !== "detach")
-        findings.push({
-          check: name,
-          ok: true,
-          message: `also sent X-Frame-Options: ${frameOptions}; browsers ignore it beside frame-ancestors, and --x-frame-options detach removes it`,
-        });
+  for (const { name: document, path, guarded, headers, problem } of documents) {
+    const name = `${document} at ${path}`;
+    if (problem !== undefined) findings.push(fail(name, problem));
+    if (headers === undefined) continue;
+    const want = headersAt(path, expected);
+    const csp = headerOf(headers, "Content-Security-Policy");
+    if (csp === undefined && host !== "none")
+      findings.push(fail(name, "is served with no Content-Security-Policy"));
+    else if (csp !== undefined && (csp.match(/default-src/g) ?? []).length !== 1)
+      findings.push(fail(name, `is served with more than one policy: ${csp.slice(0, 80)}…`));
+    for (const header of guarded) {
+      const value = headerOf(headers, header);
+      if ((host === "none" ? value : csp) !== undefined && value !== want[header])
+        findings.push(
+          fail(
+            name,
+            `is served with a ${header} other than its own: ${(value ?? "none").slice(0, 80)}…`,
+          ),
+        );
     }
+    const frameOptions = headerOf(headers, "X-Frame-Options");
+    if (frameOptions === undefined) continue;
+    if (options.xFrameOptions === "detach")
+      findings.push(
+        fail(
+          name,
+          `is sent X-Frame-Options: ${frameOptions}, which --x-frame-options detach removes`,
+        ),
+      );
+    else if (csp !== undefined)
+      findings.push({
+        check: name,
+        ok: true,
+        message: `also sent X-Frame-Options: ${frameOptions}; browsers ignore it beside frame-ancestors, and --x-frame-options detach removes it`,
+      });
+    else if (/\bdeny\b/i.test(frameOptions))
+      findings.push(
+        fail(
+          name,
+          `is sent X-Frame-Options: ${frameOptions} and no frame-ancestors, which would override it: no page can hold the frame`,
+        ),
+      );
+  }
   if (!findings.some((f) => !f.ok))
     findings.push(
-      ok(`frame headers (${host})`, "each frame and the embed page has exactly its own policy"),
+      ok(
+        `frame headers (${options.online ?? host})`,
+        host === "none"
+          ? "no frame and no embed page is sent a policy other than its own"
+          : "each frame and the embed page has exactly its own policy",
+      ),
     );
   return findings;
 };
@@ -757,6 +800,7 @@ const renderedFileCheck: Check = async ({ dir, base, host, data, options }) => {
   const list = rulesFor(data, { base, ...pick(options) });
   const want = host === "nginx" ? toNginx(list) : toCaddy(list);
   const got = await readFile(join(dir, "headers", name), "utf8").catch(() => undefined);
+  if (got === undefined && options.online !== undefined) return []; // the answers say
   if (got === undefined)
     return [
       fail(
@@ -809,26 +853,18 @@ const UNLIMITED =
  * server's own (nginx, Caddy), only its meta policies are read, and a page that none of them
  * limits is a warning.
  */
-const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
+const pagesCheck: Check = ({ host, data, pages }) => {
   const findings: Finding[] = [];
-  const headerFile =
-    host === "cloudflare" || host === "netlify"
-      ? parseHeadersFile(await readFile(join(site, "_headers"), "utf8").catch(() => ""))
-      : undefined;
-  // Where every policy the page meets is read here (not nginx's or Caddy's own for pages).
-  const known = headerFile !== undefined || host === "none";
-  let pages = 0;
   const unread: string[] = [];
-  for (const file of await walk(site)) {
-    if (!file.endsWith(".html") || (base !== "/" && join(site, file).startsWith(dir))) continue;
-    const html = await readFile(join(site, file), "utf8");
-    if (!holdsPlayground(html)) continue;
-    pages++;
-    const path = `${prefix}${file}`.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+  for (const { path, headers, metas, problem } of pages) {
+    if (problem !== undefined) {
+      findings.push(fail(`page ${path}`, problem));
+      continue;
+    }
     // Each rule's value and each comma-separated policy in it is a policy of its own.
     const policies = [
-      ...(headerFile ? headerPolicies(headersAt(path, headerFile.blocks)) : []),
-      ...pageMetaPolicies(html),
+      ...splitPolicies(headerOf(headers ?? {}, "Content-Security-Policy") ?? ""),
+      ...metas,
     ];
     for (const policy of policies)
       for (const [directive, sources] of Object.entries(data.page))
@@ -841,7 +877,7 @@ const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
     // policy on a host that sends no headers already fails for that (`metaPagesCheck`).
     const limits = policies.map(frameLimit);
     if (limits.includes("limited") || (host === "none" && policies.length === 0)) continue;
-    if (!known) unread.push(path);
+    if (headers === undefined) unread.push(path);
     else {
       const open = limits.find((l) => typeof l === "object");
       findings.push(
@@ -858,9 +894,9 @@ const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
     findings.push(
       ok(
         "pages",
-        pages === 0
+        pages.length === 0
           ? "no page holds a playground"
-          : `${pages} pages allow the playgrounds' sources and limit where a frame loads from`,
+          : `${pages.length} pages allow the playgrounds' sources and limit where a frame loads from`,
       ),
     );
   if (unread.length > 0)
@@ -868,7 +904,7 @@ const pagesCheck: Check = async ({ site, base, prefix, dir, host, data }) => {
       check: "pages' headers",
       ok: true,
       warning: true,
-      message: `${host} sends the pages' headers from its own configuration, which verify does not read: the policy of ${unread.join(", ")} needs frame-src (or child-src, default-src) without a source that allows any host (docs/hosts.md)`,
+      message: `${host} sends the pages' headers from its own configuration, which verify reads only from the live site (--online): the policy of ${unread.join(", ")} needs frame-src (or child-src, default-src) without a source that allows any host (docs/hosts.md)`,
     });
   return findings;
 };
@@ -908,15 +944,155 @@ export const CHECKS: readonly Check[] = [
   metaPagesCheck,
 ];
 
+// ---- what is sent, by the site's files or by the server ----------------------------
+
+/**
+ * The rules of the site's header file: `_headers`, or for nginx and Caddy what `headers.json`
+ * renders (`renderedFileCheck` holds the file to it), which has the directory's paths only.
+ */
+async function fileRules(files: Files): Promise<readonly Rule[] | undefined> {
+  const { site, host, base, data, options } = files;
+  if (host === "nginx" || host === "caddy") return rulesFor(data, { base, ...pick(options) });
+  if (host === "none") return undefined;
+  const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
+  return text === undefined ? undefined : parseHeadersFile(text).blocks;
+}
+
+/** Each frame document and the framed embed's page: its file, and its paths, first the one a page opens. */
+async function documentsOf({ dir, base, index }: Files) {
+  const found = listedFrames(index).map(({ policy, path, isolated }) => ({
+    name: `frame ${policy}`,
+    file: path,
+    guarded: isolated ? ISOLATED_GUARDED : FRAME_GUARDED,
+    paths: [`${base}${path}`, `${base}${path}`.replace(/\.html$/, "")],
+  }));
+  if ((await stat(join(dir, "embed", "index.html")).catch(() => undefined))?.isFile())
+    found.push({
+      name: "embed page",
+      file: "embed/index.html",
+      guarded: GUARDED,
+      paths: [`${base}embed/`, `${base}embed/index.html`],
+    });
+  return found;
+}
+
+/** Each page that holds a playground: its HTML, its URL path, and what to ask a server for, in order. */
+async function* pagesOf({ site, dir, base, prefix }: Files) {
+  /** Where a host with clean URLs serves a file. */
+  const clean = (path: string) => path.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+  for (const file of await walk(site)) {
+    if (!file.endsWith(".html") || (base !== "/" && join(site, file).startsWith(dir))) continue;
+    const html = await readFile(join(site, file), "utf8");
+    if (!holdsPlayground(html)) continue;
+    const url = `${prefix}${encodeURI(file).replace(/[?#]/g, encodeURIComponent)}`;
+    yield { html, path: clean(`${prefix}${file}`), urls: [clean(url), url] };
+  }
+}
+
+/** The policies a page's HTML holds. */
+const policiesOf = (html: string) => ({
+  metas: pageMetaPolicies(html),
+  first: firstMetaPolicy(html),
+});
+
+/** What is sent, and what was found in reading it. */
+type Reading = Pick<Loaded, "documents" | "pages"> & { findings: Finding[] };
+
+/** What the site's own files say is sent. */
+async function servedByFiles(files: Files): Promise<Reading> {
+  const rules = await fileRules(files);
+  const documents = rules
+    ? (await documentsOf(files)).flatMap(({ name, guarded, paths }) =>
+        paths.map((path) => ({ name, guarded, path, headers: headersAt(path, rules) })),
+      )
+    : [];
+  // A page's headers are nginx's and Caddy's own configuration, which no file here holds.
+  const known = files.host !== "nginx" && files.host !== "caddy";
+  const pages: ServedPage[] = [];
+  for await (const { html, path } of pagesOf(files)) {
+    const headers = known ? headersAt(path, rules ?? []) : undefined;
+    pages.push({ path, headers, ...policiesOf(html) });
+  }
+  return { documents, pages, findings: [] };
+}
+
+/** What the live site at `origin` answers. An error where it does not answer `index.json`. */
+async function servedByServer(files: Files, origin: string): Promise<Reading> {
+  const { dir, base } = files;
+  const request = askSite(origin);
+  /** The answer to `url`; why there is none, or none of use, as its `problem`. */
+  const ask = async (url: string) => {
+    try {
+      const { status, headers, body } = await request(url);
+      return status === 200
+        ? { headers, body }
+        : { headers: undefined, problem: `is answered with status ${status}` };
+    } catch (error) {
+      return { headers: undefined, problem: messageOf(error), failed: true };
+    }
+  };
+  /** Why `body` is not the directory's `file`; that it has none is another check's finding. */
+  const differs = async (file: string, body: Buffer) => {
+    const own = await readFile(join(dir, file)).catch(() => undefined);
+    return own === undefined || own.equals(body)
+      ? undefined
+      : `is not the directory's ${file}, byte for byte: another version is live, or something in front of the site rewrites it`;
+  };
+
+  // First alone: a site that does not answer it is not asked for the rest.
+  const at = `${base}index.json`;
+  const index = await ask(at);
+  if (index.body === undefined) throw new Error(`${origin}${at} ${index.problem}`);
+  const other = await differs("index.json", index.body);
+
+  const documents = (await documentsOf(files)).flatMap(({ name, file, guarded, paths }) =>
+    paths.map(async (path, i): Promise<ServedDocument[]> => {
+      const { headers, body, problem: none, failed } = await ask(path);
+      const problem = none ?? (body && (await differs(file, body)));
+      // Not every host serves the second path: only an answer that is the document counts there.
+      return i > 0 && problem !== undefined && !failed
+        ? []
+        : [{ name, guarded, path, headers, problem }];
+    }),
+  );
+
+  /** A page as the first of its URLs answers it that gives one with a playground. */
+  const page = async (path: string, urls: readonly string[]): Promise<ServedPage> => {
+    const problems: string[] = [];
+    for (const url of urls) {
+      const { headers, body, problem, failed } = await ask(url);
+      const html = body?.toString("utf8") ?? "";
+      if (holdsPlayground(html)) return { path, headers, ...policiesOf(html) };
+      problems.push(problem ?? "is answered with no playground on it: another version is live");
+      if (failed) break;
+    }
+    return { path, headers: undefined, ...policiesOf(""), problem: problems[0] };
+  };
+  const pages: Promise<ServedPage>[] = [];
+  for await (const { path, urls } of pagesOf(files)) pages.push(page(path, urls));
+
+  return {
+    documents: (await Promise.all(documents)).flat(),
+    pages: await Promise.all(pages),
+    findings: [
+      other === undefined
+        ? ok(`index.json at ${at}`, "the server answers the directory's, byte for byte")
+        : fail(`index.json at ${at}`, other),
+    ],
+  };
+}
+
 /** Loads the directory and runs every check. */
 export async function verifySite(siteDir: string, options: VerifyOptions): Promise<Finding[]> {
   const host = options.host ?? "cloudflare";
   if (!HOSTS.includes(host)) throw new Error(`unknown host ${host}: ${HOSTS.join(", ")}`);
+  const origin = options.online === undefined ? undefined : siteOrigin(options.online);
+  if (options.online !== undefined && origin === undefined)
+    throw new TypeError(`verifySite: online is not ${ORIGIN}`);
   const base = normaliseBase(options.base);
   const directory = options.directory === undefined ? base : normaliseBase(options.directory);
   const dir = join(siteDir, directory);
   const prefix = base.endsWith(directory) ? base.slice(0, base.length - directory.length + 1) : "/";
-  let loaded: Loaded;
   try {
     const index = validateIndex(JSON.parse(await readFile(join(dir, "index.json"), "utf8")));
     const data = validateHeadersData(JSON.parse(await readFile(join(dir, "headers.json"), "utf8")));
@@ -932,13 +1108,14 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
       if (result.ok) manifests.push({ path: entry.path, manifest: result.value });
       else problems.push(fail(`manifest ${entry.id}`, formatIssues(result.issues)));
     }
-    loaded = { site: siteDir, dir, base, prefix, host, options, index, data, manifests };
-    const findings = [...problems];
+    const files = { site: siteDir, dir, base, prefix, host, options, index, data, manifests };
+    const { documents, pages, findings } =
+      origin === undefined ? await servedByFiles(files) : await servedByServer(files, origin);
+    findings.unshift(...problems);
+    const loaded: Loaded = { ...files, documents, pages };
     for (const check of CHECKS) findings.push(...(await check(loaded)));
     return findings;
   } catch (error) {
-    return [
-      fail(`the directory at ${base}`, error instanceof Error ? error.message : String(error)),
-    ];
+    return [fail(`the directory at ${base}`, messageOf(error))];
   }
 }

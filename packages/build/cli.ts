@@ -1150,7 +1150,7 @@ const VERIFY = command({
   summary: "Checks a built site that holds a playgrounds directory, as its host serves it.",
   args: ["<site-dir> --base <base>"],
   details:
-    "Reads the site's header file and applies it as the host does (packages/build/verify.ts,\ndocs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages or that\nlimits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), a\nmissing blob, and a rule the host would refuse.",
+    "Reads the site's header file and applies it as the host does (packages/build/verify.ts,\ndocs/hosts.md). It fails on a frame with no policy or two, a frame document that is not the\nframework's, a page policy that does not allow the sources `headers.json` lists for pages or that\nlimits no frame (no `frame-src`, `child-src` or `default-src`, or one that allows any host), a\nmissing blob, and a rule the host would refuse. With --online it asks the live site instead of\nreading the header file, and also fails on a document that is not the directory's.",
   options: {
     base: {
       type: "string",
@@ -1163,6 +1163,12 @@ const VERIFY = command({
       description:
         "The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75).",
     },
+    online: {
+      type: "string",
+      value: "<origin>",
+      description:
+        "Ask the live site at <origin> (`https://example.org`) for `index.json`, each frame document, the framed embed's page and each page with a playground: the same checks read the headers it answers, and `index.json` and the framework's documents must be the directory's, byte for byte. Only `GET` requests with no cookie, to that origin alone.",
+    },
     ...RENDER_OPTIONS,
   },
   async run({ positionals, values }, io) {
@@ -1172,9 +1178,13 @@ const VERIFY = command({
     const host = (values.host ?? "cloudflare") as Host;
     if (!HOSTS.includes(host)) throw new UsageError(`unknown host ${host}`);
     const render = renderOptions(values);
+    const { ORIGIN, siteOrigin } = await import("./online.ts");
+    if (values.online !== undefined && siteOrigin(values.online) === undefined)
+      throw new UsageError(`--online takes ${ORIGIN}`);
+    const online = values.online === undefined ? {} : { online: values.online };
     const { verifySite } = await import("./verify.ts");
     const { report } = await import("../conformance/findings.ts");
-    const findings = await verifySite(site, { base: values.base, host, ...render });
+    const findings = await verifySite(site, { base: values.base, host, ...online, ...render });
     io.out(report(findings));
     const failed = findings.filter((f) => !f.ok).length;
     io.out(failed === 0 ? `\n${findings.length} checks passed` : `\n${failed} checks failed`);

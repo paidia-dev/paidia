@@ -620,7 +620,8 @@ static bool Matches(string pattern, string path) =>
 ```
 
 The JSON keys are `path`, `name` and `value`; configure the deserializer to ignore case.
-Run `paidia verify` on the built directory, and open a frame's URL once to confirm its policy.
+After a deploy, run `paidia verify <site-dir> --base <base> --online <origin>`: it asks the server for
+each frame document and checks the headers it answers ([hosts.md](hosts.md#the-live-site)).
 
 ## Front ends in other languages
 
