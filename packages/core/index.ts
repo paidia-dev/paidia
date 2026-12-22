@@ -48,6 +48,7 @@ export {
 } from "../kernel/index.ts";
 export type { Catalogue } from "../data/messages.ts";
 export type { Prefix } from "../data/prefix.ts";
+export type { Preload, PreloadStage } from "../data/preload.ts";
 export type { Position, Renderers } from "../protocol/index.ts";
 export type { RangeInput } from "../data/snapshot.ts";
 export type {
@@ -179,6 +180,7 @@ export type { DiffKind, DiffLine, LineDiff } from "./diff.ts";
 export { type LspApi, lsp as lspFeature } from "./features/lsp.ts";
 export { type MarksApi, marks as marksFeature } from "./features/marks.ts";
 export { type NotesApi, notes as notesFeature } from "./features/notes.ts";
+export { type PreloadApi, preload as preloadFeature } from "./features/preload.ts";
 export { type RemoteApi, remote as remoteFeature } from "./features/remote.ts";
 export { type SessionApi, session as sessionFeature } from "./features/session.ts";
 export { type ShareApi, share as shareFeature } from "./features/share.ts";

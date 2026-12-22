@@ -37,6 +37,7 @@ const CORE_EXPORTS = [
   "marksFeature",
   "noStorage",
   "notesFeature",
+  "preloadFeature",
   "remoteFeature",
   "sessionFeature",
   "setDefaultStyles",

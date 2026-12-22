@@ -8,6 +8,7 @@ import type { By, EditorExtensionsSource, VariantOption } from "../../kernel/ind
 import type { RemovedLine } from "../../data/diff-fence.ts";
 import type { Marker } from "../../data/fence.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
+import type { Preload } from "../../data/preload.ts";
 import type {
   CodeRange,
   Fallback,
@@ -563,6 +564,13 @@ export interface PlaygroundOptions {
    * `code` is what the markup said when the element was parsed.
    */
   autorun?: { readonly near: Element; readonly code: string };
+  /**
+   * Make the language ready behind the page (D175): once it has loaded and the browser is idle, one
+   * playground after the other in document order. `"files"` downloads what a press of Run would;
+   * `"engine"` then starts it, waiting and told nothing, one on a page at a time. Default
+   * `configure({ defaults: { preload } })`, else `"none"`. The site's choice, never content's.
+   */
+  preload?: Preload;
   live?: Live;
   /** This playground's name in share links: `#pg.<share>=…` fills it. Without it, none. */
   share?: string;
@@ -696,6 +704,7 @@ export type PlaygroundUpdate = {
     | "disable"
     | "keymap"
     | "live"
+    | "preload"
     | "markers"
     | "bands"
     | "removed"

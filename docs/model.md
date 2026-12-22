@@ -77,10 +77,12 @@ pg.use(storageFeature);
 
 The features `@paidia/core` exports, each as `<name>Feature` with its API type (`LspApi`, …): `argv`,
 `autorun`, `cells`, `degradations`, `diff`, `examples`, `follow`, `input`, `input-live`
-(`inputLiveFeature`), `lsp`, `marks`, `notes`, `remote`, `session`, `share`, `steps` and `storage`.
+(`inputLiveFeature`), `lsp`, `marks`, `notes`, `preload`, `remote`, `session`, `share`, `steps` and
+`storage`.
 They are all of `FeatureApis`, so `await pg.feature("diff")` and `await pg.feature("session")`
 type-check. A bare model reads an option only once the feature that reads it is in: `notes`,
-`after` and `files` take `notesFeature`, `followDelay` takes `followFeature`; `features` (the
+`after` and `files` take `notesFeature`, `followDelay` takes `followFeature`, `preload` takes
+`preloadFeature`; `features` (the
 site's, by name) is `createPlayground()`'s alone. A bare model's snapshot type has every
 built-in feature's keys as optional (`CoreSnapshot`, the same as `PlaygroundCoreSnapshot`):
 `pg.snapshot.diagnostics` is there once `use(lspFeature)` installed `lsp`, `undefined` before.
@@ -105,6 +107,14 @@ and the item's `id` (D95). A site's item view (`defineItemView`, below) gets the
 catalogue and `foreign`, a `SiteItemCtx`: `language` (the package that produced the item),
 `translator`, `linker`, `output`, the item's actions (`act`) and `feature(name)`, so a view of its
 own tags kind calls `ctx.feature("steps")?.inspect(ctx.output, item.id, tag)`.
+
+## Ready ahead of the reader
+
+`await pg.preload("files")` downloads what the next Run would, now; `"engine"` then starts it and
+leaves it waiting, told nothing of the document. Both resolve with whether it is ready, `false` where
+the page or the browser does not let it, and never reject; Run works either way. The option
+`preload` asks for the same behind the page, once it is idle, one playground after the other. What it
+costs your visitors and when not to: [sites.md](sites.md#ready-before-the-reader-gets-there).
 
 ## Queries without a view
 

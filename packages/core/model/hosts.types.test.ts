@@ -5,7 +5,8 @@
  */
 import type { Extension } from "@codemirror/state";
 import { describe, expectTypeOf, it } from "vitest";
-import type { By, EngineState } from "../../kernel/index.ts";
+import type { PreloadStage } from "../../data/preload.ts";
+import type { By, EngineState, Prepared } from "../../kernel/index.ts";
 import {
   type Deferred,
   type Manifest,
@@ -485,6 +486,7 @@ describe("the core's own features", () => {
       sync(by: By): Promise<void>;
       told(): number | undefined;
       engineId(): number | undefined;
+      prepare(stage: PreloadStage): Promise<Prepared>;
       onMove(leave: () => void, arrive: () => void): Disposer;
       hold(question: (start: CoreStartQuestion) => boolean): Disposer;
     }>();

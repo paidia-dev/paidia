@@ -11,7 +11,8 @@
  * new member is a change of its own, read a second time for security.
  */
 
-import type { By, EngineState, RemoteFacts } from "../../kernel/index.ts";
+import type { PreloadStage } from "../../data/preload.ts";
+import type { By, EngineState, Prepared, RemoteFacts } from "../../kernel/index.ts";
 import type { Role } from "../../protocol/index.ts";
 import type { LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
@@ -205,6 +206,11 @@ export interface CorePort {
    * package is loaded.
    */
   engineId(): number | undefined;
+  /**
+   * `model.preload` with what came of it: `again` settles when it is worth asking again (D175). The
+   * page's queue of playgrounds to make ready asks for it.
+   */
+  prepare(stage: PreloadStage): Promise<Prepared>;
   /**
    * Follows the playground from engine to engine, as its code's provenance moves it: `leave` runs
    * while the connection to the engine it goes from is still open, so a message still reaches that

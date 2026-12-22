@@ -5,6 +5,7 @@
  * of when no editor session holds it.
  */
 
+import type { PreloadStage } from "../../data/preload.ts";
 import {
   type By,
   type Connection,
@@ -13,6 +14,7 @@ import {
   isAutorun,
   onConfigure,
   open,
+  type Prepared,
   settings,
 } from "../../kernel/index.ts";
 import {
@@ -174,9 +176,12 @@ function bind(me: Parts, conn: Connection): void {
   const offState = conn.onState((s) => engineChanged(me, conn, s));
   // What Run says of the package follows the page's settings until its first start (D160).
   const offSettings = onConfigure(() => refresh(me));
+  // And what came ahead of that start (D175).
+  const offDownload = conn.onDownload(() => refresh(me));
   me.session.offEngine = () => {
     offState();
     offSettings();
+    offDownload();
   };
   engineChanged(me, conn, conn.state);
 }
@@ -447,6 +452,26 @@ function roles(me: Parts): Role[] {
  */
 function startRoles(me: Parts, l: Connection): Role[] {
   return reachesRemote(l, "lsp") ? ["outputs"] : roles(me);
+}
+
+/**
+ * Makes the playground ready ahead of the reader (D175): what a press of Run would start
+ * (`startRoles`), and no more. The rules of when it may are the kernel's (`Connection.preload`),
+ * which is told whether the playground is still in the page.
+ */
+export async function preload(me: Parts, stage: PreloadStage): Promise<Prepared> {
+  try {
+    await me.session.ready;
+    // A share link or a stored program may be someone else's: it goes to an engine of its own.
+    await me.document.loaded;
+    const l = await placed(me);
+    if (me.disposed) return { ready: false };
+    const element = me.options.element as Partial<Element> | undefined;
+    const there = () => !me.disposed && element?.isConnected !== false;
+    return await l.preload(stage, startRoles(me, l), there);
+  } catch {
+    return { ready: false };
+  }
 }
 
 /**

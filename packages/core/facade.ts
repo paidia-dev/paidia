@@ -5,6 +5,7 @@
  * loads it; a bundler that imports `createModel` instead holds the core and the features it names.
  */
 
+import type { PreloadStage } from "../data/preload.ts";
 import { type By, type CatalogView, siteSettings } from "../kernel/index.ts";
 import { own } from "../protocol/freeze.ts";
 import type { OutputDecl, Range } from "../protocol/index.ts";
@@ -28,6 +29,7 @@ import type {} from "./features/diff.ts";
 import type {} from "./features/cells.ts";
 import type {} from "./features/remote.ts";
 import type {} from "./features/autorun.ts";
+import type {} from "./features/preload.ts";
 import type {} from "./features/degradations.ts";
 import type {} from "./features/input.ts";
 import type {} from "./features/input-live.ts";
@@ -154,6 +156,14 @@ export interface PlaygroundCore extends EventTarget {
   insertText(text: string, options?: { at?: "cursor" | "end" }): Promise<boolean>;
   /** Starts the engine and the language server; no output. `by`: the press of an Activate control (D115). */
   activate(options?: { by?: By }): Promise<void>;
+  /**
+   * Makes the language ready ahead of the reader, now (D175): `files` downloads what a press of Run
+   * would, `engine` then starts it and leaves it waiting, told nothing of the page and shown
+   * nowhere. Resolves with whether it is ready, or was started meanwhile; `false` where the page or
+   * the browser does not let it (foreign code, a remote, Save-Data, another engine that waits,
+   * `sandbox.autorun: "off"`), or a file did not come. It never rejects, and Run works as without it.
+   */
+  preload(stage: PreloadStage): Promise<boolean>;
   run(outputs?: string | readonly string[], options?: RunOptions): Run;
   /** An item's button (D115: `by` is the press that caused it; a foreign document needs a press on a control that names the act). */
   act(
@@ -194,7 +204,7 @@ export interface PlaygroundCore extends EventTarget {
   progressOf(output: string): { step?: string; since?: number };
   /** Switches the editor's key bindings. */
   setKeymap(keymap: Keymap): void;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`, `markers`, `bands`, `removed`, `argv`, `inputs`. */
+  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`. */
   update(changes: PlaygroundUpdate): void;
   /** The API of the feature `name`, loading a built-in one first (`lsp`, `marks`, `storage`, …); a site's is the one it installed. */
   feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
@@ -293,6 +303,7 @@ class PlaygroundFacade extends Model implements Playground {
     super.update(changes);
     if ("markers" in changes || "bands" in changes || "removed" in changes)
       void this.feature("marks").then((f) => f.configure());
+    if ("preload" in changes) void this.feature("preload").then((f) => f.follow());
     if ("storage" in changes || "storageKey" in changes)
       void this.feature("storage").then((f) => f.updated(changes));
   }

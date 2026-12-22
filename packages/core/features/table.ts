@@ -7,7 +7,13 @@
  * The rows are in the order of their names. A feature that loads on a declared condition says it
  * in `when`; one loaded only when something asks for its API (`feature(name)`) says nothing.
  */
-import { type FeatureDeclarations, type Placement, siteSettings } from "../../kernel/index.ts";
+import { preloads } from "../../data/preload.ts";
+import {
+  type FeatureDeclarations,
+  type Placement,
+  settings,
+  siteSettings,
+} from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
 import { declaredFeatures, type Manifest } from "../../protocol/index.ts";
 import { stepsIn, variantsAt } from "../../protocol/roles.ts";
@@ -135,6 +141,12 @@ export const FEATURES: readonly AnyFeatureRow[] = [
       option: (o) => o.notes !== undefined || o.after !== undefined || o.files !== undefined,
     },
     load: () => import("./notes.ts").then((m) => m.notes),
+  },
+  {
+    name: "preload",
+    // The site wants the language ready ahead of the reader (D175): no other playground loads it.
+    when: { option: (o) => preloads(o.preload, settings().defaults.preload) !== undefined },
+    load: () => import("./preload.ts").then((m) => m.preload),
   },
   {
     name: "remote",

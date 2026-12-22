@@ -34,6 +34,7 @@
  * taking it first, as `me`.
  */
 
+import type { PreloadStage } from "../../data/preload.ts";
 import { SESSION_NAME } from "../../data/attributes.ts";
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
 import { type By, type CatalogView, catalog, checkVariant } from "../../kernel/index.ts";
@@ -96,7 +97,7 @@ import {
   snapshotOf,
 } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
-import { activate, connectEngine, language, SessionState, unnameAll } from "./session.ts";
+import { activate, connectEngine, language, preload, SessionState, unnameAll } from "./session.ts";
 import { trackSince } from "./since.ts";
 import {
   type CoreSnapshot,
@@ -430,6 +431,10 @@ export class Model extends EventTarget {
 
   activate(options: { by?: By } = {}): Promise<void> {
     return activate(this.#m, options);
+  }
+
+  async preload(stage: PreloadStage): Promise<boolean> {
+    return (await preload(this.#m, stage)).ready;
   }
 
   run(outputs?: string | readonly string[], options: RunOptions = {}): Run {

@@ -93,6 +93,35 @@ class FakeEngine {
   }
 }
 
+describe("a language made ready ahead of the reader (D175)", () => {
+  it("asks for what a press of Run would start, and never rejects", async () => {
+    const engine = Object.assign(new FakeEngine(), {
+      preload: vi.fn(async () => ({ ready: true })),
+      onDownload: () => () => {},
+    });
+    const served = {
+      ...toy,
+      workers: [{ id: "w", serves: ["outputs", "lsp"], variants: [] }],
+    } as unknown as Manifest;
+    fakes.set(
+      "ahead",
+      fakeRegistry(async () => fakeLanguage({ manifest: served, engine })),
+    );
+    fakes.set(
+      "gone",
+      fakeRegistry(() => Promise.reject(new Error("no such package"))),
+    );
+    const of = (scope: string) => createModel({ language: "toy", code: "a", scope });
+    const [model, gone] = [of("ahead"), of("gone")];
+    models.push(model, gone);
+    expect(await model.preload("engine")).toBe(true);
+    // The server is the editor's, and this model has none: what a run needs is all there is.
+    expect(engine.preload.mock.calls).toEqual([["engine", ["outputs"], expect.any(Function)]]);
+    expect(model.state.engine).toBe("idle");
+    expect(await gone.preload("files")).toBe(false);
+  });
+});
+
 describe("the engine's error", () => {
   it("goes when what failed works again: after a restart, and after a start that failed", async () => {
     const engine = new FakeEngine();

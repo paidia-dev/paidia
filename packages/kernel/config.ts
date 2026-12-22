@@ -14,6 +14,7 @@
  * along `site`, `notice`, `ask`; any other change is `sandbox-frozen`.
  */
 import type { Catalogue } from "../data/messages.ts";
+import { type Preload, PRELOADS } from "../data/preload.ts";
 import { type VariantOption, variantOption } from "../data/variant.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { freeze, own } from "../protocol/freeze.ts";
@@ -174,8 +175,9 @@ export interface ConfigureOptions {
   /**
    * What an element does when the page does not say (D118): `editor`, the rung of a playground
    * with no `editor` attribute, and the rung the Edit control raises `none` to; `autorun`,
-   * the mark of every playground (D123). Changeable after the first engine: these only
-   * choose how much a page draws.
+   * the mark of every playground (D123); `preload`, what is made ready behind the page of a
+   * playground with no `preload` attribute (D175). Changeable after the first engine: these
+   * choose what a page draws and what it asks for early, never what may run.
    */
   defaults?: Defaults;
   /**
@@ -251,6 +253,12 @@ export interface Defaults {
   editor?: "none" | "plain" | "basic" | "full";
   /** Mark every playground to run when it comes near (D123): the page's own text only, refused by `sandbox.autorun: "off"`. */
   autorun?: boolean;
+  /**
+   * Make the language of every playground with no `preload` of its own ready behind the page (D175):
+   * `"files"` downloads it, `"engine"` also starts one, waiting (refused by `sandbox.autorun:
+   * "off"`). `"none"` where unset: every visitor pays for it, also one who never runs anything.
+   */
+  preload?: Preload;
 }
 
 /**
@@ -421,6 +429,7 @@ const defaultsSchema = freeze(
       (v) => `${v} must be "none", "plain", "basic" or "full"`,
     ),
     autorun: setting("autorun", boolean(), (v) => `${v} must be true or false`),
+    preload: setting("preload", oneOf(PRELOADS), (v) => `${v} must be "none", "files" or "engine"`),
   }),
 );
 

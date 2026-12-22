@@ -61,6 +61,7 @@ import {
   placed,
   placeEngine,
   nameHost,
+  preload,
   remoteNow,
   sessionIs,
   syncForCheck,
@@ -593,6 +594,7 @@ function port(me: Parts): CorePort {
     },
     sync: (by) => syncForCheck(me, by),
     engineId: () => me.session.conn?.engineId,
+    prepare: (stage) => preload(me, stage),
     onMove: (leave, arrive) => {
       const offs = [hook(me.hosts.hooks.leave, leave), hook(me.hosts.hooks.bind, () => arrive())];
       if (me.session.conn && !me.session.placing) arrive();

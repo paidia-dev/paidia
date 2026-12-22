@@ -26,6 +26,7 @@ const NAMES: Record<keyof FeatureApis, true> = {
   lsp: true,
   marks: true,
   notes: true,
+  preload: true,
   remote: true,
   session: true,
   share: true,
