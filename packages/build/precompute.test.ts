@@ -221,13 +221,21 @@ describe("outputs computed at build time", () => {
   it("send the files beside the code and the text after it to a worker that names files, and fail the build for one that does not (D96)", async () => {
     const block =
       '<paidia-playground id="f" language="echo" notes precompute>x<template data-file="lib.echo">lib\n</template><template data-after>tail</template></paidia-playground>';
-    const dir = await playgrounds(";;");
+    // It prints what it was told with the document too, as on a page (D179).
+    const dir = await playgrounds(";;", (s) =>
+      s.replace(
+        "if (m.params.stdin !== undefined) text",
+        'var c = contexts[m.params.textDocument.uri]; text += "[told " + [c.firstLine, c.codeStart, c.afterLength, c.files[0].name] + "]"; $&',
+      ),
+    );
     const site = await mkdtemp(join(tmpdir(), "site-"));
     await writeFile(join(site, "index.html"), block);
     await precomputeSite(site, { playgrounds: dir, timeoutMs: 20_000 });
     // The echo package prints its document (the text after the code in it) and each context it was sent.
     const html = await readFile(join(site, "index.html"), "utf8");
-    expect(html).toContain("x\\n;;\\ntail\\n\\n[file lib.echo: 4]\\n[after after: 4]");
+    expect(html).toContain(
+      "x\\n;;\\ntail\\n\\n[file lib.echo: 4]\\n[after after: 4][told 0,0,9,lib.echo]",
+    );
 
     // A path that climbs out, and a package whose workers name no feature: the build fails, the page stays.
     for (const [page, edit, why] of [

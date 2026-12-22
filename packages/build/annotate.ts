@@ -32,7 +32,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hoverText, type PackageClient } from "../conformance/index.ts";
-import { composeChain } from "../data/chain.ts";
+import { composeChain, contextFor } from "../data/chain.ts";
 import { escapeAttribute } from "../data/items-html.ts";
 import { type Note, readNotes } from "../data/notes.ts";
 import { type Diagnostic, PlaygroundError, type Range, workerFeatures } from "../protocol/index.ts";
@@ -163,14 +163,7 @@ async function answer(
   const uri = `${dir}main${manifest.extensions[0] ?? ""}`;
   const siblings = (parts.files ?? []).map((f) => ({ uri: `${dir}${f.name}`, text: f.text }));
   for (const file of siblings) pkg.open(file.text, { uri: file.uri });
-  // What the page tells with the document (D179).
-  const context = {
-    firstLine: doc.firstLine,
-    codeStart: doc.codeStart,
-    afterLength: doc.text.length - doc.codeEnd,
-    files: parts.files ?? [],
-  };
-  pkg.open(doc.text, { uri, context });
+  pkg.open(doc.text, { uri, context: contextFor(doc, parts.files) });
   try {
     const lines = parts.code.split("\n");
     const ask = async <T>(method: string, at: { line: number; character: number }) =>

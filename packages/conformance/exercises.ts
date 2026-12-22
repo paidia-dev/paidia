@@ -33,7 +33,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Client, Router } from "../kernel/node.ts";
-import { composeChain, dependencyOrder } from "../data/chain.ts";
+import { type ChainDocument, composeChain, contextFor, dependencyOrder } from "../data/chain.ts";
 import type { DocumentParts } from "../data/prefix.ts";
 import {
   applyItems,
@@ -299,13 +299,18 @@ class Session {
     return session;
   }
 
-  /** Opens `text` as a document and asks `output` for it. */
+  /** Opens `document` and asks `output` for it, with its tests as `context`. */
   async produce(
     output: OutputDecl,
-    text: string,
-    hidden: { firstLine?: number; context?: { name: string; text: string; role: "tests" }[] } = {},
+    document: ChainDocument,
+    context: { name: string; text: string; role: "tests" }[] = [],
   ): Promise<Answer> {
+    const { text, firstLine } = document;
     const uri = `playground:///exercises/${++this.#n}${this.#manifest.extensions[0] ?? ""}`;
+    this.client.notify(METHODS.documentContext, {
+      ...contextFor(document),
+      textDocument: { uri, version: 1 },
+    });
     this.client.notify("textDocument/didOpen", {
       textDocument: {
         uri,
@@ -327,8 +332,8 @@ class Session {
           textDocument: { uri },
           trigger: output.triggers[0] ?? "run",
           ...(output.needs ? { range } : {}),
-          ...(hidden.firstLine ? { firstLine: hidden.firstLine } : {}),
-          ...(hidden.context ? { context: hidden.context } : {}),
+          ...(firstLine > 0 ? { firstLine } : {}),
+          ...(context.length > 0 ? { context } : {}),
         },
         { timeoutMs: this.#patience },
       );
@@ -476,9 +481,7 @@ export async function checkExercises(
           if (typeof uses === "string") return uses;
           const doc = composeChain([...uses, { code }], manifest);
           for (const output of runOutputs) {
-            const why = judgeCell(
-              await session.produce(output, doc.text, { firstLine: doc.firstLine }),
-            );
+            const why = judgeCell(await session.produce(output, doc));
             if (why) return runOutputs.length > 1 ? `${output.id}: ${why}` : why;
           }
           return undefined;
@@ -514,24 +517,14 @@ export async function checkExercises(
           note(`${label}: exercise ${exercise.path}`, false, uses);
           continue;
         }
-        const documentOf = (code: string) =>
-          composeChain([...uses, { setup, prelude, code }], manifest);
         const run = async (code: string, output: OutputDecl, withTests: boolean) => {
-          const doc = documentOf(code);
-          return session.produce(output, doc.text, {
-            firstLine: doc.firstLine,
-            ...(withTests && tests !== undefined
-              ? {
-                  context: [
-                    {
-                      name: `tests${manifest.extensions[0] ?? ""}`,
-                      text: tests,
-                      role: "tests" as const,
-                    },
-                  ],
-                }
-              : {}),
-          });
+          const doc = composeChain([...uses, { setup, prelude, code }], manifest);
+          const name = `tests${manifest.extensions[0] ?? ""}`;
+          return session.produce(
+            output,
+            doc,
+            withTests && tests !== undefined ? [{ name, text: tests, role: "tests" }] : [],
+          );
         };
         if (mode === "gaps") {
           await attempt(`${label}: exercise ${exercise.path}: template`, async () => {

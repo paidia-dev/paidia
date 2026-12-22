@@ -10,7 +10,8 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type ComposedDocument, composeDocument } from "../../data/prefix.ts";
+import { contextFor } from "../../data/chain.ts";
+import { composeDocument } from "../../data/prefix.ts";
 import type {
   ContextFile,
   DocumentContext,
@@ -19,12 +20,6 @@ import type {
   Trigger,
 } from "../../protocol/index.ts";
 import { array, type Infer, object, optional, string } from "../../protocol/schema.ts";
-
-/** What goes with a composed document's text (D179): `files`, and where the reader's code is. */
-export const contextFor = (
-  { firstLine, codeStart }: ComposedDocument,
-  files: DocumentContext["files"] = [],
-): DocumentContext => ({ firstLine, codeStart, afterLength: 0, files });
 
 /** An example as a host sends it. */
 export type ExampleSent = Awaited<ReturnType<typeof exampleSent>>;

@@ -14,6 +14,7 @@
  * editor, the build-time step, the conformance kit and the exercises harness
  * agree.
  */
+import type { DocumentContext } from "../protocol/outputs.ts";
 import {
   type ComposedDocument,
   composeDocument,
@@ -87,6 +88,12 @@ export function composeChain(parts: readonly ChainPart[], manifest?: DocumentRul
     usesLines: layout.usesLines,
   };
 }
+
+/** What goes with a composed document's text (D179): `files`, and where the reader's code is. */
+export const contextFor = (
+  { text, firstLine, codeStart, codeEnd = text.length }: ComposedDocument & { codeEnd?: number },
+  files: DocumentContext["files"] = [],
+): DocumentContext => ({ firstLine, codeStart, afterLength: text.length - codeEnd, files });
 
 /** Why a cell's dependencies cannot be ordered. */
 export interface DependencyFailure {

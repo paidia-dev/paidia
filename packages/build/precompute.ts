@@ -43,7 +43,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import type { PackageClient, Produced, RemoteOptions } from "../conformance/index.ts";
-import { composeChain } from "../data/chain.ts";
+import { type ChainDocument, composeChain, contextFor } from "../data/chain.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
 import { documentHash } from "../data/prefix.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
@@ -191,24 +191,25 @@ let documents = 0;
 type Sent = Pick<ProduceParams, "firstLine" | "context" | "session">;
 
 /**
- * Every Run and change output of the document `code` in `pkg`; throws if one timed out (the workers
- * are then spent). The input goes to the outputs that take it. An output that keeps a session runs
+ * Every Run and change output of `document` in `pkg`, told with `files`; throws if one timed out (the
+ * workers are then spent). The input goes to the outputs that take it. An output that keeps a session runs
  * with `kept` where the playground is in one, alone with `only`.
  */
 async function outputsOf(
   pkg: PackageClient,
-  code: string,
+  document: ChainDocument,
   timeoutMs: number,
   warn: (m: string) => void,
-  { stdin, argv }: Pick<ElementParts, "argv" | "stdin">,
+  { stdin, argv, files }: Pick<ElementParts, "argv" | "stdin" | "files">,
   sent: Sent,
   kept?: { sent: Sent; only: boolean },
 ): Promise<Ran> {
   const { manifest } = pkg;
-  const uri = pkg.open(code, {
+  const uri = pkg.open(document.text, {
     uri: `playground:///precompute/${++documents}${manifest.extensions[0] ?? ""}`,
+    context: contextFor(document, files),
   });
-  const documentIs = documentHash(code);
+  const documentIs = documentHash(document.text);
   const outputs: OutputSnapshot[] = [];
   let failed: string | undefined;
   try {
@@ -394,16 +395,16 @@ export class Precomputer {
         ...(context.length > 0 ? { context } : {}),
       };
     };
-    const { text, firstLine } = composeChain([...uses, parts], manifest);
-    const plain = sent(firstLine, files);
-    if (!inSession) return outputsOf(pkg, text, timeoutMs, warn, parts, plain);
+    const document = composeChain([...uses, parts], manifest);
+    const plain = sent(document.firstLine, files);
+    if (!inSession) return outputsOf(pkg, document, timeoutMs, warn, parts, plain);
     // What ran in the session is not sent again (D145): the run's text is the rest.
     const { session, left, ran, only } = inSession;
     const rest = ran ? composeChain([...left, parts], manifest) : undefined;
     const kept = rest
       ? sent(rest.firstLine, [{ name: "run", text: rest.text, role: "document" }, ...files])
       : plain;
-    return outputsOf(pkg, text, timeoutMs, warn, parts, plain, {
+    return outputsOf(pkg, document, timeoutMs, warn, parts, plain, {
       sent: { ...kept, session },
       only,
     });

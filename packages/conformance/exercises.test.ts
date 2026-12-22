@@ -163,7 +163,8 @@ describe("gap exercises, and the document an exercise is run on (D67)", () => {
   }, async () => {
     // The echo's Run answers ok only for a document of setup, terminator, prelude, terminator,
     // code, with firstLine 4.
-    const accepts = 'm.params.firstLine === 4 && text === "S\\n;;\\nP\\n;;\\ngap"';
+    const accepts =
+      'm.params.firstLine === 4 && contexts[m.params.textDocument.uri].codeStart === 10 && text === "S\\n;;\\nP\\n;;\\ngap"';
     const dir = await echo(accepts, (source) => {
       (source as { document?: unknown }).document = { terminator: ";;" };
     });
