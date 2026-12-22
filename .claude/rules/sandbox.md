@@ -86,6 +86,12 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   a string, a flag or an object that only looks like one (D115). A test that needs a press uses
   `@paidia/core/testing` (`/testing/node` under Node) or the browser's own input, never a
   synthetic event.
+- **Focus and a pointer start no engine (D178).** They bring the language server to an engine that
+  runs already, under the reason `auto`, which the kernel refuses for a foreign text no press
+  admitted. A new way to turn to the editor calls `turn()` and passes no `By`.
+- **Format, Rename and Code actions name the act `activate` (D178)**, as the steps do (D95): a press
+  admits a foreign text for a check, never for a run. A new control that asks the server something
+  on a press does the same. Every check names its files by `checkKeys()` (`core/model/session.ts`).
 - **An engine started ahead is told nothing (D109 row 4, D175).** `preload="engine"` is the
   site's alone (never from content, a message or the URL), off by default, and refused for
   foreign code, a foreign package, the remote, Save-Data, 2G and `sandbox.autorun: "off"` (asked

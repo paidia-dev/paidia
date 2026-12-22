@@ -33,6 +33,8 @@ repositories. The author approved version 1 on 2026-11-30 (D2–D4, `docs/decisi
   whose row has the role `every` is named by each worker for itself, and the router sends the
   method to those that name it; one of the role `outputs` is read from the worker that serves the
   outputs (D179).
+- **A run says when it begins** (D180): a worker without `serve()` sends `playground/items` with no
+  items (`docs/protocol.md` §4.4).
 - **The kit follows the protocol.** A new rule gets a check in `packages/conformance/kit.ts`,
   and a failing case in `kit.test.ts`.
 - **The echo fixture** (`packages/conformance/fixtures/echo`) is written by hand, without

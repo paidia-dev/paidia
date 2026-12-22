@@ -92,8 +92,8 @@ A change adds no new case.
   `<Loading>`, and `solid-js/web` is `@solidjs/web`.
 - **Views are plain DOM** (`packages/view`, `docs/plan.md` D118). Build nodes with `h()` and `s()`
   of `dom.ts`, never markup; set an attribute or text only through `set()` and `setText()`
-  (a value is written only when it differs); keep a list of nodes with `keyedList()` and
-  streamed text with `outputSink()`; subscribe to the model's `select()` slices. A view that a
+  (a value is written only when it differs); keep a list of nodes with `keyedList()` and a
+  text that grows in blocks with `blocksIn()`; subscribe to the model's `select()` slices. A view that a
   site may replace takes the host-mount shape `view(host, x, ctx) -> { update, destroy }`. No
   `style` attribute (the CSP) and no framework import (Biome fails it).
 - **No literal text in the view** (`packages/element`, `packages/view`): every word a reader or
@@ -114,7 +114,9 @@ A change adds no new case.
   `index.ts` changes the list in `kernel/index.test.ts`: never a port, a frame, a launcher, an
   engine or a writable setting. What goes with a document's text (`playground/documentContext`,
   D179) goes through `sync()` alone, as its third argument: the kernel admits the text and the
-  files together, or sends neither.
+  files together, or sends neither. The reason of an abort says how a run ends (D180):
+  `SUPERSEDED` gives it up, as an edit or a newer run came, and its worker has the rest of the
+  limit; any other ends it on purpose, and the workers restart if it goes on for a second.
 - **The model's wall** (D137). Outside `packages/core/model/`, import only its `model.ts`,
   `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`, and
   `features/cells.ts` also `since.ts`. A `Why` or a `provenance:` is written only in

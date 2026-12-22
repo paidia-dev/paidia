@@ -34,6 +34,8 @@ every feature works as `docs/plan.md` decides it.
 - **Fakes over mocks:** the echo fixture, the Node launcher and the test packages. A test that
   only checks that a mock was called gives way to one that checks the outcome.
 - **Web-first assertions** (`expect(locator)…`); no fixed waits.
+- **After Run alone there are no diagnostics** where the language server has a worker of its own
+  (D178): click into the code, or call `activate()`, first.
 - **The gate runs the browser tests side by side** (`modules/dev/e2e.nix`, D146): one preparation,
   then a check per run, each in its own sandbox with one worker: Chromium in shards
   (`--shard=<i>/<n>`), Firefox, WebKit, the specs that name `E2E_CONSUMER` or `E2E_FRAMEWORKS`
