@@ -174,7 +174,13 @@ export function startTestServer(options: TestServerOptions): Promise<TestServer>
           log = [];
           return out;
         },
-        close: () => new Promise((done) => server.close(() => done())),
+        // With the connections a browser still holds: Node waits for one that has a request under
+        // way, or has had none yet, until the browser ends it.
+        close: () =>
+          new Promise((done) => {
+            server.close(() => done());
+            server.closeAllConnections();
+          }),
       });
     });
   });

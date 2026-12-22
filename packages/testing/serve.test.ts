@@ -1,5 +1,6 @@
 import { mkdtemp } from "node:fs/promises";
 import { request } from "node:http";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -29,6 +30,19 @@ describe("startTestServer's options", () => {
     expectTypeOf<NonNullable<TestServerOptions["remote"]>>().toEqualTypeOf<
       Pick<RemoteOptions, "url" | "token">
     >();
+  });
+});
+
+describe("startTestServer's close", () => {
+  it("ends at once, with the connections a browser still holds", async () => {
+    const server = await startTestServer({ dir: await mkdtemp(join(tmpdir(), "test-server-")) });
+    // As a browser opens one ahead: no request on it yet.
+    const ahead = connect(Number(new URL(server.url).port), "127.0.0.1");
+    await new Promise((resolve) => ahead.once("connect", resolve));
+    const ended = new Promise((resolve) => ahead.once("close", resolve));
+    ahead.on("error", () => {});
+    await server.close();
+    await ended;
   });
 });
 
