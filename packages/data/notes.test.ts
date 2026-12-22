@@ -86,13 +86,15 @@ describe("parseNotation", () => {
   test("reads a long line of blanks that is no directive in linear time", () => {
     const blanks = " ".repeat(4000);
     for (const line of [`//@filename:${blanks}\r`, `//@errors:${blanks}\r`, `//${blanks}x\r`]) {
-      const start = performance.now();
+      const before = process.threadCpuUsage();
       try {
         parseNotation(`${line}\nx`, "//");
       } catch {
         // A refusal is an answer too: the time is what counts.
       }
-      expect(performance.now() - start, JSON.stringify(line.slice(0, 12))).toBeLessThan(100);
+      // In microseconds of work, not of waiting for a busy machine.
+      const used = process.threadCpuUsage(before).user;
+      expect(used, JSON.stringify(line.slice(0, 12))).toBeLessThan(100_000);
     }
   });
 

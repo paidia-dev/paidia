@@ -128,9 +128,10 @@ describe("code ranges", () => {
       end: { line: 9_999, character: 10 },
     }));
     const big = { code };
-    const t = performance.now();
+    const before = process.threadCpuUsage();
     const got = toCodeRanges(many, big);
-    expect(performance.now() - t).toBeLessThan(25);
+    // In microseconds of work, not of waiting for a busy machine.
+    expect(process.threadCpuUsage(before).user).toBeLessThan(25_000);
     expect(got.slice(0, 3)).toEqual(many.slice(0, 3).map((r) => toCodeRange(r, big)));
   });
 });

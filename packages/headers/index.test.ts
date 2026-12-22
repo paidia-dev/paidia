@@ -614,9 +614,9 @@ describe("a host's reading of a rule", () => {
     // A matcher that backtracks takes seconds on 34 characters, and years on 64.
     const pattern = `/${"*a".repeat(20)}*b`;
     for (const length of [34, 10_000]) {
-      const started = performance.now();
+      const before = process.threadCpuUsage();
       expect(patternMatches(pattern, `/${"a".repeat(length)}`)).toBe(false);
-      expect(performance.now() - started).toBeLessThan(1000);
+      expect(process.threadCpuUsage(before).user).toBeLessThan(1_000_000);
     }
     expect(patternMatches(pattern, `/${"a".repeat(20)}b`)).toBe(true);
   });
@@ -624,9 +624,10 @@ describe("a host's reading of a rule", () => {
   it("stops reading a long path where no rule can match it", () => {
     // A request's path is the client's: 50 of 15,000 slashes each must cost next to nothing.
     const path = `/paidia/${"/".repeat(15_000)}index.json`;
-    const started = performance.now();
+    const before = process.threadCpuUsage();
     for (let i = 0; i < 50; i++) headersAt(path, fixture);
-    expect(performance.now() - started).toBeLessThan(25);
+    // In microseconds of work, not of waiting for a busy machine.
+    expect(process.threadCpuUsage(before).user).toBeLessThan(25_000);
   });
 });
 
