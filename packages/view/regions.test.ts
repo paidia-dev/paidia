@@ -164,7 +164,7 @@ beforeAll(() => {
 
 describe("the regions' loop", () => {
   /** A row of `below-code` whose value is the snapshot's `v`, and what its view was told. */
-  function rig() {
+  function rig(ctx = {} as ViewContext) {
     const told: unknown[] = [];
     let loads = 0;
     let destroyed = 0;
@@ -181,7 +181,7 @@ describe("the regions' loop", () => {
         });
       },
     };
-    const regions = createRegions(["below-code"], {} as ViewContext, () => placed++, [row]);
+    const regions = createRegions(["below-code"], ctx, () => placed++, [row]);
     const draw = (v?: unknown) =>
       regions.draw(regions.pick({ v } as unknown as PlaygroundSnapshot, { output: undefined }));
     const host = () => regions.hosts("below-code")[0] as unknown as FakeElement | undefined;
@@ -211,6 +211,17 @@ describe("the regions' loop", () => {
     r.draw({ n: 1 });
     r.draw({ n: 2 });
     expect(r.told).toEqual([{ n: 1 }, { n: 2 }]);
+  });
+
+  it("draws the same value again in other words", async () => {
+    const ctx = { translator: "en" };
+    const r = rig(ctx as unknown as ViewContext);
+    r.draw({ n: 1 });
+    await settle();
+    ctx.translator = "de";
+    r.draw({ n: 1 });
+    r.draw({ n: 1 });
+    expect(r.told).toEqual([{ n: 1 }, { n: 1 }]);
   });
 
   it("keeps the view while the region shows nothing, and gives it the next value", async () => {

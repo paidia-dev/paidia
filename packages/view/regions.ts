@@ -244,6 +244,8 @@ export function createRegions(
     value: unknown;
     /** The place is kept for the view (`holds`), until it is there or nothing shows. */
     held: boolean;
+    /** The words the view last drew with: in others it draws the same value again. */
+    words?: Translator;
     view?: ReturnType<RegionView<unknown>>;
     loading?: boolean;
   }
@@ -287,12 +289,14 @@ export function createRegions(
         hold(d, !d.view && (given === HELD || (value !== undefined && d.held)));
         const was = d.value;
         const next = share(was, value, true);
-        if (next === was && (d.view || d.loading)) {
+        const said = next === undefined || d.words === ctx.translator;
+        if (next === was && (d.loading || (d.view && said))) {
           moved ||= before !== shown(d);
           return;
         }
         d.value = next;
         moved ||= before !== shown(d);
+        d.words = ctx.translator;
         if (d.view) d.view.update(next);
         else if (next !== undefined && !d.loading) {
           const at = d;
@@ -302,6 +306,7 @@ export function createRegions(
               at.loading = false;
               if (destroyed) return;
               hold(at, false);
+              at.words = ctx.translator;
               at.view = view(at.host, ctx);
               at.view.update(at.value);
               placed();
