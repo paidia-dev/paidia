@@ -112,7 +112,10 @@ await import("/element/define.js");
 test.afterAll(async () => {
   await site?.close();
   await bare?.close();
-  await new Promise((done) => (whole ? whole.server.close(done) : done(undefined)));
+  const ended = new Promise((done) => (whole ? whole.server.close(done) : done(undefined)));
+  // `close()` waits for a connection a browser opened ahead, with no request yet.
+  whole?.server.closeAllConnections();
+  await ended;
   if (dir) await rm(dir, { recursive: true, force: true });
 });
 
