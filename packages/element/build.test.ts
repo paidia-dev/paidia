@@ -115,7 +115,9 @@ test("each row has one file, and it holds the row's entry", () => {
   // The scripts of `cdn/` are `embed-build.ts`'s, which this build does not run.
   const { embed: _, "embed-frame": _client, "embed-page": _page, ...rows } = MODULES;
   const table: Record<string, ModuleSpec> = rows;
-  expect(problems(measure(dir, table), graph, table)).toEqual([]);
+  // Only which file is whose counts here: compressing them all takes seconds.
+  const report = measure(dir, table, () => 0);
+  expect(problems(report, graph, table)).toEqual([]);
 });
 
 // A page's own origin loads `element/`; another origin, through the loader, `mapped/` (D151).

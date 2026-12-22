@@ -91,7 +91,11 @@ const ALL = MODULES as Record<string, ModuleSpec>;
 /** The package whose pages the report measures: its outputs are text, so no item view loads. */
 const PACKAGE = "echo";
 
-export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL): Report {
+export function measure(
+  dir: string,
+  modules: Record<string, ModuleSpec> = ALL,
+  sizeOf: (bytes: Buffer) => number = brotli,
+): Report {
   const built = readdirSync(dir).filter((n) => /\.(js|css)$/.test(n));
   // The scripts of `cdn/` beside the directory that a row names (`embed.js`, the framed embed's).
   for (const { file } of Object.values(modules))
@@ -103,7 +107,7 @@ export function measure(dir: string, modules: Record<string, ModuleSpec> = ALL):
         .map((n) => `../mapped/${n}`)
     : [];
   const files = Object.fromEntries(
-    [...built, ...copies].map((n) => [n, brotli(readFileSync(join(dir, n)))]),
+    [...built, ...copies].map((n) => [n, sizeOf(readFileSync(join(dir, n)))]),
   );
   const { chunks } = JSON.parse(readFileSync(join(dir, "chunks.json"), "utf8")) as ChunkTable;
   const report: Report = { files, modules: {}, unclaimed: [] };
