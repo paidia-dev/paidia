@@ -2,7 +2,8 @@
  * Outputs as panes of their own (docs/plan.md D40): `<paidia-output>`
  * before and after its playground, with and without controls, styled on its
  * own; `tabs="none"` and a list of outputs on `<paidia-playground>`. An item in
- * a renderer frame gets the page's tokens where it is shown (D13, D140).
+ * a renderer frame gets the page's tokens where it is shown (D13, D140). Text that comes in
+ * pieces is one block, whose nodes stay (D177).
  */
 import { expect, test } from "@playwright/test";
 import { FULL, serveFile, servePage } from "./sites.ts";
@@ -190,4 +191,86 @@ test("a renderer frame gets only the reader's own text values, and none if the r
   expect(await tokens("number")).toEqual({ accent: "", fg: "rgb(1, 1, 1)" });
   for (const reader of ["pushes", "inherited", "throws"])
     expect(await tokens(reader), reader).toEqual({ accent: "", fg: "" });
+});
+
+test("text that comes in pieces is drawn as if it came at once, and what is drawn stays", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/pieces-test.html`,
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>pieces</title>',
+      '<script type="module" src="/element/define.js"></script></head>',
+      "<body><main></main></body></html>",
+    ].join("\n"),
+  );
+  await page.goto(`${FULL}/pieces-test.html`);
+  const wrong = await page.evaluate(async () => {
+    type Items = HTMLElement & { items: unknown[] };
+    // The Arabic word is of letters that join, two of them into one glyph; the emoji is of three.
+    const text =
+      "one\ntwo \u001b[1;31mred\u001b[0m \u001b]8;;https://a.b\u001b\\link\u001b]8;;\u001b\\ e\u0301\u{1F600}.\n" +
+      "\u0633\u0644\u0627\u0645\n\u{1F468}\u200d\u{1F469}\u200d\u{1F467}\n";
+    const items = (...pieces: string[]) =>
+      pieces.map((piece) => ({ kind: "text/x-ansi", data: { stream: "stdout", text: piece } }));
+    const show = (piece: string): Items => {
+      const view = document.createElement("paidia-items") as Items;
+      view.items = items(piece);
+      document.querySelector("main")?.append(view);
+      return view;
+    };
+    const blocks = (view: Items) => [...(view.shadowRoot?.querySelectorAll("pre") ?? [])];
+    /** How far each line of the block goes: letters that do not join take another width. */
+    const widths = (block: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(block);
+      const lines = new Map<number, number>();
+      for (const { bottom, right } of range.getClientRects()) {
+        const line = Math.round(bottom - block.getBoundingClientRect().top);
+        lines.set(line, Math.max(lines.get(line) ?? 0, Math.round(right)));
+      }
+      return [...lines];
+    };
+    /** The number of blocks, the text of the first by style, whatever its nodes, and its size. */
+    const read = (view: Items) => {
+      const runs: { style: string; text: string }[] = [];
+      for (const node of blocks(view)[0]?.childNodes ?? []) {
+        const style = (node as Element).className ?? "";
+        const text = node.textContent ?? "";
+        // Two halves of a character in two nodes would be drawn as two characters.
+        if (/[\ud800-\udbff]$/.test(text)) return "half a character";
+        const last = runs.at(-1);
+        if (last?.style === style) last.text += text;
+        else runs.push({ style, text });
+      }
+      const [block] = blocks(view);
+      return JSON.stringify([blocks(view).length, runs, view.offsetHeight, block && widths(block)]);
+    };
+    const drawn = async (views: Items[]) => {
+      while (!views.every((view) => blocks(view).length > 0))
+        await new Promise((next) => setTimeout(next, 20));
+      await new Promise((next) => requestAnimationFrame(() => setTimeout(next)));
+    };
+    const whole = show(text);
+    const cuts = Array.from({ length: text.length - 1 }, (_, i) => i + 1);
+    const views = cuts.map((cut) => show(text.slice(0, cut)));
+    await drawn([whole, ...views]);
+    const first = views.map((view) => blocks(view)[0]?.firstChild);
+    // The next character, then the rest: each goes on where the one before it ended.
+    for (const count of [2, 3]) {
+      cuts.forEach((cut, i) => {
+        const pieces = [text.slice(0, cut), text.slice(cut, cut + 1), text.slice(cut + 1)];
+        (views[i] as Items).items = items(...pieces.slice(0, count));
+      });
+      await drawn(views);
+    }
+    return cuts.flatMap((cut, i) => {
+      const view = views[i] as Items;
+      const kept = blocks(view)[0]?.firstChild === first[i];
+      return read(view) === read(whole) && kept ? [] : [{ cut, kept, read: read(view) }];
+    });
+  });
+  expect(wrong).toEqual([]);
 });

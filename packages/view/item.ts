@@ -7,7 +7,7 @@
  * kind, and text with tags (D95), is a view of its own (`items/`), loaded with the first item of
  * its kind.
  */
-import { parseAnsi } from "../protocol/ansi.ts";
+import { openEscapeAt, parseAnsi, sgrAt } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
@@ -68,6 +68,58 @@ const HOST = { load: () => import("./items/host.ts").then((m) => m.mountItemView
 /** Whether every item is of a kind the base draws. */
 export const plain = (items: readonly Item[]): boolean => items.every(asText);
 
+/** ANSI text as nodes: a span for each run with a style, text for the rest. */
+const drawn = (text: string): (HTMLElement | Text)[] =>
+  parseAnsi(text).map((run) =>
+    run.classes ? h("span", { class: run.classes }, run.text) : document.createTextNode(run.text),
+  );
+
+/**
+ * Whether the cut between `last` and `next`, of one style, is inside a word that may be drawn as a
+ * whole only: an Arabic word, a Hindi syllable, a joined emoji. `next` then goes into the text that
+ * is there, as WebKit shapes each node by itself. Any other text is a node of its own: Firefox
+ * tells a screen reader a node that is added, but all of one that grows.
+ */
+const goesOn = (last: ChildNode | null, next: ChildNode | undefined): last is ChildNode => {
+  if (!last || !next || (last as HTMLElement).className !== (next as HTMLElement).className)
+    return false;
+  const cut = `${last.textContent?.slice(-1)}${next.textContent?.slice(0, 1)}`;
+  return !/\s/.test(cut) && /[^!-~]/.test(cut);
+};
+
+/**
+ * Draws a text with SGR escapes into `target`, again and again as it grows: only what was added is
+ * read and appended (D177), so what is there keeps its nodes and the reader's selection. A text that
+ * does not go on from the last one is drawn anew.
+ */
+function ansiSink(target: HTMLElement): (text: string) => void {
+  /** The text the nodes hold for good, and the style in force at its end, as an escape. */
+  let settled = "";
+  let style = "";
+  /** What comes after it: an escape or a surrogate pair begun, drawn as it is until its rest comes. */
+  let open: ChildNode[] = [];
+  return (text) => {
+    for (const node of open) node.remove();
+    if (!text.startsWith(settled)) {
+      target.replaceChildren();
+      settled = style = "";
+    }
+    const added = text.slice(settled.length);
+    const begun = openEscapeAt(added);
+    const end = begun < 0 ? added.length - (/[\ud800-\udbff]$/.test(added) ? 1 : 0) : begun;
+    const more = style + added.slice(0, end);
+    const nodes = drawn(more);
+    const last = target.lastChild;
+    if (goesOn(last, nodes[0]))
+      ((last.firstChild ?? last) as Text).appendData(nodes.shift()?.textContent ?? "");
+    target.append(...nodes);
+    settled = text.slice(0, settled.length + end);
+    style = sgrAt(more);
+    open = drawn(style + added.slice(end));
+    target.append(...open);
+  };
+}
+
 export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   const frame = h("div", { part: "item", class: "pg-item-frame" });
   // The body adds no box: a view's own element is the item.
@@ -76,7 +128,13 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   frame.append(body);
   let current = first;
   let kind: string | undefined;
-  let text: { content: HTMLElement; sink?: ReturnType<typeof outputSink> } | undefined;
+  let text:
+    | {
+        content: HTMLElement;
+        sink?: ReturnType<typeof outputSink>;
+        ansi?: ReturnType<typeof ansiSink>;
+      }
+    | undefined;
   let shown: Item | undefined;
   let view: ItemView | undefined;
   let loading: string | undefined;
@@ -121,19 +179,18 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
               part: "item-ansi",
             })
           : h("pre", { class: "pg-item pg-item-text", part: "item-text" });
-      text = { content, ...(item.kind === "text/plain" ? { sink: outputSink(content) } : {}) };
+      text = {
+        content,
+        ...(item.kind === "text/plain"
+          ? { sink: outputSink(content) }
+          : { ansi: ansiSink(content) }),
+      };
       body.replaceChildren(content);
     }
     if (item.kind === "text/x-ansi") {
       const data = item.data as { text: string; stream: string };
       if (shown?.data !== item.data) {
-        text.content.replaceChildren(
-          ...parseAnsi(data.text).map((run) =>
-            run.classes
-              ? h("span", { class: run.classes }, run.text)
-              : document.createTextNode(run.text),
-          ),
-        );
+        text.ansi?.(data.text);
         set(text.content, "class", `pg-item pg-item-ansi pg-${data.stream}`);
       }
     } else {
