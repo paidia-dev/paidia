@@ -12,7 +12,8 @@
  * Stale items stay, marked, until replaced. A failure is words in the pane. The page's own copy of
  * the output (`<div slot="output-<id>">`, what a build writes beside the code, D86) shows in the
  * empty pane, so what a reader saw before the element mounted stays until items replace it, and the
- * views those items need have loaded: nothing moves (D168).
+ * views those items need have loaded: nothing moves. An output that ran in the page shows its copy
+ * no more (D168).
  */
 import { failureText } from "../core/controls/index.ts";
 import type { Translator } from "../core/i18n.ts";
@@ -47,8 +48,13 @@ export interface Pane {
   destroy(): void;
 }
 
+/** The outputs that ran in the page, by playground: a pane is made anew each time its tab is selected. */
+const ranIn = new WeakMap<Playground, Set<string>>();
+
 export function createPane(options: PaneOptions): Pane {
   const { pg, output } = options;
+  const ran = ranIn.get(pg) ?? new Set<string>();
+  ranIn.set(pg, ran);
   const release = pg.shown(output);
   const linker: Linker = linkerFor(pg, () => pg.output(output).firstLine);
   let destroyed = false;
@@ -131,14 +137,14 @@ export function createPane(options: PaneOptions): Pane {
     placed = hosts;
   }
 
-  /** Shows the items, or the page's copy: while the pane is empty, and until the items can be drawn whole. */
+  /** Shows the items, or, before a run, the page's copy: in an empty pane, and until the items can be drawn whole. */
   function showItems(): void {
     const { items: list, status } = pg.output(output);
     const running = status === "running";
     const empty = list.length === 0 && !running;
-    if (running || (!empty && !root.querySelector("[data-pg-waits]"))) replaced = true;
+    if (ran.has(output) || (!empty && !root.querySelector("[data-pg-waits]"))) replaced = true;
     const held = slotted && !empty && !replaced;
-    slot.hidden = !empty && !held;
+    slot.hidden = empty ? ran.has(output) : !held;
     for (let node = itemsStart.nextSibling; node; node = node.nextSibling)
       set(node as HTMLElement, "hidden", held);
   }
@@ -153,6 +159,8 @@ export function createPane(options: PaneOptions): Pane {
     const stale = pg.state.stale.includes(output);
     const empty = snapshot.items.length === 0 && !running;
     const triggers = decl?.triggers ?? [];
+    // Seen running, or run while no pane showed it.
+    if (running || (empty ? snapshot.status !== "idle" : pg.isLive(output))) ran.add(output);
     regions.draw(regions.pick(pg.snapshot, { output }));
     set(
       root,
@@ -190,7 +198,7 @@ export function createPane(options: PaneOptions): Pane {
     } else lacking.remove();
     const showPlaceholder =
       empty &&
-      !slotted &&
+      (!slotted || ran.has(output)) &&
       snapshot.status === "idle" &&
       triggers.includes("run") &&
       !triggers.includes("change");
