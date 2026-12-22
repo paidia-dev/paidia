@@ -150,14 +150,15 @@ function clean(parent: ParentNode): void {
     if (el.localName === "a") {
       const shown = shownLink(el);
       if (shown === undefined) {
-        // A link that would carry a long query or fragment is its text only (D115).
+        // A link that would carry a long query or fragment, or a name, is its text only (D115).
         el = rename(el, "span");
       } else {
+        if (shown.href !== undefined) el.setAttribute("href", shown.href);
         el.setAttribute("rel", "noopener noreferrer");
         el.setAttribute("target", "_blank");
         clean(el);
         // The link shows where it goes: its words, then the host, never shortened (D115).
-        if (shown !== "") el.after(el.ownerDocument.createTextNode(` (${shown})`));
+        if (shown.host !== "") el.after(el.ownerDocument.createTextNode(` (${shown.host})`));
         continue;
       }
     }
@@ -169,22 +170,26 @@ function clean(parent: ParentNode): void {
 export const LINK_EXTRA_MAX = 64;
 
 /**
- * The host an `http(s)` link goes to, ASCII as the URL parser gives it; `""` for a link within
- * the page (`#…`); undefined for a link whose query and fragment together are longer than
- * `LINK_EXTRA_MAX`, or that is not a URL: such a link is text, because a server could put what
- * it saw in it.
+ * The address a link opens and the host it shows, both of one parsed URL: `https:x.org/..` has
+ * the host `x.org` alone, and is a path of the site when a page of the same scheme resolves it.
+ * The host is ASCII, as the URL parser gives it, and `""` for a link within the page (`#…`) or
+ * without an address. Undefined for a link that is text, because a server could put what it saw
+ * in it: one whose query and fragment together are longer than `LINK_EXTRA_MAX`, one with a user
+ * name or a password, and one that is not a URL.
  */
-function shownLink(a: Element): string | undefined {
+function shownLink(a: Element): { readonly href?: string; readonly host: string } | undefined {
   const href = (a.getAttribute("href") ?? "").trim();
-  if (href.startsWith("#")) return href.length > LINK_EXTRA_MAX ? undefined : "";
-  if (href === "") return "";
+  if (href.startsWith("#")) return href.length > LINK_EXTRA_MAX ? undefined : { href, host: "" };
+  if (href === "") return { host: "" };
   let url: URL;
   try {
     url = new URL(href);
   } catch {
     return undefined;
   }
-  return url.search.length + url.hash.length > LINK_EXTRA_MAX ? undefined : url.host;
+  if (url.username !== "" || url.password !== "") return undefined;
+  if (url.search.length + url.hash.length > LINK_EXTRA_MAX) return undefined;
+  return { href: url.href, host: url.host };
 }
 
 /** A list item (or `dd`, `dt`) under another with only `div`, `p` or inline elements between: parsed again, it would close the outer one. */

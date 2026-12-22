@@ -132,6 +132,64 @@ test("a server's Markdown is reduced to formatting and safe links", async ({ pag
   expect(polluted).toBe("<p>a</p>");
 });
 
+test("a link in a server's Markdown opens the address it shows, whatever the page's own (D115)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await page.goto(`${SITE}/`);
+  await expect(page.locator("html[data-ready=true]")).toBeAttached();
+  /** What a reader sees of a link to `href`, and where it goes from a page of each scheme. */
+  const link = (href: string) =>
+    page.evaluate((h) => {
+      const made = document.createElement("a");
+      made.setAttribute("href", h);
+      made.textContent = "l";
+      const box = document.createElement("div");
+      box.innerHTML = window.harness.toNodes(made.outerHTML).html;
+      const to = box.querySelector("a")?.getAttribute("href");
+      const opens = ["http", "https"].map(
+        (scheme) => to && new URL(to, `${scheme}://site.example/book/ch1.html`).href,
+      );
+      return { shown: box.textContent, opens };
+    }, href);
+
+  for (const [href, host, address] of [
+    // Without `//`, a page of the same scheme takes these for its own paths.
+    [
+      "https:docs.example.org/../../../logout",
+      "docs.example.org",
+      "https://docs.example.org/logout",
+    ],
+    ["https:/logout", "logout", "https://logout/"],
+    ["http:/x", "x", "http://x/"],
+    ["http:x/y", "x", "http://x/y"],
+    ["https:\\\\docs.example.org\\x", "docs.example.org", "https://docs.example.org/x"],
+    ["https:/\\docs.example.org/x", "docs.example.org", "https://docs.example.org/x"],
+    ["https:/\t/docs.example.org/x", "docs.example.org", "https://docs.example.org/x"],
+    ["https:\ndocs.exa\r\nmple.org/x", "docs.example.org", "https://docs.example.org/x"],
+    ["HTTPS:DOCS.EXAMPLE.ORG/X", "docs.example.org", "https://docs.example.org/X"],
+    // A space that a URL keeps, and the test of the scheme does not.
+    ["\u00a0https://docs.example.org/x", "docs.example.org", "https://docs.example.org/x"],
+    [
+      "https://docs.example.org\\@evil.test/",
+      "docs.example.org",
+      "https://docs.example.org/@evil.test/",
+    ],
+  ] as const)
+    expect(await link(href), href).toEqual({ shown: `l (${host})`, opens: [address, address] });
+  expect(await link("\u00a0#top")).toEqual({
+    shown: "l",
+    opens: ["http://site.example/book/ch1.html#top", "https://site.example/book/ch1.html#top"],
+  });
+  // With a user name or a password it is text: a name looks like a host.
+  for (const href of [
+    "https://docs.example.org@evil.test/",
+    "https://docs.example.org:443@evil.test/",
+    "https://:secret@evil.test/",
+    "https:docs.example.org@evil.test",
+  ])
+    expect(await link(href), href).toEqual({ shown: "l", opens: [undefined, undefined] });
+});
+
 test("the HTML sink's nodes parse again to the same tree, and hold only listed elements and attributes", async ({
   page,
 }) => {
