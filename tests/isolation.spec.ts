@@ -55,10 +55,13 @@ test.beforeAll(async () => {
   const element = join(process.env["E2E_DIR"] ?? join(root, ".cache", "e2e"), "element");
   const out = join(dir, "site");
   await assembleSite({ out, frames, element, packages });
+  // With an icon of its own: Firefox asks for /favicon.ico by itself, some time after a page that
+  // names none has loaded, and that is no request of the package the test watches.
   const page = (id: string, language: string) =>
     [
       "<!doctype html>",
       `<html lang="en"><head><meta charset="utf-8"><title>${language}</title>`,
+      '<link rel="icon" href="data:,">',
       '<script type="module" src="/element/define.js"></script></head><body><main>',
       `<paidia-playground id="${id}" language="${language}" base="/" share="${id}">1</paidia-playground>`,
       "</main></body></html>",
