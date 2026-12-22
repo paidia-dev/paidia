@@ -61,8 +61,9 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   served with the site's. A package
   has a variant without threads, or runs nowhere in browsers that isolate no frame.
 - **The interrupt word carries nothing but the interrupt (D165).** Only a worker of an isolated frame
-  whose variant lists `interrupt` has one. The frame stores one value in it, at a message that names
-  the worker and one of its runs and carries no value, and only while the worker computes that run. The
+  whose variant lists `interrupt` has one. The frame stores 2 in it, or 0 to take that back, for a
+  message that names the worker and one of its runs and carries no value, and only while the worker
+  says at the word's index 1 that it computes that run. The frame compares that number and hands it to nobody. The
   router sends that message only for a cancel of the page's own run.
 - **A remote is opened by the page's kernel (`kernel/launch-remote.ts`), on the reader's
   action or a marked block's autorun (D123).** Never from a frame or a worker; never before

@@ -56,24 +56,47 @@ test.afterAll(async () => {
 
 interface El extends HTMLElement {
   value: string;
-  run(output: string): Promise<{ outputs: Record<string, { status: string }> }>;
+  run(output: string): Promise<{
+    outputs: Record<string, { status: string; items: { data: unknown }[] }>;
+  }>;
+  playground: { cancel(): void };
 }
 
-/** Runs `code`; what its output says once it is over. */
-const run = (page: Page, code: string) =>
-  page.evaluate(async (text) => {
-    const el = document.getElementById("a") as El;
-    el.value = text;
-    return (await el.run("run")).outputs["run"]?.status;
-  }, code);
+/** Runs `code` in a playground; what its output says once it is over. `stop`: as soon as it is sent. */
+const run = (page: Page, code: string, { id = "a", stop = false } = {}) =>
+  page.evaluate(
+    async ([text, its, stops]) => {
+      const el = document.getElementById(its) as El;
+      el.value = text;
+      if (stops) (window as unknown as { sent?: () => void }).sent = () => el.playground.cancel();
+      return (await el.run("run")).outputs["run"]?.status;
+    },
+    [code, id, stop] as const,
+  );
+
+/** Gives the page's tests its port to the frame, and calls `sent` once in the turn that sends a run. */
+const watchPort = () => {
+  const its = window as unknown as { port?: MessagePort; sent?: (() => void) | undefined };
+  const post = MessagePort.prototype.postMessage as (this: MessagePort, ...said: unknown[]) => void;
+  MessagePort.prototype.postMessage = function (this: MessagePort, ...said: unknown[]) {
+    post.apply(this, said);
+    const { type, message } = (said[0] ?? {}) as { type?: string; message?: string };
+    if (type !== "send") return;
+    its.port = this;
+    if (!message?.includes('"playground/produce"')) return;
+    if (its.sent) queueMicrotask(its.sent);
+    its.sent = undefined;
+  };
+};
 
 for (const where of ["on an ordinary page", "on a page isolated whole"] as const)
   test(`Stop and the time limit end a loop that yields to nothing, ${where}`, {
     tag: "@cross-browser",
   }, async ({ page, browserName }) => {
     const isolated = where === "on a page isolated whole";
+    await page.addInitScript(watchPort);
     await openPage(page, `${isolated ? whole.url : site.url}/page.html`);
-    const a = page.locator("#a");
+    const [a, b] = [page.locator("#a"), page.locator("#b")];
     await expect(a.locator(".cm-content")).toBeVisible();
     /** Whether the worker has the word; without it, a loop ends with its worker. */
     const word = isolated || browserName === "chromium";
@@ -97,28 +120,66 @@ for (const where of ["on an ordinary page", "on a page isolated whole"] as const
       await expect(said(5)).toBeVisible();
     });
 
-    await test.step("Run pressed twice while another playground's run computes", async () => {
-      // Three runs of 400 ms wait in one worker, the second cancelled by the third. The page is
-      // held until the third computes: what it then says of the second must not end the third.
-      const ended = await page.evaluate(async () => {
-        const [a, b] = ["a", "b"].map((id) => document.getElementById(id) as El) as [El, El];
-        const over = async (el: El) => (await el.run("run")).outputs["run"]?.status;
-        const looping = new Promise<number>((resolve) =>
-          a.addEventListener("playground-items", (event) => {
-            if ((event as CustomEvent).detail.items.length > 0) resolve(performance.now());
-          }),
-        );
-        a.value = "loop 400";
-        const first = over(a);
-        const since = await looping;
-        const sent = () => new Promise((done) => setTimeout(done, 50));
-        const second = over(b);
-        await sent();
-        const third = over(b);
-        await sent();
-        while (performance.now() - since < 1000);
-        return Promise.all([first, second, third]);
-      });
-      expect(ended).toEqual(["ok", "cancelled", "ok"]);
+    await test.step("Stop in the turn that sent the run, which the worker has not read yet", async () => {
+      const stopped = run(page, "loop", { stop: true });
+      expect(await stopped).toBe("cancelled");
+      expect(await run(page, "fine")).toBe("ok");
+      await expect(said(7)).toBeVisible();
+    });
+
+    await test.step("Stop on a run that waits for a line, while another playground's run computes", async () => {
+      const waits = run(page, "ask");
+      await expect(a.locator(".pg-ask")).toBeVisible();
+      const other = run(page, "loop 1500", { id: "b" });
+      await expect(b.getByText("looping", { exact: true })).toBeVisible();
+      await a.locator(".pg-stop").click();
+      expect(await other).toBe("ok");
+      expect(await waits).toBe("cancelled");
+    });
+
+    await test.step("Run pressed twice behind another playground's run, on a page that draws", async () => {
+      // Three runs in one worker. The second, cancelled by the third, prints and ends at once when its
+      // turn comes, while the page draws for 250 ms after it read the first one's answer. What the
+      // frame hears of the second may overtake its answer, and must not end the third: a matter of
+      // chance (Firefox, every other time), so several rounds.
+      const round = () =>
+        page.evaluate(async () => {
+          const [a, b] = ["a", "b"].map((id) => document.getElementById(id) as El) as [El, El];
+          const over = async (el: El, code: string) => {
+            el.value = code;
+            return (await el.run("run")).outputs["run"];
+          };
+          const sent = () => new Promise((done) => setTimeout(done, 50));
+          const { port } = window as unknown as { port: MessagePort };
+          const read = port.onmessage as (event: MessageEvent) => void;
+          let drawn = 0;
+          port.onmessage = (event) => {
+            read.call(port, event);
+            const { type, message } = event.data;
+            if (drawn > 0 || type !== "message" || JSON.parse(message).id === undefined) return;
+            const since = Date.now();
+            while (drawn < since + 250) drawn = Date.now();
+          };
+          const first = over(a, "loop 300");
+          await sent();
+          const second = over(b, "print 50");
+          await sent();
+          const third = over(b, "loop 600");
+          const [one, two, three] = await Promise.all([first, second, third]);
+          port.onmessage = read;
+          // On a machine that stalled, the second was over before the third came, or the third did not
+          // compute when the page was done: a round that shows nothing.
+          const [from = 0, to = 0] = String(three?.items.at(-1)?.data).split(" ").map(Number);
+          const met = two?.status === "cancelled" && from < drawn && drawn < to;
+          return { met, others: [one?.status, three?.status] };
+        });
+      const rounds = word ? 5 : 1;
+      let met = 0;
+      for (let tries = 0; met < rounds && tries < 3 * rounds; tries++) {
+        const { others, ...its } = await round();
+        expect(others).toEqual(["ok", "ok"]);
+        if (its.met) met++;
+      }
+      expect(met).toBe(rounds);
     });
   });

@@ -246,10 +246,12 @@ export interface Serving {
   checking(document: Document, ranges: Range[]): void;
   /**
    * The worker's interrupt word (docs/protocol.md §4.4, D165), for a runtime that can poll one while
-   * it computes: the host stores 2 at index 0 when the run the worker computes is cancelled or out
-   * of time. Store 0 when you take it, and throw `RpcError` with `RequestCancelled` (-32800);
-   * `serve()` stores 0 at each cancel it reads. Undefined unless the variant declares the feature
-   * `interrupt` and its frame is isolated.
+   * it computes: the host stores 2 at index 0 when the run named at index 1 is cancelled or out of
+   * time. Store 0 there when you take it, and throw `RpcError` with `RequestCancelled` (-32800).
+   * `serve()` names the run at index 1. After its first `await` a run is named only while the
+   * worker has begun nothing else, but for runs that wait for a line: with two, `serve()` cannot
+   * tell which goes on. A run that is not named ends as it would without a word. Undefined unless
+   * the variant declares the feature `interrupt` and its frame is isolated.
    */
   readonly interrupt: Int32Array | undefined;
 }
@@ -491,6 +493,37 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     (globalThis as { playground?: { interrupt?: Int32Array } }).playground ?? {};
   const documents = new Map<string, Document>();
   const running = new Map<Id, AbortController>();
+  /**
+   * What the worker has begun and not ended: a request, by its id, or a check of a document. Not a
+   * run that waits for a line.
+   */
+  const begun = new Set<Id | Document>();
+  /**
+   * Names in the interrupt word the request that computes from here on (D165): `now`, else the only
+   * thing begun; 0 where that is no request, or one of several. An interrupt for another is cleared.
+   */
+  const computes = (now: Id | Document | undefined = begun.size === 1 ? [...begun][0] : 0) => {
+    if (!interrupt) return;
+    const id = typeof now === "number" ? now : 0;
+    if (Atomics.load(interrupt, 1) === id) return;
+    // In this order: once the id is there, an interrupt is for this run, and stays.
+    Atomics.store(interrupt, 1, 0);
+    Atomics.store(interrupt, 0, 0);
+    Atomics.store(interrupt, 1, id);
+  };
+  /** Does the work of a request or a check, which is named until it first waits. */
+  const begin = async <T>(it: Id | Document, work: () => T): Promise<Awaited<T>> => {
+    begun.add(it);
+    computes(it);
+    try {
+      const result = work();
+      computes();
+      return await result;
+    } finally {
+      begun.delete(it);
+      computes();
+    }
+  };
   const send = (message: { readonly method: string }) =>
     endpoint.post(encode(message.method, message));
 
@@ -569,6 +602,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       if (!host.features.includes("input")) return Promise.resolve(lines.shift() ?? null);
       if (waiting) return Promise.reject(new Error("input: one request at a time"));
       waiting = true;
+      begun.delete(produce);
+      computes();
       const id = `input-${++asks}`;
       return new Promise<string | null>((resolve, reject) => {
         const cancelled = () => {
@@ -582,6 +617,9 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         };
         asked.set(id, ({ result, error }) => {
           done();
+          // It goes on with its line, unless it ended without waiting for it.
+          if (running.has(produce)) begun.add(produce);
+          computes();
           const answer = validate(METHOD.input.result, result);
           if (error)
             reject(
@@ -606,8 +644,9 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   };
 
   const publish = async (document: Document) => {
-    if (!server.diagnose) return;
-    const diagnostics = await server.diagnose(document);
+    const diagnose = server.diagnose?.bind(server);
+    if (!diagnose) return;
+    const diagnostics = await begin(document, () => diagnose(document));
     // A newer version arrived meanwhile: its own diagnostics follow.
     if (documents.get(document.uri) !== document) return;
     send(
@@ -774,11 +813,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     void publish(document).catch(() => {});
   });
   on(METHOD.didClose, true, ({ textDocument }) => void documents.delete(textDocument.uri));
-  on(METHOD.cancelRequest, true, ({ id }) => {
-    // The host wrote the word before this message, for a request that ended or ends now.
-    if (interrupt) Atomics.store(interrupt, 0, 0);
-    running.get(id)?.abort();
-  });
+  on(METHOD.cancelRequest, true, ({ id }) => running.get(id)?.abort());
   on(METHOD.release, true, ({ refs, sessions }) => server.release?.(refs, sessions ?? []));
   on(METHOD.exit, false, () => (globalThis as { close?: () => void }).close?.());
 
@@ -879,7 +914,9 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
               ErrorCodes.InternalError,
               error instanceof Error ? error.message : String(error),
             );
-    void handle(message.method, message.params, message.id, controller.signal)
+    void begin(message.id, () =>
+      handle(message.method, message.params, message.id, controller.signal),
+    )
       .then((result) => {
         if (controller.signal.aborted) throw new Cancelled();
         // An answer past `MAX_MESSAGE_LENGTH` throws here, and goes out as the error.

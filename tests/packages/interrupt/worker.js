@@ -4,6 +4,8 @@
 var word = self.playground.interrupt;
 var documents = {};
 var runs = 0;
+/** The runs that wait for a line, by the id of the request for it. */
+var waiting = {};
 var OUTPUTS = [
   { id: "run", title: "Output", triggers: ["run"], timeoutMs: 3000, kinds: ["text/plain"] },
 ];
@@ -15,6 +17,20 @@ function send(message) {
 var item = function (text) {
   return { kind: "text/plain", data: text };
 };
+
+/** Says in the word which run it computes, 0 for none; an interrupt left there was for another. */
+function computes(id) {
+  if (!word) return;
+  Atomics.store(word, 1, 0);
+  Atomics.store(word, 0, 0);
+  Atomics.store(word, 1, id);
+}
+
+function answer(id, reply) {
+  computes(0);
+  reply.id = id;
+  send(reply);
+}
 
 /** Computes for `ms`; whether it was interrupted before. */
 function loop(ms) {
@@ -32,9 +48,13 @@ addEventListener("message", function (event) {
   var uri = m.params && m.params.textDocument && m.params.textDocument.uri;
   if (m.method === "textDocument/didOpen") documents[uri] = m.params.textDocument.text;
   if (m.method === "textDocument/didChange") documents[uri] = m.params.contentChanges[0].text;
-  // The word was written before this message: what it was for is over.
-  if (m.method === "$/cancelRequest" && word) Atomics.store(word, 0, 0);
-  if (m.id === undefined) return;
+  if (m.method === "$/cancelRequest")
+    for (var asked in waiting)
+      if (waiting[asked] === m.params.id) {
+        delete waiting[asked];
+        answer(m.params.id, { error: { code: -32800, message: "cancelled" } });
+      }
+  if (m.id === undefined || m.method === undefined) return;
   if (m.method === "initialize")
     return send({
       id: m.id,
@@ -52,15 +72,25 @@ addEventListener("message", function (event) {
   if (m.method !== "playground/produce")
     return send({ id: m.id, error: { code: -32601, message: m.method } });
   runs++;
-  // `loop` never ends, `loop 400` after so many ms.
+  // `loop` never ends, `loop 400` after so many ms, and says from when to when it ran; `print 50`
+  // says a line so many times; `ask` waits for a line until it is stopped.
   var program = documents[uri].trim().split(" ");
-  if (program[0] === "loop") {
-    send({
-      method: "playground/items",
-      params: { request: m.id, items: [item("looping")] },
-    });
-    if (loop(Number(program[1] || Infinity)))
-      return send({ id: m.id, error: { code: -32800, message: "interrupted" } });
+  if (program[0] === "ask") {
+    waiting["ask " + m.id] = m.id;
+    return send({ id: "ask " + m.id, method: "playground/input", params: { request: m.id } });
   }
-  send({ id: m.id, result: { status: "ok", items: [item("run " + runs)] } });
+  computes(m.id);
+  var said = [item("run " + runs)];
+  var print = function (text) {
+    send({ method: "playground/items", params: { request: m.id, items: [item(text)] } });
+  };
+  if (program[0] === "print") for (var i = 0; i < program[1]; i++) print("line " + i);
+  if (program[0] === "loop") {
+    var from = Date.now();
+    print("looping");
+    if (loop(Number(program[1] || Infinity)))
+      return answer(m.id, { error: { code: -32800, message: "interrupted" } });
+    said.push(item(from + " " + Date.now()));
+  }
+  answer(m.id, { result: { status: "ok", items: said } });
 });

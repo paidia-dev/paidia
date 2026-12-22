@@ -17,9 +17,10 @@
  *   once it handed on the message that went past. The page counts the same and
  *   ends the run; but a page that draws after each message hardly gets to its
  *   own count while a loop posts one a line.
- * - It writes a worker's interrupt word when the page says so (docs/plan.md
- *   D165), while the worker computes the run the page names: one value, in a
- *   word that only this worker and the frame hold.
+ * - It writes a worker's interrupt word when the page stops a run (docs/plan.md
+ *   D165) and the worker says, in the same word, that it computes that run: 2,
+ *   or 0 to take it back, in a word that only this worker and the frame hold.
+ *   What the worker says there is compared and goes nowhere.
  * - It compiles the WebAssembly its workers ask for from the files it holds,
  *   and keeps each Module under the sha256 of its bytes for as long as the
  *   frame lives (docs/plan.md D161): a worker started again compiles nothing
@@ -161,17 +162,45 @@ interface Running {
   timer: ReturnType<typeof setTimeout> | undefined;
   /** Its interrupt word, made by its bootstrap before the package's code ran (D165). */
   word: Int32Array | undefined;
+  /** The runs the page stopped, each until it was interrupted or answered, and the timer for them. */
+  stopped: Set<number>;
+  looking: ReturnType<typeof setTimeout> | undefined;
 }
 
 /** What the frame stores in a worker's word: SIGINT's number, as Pyodide reads it. */
 const INTERRUPT = 2;
 
+/** How often the frame looks whether a worker has come to a run that was stopped, in ms. */
+const LOOK_MS = 10;
+
 /**
- * An interrupt word as the bootstrap makes one: a single element, shared with the worker. Told by
- * what its buffer is not: a frame may hold shared memory and have no `SharedArrayBuffer` (WebKit's).
+ * An interrupt word as the bootstrap makes one: two elements, shared with the worker. Told by what
+ * its buffer is not: a frame may hold shared memory and have no `SharedArrayBuffer` (WebKit's).
  */
 const isWord = (word: unknown): word is Int32Array =>
-  word instanceof Int32Array && word.length === 1 && !(word.buffer instanceof ArrayBuffer);
+  word instanceof Int32Array && word.length === 2 && !(word.buffer instanceof ArrayBuffer);
+
+/**
+ * Interrupts a worker that computes a run the page stopped (docs/plan.md D165). Which run it computes
+ * the worker says at index 1 of its word: a message, the page's or the worker's, may come late, and
+ * would end the run after it. A stopped run may wait behind another or for a line, or the worker has
+ * not read it yet: so the frame looks again, with each message of the worker and by a timer (which
+ * a loop that posts gives no turn), until the run was interrupted or answered.
+ */
+function interruptStopped(running: Running): void {
+  const { word, stopped } = running;
+  if (word === undefined) return;
+  const run = Atomics.load(word, 1);
+  if (stopped.has(run)) {
+    Atomics.store(word, 0, INTERRUPT);
+    if (Atomics.load(word, 1) === run) {
+      stopped.delete(run);
+      Atomics.notify(word, 0);
+    } else Atomics.store(word, 0, 0); // It went on to another meanwhile, which is not to end.
+  }
+  clearTimeout(running.looking);
+  running.looking = stopped.size > 0 ? setTimeout(interruptStopped, LOOK_MS, running) : undefined;
+}
 
 /**
  * Takes the items a worker sent off what their run may send, and returns what is left of it;
@@ -179,7 +208,7 @@ const isWord = (word: unknown): word is Int32Array =>
  * `request`, and the list `items`. A run is over for the count once the worker answered it with what
  * the page takes for an answer. What is wrong or too long is the page's to refuse.
  */
-function counted({ runs }: Running, text: string): Left | undefined {
+function counted({ runs, stopped }: Running, text: string): Left | undefined {
   if (runs.size === 0 || text.length > MAX_TEXT) return undefined;
   let said: { params?: { request?: unknown; items?: unknown } };
   try {
@@ -189,6 +218,7 @@ function counted({ runs }: Running, text: string): Left | undefined {
   }
   if (isResponse(said)) {
     runs.delete(said.id as number);
+    stopped.delete(said.id as number);
     return undefined;
   }
   const items = said.params?.items;
@@ -380,6 +410,7 @@ export function serve(frame: Window): void {
     const running = workers.get(id);
     if (!running) return;
     clearTimeout(running.timer);
+    clearTimeout(running.looking);
     running.worker.terminate();
     URL.revokeObjectURL(running.url);
     workers.delete(id);
@@ -417,6 +448,8 @@ export function serve(frame: Window): void {
       handed: -Infinity,
       timer: undefined,
       word: undefined,
+      stopped: new Set(),
+      looking: undefined,
     };
     workers.set(id, running);
     // A worker started again: its files of a size the frame compiled are hashed now, one after
@@ -462,6 +495,7 @@ export function serve(frame: Window): void {
       if (workers.get(id) !== running || typeof event.data !== "string") return;
       const text = event.data;
       const left = counted(running, text);
+      if (running.stopped.size > 0) interruptStopped(running);
       if (left === undefined) {
         // In order: what was gathered goes first.
         handOn(id, running);
@@ -516,13 +550,10 @@ export function serve(frame: Window): void {
         workers.get(data.worker)?.worker.postMessage(data.message);
         break;
       case "interrupt": {
-        // The page may read an answer long after the frame relayed it, when the worker computes the
-        // next run. So only for the run it computes in the frame's view: the first unanswered one.
         const running = workers.get(data.worker);
-        const word = running?.word;
-        if (word === undefined || running?.runs.keys().next().value !== data.id) break;
-        Atomics.store(word, 0, INTERRUPT);
-        Atomics.notify(word, 0);
+        if (!running?.runs.has(data.id)) break;
+        running.stopped.add(data.id);
+        interruptStopped(running);
         break;
       }
       case "stop":

@@ -519,25 +519,31 @@ limit the page gave the first, else 120 s (D147).
 **The interrupt word** (docs/plan.md D165) spares a worker the restart when its runtime can look
 at shared memory while it computes, as Pyodide (`setInterruptBuffer`) and coq-lsp can. A variant
 in an isolated frame (`requires: ["threads"]`) that lists `interrupt` in its `features` finds
-`self.playground.interrupt`, an `Int32Array` of one element over a `SharedArrayBuffer`. No other
+`self.playground.interrupt`, an `Int32Array` of two elements over a `SharedArrayBuffer`. No other
 worker has that word. In any other frame, on a remote and for foreign code it is undefined, and
 nothing changes: check for it before you use it.
 
-- **The host writes 2** at index 0, and wakes who waits there (`Atomics.notify`), when a run
-  (`playground/produce`, `playground/action`) is cancelled or its time is up, if that run is the first
-  of the requests you were sent and have not answered. If an earlier one is unanswered, the host waits
-  until you answer it: the word would end that one. Then it sends `$/cancelRequest`, a second time if
-  the first went out while it waited. Any other request gets the cancel alone.
-- **You store 0** when you take the interrupt (Pyodide does so itself), and at each
-  `$/cancelRequest` you read: the word was written before that message, so what it was for is over.
+- **You store the run you compute** at index 1: the `id` of its request when you begin it, and when you
+  go on with it after it waited (its line of input came); 0 when it waits and you may read other
+  messages, and before you answer it. Use `Atomics.store`, each time in this order: 0 at index 1, 0 at
+  index 0 (an interrupt left there was for another run), then the id at index 1. With the id first you
+  could clear the interrupt of the run you begin.
+- **The host stores 2** at index 0, and wakes who waits there (`Atomics.notify`), once for a run
+  (`playground/produce`, `playground/action`) that is cancelled or whose time is up, while index 1 holds
+  its id. Until then it looks again, so a run that was stopped before you came to it is
+  interrupted when you do. `$/cancelRequest` goes out as for any request; one that is no run gets
+  that alone.
+- **You store 0** at index 0 when you take the interrupt (Pyodide does so itself).
 - **Answer the request as cancelled** (-32800), and be ready for the next. Its `$/cancelRequest` is
   still waiting in your queue. A run whose time is up has the 250 ms above for this answer;
   after them your workers are restarted.
-- **The word says no more than "stop now".** If your answer was on its way when it was written, it can
-  reach the next request you were already sent. If a cancelled run waits behind a check after a
-  change, it stops the check: begin that again.
+- **A run that index 1 does not name is not interrupted.** It ends as it would without a word, so a
+  worker that stores nothing there is restarted as before.
 
-With `serve()` the word is `interrupt` of what it returns, and it stores 0 at each cancel for you.
+With `serve()` the word is `interrupt` of what it returns, and `serve()` stores both for you, but for
+the 0 when your runtime takes the interrupt. It names a run until its handler first awaits, and
+after that only while the worker has begun nothing else: with two begun, it cannot tell which one
+goes on. A run that waits in `ctx.input` counts again once its line came.
 
 ### 4.5 What the host checks
 

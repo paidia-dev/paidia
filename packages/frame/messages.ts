@@ -88,8 +88,8 @@ export const toFrame = union([
   ),
   run,
   object({ type: literal("send"), worker: workerId, message: text }, { strict: true }),
-  // Names a run of the worker, by its id, and no value: the frame stores the one there is, and only
-  // while the worker computes that run.
+  // Names a run of the worker that was stopped, by its id, and no value: the frame knows what it
+  // stores, and stores it only once the worker computes that run.
   object({ type: literal("interrupt"), worker: workerId, id: count }, { strict: true }),
   object({ type: literal("stop"), worker: workerId }, { strict: true }),
 ]);

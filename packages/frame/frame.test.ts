@@ -305,7 +305,12 @@ describe("the frame's count of a run (D133)", () => {
 });
 
 describe("the interrupt word (D165)", () => {
-  const word = (length = 1) => new Int32Array(new SharedArrayBuffer(4 * length));
+  /** A word whose worker says that it computes the run 1. */
+  const word = (length = 2) => {
+    const its = new Int32Array(new SharedArrayBuffer(4 * length));
+    if (length > 1) its[1] = 1;
+    return its;
+  };
   /** Starts a worker and says `words` on its control port, as its bootstrap says one; once the frame read them. */
   async function started(
     frame: ReturnType<typeof connectedFrame>,
@@ -322,9 +327,9 @@ describe("the interrupt word (D165)", () => {
 
   it("is written for the worker the page names, and for no other", async () => {
     const frame = connectedFrame(PLAIN_POLICY);
-    const [one, two, none, long, again] = [word(), word(), word(), word(2), word()];
+    const [one, two, none, long, again] = [word(), word(), word(), word(3), word()];
     // Only a word as the bootstrap makes it, and only the first.
-    await started(frame, "one", [new Int32Array(1), new Int32Array(0), long, one, again]);
+    await started(frame, "one", [new Int32Array(2), word(1), long, one, again]);
     await started(frame, "two", [two]);
     // Started without: what its control port says of a word is not taken.
     expect((await started(frame, "none", [none], {})).interrupt).toBe(false);
@@ -338,24 +343,57 @@ describe("the interrupt word (D165)", () => {
     expect([two, none, long, again].map((w) => Atomics.load(w, 0))).toEqual([0, 0, 0, 0]);
   });
 
-  it("is written only for the run the worker computes: the first it has not answered", async () => {
+  it("is written once the worker computes a run the page stopped, and for no other run", async () => {
     const frame = connectedFrame(PLAIN_POLICY);
     const its = word();
     const worker = await started(frame, "w", [its]);
-    for (const id of [1, 2, 3]) frame.tell({ type: "run", worker: "w", id, items: 1, length: 1 });
-    /** Whether the page's message for a run writes the word. */
+    for (const id of [1, 2, 3, 4])
+      frame.tell({ type: "run", worker: "w", id, items: 1, length: 1 });
+    const stopped = (id: number) => frame.tell({ type: "interrupt", worker: "w", id });
+    /** Whether the word is written while the worker says that it computes `id`. */
     const interrupted = async (id: number) => {
-      frame.tell({ type: "interrupt", worker: "w", id });
-      // The port hands messages on in order: what was told before a start that was seen was read.
-      await frame.start("after", {});
+      Atomics.store(its, 1, id);
+      Atomics.store(its, 0, 0);
+      await new Promise((r) => setTimeout(r, 50));
       return Atomics.exchange(its, 0, 0) === 2;
     };
-    expect(await interrupted(2)).toBe(false);
-    worker.say(JSON.stringify(success(1, null)));
+    // Both wait behind the run 1, or the worker has not read them yet.
+    stopped(3);
+    stopped(2);
+    expect(await interrupted(1)).toBe(false);
     expect(await interrupted(2)).toBe(true);
-    worker.say(JSON.stringify(success(2, null)));
-    // A page that has not read that answer yet: the word would end run 3, which nobody stopped.
+    // Once, so the run can end in its own way; and what has no name is no run.
     expect(await interrupted(2)).toBe(false);
-    expect(await interrupted(3)).toBe(true);
+    expect(await interrupted(0)).toBe(false);
+    // A loop that posts a message for each line leaves the timer no turn: seen with the message.
+    Atomics.store(its, 1, 3);
+    worker.say(JSON.stringify({ method: "playground/progress", params: { request: 3 } }));
+    expect(Atomics.exchange(its, 0, 0)).toBe(2);
+    // The worker went on to the next run between the frame's look and its interrupt: taken back.
+    const store = vi.spyOn(Atomics, "store").mockImplementationOnce((_word, _index, value) => {
+      Atomics.exchange(its, 1, 4);
+      Atomics.exchange(its, 0, 2);
+      return value;
+    });
+    Atomics.exchange(its, 1, 1);
+    stopped(1);
+    await vi.waitFor(() => expect(store).toHaveBeenCalledTimes(2));
+    store.mockRestore();
+    expect(Atomics.load(its, 0)).toBe(0);
+    // An answer ends it: the page that has not read it yet stops nothing.
+    worker.say(JSON.stringify(success(1, null)));
+    stopped(1);
+    expect(await interrupted(1)).toBe(false);
+    expect(await interrupted(4)).toBe(false);
+    // With its worker, the frame's looks for a stopped run end too.
+    const load = vi.spyOn(Atomics, "load");
+    stopped(2);
+    await vi.waitFor(() => expect(load.mock.calls.length).toBeGreaterThan(2));
+    frame.tell({ type: "stop", worker: "w" });
+    await vi.waitFor(() => expect(worker.stopped).toBe(true));
+    load.mockClear();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(load).not.toHaveBeenCalled();
+    load.mockRestore();
   });
 });

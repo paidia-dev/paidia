@@ -123,7 +123,7 @@ export function bootstrap(install: typeof InstallWorld): void {
     const shares = self.crossOriginIsolated === true && typeof SharedArrayBuffer === "function";
 
     const word =
-      shares && (boot as Boot).interrupt ? new Int32Array(new SharedArrayBuffer(4)) : undefined;
+      shares && (boot as Boot).interrupt ? new Int32Array(new SharedArrayBuffer(8)) : undefined;
     if (word) say({ type: "interrupt", word });
 
     const native = scope.importScripts?.bind(scope);

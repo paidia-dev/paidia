@@ -53,7 +53,7 @@ export interface RoutedWorker {
   channel: Channel;
   /** Tells the worker's sandbox frame of a run about to be sent, and its bound (D133). */
   bound?(run: RunBound): void;
-  /** Interrupts the run `id` if the worker computes it (D165); only for one that reads an interrupt word. */
+  /** Interrupts the run `id` once the worker computes it (D165); only for one that reads an interrupt word. */
   interrupt?(id: number): void;
 }
 
@@ -76,8 +76,6 @@ type Routed = {
   initialize: boolean;
   /** Whether it runs a program: its row bounds what it prints (D133). Only a run is interrupted (D165). */
   run: boolean;
-  /** A run that was cancelled, and its worker not interrupted for it yet (D165). */
-  cancelled: boolean;
 };
 
 export class Router implements Channel {
@@ -283,7 +281,7 @@ export class Router implements Channel {
     }
     const { runItems: items, runLength: length } = row?.limits ?? {};
     const run = items !== undefined && length !== undefined;
-    this.#routed.set(id, { worker, id: message.id, initialize, run, cancelled: false });
+    this.#routed.set(id, { worker, id: message.id, initialize, run });
     this.#sent.set(message.id, { id, to: [worker] });
     if (run) worker.bound?.({ id, items, length });
     this.sendTo([worker], sent);
@@ -297,9 +295,8 @@ export class Router implements Channel {
       const sent = id === undefined ? undefined : this.#sent.get(id);
       if (!sent) return;
       const routed = this.#routed.get(sent.id);
-      if (routed) routed.cancelled = routed.run;
-      if (!routed || this.#interrupt(routed.worker) !== sent.id)
-        this.sendTo(sent.to, notification(message.method, { id: sent.id }));
+      if (routed?.run) routed.worker.interrupt?.(sent.id);
+      this.sendTo(sent.to, notification(message.method, { id: sent.id }));
       return;
     }
     if (row?.role !== "every") {
@@ -317,26 +314,6 @@ export class Router implements Channel {
       }
     }
     this.sendTo(told, message);
-  }
-
-  /**
-   * Interrupts a worker that reads an interrupt word (D165) if the request it computes is a
-   * cancelled run: the first it was sent of those it has not answered. While an earlier one runs, the
-   * word would end that one, so a cancelled run waits for its turn. The frame, which hears an answer
-   * first, does the same check. The cancel goes after the word, again if it was sent before: the
-   * worker clears the word when it reads it. Returns the run's id, if there was one to interrupt.
-   */
-  #interrupt(worker: RoutedWorker): number | undefined {
-    if (!worker.interrupt) return undefined;
-    for (const [id, routed] of this.#routed) {
-      if (routed.worker !== worker) continue;
-      if (!routed.cancelled) return undefined;
-      routed.cancelled = false;
-      worker.interrupt(id);
-      this.sendTo([worker], notification(METHOD.cancelRequest.name, { id }));
-      return id;
-    }
-    return undefined;
   }
 
   #fromWorker(worker: RoutedWorker, text: string): void {
@@ -378,7 +355,6 @@ export class Router implements Channel {
       this.#sent.delete(routed.id);
       const answer = routed.initialize ? this.#judged(worker, message) : message;
       this.#emit({ ...answer, id: routed.id }, worker, text.length);
-      this.#interrupt(worker);
     } else if (isRequest(message)) {
       const asked = this.#during(worker, message);
       if (!asked) {

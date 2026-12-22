@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   MAX_CHECKING_RANGES,
   MAX_GOALS,
@@ -657,6 +657,163 @@ describe("input during a run (D97)", () => {
   });
 });
 
+describe("the interrupt word (D165)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("keeps an interrupt that comes as soon as the word names the run", () => {
+    const interrupt = new Int32Array(new SharedArrayBuffer(8));
+    vi.stubGlobal("playground", { interrupt });
+    // The frame looks after each store of the worker. The run 2 was stopped before it began.
+    const { store } = Atomics;
+    let stopped = true;
+    vi.spyOn(Atomics, "store").mockImplementation((its, index, value) => {
+      const stored = store(its, index, value);
+      if (stopped && interrupt[1] === 2) {
+        stopped = false;
+        interrupt[0] = 2;
+      }
+      return stored;
+    });
+    let receive: (text: string) => void = () => {};
+    let found: number | undefined;
+    const requests = {
+      "toy/run": () => {
+        found = interrupt[0];
+      },
+    };
+    const listen = (h: typeof receive) => {
+      receive = h;
+    };
+    serve({ name: "toy", requests }, { post: () => {}, listen });
+    for (const [id, method] of [
+      [1, "initialize"],
+      [2, "toy/run"],
+    ])
+      receive(JSON.stringify({ jsonrpc: "2.0", id, method, params: {} }));
+    expect(found).toBe(2);
+  });
+
+  it("names the run that computes, and none where two may go on; an interrupt goes with its run", async () => {
+    expectTypeOf<Serving["interrupt"]>().toEqualTypeOf<Int32Array | undefined>();
+    const interrupt = new Int32Array(new SharedArrayBuffer(8));
+    vi.stubGlobal("playground", { interrupt });
+    let said: string[] = [];
+    const say = (what: string) => said.push(`${what}: ${Atomics.load(interrupt, 1)}`);
+    /** Each document's work waits once for something that is no line, until the test opens it. */
+    const gates = new Map<string, () => void>();
+    const gate = (name: string) => new Promise<void>((open) => gates.set(name, open));
+    let receive: (text: string) => void = () => {};
+    const serving = serve(
+      {
+        name: "toy",
+        outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
+        diagnose: async ({ text }) => {
+          if (text !== "check") return [];
+          say("check");
+          await gate(text);
+          return [];
+        },
+        produce: {
+          run: async ({ document: { text }, input }) => {
+            say(text);
+            if (text === "leaves") {
+              void input();
+              return "ok" as const;
+            }
+            if (text === "other") Atomics.store(interrupt, 0, 2);
+            await gate(text);
+            say(`${text} goes on`);
+            if (text === "asks") {
+              await input();
+              say("its line");
+            }
+            return "ok" as const;
+          },
+        },
+      },
+      {
+        post: (text) => {
+          const { id, method } = JSON.parse(text);
+          if (typeof id === "number" && id > 1) say(`answer ${id}`);
+          if (method === "playground/input") say("asks");
+        },
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    expect(serving.interrupt).toBe(interrupt);
+    /** Does it and waits until the worker does nothing; what was said, and what the word names then. */
+    const doing = async (does: () => void) => {
+      said = [];
+      does();
+      await new Promise((r) => setTimeout(r, 0));
+      say("then");
+      return said;
+    };
+    const send = (message: object) => receive(JSON.stringify({ jsonrpc: "2.0", ...message }));
+    const open = (text: string) =>
+      send({
+        method: "textDocument/didOpen",
+        params: { textDocument: { uri: text, languageId: "toy", version: 1, text } },
+      });
+    const produce = (id: number, uri: string) =>
+      send({
+        id,
+        method: "playground/produce",
+        params: { output: "run", textDocument: { uri }, trigger: "run" },
+      });
+    const playground = { version: 1, features: ["input"] };
+    send({
+      id: 1,
+      method: "initialize",
+      params: { capabilities: { experimental: { playground } } },
+    });
+    for (const text of ["asks", "other", "leaves"]) open(text);
+
+    expect(await doing(() => produce(2, "asks"))).toEqual(["asks: 2", "then: 2"]);
+    expect(await doing(() => gates.get("asks")?.())).toEqual([
+      "asks goes on: 2",
+      "asks: 0",
+      "then: 0",
+    ]);
+    // Alone again with its line, and before the worker answers it is over.
+    expect(await doing(() => send({ id: "input-1", result: { text: "" } }))).toEqual([
+      "its line: 2",
+      "answer 2: 0",
+      "then: 0",
+    ]);
+    // The interrupt of a run that did not take it yet stays while it waits, and is cleared for the next.
+    await doing(() => produce(3, "other"));
+    expect(await doing(() => send({ method: "$/cancelRequest", params: { id: 9 } }))).toEqual([
+      "then: 3",
+    ]);
+    expect(Atomics.load(interrupt, 0)).toBe(2);
+    // Two that wait: either may go on, so neither is named. So with a check.
+    expect(await doing(() => produce(4, "asks"))).toEqual(["asks: 4", "then: 0"]);
+    expect(Atomics.load(interrupt, 0)).toBe(0);
+    expect(await doing(() => gates.get("asks")?.())).toEqual([
+      "asks goes on: 0",
+      "asks: 3",
+      "then: 3",
+    ]);
+    expect(await doing(() => open("check"))).toEqual(["check: 0", "then: 0"]);
+    expect(await doing(() => gates.get("check")?.())).toEqual(["then: 3"]);
+    expect(await doing(() => gates.get("other")?.())).toEqual([
+      "other goes on: 3",
+      "answer 3: 0",
+      "then: 0",
+    ]);
+    // A line for a run that ended without waiting for it.
+    await doing(() => produce(5, "leaves"));
+    await doing(() => send({ id: "input-3", result: { eof: true } }));
+    expect(await doing(() => produce(6, "other"))).toEqual(["other: 6", "then: 6"]);
+  });
+});
+
 describe("stepping, checking, the lines in view and a tag's detail (D95)", () => {
   /** A worker that steps a line at a time and has one tag's detail, under a host naming `features`. */
   function stepper(features: string[]) {
@@ -740,24 +897,6 @@ describe("stepping, checking, the lines in view and a tag's detail (D95)", () =>
       },
     });
     expect(views).toEqual([range]);
-  });
-
-  it("gives the interrupt word of the worker's start, and clears it at each cancel (D165)", () => {
-    expectTypeOf<Serving["interrupt"]>().toEqualTypeOf<Int32Array | undefined>();
-    expect(stepper([]).serving.interrupt).toBeUndefined();
-    const interrupt = new Int32Array(new SharedArrayBuffer(4));
-    vi.stubGlobal("playground", { interrupt });
-    try {
-      const { serving, send } = stepper([]);
-      expect(serving.interrupt).toBe(interrupt);
-      Atomics.store(interrupt, 0, 2);
-      send({ jsonrpc: "2.0", id: 9, method: "shutdown" });
-      expect(Atomics.load(interrupt, 0)).toBe(2);
-      send({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id: 9 } });
-      expect(Atomics.load(interrupt, 0)).toBe(0);
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 
   it("says what it still checks only to a host that named checking", async () => {

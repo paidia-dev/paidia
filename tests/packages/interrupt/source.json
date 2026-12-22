@@ -17,9 +17,15 @@
           "files": ["worker.js"],
           "policy": "wasm",
           "requires": ["threads"],
-          "features": ["interrupt"]
+          "features": ["input", "interrupt"]
         },
-        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "wasm" }
+        {
+          "runtime": "js",
+          "entry": "worker.js",
+          "files": ["worker.js"],
+          "policy": "wasm",
+          "features": ["input"]
+        }
       ]
     }
   ],

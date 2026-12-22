@@ -29,7 +29,7 @@ export interface Launched {
    * worker (D133). None on a remote, whose own limits hold it.
    */
   bound?: (run: RunBound) => void;
-  /** Writes the interrupt word of a worker started with `interrupt`, if it computes the run `id` (D165). */
+  /** Interrupts a worker started with `interrupt` once it computes the run `id`, which was stopped (D165). */
   interrupt?: (id: number) => void;
   stop(): void;
 }
