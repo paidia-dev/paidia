@@ -69,24 +69,25 @@ paidia verify dist --base /paidia/ --host cloudflare --online https://example.or
 
 The same checks then read the headers the server answers, not the header file's. A site whose
 headers are set elsewhere (a server framework's settings) needs no header file for this. `verify`
-asks for `index.json`, each frame document at its path with and without `.html`, the framed embed's
-page, and each page of `dist` that holds a playground. `index.json` and the framework's documents
-must be the ones in `dist`, byte for byte: otherwise another version is live, or something rewrites
-them. Those documents must also be sent as `text/html` and not as a download, which some object stores
-and CDNs do: a browser then shows no frame.
+asks for:
+
+- `index.json`, each frame document at its path with and without `.html`, and the framed embed's page.
+  Each must be the one in `dist`, byte for byte: otherwise another version is live, or something
+  rewrites it. The documents must be sent as `text/html` and not as a download, as some object stores
+  send them: a browser then shows no frame.
+- Each page of `dist` that holds a playground.
+- One path that no site has, `paidia-verify-no-such-page`. A host may answer it with your home page; a
+  page that gets the same answer is not live.
 
 It only reads: `GET` requests with no cookie, four at a time, and all to the origin you give. A
-redirect to another origin is a failure and is not followed, so give the origin your readers see.
-What it prints of an address is the origin and the path: no query, fragment or user name, which may
-hold a token.
-Nothing the server does holds it up:
+redirect to another origin is a failure and is not followed, so give the origin your readers see. Of
+an address it prints the origin and the path: a query, a fragment or a user name may hold a token.
 
-- A request ends after 20 seconds, the whole run after 10 minutes. The finding then names what was
-  not read.
-- An answer is read, as it is unpacked, up to the size of the file in `dist`, and a page up to 25 MiB.
+Nothing the server does holds it up. A request ends after 20 seconds and the whole run after 10
+minutes; the finding then names what was not read. An answer is read, as it is unpacked, up to the
+size of the file in `dist`, a page up to 25 MiB.
 
-`lib.checkSite` and `checks.playgrounds-site` have no such option: a build
-has no network.
+`lib.checkSite` and `checks.playgrounds-site` have no such option: a build has no network.
 
 ## Files from a CDN
 
@@ -223,7 +224,8 @@ On Cloudflare, **one console error per page** appears under a strict policy: Clo
 detection injects an inline script, which `script-src 'self'` refuses. Nothing breaks. To
 remove it, turn off JavaScript detections: Security, Settings, then the edit icon for
 "JS detections" (not possible with Bot Fight Mode). A nonce in a `<meta>` policy does not
-help; Cloudflare reads only the header.
+help; Cloudflare reads only the header. `verify --online` fails a frame document that such a script was
+added to.
 
 ## nginx
 

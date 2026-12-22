@@ -52,7 +52,7 @@
  * With `online`, an origin, the same checks read what the live site answers in place of the header
  * file (./online.ts): the headers of each frame document, the framed embed's page and each page
  * that holds a playground, and a page's HTML. The documents and `index.json` must be the
- * directory's, byte for byte.
+ * directory's, byte for byte, and the documents sent as HTML.
  *
  * Each check is a function of the loaded site that returns findings, so a
  * later check (a `connect-src` source that is a server the site operates,
@@ -1161,8 +1161,13 @@ async function documentsOf({ dir, base, host, index }: Files) {
   return found;
 }
 
-/** Each page that holds a playground: its HTML, its URL path, and what to ask a server for, in order. */
-async function* pagesOf({ site, dir, base, prefix }: Files) {
+/**
+ * Each page that holds a playground: its file and HTML, its URL path, and what to ask a server for, in
+ * order. First where the host itself has the file: a host with clean URLs leads `/foo.html` to `/foo`,
+ * another may not know `/foo` and answer it with its page for unknown paths.
+ */
+async function* pagesOf({ site, dir, base, prefix, host }: Files) {
+  const cleans = host === "cloudflare" || host === "netlify";
   /** Where a host with clean URLs serves a file. */
   const clean = (path: string) => path.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
   for (const file of await walk(site)) {
@@ -1170,7 +1175,8 @@ async function* pagesOf({ site, dir, base, prefix }: Files) {
     const html = await readFile(join(site, file), "utf8");
     if (!holdsPlayground(html)) continue;
     const url = `${prefix}${encodeURI(file).replace(/[?#]/g, encodeURIComponent)}`;
-    yield { html, path: clean(`${prefix}${file}`), urls: [clean(url), url] };
+    const urls = cleans || clean(url).endsWith("/") ? [clean(url), url] : [url, clean(url)];
+    yield { file, html, path: clean(`${prefix}${file}`), urls };
   }
 }
 
@@ -1213,18 +1219,102 @@ function notShown(headers: Sent): string | undefined {
   return `is sent as ${type ?? "no type"}, not text/html: a browser runs nothing in it`;
 }
 
+/** What a server answers at a path: `problem` says why it is of no use, `failed` that none came. */
+interface Answered {
+  headers: Sent | undefined;
+  body?: Buffer;
+  cut?: boolean;
+  problem?: string;
+  failed?: true;
+}
+
+/** Asks for a path and reads a size of its body; an answer of status 200, or `also`, is of use. */
+type Ask = (url: string, atMost?: number, also?: number) => Promise<Answered>;
+
+/** A path no site has: a host answers it with its page for unknown paths, which may be the home page. */
+const NOWHERE = "paidia-verify-no-such-page";
+/** The files a host may answer an unknown path with. */
+const FALLBACKS = ["index.html", "404.html", "200.html"];
+
+/**
+ * The pages that hold a playground, each as the first of its URLs answers it that gives one. Where
+ * several get the bytes an unknown path gets, only a page whose file that is counts as answered.
+ */
+async function pagesFrom(files: Files, ask: Ask): Promise<ServedPage[]> {
+  const { site, host, prefix } = files;
+  const rules = host === "cloudflare" || host === "netlify" ? await fileRules(files) : undefined;
+  let unknown: Promise<Answered> | undefined;
+
+  type Found = { page: ServedPage; file: string; same?: true };
+  const unread = (page: Pick<ServedPage, "path" | "file">, problem: string): ServedPage => ({
+    ...page,
+    headers: undefined,
+    ...readPage(""),
+    problem,
+  });
+  const find = async (path: string, file: string, urls: readonly string[]): Promise<Found> => {
+    const page = { path, file: rules && headersAt(path, rules) };
+    const elsewhere = (await unknown)?.body;
+    // Its own page for unknown paths a host may send with their status.
+    const also = basename(file) === "404.html" ? 404 : 200;
+    let same: Found | undefined;
+    let first: string | undefined;
+    for (const url of urls) {
+      const { headers, body, cut, problem, failed } = await ask(url, MAX_FILE_BYTES, also);
+      if (failed) return { file, page: unread(page, problem ?? "") };
+      const html = cut ? "" : (body?.toString("utf8") ?? "");
+      if (holdsPlayground(html)) {
+        const found = { file, page: { ...page, headers, ...readPage(html) } };
+        if (elsewhere === undefined || !body?.equals(elsewhere)) return found;
+        same ??= { ...found, same: true };
+      }
+      first ??=
+        problem ??
+        (cut
+          ? `is longer than ${MAX_FILE_BYTES / 2 ** 20} MiB: read no further`
+          : "is answered with no playground on it: another version is live");
+    }
+    return same ?? { file, page: unread(page, first ?? "") };
+  };
+
+  const asked: Promise<Found>[] = [];
+  for await (const { path, file, urls } of pagesOf(files)) {
+    unknown ??= ask(`${prefix}${NOWHERE}`);
+    asked.push(find(path, file, urls));
+  }
+  const found = await Promise.all(asked);
+  const alike = found.filter(({ same }) => same);
+  const bytes = (await unknown)?.body;
+  if (alike.length < 2 || bytes === undefined) return found.map(({ page }) => page);
+  const own = await Promise.all(alike.map(({ file }) => readFile(join(site, file))));
+  // The file it is. Where something in front of the site changed it, one of a name hosts use.
+  const it =
+    own.find((file) => file.equals(bytes)) ??
+    own.find((_, i) => FALLBACKS.includes(alike[i]?.file ?? "")) ??
+    own[0];
+  const other = new Set(alike.filter((_, i) => it && !own[i]?.equals(it)));
+  return found.map((one) =>
+    other.has(one)
+      ? unread(
+          one.page,
+          "is answered with the page the host gives for unknown paths: it is not live",
+        )
+      : one.page,
+  );
+}
+
 /** What the live site at `origin` answers. An error where it does not answer `index.json`. */
 async function servedByServer(files: Files, origin: string): Promise<Reading> {
-  const { dir, base, host } = files;
+  const { dir, base } = files;
   const request = askSite(origin);
   /** What was not read in the time for the whole run, and the error that says so. */
   const late: string[] = [];
   let over: OutOfTime | undefined;
   /** The answer to `url`, its body up to a size; why there is none, or none of use, as its `problem`. */
-  const ask = async (url: string, atMost = MAX_FILE_BYTES) => {
+  const ask: Ask = async (url, atMost = MAX_FILE_BYTES, also = 200) => {
     try {
       const { status, headers, body, cut } = await request(url, atMost);
-      return status === 200
+      return status === 200 || status === also
         ? { headers, body, cut }
         : { headers: undefined, problem: `is answered with status ${status}` };
     } catch (error) {
@@ -1262,27 +1352,7 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
     }),
   );
 
-  const rules = host === "cloudflare" || host === "netlify" ? await fileRules(files) : undefined;
-  /** A page as the first of its URLs answers it that gives one with a playground. */
-  const page = async (path: string, urls: readonly string[]): Promise<ServedPage> => {
-    const file = rules && headersAt(path, rules);
-    const problems: string[] = [];
-    for (const url of urls) {
-      const { headers, body, cut, problem, failed } = await ask(url);
-      const html = cut ? "" : (body?.toString("utf8") ?? "");
-      if (holdsPlayground(html)) return { path, headers, file, ...readPage(html) };
-      problems.push(
-        problem ??
-          (cut
-            ? `is longer than ${MAX_FILE_BYTES / 2 ** 20} MiB: read no further`
-            : "is answered with no playground on it: another version is live"),
-      );
-      if (failed) break;
-    }
-    return { path, headers: undefined, file, ...readPage(""), problem: problems[0] };
-  };
-  const pages: Promise<ServedPage>[] = [];
-  for await (const { path, urls } of pagesOf(files)) pages.push(page(path, urls));
+  const pages = pagesFrom(files, ask);
 
   const findings = [
     index.problem === undefined
@@ -1291,7 +1361,7 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
   ];
   const read = {
     documents: (await Promise.all(documents)).flat(),
-    pages: await Promise.all(pages),
+    pages: await pages,
   };
   if (over === undefined) return { ...read, findings };
   // Once, in place of a finding for each address.

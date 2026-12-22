@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -495,8 +495,8 @@ describe("what the live site answers (--online)", () => {
       siteHeaders: (path) => headersAt(path, blocks),
     });
     return toNodeHandler(async (request) => {
-      const answer = await files(request);
-      return answer && change(answer, new URL(request.url).pathname);
+      const answer = (await files(request)) ?? new Response(null, { status: 404 });
+      return change(answer, new URL(request.url).pathname);
     });
   };
   /** A change of the answers whose path matches: their headers, and their text when `edit` gives one. */
@@ -557,6 +557,7 @@ describe("what the live site answers (--online)", () => {
     expect(new Set(asked.map((r) => r.url))).toEqual(
       new Set([
         "/paidia/index.json",
+        "/paidia-verify-no-such-page",
         "/page/",
         "/paidia/embed/",
         "/paidia/embed/index.html",
@@ -760,6 +761,8 @@ describe("what the live site answers (--online)", () => {
 
   it("reads an answer up to a size, as it unpacks it, and no further", async () => {
     const root = await wholeSite();
+    // Bytes that do not pack, so little is on its way beyond what was read.
+    const noise = randomBytes(1 << 16);
     let sent = 0;
     /** A server that never ends what it sends at a path of `endless`, packed. */
     const never = async (endless: RegExp) => {
@@ -771,8 +774,8 @@ describe("what the live site answers (--online)", () => {
         zip.pipe(response);
         const more = () => {
           if (response.destroyed) return;
-          sent += 1 << 16;
-          zip.write(Buffer.alloc(1 << 16));
+          sent += noise.length;
+          zip.write(noise);
         };
         zip.on("drain", more);
         response.on("close", () => zip.destroy());
@@ -793,7 +796,7 @@ describe("what the live site answers (--online)", () => {
     expect(await of(/^\/page\//)).toEqual(["page /page/: is longer than 25 MiB: read no further"]);
     // Each of the page's two paths up to the size, and what was on its way.
     expect(sent / 2 ** 20).toBeGreaterThan(50);
-    expect(sent / 2 ** 20).toBeLessThan(200);
+    expect(sent / 2 ** 20).toBeLessThan(100);
   });
 
   it("ends the whole run in time, and names what it did not read", async () => {
@@ -843,6 +846,57 @@ describe("what the live site answers (--online)", () => {
     expect(await on("nginx", headers.replace("frame-src 'self'", "frame-src 'none'"))).toEqual([
       "page /page/: its policy does not allow 'self' in frame-src",
     ]);
+  });
+
+  it("tells a page from the one a host gives for unknown paths", async () => {
+    const blocked = (html: string) =>
+      html.replace(/content="[^"]*"/, "content=\"default-src 'none'\"");
+    const root = await site(async ({ root: to, page }) => {
+      // Two pages of one shell are both there where the host answers them alike.
+      for (const file of ["index.html", "shell.html"])
+        await writeFile(join(to, file), page.replace("x</", "home</"));
+      await writeFile(join(to, "404.html"), page.replace("x</", "not found</"));
+      await writeFile(join(to, "foo.html"), blocked(page));
+    });
+    const headers = await readFile(join(root, "_headers"), "utf8");
+    const home = await readFile(join(root, "index.html"));
+    /** A server that knows only the files' own paths, and gives `added` to each page. */
+    const online = async (
+      known: (path: string) => boolean,
+      added = "",
+      unknown: unknown = home,
+    ) => {
+      const files = await live(root, (answer) => answer, headers);
+      return listen((request, response) => {
+        const path = request.url ?? "";
+        if (/^\/(paidia|page)\//.test(path)) return files(request, response);
+        const own = path === "/" ? "/index.html" : path;
+        const found = known(own) && readFile(join(root, own)).catch(() => undefined);
+        void Promise.resolve(found).then((bytes) => {
+          response.writeHead(bytes || unknown ? 200 : 404, { "Content-Type": "text/html" });
+          response.end(`${bytes || unknown || "none"}${added}`);
+        });
+      });
+    };
+    const of = async (server: string) =>
+      (await failures(root, { base, host: "nginx", online: server }))
+        .map((f) => `${f.check}: ${f.message}`)
+        .filter((line) => !/does not allow (?!.* in frame-src)/.test(line));
+    const wrong = ["page /foo: its policy does not allow 'self' in frame-src"];
+    for (const added of ["", "<!-- added -->"]) {
+      expect(await of(await online(() => true, added))).toEqual(wrong);
+      expect(await of(await online((path) => path !== "/foo.html", added))).toEqual([
+        "page /foo: is answered with the page the host gives for unknown paths: it is not live",
+      ]);
+    }
+    // A host may answer its own page for unknown paths with their status.
+    const rest = await live(root, (answer) => answer, headers);
+    const statuses = await listen((request, response) => {
+      if (!/^\/404/.test(request.url ?? "")) return rest(request, response);
+      response.writeHead(404, { "Content-Type": "text/html" });
+      readFile(join(root, "404.html")).then((bytes) => response.end(bytes));
+    });
+    expect(await of(statuses)).toEqual(wrong);
   });
 
   it("holds a host that sends no headers to that, for the frames", async () => {
