@@ -34,9 +34,9 @@ describe("the playgrounds of a page", () => {
       "b\nc",
     ],
     [
-      "its text without what fills a slot, or a template holds",
-      `<paidia-playground title="a > b" language='x'><i slot="run">R</i><template data-setup>s</template>a</paidia-playground>`,
-      "a",
+      "its text without what fills a slot, a comment says or a template holds",
+      `<paidia-playground title="a > b" language='x'><template data-setup>s</template><!-- no code --><i slot="run-icon">R</i>use <b>w<!--[--></b></paidia-playground>`,
+      "use w",
     ],
     [
       "a reference outside Unicode as U+FFFD",

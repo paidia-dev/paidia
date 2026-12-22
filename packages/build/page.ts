@@ -4,8 +4,7 @@
  *
  * - **Code**: the element's own `<pre>`, else with `attach` the `<pre>` just before it, exact but
  *   for one last line break; else `<template data-code>`; else its text without the children that
- *   fill a slot (with what a comment directly in it says: the element takes that as code too). The
- *   last two are dedented. With `diff`, the text after the change (D90).
+ *   fill a slot. The last two are dedented. With `diff`, the text after the change (D90).
  * - **Language**: the attribute `language`, else the class `language-x` of that `<pre>`.
  * - **Beside the code**: `data-setup`, `data-prelude` and `data-stdin` templates, `argv`, and with
  *   the attribute `notes` the `data-after` and `data-file` ones (D96).
@@ -70,8 +69,8 @@ export interface PagePlayground {
 interface ElementNode {
   tag: string;
   attributes: ReadonlyMap<string, string>;
-  /** Elements, text with its references read, and comments. */
-  children: (ElementNode | string | { comment: string })[];
+  /** Elements, and text with its references read. */
+  children: (ElementNode | string)[];
   from: number;
   to: number;
 }
@@ -114,9 +113,9 @@ const REFERENCES = new Set(["textarea", "title"]);
 /** Where one line break after the start tag is not text. */
 const SKIPS_BREAK = new Set(["pre", "listing", "textarea"]);
 
-const COMMENT = /<!--(?:-?>|([\s\S]*?)(?:--!?>|$))/y;
+const COMMENT = /<!--(?:-?>|[\s\S]*?(?:--!?>|$))/y;
 /** `<!doctype …>`, `<?…>`, `</ …>`: comments to a browser. */
-const BOGUS = /<(?:!|(?=\?)|\/(?![a-z]))([^>]*)>?/iy;
+const BOGUS = /<(?:[!?]|\/(?![a-z]))[^>]*>?/iy;
 const END = /<\/([a-z][^\s/>]*)[^>]*>?/iy;
 const START = /<([a-z][^\s/>]*)/iy;
 const ATTRIBUTE = /[\s/]*([^\s/>][^\s/>=]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|((?!["'])[^\s>]+)))?/y;
@@ -147,11 +146,7 @@ function parse(html: string): ElementNode {
     if (text) top().children.push(decode(text));
     if (next < 0) break;
     at = next;
-    const comment = take(COMMENT) ?? take(BOGUS);
-    if (comment) {
-      top().children.push({ comment: lines(comment[1] ?? "") });
-      continue;
-    }
+    if (take(COMMENT) ?? take(BOGUS)) continue;
     const end = take(END);
     if (end) {
       const tag = (end[1] as string).toLowerCase();
@@ -195,15 +190,12 @@ function parse(html: string): ElementNode {
 
 type Child = ElementNode["children"][number];
 
-const isElement = (node: Child | undefined): node is ElementNode =>
-  typeof node === "object" && "tag" in node;
+const isElement = (node: Child | undefined): node is ElementNode => typeof node === "object";
 
 /** An element's text, as `textContent` gives it: without comments and what templates hold. */
 function textOf(node: ElementNode): string {
   if (node.tag === "template") return "";
-  return node.children
-    .map((c) => (typeof c === "string" ? c : isElement(c) ? textOf(c) : ""))
-    .join("");
+  return node.children.map((c) => (typeof c === "string" ? c : textOf(c))).join("");
 }
 
 /** What a template holds. */
@@ -244,7 +236,6 @@ function playground(
   let own = "";
   for (const child of host.children) {
     if (typeof child === "string") own += child;
-    else if (!isElement(child)) own += child.comment;
     else {
       const slot = child.attributes.get("slot");
       if (slot === undefined) own += textOf(child);

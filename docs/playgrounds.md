@@ -18,7 +18,8 @@ appear below the code.
 The element reads the `<pre>` and never changes it; it drops the one line feed after the code that a
 generator writes (the wrappers, `@paidia/core/static` and the Markdown plugins write it). Plain-text
 code and a `<template data-code>` have no static view: plain text shows collapsed until the element
-mounts, and a template shows nothing (the element dedents plain text, which CSS cannot do).
+mounts, and a template shows nothing (the element dedents plain text, which CSS cannot do). An HTML
+comment in the element is no code.
 
 ```html
 <link rel="stylesheet" href="/paidia/element/static.css">

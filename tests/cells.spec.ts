@@ -195,6 +195,8 @@ test("a result from the build turns stale without a session too, and an older bu
   const alone = page.locator("#alone");
   const stale = () => alone.evaluate((e) => e.matches(":state(stale)"));
   await expect(alone.locator(".pg-output")).toContainText("session none: run 1");
+  // Its comments and what fills a slot are no code, for the build or for the page (as in page.test.ts).
+  await expect(alone).toHaveJSProperty("value", "use w");
   await expect(page.locator("#older .pg-output")).toContainText("from an older build");
   expect(await stale()).toBe(false);
   await alone.evaluate((e) => {

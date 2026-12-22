@@ -1035,7 +1035,7 @@ await writeFile(
     '<paidia-playground id="unnamed" language="notebook" base="/" session="read" precompute>',
     "  use w",
     "</paidia-playground>",
-    '<paidia-playground id="alone" language="notebook" base="/" precompute>use w</paidia-playground>',
+    '<paidia-playground id="alone" language="notebook" base="/" precompute><!-- no code --><i slot="run-icon">R</i>use <b>w<!--[--></b></paidia-playground>',
     // As a build before D176 wrote it: each output's items, by its id.
     '<paidia-playground id="older" language="notebook" base="/" precompute>',
     "  use w",

@@ -96,10 +96,12 @@ export function preOf(host: Element): HTMLPreElement | undefined {
   return host.hasAttribute("attach") && before instanceof HTMLPreElement ? before : undefined;
 }
 
-/** The element's own text: its children that fill a slot (an icon in Run, D106) are not code. */
+/** The element's own text: a child that fills a slot (an icon in Run, D106) and a comment are not code. */
 function plainText(host: Element): string {
   return [...host.childNodes]
-    .filter((node) => !(node instanceof Element && node.hasAttribute("slot")))
+    .filter((node) =>
+      node instanceof Element ? !node.hasAttribute("slot") : !(node instanceof Comment),
+    )
     .map((node) => node.textContent ?? "")
     .join("");
 }
