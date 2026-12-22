@@ -562,8 +562,8 @@ of the worker (below).
 
 **The runs behind it.** When the host restarts the workers because one run did not end or printed too
 much, the other runs that waited are sent again after the replay, with the same parameters and their
-time from the start. Not sent again is a run the worker had taken up: it said something of it, or of
-one sent after it. Nor is one that names a `session`, an item's action, or a run whose document
+time from the start. Not sent again is a run the worker had taken up: it said something of it, or said
+something of one sent after it or answered it. Nor is one that names a `session`, an item's action, or a run whose document
 changed since. Those fail with `engine-restarted`, and the reader is told to press Run again. A
 program that must not start twice needs a `playground/progress` before it starts.
 

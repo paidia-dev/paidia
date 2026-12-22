@@ -2303,6 +2303,7 @@ describe("a run that is stopped, and those behind it (D180)", () => {
 
   it.each([
     ["one the worker took up", {}],
+    ["one behind which the worker answered another", {}],
     ["one that names a session", { session: "main" }],
     ["one whose document changed since", {}],
     ["one with a file beside its text that changed", {}],
@@ -2324,6 +2325,12 @@ describe("a run that is stopped, and those behind it (D180)", () => {
         method: "playground/items",
         params: { request: sent()[0]?.id, items: [text("begun")] },
       });
+    if (what === "one behind which the worker answered another") {
+      const last = engine.call(METHOD.produce, params(uri, { args: { last: true } }), {});
+      await vi.advanceTimersByTimeAsync(0);
+      say({ id: sent().pop()?.id, result: { status: "ok", items: [text("done")] } });
+      expect(await last).toMatchObject({ status: "ok" });
+    }
     if (what === "one whose document changed since") open(uri, "other");
     // The page tells the same text again with it (D179).
     if (what === "one with a file beside its text that changed")
@@ -2336,7 +2343,8 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     stop();
     await vi.advanceTimersByTimeAsync(STOP_MS);
     await over;
-    expect(sent()).toHaveLength(1);
+    const last = what === "one behind which the worker answered another" ? 1 : 0;
+    expect(sent()).toHaveLength(1 + last);
     expect(engine.state.kind).toBe("ready");
     engine.close();
   });

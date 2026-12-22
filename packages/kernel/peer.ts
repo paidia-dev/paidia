@@ -645,13 +645,17 @@ export class Peer {
     }
   }
 
-  /** Something came for the run `of`: the worker took it up, and before it each run sent earlier. */
-  #took(of: Waiting): void {
+  /**
+   * Something came for the run `of`: the worker took it up, and before it each run sent earlier. Its
+   * `answer` begins no limit of theirs: a worker with a line of its own may answer a cancelled run
+   * before their turn.
+   */
+  #took(of: Waiting, answer = false): void {
     if (of.taken || of.runs === undefined) return;
     for (const w of this.#waiting.values()) {
       if (w.runs !== undefined) {
         w.taken = true;
-        w.clock.begin();
+        if (!answer) w.clock.begin();
       }
       if (w === of) return;
     }
@@ -692,6 +696,7 @@ export class Peer {
   receive(message: Message, from?: Speaker, length = 0): boolean {
     if (isResponse(message)) {
       const waiting = message.id === null ? undefined : this.#waiting.get(message.id);
+      if (waiting) this.#took(waiting, true);
       waiting?.answer(own(message), from, length);
       return waiting !== undefined;
     }
