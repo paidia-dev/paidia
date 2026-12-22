@@ -112,7 +112,9 @@ A change adds no new case.
   `core/lsp-fake.ts`, `core/kernel-fake.ts` and `core/features/node-rig.ts`. Inside the kernel,
   only `node.ts` and tests import `rpc.ts`, the raw JSON-RPC driver for code under Node. A new export of
   `index.ts` changes the list in `kernel/index.test.ts`: never a port, a frame, a launcher, an
-  engine or a writable setting.
+  engine or a writable setting. What goes with a document's text (`playground/documentContext`,
+  D179) goes through `sync()` alone, as its third argument: the kernel admits the text and the
+  files together, or sends neither.
 - **The model's wall** (D137). Outside `packages/core/model/`, import only its `model.ts`,
   `feature.ts`, `events.ts` and `types.ts`; a feature (`core/features/`) also `core-port.ts`, and
   `features/cells.ts` also `since.ts`. A `Why` or a `provenance:` is written only in

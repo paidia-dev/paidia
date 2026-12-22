@@ -40,7 +40,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   policies. Never in a page's policy.
 - **Validate both ways.** The page checks every message from the frame (`parseMessage`,
   `checkItem`); the frame checks every message from the page. Strict shapes between page and
-  frame.
+  frame. `frame/messages.ts` imports the validators of `protocol/schema.ts` alone: a frame's
+  document holds no schema of a manifest (`frame.test.ts`).
 - **Strings are text.** Output never becomes markup on the page. `text/html` and custom kinds
   render only in a renderer frame of their own.
 - **Trusted Types (D122).** The framework makes two policies and never a default one: `paidia`
@@ -74,7 +75,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   control, connected and visible, with the host in its text, unless the site set
   `sandbox: { consent: "site" }`; a foreign document takes only its blocking question's button
   (`kernel/reader.ts`, D115). An autorun (D109 row 4, D123) sends the text its run was admitted
-  with, and no other, without a press (a changed text is `remote-consent`); it records no
+  with, and no other, and the page's files beside it (D179), without a press (a changed text is
+  `remote-consent`); it records no
   agreement: until the reader agrees, the kernel weighs every page text toward the remote by its
   key (`Language.weighs`, `kernel/connection.ts`), lets only the autorun's own reason run code
   there, and their press asks. An autorun's run is wholly the page's: no field's value, no
@@ -84,6 +86,13 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   a string, a flag or an object that only looks like one (D115). A test that needs a press uses
   `@paidia/core/testing` (`/testing/node` under Node) or the browser's own input, never a
   synthetic event.
+- **An engine started ahead is told nothing (D109 row 4, D175).** `preload="engine"` is the
+  site's alone (never from content, a message or the URL), off by default, and refused for
+  foreign code, a foreign package, the remote, Save-Data, 2G and `sandbox.autorun: "off"` (asked
+  last, after every wait). The handle (`kernel/engine/handle.ts`, `early.ts`) gives the engine
+  that waits to nobody; only an admitted start takes it, and until then the registry lets it
+  open no remote (`EngineHandle.waits`). Each `configure()` gives it back. A new path to an
+  engine goes through the handle, never around it.
 - **A remote's words are a worker's.** Checked the same way; text, never markup.
 - **A remote worker has no network** and sees only its own closure and its session's directory.
 - **No page, element or manifest names a remote** (`docs/plan.md` D78). `remote` is `"off"` or

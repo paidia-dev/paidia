@@ -29,7 +29,10 @@ repositories. The author approved version 1 on 2026-11-30 (D2–D4, `docs/decisi
   `experimental.playground`; a host sends nothing the worker did not name, and a worker asks
   nothing the host did not name. Use the names of D78's table. `docs/protocol.md` §7.1 has one table
   of all additions (shape, negotiated by, what an old host does, what an old package does):
-  a new addition adds its row. One that cannot be optional is version 2.
+  a new addition adds its row. One that cannot be optional is version 2. A feature of a worker
+  whose row has the role `every` is named by each worker for itself, and the router sends the
+  method to those that name it; one of the role `outputs` is read from the worker that serves the
+  outputs (D179).
 - **The kit follows the protocol.** A new rule gets a check in `packages/conformance/kit.ts`,
   and a failing case in `kit.test.ts`.
 - **The echo fixture** (`packages/conformance/fixtures/echo`) is written by hand, without
