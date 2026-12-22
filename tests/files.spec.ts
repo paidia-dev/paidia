@@ -136,7 +136,8 @@ test("full: the language server knows the files, and F12 opens the one a name is
   );
   await p.goto(`${FULL}/files-full.html`);
   const el = p.locator("#p");
-  await el.getByRole("button", { name: "Run", exact: true }).click();
+  // Its name says the download too, once the language is known.
+  await el.getByRole("button", { name: /^Run/ }).click();
   type Pg = HTMLElement & {
     files: object[];
     playground: {
