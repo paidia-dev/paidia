@@ -1,7 +1,7 @@
 {
   "core": {
-    "packed": 2170880,
-    "unpacked": 7634944
+    "packed": 2180096,
+    "unpacked": 7662592
   },
   "react": {
     "packed": 29696,
@@ -37,7 +37,7 @@
   },
   "worker": {
     "packed": 21504,
-    "unpacked": 66560
+    "unpacked": 68608
   },
   "data": {
     "packed": 64512,

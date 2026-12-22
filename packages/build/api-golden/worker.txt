@@ -87,6 +87,7 @@ name . Server.completion	completion?(document: Document, position: Position): Co
 name . Server.diagnose	diagnose?(document: Document): Diagnostic[] | Promise<Diagnostic[]>;
 name . Server.features	features?: string[];
 name . Server.hover	hover?(document: Document, position: Position): string | null | Promise<string | null>;
+name . Server.inTurn	inTurn?: readonly string[];
 name . Server.inspect	inspect?(ctx: InspectContext): InspectResult | null | Promise<InspectResult | null>;
 name . Server.name	name: string;
 name . Server.outputs	outputs?: OutputDecl[];

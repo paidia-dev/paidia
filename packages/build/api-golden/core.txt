@@ -2114,6 +2114,8 @@ name ./conformance KitOptions.signatureHelp.contains	contains: string;
 name ./conformance KitOptions.signatureHelp.line	line: number;
 name ./conformance KitOptions.signatureHelp.text	text: string;
 name ./conformance KitOptions.update	update?: string;
+name ./conformance KitOptions.waits	waits?: {};
+name ./conformance KitOptions.waits.text	text: string;
 name ./conformance KitOptions.wordCompletion	wordCompletion?: {};
 name ./conformance KitOptions.wordCompletion.character	character: number;
 name ./conformance KitOptions.wordCompletion.label	label: string;

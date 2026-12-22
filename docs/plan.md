@@ -198,3 +198,5 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D180](decisions/D180.md). Stop ends a program that computes, within about a second (2026-12-22)
 - [D181](decisions/D181.md). Long output does not make the page deaf (2026-12-22)
 - [D182](decisions/D182.md). What the static view hides or notes stays so until the editor has it (2026-12-22)
+- [D183](decisions/D183.md). The conformance kit runs programs at the same time (2026-12-22)
+- [D184](decisions/D184.md). A worker's outputs that share a runtime run in turn (2026-12-22)
