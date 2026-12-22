@@ -3,11 +3,11 @@
  * `<paidia-playground precompute>` in a built site's HTML, runs its code once
  * under Node.js, with the package's own workers (`startPackage` of the conformance kit,
  * D155; through a remote with `remote`), and writes the outputs into the element as
- * `<template data-outputs>{ "<output>": [items…] }</template>` and a static copy
- * of each in a slotted `<div class="pg-static-output">`, as `renderStatic` writes it (D86), so
- * the box does not grow when the element mounts. The element shows them as seeded outputs at once, before any engine downloads; a
- * reader's Run replaces them. Nothing runs in the reader's browser by itself
- * (D5).
+ * `<template data-outputs>`, a list of snapshots, and a static copy of each in a slotted
+ * `<div class="pg-static-output">`, as `renderStatic` writes them (D86), so the box does not grow
+ * when the element mounts. The element shows them as seeded outputs at once, before any engine
+ * downloads; a reader's Run replaces them. Nothing runs in the reader's browser by itself (D5). A
+ * snapshot has the hash of the document it was computed from, by which an edit marks it stale.
  *
  * An image of pixels among the items (D168) is in the copy as a file of the site, named by the hash
  * of its bytes in `paidia-images/` at the site's root, and written once however many pages show it.
@@ -46,7 +46,6 @@ import type { OutputSnapshot } from "../data/snapshot.ts";
 import {
   applyItems,
   type ContextFile,
-  type Item,
   isFilePath,
   keepsSession,
   PlaygroundError,
@@ -77,8 +76,6 @@ import {
 
 export type { ElementParts, SessionCell, SessionOutputs, Used };
 
-export type Outputs = Record<string, Item[]>;
-
 export interface PrecomputeOptions {
   /** The built playgrounds directory (`packages.playgrounds`): its index.json and packages. */
   playgrounds: string;
@@ -96,27 +93,18 @@ export interface PrecomputeOptions {
   warn?: (message: string) => void;
 }
 
-/** Outputs as a template's text: JSON with nothing the HTML parser reads as markup. */
-export function outputsTemplate(outputs: Outputs): string {
-  const json = JSON.stringify(outputs)
-    .replaceAll("<", "\\u003c")
-    .replaceAll(">", "\\u003e")
-    .replaceAll("&", "\\u0026");
-  return `<template data-outputs>${json}</template>`;
-}
-
 /**
  * The static copy of each output (D86): `<div slot="output-<id>" class="pg-static-output">`, which
  * the pane's slot shows until the items arrive, so the playground does not grow when it mounts.
  * An output the page already has a copy of keeps it.
  */
 function outputCopies(
-  outputs: Outputs,
+  outputs: readonly OutputSnapshot[],
   slots: ReadonlySet<string>,
   options: ItemsHtmlOptions,
 ): string {
   let copies = "";
-  for (const [output, items] of Object.entries(outputs)) {
+  for (const { output, items } of outputs) {
     const id = output.replace(/[^a-z0-9-]/g, "");
     if (slots.has(`output-${id}`)) continue;
     copies += `<div slot="output-${id}" class="pg-static-output">${itemsToHtml(items, options)}</div>`;
@@ -131,7 +119,7 @@ export interface PageRunner {
     language: string,
     parts: ElementParts,
     uses: readonly Used[],
-  ): Promise<Outputs | undefined>;
+  ): Promise<readonly OutputSnapshot[] | undefined>;
   /** The outputs of the playgrounds that name the session `name`, run together. */
   session(
     name: string,
@@ -139,10 +127,6 @@ export interface PageRunner {
     problem: (message: string) => void,
   ): Promise<SessionOutputs>;
 }
-
-/** Each output's items, by its id. */
-const itemsOf = (snapshots: readonly OutputSnapshot[]): Outputs =>
-  Object.fromEntries(snapshots.map((s) => [s.output, s.items]));
 
 /**
  * The page with each `<paidia-playground precompute>` given its outputs, by
@@ -155,9 +139,7 @@ const itemsOf = (snapshots: readonly OutputSnapshot[]): Outputs =>
  * is, and `problem` hears why. `options.page` is what messages call the page; the others are for
  * the copies (`itemsToHtml`): without `imageUrl`, an image of pixels is its `alt` there.
  *
- * The elements that name one `session` are computed together, by `run.session`. Theirs are
- * written as snapshots, whose hash of the document tells the element that a changed cell's outputs
- * are stale.
+ * The elements that name one `session` are computed together, by `run.session`.
  */
 export async function precomputePage(
   html: string,
@@ -177,20 +159,16 @@ export async function precomputePage(
   );
   let out = "";
   let at = 0;
-  const write = ({ to, slots }: PagePlayground, template: string, outputs: Outputs) => {
-    out += html.slice(at, to) + template + outputCopies(outputs, slots, options);
+  const write = ({ to, slots }: PagePlayground, outputs: readonly OutputSnapshot[] | undefined) => {
+    if (!outputs || outputs.length === 0) return;
+    out += `${html.slice(at, to)}<template data-outputs>${templateJson(outputs)}</template>`;
+    out += outputCopies(outputs, slots, options);
     at = to;
   };
   for (const playground of page) {
     if (!isWanted(playground)) continue;
     if (sessionOf(playground) !== undefined) {
-      const shown = inSessions.get(playground);
-      if (shown)
-        write(
-          playground,
-          `<template data-outputs>${templateJson(shown)}</template>`,
-          itemsOf(shown),
-        );
+      write(playground, inSessions.get(playground));
       continue;
     }
     const { name, language, parts } = playground;
@@ -199,15 +177,12 @@ export async function precomputePage(
       say(`${name}: ${"failure" in chain ? chain.failure : playground.unread}`);
       continue;
     }
-    let outputs: Outputs | undefined;
     try {
-      outputs = await run.compute(language, parts, chain.uses);
+      write(playground, await run.compute(language, parts, chain.uses));
     } catch (error) {
       if (error instanceof PrecomputeError) throw new PrecomputeError(`${name}: ${error.message}`);
       throw error;
     }
-    if (!outputs || Object.keys(outputs).length === 0) continue;
-    write(playground, outputsTemplate(outputs), outputs);
   }
   return out + html.slice(at);
 }
@@ -219,8 +194,8 @@ type Sent = Pick<ProduceParams, "firstLine" | "context" | "session">;
 
 /**
  * Every Run and change output of the document `code` in `pkg`; throws if one timed out (the workers
- * are then spent). The input goes to the outputs that take it. An output that keeps a session runs with `kept` where the playground is in one,
- * alone with `only`.
+ * are then spent). The input goes to the outputs that take it. An output that keeps a session runs
+ * with `kept` where the playground is in one, alone with `only`.
  */
 async function outputsOf(
   pkg: PackageClient,
@@ -304,21 +279,26 @@ export class Precomputer {
       packages: this.#packages,
       warn: this.#options.warn,
       run: (pkg, parts, uses, inSession) => this.#run(pkg, parts, uses, inSession),
-      alone: (language, parts, uses) => this.#alone(language, parts, uses),
+      alone: (language, parts, uses) => this.compute(language, parts, uses),
     });
   }
 
   /**
-   * The outputs of a playground's parts in `language`, composed as its
-   * manifest says, or undefined if the language is missing or fails.
+   * The outputs of a playground's parts in `language`, composed as its manifest says, or undefined
+   * if the language is missing or fails: computed once, however often the site has them.
    */
-  async compute(
+  compute(
     language: string,
     parts: ElementParts,
     uses: readonly Used[] = [],
-  ): Promise<Outputs | undefined> {
-    const outputs = await this.#alone(language, parts, uses);
-    return outputs && itemsOf(outputs);
+  ): Promise<readonly OutputSnapshot[] | undefined> {
+    const key = `${language}\0${JSON.stringify([parts, uses])}`;
+    let done = this.#done.get(key);
+    if (!done) {
+      done = this.#compute(language, parts, uses);
+      this.#done.set(key, done);
+    }
+    return done;
   }
 
   /**
@@ -333,21 +313,6 @@ export class Precomputer {
     problem: (message: string) => void = this.#options.warn,
   ): Promise<SessionOutputs> {
     return this.#sessions.compute(name, cells, problem);
-  }
-
-  /** The outputs of a playground that shares nothing with another, computed once. */
-  #alone(
-    language: string,
-    parts: ElementParts,
-    uses: readonly Used[],
-  ): Promise<OutputSnapshot[] | undefined> {
-    const key = `${language}\0${JSON.stringify([parts, uses])}`;
-    let done = this.#done.get(key);
-    if (!done) {
-      done = this.#compute(language, parts, uses);
-      this.#done.set(key, done);
-    }
-    return done;
   }
 
   async #compute(
@@ -478,7 +443,7 @@ export async function precomputeSite(
         {
           compute: async (language, parts, uses) => {
             const outputs = await precomputer.compute(language, parts, uses);
-            if (outputs) filled++;
+            if (outputs && outputs.length > 0) filled++;
             return outputs;
           },
           session: async (name, cells, problem) => {

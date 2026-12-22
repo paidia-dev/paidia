@@ -188,6 +188,22 @@ test("the build runs a session's cells as the page reads them, and its results a
   });
 });
 
+test("a result from the build turns stale without a session too, and an older build's still loads (D176)", async ({
+  page,
+}) => {
+  await openPage(page, `${FULL}/notebook.html`);
+  const alone = page.locator("#alone");
+  const stale = () => alone.evaluate((e) => e.matches(":state(stale)"));
+  await expect(alone.locator(".pg-output")).toContainText("session none: run 1");
+  await expect(page.locator("#older .pg-output")).toContainText("from an older build");
+  expect(await stale()).toBe(false);
+  await alone.evaluate((e) => {
+    (e as HTMLElement & { value: string }).value = "use v";
+  });
+  await expect.poll(stale).toBe(true);
+  expect(await page.locator("iframe").count()).toBe(0);
+});
+
 /** Where an element's box is, relative to its playground's own box. */
 const boxIn = async (host: import("@playwright/test").Locator, selector: string) =>
   host.evaluate((e, sel) => {

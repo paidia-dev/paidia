@@ -89,7 +89,7 @@ export interface SessionHost {
     language: string,
     parts: ElementParts,
     uses: readonly Used[],
-  ): Promise<Ran["outputs"] | undefined>;
+  ): Promise<readonly OutputSnapshot[] | undefined>;
   warn(message: string): void;
 }
 

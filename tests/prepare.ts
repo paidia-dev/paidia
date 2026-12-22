@@ -638,7 +638,15 @@ await writeFile(
         { base: "/" },
       ),
       {
-        compute: async () => ({ run: [{ kind: "text/plain", data: "filled ahead" }] }),
+        compute: async (language) => [
+          {
+            snapshot: 1,
+            output: "run",
+            language,
+            status: "ok",
+            items: [{ kind: "text/plain", data: "filled ahead" }],
+          },
+        ],
         session: async () => [],
       },
     ),
@@ -1026,6 +1034,12 @@ await writeFile(
     // Nothing named in `depends-on`: the build ran the cell before, the reader's Run does not.
     '<paidia-playground id="unnamed" language="notebook" base="/" session="read" precompute>',
     "  use w",
+    "</paidia-playground>",
+    '<paidia-playground id="alone" language="notebook" base="/" precompute>use w</paidia-playground>',
+    // As a build before D176 wrote it: each output's items, by its id.
+    '<paidia-playground id="older" language="notebook" base="/" precompute>',
+    "  use w",
+    '<template data-outputs>{"session":[{"kind":"text/plain","data":"from an older build"}]}</template>',
     "</paidia-playground>",
     "</main></body>",
     "</html>",

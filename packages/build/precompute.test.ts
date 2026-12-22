@@ -3,10 +3,12 @@ import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { composeDocument, documentHash } from "../data/prefix.ts";
+import type { OutputSnapshot } from "../data/snapshot.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { run } from "./cli.ts";
 import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
-import { outputsTemplate, precomputePage, precomputeSite } from "./precompute.ts";
+import { precomputePage, precomputeSite } from "./precompute.ts";
 
 /** A playgrounds directory with the echo fixture as its one package. */
 async function playgrounds(
@@ -36,17 +38,15 @@ async function playgrounds(
 /** No page here has a session. */
 const none = async () => [];
 
-describe("outputs computed at build time", () => {
-  it("write outputs as JSON the HTML parser takes as text", () => {
-    const html = outputsTemplate({ run: [{ kind: "text/plain", data: "</template><b>&amp;" }] });
-    expect(html).not.toMatch(/<\/template>.*<\/template>/);
-    expect(html.match(/</g)).toHaveLength(2);
-    const json = html.slice("<template data-outputs>".length, -"</template>".length);
-    expect(JSON.parse(json)).toEqual({
-      run: [{ kind: "text/plain", data: "</template><b>&amp;" }],
-    });
-  });
+const shows = (data: string): OutputSnapshot => ({
+  snapshot: 1,
+  output: "run",
+  language: "echo",
+  items: [{ kind: "text/plain", data }],
+  status: "ok",
+});
 
+describe("outputs computed at build time", () => {
   it("fill only marked elements, with their dedented code", async () => {
     const seen: string[] = [];
     const page = await precomputePage(
@@ -58,7 +58,7 @@ describe("outputs computed at build time", () => {
       {
         compute: async (language, parts) => {
           seen.push(`${language}:${parts.code}`);
-          return { run: [{ kind: "text/plain", data: parts.code }] };
+          return [shows(`${parts.code}</template>`)];
         },
         session: none,
       },
@@ -67,7 +67,9 @@ describe("outputs computed at build time", () => {
     expect(page.match(/<template data-outputs>/g)).toHaveLength(2);
     // Each output also has its static copy (D86), unless the page has one.
     expect(page.match(/<div slot="output-run" class="pg-static-output">/g)).toHaveLength(1);
-    expect(page).toContain('<pre class="pg-item pg-item-text">echo "a"\n  b</pre></div>');
+    expect(page).toContain(
+      '<pre class="pg-item pg-item-text">echo "a"\n  b&lt;/template&gt;</pre></div>',
+    );
     expect(page).toContain('echo "skip"</paidia-playground>');
   });
 
@@ -87,7 +89,7 @@ describe("outputs computed at build time", () => {
       {
         compute: async (_language, parts, uses) => {
           seen.push(`${parts.code}<-${uses.map((u) => `${u.language}:${u.parts.code}`).join(",")}`);
-          return { run: [{ kind: "text/plain", data: parts.code }] };
+          return [shows(parts.code)];
         },
         session: none,
       },
@@ -124,14 +126,20 @@ describe("outputs computed at build time", () => {
       expect(warnings).toEqual(["precompute: no package for missing"]);
       const html = await readFile(join(site, "index.html"), "utf8");
       const json = /<template data-outputs>(.*?)<\/template>/.exec(html)?.[1] ?? "";
-      const outputs = JSON.parse(json) as Record<string, { kind: string; data: unknown }[]>;
+      const [run, lines, ...more] = JSON.parse(json) as OutputSnapshot[];
       // Run: the greeting the worker streams, then the program printed back.
-      expect(outputs["run"]?.map((i) => i.kind)).toEqual(["text/plain", "text/x-ansi"]);
+      expect(run).toMatchObject({
+        output: "run",
+        status: "ok",
+        firstLine: 0,
+        documentHash: documentHash(composeDocument({ code: 'echo "built"' }).text),
+      });
+      expect(run?.items.map((i) => i.kind)).toEqual(["text/plain", "text/x-ansi"]);
       // Then its standard input and its arguments.
-      expect(outputs["run"]?.[1]?.data).toMatchObject({ text: 'echo "built"typed-v a b' });
+      expect(run?.items[1]?.data).toMatchObject({ text: 'echo "built"typed-v a b' });
       // Change-triggered: a table of the lines. Demand outputs are not run.
-      expect(outputs["lines"]?.[0]?.kind).toBe("application/vnd.playground.table+json");
-      expect(outputs["graph"]).toBeUndefined();
+      expect(lines?.items[0]?.kind).toBe("application/vnd.playground.table+json");
+      expect(more).toEqual([]);
     },
     30_000,
   );

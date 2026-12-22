@@ -6,6 +6,7 @@
 |---|---|---|
 | `precomputePage(html, compute, problem)` called `compute` for a playground with `session`, alone, without what the cells before it defined | it is `precomputePage(html, { compute, session }, problem)`, and `session(name, cells, say)` computes the playgrounds of one session together; a `Precomputer` has both, so `precomputePage(html, precomputer)` is enough. `paidia precompute`, `precomputeSite` and the Astro integration are called as before | none |
 | `partsOf(inner)` and `textOf(html)` of `./precompute` read one element's markup | gone: `precomputePage` reads the page as the element does, and gives `compute` and `session` the parts | none |
+| `precomputePage`'s `compute` and `Precomputer.compute` gave `{ "<output>": items }` | they give `OutputSnapshot[]`: `{ snapshot: 1, output, language, items, status, documentHash }` each; without `documentHash` an edit does not mark the result stale. `Outputs` and `outputsTemplate` are gone. A page with the old record in `<template data-outputs>` still loads | none |
 | `precompute` sent a playground's `<template data-after>` and `<template data-file>` always | only with the attribute `notes`, as the page does; `renderStatic` and the Markdown plugins write it | none |
 
 ## Sites that isolate every page (D109)
