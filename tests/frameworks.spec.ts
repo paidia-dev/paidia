@@ -255,6 +255,44 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
   });
 }
 
+// The form of docs/frameworks.md that keeps its place (D106): with `editor="plain"` a note takes no
+// height, and the row of a file in the server's HTML (Svelte's page) is held from the first paint.
+for (const framework of ["vue", "svelte"] as const) {
+  test(`${framework}: a playground with notes on plain is as tall in the server's HTML as with its editor`, {
+    tag: "@cross-browser",
+  }, async ({ browser, page }) => {
+    const url = `${FRAMEWORKS}/${framework}-views/`;
+    const off = await browser.newContext({ javaScriptEnabled: false });
+    const still = await off.newPage();
+    await openPage(still, url);
+    const before = (await still.locator("#held").boundingBox())?.height ?? 0;
+    await off.close();
+    // Every height it has from its first frame on.
+    await page.addInitScript(() => {
+      const heights = new Set<number>();
+      Object.assign(window, { heights });
+      const read = () => {
+        const held = document.getElementById("held");
+        if (held) heights.add(held.getBoundingClientRect().height);
+        requestAnimationFrame(read);
+      };
+      read();
+    });
+    await openPage(page, url);
+    const held = page.locator("#held");
+    await held.scrollIntoViewIfNeeded();
+    await expect(held.locator(".pg-noted")).toHaveAttribute("data-pg-note", `from-${framework}`);
+    if (framework === "svelte")
+      await expect(held.getByRole("button", { name: "lib.echo" })).toBeVisible();
+    const heights = await page.evaluate(() => [
+      ...(window as unknown as { heights: Set<number> }).heights,
+    ]);
+    expect(before).toBeGreaterThan(100);
+    for (const height of heights)
+      expect(Math.abs(height - before), `${before}, then ${heights}`).toBeLessThanOrEqual(1);
+  });
+}
+
 // The rest of each package's exports on its views page (docs/plan.md D154): `PlaygroundItems`
 // follows an output of the playground, which the page's `stdin` prop reaches (Vue's and Svelte's
 // pages also pass `files` and `noteList` from the framework's state), and

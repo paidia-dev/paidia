@@ -188,6 +188,12 @@ const hydrationHash = createHash("sha256")
 /** What the third party's page adds: Trusted Types enforced, with the framework's two policies only (D122). */
 const ENFORCED = "; require-trusted-types-for 'script'; trusted-types paidia paidia-loader";
 
+/**
+ * The static view's sheet, as docs/frameworks.md has a wrapper's page link it: on the `-views` pages,
+ * whose heights tests/frameworks.spec.ts measures. The others are the size configuration's.
+ */
+const STATIC_SHEET = '<link rel="stylesheet" href="/paidia/element/static.css" />';
+
 /** The script tag of a page that loads the built elements as they are. */
 const SCRIPT_TAG = '<script type="module" src="/paidia/element/define.js"></script>';
 
@@ -203,7 +209,7 @@ const page = (
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="${(client.startsWith("solid") ? policy.replace("script-src 'self'", `script-src 'self' 'sha256-${hydrationHash}'`) : policy) + enforced}" />
     <title>${title}</title>
-    ${client.startsWith("solid") ? hydration : head}
+    ${head}${client.startsWith("solid") ? hydration : ""}
   </head>
   <body>
     <div id="root">${body}</div>
@@ -247,7 +253,10 @@ const pages: [string, string, string][] = [
 ];
 for (const [name, body, client] of pages) {
   await mkdir(join(out, name), { recursive: true });
-  await writeFile(join(out, name, "index.html"), page(`${name} wrappers`, body, client));
+  await writeFile(
+    join(out, name, "index.html"),
+    page(`${name} wrappers`, body, client, "", name.endsWith("-views") ? STATIC_SHEET : ""),
+  );
 }
 // A third party's extensions (tests/ext.spec.ts): plain HTML, one script, the same strict policy;
 // the last playground's notes and the text after its code are set from the script.

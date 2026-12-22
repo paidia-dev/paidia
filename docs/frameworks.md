@@ -62,6 +62,16 @@ the code reaches the page as spans, none of it as JavaScript (rendered where it 
 the bundle too). A wrapper renders no `style`
 attribute and no HTML of its own, so a strict page policy holds.
 
+**So that nothing moves while a page loads**, link the static view's sheet in its head
+(`@paidia/core/static.css`, or `element/static.css` of the playgrounds directory): without it the
+server's HTML shows a bare `<pre>`, which grows when the element mounts. A playground with `files`
+or `noteList` still grows when its editor arrives on `basic` and `full`: the editor draws a line per
+file above the code and a box below each note's line. With `editor="plain"` it keeps its height: a
+note takes none, and the row of files has its place from the first paint if the server's HTML holds
+each file, as a `<template data-file="lib.py">` child of a playground with the attribute `notes`. The
+`files` prop is set by the script, so its row comes with it. Vue takes a `<template>` child apart
+while hydrating, so there files come only as the prop.
+
 The others are the same wrapper in their own spelling (D89, D127), and each package exports the
 same names for the same things: the four components, `defineElements`, the elements' types,
 `itemView`, `controlView`, `SiteItemViewHandle` (what `itemView` returns, the core's type) and

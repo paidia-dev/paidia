@@ -53,6 +53,11 @@
   >
     {#snippet runIcon()}<b>R</b>{/snippet}
   </Playground>
+  <!-- The form that keeps its place (docs/frameworks.md), with a file in the server's HTML. -->
+  <Playground id="held" language="echo" base="/paidia/" editor="plain" notes noteList={notes}>
+    <pre><code>echo "held"</code></pre>
+    <template data-file="lib.echo">x</template>
+  </Playground>
   <PlaygroundOutput for="lesson" output="run" controls />
   <PlaygroundOutput for="lesson" output="rich" />
   <PlaygroundControl for="lesson" name="site.rich" />

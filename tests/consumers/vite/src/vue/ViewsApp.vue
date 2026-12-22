@@ -53,6 +53,15 @@ const heard = (name: string) => events.value.push(name);
     >
       <template #run-icon><b>R</b></template>
     </Playground>
+    <!-- The form that keeps its place (docs/frameworks.md). -->
+    <Playground
+      id="held"
+      language="echo"
+      base="/paidia/"
+      editor="plain"
+      default-value='echo "held"'
+      :note-list="notes"
+    />
     <PlaygroundOutput for="lesson" output="run" controls />
     <PlaygroundOutput for="lesson" output="rich" />
     <PlaygroundControl for="lesson" name="site.rich" />
