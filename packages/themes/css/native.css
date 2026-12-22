@@ -23,6 +23,7 @@
     --pgt-fg: currentColor;
     --pgt-surface: light-dark(#ffffff, #1e2127);
     --pgt-accent-fg: light-dark(#ffffff, #10151c);
+    --pgt-selection-fg: CanvasText;
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: color-mix(in oklab, currentColor 66%, transparent);
     --pgt-token-comment: color-mix(in oklab, currentColor 66%, transparent);

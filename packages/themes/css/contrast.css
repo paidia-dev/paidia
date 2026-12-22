@@ -23,6 +23,7 @@
     --pgt-fg: light-dark(#000000, #ffffff);
     --pgt-surface: light-dark(#f0f0f0, #0f0f0f);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#000000, #ffffff);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: light-dark(
       color-mix(in oklab, currentColor 68%, transparent),
@@ -33,7 +34,7 @@
       color-mix(in oklab, currentColor 66%, transparent)
     );
     --pgt-ansi-0: light-dark(#1f1f1f, #e0e0e0);
-    --pgt-ansi-7: light-dark(#4c4c4c, #a8a8a8);
+    --pgt-ansi-7: light-dark(#494949, #a8a8a8);
     --pgt-ansi-8: light-dark(#474747, #b8b8b8);
     --pgt-ansi-9: light-dark(#700000, #ffb1a9);
     --pgt-ansi-10: light-dark(#00450c, #a4ffb2);

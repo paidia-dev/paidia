@@ -14,11 +14,13 @@ markdown.js
 messages-base.js
 messages.js
 notes.js
+one-line.js
 package.json
 prefix.js
 preload.js
 save-data.js
 snapshot.js
 static-outputs.js
+svg-title.js
 svg.js
 variant.js

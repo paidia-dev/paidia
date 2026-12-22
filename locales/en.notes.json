@@ -276,7 +276,7 @@
     "flags": "max-length:75, placeholders:\"{name}\""
   },
   "outputsLabel": {
-    "note": "Name of the row of tabs, one per output.",
+    "note": "Name of the row of tabs, one per output, and of a frame that shows one: the word for a program's outputs, not \"tabs\".",
     "max": 18,
     "placeholders": [],
     "flags": "max-length:18"
@@ -569,6 +569,18 @@
     "placeholders": [],
     "flags": "max-length:40"
   },
+  "outdated": {
+    "note": "Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from.",
+    "max": 60,
+    "placeholders": [],
+    "flags": "max-length:60"
+  },
+  "errorStream": {
+    "note": "Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it.",
+    "max": 30,
+    "placeholders": [],
+    "flags": "max-length:30"
+  },
   "layingOutGraph": {
     "note": "Shown while a graph is laid out.",
     "max": 45,
@@ -724,6 +736,12 @@
     "max": 100,
     "placeholders": [],
     "flags": "max-length:100"
+  },
+  "keysIndentVim": {
+    "note": "The same while the editor has Vim's keys: the first Escape leaves Vim's insert mode, the second makes Tab leave.",
+    "max": 110,
+    "placeholders": [],
+    "flags": "max-length:110"
   },
   "keysType": {
     "note": "Instruction: {mod} is the name of the modifier key.",

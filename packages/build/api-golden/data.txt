@@ -65,9 +65,14 @@ name . ItemImage	interface ItemImage { }
 name . ItemImage.base64	base64: string;
 name . ItemImage.kind	kind: ImageKind;
 name . ItemWords	interface ItemWords { }
+name . ItemWords.error	error: string;
+name . ItemWords.errorStream	errorStream: string;
 name . ItemWords.failed	failed: string;
+name . ItemWords.hint	hint: string;
 name . ItemWords.imageTooLarge	imageTooLarge: string;
+name . ItemWords.information	information: string;
 name . ItemWords.passed	passed: string;
+name . ItemWords.warning	warning: string;
 name . ItemsDetail	interface ItemsDetail extends OutputSnapshot { }
 name . ItemsDetail.final	final: boolean;
 name . ItemsDetail.run	run: RunInfo;
@@ -112,6 +117,7 @@ name . Messages.editorLabel	editorLabel: string;
 name . Messages.editorLabelNamed	editorLabelNamed: string;
 name . Messages.engineFailed	engineFailed: string;
 name . Messages.engineRestarted	engineRestarted: string;
+name . Messages.errorStream	errorStream: string;
 name . Messages.exampleN	exampleN: string;
 name . Messages.examples	examples: string;
 name . Messages.expand	expand: string;
@@ -140,6 +146,7 @@ name . Messages.inputTimed	inputTimed: string;
 name . Messages.inputWaiting	inputWaiting: string;
 name . Messages.jsFallback	jsFallback: string;
 name . Messages.keysIndent	keysIndent: string;
+name . Messages.keysIndentVim	keysIndentVim: string;
 name . Messages.keysProblems	keysProblems: string;
 name . Messages.keysRun	keysRun: string;
 name . Messages.keysSearch	keysSearch: string;
@@ -159,6 +166,7 @@ name . Messages.noGoals	noGoals: string;
 name . Messages.noVariant	noVariant: string;
 name . Messages.nothingToShow	nothingToShow: string;
 name . Messages.nothingYet	nothingYet: string;
+name . Messages.outdated	outdated: string;
 name . Messages.outputTooLong	outputTooLong: string;
 name . Messages.outputsLabel	outputsLabel: string;
 name . Messages.packageNotLoaded	packageNotLoaded: string;

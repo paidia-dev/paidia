@@ -15,6 +15,7 @@
     --pgt-fg: currentColor;
     --pgt-surface: light-dark(#ffffff, #1e2127);
     --pgt-accent-fg: light-dark(#ffffff, #10151c);
+    --pgt-selection-fg: CanvasText;
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: color-mix(in oklab, currentColor 66%, transparent);
     --pgt-token-comment: color-mix(in oklab, currentColor 66%, transparent);
@@ -38,16 +39,17 @@
   [data-pg-theme="paper"],
   .pg-theme-paper {
     --pgt-red: light-dark(#a23b2f, #e29a8c);
-    --pgt-orange: light-dark(#945414, #e5a870);
-    --pgt-yellow: light-dark(#7b5f06, #d9bd6a);
+    --pgt-orange: light-dark(#905215, #e5a870);
+    --pgt-yellow: light-dark(#795e06, #d9bd6a);
     --pgt-green: light-dark(#3a6e37, #a3c98a);
-    --pgt-cyan: light-dark(#216e6e, #84c9c4);
+    --pgt-cyan: light-dark(#216d6c, #84c9c4);
     --pgt-blue: light-dark(#2f5f93, #8fb5e0);
     --pgt-purple: light-dark(#7a4b8c, #c6a3d6);
     --pgt-bg: light-dark(#f7f2e8, #1d1b18);
     --pgt-fg: light-dark(#2a2724, #e9e3d6);
     --pgt-surface: light-dark(#ebe6dc, #292723);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#2a2724, #e9e3d6);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: light-dark(
       color-mix(in oklab, currentColor 68%, transparent),
@@ -58,14 +60,14 @@
       color-mix(in oklab, currentColor 66%, transparent)
     );
     --pgt-ansi-0: light-dark(#433f3c, #d1cbbf);
-    --pgt-ansi-7: light-dark(#66625d, #a49f95);
+    --pgt-ansi-7: light-dark(#65615c, #a49f95);
     --pgt-ansi-8: light-dark(#63605b, #b0aba1);
     --pgt-ansi-9: light-dark(#8a372d, #e3a99b);
     --pgt-ansi-10: light-dark(#376033, #b1ce99);
-    --pgt-ansi-11: light-dark(#6b540c, #dcc580);
+    --pgt-ansi-11: light-dark(#69530c, #dcc580);
     --pgt-ansi-12: light-dark(#2e547d, #a1bede);
     --pgt-ansi-13: light-dark(#6a4477, #cdb0d6);
-    --pgt-ansi-14: light-dark(#23605f, #98cec8);
+    --pgt-ansi-14: light-dark(#235f5e, #98cec8);
     --pgt-ansi-15: light-dark(#53504b, #c0bbb0);
     --pgt-radius: 2px;
     --pgt-font-mono:
@@ -79,7 +81,7 @@
     --pgt-red: light-dark(#b3261e, #ff8a80);
     --pgt-orange: light-dark(#a8480a, #ffa766);
     --pgt-yellow: light-dark(#7c5a00, #e8c25a);
-    --pgt-green: light-dark(#1e7833, #7fd493);
+    --pgt-green: light-dark(#1d7632, #7fd493);
     --pgt-cyan: light-dark(#05707a, #5fd0dc);
     --pgt-blue: light-dark(#1a56b8, #7aa8ff);
     --pgt-purple: light-dark(#6b3fb0, #b79cff);
@@ -87,6 +89,7 @@
     --pgt-fg: light-dark(#0a0a0b, #ececf0);
     --pgt-surface: light-dark(#f0f0f0, #19191d);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#0a0a0b, #ececf0);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: color-mix(in oklab, currentColor 66%, transparent);
     --pgt-token-comment: color-mix(in oklab, currentColor 66%, transparent);
@@ -94,7 +97,7 @@
     --pgt-ansi-7: light-dark(#5d5d5e, #a0a0a4);
     --pgt-ansi-8: light-dark(#4f4f4f, #adadb1);
     --pgt-ansi-9: light-dark(#91201a, #fb9e96);
-    --pgt-ansi-10: light-dark(#1a622b, #95d9a6);
+    --pgt-ansi-10: light-dark(#19602a, #95d9a6);
     --pgt-ansi-11: light-dark(#654a02, #e9ca78);
     --pgt-ansi-12: light-dark(#174795, #91b6fc);
     --pgt-ansi-13: light-dark(#58348f, #c2acfc);
@@ -120,6 +123,7 @@
     --pgt-fg: light-dark(#000000, #ffffff);
     --pgt-surface: light-dark(#f0f0f0, #0f0f0f);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#000000, #ffffff);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: light-dark(
       color-mix(in oklab, currentColor 68%, transparent),
@@ -130,7 +134,7 @@
       color-mix(in oklab, currentColor 66%, transparent)
     );
     --pgt-ansi-0: light-dark(#1f1f1f, #e0e0e0);
-    --pgt-ansi-7: light-dark(#4c4c4c, #a8a8a8);
+    --pgt-ansi-7: light-dark(#494949, #a8a8a8);
     --pgt-ansi-8: light-dark(#474747, #b8b8b8);
     --pgt-ansi-9: light-dark(#700000, #ffb1a9);
     --pgt-ansi-10: light-dark(#00450c, #a4ffb2);
@@ -152,25 +156,26 @@
     --pgt-orange: light-dark(#4d4d4d, #c9c9c9);
     --pgt-yellow: light-dark(#595959, #d4d4d4);
     --pgt-green: light-dark(#333333, #a8a8a8);
-    --pgt-cyan: light-dark(#666666, #9a9a9a);
+    --pgt-cyan: light-dark(#646464, #9a9a9a);
     --pgt-blue: light-dark(#262626, #e0e0e0);
     --pgt-purple: light-dark(#595959, #b0b0b0);
     --pgt-bg: light-dark(#fafafa, #151515);
     --pgt-fg: light-dark(#1a1a1a, #e8e8e8);
     --pgt-surface: light-dark(#ededed, #222222);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#1a1a1a, #e8e8e8);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: color-mix(in oklab, currentColor 66%, transparent);
     --pgt-token-comment: color-mix(in oklab, currentColor 66%, transparent);
     --pgt-ansi-0: light-dark(#353535, #cfcfcf);
-    --pgt-ansi-7: light-dark(#666666, #a0a0a0);
+    --pgt-ansi-7: light-dark(#636363, #a0a0a0);
     --pgt-ansi-8: light-dark(#595959, #adadad);
     --pgt-ansi-9: light-dark(#383838, #c6c6c6);
     --pgt-ansi-10: light-dark(#2e2e2e, #b5b5b5);
     --pgt-ansi-11: light-dark(#4c4c4c, #d8d8d8);
     --pgt-ansi-12: light-dark(#242424, #e2e2e2);
     --pgt-ansi-13: light-dark(#4c4c4c, #bbbbbb);
-    --pgt-ansi-14: light-dark(#575757, #aaaaaa);
+    --pgt-ansi-14: light-dark(#555555, #aaaaaa);
     --pgt-ansi-15: light-dark(#474747, #bebebe);
     --pgt-radius: 4px;
     --pgt-font-mono:
@@ -181,39 +186,40 @@
 @layer paidia.themes {
   [data-pg-theme="solarized"],
   .pg-theme-solarized {
-    --pgt-red: light-dark(#cc1c20, #ff685c);
-    --pgt-orange: light-dark(#bb3c00, #f67244);
-    --pgt-yellow: light-dark(#8a6000, #bf9319);
-    --pgt-green: light-dark(#5e6f00, #8ea31a);
-    --pgt-cyan: light-dark(#00746c, #36aaa1);
-    --pgt-blue: light-dark(#006bb0, #3fa0e8);
-    --pgt-purple: light-dark(#5d5fb1, #8b92e9);
+    --pgt-red: light-dark(#c8161c, #ff6e61);
+    --pgt-orange: light-dark(#b73800, #f97547);
+    --pgt-yellow: light-dark(#875d00, #c2961e);
+    --pgt-green: light-dark(#5c6c00, #90a61f);
+    --pgt-cyan: light-dark(#007169, #39ada3);
+    --pgt-blue: light-dark(#0068ad, #42a3eb);
+    --pgt-purple: light-dark(#5b5cae, #8e95ec);
     --pgt-bg: light-dark(#fdf6e3, #002b36);
-    --pgt-fg: light-dark(#566b72, #93a1a1);
-    --pgt-surface: light-dark(#f3eedc, #09323c);
+    --pgt-fg: light-dark(#53686f, #93a1a1);
+    --pgt-surface: light-dark(#f3eddc, #09323c);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#3d4d52, #bec7c7);
     --pgt-muted: light-dark(
       color-mix(in oklab, currentColor 100%, transparent),
-      color-mix(in oklab, currentColor 96%, transparent)
+      color-mix(in oklab, currentColor 98%, transparent)
     );
     --pgt-gutter: light-dark(
       color-mix(in oklab, currentColor 100%, transparent),
-      color-mix(in oklab, currentColor 96%, transparent)
+      color-mix(in oklab, currentColor 98%, transparent)
     );
     --pgt-token-comment: light-dark(
       color-mix(in oklab, currentColor 100%, transparent),
-      color-mix(in oklab, currentColor 96%, transparent)
+      color-mix(in oklab, currentColor 98%, transparent)
     );
-    --pgt-ansi-0: light-dark(#566b72, #8e9d9d);
-    --pgt-ansi-7: light-dark(#566b72, #8e9d9d);
-    --pgt-ansi-8: light-dark(#566b72, #8e9d9d);
-    --pgt-ansi-9: light-dark(#b42c30, #ab9492);
-    --pgt-ansi-10: light-dark(#5c6e17, #8fa335);
-    --pgt-ansi-11: light-dark(#806217, #b69634);
-    --pgt-ansi-12: light-dark(#116ba4, #50a0da);
-    --pgt-ansi-13: light-dark(#5c61a4, #8d95db);
-    --pgt-ansi-14: light-dark(#11726d, #49a8a1);
-    --pgt-ansi-15: light-dark(#566b72, #8e9d9d);
+    --pgt-ansi-0: light-dark(#53686f, #909f9f);
+    --pgt-ansi-7: light-dark(#53686f, #909f9f);
+    --pgt-ansi-8: light-dark(#53686f, #919f9f);
+    --pgt-ansi-9: light-dark(#b1262d, #a39a98);
+    --pgt-ansi-10: light-dark(#5a6b16, #91a539);
+    --pgt-ansi-11: light-dark(#7d5f16, #b7993c);
+    --pgt-ansi-12: light-dark(#1168a1, #52a3dc);
+    --pgt-ansi-13: light-dark(#595ea1, #8f97dd);
+    --pgt-ansi-14: light-dark(#116f6a, #4baba3);
+    --pgt-ansi-15: light-dark(#53686f, #909f9f);
     --pgt-radius: 4px;
     --pgt-font-mono:
       ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
@@ -223,38 +229,30 @@
 @layer paidia.themes {
   [data-pg-theme="nord"],
   .pg-theme-nord {
-    --pgt-red: light-dark(#a04550, #f7939a);
-    --pgt-orange: light-dark(#93503b, #e89d85);
-    --pgt-yellow: light-dark(#7b5e1c, #ebcb8b);
-    --pgt-green: light-dark(#51693b, #a3be8c);
-    --pgt-cyan: light-dark(#3e6968, #88c0d0);
-    --pgt-blue: light-dark(#42648d, #92b3d3);
-    --pgt-purple: light-dark(#7a5774, #cba4c4);
+    --pgt-red: light-dark(#9e444f, #fc979e);
+    --pgt-orange: light-dark(#914f3a, #eda189);
+    --pgt-yellow: light-dark(#795c1a, #ebcb8b);
+    --pgt-green: light-dark(#50683a, #a3be8c);
+    --pgt-cyan: light-dark(#3d6867, #88c0d0);
+    --pgt-blue: light-dark(#41638c, #96b7d7);
+    --pgt-purple: light-dark(#795673, #cfa8c8);
     --pgt-bg: light-dark(#eceff4, #2e3440);
     --pgt-fg: light-dark(#2e3440, #d8dee9);
     --pgt-surface: light-dark(#e1e4e9, #383e4a);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(
-      color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 70%, transparent)
-    );
-    --pgt-gutter: light-dark(
-      color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 70%, transparent)
-    );
-    --pgt-token-comment: light-dark(
-      color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 70%, transparent)
-    );
+    --pgt-selection-fg: light-dark(#2e3440, #dde3ec);
+    --pgt-muted: color-mix(in oklab, currentColor 74%, transparent);
+    --pgt-gutter: color-mix(in oklab, currentColor 74%, transparent);
+    --pgt-token-comment: color-mix(in oklab, currentColor 74%, transparent);
     --pgt-ansi-0: light-dark(#454a56, #c4cad5);
-    --pgt-ansi-7: light-dark(#5d626c, #aab0bb);
-    --pgt-ansi-8: light-dark(#5d626c, #aab0bc);
-    --pgt-ansi-9: light-dark(#89424d, #f1a2aa);
-    --pgt-ansi-10: light-dark(#4a5e3c, #aec49f);
-    --pgt-ansi-11: light-dark(#6c5623, #e7cf9e);
-    --pgt-ansi-12: light-dark(#3e5a7e, #a0bcd7);
-    --pgt-ansi-13: light-dark(#6b506a, #ceb0cb);
-    --pgt-ansi-14: light-dark(#3b5e60, #98c6d5);
+    --pgt-ansi-7: light-dark(#5b616b, #aeb4c0);
+    --pgt-ansi-8: light-dark(#5c616b, #aeb4bf);
+    --pgt-ansi-9: light-dark(#88414c, #f5a5ad);
+    --pgt-ansi-10: light-dark(#495e3b, #aec49f);
+    --pgt-ansi-11: light-dark(#6a5422, #e7cf9e);
+    --pgt-ansi-12: light-dark(#3d5a7d, #a3bfdb);
+    --pgt-ansi-13: light-dark(#6a4f69, #d1b3cf);
+    --pgt-ansi-14: light-dark(#3a5e5f, #98c6d5);
     --pgt-ansi-15: light-dark(#545964, #b6bcc7);
     --pgt-radius: 6px;
     --pgt-font-mono:
@@ -265,28 +263,29 @@
 @layer paidia.themes {
   [data-pg-theme="dracula"],
   .pg-theme-dracula {
-    --pgt-red: light-dark(#bd3829, #fd8684);
+    --pgt-red: light-dark(#ba3729, #fc908e);
     --pgt-orange: light-dark(#a34d14, #ffb86c);
-    --pgt-yellow: light-dark(#7a6616, #f1fa8c);
+    --pgt-yellow: light-dark(#786516, #f1fa8c);
     --pgt-green: light-dark(#14710a, #50fa7b);
     --pgt-cyan: light-dark(#036a96, #8be9fd);
-    --pgt-blue: light-dark(#3b5bdb, #8aa8ff);
-    --pgt-purple: light-dark(#644ac9, #be95f9);
+    --pgt-blue: light-dark(#3b5bdb, #8eabfe);
+    --pgt-purple: light-dark(#644ac9, #c39df8);
     --pgt-bg: light-dark(#fffbeb, #282a36);
     --pgt-fg: light-dark(#1f1f1f, #f8f8f2);
     --pgt-surface: light-dark(#f2eedf, #343641);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#1f1f1f, #f8f8f2);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: color-mix(in oklab, currentColor 66%, transparent);
     --pgt-token-comment: color-mix(in oklab, currentColor 66%, transparent);
     --pgt-ansi-0: light-dark(#3a3937, #dfdfdb);
-    --pgt-ansi-7: light-dark(#6a6863, #b1b2b2);
+    --pgt-ansi-7: light-dark(#686762, #b1b2b2);
     --pgt-ansi-8: light-dark(#5e5d58, #bebebd);
-    --pgt-ansi-9: light-dark(#9d3327, #fc9d9a);
+    --pgt-ansi-9: light-dark(#9b3227, #fba5a2);
     --pgt-ansi-10: light-dark(#16610e, #72fa93);
-    --pgt-ansi-11: light-dark(#685818, #f2faa0);
-    --pgt-ansi-12: light-dark(#354fb5, #a0b8fc);
-    --pgt-ansi-13: light-dark(#5641a7, #caa9f8);
+    --pgt-ansi-11: light-dark(#665718, #f2faa0);
+    --pgt-ansi-12: light-dark(#354fb5, #a3bafc);
+    --pgt-ansi-13: light-dark(#5641a7, #ceaff7);
     --pgt-ansi-14: light-dark(#095b7e, #a1ecfb);
     --pgt-ansi-15: light-dark(#4c4b48, #cecfcc);
     --pgt-radius: 6px;
@@ -298,17 +297,18 @@
 @layer paidia.themes {
   [data-pg-theme="gruvbox"],
   .pg-theme-gruvbox {
-    --pgt-red: light-dark(#9d0006, #f58064);
-    --pgt-orange: light-dark(#af3a03, #fe8019);
-    --pgt-yellow: light-dark(#825c22, #fabd2f);
-    --pgt-green: light-dark(#696418, #b8bb26);
-    --pgt-cyan: light-dark(#416c51, #8ec07c);
-    --pgt-blue: light-dark(#076678, #89a89a);
-    --pgt-purple: light-dark(#8f3f71, #d58d9d);
+    --pgt-red: light-dark(#9d0006, #f48669);
+    --pgt-orange: light-dark(#aa3a05, #fd841f);
+    --pgt-yellow: light-dark(#7b5824, #fabd2f);
+    --pgt-green: light-dark(#65611b, #b8bb26);
+    --pgt-cyan: light-dark(#40684e, #8ec07c);
+    --pgt-blue: light-dark(#076678, #8fab9b);
+    --pgt-purple: light-dark(#8f3f71, #d6929e);
     --pgt-bg: light-dark(#fbf1c7, #282828);
     --pgt-fg: light-dark(#3c3836, #ebdbb2);
     --pgt-surface: light-dark(#f0e6be, #343330);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#3c3836, #ebdbb2);
     --pgt-muted: light-dark(
       color-mix(in oklab, currentColor 76%, transparent),
       color-mix(in oklab, currentColor 70%, transparent)
@@ -322,14 +322,14 @@
       color-mix(in oklab, currentColor 66%, transparent)
     );
     --pgt-ansi-0: light-dark(#534e47, #d4c6a1);
-    --pgt-ansi-7: light-dark(#686358, #aba185);
-    --pgt-ansi-8: light-dark(#686257, #b4a98b);
-    --pgt-ansi-9: light-dark(#8a0b10, #f39274);
-    --pgt-ansi-10: light-dark(#605b1e, #c2c142);
-    --pgt-ansi-11: light-dark(#745526, #f7c349);
-    --pgt-ansi-12: light-dark(#125d6b, #9db29f);
-    --pgt-ansi-13: light-dark(#7e3e65, #d99da1);
-    --pgt-ansi-14: light-dark(#40624c, #a1c587);
+    --pgt-ansi-7: light-dark(#645f55, #afa488);
+    --pgt-ansi-8: light-dark(#645e54, #b4a98b);
+    --pgt-ansi-9: light-dark(#8a0b10, #f29778);
+    --pgt-ansi-10: light-dark(#5d5920, #c2c142);
+    --pgt-ansi-11: light-dark(#6e5228, #f7c349);
+    --pgt-ansi-12: light-dark(#125d6b, #a1b5a0);
+    --pgt-ansi-13: light-dark(#7e3e65, #daa1a2);
+    --pgt-ansi-14: light-dark(#3f5e49, #a1c587);
     --pgt-ansi-15: light-dark(#625d53, #c4b796);
     --pgt-radius: 4px;
     --pgt-font-mono:
@@ -340,17 +340,18 @@
 @layer paidia.themes {
   [data-pg-theme="catppuccin"],
   .pg-theme-catppuccin {
-    --pgt-red: light-dark(#c5153e, #f38ba8);
-    --pgt-orange: light-dark(#895649, #fab387);
-    --pgt-yellow: light-dark(#725f55, #f9e2af);
-    --pgt-green: light-dark(#486c53, #a6e3a1);
-    --pgt-cyan: light-dark(#366b7d, #94e2d5);
-    --pgt-blue: light-dark(#2e5ec5, #89b4fa);
-    --pgt-purple: light-dark(#7d3dd7, #cba6f7);
+    --pgt-red: light-dark(#bf1840, #f38ba8);
+    --pgt-orange: light-dark(#81554d, #fab387);
+    --pgt-yellow: light-dark(#6f5e57, #f9e2af);
+    --pgt-green: light-dark(#486955, #a6e3a1);
+    --pgt-cyan: light-dark(#39677a, #94e2d5);
+    --pgt-blue: light-dark(#305dbd, #89b4fa);
+    --pgt-purple: light-dark(#7a3ecf, #cba6f7);
     --pgt-bg: light-dark(#eff1f5, #1e1e2e);
     --pgt-fg: light-dark(#4c4f69, #cdd6f4);
     --pgt-surface: light-dark(#e5e7ed, #29293a);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#44475f, #cdd6f4);
     --pgt-muted: light-dark(
       color-mix(in oklab, currentColor 88%, transparent),
       color-mix(in oklab, currentColor 70%, transparent)
@@ -363,16 +364,16 @@
       color-mix(in oklab, currentColor 88%, transparent),
       color-mix(in oklab, currentColor 66%, transparent)
     );
-    --pgt-ansi-0: light-dark(#60627a, #b8c0dc);
-    --pgt-ansi-7: light-dark(#60637a, #9399b2);
-    --pgt-ansi-8: light-dark(#60637a, #9ca2bd);
-    --pgt-ansi-9: light-dark(#ad2147, #eb9ab7);
-    --pgt-ansi-10: light-dark(#496657, #aee0b2);
-    --pgt-ansi-11: light-dark(#6a5c59, #f0e0bd);
-    --pgt-ansi-12: light-dark(#345bb3, #97bbf9);
-    --pgt-ansi-13: light-dark(#7341c1, #cbb0f6);
-    --pgt-ansi-14: light-dark(#3a6579, #9fe0db);
-    --pgt-ansi-15: light-dark(#60637a, #aab1cc);
+    --pgt-ansi-0: light-dark(#5e6078, #b8c0dc);
+    --pgt-ansi-7: light-dark(#5d6077, #979eb7);
+    --pgt-ansi-8: light-dark(#5d6078, #9ca2bd);
+    --pgt-ansi-9: light-dark(#a82348, #eb9ab7);
+    --pgt-ansi-10: light-dark(#496459, #aee0b2);
+    --pgt-ansi-11: light-dark(#685b5b, #f0e0bd);
+    --pgt-ansi-12: light-dark(#365aac, #97bbf9);
+    --pgt-ansi-13: light-dark(#7141bb, #cbb0f6);
+    --pgt-ansi-14: light-dark(#3d6277, #9fe0db);
+    --pgt-ansi-15: light-dark(#5e6078, #aab1cc);
     --pgt-radius: 8px;
     --pgt-font-mono:
       ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
@@ -382,39 +383,40 @@
 @layer paidia.themes {
   [data-pg-theme="tokyo-night"],
   .pg-theme-tokyo-night {
-    --pgt-red: light-dark(#a0315f, #f7768e);
-    --pgt-orange: light-dark(#824f21, #ff9e64);
-    --pgt-yellow: light-dark(#695848, #e0af68);
-    --pgt-green: light-dark(#4c6144, #9ece6a);
-    --pgt-cyan: light-dark(#106184, #7dcfff);
-    --pgt-blue: light-dark(#31599b, #7aa2f7);
-    --pgt-purple: light-dark(#6848a8, #bb9af7);
+    --pgt-red: light-dark(#98325f, #f7768e);
+    --pgt-orange: light-dark(#7d4e25, #ff9e64);
+    --pgt-yellow: light-dark(#655649, #e0af68);
+    --pgt-green: light-dark(#4a5f45, #9ece6a);
+    --pgt-cyan: light-dark(#125f82, #7dcfff);
+    --pgt-blue: light-dark(#315898, #7aa2f7);
+    --pgt-purple: light-dark(#6447a1, #bb9af7);
     --pgt-bg: light-dark(#e1e2e7, #1a1b26);
     --pgt-fg: light-dark(#343b58, #c0caf5);
     --pgt-surface: light-dark(#d7d8de, #242632);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#343b58, #c0caf5);
     --pgt-muted: light-dark(
-      color-mix(in oklab, currentColor 80%, transparent),
+      color-mix(in oklab, currentColor 82%, transparent),
       color-mix(in oklab, currentColor 70%, transparent)
     );
     --pgt-gutter: light-dark(
-      color-mix(in oklab, currentColor 80%, transparent),
+      color-mix(in oklab, currentColor 82%, transparent),
       color-mix(in oklab, currentColor 66%, transparent)
     );
     --pgt-token-comment: light-dark(
-      color-mix(in oklab, currentColor 80%, transparent),
+      color-mix(in oklab, currentColor 82%, transparent),
       color-mix(in oklab, currentColor 66%, transparent)
     );
     --pgt-ansi-0: light-dark(#494f69, #acb5dc);
-    --pgt-ansi-7: light-dark(#545a72, #8c93b4);
-    --pgt-ansi-8: light-dark(#545a72, #9299bb);
-    --pgt-ansi-9: light-dark(#8a335e, #ec87a3);
-    --pgt-ansi-10: light-dark(#475948, #a5cd86);
-    --pgt-ansi-11: light-dark(#5e524b, #dab484);
-    --pgt-ansi-12: light-dark(#32538e, #88aaf7);
-    --pgt-ansi-13: light-dark(#5e4598, #bca4f7);
-    --pgt-ansi-14: light-dark(#17597b, #8acefd);
-    --pgt-ansi-15: light-dark(#555a73, #9fa7cc);
+    --pgt-ansi-7: light-dark(#515770, #8e96b7);
+    --pgt-ansi-8: light-dark(#525871, #9299bb);
+    --pgt-ansi-9: light-dark(#84345e, #ec87a3);
+    --pgt-ansi-10: light-dark(#465849, #a5cd86);
+    --pgt-ansi-11: light-dark(#5b514c, #dab484);
+    --pgt-ansi-12: light-dark(#32528b, #88aaf7);
+    --pgt-ansi-13: light-dark(#5a4592, #bca4f7);
+    --pgt-ansi-14: light-dark(#19587a, #8acefd);
+    --pgt-ansi-15: light-dark(#525871, #9fa7cc);
     --pgt-radius: 6px;
     --pgt-font-mono:
       ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
@@ -424,39 +426,40 @@
 @layer paidia.themes {
   [data-pg-theme="one"],
   .pg-theme-one {
-    --pgt-red: light-dark(#a64c46, #bc9ca7);
-    --pgt-orange: light-dark(#89610b, #d19a66);
-    --pgt-yellow: light-dark(#85631e, #e5c07b);
-    --pgt-green: light-dark(#457249, #98c379);
-    --pgt-cyan: light-dark(#106f9a, #56b6c2);
-    --pgt-blue: light-dark(#3e65bd, #61afef);
-    --pgt-purple: light-dark(#a626a4, #b798cc);
+    --pgt-red: light-dark(#a34b46, #b9a0ac);
+    --pgt-orange: light-dark(#855f0e, #cb9e74);
+    --pgt-yellow: light-dark(#7f6020, #e5c07b);
+    --pgt-green: light-dark(#447049, #98c379);
+    --pgt-cyan: light-dark(#136c95, #56b6c2);
+    --pgt-blue: light-dark(#3d63b6, #61afef);
+    --pgt-purple: light-dark(#a626a4, #b49ec9);
     --pgt-bg: light-dark(#fafafa, #282c34);
     --pgt-fg: light-dark(#383a42, #abb2bf);
     --pgt-surface: light-dark(#eeeeef, #30343c);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#383a42, #d0d4db);
     --pgt-muted: light-dark(
       color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 90%, transparent)
+      color-mix(in oklab, currentColor 92%, transparent)
     );
     --pgt-gutter: light-dark(
       color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 90%, transparent)
+      color-mix(in oklab, currentColor 92%, transparent)
     );
     --pgt-token-comment: light-dark(
       color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 90%, transparent)
+      color-mix(in oklab, currentColor 92%, transparent)
     );
-    --pgt-ansi-0: light-dark(#4f5158, #9da4b0);
-    --pgt-ansi-7: light-dark(#66686e, #9ea4b1);
-    --pgt-ansi-8: light-dark(#67686e, #9da4b0);
-    --pgt-ansi-9: light-dark(#904845, #b9a0ac);
-    --pgt-ansi-10: light-dark(#426748, #9cc087);
-    --pgt-ansi-11: light-dark(#765b25, #d9bd89);
-    --pgt-ansi-12: light-dark(#3d5ca4, #70b0e5);
-    --pgt-ansi-13: light-dark(#902a90, #b59dc9);
-    --pgt-ansi-14: light-dark(#186488, #67b5c1);
-    --pgt-ansi-15: light-dark(#5f6067, #9da4b0);
+    --pgt-ansi-0: light-dark(#4f5158, #a0a7b3);
+    --pgt-ansi-7: light-dark(#65666d, #a0a7b4);
+    --pgt-ansi-8: light-dark(#65666c, #a0a7b3);
+    --pgt-ansi-9: light-dark(#8e4845, #b6a4b0);
+    --pgt-ansi-10: light-dark(#426548, #9cc087);
+    --pgt-ansi-11: light-dark(#715827, #d9bd89);
+    --pgt-ansi-12: light-dark(#3c5b9f, #70b0e5);
+    --pgt-ansi-13: light-dark(#902a90, #b2a2c7);
+    --pgt-ansi-14: light-dark(#1a6284, #67b5c1);
+    --pgt-ansi-15: light-dark(#5f6067, #a0a7b3);
     --pgt-radius: 4px;
     --pgt-font-mono:
       ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;

@@ -25,6 +25,7 @@ cdn/element/core.graph-HASH.js
 cdn/element/core.highlight-translate-HASH.js
 cdn/element/core.queries.markup-HASH.js
 cdn/element/dagre-HASH.js
+cdn/element/data.one-line-HASH.js
 cdn/element/define.js
 cdn/element/degradations-HASH.js
 cdn/element/diagnose-HASH.js
@@ -168,6 +169,7 @@ cdn/mapped/core.graph-HASH.js
 cdn/mapped/core.highlight-translate-HASH.js
 cdn/mapped/core.queries.markup-HASH.js
 cdn/mapped/dagre-HASH.js
+cdn/mapped/data.one-line-HASH.js
 cdn/mapped/define.js
 cdn/mapped/degradations-HASH.js
 cdn/mapped/diagnose-HASH.js
@@ -453,11 +455,13 @@ dist/data/markdown.js
 dist/data/messages-base.js
 dist/data/messages.js
 dist/data/notes.js
+dist/data/one-line.js
 dist/data/prefix.js
 dist/data/preload.js
 dist/data/save-data.js
 dist/data/snapshot.js
 dist/data/static-outputs.js
+dist/data/svg-title.js
 dist/data/svg.js
 dist/data/variant.js
 dist/element/asks.js

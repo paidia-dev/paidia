@@ -15,7 +15,7 @@
     --pgt-red: light-dark(#b3261e, #ff8a80);
     --pgt-orange: light-dark(#a8480a, #ffa766);
     --pgt-yellow: light-dark(#7c5a00, #e8c25a);
-    --pgt-green: light-dark(#1e7833, #7fd493);
+    --pgt-green: light-dark(#1d7632, #7fd493);
     --pgt-cyan: light-dark(#05707a, #5fd0dc);
     --pgt-blue: light-dark(#1a56b8, #7aa8ff);
     --pgt-purple: light-dark(#6b3fb0, #b79cff);
@@ -23,6 +23,7 @@
     --pgt-fg: light-dark(#0a0a0b, #ececf0);
     --pgt-surface: light-dark(#f0f0f0, #19191d);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#0a0a0b, #ececf0);
     --pgt-muted: color-mix(in oklab, currentColor 70%, transparent);
     --pgt-gutter: color-mix(in oklab, currentColor 66%, transparent);
     --pgt-token-comment: color-mix(in oklab, currentColor 66%, transparent);
@@ -30,7 +31,7 @@
     --pgt-ansi-7: light-dark(#5d5d5e, #a0a0a4);
     --pgt-ansi-8: light-dark(#4f4f4f, #adadb1);
     --pgt-ansi-9: light-dark(#91201a, #fb9e96);
-    --pgt-ansi-10: light-dark(#1a622b, #95d9a6);
+    --pgt-ansi-10: light-dark(#19602a, #95d9a6);
     --pgt-ansi-11: light-dark(#654a02, #e9ca78);
     --pgt-ansi-12: light-dark(#174795, #91b6fc);
     --pgt-ansi-13: light-dark(#58348f, #c2acfc);

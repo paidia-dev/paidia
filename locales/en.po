@@ -241,7 +241,7 @@ msgstr "Here {name} runs without {features}."
 msgid "variantLacks"
 msgstr "Here {name} runs a build that lacks:"
 
-#. Name of the row of tabs, one per output.
+#. Name of the row of tabs, one per output, and of a frame that shows one: the word for a program's outputs, not "tabs".
 #, max-length:18
 msgid "outputsLabel"
 msgstr "Outputs"
@@ -486,6 +486,16 @@ msgstr "Press Run."
 msgid "nothingToShow"
 msgstr "Nothing to show."
 
+#. Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from.
+#, max-length:60
+msgid "outdated"
+msgstr "This output may be out of date."
+
+#. Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it.
+#, max-length:30
+msgid "errorStream"
+msgstr "Error output:"
+
 #. Shown while a graph is laid out.
 #, max-length:45
 msgid "layingOutGraph"
@@ -609,6 +619,11 @@ msgstr "Uses:"
 #, max-length:100
 msgid "keysIndent"
 msgstr "Tab indents; Escape, then Tab, leaves the editor."
+
+#. The same while the editor has Vim's keys: the first Escape leaves Vim's insert mode, the second makes Tab leave.
+#, max-length:110
+msgid "keysIndentVim"
+msgstr "Tab indents; Escape twice, then Tab, leaves the editor."
 
 #. Instruction: {mod} is the name of the modifier key.
 #, max-length:105, placeholders:"{mod}", python-brace-format

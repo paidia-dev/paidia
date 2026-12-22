@@ -87,6 +87,7 @@ catalogue editorLabel	key
 catalogue editorLabelNamed	key
 catalogue engineFailed	key
 catalogue engineRestarted	key
+catalogue errorStream	key
 catalogue exampleN	key
 catalogue examples	key
 catalogue expand	key
@@ -115,6 +116,7 @@ catalogue inputTimed	key
 catalogue inputWaiting	key
 catalogue jsFallback	key
 catalogue keysIndent	key
+catalogue keysIndentVim	key
 catalogue keysProblems	key
 catalogue keysRun	key
 catalogue keysSearch	key
@@ -134,6 +136,7 @@ catalogue noGoals	key
 catalogue noVariant	key
 catalogue nothingToShow	key
 catalogue nothingYet	key
+catalogue outdated	key
 catalogue outputTooLong	key
 catalogue outputsLabel	key
 catalogue packageNotLoaded	key
@@ -312,6 +315,7 @@ element paidia-control css-property --pg-radius-inner
 element paidia-control css-property --pg-radius-small	
 element paidia-control css-property --pg-red	
 element paidia-control css-property --pg-selection	
+element paidia-control css-property --pg-selection-fg	
 element paidia-control css-property --pg-space-1	
 element paidia-control css-property --pg-space-2	
 element paidia-control css-property --pg-space-3	
@@ -473,6 +477,7 @@ element paidia-items css-property --pg-radius-inner
 element paidia-items css-property --pg-radius-small	
 element paidia-items css-property --pg-red	
 element paidia-items css-property --pg-selection	
+element paidia-items css-property --pg-selection-fg	
 element paidia-items css-property --pg-space-1	
 element paidia-items css-property --pg-space-2	
 element paidia-items css-property --pg-space-3	
@@ -627,6 +632,7 @@ element paidia-output css-property --pg-radius-inner
 element paidia-output css-property --pg-radius-small	
 element paidia-output css-property --pg-red	
 element paidia-output css-property --pg-selection	
+element paidia-output css-property --pg-selection-fg	
 element paidia-output css-property --pg-space-1	
 element paidia-output css-property --pg-space-2	
 element paidia-output css-property --pg-space-3	
@@ -692,6 +698,7 @@ element paidia-output part item-text
 element paidia-output part item-tree	
 element paidia-output part item-verdicts	
 element paidia-output part lacks	
+element paidia-output part outdated	
 element paidia-output part output	
 element paidia-output part placeholder	
 element paidia-output part refresh	
@@ -844,6 +851,7 @@ element paidia-playground css-property --pg-radius-inner
 element paidia-playground css-property --pg-radius-small	
 element paidia-playground css-property --pg-red	
 element paidia-playground css-property --pg-selection	
+element paidia-playground css-property --pg-selection-fg	
 element paidia-playground css-property --pg-space-1	
 element paidia-playground css-property --pg-space-2	
 element paidia-playground css-property --pg-space-3	
@@ -1003,6 +1011,7 @@ element paidia-playground part lacks
 element paidia-playground part language	
 element paidia-playground part note	
 element paidia-playground part option	
+element paidia-playground part outdated	
 element paidia-playground part output	
 element paidia-playground part placeholder	
 element paidia-playground part prelude-toggle	
@@ -1137,6 +1146,7 @@ token --pg-orange	themed
 token --pg-purple	themed
 token --pg-radius	themed
 token --pg-red	themed
+token --pg-selection-fg	themed
 token --pg-surface	themed
 token --pg-token-comment	themed
 token --pg-yellow	themed

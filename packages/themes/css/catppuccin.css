@@ -12,17 +12,18 @@
     pre:has(+ paidia-playground[attach]),
     .pg-theme-catppuccin
   ) {
-    --pgt-red: light-dark(#c5153e, #f38ba8);
-    --pgt-orange: light-dark(#895649, #fab387);
-    --pgt-yellow: light-dark(#725f55, #f9e2af);
-    --pgt-green: light-dark(#486c53, #a6e3a1);
-    --pgt-cyan: light-dark(#366b7d, #94e2d5);
-    --pgt-blue: light-dark(#2e5ec5, #89b4fa);
-    --pgt-purple: light-dark(#7d3dd7, #cba6f7);
+    --pgt-red: light-dark(#bf1840, #f38ba8);
+    --pgt-orange: light-dark(#81554d, #fab387);
+    --pgt-yellow: light-dark(#6f5e57, #f9e2af);
+    --pgt-green: light-dark(#486955, #a6e3a1);
+    --pgt-cyan: light-dark(#39677a, #94e2d5);
+    --pgt-blue: light-dark(#305dbd, #89b4fa);
+    --pgt-purple: light-dark(#7a3ecf, #cba6f7);
     --pgt-bg: light-dark(#eff1f5, #1e1e2e);
     --pgt-fg: light-dark(#4c4f69, #cdd6f4);
     --pgt-surface: light-dark(#e5e7ed, #29293a);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#44475f, #cdd6f4);
     --pgt-muted: light-dark(
       color-mix(in oklab, currentColor 88%, transparent),
       color-mix(in oklab, currentColor 70%, transparent)
@@ -35,16 +36,16 @@
       color-mix(in oklab, currentColor 88%, transparent),
       color-mix(in oklab, currentColor 66%, transparent)
     );
-    --pgt-ansi-0: light-dark(#60627a, #b8c0dc);
-    --pgt-ansi-7: light-dark(#60637a, #9399b2);
-    --pgt-ansi-8: light-dark(#60637a, #9ca2bd);
-    --pgt-ansi-9: light-dark(#ad2147, #eb9ab7);
-    --pgt-ansi-10: light-dark(#496657, #aee0b2);
-    --pgt-ansi-11: light-dark(#6a5c59, #f0e0bd);
-    --pgt-ansi-12: light-dark(#345bb3, #97bbf9);
-    --pgt-ansi-13: light-dark(#7341c1, #cbb0f6);
-    --pgt-ansi-14: light-dark(#3a6579, #9fe0db);
-    --pgt-ansi-15: light-dark(#60637a, #aab1cc);
+    --pgt-ansi-0: light-dark(#5e6078, #b8c0dc);
+    --pgt-ansi-7: light-dark(#5d6077, #979eb7);
+    --pgt-ansi-8: light-dark(#5d6078, #9ca2bd);
+    --pgt-ansi-9: light-dark(#a82348, #eb9ab7);
+    --pgt-ansi-10: light-dark(#496459, #aee0b2);
+    --pgt-ansi-11: light-dark(#685b5b, #f0e0bd);
+    --pgt-ansi-12: light-dark(#365aac, #97bbf9);
+    --pgt-ansi-13: light-dark(#7141bb, #cbb0f6);
+    --pgt-ansi-14: light-dark(#3d6277, #9fe0db);
+    --pgt-ansi-15: light-dark(#5e6078, #aab1cc);
     --pgt-radius: 8px;
     --pgt-font-mono:
       ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;

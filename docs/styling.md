@@ -749,7 +749,7 @@ The keys:
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
 | `degraded` | `Here {name} runs without {features}.` | Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"). "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. |
 | `variantLacks` | `Here {name} runs a build that lacks:` | Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser. |
-| `outputsLabel` | `Outputs` | Name of the row of tabs, one per output. |
+| `outputsLabel` | `Outputs` | Name of the row of tabs, one per output, and of a frame that shows one: the word for a program's outputs, not "tabs". |
 | `filesLabel` | `Files beside the code` | Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. |
 | `useSolution` | `Use the solution` | Button under an exercise's solution, drawn as the lines it changes in the reader's code: puts the solution in the editor in place of that code. |
 | `hintsLabel` | `Hints and solution` | Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution. |
@@ -798,6 +798,8 @@ The keys:
 | `refresh` | `Refresh` | Button that computes an output again. |
 | `pressRun` | `Press Run.` | Shown in an output that Run has not filled yet. |
 | `nothingToShow` | `Nothing to show.` | Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. |
+| `outdated` | `This output may be out of date.` | Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. |
+| `errorStream` | `Error output:` | Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. |
 | `layingOutGraph` | `Laying out the graph…` | Shown while a graph is laid out. |
 | `downloadSvg` | `Download SVG` | Button that saves a graph as an image file. |
 | `graphLabel_one` | `A graph of {count} node` | Screen-reader name of a graph: one node. |
@@ -824,6 +826,7 @@ The keys:
 | `markMarked` | `marked` | Said before a line of code that the page marked, with its label after it when it has one (screen readers). |
 | `uses` | `Uses:` | Said before the links to the cells that this one builds on (D92), with its colon. |
 | `keysIndent` | `Tab indents; Escape, then Tab, leaves the editor.` | Instruction read with the code field: the keys that leave it. |
+| `keysIndentVim` | `Tab indents; Escape twice, then Tab, leaves the editor.` | The same while the editor has Vim's keys: the first Escape leaves Vim's insert mode, the second makes Tab leave. |
 | `keysType` | `{mod}+I reads the problem or the type at the cursor.` | Instruction: {mod} is the name of the modifier key. |
 | `keysProblems` | `F8 goes to the next problem, {mod}+Shift+M lists them.` | Instruction: the keys that go to the next problem of the code and list the problems. {mod} is the name of the modifier key; F8 and the letters stay. |
 | `keysSearch` | `{mod}+F searches the code.` | Instruction: the key that opens the search in the code. {mod} is the name of the modifier key. |

@@ -424,6 +424,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `placeholder` | The text in an output that has not run. |
 | `degraded` | A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94). |
 | `lacks` | A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160). |
+| `outdated` | A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185). |
 | `remote` | The question whether the code may go to the site's remote, in an output. |
 | `remote-text` | Its words, with the host's name. |
 | `remote-send` | Its button that agrees and runs. |
@@ -693,6 +694,7 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `placeholder` | The text in an output that has not run. |
 | `degraded` | A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94). |
 | `lacks` | A note above an output: what the build that runs here lacks, as a list in the package's own words (docs/plan.md D160). |
+| `outdated` | A note above an output that may be out of date: the code has changed since, or its session has ended (docs/plan.md D185). |
 | `remote` | The question whether the code may go to the site's remote, in an output. |
 | `remote-text` | Its words, with the host's name. |
 | `remote-send` | Its button that agrees and runs. |

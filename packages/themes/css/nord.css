@@ -12,38 +12,30 @@
     pre:has(+ paidia-playground[attach]),
     .pg-theme-nord
   ) {
-    --pgt-red: light-dark(#a04550, #f7939a);
-    --pgt-orange: light-dark(#93503b, #e89d85);
-    --pgt-yellow: light-dark(#7b5e1c, #ebcb8b);
-    --pgt-green: light-dark(#51693b, #a3be8c);
-    --pgt-cyan: light-dark(#3e6968, #88c0d0);
-    --pgt-blue: light-dark(#42648d, #92b3d3);
-    --pgt-purple: light-dark(#7a5774, #cba4c4);
+    --pgt-red: light-dark(#9e444f, #fc979e);
+    --pgt-orange: light-dark(#914f3a, #eda189);
+    --pgt-yellow: light-dark(#795c1a, #ebcb8b);
+    --pgt-green: light-dark(#50683a, #a3be8c);
+    --pgt-cyan: light-dark(#3d6867, #88c0d0);
+    --pgt-blue: light-dark(#41638c, #96b7d7);
+    --pgt-purple: light-dark(#795673, #cfa8c8);
     --pgt-bg: light-dark(#eceff4, #2e3440);
     --pgt-fg: light-dark(#2e3440, #d8dee9);
     --pgt-surface: light-dark(#e1e4e9, #383e4a);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
-    --pgt-muted: light-dark(
-      color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 70%, transparent)
-    );
-    --pgt-gutter: light-dark(
-      color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 70%, transparent)
-    );
-    --pgt-token-comment: light-dark(
-      color-mix(in oklab, currentColor 74%, transparent),
-      color-mix(in oklab, currentColor 70%, transparent)
-    );
+    --pgt-selection-fg: light-dark(#2e3440, #dde3ec);
+    --pgt-muted: color-mix(in oklab, currentColor 74%, transparent);
+    --pgt-gutter: color-mix(in oklab, currentColor 74%, transparent);
+    --pgt-token-comment: color-mix(in oklab, currentColor 74%, transparent);
     --pgt-ansi-0: light-dark(#454a56, #c4cad5);
-    --pgt-ansi-7: light-dark(#5d626c, #aab0bb);
-    --pgt-ansi-8: light-dark(#5d626c, #aab0bc);
-    --pgt-ansi-9: light-dark(#89424d, #f1a2aa);
-    --pgt-ansi-10: light-dark(#4a5e3c, #aec49f);
-    --pgt-ansi-11: light-dark(#6c5623, #e7cf9e);
-    --pgt-ansi-12: light-dark(#3e5a7e, #a0bcd7);
-    --pgt-ansi-13: light-dark(#6b506a, #ceb0cb);
-    --pgt-ansi-14: light-dark(#3b5e60, #98c6d5);
+    --pgt-ansi-7: light-dark(#5b616b, #aeb4c0);
+    --pgt-ansi-8: light-dark(#5c616b, #aeb4bf);
+    --pgt-ansi-9: light-dark(#88414c, #f5a5ad);
+    --pgt-ansi-10: light-dark(#495e3b, #aec49f);
+    --pgt-ansi-11: light-dark(#6a5422, #e7cf9e);
+    --pgt-ansi-12: light-dark(#3d5a7d, #a3bfdb);
+    --pgt-ansi-13: light-dark(#6a4f69, #d1b3cf);
+    --pgt-ansi-14: light-dark(#3a5e5f, #98c6d5);
     --pgt-ansi-15: light-dark(#545964, #b6bcc7);
     --pgt-radius: 6px;
     --pgt-font-mono:

@@ -12,17 +12,18 @@
     pre:has(+ paidia-playground[attach]),
     .pg-theme-gruvbox
   ) {
-    --pgt-red: light-dark(#9d0006, #f58064);
-    --pgt-orange: light-dark(#af3a03, #fe8019);
-    --pgt-yellow: light-dark(#825c22, #fabd2f);
-    --pgt-green: light-dark(#696418, #b8bb26);
-    --pgt-cyan: light-dark(#416c51, #8ec07c);
-    --pgt-blue: light-dark(#076678, #89a89a);
-    --pgt-purple: light-dark(#8f3f71, #d58d9d);
+    --pgt-red: light-dark(#9d0006, #f48669);
+    --pgt-orange: light-dark(#aa3a05, #fd841f);
+    --pgt-yellow: light-dark(#7b5824, #fabd2f);
+    --pgt-green: light-dark(#65611b, #b8bb26);
+    --pgt-cyan: light-dark(#40684e, #8ec07c);
+    --pgt-blue: light-dark(#076678, #8fab9b);
+    --pgt-purple: light-dark(#8f3f71, #d6929e);
     --pgt-bg: light-dark(#fbf1c7, #282828);
     --pgt-fg: light-dark(#3c3836, #ebdbb2);
     --pgt-surface: light-dark(#f0e6be, #343330);
     --pgt-accent-fg: light-dark(#ffffff, #000000);
+    --pgt-selection-fg: light-dark(#3c3836, #ebdbb2);
     --pgt-muted: light-dark(
       color-mix(in oklab, currentColor 76%, transparent),
       color-mix(in oklab, currentColor 70%, transparent)
@@ -36,14 +37,14 @@
       color-mix(in oklab, currentColor 66%, transparent)
     );
     --pgt-ansi-0: light-dark(#534e47, #d4c6a1);
-    --pgt-ansi-7: light-dark(#686358, #aba185);
-    --pgt-ansi-8: light-dark(#686257, #b4a98b);
-    --pgt-ansi-9: light-dark(#8a0b10, #f39274);
-    --pgt-ansi-10: light-dark(#605b1e, #c2c142);
-    --pgt-ansi-11: light-dark(#745526, #f7c349);
-    --pgt-ansi-12: light-dark(#125d6b, #9db29f);
-    --pgt-ansi-13: light-dark(#7e3e65, #d99da1);
-    --pgt-ansi-14: light-dark(#40624c, #a1c587);
+    --pgt-ansi-7: light-dark(#645f55, #afa488);
+    --pgt-ansi-8: light-dark(#645e54, #b4a98b);
+    --pgt-ansi-9: light-dark(#8a0b10, #f29778);
+    --pgt-ansi-10: light-dark(#5d5920, #c2c142);
+    --pgt-ansi-11: light-dark(#6e5228, #f7c349);
+    --pgt-ansi-12: light-dark(#125d6b, #a1b5a0);
+    --pgt-ansi-13: light-dark(#7e3e65, #daa1a2);
+    --pgt-ansi-14: light-dark(#3f5e49, #a1c587);
     --pgt-ansi-15: light-dark(#625d53, #c4b796);
     --pgt-radius: 4px;
     --pgt-font-mono:

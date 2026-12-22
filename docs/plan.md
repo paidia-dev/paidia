@@ -200,3 +200,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D182](decisions/D182.md). What the static view hides or notes stays so until the editor has it (2026-12-22)
 - [D183](decisions/D183.md). The conformance kit runs programs at the same time (2026-12-22)
 - [D184](decisions/D184.md). A worker's outputs that share a runtime run in turn (2026-12-22)
+- [D185](decisions/D185.md). What the accessibility page marked "partly" is mended (2026-12-22)
