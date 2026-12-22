@@ -12,6 +12,8 @@
   "stop": "Zatrzymaj",
   "reset": "Przywróć",
   "undoReset": "Cofnij przywrócenie",
+  "undo": "Cofnij",
+  "redo": "Ponów",
   "edit": "Edytuj",
   "examples": "Przykłady",
   "vimKeys": "Klawisze Vim",

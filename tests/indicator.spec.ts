@@ -1,12 +1,12 @@
 /**
  * The status indicator beside Run, and nothing that shifts the code (docs/plan.md D106): the
  * code's box is the same before Run, during the download, while running, after the output,
- * after a failure and after Reset; a fast download shows nothing; reduced motion slows the
+ * after a failure, after Reset and once it is undone (D171); a fast download shows nothing; reduced motion slows the
  * turn; the live region says the status; the static and the mounted view lay out the toolbar
  * alike; an output's own toolbar has its place from the pane's first paint; and the recipe of docs/styling.md works on a page.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 /** Every blob arrives after `ms`: a slow download, with progress in steps. */
 async function slowBlobs(page: Page, ms = 1500): Promise<void> {
@@ -44,7 +44,7 @@ test("the code's box stays through download, run, output and Reset; the indicato
   tag: "@cross-browser",
 }, async ({ page }) => {
   await slowBlobs(page);
-  await page.goto(`${FULL}/indicator.html`);
+  await openPage(page, `${FULL}/indicator.html`);
   const a = page.locator("#a");
   await expect(a.locator(".cm-editor")).toBeVisible();
   const before = await boxes(page, "a");
@@ -82,8 +82,53 @@ test("the code's box stays through download, run, output and Reset; the indicato
   await expect(a.locator(".pg-output")).toContainText('echo "indicator"');
   expect(await boxes(page, "a")).toEqual(before);
 
-  await a.locator(".pg-reset").click();
+  // Nothing to take back: Reset stays Reset.
+  const reset = a.locator(".pg-reset");
+  await reset.click();
   expect(await boxes(page, "a")).toEqual(before);
+  await expect(reset).toHaveAccessibleName("Reset");
+
+  // The button is Undo reset while the reader's text can come back, in the same box, with the focus.
+  await a.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" mine");
+  const box = await reset.boundingBox();
+  await reset.focus();
+  // Held down: one press, however long.
+  await page.keyboard.down("Enter");
+  await expect(reset).toHaveAccessibleName("Undo reset");
+  await page.waitForTimeout(600);
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(reset).toHaveAccessibleName("Undo reset");
+  await expect(reset.locator(".pg-says > :not(.pg-ghost)")).toHaveText("Undo");
+  await expect(a.locator(".cm-content")).toHaveText('echo "indicator"');
+  await expect(a.locator('[role="status"]')).toHaveText("The code was reset. This can be undone.");
+  expect(await reset.boundingBox()).toEqual(box);
+  expect(await boxes(page, "a")).toEqual(before);
+  await expect(reset).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(a.locator(".cm-content")).toHaveText('echo "indicator" mine');
+  await expect(reset).toHaveAccessibleName("Reset");
+  await expect(a.locator('[role="status"]')).toHaveText("");
+  expect(await reset.boundingBox()).toEqual(box);
+  await expect(reset).toBeFocused();
+  // The second click of a double click does nothing, either way, also of a slow one.
+  const at = (await reset.boundingBox()) as NonNullable<typeof box>;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  for (const [name, text] of [
+    ["Undo reset", 'echo "indicator"'],
+    ["Reset", 'echo "indicator" mine'],
+  ] as const) {
+    await page.waitForTimeout(600);
+    for (const clickCount of [1, 2, 3]) {
+      await page.mouse.down({ clickCount });
+      await page.mouse.up({ clickCount });
+      await page.waitForTimeout(clickCount === 1 ? 100 : 600);
+    }
+    await expect(reset).toHaveAccessibleName(name);
+    await expect(a.locator(".cm-content")).toHaveText(text);
+  }
 });
 
 test("an output's own toolbar has its place before it loads: what is below never moves", {
@@ -276,5 +321,13 @@ test("the recipe: icon-only buttons, the site's colours, its own indicator", asy
   expect(await boxes(page, "site")).toEqual(before);
   await expect(site.locator(".pg-output")).toContainText('echo "recipe"', { timeout: 15000 });
   await expect(run).not.toHaveCSS("outline-style", "dashed", { timeout: 5000 });
+  expect(await boxes(page, "site")).toEqual(before);
+
+  // Undo reset has Reset's icon where the site gives it none of its own (D171).
+  await site.locator(".cm-content").click();
+  await page.keyboard.type("x");
+  await site.getByRole("button", { name: "Reset" }).click();
+  await expect(site.getByRole("button", { name: "Undo reset" })).toBeVisible();
+  await expect(site.locator('svg[slot="reset-icon"]')).toBeVisible();
   expect(await boxes(page, "site")).toEqual(before);
 });

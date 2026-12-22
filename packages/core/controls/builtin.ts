@@ -220,6 +220,7 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   examples,
   { name: "format", load: () => import("./server.ts").then((m) => m.format) },
   keymap,
+  { name: "redo", load: () => import("./undo-redo.ts").then((m) => m.redo) },
   refresh,
   { name: "rename", load: () => import("./server.ts").then((m) => m.rename) },
   { name: "rerun-session", load: () => import("./session-reset.ts").then((m) => m.rerunSession) },
@@ -246,5 +247,6 @@ export const CONTROLS: readonly ControlRow[] = freeze([
     load: () => import("./stepping.ts").then((m) => m.stepTo),
   },
   stop,
+  { name: "undo", load: () => import("./undo-redo.ts").then((m) => m.undo) },
   { name: "undo-reset", load: () => import("./undo-reset.ts").then((m) => m.undoReset) },
 ]);

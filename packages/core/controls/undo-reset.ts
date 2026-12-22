@@ -9,9 +9,7 @@ export const undoReset: Control = {
   name: "undo-reset",
   messages: ["undoReset"],
   state: (s, t) => (s.canUndoReset ? { label: t("undoReset") } : { label: "", hidden: true }),
-  async press(pg, event) {
-    // The second click of a double click on Reset, whose place this takes at the first.
-    if (event && (event as UIEvent).detail > 1) return;
+  async press(pg) {
     await pg.undoReset();
   },
 };

@@ -102,9 +102,97 @@ test("keeps the reader's edits, restores them, and Reset brings the original bac
   await expect(second.locator(".cm-content")).toContainText("!wrong kept");
   await second.locator(".pg-reset").click();
   await expect(second.locator(".cm-content")).not.toContainText("kept");
+  // Undone, it is kept again at once, as the reader's (D171). The button takes no second press yet.
+  await page.waitForTimeout(600);
+  await second.locator(".pg-reset").click();
+  await expect(second.locator(".cm-content")).toContainText("!wrong kept");
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(second.locator(".cm-content")).toContainText("!wrong kept");
+  expect(
+    await second.evaluate(
+      (el) => (el as unknown as { playground: { provenance: string } }).playground.provenance,
+    ),
+  ).toBe("reader");
+  // Right after typing, Reset is a step of its own for the editor's key too.
+  await second.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" again");
+  await second.locator(".pg-reset").click();
+  await expect(second.locator(".cm-content")).not.toContainText("kept");
+  await second.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(second.locator(".cm-content")).toContainText("!wrong kept again");
+  await second.locator(".pg-reset").click();
+  await expect(second.locator(".cm-content")).not.toContainText("kept");
   await page.waitForTimeout(300);
   await page.reload();
   await expect(second.locator(".cm-content")).not.toContainText("kept");
+});
+
+test("Undo and Redo take the editor's own steps: whose the text was, and the focus, stay (D171)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openPage(page, `${SITE}/element.html#${shareLink("first", "echo shared")}`);
+  const first = page.locator("#first");
+  await first.evaluate((el) => el.setAttribute("toolbar", "run reset undo redo"));
+  const code = first.locator(".cm-content");
+  const undo = first.getByRole("button", { name: "Undo", exact: true });
+  const redo = first.getByRole("button", { name: "Redo", exact: true });
+  const reset = first.locator('[part~="reset"]');
+  /** The text, whose it is, and what the site's own `run()` of it comes to. */
+  const now = () =>
+    first.evaluate(async (el) => {
+      const pg = (el as unknown as { playground: Record<"code" | "provenance", string> })
+        .playground;
+      const run = (pg as unknown as { run(): Promise<unknown> }).run();
+      const ran = await run.then(
+        () => "ran",
+        (error: { code: string }) => error.code,
+      );
+      return [pg.code, pg.provenance, ran];
+    });
+  await expect(code).toHaveText("echo shared");
+  await expect(undo).toHaveAttribute("aria-disabled", "true");
+  await expect(undo).toHaveAttribute("aria-keyshortcuts", /^(Control|Meta)\+z$/);
+
+  // Right after typing: Reset is a step of its own, and Undo gives what Undo reset does.
+  const theirs = ["echo shared!", "foreign", "foreign-code"];
+  await code.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("!");
+  await reset.click();
+  await expect(redo).toHaveAttribute("aria-disabled", "true");
+  await undo.click();
+  await expect(code).toHaveText("echo shared!");
+  expect(await now()).toEqual(theirs);
+  await expect(reset).toHaveAccessibleName("Reset");
+  await reset.click();
+  await expect(reset).toHaveAccessibleName("Undo reset");
+  await page.waitForTimeout(600);
+  await reset.click();
+  await expect(code).toHaveText("echo shared!");
+  expect(await now()).toEqual(theirs);
+
+  // A step into what was there before the site's other text.
+  await first.evaluate((el) => {
+    (el as unknown as { playground: { code: string } }).playground.code = "echo site";
+  });
+  expect((await now()).slice(1)).toEqual(["page", "ran"]);
+  await undo.click();
+  expect((await now()).slice(1)).toEqual(["foreign", "foreign-code"]);
+
+  // A press leaves the focus in the editor, and on the button itself, also at the last step.
+  await code.click();
+  await redo.click();
+  await expect(code).toBeFocused();
+  await undo.focus();
+  await expect(async () => {
+    await page.keyboard.press("Enter");
+    await expect(undo).toHaveAttribute("aria-disabled", "true", { timeout: 100 });
+  }).toPass({ timeout: 10_000 });
+  await undo.click({ force: true });
+  await expect(undo).toBeFocused();
 });
 
 test("a share link pre-fills one playground and runs nothing", async ({ page }) => {

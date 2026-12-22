@@ -29,10 +29,18 @@ export function ariaShortcut(key: string, mac: boolean): string | undefined {
   return parts.map((part) => NAMES[part] ?? part).join("+");
 }
 
+/**
+ * The editor's own keys for what a control does too (D171), on a Mac and elsewhere. They are not
+ * the control's: the editor takes them, and a site's control may have one.
+ */
+const EDITOR_KEYS: Readonly<Record<string, readonly [mac: string, other: string] | undefined>> = {
+  undo: ["Mod-z", "Mod-z"],
+  redo: ["Mod-Shift-z", "Mod-y"],
+};
+
 /** The shortcut of the control `name` on the reader's platform (a Mac by `navigator.platform`, as the editor tells one). */
 export const shortcutOf = (name: string): string | undefined => {
-  const key = keyOf(name);
-  return key === undefined
-    ? undefined
-    : ariaShortcut(key, /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? ""));
+  const mac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? "");
+  const key = keyOf(name) ?? EDITOR_KEYS[name]?.[mac ? 0 : 1];
+  return key === undefined ? undefined : ariaShortcut(key, mac);
 };

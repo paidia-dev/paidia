@@ -85,6 +85,7 @@ export const statusSlice = (s: PlaygroundSnapshot) => ({
   ),
   progress: s.progress,
   waiting: s.asking?.line === true,
+  canUndoReset: s.canUndoReset,
 });
 
 /**

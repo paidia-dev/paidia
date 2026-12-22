@@ -428,6 +428,10 @@
     opacity: 0.55;
     cursor: progress;
   }
+  .pg-reset[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+  }
   .pg-run:hover:not(:disabled) {
     background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
   }

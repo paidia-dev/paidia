@@ -236,7 +236,9 @@ import { control, defineControl, isReaderPress, loadControl } from "@paidia/core
 
 const button = document.querySelector("#my-run");  // <button id="my-run" type="button">
 const run = control(pg, "run");     // also stop, reset, activate, refresh, keymap, edit, examples
-await loadControl("copy");          // the others load first: copy, download, format, rename, code-actions, diff, reset-session, rerun-session
+// The others load first: copy, download, format, rename, code-actions, diff, reset-session,
+// rerun-session, undo-reset, undo, redo.
+await loadControl("copy");
 const draw = () => {
   const state = run.state(translator);
   button.textContent = state.label;

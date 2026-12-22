@@ -44,8 +44,12 @@ export interface Messages {
   stop: string;
   /** Button that puts the original code back. @max 16 */
   reset: string;
-  /** Button that takes Reset's place after a press of it, and brings back the reader's text that Reset replaced. Its end is cut in a narrow toolbar: the word for undoing first, where the language allows it. @max 26 */
+  /** Name and tooltip of the button that takes Reset's place after a press of it and brings back the reader's text that Reset replaced. The button shows the text of `undo`, which this one holds word for word. @max 32 */
   undoReset: string;
+  /** Button that takes the last edit in the editor back; in Reset's place, the Reset (`undoReset`). @max 16 */
+  undo: string;
+  /** Button that makes the edit again that Undo took back. Not "run again". @max 16 */
+  redo: string;
   /** Button that makes read-only code editable, for a site that offers it. @max 14 */
   edit: string;
   /** Name of the menu of example programs, and its first entry. @max 18 */

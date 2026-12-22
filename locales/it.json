@@ -12,6 +12,8 @@
   "stop": "Arresta",
   "reset": "Ripristina",
   "undoReset": "Annulla ripristino",
+  "undo": "Annulla",
+  "redo": "Ripeti",
   "edit": "Modifica",
   "examples": "Esempi",
   "vimKeys": "Tasti Vim",

@@ -71,6 +71,21 @@ the page and the `share` name); `share` also names the element in share links. A
 stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
 which implies it).
 
+**Reset** puts the page's code back, empties the input fields and the outputs, and forgets what
+`storage` kept. While that can be undone the button says "Undo", with the name "Undo reset": it brings
+back the reader's code, their input and the stored entry, and runs nothing. It is Reset again once the
+reader edits, a run starts or the page sets the code. For half a second after a press the button takes
+no other, so a double click is one press. A button of your own with `command="--reset"` always resets;
+`command="--undo-reset"` and `<paidia-control name="undo-reset">` are the way back for a page that
+draws its own (D171).
+
+**Undo and Redo.** `toolbar="run stop reset undo redo"` adds buttons for the editor's own steps, for
+readers on a touch screen or without the keys (Ctrl/⌘+Z; Ctrl+Y, on a Mac ⌘+Shift+Z). They work with
+`editor="full"` and `"basic"`, and are not there with `"plain"` and `"none"`. A press leaves the
+focus, and a phone's keyboard, as they are (a button of your own in `<paidia-control>` takes the focus
+as any button does). Undo right after a Reset brings the code back but not the
+input; Undo reset brings back both.
+
 **The editor's keys** (`basic` and `full`), beside the usual ones for editing:
 
 | Key | Does |

@@ -30,7 +30,7 @@ import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import { settings } from "../kernel/index.ts";
-import { type DrawnControl, drawControl, type ExampleEntry } from "./controls.ts";
+import { type DrawnControl, drawControl, type ExampleEntry, standsIn } from "./controls.ts";
 import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
@@ -370,10 +370,21 @@ export function mountPlayground(
   /** The status the live region last said, and the acknowledgement it says now (D143). */
   let spoken = "";
   let acknowledged = "";
+  let undoable = false;
 
-  /** Says the status when it changed: a polite region says each change of its text. */
+  /**
+   * Says the status when it changed: a polite region says each change of its text. A Reset that can
+   * be undone is said once, and no longer once it cannot (D171).
+   */
   function sayStatus(): void {
     const text = said();
+    if (pg.snapshot.canUndoReset !== undoable) {
+      undoable = !undoable;
+      acknowledged = "";
+      setText(sr, undoable ? t()("srReset") : text === spoken ? "" : text);
+      spoken = text;
+      return;
+    }
     if (text === spoken) return;
     spoken = text;
     acknowledged = "";
@@ -439,7 +450,7 @@ export function mountPlayground(
     }
     // A control that does not apply now is not in the DOM. The toolbar's line is kept while one
     // loads (the base sheet), so the code does not move when it comes.
-    const names = toolbarItems().filter((name) => ready(name));
+    const names = toolbarItems().filter((name, _, all) => !standsIn(name, all) && ready(name));
     for (const [name, drawnControl] of drawn)
       if (!names.includes(name)) {
         drawnControl.destroy();

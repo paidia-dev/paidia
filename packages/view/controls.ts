@@ -12,17 +12,19 @@
  * (`aria-keyshortcuts`, `keys.ts`). A button draws itself again when a press's acknowledgement
  * ("Copied", D143) begins or ends, which is the controls' and not the model's. The pointer or
  * the focus on a control whose press starts the workers (`starts`) fetches the engine's code
- * (D141).
+ * (D141). Reset's button is Undo reset's while there is a Reset to take back (D171).
  */
 import {
   type BoundControl,
   control,
   controlNamed,
+  loadControl,
   onAcknowledgement,
+  pressControl,
   type ViewFacts,
 } from "../core/controls/index.ts";
 import type { Playground } from "../core/facade.ts";
-import type { Translator } from "../core/i18n.ts";
+import type { MessageKey, Translator } from "../core/i18n.ts";
 import { prepareEngine } from "../kernel/index.ts";
 import { h, set, setText } from "./dom.ts";
 import { shortcutOf } from "./keys.ts";
@@ -94,6 +96,49 @@ const CLASS: Record<string, string> = {
 /** The engine's states before it is ready, through which Run keeps its width (D106). */
 const COMING: ReadonlySet<string> = new Set(["idle", "loading", "starting"]);
 
+/** A control that has another's button while it applies (D171). */
+interface StandIn {
+  name: string;
+  /** What the button shows. */
+  label: MessageKey;
+  /** Its name and tooltip. */
+  words: MessageKey;
+  applies(pg: Playground): boolean;
+}
+
+/**
+ * By the control whose button it is. The button stays the same element, so the focus stays where the
+ * reader pressed, and its box is the same with either label, so nothing moves (D106). The other
+ * control keeps its meaning: a button of the page's own, a command or `control()` never becomes this
+ * one.
+ */
+const STANDS_IN: Readonly<Record<string, StandIn | undefined>> = {
+  reset: {
+    name: "undo-reset",
+    label: "undo",
+    words: "undoReset",
+    applies: (pg) => pg.snapshot.canUndoReset,
+  },
+};
+
+/** Whether `name` has the button of one of `names` while it applies, and needs none of its own beside it. */
+export const standsIn = (name: string, names: readonly string[]): boolean =>
+  names.some((other) => STANDS_IN[other]?.name === name);
+
+/**
+ * How long a button takes no press once one made it another control's (D171), the usual time of a
+ * double click: the second click, or a phone's second tap, was meant for the control it was before.
+ * A system may give a double click longer, which the click's `detail` tells, but not of two taps.
+ */
+const SWAPPED_MS = 500;
+
+/**
+ * The controls whose press leaves the focus where it is (D171): in the editor, so that a phone's
+ * keyboard neither closes nor opens. One that cannot be pressed now says so and is not `disabled`,
+ * which would take the focus from the editor at a tap, or from the button itself at its last step.
+ */
+const KEEPS_FOCUS: ReadonlySet<string> = new Set(["undo", "redo"]);
+
 export function drawControl(
   name: string,
   env: ControlEnv,
@@ -112,23 +157,31 @@ function drawButton(
   env: ControlEnv,
 ): DrawnControl {
   const labelText = document.createTextNode("");
+  const other = STANDS_IN[name];
+  /** The other control has the button, as it is drawn: the press is what the reader read. */
+  let instead = false;
+  /** The button was pressed and has not changed hands since. */
+  let pressed = false;
+  /** When it last did, if a press was the cause. */
+  let swapped: number | undefined;
+  const otherText = document.createTextNode("");
   const slot = h("slot", { name: `${part}-label` }, labelText);
+  // The other control's icon, else this one's.
+  const icon = h("slot", { name: `${part}-icon` }, other && h("slot", { name: `${part}-icon` }));
   // A control that may say something (`says`, D143) stacks its label and each of those texts,
   // hidden, in one grid cell: the button is as wide as the widest, so saying one moves nothing.
   const says = controlNamed(name)?.says ?? [];
   const ghost = () => h("span", { class: "pg-ghost", "aria-hidden": "true" });
   const rest = ghost();
   const ghosts = says.map(ghost);
-  const label =
-    says.length === 0
-      ? h("span", { class: "pg-label", part: `${part}-label` }, slot)
-      : h(
-          "span",
-          { class: "pg-label pg-says", part: `${part}-label` },
-          h("span", {}, slot),
-          rest,
-          ...ghosts,
-        );
+  // A button that another control has for a while holds both labels, the site's own too (D171).
+  const mine = h("span", {}, slot);
+  const theirs = other && ghost();
+  theirs?.append(h("slot", { name: `${other?.name}-label` }, otherText));
+  const stacked = theirs ? [theirs] : says.length > 0 ? [rest, ...ghosts] : undefined;
+  const label = stacked
+    ? h("span", { class: "pg-label pg-says", part: `${part}-label` }, mine, ...stacked)
+    : h("span", { class: "pg-label", part: `${part}-label` }, slot);
   const size = h("span", { class: "pg-size", part: `${part}-size` });
   const gap = document.createTextNode(" ");
   const button = h(
@@ -139,13 +192,27 @@ function drawButton(
       part,
       "aria-keyshortcuts": shortcutOf(name),
       onclick: (event: MouseEvent) => {
+        if (swapped !== undefined && (event.detail > 1 || event.timeStamp - swapped < SWAPPED_MS))
+          return;
+        pressed = true;
+        if (other && instead) {
+          void pressControl(env.pg, other.name, event, env.facts());
+          return;
+        }
         env.before?.(name, event);
         void bound.press(event);
       },
     },
-    h("slot", { name: `${part}-icon` }),
+    icon,
     label,
   );
+  // Nor does a key held down press what the button has become.
+  if (other)
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
+    });
+  const keeps = KEEPS_FOCUS.has(name);
+  if (keeps) button.addEventListener("mousedown", (event) => event.preventDefault());
   // On the way to a control that starts the workers, the engine's code (D141): nothing else.
   if (controlNamed(name)?.starts) {
     button.addEventListener("pointerenter", prepareEngine, { once: true });
@@ -157,11 +224,31 @@ function drawButton(
   let hidden = true;
   const state = {
     update() {
-      const s = bound.state(env.translator());
+      let s = bound.state(env.translator());
       hidden = s.hidden === true;
       if (hidden) return;
-      const words = s.words ?? (s.detail ? `${s.label} ${s.detail}` : s.label);
       setText(labelText, s.label);
+      if (other && theirs) {
+        const t = env.translator();
+        setText(otherText, t(other.label));
+        if (other.applies(env.pg) !== instead) {
+          instead = !instead;
+          swapped = pressed ? performance.now() : undefined;
+          pressed = false;
+          if (instead) void loadControl(other.name);
+          for (const [span, shown] of [
+            [mine, !instead],
+            [theirs, instead],
+          ] as const) {
+            set(span, "class", shown ? undefined : "pg-ghost");
+            set(span, "aria-hidden", shown ? undefined : "true");
+          }
+          set(icon, "name", `${instead ? other.name : part}-icon`);
+          set(button, "part", instead ? `${part} ${other.name}` : part);
+        }
+        if (instead) s = { label: otherText.data, words: t(other.words) };
+      }
+      const words = s.words ?? (s.detail ? `${s.label} ${s.detail}` : s.label);
       if (says.length > 0) {
         const t = env.translator();
         const said = says.map((key) => t(key));
@@ -171,7 +258,8 @@ function drawButton(
       }
       set(button, "aria-label", words);
       set(button, "title", words);
-      set(button, "disabled", s.disabled ?? false);
+      set(button, "disabled", !keeps && (s.disabled ?? false));
+      if (keeps) set(button, "aria-disabled", s.disabled ? "true" : undefined);
       set(button, "aria-busy", s.busy ? "true" : undefined);
       set(button, "aria-pressed", s.pressed === undefined ? undefined : String(s.pressed));
       set(button, "data-pg-act", s.act);

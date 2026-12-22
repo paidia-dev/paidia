@@ -69,6 +69,9 @@ export type ControlSnapshot = Pick<
   PlaygroundSnapshot,
   "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
 > & {
+  /** The editor's undo history, and how much editor there is: what Undo and Redo are drawn by (D171). */
+  readonly history?: PlaygroundSnapshot["history"];
+  readonly editorRung?: PlaygroundSnapshot["editorRung"] | undefined;
   /** What the language server answers; none on a model without the `lsp` feature. */
   readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined;
   /** There is a Reset to take back (D171). */
@@ -630,6 +633,8 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     steps: language?.steps,
     session: pg.snapshot.session,
     canUndoReset: pg.snapshot.canUndoReset,
+    history: pg.snapshot.history,
+    editorRung: pg.snapshot.editorRung,
     readOnly: view.readOnly ?? readOnly,
     keymap: view.keymap ?? keymap,
     examples: view.examples ?? examples,

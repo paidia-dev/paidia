@@ -12,6 +12,8 @@
   "stop": "Stöðva",
   "reset": "Endurstilla",
   "undoReset": "Afturkalla endurstillingu",
+  "undo": "Afturkalla",
+  "redo": "Endurgera",
   "edit": "Breyta",
   "examples": "Dæmi",
   "vimKeys": "Vim-lyklar",

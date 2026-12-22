@@ -23,10 +23,10 @@ test("English by default, German from an ancestor's lang, fetched from the direc
   await page.goto(`${FULL}/i18n.html`);
 
   await expect(page.locator("#page .pg-run")).toHaveText(/^Run \(\d+ [kK]?B\)$/);
-  await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+  await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
 
   await expect(page.locator("#de .pg-run")).toHaveText(/^Ausführen \(\d+\s[kK]?B\)$/);
-  await expect(page.locator("#de .pg-reset")).toHaveText("Zurücksetzen");
+  await expect(page.locator("#de .pg-reset")).toHaveAccessibleName("Zurücksetzen");
   // The language's own name is not translated.
   await expect(page.locator("#de .pg-language")).toHaveText("Echo");
   expect(asked).toContain("/messages/de.js");
@@ -51,19 +51,19 @@ test("the element's own lang wins, a switch of <html lang> re-renders, and messa
     await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(/);
   });
   await test.step("a page that switches <html lang> re-renders its playgrounds", async () => {
-    await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+    await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
     await page.evaluate(() => document.documentElement.setAttribute("lang", "de"));
-    await expect(page.locator("#page .pg-reset")).toHaveText("Zurücksetzen");
+    await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Zurücksetzen");
     await page.evaluate(() => document.documentElement.setAttribute("lang", "en"));
-    await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+    await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
   });
   await test.step("an element's messages override texts for itself", async () => {
     await page.locator("#page").evaluate((el) => {
       (el as unknown as { messages: unknown }).messages = { reset: "Start over", stop: 7 };
     });
-    await expect(page.locator("#page .pg-reset")).toHaveText("Start over");
+    await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Start over");
     // Another element is not touched, and a value that is no text is dropped.
-    await expect(page.locator("#own .pg-reset")).toHaveText("Reset");
+    await expect(page.locator("#own .pg-reset")).toHaveAccessibleName("Reset");
     expect(
       await page
         .locator("#page")
@@ -72,7 +72,7 @@ test("the element's own lang wins, a switch of <html lang> re-renders, and messa
     await page.locator("#page").evaluate((el) => {
       (el as unknown as { messages: unknown }).messages = null;
     });
-    await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+    await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
   });
 });
 
@@ -80,7 +80,7 @@ test("never the browser's language", async ({ browser }) => {
   const context = await browser.newContext({ locale: "de-DE" });
   const page = await context.newPage();
   await page.goto(`${FULL}/i18n.html`);
-  await expect(page.locator("#page .pg-reset")).toHaveText("Reset");
+  await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
   await context.close();
 });
 
@@ -88,7 +88,7 @@ test("right to left: the chrome follows dir, the code stays left to right", asyn
   await page.goto(`${FULL}/i18n.html`);
   const ar = page.locator("#ar");
   // The pseudo catalogue writes the English texts in Arabic letters.
-  await expect(ar.locator(".pg-reset")).toHaveText(/^\p{Script=Arabic}+$/u);
+  await expect(ar.locator(".pg-reset")).toHaveAccessibleName(/^\p{Script=Arabic}+$/u);
   const direction = (selector: string) =>
     ar
       .locator(selector)
@@ -172,7 +172,7 @@ for (const [id, pattern] of [
       await page.goto(`${FULL}/i18n.html`);
       const el = page.locator(`#${id}`);
       await expect(el.locator(".pg-run")).toHaveText(pattern);
-      await expect(el.locator(".pg-reset")).toHaveText(pattern);
+      await expect(el.locator(".pg-reset")).toHaveAccessibleName(pattern);
       await el.locator(".pg-run").click();
       await expect(el.locator(".pg-output")).toContainText("pseudo");
       expect(await el.evaluate(overflowing)).toEqual([]);
@@ -201,7 +201,7 @@ for (const lang of shipped)
     const main = page.locator("#fit");
     const steps = page.locator("#fit-steps");
     const server = page.locator("#fit-server");
-    await expect(main.locator("[part=reset]")).toHaveText(text("reset"));
+    await expect(main.locator("[part=reset]")).toHaveAccessibleName(text("reset"));
     await main.locator(".pg-run").click();
     await expect(main.locator(".pg-output")).toContainText("fit");
     for (const key of ["stepBack", "step", "stepTo"])

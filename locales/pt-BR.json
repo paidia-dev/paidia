@@ -12,6 +12,8 @@
   "stop": "Parar",
   "reset": "Redefinir",
   "undoReset": "Desfazer redefinição",
+  "undo": "Desfazer",
+  "redo": "Refazer",
   "edit": "Editar",
   "examples": "Exemplos",
   "vimKeys": "Teclas do Vim",

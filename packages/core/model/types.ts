@@ -277,6 +277,11 @@ export interface ModelSnapshot {
   readonly progress: Readonly<Record<string, { step?: string; since?: number }>>;
   /** As of the last change: moving the caret alone does not notify. */
   readonly selection: CodeRange;
+  /**
+   * Whether the editor's undo history has a step back and one forth (D171); undefined without an
+   * editor, on `plain`, and in a site's own editor that does not say.
+   */
+  readonly history: { readonly undo: boolean; readonly redo: boolean } | undefined;
   /** The package: its name and outputs, once it loaded (what a control draws from). */
   readonly language: LanguageInfo | undefined;
   /** The editor refuses edits: `readOnly`, or the `none` rung. */

@@ -143,6 +143,7 @@ function siteEditor() {
       text = given.doc;
       return editor as EditorAdapter;
     },
+    text: () => text,
     type(insert: string): void {
       const at = text.length;
       text += insert;
@@ -620,6 +621,42 @@ describe("a Reset undone (D171)", () => {
       ...["acme.late took", "acme.one took", "acme.two took"],
       ...["acme.two put back", "acme.one put back", "acme.late put back"],
     ]);
+  });
+});
+
+describe("the editor's history (D171)", () => {
+  it("is in the snapshot as the editor says it, the same object while neither side changed", async () => {
+    const { model } = rig();
+    expect(model.snapshot.history).toBeUndefined();
+    const page = siteEditor();
+    const steps: string[] = [];
+    await model.attach({} as HTMLElement, {
+      editor: (given) =>
+        Object.assign(page.make(given), {
+          setReadOnly: () => {},
+          history: {
+            get undoable() {
+              return page.text() !== "a";
+            },
+            redoable: false,
+            undo: () => void steps.push("undo"),
+            redo: () => void steps.push("redo"),
+          },
+        }),
+    });
+    expect(model.snapshot.history).toEqual({ undo: false, redo: false });
+    expect(model.undo()).toBe(false);
+    page.type("b");
+    const { history } = model.snapshot;
+    expect(history).toEqual({ undo: true, redo: false });
+    page.type("c");
+    expect(model.snapshot.history).toBe(history);
+    expect([model.undo(), model.redo()]).toEqual([true, false]);
+    model.update({ readOnly: true });
+    expect(model.undo()).toBe(false);
+    expect(steps).toEqual(["undo"]);
+    model.detach();
+    expect(model.snapshot.history).toBeUndefined();
   });
 });
 

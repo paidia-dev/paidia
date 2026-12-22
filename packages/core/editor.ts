@@ -42,7 +42,11 @@ import {
   historyKeymap,
   indentWithTab,
   isolateHistory,
+  redo,
+  redoDepth,
   simplifySelection,
+  undo,
+  undoDepth,
 } from "@codemirror/commands";
 import {
   bracketMatching,
@@ -541,6 +545,17 @@ export interface EditorAdapter {
    * steps along, and is marked at the start only if this playground replaced a foreign text.
    */
   markHistory?(): void;
+  /**
+   * The undo history as the editor's keys move it (D171): whether there is a step back and one
+   * forth, read after each change, and the steps, each told to `onLocalChange` as the keys' are. An
+   * editor without it has no Undo and Redo buttons.
+   */
+  readonly history?: {
+    readonly undoable: boolean;
+    readonly redoable: boolean;
+    undo(): void;
+    redo(): void;
+  };
   /** Applies changes as the reader's own typing: an undo entry, `onLocalChange`. */
   applyLocal(changes: readonly TextChange[]): void;
   /** The selection in the code, as offsets into it (clamped to the code). */
@@ -887,6 +902,16 @@ export function createEditor(options: EditorOptions): Editor {
       });
     },
     markHistory: () => mark.set(view.state),
+    history: {
+      get undoable() {
+        return undoDepth(view.state) > 0;
+      },
+      get redoable() {
+        return redoDepth(view.state) > 0;
+      },
+      undo: () => void undo(view),
+      redo: () => void redo(view),
+    },
     applyLocal: (changes) => {
       checkChanges(changes, view.state.doc.length - start);
       if (changes.length === 0) return;

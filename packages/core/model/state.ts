@@ -204,6 +204,7 @@ function coreSlices(me: Parts): CoreSlices {
     })),
     outputs: slice(() => outputKeys(me)),
     editor: slice(() => ({
+      history: historyNow(me),
       readOnly: readOnly(me),
       editorRung: editorRung(me),
       keymap: me.options.keymap,
@@ -211,6 +212,12 @@ function coreSlices(me: Parts): CoreSlices {
       language: me.model.language,
     })),
   };
+}
+
+/** Whether the editor's history has a step back and one forth. */
+function historyNow(me: Parts): CoreSnapshot["history"] {
+  const history = me.attach.editor?.history;
+  return history && { undo: history.undoable, redo: history.redoable };
 }
 
 /** The outputs: one's snapshot is built again only if that output moved since (`outputMoved`). */

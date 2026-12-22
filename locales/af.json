@@ -12,6 +12,8 @@
   "stop": "Staak",
   "reset": "Herstel",
   "undoReset": "Ontdoen herstel",
+  "undo": "Ontdoen",
+  "redo": "Herdoen",
   "edit": "Wysig",
   "examples": "Voorbeelde",
   "vimKeys": "Vim-sleutels",

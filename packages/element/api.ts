@@ -151,6 +151,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   examples: "Does nothing: the examples menu is a choice, not a press.",
   format: "Formats the code with the language server (D94).",
   keymap: "Turns the Vim keys on or off.",
+  redo: "Takes the step again that `--undo` took back.",
   refresh:
     "Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless the button pressed carries `data-pg-act`.",
   rename: "Opens the box for the new name of the name at the cursor.",
@@ -166,6 +167,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   "step-to":
     "Checks the code up to the cursor (D95). On a foreign document, only on a press that names `activate`, as `--step`.",
   stop: "Stops the run in progress; the engine stays.",
+  undo: 'Takes the last step in the editor back, as its key does (D171); nothing with `editor="plain"` or `"none"`.',
   "undo-reset":
     "Brings back what the last Reset replaced: the code, whose it was, and the reader's input (D171). Nothing once the reader edited, a run started or the page set the code.",
 };
@@ -515,8 +517,22 @@ export const API: ElementApi[] = [
       m("run-size", "", "What follows Run's label before the first press: the download's size."),
       m("stop", "", "The Stop button, while a run is in progress."),
       m("stop-label", "", "Stop's label."),
-      m("reset", "", "The Reset button."),
-      m("reset-label", "", "Reset's label."),
+      m(
+        "reset",
+        "",
+        "The Reset button. While a Reset can be undone it is the Undo reset button, and has the part `undo-reset` too (D171).",
+      ),
+      m("reset-label", "", "Reset's label, and Undo reset's in its place."),
+      m("undo-reset", "", "The Undo reset button, in Reset's place or in a `<paidia-control>`."),
+      m("undo-reset-label", "", "The label of an Undo reset button of its own."),
+      m(
+        "undo",
+        "",
+        "The Undo button, where the page names `undo` in `toolbar` (D171): the editor's own step back.",
+      ),
+      m("undo-label", "", "Undo's label."),
+      m("redo", "", "The Redo button, where the page names `redo` in `toolbar`."),
+      m("redo-label", "", "Redo's label."),
       m(
         "edit",
         "",
@@ -691,6 +707,16 @@ export const API: ElementApi[] = [
       m("stop-label", "", "Replaces Stop's label."),
       m("reset-icon", "", "An icon before Reset's label."),
       m("reset-label", "", "Replaces Reset's label."),
+      m(
+        "undo-reset-icon",
+        "",
+        "An icon before Undo reset's label; without it, Reset's stays in Reset's place.",
+      ),
+      m("undo-reset-label", "", "Replaces Undo reset's label."),
+      m("undo-icon", "", "An icon before Undo's label."),
+      m("undo-label", "", "Replaces Undo's label."),
+      m("redo-icon", "", "An icon before Redo's label."),
+      m("redo-label", "", "Replaces Redo's label."),
       m("edit-icon", "", "An icon before Edit's label."),
       m("edit-label", "", "Replaces Edit's label."),
       m("activate-icon", "", "An icon before Activate's label."),
@@ -727,7 +753,7 @@ export const API: ElementApi[] = [
     tag: "paidia-control",
     className: "PaidiaControl",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Undo reset, Undo, Redo, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: attributesOf(CONTROL_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to control.",
       name: `The control: a built-in's name (${CONTROL_NAMES}) or one the site defined with \`defineControl\`.`,
@@ -769,8 +795,18 @@ export const API: ElementApi[] = [
       m("run-size", "", "What follows Run's label before the first press: the download's size."),
       m("stop", "", "The Stop button."),
       m("stop-label", "", "Stop's label."),
-      m("reset", "", "The Reset button."),
+      m(
+        "reset",
+        "",
+        "The Reset button; while a Reset can be undone, the Undo reset button (D171).",
+      ),
       m("reset-label", "", "Reset's label."),
+      m("undo-reset", "", "The Undo reset button."),
+      m("undo-reset-label", "", "Undo reset's label."),
+      m("undo", "", "The Undo button."),
+      m("undo-label", "", "Undo's label."),
+      m("redo", "", "The Redo button."),
+      m("redo-label", "", "Redo's label."),
       m("edit", "", "The Edit button."),
       m("edit-label", "", "Edit's label."),
       m("format", "", "The Format button."),

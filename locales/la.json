@@ -12,6 +12,8 @@
   "stop": "Siste",
   "reset": "Restitue",
   "undoReset": "Revoca restitutionem",
+  "undo": "Revoca",
+  "redo": "Repete",
   "edit": "Recense",
   "examples": "Exempla",
   "vimKeys": "Claves Vim",

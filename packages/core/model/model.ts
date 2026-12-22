@@ -524,6 +524,20 @@ export class Model extends EventTarget {
     return true;
   }
 
+  undo(): boolean {
+    const history = this.#m.attach.editor?.history;
+    if (!history?.undoable || this.readOnly) return false;
+    history.undo();
+    return true;
+  }
+
+  redo(): boolean {
+    const history = this.#m.attach.editor?.history;
+    if (!history?.redoable || this.readOnly) return false;
+    history.redo();
+    return true;
+  }
+
   /** Makes `text` the code as the site's change, one undo step in an editor. */
   #replace(text: string, provenance: Provenance): void {
     this.#m.document.nextBy = "host";

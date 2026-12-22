@@ -62,6 +62,8 @@ const LAZY = [
   "step",
   "step-back",
   "step-to",
+  "undo",
+  "redo",
   "undo-reset",
 ];
 /** The built-in controls these tests read at once: every one but Copy and Download. */
@@ -128,6 +130,7 @@ describe("the built-in definitions", () => {
       "examples",
       "format",
       "keymap",
+      "redo",
       "refresh",
       "rename",
       "rerun-session",
@@ -138,6 +141,7 @@ describe("the built-in definitions", () => {
       "step-back",
       "step-to",
       "stop",
+      "undo",
       "undo-reset",
     ]);
     for (const name of LOADED)
@@ -240,10 +244,27 @@ describe("the built-in definitions", () => {
     expect(stateOf("undo-reset", taken)).toEqual({ label: "Undo reset" });
     const { pg, calls } = fakePlayground({ snapshot: taken });
     await control(pg, "reset").press();
-    await control(pg, "undo-reset").press(Object.assign(new Event("click"), { detail: 1 }));
-    // The second click of a double click on Reset, whose place it takes at the first.
-    await control(pg, "undo-reset").press(Object.assign(new Event("click"), { detail: 2 }));
+    await control(pg, "undo-reset").press();
     expect(calls).toEqual([["reset"], ["undoReset"]]);
+  });
+
+  test("Undo and Redo follow the editor's history, and are not there where the editor has none (D171)", async () => {
+    const history = { undo: true, redo: false };
+    const ready = { state: { editor: "ready" as const } };
+    const shown = snap({ ...ready, history, editorRung: "full" });
+    expect(stateOf("undo", shown)).toEqual({ label: "Undo", disabled: false });
+    expect(stateOf("redo", shown)).toEqual({ label: "Redo", disabled: true });
+    expect(stateOf("undo", { ...shown, readOnly: true }).disabled).toBe(true);
+    // Before the editor is there they keep their place; one without a history has none.
+    const coming = snap({ state: { editor: "none" }, editorRung: "full" });
+    expect(stateOf("undo", coming)).toEqual({ label: "Undo", disabled: true });
+    expect(stateOf("undo", snap(ready)).hidden).toBe(true);
+    for (const editorRung of ["none", "plain"] as const)
+      expect(stateOf("undo", snap({ editorRung })).hidden).toBe(true);
+    const { pg, calls } = fakePlayground();
+    await control(pg, "undo").press();
+    await control(pg, "redo").press();
+    expect(calls).toEqual([["undo"], ["redo"]]);
   });
 
   test("an output's own Run, Refresh and Stop", () => {
@@ -381,6 +402,8 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     cancel: record("cancel"),
     reset: record("reset", Promise.resolve()),
     undoReset: record("undoReset", Promise.resolve(true)),
+    undo: record("undo", true),
+    redo: record("redo", true),
     activate: record("activate", Promise.resolve()),
     update: record("update"),
     edit: record("edit"),

@@ -12,6 +12,8 @@
   "stop": "Parar",
   "reset": "Repor",
   "undoReset": "Anular reposição",
+  "undo": "Anular",
+  "redo": "Refazer",
   "edit": "Editar",
   "examples": "Exemplos",
   "vimKeys": "Teclas Vim",

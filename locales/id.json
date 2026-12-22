@@ -12,6 +12,8 @@
   "stop": "Hentikan",
   "reset": "Setel ulang",
   "undoReset": "Urungkan setel ulang",
+  "undo": "Urungkan",
+  "redo": "Ulangi",
   "edit": "Ubah",
   "examples": "Contoh",
   "vimKeys": "Tombol Vim",

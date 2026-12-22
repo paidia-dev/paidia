@@ -259,7 +259,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | Part | Is |
 |---|---|
 | `root` | the outer container (all four elements); re-lay it out here |
-| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `copy`, `download`, `examples`, `keymap`, `step-back`, `step`, `step-to`, `note` | the toolbar and what is in it (`activate`, `edit`, `copy`, `download` and the step controls only where a page names them in `toolbar`); the same parts are the buttons a `<paidia-control>` draws |
+| `toolbar`, `language`, `run`, `stop`, `reset`, `activate`, `edit`, `copy`, `download`, `undo-reset`, `undo`, `redo`, `examples`, `keymap`, `step-back`, `step`, `step-to`, `note` | the toolbar and what is in it (`activate`, `edit`, `copy`, `download`, `undo`, `redo` and the step controls only where a page names them in `toolbar`); the same parts are the buttons a `<paidia-control>` draws |
 | `run-label`, `run-size`, `stop-label`, `reset-label`, `activate-label`, `edit-label`, `copy-label`, `download-label` (`refresh`, `refresh-label` of an output) | the pieces of a button: its words, and Run's download size |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
 | `input`, `stdin`, `argv`, `option` | the fields below the code, for a playground with `inputs` and an output that takes input or has options (D91): the group, the standard input's text area, the arguments' field, and one option's group of choices |
@@ -316,9 +316,13 @@ them.
 **Buttons have pieces and slots.** Each button (`run`, `stop`, `reset`; an output's `refresh`) has a
 `<name>-label` part for its words and, for Run before the first press, `run-size` for "(2.8
 MB)". Fill a slot from the element's light DOM to add content: `run-icon`, `stop-icon`,
-`reset-icon` come before the label; `run-label`, `stop-label`, `reset-label` replace it. `toolbar`
-adds your own controls at the end. A button's accessible name and tooltip stay its words
-(with the language and the size), so an icon-only button is still named. Slots work in the elements, and a wrapper passes them on (a prop, a snippet or a named slot).
+`reset-icon` come before the label; `run-label`, `stop-label`, `reset-label` replace it. While a
+Reset can be undone Reset's button is Undo reset's: its part is `reset undo-reset`, and its slots are
+`undo-reset-icon` (else `reset-icon` stays; two of one size move nothing) and `undo-reset-label` (else
+"Undo"). A site that replaces the text `undo` (`messages`) replaces `undoReset` too, as a button's name
+has to hold the words it shows. `toolbar` adds your own controls at the end. A button's accessible name
+and tooltip stay its words (with the language and the size), so an icon-only button is still named. Slots
+work in the elements, and a wrapper passes them on (a prop, a snippet or a named slot).
 
 ### Fit the toolbar to a site
 

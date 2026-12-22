@@ -85,6 +85,14 @@ describe("a Reset that can be undone (D171)", () => {
     expectTypeOf<PlaygroundSnapshot["canUndoReset"]>().toEqualTypeOf<boolean>();
     expectTypeOf<ControlSnapshot["canUndoReset"]>().toEqualTypeOf<boolean | undefined>();
   });
+
+  it("is apart from the editor's own steps, which an editor may have", () => {
+    type History = { readonly undo: boolean; readonly redo: boolean } | undefined;
+    expectTypeOf<Model["undo"]>().toEqualTypeOf<() => boolean>();
+    expectTypeOf<Playground["redo"]>().toEqualTypeOf<Model["undo"]>();
+    expectTypeOf<Model["snapshot"]["history"]>().toEqualTypeOf<History>();
+    expectTypeOf<Pick<EditorAdapter, "history">>().toMatchTypeOf<{ readonly history?: object }>();
+  });
 });
 
 describe("a script's playground (D152)", () => {

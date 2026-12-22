@@ -185,6 +185,13 @@ export interface PlaygroundCore extends EventTarget {
    * runs, and the outputs stay empty. True if there was one to take back.
    */
   undoReset(): Promise<boolean>;
+  /**
+   * Takes a step back in the editor's undo history, as its key does (D171): an edit of the reader's,
+   * so a stranger's text comes back foreign. False where there is none (`snapshot.history`) and in a
+   * read-only editor. `redo()` takes the step again.
+   */
+  undo(): boolean;
+  redo(): boolean;
   /** Always answers: status `idle` before anything ran. */
   output(id: string): OutputSnapshot;
   /** The playground's own current snapshot of that output, when `snapshot` is it and not stale. */

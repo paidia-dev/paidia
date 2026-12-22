@@ -12,6 +12,8 @@
   "stop": "Stoppa",
   "reset": "Återställ",
   "undoReset": "Ångra återställning",
+  "undo": "Ångra",
+  "redo": "Gör om",
   "edit": "Redigera",
   "examples": "Exempel",
   "vimKeys": "Vim-tangenter",

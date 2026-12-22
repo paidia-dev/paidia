@@ -777,6 +777,16 @@ export const MODULES = {
     entry: "core/controls/stepping.ts",
     reach: "page",
   },
+  "control-history": {
+    holds: "the Undo and Redo controls (D171, D130): the editor's own steps",
+    by: [
+      '`undo` or `redo` in a toolbar, `<paidia-control name="undo">`, `command="--undo"` or `command="--redo"`',
+    ],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/undo-redo.ts",
+    reach: "page",
+  },
   "control-undo": {
     holds:
       "the Undo reset control (D171, D130), which takes Reset's place while a Reset can be undone",

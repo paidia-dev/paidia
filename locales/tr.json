@@ -12,6 +12,8 @@
   "stop": "Durdur",
   "reset": "Sıfırla",
   "undoReset": "Sıfırlamayı geri al",
+  "undo": "Geri al",
+  "redo": "Yinele",
   "edit": "Düzenle",
   "examples": "Örnekler",
   "vimKeys": "Vim tuşları",

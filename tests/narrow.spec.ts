@@ -7,7 +7,7 @@
  * is 16 px there (smaller text makes iOS zoom in on focus).
  */
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { FULL, hasPackage, SITE } from "./sites.ts";
+import { FULL, hasPackage, openPage, SITE } from "./sites.ts";
 
 const NO_LAMBDA =
   "the λ-calculus template package is not in the e2e directory (PLAYGROUND_PACKAGES)";
@@ -97,10 +97,63 @@ test("the toolbar keeps its one row down to 240 px", { tag: "@cross-browser" }, 
     expect(await overflow(page)).toBe(0);
     for (const run of await page.locator(".pg-run").all()) expect(await lines(run)).toBe(1);
   }
+  // Undo reset has Reset's box, in a row that has little room for it and in one that wraps (D171).
+  const checker = page.locator("#checker");
+  const button = checker.locator('[part~="reset"]');
+  /** The button's box in its playground: the ones above change with the language too. */
+  const box = async () => {
+    const [b, host] = [await button.boundingBox(), await checker.boundingBox()];
+    return b && host && { ...b, x: b.x - host.x, y: b.y - host.y, row: await toolbar("checker") };
+  };
+  for (const [lang, name, own] of [
+    ["en", "Undo reset"],
+    ["de", "Zurücksetzen rückgängig machen"],
+    // A site's own label, and both controls named: one button.
+    ["de", "Zurücksetzen rückgängig machen", "Neu"],
+  ] as const) {
+    await page.evaluate((tag) => document.documentElement.setAttribute("lang", tag), lang);
+    if (own)
+      await checker.evaluate((el, text) => {
+        el.setAttribute("toolbar", "run stop reset undo-reset");
+        const label = Object.assign(document.createElement("span"), { slot: "reset-label" });
+        label.textContent = text;
+        el.append(label);
+      }, own);
+    await checker.locator(".cm-content").click();
+    await page.keyboard.type("x");
+    await expect(button).not.toHaveAccessibleName(name);
+    const before = await box();
+    await button.click();
+    await expect(button).toHaveAccessibleName(name);
+    await expect(checker.locator('[part~="undo-reset"]')).toHaveCount(1);
+    expect(await box(), lang).toEqual(before);
+    expect(await overflow(page)).toBe(0);
+  }
 });
 
 test.describe("with a coarse pointer", () => {
   test.use({ hasTouch: true });
+  test("the second of two quick taps on Reset does nothing (D171)", {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    test.skip(browserName === "firefox", "Playwright's Firefox does not emulate touch");
+    await openPage(page, `${FULL}/narrow.html`);
+    const echo = page.locator("#echo");
+    const reset = echo.locator(".pg-reset");
+    await echo.locator(".cm-content").click();
+    await page.keyboard.type("mine ");
+    const at = (await reset.boundingBox()) as NonNullable<
+      Awaited<ReturnType<typeof reset.boundingBox>>
+    >;
+    const tap = () => page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    await tap();
+    await tap();
+    await expect(reset).toHaveAccessibleName("Undo reset");
+    await expect(echo.locator(".cm-content")).not.toContainText("mine");
+    await page.waitForTimeout(600);
+    await tap();
+    await expect(echo.locator(".cm-content")).toContainText("mine");
+  });
   test("controls are 44 px tall and code is 16 px", { tag: "@cross-browser" }, async ({
     page,
     browserName,

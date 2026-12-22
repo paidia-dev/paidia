@@ -12,6 +12,8 @@
   "stop": "停止",
   "reset": "重設",
   "undoReset": "復原重設",
+  "undo": "復原",
+  "redo": "重做",
   "edit": "編輯",
   "examples": "範例",
   "vimKeys": "Vim 按鍵",

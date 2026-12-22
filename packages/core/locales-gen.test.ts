@@ -73,6 +73,9 @@ describe("the translator's files (locales/)", () => {
       const gaps = catalogueWarnings(catalogue).filter((w) => w.endsWith(": missing"));
       expect(gaps, file).toEqual([]);
       expect(catalogue.$lang, file).toBe(file.slice(0, -5));
+      // The button shows `undo` and is named `undoReset`: what is read is in the name (WCAG 2.5.3, D171).
+      const { undo, undoReset } = catalogue as unknown as Record<"undo" | "undoReset", string>;
+      expect(undoReset.toLowerCase(), file).toContain(undo.toLowerCase());
     }
   });
 

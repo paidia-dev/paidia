@@ -12,6 +12,8 @@
   "stop": "Dừng",
   "reset": "Đặt lại",
   "undoReset": "Hoàn tác đặt lại",
+  "undo": "Hoàn tác",
+  "redo": "Làm lại",
   "edit": "Chỉnh sửa",
   "examples": "Ví dụ",
   "vimKeys": "Phím Vim",

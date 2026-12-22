@@ -93,7 +93,9 @@ and says `history` of each one it cannot count: joined with one from before the 
 trimmed history, rebased on a change from outside, or of a second undo stack. Give each playground
 an editor with an empty history: one reused from another playground brings its steps along. Another
 writer's text goes in through `applyChanges`: a change that your editor reports as `remote` by itself
-does not make the code foreign.
+does not make the code foreign. An editor with the optional `history` (is there a step
+back or forth, and the steps) gets the Undo and Redo buttons a page names; a step they take is told as
+any other.
 
 What a foreign document printed stays foreign when the site then gives other code: the output's
 snapshot says `foreign: true` until another run fills it, also in a copy your site stores and gives
