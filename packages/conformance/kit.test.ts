@@ -306,6 +306,46 @@ describe.concurrent("the conformance kit", () => {
     expect(report(await checkPackage(right, options))).not.toContain("FAIL");
   });
 
+  it("compares the status also where only expectedOutputs, or nothing, says what is printed", async () => {
+    const failing = (expects: object) =>
+      echo((s, source) => {
+        const { name, path } = source.examples[0] as { name: string; path: string };
+        source.examples[0] = { name, path, ...expects } as never;
+        return s;
+      }).then(async (dir) => {
+        await writeFile(join(dir, "examples", "world.lines"), "line\nworld\n\n");
+        return report(await checkPackage(dir, options));
+      });
+    const expectedOutputs = { lines: "examples/world.lines" };
+    const wrong = /FAIL server:js: Run on world: statuses run: ok, expected error/;
+    expect(await failing({ expectedOutputs, status: "error" })).toMatch(wrong);
+    expect(await failing({ status: "error" })).toMatch(wrong);
+    expect(await failing({ expectedOutputs })).not.toContain("FAIL");
+  });
+
+  it("runs an example with the input and the arguments it brings, for the outputs that take them", async () => {
+    // The echo worker prints the input and the arguments after the text.
+    const dir = await echo((s, source) => {
+      Object.assign(source.examples[0] as object, {
+        stdin: "examples/world.in",
+        argv: ["one", "two"],
+      });
+      return s;
+    });
+    await writeFile(join(dir, "examples", "world.in"), "typed\n");
+    await writeFile(join(dir, "examples", "world.out"), "hello, world\ntyped\none two");
+    expect(report(await checkPackage(dir, options))).not.toContain("FAIL");
+    // An input nothing takes would never be seen.
+    const nobody = await echo((server, source) => {
+      Object.assign(source.examples[0] as object, { argv: ["one"] });
+      for (const o of source.outputs) if (o.takes) o.takes = ["stdin"];
+      return server;
+    });
+    expect(report(await checkPackage(nobody, options))).toContain(
+      "FAIL example world: it brings argv, which no output takes",
+    );
+  });
+
   it("compares the text of every output Run produces, in order, with the expected text (D56)", async () => {
     const again = (expected: string) =>
       echo((server, source) => {

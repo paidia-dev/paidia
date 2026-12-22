@@ -54,6 +54,12 @@ describe("manifest", () => {
     expect(check(m)).toBe("ok");
   });
 
+  it("accepts an example's input and arguments (D177)", () => {
+    const m = toyManifest() as Loose;
+    Object.assign(m.examples[0], { stdin: "examples/id.in", argv: ["-v", ""] });
+    expect(check(m)).toBe("ok");
+  });
+
   it("accepts a worker's remote, with variants or without (D71)", () => {
     const m = toyManifest() as Loose;
     m.workers[0].remote = { build: "a".repeat(64), startMs: 120_000 };
@@ -291,6 +297,16 @@ describe("manifest", () => {
       "expected outputs out of the package",
       (m: Loose) => (m.examples[0].expectedOutputs = { run: "../x" }),
       "expectedOutputs",
+    ],
+    [
+      "an example's input out of the package",
+      (m: Loose) => (m.examples[0].stdin = "../x"),
+      "stdin",
+    ],
+    [
+      "more arguments than a run takes",
+      (m: Loose) => (m.examples[0].argv = Array(65).fill("")),
+      "argv",
     ],
   ])("refuses %s", (_, change, expected) => {
     const m = toyManifest();

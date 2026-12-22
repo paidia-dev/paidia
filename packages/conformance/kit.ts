@@ -69,6 +69,7 @@ import {
   serverCapability,
   sha256Hex,
   streamedItems,
+  TAKES,
   type Trigger,
   type Variant,
   validate,
@@ -285,6 +286,16 @@ function imageAddress(item: Item): string | undefined {
 
 const TEXT_KINDS = new Set(["text/plain", "text/x-ansi", "application/vnd.playground.code+json"]);
 
+/** What an example brings its run (D177), for an output that takes it, as the host sends a reader's. */
+const inputsOf = (
+  output: OutputDecl,
+  stdin: string | undefined,
+  argv: string[] | undefined,
+): { stdin?: string; argv?: string[] } => ({
+  ...(stdin !== undefined && output.takes?.includes("stdin") ? { stdin } : {}),
+  ...(argv && output.takes?.includes("argv") ? { argv } : {}),
+});
+
 /**
  * The text an output's items print, in order, replaced and cleared as the host
  * does: plain and ANSI text, and code, which is a block of its own (it ends
@@ -333,7 +344,11 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
     // In update mode the expected files are about to be written: they may not exist yet.
     const expected =
       options.update === undefined ? [e.expected, ...Object.values(e.expectedOutputs ?? {})] : [];
-    for (const extra of [e.setup, e.prelude, e.tests, ...expected]) if (extra) paths.add(extra);
+    for (const extra of [e.setup, e.prelude, e.tests, e.stdin, ...expected])
+      if (extra) paths.add(extra);
+    for (const kind of TAKES)
+      if (e[kind] !== undefined && !manifest.outputs.some((o) => o.takes?.includes(kind)))
+        note(`example ${e.name}`, false, `it brings ${kind}, which no output takes`);
   }
   // The files `project` and `l10n` name (D84).
   for (const f of manifest.project?.files ?? []) paths.add(f.source);
@@ -1106,10 +1121,11 @@ async function checkVariant(
     };
     for (const example of manifest.examples) {
       const code = await read(example.path);
-      const [setup, prelude, tests] = await Promise.all([
+      const [setup, prelude, tests, stdin] = await Promise.all([
         read(example.setup),
         read(example.prelude),
         read(example.tests),
+        read(example.stdin),
       ]);
       // The document a host composes for this example: hidden parts first, `firstLine` after them.
       const doc = composeDocument({ setup, prelude, code: code ?? "" }, manifest);
@@ -1140,7 +1156,11 @@ async function checkVariant(
             `${output.id}${output.triggers.length > 1 ? ` (${trigger})` : ""} on ${example.name}`,
           );
           try {
-            const { result, items } = await produce(output, uri, trigger, text, hidden);
+            const inputs = inputsOf(output, stdin, example.argv);
+            const { result, items } = await produce(output, uri, trigger, text, {
+              ...hidden,
+              inputs,
+            });
             if (trigger === "run") {
               printed += printedText(items);
               statuses.push(`${output.id}: ${result.status}`);
@@ -1176,21 +1196,19 @@ async function checkVariant(
         }
       }
       record?.runs.set(example.name, { printed, statuses });
-      if (example.expected) {
-        if (options.update !== undefined) {
-          await save(example, example.expected, printed);
-          note(at(`Run on ${example.name}`), true, `wrote ${written(example, example.expected)}`);
-          continue;
-        }
-        const expected = (await read(example.expected)) ?? "";
-        const status = example.status ?? "ok";
+      if (example.expected && options.update !== undefined) {
+        await save(example, example.expected, printed);
+        note(at(`Run on ${example.name}`), true, `wrote ${written(example, example.expected)}`);
+      } else if (example.expected || statuses.length > 0) {
+        // Without an expected text, the statuses alone.
+        const expected = example.expected ? ((await read(example.expected)) ?? "") : printed;
         note(
           at(`Run on ${example.name}`),
           printed === expected && ran,
           printed === expected
             ? ran
               ? undefined
-              : `statuses ${statuses.join(", ")}, expected ${status}`
+              : `statuses ${statuses.join(", ")}, expected ${example.status ?? "ok"}`
             : `printed ${JSON.stringify(printed)}, expected ${JSON.stringify(expected)}`,
         );
       }
@@ -1491,11 +1509,12 @@ async function checkOutputsAlone(
       client.notify("initialized", {});
       const read = (path: string | undefined) =>
         path === undefined ? Promise.resolve(undefined) : readFile(join(dir, path), "utf8");
-      const [code, setup, prelude, tests] = await Promise.all([
+      const [code, setup, prelude, tests, stdin] = await Promise.all([
         read(example.path),
         read(example.setup),
         read(example.prelude),
         read(example.tests),
+        read(example.stdin),
       ]);
       const doc = composeDocument({ setup, prelude, code: code ?? "" }, manifest);
       const uri = `playground:///conformance/outputs-alone${manifest.extensions[0] ?? ""}`;
@@ -1516,6 +1535,7 @@ async function checkOutputsAlone(
             output: output.id,
             textDocument: { uri },
             trigger: "run",
+            ...inputsOf(output, stdin, example.argv),
             ...(doc.firstLine ? { firstLine: doc.firstLine } : {}),
             ...(tests === undefined
               ? {}

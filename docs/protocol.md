@@ -106,7 +106,7 @@ added without a new version.
 | `workers` | one or more workers (§3) |
 | `outputs` | what the package can produce (§5): tabs the UI shows before activation |
 | `retired?` | ids of outputs that are gone: a host that holds stored snapshots drops those of these outputs (§5.1, `replaces`) |
-| `examples` | `{ name, path, expected?, expectedOutputs?, status?, setup?, prelude?, tests? }`. The conformance kit runs each and compares the text (text, ANSI and code items) of every output that runs on Run, in order, with `expected`; each output's printed text (`itemsToText`, §5.3), whatever its triggers, with its file in `expectedOutputs` (`{ <output id>: path }`); and each Run output's status with `status` (default `ok`; `error` for an example that shows an error). `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. |
+| `examples` | `{ name, path, expected?, expectedOutputs?, status?, setup?, prelude?, tests?, stdin?, argv? }`. The conformance kit runs each and compares the text (text, ANSI and code items) of every output that runs on Run, in order, with `expected`; each output's printed text (`itemsToText`, §5.3), whatever its triggers, with its file in `expectedOutputs` (`{ <output id>: path }`); and each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `stdin` (a file) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2); a page shows the code alone. |
 | `renderers?` | `{ kind, module, hash? }` for each kind of your own (§5.4); `hash` as for the grammar |
 | `project?` | `{ main?, files? }`: what a reader downloads as the project. `main` names the file the reader's code is saved as (default: `main` and the first extension). Each of `files` is `{ path, source, hash? }`: a file of the package, saved under `path` (a `Cargo.toml` beside the code). At most 256, no path twice, none equal to `main`. `assemble` writes each `hash` (sha256, hex). Never `setup` or `tests`: the page's author hid them. |
 | `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } } } }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language when it shows the package; a missing string stays English. What a program or compiler prints is never translated. |
@@ -1079,11 +1079,11 @@ colours, if your server offers them.
 - **Added within version 1 (D67), each optional:** the `plain` policy (§3: a host that does not
   know it refuses the manifest, as with an unknown `encoding`); `outputs[].replaces` and
   `retired` (§5.1); `languageId`; `document.terminator` (§4.2); `examples[].expectedOutputs`
-  and the examples' `setup`, `prelude` and `tests`; `files[].lazy`. A host ignores what it
-  does not know, and an older host runs a package with them except for what they add: it
-  keeps no mapping of stored snapshots, sends no terminator and loads a lazy file at start. The
-  validator also refuses what it accepted by mistake: an output with no `triggers`, and `needs`
-  without `demand`.
+  and the examples' `setup`, `prelude`, `tests`, `stdin` and `argv` (D177); `files[].lazy`. A
+  host ignores what it does not know, and an older host runs a package with them except for what
+  they add: it keeps no mapping of stored snapshots, sends no terminator and loads a lazy file at
+  start. The validator also refuses what it accepted by mistake: an output with no `triggers`, and
+  `needs` without `demand`.
 - **`workers[].remote` (§3) and the wire (§8) are additions, each optional.** An older host
   ignores `remote` and refuses a worker with no variants, rightly: it cannot run one. The wire
   has a version of its own in the subprotocol's name: `paidia-remote.1`, and `.2` (§8.4), which

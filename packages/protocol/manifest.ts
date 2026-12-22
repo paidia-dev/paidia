@@ -22,7 +22,7 @@ import {
   string,
   tuple,
 } from "./schema.ts";
-import { featureList, featureName, isLocaleTag } from "./features.ts";
+import { featureList, featureName, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
 import { outputDecl, ownKind } from "./outputs.ts";
 
 /**
@@ -425,12 +425,25 @@ export const hostManifestSchema = refine(
          * `itemsToText` (docs/protocol.md §5.3). `expected` keeps its meaning.
          */
         expectedOutputs: optional(record(packagePath)),
-        /** The status `run` answers with: `ok` unless the example shows an error (default `ok`). */
+        /**
+         * The status `run` answers with: `ok` unless the example shows an error (default `ok`).
+         * The kit compares it whether or not the example names an expected text.
+         */
         status: optional(oneOf(["ok", "error"] as const)),
         /** Hidden parts for this example, as a playground gives its own: the kit composes them. */
         setup: optional(packagePath),
         prelude: optional(packagePath),
         tests: optional(packagePath),
+        /**
+         * The input and the arguments the example runs with, as a reader would give them: a file
+         * of the package, and strings. The kit sends each to the outputs that take it.
+         */
+        stdin: optional(packagePath),
+        argv: optional(
+          array(string({ maxLength: RUN_INPUT_LIMITS.argvItemBytes }), {
+            maxItems: RUN_INPUT_LIMITS.argvItems,
+          }),
+        ),
       }),
     ),
     /** Output ids that are gone: a host drops snapshots stored under them. */

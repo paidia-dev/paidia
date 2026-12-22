@@ -345,9 +345,11 @@ and its statuses (`server:js#1: as server:js`).
 
 An example in the manifest takes `expected` (the text of what Run prints), `expectedOutputs`
 (`{ <output id>: path }`, the output's text in the form `itemsToText` prints, protocol §5.3; for
-an output of any trigger), `status`, and the hidden parts `setup`, `prelude` and `tests`. The
-kit composes the document (`composeDocument`), sends `firstLine`, and passes the tests in
-`context`, so an example with a hidden setup is checked as a page would run it.
+an output of any trigger), `status`, the hidden parts `setup`, `prelude` and `tests`, and the
+input it runs with: `stdin` (a file's path) and `argv` (a list of strings). The kit composes the
+document (`composeDocument`), sends `firstLine`, passes the tests in `context`, and gives the
+input to the outputs that take it, so an example is checked as a page would run it. It compares
+the status with `status` (`ok` if absent) for every example, also one with no expected text.
 
 `paidia check <package-dir> --update <examples-dir>` writes the files it would compare
 (`expected`, `expectedOutputs`) into `<examples-dir>`, named relative to their example's
