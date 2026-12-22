@@ -112,6 +112,12 @@ describe("the cells of a session, computed at build time", () => {
           cell('id="a" session="nb"', "def other"),
           cell('id="b" session="nb" depends-on="a" precompute', "use w"),
         ],
+        // `d` runs first, as `c` builds on it: named there, `c` or `e` would be a cycle.
+        "later.html": [
+          cell('id="c" session="nb" depends-on="d"', "use w"),
+          cell('id="e" session="nb" precompute', "use w"),
+          cell('id="d" session="nb" precompute', "def w"),
+        ],
       });
       const heard: string[] = [];
       const io = { out: (t: string) => heard.push(t), err: (t: string) => heard.push(t) };
@@ -144,16 +150,18 @@ describe("the cells of a session, computed at build time", () => {
         a: "undefined",
         b: "run 2\nw: undefined",
       });
-      const filled = engines.length > 0 ? 13 : 15;
+      const filled = engines.length > 0 ? 15 : 17;
       const add = (page: string, cells: string) =>
-        `precompute: ${join(site, page)}: session "nb": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add to depends-on what ran before: ${cells}`;
-      // What the page's Run would not run first is said, with what to write.
+        `precompute: ${join(site, page)}: session "nb": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add all of these to depends-on: ${cells}`;
+      // What the page's Run would not run first is said, with what to write: `e` reaches `a`, `b`
+      // and `d` through `c`.
       expect(heard.toSorted()).toEqual(
         [
-          `precomputed ${filled} playgrounds on 3 pages`,
+          `precomputed ${filled} playgrounds on 4 pages`,
           ...["index.html", "same.html"].map((page) =>
-            add(page, 'playground "b": a; playground "c": b; playground "e": d, c'),
+            add(page, 'playground "b": a; playground "c": b; playground "e": c'),
           ),
+          add("later.html", 'playground "e": c'),
         ].toSorted(),
       );
       expect(all["e"]).toMatchObject({
@@ -195,7 +203,8 @@ describe("the cells of a session, computed at build time", () => {
       "unread.html": failing("x").map((c) => c.replace('language="echo" id="b"', 'id="b"')),
       "flood.html": failing("flood"),
       "stranger.html": [
-        cell('id="o" session="nb"', "def o", "other"),
+        // Only in a worker of its own language's package would it run, and fail there.
+        cell('id="o" session="nb"', "fail", "other"),
         ...failing("x", 'depends-on="o"'),
       ],
     });

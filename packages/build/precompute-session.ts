@@ -157,21 +157,43 @@ function runsOf(cells: readonly SessionCell[], members: readonly number[]): Run[
 }
 
 /**
- * What to add to `depends-on` so that a reader's Run runs what ran here: for each playground whose
- * outputs are written, the cells that ran before it and that it does not name; undefined for none.
+ * What to add to `depends-on` so that a reader's Run runs what ran here; undefined for nothing. For
+ * each playground whose outputs are written, the cells that ran before it and that it does not
+ * reach: `depends-on` reaches through the cells it names, with what is added to theirs here, so the
+ * written one before it and the others since are enough. A cell that reaches the playground itself
+ * is left out: named, it would close a cycle, and nothing would run.
  */
 function unnamed(
   cells: readonly SessionCell[],
   runs: readonly Run[],
   outputs: Result["outputs"],
 ): string | undefined {
+  const names = cells.map(({ uses }) => uses.filter((used) => typeof used === "number"));
+  const reach = (i: number, reached = new Set<number>()): Set<number> => {
+    if (!reached.has(i)) {
+      reached.add(i);
+      for (const j of at(names, i)) reach(j, reached);
+    }
+    return reached;
+  };
   const before = new Set<number>();
   const found: string[] = [];
   for (const { cell: i, write } of runs) {
-    const { name, uses } = at(cells, i);
-    const others = [...before].filter((j) => j !== i && !uses.includes(j)).map((j) => at(cells, j));
-    if (write && outputs.has(i) && others.length > 0)
-      found.push(`${name}: ${others.map((c) => c.id ?? `${c.name} (give it an id)`).join(", ")}`);
+    if (write && outputs.has(i)) {
+      const reached = reach(i);
+      const added: number[] = [];
+      for (const j of [...before].reverse())
+        if (!reached.has(j) && !reach(j).has(i)) {
+          added.unshift(j);
+          reach(j, reached);
+        }
+      at(names, i).push(...added);
+      const others = added.map((j) => at(cells, j));
+      if (others.length > 0)
+        found.push(
+          `${at(cells, i).name}: ${others.map((c) => c.id ?? `${c.name} (give it an id)`).join(", ")}`,
+        );
+    }
     before.add(i);
   }
   return found.length > 0 ? found.join("; ") : undefined;
@@ -244,7 +266,7 @@ export class Sessions {
       const add = unnamed(cells, runs, outputs);
       if (add !== undefined)
         problem(
-          `session "${name}": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add to depends-on what ran before: ${add}`,
+          `session "${name}": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add all of these to depends-on: ${add}`,
         );
       if (!failed) continue;
       const left = wanted.filter((i) => !outputs.has(i)).map((i) => at(cells, i));
