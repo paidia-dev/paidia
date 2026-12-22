@@ -784,7 +784,12 @@ export async function activate(me: Parts, options: { by?: By } = {}): Promise<vo
   });
   // The connection may be here only now, or be another.
   admitBeside(me, l, by);
+  // On an engine that ran already no start asked for this text: the press admits it for a check.
+  const pressed = l.admission.reader(by);
+  if (pressed) l.admission.check(makeWhy(me, by));
   await needEditor(me).catch(() => undefined);
   await connect(me, l, true);
   await me.hosts.server?.settled();
+  // A session that was there held the text back until this press.
+  if (pressed && me.hosts.server?.open()) await syncHeadless(me);
 }

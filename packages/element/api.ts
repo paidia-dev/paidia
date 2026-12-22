@@ -143,7 +143,8 @@ export function attributesOf<T extends AttributeTable>(
 /** What each built-in control's command does (`command="--<name>"`); every built-in control has one. */
 const COMMAND_DOC: Readonly<Record<string, string>> = {
   activate: "Activates.",
-  "code-actions": "Lists the language server's code actions at the cursor.",
+  "code-actions":
+    "Lists the language server's code actions at the cursor. On a foreign document, only on a press that names `activate`, as `--step`.",
   copy: 'Copies the code to the clipboard; the playground\'s live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s.',
   diff: "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
   download: "Saves the program as a ZIP file: the code and the project's files.",
@@ -151,13 +152,15 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   examples: "Does nothing: the examples menu is a choice, not a press.",
   expand:
     'Fills the window with the playground, or puts it back in its place (D173); nothing with `chrome="none"`, which has no button to leave by.',
-  format: "Formats the code with the language server (D94).",
+  format:
+    "Formats the code with the language server (D94). On a foreign document, only on a press that names `activate`, as `--step`.",
   hint: "Opens the next hint of the exercise (D172); nothing where none is left or the page wrote none.",
   keymap: "Turns the Vim keys on or off.",
   redo: "Takes the step again that `--undo` took back.",
   refresh:
     "Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless the button pressed carries `data-pg-act`.",
-  rename: "Opens the box for the new name of the name at the cursor.",
+  rename:
+    "Opens the box for the new name of the name at the cursor. On a foreign document, only on a press that names `activate`, as `--step`.",
   "rerun-session":
     "Once the session's environment ended, runs the playgrounds that had run in it again, in order.",
   reset: "Resets, always: a Reset is undone by `--undo-reset`.",

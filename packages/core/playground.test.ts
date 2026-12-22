@@ -2100,6 +2100,38 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
   });
 
+  it("Format is the reader's press: a stranger's text they have not run is admitted for a check, never a run", async () => {
+    const { pg, engine, starts, come } = await mounted();
+    await loadControl("format");
+    const format = control(pg, "format");
+    expect(format.state(createTranslator("en")).act).toBe("activate");
+    // Under Node a token stands for the event.
+    const press = reader as unknown as Event;
+    // Before the first Run a page's command starts nothing with it.
+    await format.press(press);
+    expect(starts).toEqual([]);
+    await pg.run();
+    for (const text of ["a()", "b()"]) {
+      pg.loadText(text, { provenance: "foreign" });
+      await settle();
+      const held = [starts.length, engine.sent.length];
+      await format.press();
+      expect([starts.length, engine.sent.length]).toEqual(held);
+      const pressed = format.press(press);
+      if (text === "a()") await vi.waitFor(() => expect(starts.at(-1)).toEqual(["lsp"]));
+      come();
+      await pressed;
+      expect(engine.sent.at(-1)).toContain(text);
+      await expect(pg.run()).rejects.toMatchObject({ code: "foreign-code" });
+    }
+    // What `activate()` admits is told at once, with no query to bring it.
+    pg.loadText("c()", { provenance: "foreign" });
+    await settle();
+    await pg.activate({ by: reader });
+    expect(engine.sent.at(-1)).toContain("c()");
+    expect(starts).toHaveLength(2);
+  });
+
   it("Format can be pressed as soon as the engine runs", async () => {
     const { pg, starts, come } = await mounted();
     await loadControl("format");

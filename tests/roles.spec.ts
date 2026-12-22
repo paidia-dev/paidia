@@ -26,6 +26,11 @@ async function open(page: Page): Promise<string[]> {
 
 const settle = (page: Page) => page.waitForTimeout(500);
 
+/** The model's, as this spec calls it. */
+interface Loads {
+  loadText(text: string, options: { provenance: "foreign" }): void;
+}
+
 test("Run alone fetches and starts the outputs worker, and the language server joins later", async ({
   page,
 }) => {
@@ -85,7 +90,7 @@ test("the language server first: Run starts the outputs worker by itself", async
 });
 
 /** A page with two playgrounds of the package, an engine each, and which workers' files it fetched. */
-async function twoPlaygrounds(page: Page) {
+async function twoPlaygrounds(page: Page, attributes = "") {
   const fetched: string[] = [];
   let letGo = () => {};
   const gate = new Promise<void>((resolve) => {
@@ -99,7 +104,7 @@ async function twoPlaygrounds(page: Page) {
     await route.fulfill({ response });
   });
   const one = (id: string) =>
-    `<paidia-playground id="${id}" language="roles" base="/" scope="${id}"><pre><code>!one</code></pre></paidia-playground>`;
+    `<paidia-playground id="${id}" language="roles" base="/" scope="${id}" ${attributes}><pre><code>!one</code></pre></paidia-playground>`;
   await servePage(
     page,
     `${FULL}/turn.html`,
@@ -152,4 +157,28 @@ test("the language server comes once the reader turns to the editor, and Run doe
   await page.keyboard.type("!");
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(b.locator(".pg-output")).toContainText("from roles: !one more!");
+});
+
+test("a press on Format brings the server to a stranger's text the reader has not run; a script's does not (D178)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const { a, fetched, letGo } = await twoPlaygrounds(page, 'toolbar="run format"');
+  letGo();
+  await a.locator(".pg-run").click();
+  await expect(a.locator(".pg-output")).toContainText("from roles: !one");
+  await a.evaluate((el) =>
+    (el as unknown as { playground: Loads }).playground.loadText("!theirs", {
+      provenance: "foreign",
+    }),
+  );
+  const format = a.getByRole("button", { name: "Format" });
+  await format.evaluate((button) => (button as HTMLButtonElement).click());
+  await settle(page);
+  expect(fetched).toEqual(["roles-outputs"]);
+  await format.click();
+  await expect(a.locator(".cm-lintRange-error")).toHaveText("!theirs");
+  expect(fetched).toEqual(["roles-outputs", "roles-lsp"]);
+  // It was checked, not run; and this server formats nothing, so its button goes.
+  await expect(a.locator(".pg-output")).not.toContainText("theirs");
+  await expect(format).toHaveCount(0);
 });
