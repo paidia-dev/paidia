@@ -54,6 +54,7 @@ const manifest = {
   license: "MIT",
 } as unknown as Manifest;
 
+const base = new URL("https://packages.invalid/");
 const uri = "playground:///1/main.toy";
 const opened = { textDocument: { uri, languageId: "toy", version: 1, text: "a()" } };
 
@@ -70,6 +71,7 @@ function stub() {
       return () => listeners.delete(h);
     },
     sync: (row: { name: string }, params: unknown) => told.push(["sync", row.name, params]),
+    keep: (params: unknown) => told.push(["keep", params]),
     serve: (row: { name: string }) => {
       told.push(["serve", row.name]);
       return () => told.push(["unserve", row.name]);
@@ -87,7 +89,7 @@ function stub() {
 
 function handle(made = stub()) {
   const make = vi.fn(() => made as unknown as Engine);
-  return { h: new EngineHandle({ manifest, make }), make, made };
+  return { h: new EngineHandle({ manifest, base, make }), make, made };
 }
 
 describe("an engine's handle before its code loads (D141)", () => {
@@ -124,7 +126,7 @@ describe("an engine's handle before its code loads (D141)", () => {
     const [plain] = worker?.variants ?? [];
     const variants = [{ ...plain, requires: ["threads"] }, plain];
     const threaded = { ...manifest, workers: [{ ...worker, variants }] } as unknown as Manifest;
-    const h = new EngineHandle({ manifest: threaded, make: vi.fn() });
+    const h = new EngineHandle({ manifest: threaded, base, make: vi.fn() });
     const proto = Object.prototype as { isolation?: unknown };
     proto.isolation = { refused: () => undefined };
     try {
@@ -161,9 +163,9 @@ describe("an engine's handle before its code loads (D141)", () => {
     const started = h.activate(["outputs"]);
     loads[0]?.resolve({ code: true });
     await started;
-    expect(make).toHaveBeenCalledWith({ code: true });
+    expect(make).toHaveBeenCalledWith({ code: true }, undefined);
     expect(made.told).toEqual([
-      ["sync", "textDocument/didOpen", opened],
+      ["keep", opened],
       ["serve", "playground/items"],
       ["activate", ["outputs"]],
     ]);
@@ -209,7 +211,7 @@ describe("an engine's handle before its code loads (D141)", () => {
       if (fails) throw new TypeError("Engine is not a constructor");
       return made as unknown as Engine;
     });
-    const h = new EngineHandle({ manifest, make });
+    const h = new EngineHandle({ manifest, base, make });
     h.sync(METHOD.didOpen, opened);
     h.serve(METHOD.items, () => {}, { uri });
     const first = h.activate();
@@ -227,7 +229,7 @@ describe("an engine's handle before its code loads (D141)", () => {
     loads[1]?.resolve({});
     await again;
     expect(made.told.slice(0, 2)).toEqual([
-      ["sync", "textDocument/didOpen", opened],
+      ["keep", opened],
       ["serve", "playground/items"],
     ]);
     expect(h.state.kind).toBe("ready");

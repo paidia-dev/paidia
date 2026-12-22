@@ -107,6 +107,10 @@ export async function networkHooks(
   return ask("launcher", host, switches, values);
 }
 
+/** A switch and the page's value, for a message to a developer. */
+const said = ({ rules }: Switch<unknown>, values: SwitchValues): string =>
+  `the page's sandbox.${rules.id} is ${rules.describe(switchValue(values, rules))}`;
+
 /**
  * Why the page's settings let no engine have an isolated frame (D160), if they do: the switch that
  * opens one is off, or another switch has worker frames of its own, and the build makes no document
@@ -116,13 +120,11 @@ export function isolationRefused(
   switches: AnySwitches = SWITCHES,
   values: SwitchValues = sandboxSettings(),
 ): string | undefined {
-  const set = ({ rules }: Switch<unknown>) =>
-    `the page's sandbox.${rules.id} is ${rules.describe(switchValue(values, rules))}`;
   const loads = ({ rules }: Switch<unknown>) => rules.loads(switchValue(values, rules));
   const own = switches.find((s) => s.rules.hook === "isolated");
-  if (own && !loads(own)) return set(own);
+  if (own && !loads(own)) return said(own, values);
   const other = switches.find((s) => s.rules.hook === "launcher" && loads(s));
-  return other && `${set(other)}, and no frame is built for it that is isolated too`;
+  return other && `${said(other, values)}, and no frame is built for it that is isolated too`;
 }
 
 /**
@@ -153,6 +155,18 @@ export async function rendererAllowed(id: string): Promise<boolean> {
 /** How Markdown is shown as text, when a switch says so (D122); none when it is made into nodes. */
 export async function markupText(): Promise<MarkupText | undefined> {
   return (await ask("markup", undefined)).markup;
+}
+
+/**
+ * Why the page starts nothing that the reader did not ask for (D109 row 4, D175), if it says so:
+ * the switch of what runs by itself is off.
+ */
+export function unaskedRefused(
+  switches: AnySwitches = SWITCHES,
+  values: SwitchValues = sandboxSettings(),
+): string | undefined {
+  const s = switches.find((s) => s.rules.hook === "autorun");
+  return s && !s.rules.loads(switchValue(values, s.rules)) ? said(s, values) : undefined;
 }
 
 /** The rules of when a marked playground runs (D123), loaded for the first one; none when the site refuses every mark. */

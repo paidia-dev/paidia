@@ -12,26 +12,33 @@
  * - the handlers a connection serves, given to the engine when it is made;
  * - a query that admits nothing: answered as an engine with no worker answers it.
  *
+ * Where the site wants it, the handle also makes the package ready ahead of the reader (`preload`,
+ * D175); to everything outside it is then still an engine that has not started.
+ *
  * At the first start the page's sandbox settings freeze, then the chunk loads (D105, D141). A
  * chunk that failed or was refused, or an engine that could not be made from it, leaves the state
  * `failed` with the reason; the next start loads it again. Once the engine is made, every member is the engine's.
  */
 
+import type { PreloadStage } from "../../data/preload.ts";
+import { saveData } from "../../data/save-data.ts";
 import { PlaygroundError } from "../../protocol/error.ts";
 import { own } from "../../protocol/freeze.ts";
 import {
   ErrorCodes,
   type Infer,
   type Manifest,
-  METHOD,
+  type METHOD,
   type Method,
   ROLES,
   type Role,
 } from "../../protocol/index.ts";
 import { freezeSandbox } from "../config.ts";
 import type { Asking, Engine, EngineState } from "../engine.ts";
+import type { Ahead, Prepared } from "./ahead.ts";
 import { DocumentsState, openDocuments, trackDocument } from "./documents.ts";
-import { ENGINE_CODE } from "./load.ts";
+import type { Early } from "./early.ts";
+import { AHEAD_CODE, ENGINE_CODE } from "./load.ts";
 import {
   downloadOf,
   firstPlacement,
@@ -42,7 +49,12 @@ import {
   placementOf,
   remoteWorkers,
 } from "./placement.ts";
-import { type Allowed, type Isolation, requirementFacts } from "./requirements.ts";
+import {
+  type Allowed,
+  type Isolation,
+  type RequirementFacts,
+  requirementFacts,
+} from "./requirements.ts";
 import {
   type Disposer,
   type Handler,
@@ -52,6 +64,8 @@ import {
   ownRow,
   RpcError,
 } from "./rows.ts";
+
+export type { Ahead, Prepared };
 
 /** What the engine's chunk exports. */
 export type EngineCode = Awaited<ReturnType<typeof ENGINE_CODE.load>>;
@@ -68,8 +82,13 @@ export interface HandleOptions {
   readonly isolation?: Isolation | undefined;
   /** Which of the package's variants may run now (D160): asked each time, for the site may say it until the first start. */
   readonly variants?: (() => Allowed | undefined) | undefined;
-  /** Makes the engine, once its code is here. */
-  make(code: EngineCode): Engine;
+  /** The directory of its files, and the one of its blobs (`EngineOptions`). */
+  readonly base: URL;
+  readonly blobs?: URL | undefined;
+  /** Why the page starts nothing that the reader did not ask for (D109 row 4), if it says so. */
+  readonly refused?: (() => string | undefined) | undefined;
+  /** Makes the engine, once its code is here; its first start takes what `ahead` has (D175). */
+  make(code: EngineCode, ahead?: Ahead): Engine;
 }
 
 /** A handler served before the engine was made. */
@@ -85,11 +104,15 @@ export class EngineHandle {
   readonly #options: HandleOptions;
   #engine: Engine | undefined;
   #making: Promise<Engine> | undefined;
+  /** What the page made ready before the first start (D175). */
+  #early: Early | undefined;
+  #replaced = false;
   #state: EngineState = { kind: "idle" };
   #failure: unknown;
   /** Counts `close()`: a start that waited for the chunk across one is over. */
   #closes = 0;
   readonly #listeners = new Set<(state: EngineState) => void>();
+  readonly #downloads = new Set<() => void>();
   readonly #documents = new DocumentsState();
   #kept: Kept[] = [];
 
@@ -102,9 +125,14 @@ export class EngineHandle {
 
   /** Where a start would put each worker now, and the variant it would run. */
   get #first(): ReturnType<typeof firstPlacement> {
-    const { manifest, remote, missing = missingHere, variants } = this.#options;
-    const facts = requirementFacts(own({ ...this.#options, variants: variants?.() }));
-    return firstPlacement(manifest, remote, missing, knownUnmet(facts));
+    const { manifest, remote, missing = missingHere } = this.#options;
+    const unmet = this.#early?.unmet ?? knownUnmet(this.#facts());
+    return firstPlacement(manifest, remote, missing, unmet);
+  }
+
+  /** What the variants' requirements are judged on now. */
+  #facts(): RequirementFacts {
+    return requirementFacts(own({ ...this.#options, variants: this.#options.variants?.() }));
   }
 
   get state(): EngineState {
@@ -142,7 +170,14 @@ export class EngineHandle {
   downloadOf(roles: readonly Role[]): { variant: number; runtime: string; bytes: number } {
     if (this.#engine) return this.#engine.downloadOf(roles);
     const { choice, away } = this.#first;
-    return downloadOf(this.manifest, choice.index, placementOf(this.manifest, away), roles);
+    const placement = placementOf(this.manifest, away);
+    return downloadOf(this.manifest, choice.index, placement, roles, this.#early?.files);
+  }
+
+  /** `handler` is called when what `downloadOf` says changed though the state did not (D175). */
+  onDownload(handler: () => void): () => void {
+    this.#downloads.add(handler);
+    return () => this.#downloads.delete(handler);
   }
 
   /** What the two sides named at `initialize`: nothing before the engine. */
@@ -223,6 +258,49 @@ export class EngineHandle {
     return (await this.#started()).initialize(params, timeoutMs);
   }
 
+  /**
+   * Makes the package ready ahead of the reader (D175): with `files` its files are downloaded, with
+   * `engine` its workers for `roles` are then started and wait, told nothing (`./early.ts`). The
+   * state stays as it is. Never for foreign code, nor with Save-Data; in a hidden document, once
+   * it is shown. `there` says whether the playground that asks is still in the page. Resolves with
+   * what came of it; never rejects.
+   */
+  async preload(
+    stage: PreloadStage,
+    roles: readonly Role[],
+    there: () => boolean = () => true,
+  ): Promise<Prepared> {
+    if (this.#options.foreign || this.#replaced || saveData()) return { ready: false };
+    // A start took over before: it goes on, or it ended.
+    if (this.#engine) return { ready: !["idle", "failed"].includes(this.#engine.state.kind) };
+    const closes = this.#closes;
+    const codes = await Promise.all([ENGINE_CODE.load(), AHEAD_CODE.load()]).catch(() => undefined);
+    // One takes over now.
+    if (this.#making) return { ready: true };
+    if (!codes || closes !== this.#closes) return { ready: false };
+    const [code, { Early }] = codes;
+    this.#early ??= new Early(this.#options, {
+      facts: () => this.#facts(),
+      make: (ahead) => this.#options.make(code, ahead),
+      changed: () => {
+        for (const h of [...this.#downloads]) h();
+      },
+    });
+    return this.#early.preload(stage, roles, there);
+  }
+
+  /** Whether an engine, if one was made, waits: no admitted start took it yet (D175). */
+  get waits(): boolean {
+    return this.#engine === undefined;
+  }
+
+  /** The registry made the package again: nothing is made ready here any more, and what was is let go. */
+  replaced(): void {
+    this.#replaced = true;
+    this.#early?.drop();
+    this.#early = undefined;
+  }
+
   /** A worker waits on the remote for room (`Engine.noteQueued`). */
   noteQueued(place: number): void {
     this.#engine?.noteQueued(place);
@@ -235,6 +313,8 @@ export class EngineHandle {
       this.#engine.close();
       return;
     }
+    this.#early?.drop();
+    this.#early = undefined;
     this.#documents.open.clear();
     this.#set({ kind: "idle" });
   }
@@ -260,14 +340,18 @@ export class EngineHandle {
   }
 
   /**
-   * Makes the engine and gives it the documents and the handlers; the handle's own only once all
-   * moved. If any of it throws, the start fails as a chunk that did not load does.
+   * Makes the engine, or takes the one that waits (D175), and gives it the documents and the
+   * handlers; the handle's own only once all moved. If any of it throws, the start fails as a chunk
+   * that did not load does.
    */
   #take(code: EngineCode): Engine {
     const moved: Disposer[] = [];
+    const early = this.#early;
+    this.#early = undefined;
+    const waiting = early?.take();
     try {
-      const engine = this.#options.make(code);
-      for (const opened of openDocuments(this.#documents)) engine.sync(METHOD.didOpen, opened);
+      const engine = waiting ?? this.#options.make(code, early?.files);
+      for (const opened of openDocuments(this.#documents)) engine.keep(opened);
       for (const kept of this.#kept)
         moved.push(engine.serve(kept.row as Method<never>, kept.handler, kept.owner));
       engine.onState((state) => this.#emit(state));
@@ -275,9 +359,13 @@ export class EngineHandle {
       this.#kept = [];
       this.#documents.open.clear();
       this.#engine = engine;
+      // It started already, or is about to be ready: nobody was told yet.
+      if (engine.state.kind !== "idle") this.#emit(engine.state);
       return engine;
     } catch (cause) {
       for (const off of moved) off();
+      waiting?.close();
+      early?.drop();
       return this.#fail("the engine could not be made", cause);
     }
   }

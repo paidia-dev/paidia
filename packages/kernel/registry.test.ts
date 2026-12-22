@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Catalog, releaseFrames } from "./catalog.ts";
-import { configure } from "./config.ts";
+import { configure, type RemoteSettings } from "./config.ts";
 import { Registry } from "./registry.ts";
 
 // An engine that gets as far as its frame opens nothing here: it records the attempt.
@@ -381,6 +381,27 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     expect(opened).toEqual([]);
   });
 
+  it("lets no engine that waits open the site's remote, whoever agreed, and the start that takes it (D175)", async () => {
+    const allowed: boolean[] = [];
+    replaced.Engine = class {
+      readonly state = { kind: "idle" };
+      readonly #remote: { allowed(): boolean };
+      constructor({ remote }: { remote: { allowed(): boolean } }) {
+        this.#remote = remote;
+      }
+      onState = () => () => {};
+      activate = async () => void allowed.push(this.#remote.allowed());
+    };
+    const { Registry, configure } = await page();
+    configure({ sandbox: { consent: "site" } });
+    serveAt({ fits: true });
+    const remote = { name: "r", host: "r.test", prefer: "browser" } as unknown as RemoteSettings;
+    const { engine } = await new Registry("https://pin.test/pg/", { remote }).language("toy");
+    await engine.preload("engine", ["outputs"]);
+    await engine.activate(["outputs"]);
+    expect(allowed).toEqual([false, true]);
+  });
+
   it("gives each choice of variants an engine of its own, foreign code's too (D160)", async () => {
     const chosen: unknown[] = [];
     replaced.Engine = class {
@@ -418,6 +439,7 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
         catalog: catalog("https://pin.test/pg/"),
       });
       const early = await registry.language("toy");
+      expect(await early.engine.preload("files", ["outputs"])).toEqual({ ready: true });
       pinned();
       if (!fits) {
         await expect(early.engine.activate()).rejects.toMatchObject({ code: "network" });
@@ -428,6 +450,9 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
         const again = await registry.language("toy");
         expect(again).not.toBe(early);
         expect(again.provenance).toBe("site");
+        // What was made ready of the first read is let go, and nothing is there any more (D175).
+        expect(early.engine.download.bytes).toBe(1);
+        expect(await early.engine.preload("files", ["outputs"])).toEqual({ ready: false });
         await expect(early.engine.activate()).rejects.toMatchObject({ code: "integrity" });
         // The pinned text is the frame's, whatever `url` every object has.
         Object.assign(Object.prototype, { url: "https://evil.example/frame.html" });

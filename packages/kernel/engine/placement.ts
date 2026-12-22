@@ -33,6 +33,7 @@ import {
   workersFor,
 } from "../../protocol/index.ts";
 import { missingProbes } from "../probes.ts";
+import type { Ahead } from "./ahead.ts";
 import {
   type Allowed,
   REQUIREMENT_ROWS,
@@ -189,28 +190,29 @@ export function firstPlacement(
 /**
  * What the reader downloads for `roles` (D113): the workers that run here only, each file counted
  * once. Run's label says the `outputs` role's, or both when the editor has a server. With no
- * variant that runs here, nothing.
+ * variant that runs here, nothing; nor where the page fetched all of it `ahead` (D175).
  */
 export function downloadOf(
   manifest: Manifest,
   index: number | undefined,
   placement: readonly boolean[],
   roles: readonly Role[],
+  ahead?: Pick<Ahead, "has">,
 ): { variant: number; runtime: string; bytes: number } {
   const variant = index ?? variantCount(manifest) - 1;
   const variants = index === undefined ? [] : variantsAt(manifest, index);
-  const local = workersFor(manifest, roles).flatMap((i) => {
-    const v = variants[i];
-    return v !== undefined && !placement[i] ? [v] : [];
-  });
+  const wanted = workersFor(manifest, roles).filter((i) => variants[i] && !placement[i]);
+  const local = wanted.flatMap((i) => variants[i] ?? []);
   return {
     variant,
     runtime: local.length === 0 ? "remote" : local.map((v) => v.runtime).join("+"),
-    bytes: roleBytes(
-      manifest,
-      variant,
-      roles,
-      (i) => variants[i] === undefined || placement[i] === true,
-    ).bytes,
+    bytes: ahead?.has(variant, wanted)
+      ? 0
+      : roleBytes(
+          manifest,
+          variant,
+          roles,
+          (i) => variants[i] === undefined || placement[i] === true,
+        ).bytes,
   };
 }

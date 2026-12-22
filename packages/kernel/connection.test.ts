@@ -394,7 +394,11 @@ describe("the engine's code (D141)", () => {
         async () =>
           fakeLanguage({
             manifest: local,
-            engine: new EngineHandle({ manifest: local, make: () => engine as unknown as Engine }),
+            engine: new EngineHandle({
+              manifest: local,
+              base: new URL("https://packages.invalid/"),
+              make: () => engine as unknown as Engine,
+            }),
           }),
         make,
       );

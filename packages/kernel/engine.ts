@@ -47,6 +47,7 @@ import {
   validate,
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
+import type { Ahead } from "./engine/ahead.ts";
 import { DocumentsState, trackDocument } from "./engine/documents.ts";
 import { FilesState } from "./engine/files.ts";
 import { PlacementState } from "./engine/judge.ts";
@@ -135,7 +136,7 @@ export interface EngineOptions {
    * The directory of stored files (`blobs/` of a built directory, D68): a
    * file is fetched as `blobName(hash, path)` there. Without it, from `base`.
    */
-  blobs?: URL;
+  blobs?: URL | undefined;
   /**
    * Opens a sandbox for a policy (`openFrame` with that policy's frame document); with `isolated`,
    * one whose workers share memory (D160), or rejects.
@@ -162,6 +163,8 @@ export interface EngineOptions {
    * and a first start that fails is no fallback. For a check under Node.js (D155), never a page.
    */
   variant?: number;
+  /** What the page fetched of the package before this engine was made (D175): its first start takes it. */
+  ahead?: Ahead | undefined;
   /** How long the workers may leave an editor request unanswered before a restart (60 s). */
   languageTimeoutMs?: number;
   /** The remote this engine's playgrounds use, if any (D93). */
@@ -246,6 +249,7 @@ export class Engine {
       me.placement.unmet,
     );
     me.placement.away = first.away;
+    me.files.ahead = options.ahead;
     me.files.variant = options.variant ?? first.variant;
     if (options.variant === undefined) {
       me.placement.none = first.choice.index === undefined;
@@ -311,6 +315,7 @@ export class Engine {
       none ? undefined : files.variant,
       placementOf(this.manifest, placement.away),
       roles,
+      files.ahead,
     );
   }
 
@@ -390,6 +395,14 @@ export class Engine {
   sync<P>(row: Method<P>, params: P, admit?: (text: string | undefined) => void): void {
     trackDocument(this.#m.documents, this.manifest, row as Method, params, admit);
     this.tell(row, params);
+  }
+
+  /**
+   * Keeps a document's text and tells no worker: what the page kept before it had an engine, also
+   * where the workers run already, which have had no `initialize` yet (D175).
+   */
+  keep(opened: Infer<typeof METHOD.didOpen.params>): void {
+    trackDocument(this.#m.documents, this.manifest, METHOD.didOpen as Method, opened);
   }
 
   /** The open documents' current text, as the workers last heard it. */

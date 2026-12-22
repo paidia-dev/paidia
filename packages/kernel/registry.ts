@@ -28,7 +28,7 @@ import { own } from "../protocol/freeze.ts";
 import { mintAutorun } from "./admit.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
 import { type RemoteSettings, sandboxSettings, siteVariants } from "./config.ts";
-import { type EngineCode, EngineHandle } from "./engine/handle.ts";
+import { type Ahead, type EngineCode, EngineHandle } from "./engine/handle.ts";
 import { ENGINE_CODE } from "./engine/load.ts";
 import { frameSource } from "./frames.ts";
 import { type Allowed, allowedBy, type Isolation } from "./engine/requirements.ts";
@@ -39,6 +39,7 @@ import {
   openIsolated,
   rendererAllowed,
   rendererHooks,
+  unaskedRefused,
 } from "./switches.ts";
 import type { PageHost } from "../sandbox/switch.ts";
 
@@ -62,20 +63,27 @@ const host: PageHost = {
 /** The autorun switch's rules for a playground that carries the mark, or none when the site turned autorun off (D123). */
 export const autorunGate = (): ReturnType<typeof gate> => gate(host);
 
+/** A frame of this page had two workers share memory: it is not asked again. */
+let shares = false;
+
 /**
  * How an engine of the site's own code gets a frame whose workers share memory (D160): refused by the
- * page's settings, else tried in a frame that is closed again. Foreign code's registry gives none.
+ * page's settings, else tried in a frame that is closed again, until one worked. Foreign code's
+ * registry gives none.
  */
 const ISOLATION: Isolation = Object.freeze({
   refused: () => isolationRefused(),
-  probe: () =>
-    openIsolated(host, "wasm").then(
+  probe: async () => {
+    if (shares) return undefined;
+    return openIsolated(host, "wasm").then(
       (launcher) => {
         launcher.close();
+        shares = true;
         return undefined;
       },
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
-    ),
+    );
+  },
 });
 
 /** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
@@ -232,6 +240,7 @@ export class Registry {
     const id = entry.manifest.id;
     const kept = this.#languages.get(id);
     if (kept?.entry === entry) return kept.language;
+    void kept?.language.then((l) => l.engine.replaced()).catch(() => {});
     const language = this.#make(entry);
     this.#languages.set(id, { entry, language });
     language.catch(() => {
@@ -263,6 +272,11 @@ export class Registry {
     // The directory that lists the package: its blobs (D88). Its frames are never read.
     const { blobs } = entry.index;
     const root = new URL(".", entry.root);
+    const files = {
+      manifest,
+      base,
+      ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
+    };
     let engine: EngineHandle | undefined;
     let remoteAgreed = false;
     /** The foreign texts the reader agreed to send; in the page's registry, the texts an autorun sent. */
@@ -293,7 +307,7 @@ export class Registry {
     const made = (): EngineHandle => {
       if (!engine) {
         const e = new EngineHandle({
-          manifest,
+          ...files,
           variants,
           foreign: isForeign,
           ...(isForeign ? {} : { isolation: ISOLATION }),
@@ -307,7 +321,8 @@ export class Registry {
                 },
               }
             : {}),
-          make: (code) => engineOf(code),
+          refused: unaskedRefused,
+          make: (code, ahead) => engineOf(code, ahead),
         });
         // What was kept for the engine goes with it: the next activation makes it again.
         e.onState((state) => {
@@ -324,14 +339,13 @@ export class Registry {
       return engine;
     };
     /** The engine, once its code is here (`EngineHandle`). */
-    const engineOf = ({ Engine, openFrame, openInlineFrame }: EngineCode) =>
+    const engineOf = ({ Engine, openFrame, openInlineFrame }: EngineCode, ahead?: Ahead) =>
       new Engine({
-        manifest,
-        base,
+        ...files,
+        ahead,
         variants: variants(),
         foreign: isForeign,
         ...(isForeign ? {} : { isolation: ISOLATION }),
-        ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
         launch: async (policy, isolated) => {
           await this.#current(entry);
           // Whatever the engine asks: foreign code has the default's frames and no other (D160).
@@ -360,7 +374,8 @@ export class Registry {
                 host: remote.host,
                 prefer: remote.prefer,
                 roles: remote.roles,
-                allowed: () => remoteAllowed(),
+                // Nobody pressed anything for an engine started ahead: none opens the remote (D175).
+                allowed: () => !made().waits && remoteAllowed(),
                 launcher: async () => {
                   await this.#current(entry);
                   // The remote holds a build, named by the hash of the manifest the page read.
