@@ -14,8 +14,10 @@
  * (`<Playground>`, `<PlaygroundOutput>`, `<PlaygroundItems>`, `<PlaygroundControl>`), into the
  * host the framework made in the element's light DOM: the site's contexts reach it and the site's
  * stylesheet styles it. A host no wrapper owns (a bare `<paidia-output>`) gets a root of its own,
- * and loses the contexts. Props are updated in place; the component unmounts when the view is
- * destroyed. The item is frozen and checked by its schema before the component sees it.
+ * and loses the contexts. React hydrates a server's page in its own time: a view drawn before the
+ * wrapper is there is mounted again through it once it is. Props are updated in place; the
+ * component unmounts when the view is destroyed. The item is frozen and checked by its schema
+ * before the component sees it.
  */
 import { type ComponentType, createElement } from "react";
 import { createPortal } from "react-dom";
@@ -27,7 +29,7 @@ import type {
   SiteItemCtx,
   SiteItemViewHandle,
 } from "@paidia/core/element";
-import { ownerOf } from "./portals.ts";
+import { ownerOf, whenOwned } from "./portals.ts";
 
 let keys = 0;
 
@@ -36,26 +38,45 @@ function mount<Props extends object>(
   host: HTMLElement,
   component: ComponentType<Props>,
 ): { render(props: Props): void; unmount(): void } {
-  const owner = ownerOf(host.parentElement);
-  if (owner) {
-    const key = `paidia-view-${++keys}`;
-    return {
-      render(props) {
-        owner.portals.set(host, createPortal(createElement(component, props), host, key));
-        owner.bump();
-      },
-      unmount() {
-        owner.portals.delete(host);
-        owner.bump();
-      },
-    };
-  }
-  let root: Root | undefined = createRoot(host);
+  const key = `paidia-view-${++keys}`;
+  const element = host.parentElement;
+  let owner = ownerOf(element);
+  let root: Root | undefined;
+  /** The last props; none once the view is gone. */
+  let shown: Props | undefined;
+  const draw = () => {
+    if (!shown) return;
+    const node = createElement(component, shown);
+    if (owner) {
+      owner.portals.set(host, createPortal(node, host, key));
+      owner.bump();
+    } else {
+      root ??= createRoot(host);
+      root.render(node);
+    }
+  };
+  const leaveRoot = () => {
+    root?.unmount();
+    root = undefined;
+  };
+  // Told in an effect, where React lets no root be unmounted: the move is right after it.
+  const move = () => {
+    leaveRoot();
+    owner = ownerOf(element);
+    draw();
+  };
+  const stop = owner || !element ? undefined : whenOwned(element, () => void queueMicrotask(move));
   return {
-    render: (props) => root?.render(createElement(component, props)),
+    render(props) {
+      shown = props;
+      draw();
+    },
     unmount() {
-      root?.unmount();
-      root = undefined;
+      shown = undefined;
+      stop?.();
+      leaveRoot();
+      owner?.portals.delete(host);
+      owner?.bump();
     },
   };
 }

@@ -12,7 +12,7 @@
  * Needs E2E_FRAMEWORKS (the built site), which the `e2e-sites` check and the `e2e` command set.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FRAMEWORKS, PRELOAD_NOTICE } from "./sites.ts";
+import { FRAMEWORKS, openPage, PRELOAD_NOTICE } from "./sites.ts";
 
 test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
 
@@ -74,7 +74,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
         if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
           Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
       });
-    await page.goto(url);
+    await openPage(page, url);
 
     await test.step("hydration logs no warning, and the wrapper takes over", async () => {
       await expect(element.locator(".pg-run")).toBeVisible();
@@ -201,7 +201,7 @@ test("react: StaticCode draws the code as spans in the server's HTML, and the el
   expect(html).toMatch(
     /<code class="language-echo"><span class="pg-t-keyword">echo<\/span> &quot;static&quot;(<!-- -->)?\n?<\/code>/,
   );
-  await page.goto(url);
+  await openPage(page, url);
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
   const element = page.locator("paidia-playground#static");
   await expect(element.locator(".cm-content")).toContainText('echo "static"');
@@ -211,26 +211,34 @@ test("react: StaticCode draws the code as spans in the server's HTML, and the el
   expect(found, found.join("\n")).toEqual([]);
 });
 
-// A site's item view written in the framework (docs/plan.md D124): each wrapper has a twin of its
-// page, `/<name>-views/`, so that the size configuration measures the page that registers none.
+// A site's control and item view written in the framework (docs/plan.md D124), each drawn through the
+// wrapper's portal in the site's context: each wrapper has a twin of its page, `/<name>-views/`, so
+// that the size configuration measures the page that registers none.
 for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
-  test(`${framework}: an item view written in the framework is drawn through the wrapper's portal`, {
+  test(`${framework}: a control's view and an item's, written in the framework, are drawn through the wrapper's portal`, {
     tag: "@cross-browser",
   }, async ({ page }) => {
     const found = problems(page);
     const element = page.locator("paidia-playground#lesson");
-    await page.goto(`${FRAMEWORKS}/${framework}-views/`);
+    await openPage(page, `${FRAMEWORKS}/${framework}-views/`);
     await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
-    // From here on nothing above the button moves while the package loads (D106), so a press finds
-    // it. Vue's and Svelte's pages have files and a note, which the editor draws above and in the code.
+    // From here on nothing above the buttons moves while the package loads (D106), so a press finds
+    // them. Vue's and Svelte's pages have files and a note, which the editor draws above and in the code.
     for (const output of await page.locator("paidia-output").all())
       await expect(output.locator(".pg-output")).toBeVisible();
     if (framework === "vue" || framework === "svelte")
       await expect(element.locator(".pg-note-completion")).toBeVisible();
-    const rich = page.locator("#rich");
-    await rich.click();
+    const button = page.locator('paidia-control[name="site.rich"] button.site-rich');
+    // The site's own context reaches the component, and it reads the control's state.
+    await expect(button).toHaveText("ocean:Rich");
+    // The host is in the control's light DOM.
+    expect(
+      await button.evaluate((el) => el.closest("[data-pg-control], paidia-control")?.localName),
+    ).toBe("paidia-control");
     const shout = page.locator("#shout");
-    // The site's own context reaches the component, with the item's language and output.
+    await expect(shout).toHaveCount(0);
+    // Its press runs the output, whose item the component draws with its language and output.
+    await button.click();
     await expect(shout).toHaveText("ocean|echo|rich|# setup <b>");
     // The host is in the light DOM, a child of the output element.
     expect(
@@ -240,7 +248,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     await element.evaluate((el) => {
       (el as unknown as { setup: string }).setup = "# again";
     });
-    await rich.click();
+    await page.locator("#rich").click();
     await expect(shout).toHaveText("ocean|echo|rich|# again");
     await expect(shout).toHaveCount(1);
     expect(found, found.join("\n")).toEqual([]);
@@ -257,7 +265,7 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     page,
   }) => {
     const found = problems(page);
-    await page.goto(`${FRAMEWORKS}/${framework}-views/`);
+    await openPage(page, `${FRAMEWORKS}/${framework}-views/`);
     await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
     await expect(page.locator("html")).toHaveAttribute("data-defined", "true");
     await page.locator("#run").click();
@@ -289,42 +297,50 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
   });
 }
 
-// React 19 and Preact 11 call the cleanup a callback ref returns when the element goes, in place
-// of the ref with `null`: the wrapper's own ref hands the page's cleanup on.
+// React and Preact run a component's effects after they have hydrated it, and a control's view may be
+// drawn in between: it gets the page's context all the same. React 19 and Preact 11 call the cleanup a
+// callback ref returns when the element goes, in place of the ref with `null`: the wrapper's own ref
+// hands the page's cleanup on.
 for (const framework of ["react", "preact"] as const) {
-  test(`${framework}: a callback ref gets the element, and its cleanup runs when the element goes`, async ({
+  test(`${framework}: a view drawn before the page's effects ran has its context; a callback ref gets the element, and its cleanup runs when the element goes`, async ({
     page,
   }) => {
+    // What a framework runs its effects from waits: Preact's frame and timer, and every message of
+    // React's scheduler (they carry null) after the first, which hydrates.
+    await page.addInitScript(() => {
+      const { postMessage } = MessagePort.prototype;
+      const { requestAnimationFrame, setTimeout } = window;
+      const held: (() => void)[] = [];
+      let over = false;
+      let messages = 0;
+      const wait = (go: () => void) => {
+        if (over) go();
+        else held.push(go);
+        return 0;
+      };
+      MessagePort.prototype.postMessage = function (...args: [unknown]) {
+        const go = () => postMessage.apply(this, args);
+        if (args[0] === null && messages++ > 0) wait(go);
+        else go();
+      };
+      Object.assign(window, {
+        requestAnimationFrame: (f: FrameRequestCallback) => wait(() => requestAnimationFrame(f)),
+        setTimeout: (f: () => void, ms?: number) => wait(() => setTimeout(f, ms)),
+        runEffects: () => {
+          over = true;
+          for (const go of held.splice(0)) go();
+        },
+      });
+    });
     const refs = () => page.evaluate(() => (globalThis as { __refs?: string[] }).__refs ?? []);
-    await page.goto(`${FRAMEWORKS}/${framework}-views/`);
-    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+    await openPage(page, `${FRAMEWORKS}/${framework}-views/`);
+    const rich = page.locator('paidia-control[name="site.rich"] [data-pg-view]');
+    await expect(rich).toBeAttached();
+    await page.evaluate(() => (window as unknown as { runEffects(): void }).runEffects());
+    await expect(rich).toHaveText("ocean:Rich");
     await expect.poll(refs).toEqual(["ref paidia-output"]);
     await page.locator("#drop").click();
     await expect(page.locator('paidia-output[output="lines"]')).toHaveCount(0);
     expect(await refs()).toEqual(["ref paidia-output", "cleanup"]);
-  });
-}
-
-// A site's control with a view written in the framework (docs/plan.md D124): `controlView` draws
-// the component through the wrapper's portal, in the site's context, and a press runs the output.
-for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
-  test(`${framework}: a control view written in the framework is drawn through the wrapper's portal`, {
-    tag: "@cross-browser",
-  }, async ({ page }) => {
-    const found = problems(page);
-    await page.goto(`${FRAMEWORKS}/${framework}-views/`);
-    await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
-    const control = page.locator('paidia-control[name="site.rich"]');
-    const button = control.locator("button.site-rich");
-    // The site's own context reaches the component, and it reads the control's state.
-    await expect(button).toHaveText("ocean:Rich");
-    // The host is in the control's light DOM.
-    expect(
-      await button.evaluate((el) => el.closest("[data-pg-control], paidia-control")?.localName),
-    ).toBe("paidia-control");
-    await expect(page.locator("#shout")).toHaveCount(0);
-    await button.click();
-    await expect(page.locator("#shout")).toHaveText("ocean|echo|rich|# setup <b>");
-    expect(found, found.join("\n")).toEqual([]);
   });
 }

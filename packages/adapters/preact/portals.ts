@@ -8,7 +8,7 @@
  * components need, so a page that uses no view does not carry the views' code.
  */
 import type { ComponentChildren, RefObject, VNode } from "preact";
-import { useEffect, useReducer } from "preact/hooks";
+import { useLayoutEffect, useReducer } from "preact/hooks";
 
 /** What an owner draws for each host it was given: a portal, by host. */
 export interface Owner {
@@ -29,7 +29,8 @@ export const ownerOf = (element: Element | null): Owner | undefined =>
  */
 export function Outlet(props: { owner: RefObject<Element | null> }): VNode | ComponentChildren {
   const [, draw] = useReducer<number, void>((n) => n + 1, 0);
-  useEffect(() => {
+  // In the commit, not after the paint: a view may be drawn before that, and would miss its owner.
+  useLayoutEffect(() => {
     const element = props.owner.current;
     if (!element) return;
     const owner: Owner = { portals: new Map(), bump: () => draw() };

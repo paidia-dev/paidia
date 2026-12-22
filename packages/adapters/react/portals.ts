@@ -19,6 +19,16 @@ export interface Owner {
 
 const owners = new WeakMap<Element, Owner>();
 
+/** The views drawn before their element had an owner, by element: each is told once it has one. */
+const early = new WeakMap<Element, Set<() => void>>();
+
+/** Calls `tell` once a wrapper component owns `element`; returns the way to stop waiting. */
+export function whenOwned(element: Element, tell: () => void): () => void {
+  const views = early.get(element) ?? new Set();
+  early.set(element, views.add(tell));
+  return () => views.delete(tell);
+}
+
 /** The wrapper component that owns `element`, if one is mounted. */
 export const ownerOf = (element: Element | null): Owner | undefined =>
   element ? owners.get(element) : undefined;
@@ -34,6 +44,8 @@ export function Outlet(props: { owner: RefObject<Element | null> }): ReactNode {
     if (!element) return;
     const owner: Owner = { portals: new Map(), bump };
     owners.set(element, owner);
+    for (const tell of early.get(element) ?? []) tell();
+    early.delete(element);
     return () => {
       if (owners.get(element) === owner) owners.delete(element);
     };
