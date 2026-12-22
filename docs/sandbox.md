@@ -493,8 +493,9 @@ again. After the reader agrees, that playground runs on the remote without askin
 unloads. Your own `run()` never agrees for the reader (`remote-consent`), and an output that
 follows the code never starts the remote. A playground you marked `autorun` sends its own text
 and the page's files beside it without asking, and nothing else ([Autorun](#autorun)). Agreement
-is a press, through a control that is connected, visible and has the host in its text, as the
-reader saw it when pressing. For a foreign document the question is the playground's own, agrees for
+is a press, through a control that is connected, visible and shows the host in its text, as the
+reader saw it when pressing. So Run asks if it does not show the host: with your own words in its
+`run-label` slot, whatever they say, or with its label hidden (an icon-only Run). For a foreign document the question is the playground's own, agrees for
 that text and its files alone (no other foreign text on the same engine goes to the remote by it),
 and no other control agrees; typing in it asks again for the new text, without taking focus from the
 editor (only a press moves focus to the question); a foreign package never runs on a remote. If the remote is full, down for maintenance or does not

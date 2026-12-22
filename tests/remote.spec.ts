@@ -65,7 +65,12 @@ test.afterAll(async () => {
 test.afterEach(() => server.setMaintenance(false));
 
 /** Opens the page with the remote's URL and a ticket function, and lists the sockets it opens. */
-async function open(page: Page, consent = "ask", path = "remote.html"): Promise<string[]> {
+async function open(
+  page: Page,
+  consent = "ask",
+  path = "remote.html",
+  url = server.url,
+): Promise<string[]> {
   const sockets: string[] = [];
   page.on("websocket", (ws) => sockets.push(ws.url()));
   await page.exposeFunction("__remoteTicket", () => server.ticket());
@@ -76,7 +81,7 @@ async function open(page: Page, consent = "ask", path = "remote.html"): Promise<
         consent: consent as string,
       };
     },
-    [server.url, consent],
+    [url, consent],
   );
   await page.goto(`${NONE}/${path}`);
   return sockets;
@@ -402,9 +407,12 @@ test("typing in a foreign text the reader agreed to send asks again, and takes n
 test("notice: the drawn Run names the host and its press sends; a site's button asks", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  const sockets = await open(page, "notice");
+  // A host with letters: Run in capitals names it too.
+  const url = new URL(server.url);
+  url.hostname = "localhost";
+  const { host } = url;
+  const sockets = await open(page, "notice", "remote.html", url.href);
   const a = page.locator("#a");
-  const host = new URL(server.url).host;
   await expect(a.locator(".pg-run")).toContainText(`Run on ${host}`);
   await expect(page.locator("#drawn button")).toContainText(`Run on ${host}`);
   // The host is read whole in a narrow column too, where other labels are cut (D106).
@@ -416,12 +424,27 @@ test("notice: the drawn Run names the host and its press sends; a site's button 
     return of;
   });
   expect(cut).toBeLessThanOrEqual(0);
+  // Nor does a press of a Run that does not show the host agree: with the page's words in its slot.
+  const own = await a.evaluateHandle((el) => {
+    const span = Object.assign(document.createElement("span"), { slot: "run-label" });
+    span.textContent = "Go";
+    el.append(span);
+    return span;
+  });
+  await a.locator(".pg-run").click();
+  await expect(a.locator(".pg-remote")).toBeVisible();
+  expect(sockets).toEqual([]);
+  await a.locator(".pg-remote-cancel").click();
+  await own.evaluate((span) => span.remove());
   // A site's own button is not the framework's: it asks.
   await page.locator("#wrapped button").click();
   await expect(a.locator(".pg-remote")).toBeVisible();
   expect(sockets).toEqual([]);
   await a.locator(".pg-remote-cancel").click();
   // The drawn Run's press is the agreement: no question, one socket.
+  await page.locator("#drawn button").evaluate((button) => {
+    button.style.textTransform = "uppercase";
+  });
   await page.locator("#drawn button").click();
   await expect(a.locator(".pg-output")).toHaveAttribute("data-status", "ok");
   await expect(a.locator(".pg-remote")).toHaveCount(0);

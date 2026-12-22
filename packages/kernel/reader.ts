@@ -14,7 +14,7 @@
  * A capture listener on the document records each trusted press's path as it is dispatched,
  * when the elements are as the reader saw them: which control names an act (`data-pg-act`, the
  * control pressed only, `actOf`) and which registered element names the remote's host, connected,
- * visible, with the host in its text (`names()`); a question's only for a press of a control
+ * visible, with the host in the text it shows (`names()`); a question's only for a press of a control
  * inside it, never of its words. A click the browser gives a control for the
  * reader's press of something else (a `<label>` or its access key, Enter in a field of the
  * control's form) names neither (`ownClick`, `pressedElsewhere`), and neither does Enter or Space
@@ -93,6 +93,7 @@ interface Getters {
   meta: Slot | undefined;
   source: Slot | undefined;
   command: Slot | undefined;
+  shown: Slot | undefined;
 }
 
 let getters: Getters | undefined;
@@ -319,6 +320,20 @@ export function lends(
 /** Elements that name the remote's host, with the host each names (`names()`) and whether it is the question's button. */
 const naming = new Map<Element, { host: string; question: boolean }>();
 
+/**
+ * Whether the reader can read `host` in `element`: in the text it shows (`innerText`), without what a
+ * rule hides or a slot's content replaces, and in any case, as `text-transform` changes that.
+ */
+function names(element: Element, host: string): boolean {
+  try {
+    const shown = getters?.shown && Reflect.apply(getters.shown, element, []);
+    return typeof shown === "string" && shown.toLowerCase().includes(host.toLowerCase());
+  } catch {
+    // Not an HTML element: it has no `innerText`.
+    return false;
+  }
+}
+
 /** Registers an element that names `host`; the function returned unregisters it. */
 export function nameHost(element: Element, host: string, question = false): () => void {
   const entry = { host, question };
@@ -402,7 +417,7 @@ function record(
       (!named.question || (control !== -1 && control < i)) &&
       el.isConnected &&
       el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) !== false &&
-      (el.textContent ?? "").includes(named.host)
+      names(el, named.host)
     ) {
       hosts.add(named.host);
       if (named.question) asked.add(named.host);
@@ -618,6 +633,10 @@ export function startReader(): void {
     meta: accessor(key, "metaKey"),
     source: accessor(command, "source"),
     command: accessor(command, "command"),
+    shown: accessor(
+      typeof HTMLElement === "undefined" ? undefined : HTMLElement.prototype,
+      "innerText",
+    ),
   };
   // A focus from before these listeners is lent if it can be: the page's address or a click on
   // a `<label>` may have given it.

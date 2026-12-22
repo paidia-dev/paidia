@@ -72,7 +72,7 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 - **The site names the remote.** Its URL comes from `configure({ remotes })` (D93); never from a
   manifest, an element or a message.
 - **The reader consents first.** Code goes to a remote only through a press (`by: event`) on a
-  control, connected and visible, with the host in its text, unless the site set
+  control, connected and visible, with the host in the text it shows (`innerText`), unless the site set
   `sandbox: { consent: "site" }`; a foreign document takes only its blocking question's button
   (`kernel/reader.ts`, D115). An autorun (D109 row 4, D123) sends the text its run was admitted
   with, and no other, and the page's files beside it (D179), without a press (a changed text is

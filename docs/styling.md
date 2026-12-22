@@ -401,6 +401,9 @@ paidia-playground:state(busy)::part(run) {
 }
 ```
 
+Where Run names your site's remote ("Run on *host*"), a press of it agrees only if it shows the host.
+Icon only, or with your own words in its slot, it asks first (docs/sandbox.md, "Running on a remote").
+
 Other fits: your own words in Run (`<span slot="run-label">Go</span>`), no indicator
 (`::part(indicator) { display: none }`; it keeps its box, so nothing shifts), or no size beside Run
 (`::part(run-size) { display: none }`).
