@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -684,6 +684,12 @@ describe("what the live site answers (--online)", () => {
       at(/^\/page\//, () => "<h1>Moved</h1>"),
       /^page \/page\/: is answered with no playground on it: another version is live$/,
     ],
+    [
+      "answers a page with status 404, and the page",
+      ({ body, headers, status }, path) =>
+        new Response(body, { headers, status: path === "/page/" ? 404 : status }),
+      /^page \/page\/: is answered with status 404$/,
+    ],
   ])("fails a server that %s", async (_, change, words, options) => {
     const failed = await found(await wholeSite(), change, options);
     expect(failed.length).toBeGreaterThan(0);
@@ -841,6 +847,20 @@ describe("what the live site answers (--online)", () => {
     ]);
   });
 
+  it.skipIf(process.getuid?.() === 0)("names a page file it cannot read", async () => {
+    const root = await site();
+    const online = await listen(await live(root));
+    await chmod(join(root, "page", "index.html"), 0);
+    for (const options of [{ base }, { base, online }])
+      expect(await failures(root, options)).toEqual([
+        {
+          check: "the directory at /paidia/",
+          ok: false,
+          message: expect.stringMatching(/^page\/index\.html cannot be read: EACCES/),
+        },
+      ]);
+  });
+
   it("refuses what is no origin", async () => {
     for (const online of ["example.org", "https://example.org/docs/", "https://a:b@example.org"])
       await expect(verifySite("/nowhere", { base, online }), online).rejects.toThrow(TypeError);
@@ -876,15 +896,13 @@ describe("what the live site answers (--online)", () => {
         await writeFile(join(to, file), page.replace("x</", "home</"));
       await writeFile(join(to, "404.html"), page.replace("x</", "not found</"));
       await writeFile(join(to, "foo.html"), blocked(page));
+      await mkdir(join(to, "sub"));
+      await writeFile(join(to, "sub", "404.html"), blocked(page));
     });
     const headers = await readFile(join(root, "_headers"), "utf8");
     const home = await readFile(join(root, "index.html"));
-    /** A server that knows only the files' own paths, and gives `added` to each page. */
-    const online = async (
-      known: (path: string) => boolean,
-      added = "",
-      unknown: unknown = home,
-    ) => {
+    /** A server that knows only the files' own paths, and gives `added()` to each page. */
+    const online = async (known: (path: string) => boolean, added = () => "") => {
       const files = await live(root, (answer) => answer, headers);
       return listen((request, response) => {
         const path = request.url ?? "";
@@ -892,8 +910,8 @@ describe("what the live site answers (--online)", () => {
         const own = path === "/" ? "/index.html" : path;
         const found = known(own) && readFile(join(root, own)).catch(() => undefined);
         void Promise.resolve(found).then((bytes) => {
-          response.writeHead(bytes || unknown ? 200 : 404, { "Content-Type": "text/html" });
-          response.end(`${bytes || unknown || "none"}${added}`);
+          response.writeHead(200, { "Content-Type": "text/html" });
+          response.end(`${bytes || home}${added()}`);
         });
       });
     };
@@ -901,21 +919,29 @@ describe("what the live site answers (--online)", () => {
       (await failures(root, { base, host: "nginx", online: server }))
         .map((f) => `${f.check}: ${f.message}`)
         .filter((line) => !/does not allow (?!.* in frame-src)/.test(line));
-    const wrong = ["page /foo: its policy does not allow 'self' in frame-src"];
-    for (const added of ["", "<!-- added -->"]) {
+    const wrong = ["foo", "sub/404"].map(
+      (page) => `page /${page}: its policy does not allow 'self' in frame-src`,
+    );
+    const dead = (page: string) =>
+      `page /${page}: is answered with the page the host gives for unknown paths: it is not live`;
+    let count = 0;
+    // As a host's script does, which holds a number of its own in each answer.
+    const numbered = () => `<script>n = ${count++}</script>`;
+    for (const added of [undefined, () => "<!-- added -->", numbered]) {
       expect(await of(await online(() => true, added))).toEqual(wrong);
       expect(await of(await online((path) => path !== "/foo.html", added))).toEqual([
-        "page /foo: is answered with the page the host gives for unknown paths: it is not live",
+        dead("foo"),
+        wrong[1],
       ]);
     }
     // A host may answer its own page for unknown paths with their status.
     const rest = await live(root, (answer) => answer, headers);
     const statuses = await listen((request, response) => {
-      if (!/^\/404/.test(request.url ?? "")) return rest(request, response);
+      if (!/404|no-such/.test(request.url ?? "")) return rest(request, response);
       response.writeHead(404, { "Content-Type": "text/html" });
       readFile(join(root, "404.html")).then((bytes) => response.end(bytes));
     });
-    expect(await of(statuses)).toEqual(wrong);
+    expect(await of(statuses)).toEqual([wrong[0], dead("sub/404")]);
   });
 
   it("holds a host that sends no headers to that, for the frames", async () => {

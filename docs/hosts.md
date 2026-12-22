@@ -77,7 +77,7 @@ asks for:
   send them: a browser then shows no frame.
 - Each page of `dist` that holds a playground.
 - One path that no site has, `paidia-verify-no-such-page`. A host may answer it with your home page; a
-  page that gets the same answer is not live.
+  page that gets the same answer, scripts aside, is not live.
 
 It only reads: `GET` requests with no cookie, four at a time, and all to the origin you give. A
 redirect to another origin is a failure and is not followed, so give the origin your readers see. Of
