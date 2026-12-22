@@ -108,10 +108,11 @@ runs can ask the reader for each line. Where the host named the feature `input` 
 `initialize`, send the request `playground/input { request, prompt? }` while the produce runs,
 one at a time: `request` is the produce's id, the prompt at most 1000 characters. The answer is
 `{ text }` (at most 65,536 characters) or `{ eof: true }`, the end of input. The host stops the
-run's clock while the reader types, for at most ten minutes in all per run. Where the host named
-none, read `produce.stdin` instead. In TypeScript, `ctx.input(prompt?)` does both: the reader's
-line without its line feed, or `null` at the end of input. A blocking read must not block the
-worker: wrap it with JSPI (`new WebAssembly.Suspending(() => ctx.input())`, the entry in
+run's clock while the reader types, for at most ten minutes in all per run. Ask only when
+`produce.stdin` is absent or empty: text in it is what the reader typed before Run, and the
+program's whole input. In TypeScript, `ctx.input(prompt?)` does all of this: the next line without
+its line feed, from `stdin` or the reader, or `null` at the end of input. A blocking read must not
+block the worker: wrap it with JSPI (`new WebAssembly.Suspending(() => ctx.input())`, the entry in
 `WebAssembly.promising`; Emscripten's `-sJSPI`). Declare `"features": ["input"]` and the probe
 `jspi` on that variant, and give a variant without them after it, which reads `produce.stdin`:
 the page then asks for the input before Run (for an output that `takes` `stdin`).

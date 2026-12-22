@@ -601,12 +601,35 @@ describe("input during a run (D97)", () => {
     return { out, send, tick, asks };
   }
 
-  it("asks the host for each line where it named `input`, by the produce's id, and takes the end", async () => {
+  // The text a run was given is its whole input; only a run given none asks, where the host can.
+  it.each([
+    ["the text given", [], "a\r\nb\n", 0, "a,b | null"],
+    ["the text given, though the host can ask", ["input"], "a\r\nb\n", 0, "a,b | null"],
+    ["nothing, where the host cannot ask", [], undefined, 0, " | null"],
+    ["nothing for an empty text there", [], "", 0, " | null"],
+    ["the reader's answers", ["input"], undefined, 1, undefined],
+    ["the reader's answers for an empty text", ["input"], "", 1, undefined],
+  ])("reads %s", async (_, features, stdin, asked, printed) => {
+    const { out, send, tick, asks } = reader(features);
+    const input = stdin === undefined ? {} : { stdin };
+    send({
+      id: 2,
+      method: "playground/produce",
+      params: { output: "run", textDocument: { uri }, trigger: "run", ...input },
+    });
+    await tick();
+    expect(asks()).toHaveLength(asked);
+    const answer = out.find((m) => m["id"] === 2);
+    if (printed === undefined) expect(answer).toBeUndefined();
+    else expect(answer).toMatchObject({ result: { items: [{ data: printed }] } });
+  });
+
+  it("asks the host for each line, by the produce's id, and takes the end", async () => {
     const { out, send, tick, asks } = reader(["input"]);
     send({
       id: 2,
       method: "playground/produce",
-      params: { output: "run", textDocument: { uri }, trigger: "run", stdin: "unread\n" },
+      params: { output: "run", textDocument: { uri }, trigger: "run" },
     });
     await tick();
     expect(asks()).toMatchObject([{ params: { request: 2, prompt: "Name?" } }]);
@@ -632,18 +655,7 @@ describe("input during a run (D97)", () => {
     });
   });
 
-  it("reads `stdin` where the host did not name `input`, and Stop ends a wait", async () => {
-    const plain = reader([]);
-    plain.send({
-      id: 2,
-      method: "playground/produce",
-      params: { output: "run", textDocument: { uri }, trigger: "run", stdin: "a\r\nb\n" },
-    });
-    await plain.tick();
-    expect(plain.asks()).toEqual([]);
-    expect(plain.out.find((m) => m["id"] === 2)).toMatchObject({
-      result: { items: [{ data: "a,b | null" }] },
-    });
+  it("ends a wait at Stop", async () => {
     const stopped = reader(["input"]);
     stopped.send({
       id: 2,

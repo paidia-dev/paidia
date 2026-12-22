@@ -742,11 +742,14 @@ the host answers another with `InvalidRequest` (-32600). The answer is at most 8
 the host waits, the produce's clock stops, for at most ten minutes in all across the run's
 requests; then the clock runs on with the produce's own limit (§4.4), and the request may still be
 answered. `eof` means the reader closed the input. When the run ends or is stopped, or the
-worker cancels the request (`$/cancelRequest`), the host answers `RequestCancelled` (-32800). A
-worker of a host that does not name `input` reads `produce.stdin`. In `serve()`,
-`ctx.input(prompt?)` does either: it gives the reader's line, or the next line of `stdin`, and
-`null` at the end. The conformance kit's option `input` (a list of lines) names `input` and
-answers each request with the next line, then `eof`.
+worker cancels the request (`$/cancelRequest`), the host answers `RequestCancelled` (-32800).
+
+**`produce.stdin` comes first.** Where it holds text, that text is the program's whole input: read
+it to its end and send no request, whatever the host named, or what the reader typed before Run is
+lost. Where it is absent or empty, send `playground/input` to a host that named `input`; with any
+other host the input is empty. In `serve()`, `ctx.input(prompt?)` does this: it gives the next line
+of `stdin`, or the reader's, and `null` at the end. The conformance kit's option `input` (a list of
+lines) names `input` and answers each request with the next line, then `eof`.
 
 **`playground/items`** (notification, worker → host)
 

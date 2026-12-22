@@ -139,7 +139,8 @@ export interface ProduceContext {
   firstLine: number;
   /**
    * The reader's input text, for an output that `takes` `stdin` (D84); absent
-   * if the host sent none.
+   * if the host sent none. Where it holds text it is the program's whole input:
+   * `input` gives it too, and asks nobody.
    */
   stdin?: string;
   /** The program's arguments, for an output that `takes` `argv` (D84). */
@@ -179,13 +180,14 @@ export interface ProduceContext {
   /** Aborted when the host cancels the request. */
   signal: AbortSignal;
   /**
-   * Asks the reader for a line while the run waits (`playground/input`, D97): the line without its
-   * line feed, or `null` at the end of input. A runtime wraps its blocking read of standard input
-   * in it: `new WebAssembly.Suspending(() => ctx.input())` (JSPI; Emscripten's `-sJSPI`), its entry
-   * in `WebAssembly.promising`. A host that did not name the feature `input` is not asked: the
-   * lines come from `stdin` instead, then `null`, so one worker serves both. One request at a
-   * time; a second while one waits rejects. The host stops the run's clock while the reader types,
-   * for at most its hold in all across the run. Stop rejects it, as the run's signal aborts.
+   * The next line of the program's input, without its line feed, or `null` at the end. A run whose
+   * `stdin` holds text reads that text and nothing else. Any other asks the reader for a line while
+   * it waits (`playground/input`, D97), or, where the host did not name the feature `input`, is at
+   * the end. So this is the one read a runtime needs: wrap its blocking read of standard input in
+   * it, `new WebAssembly.Suspending(() => ctx.input())` (JSPI; Emscripten's `-sJSPI`), its entry in
+   * `WebAssembly.promising`. One request at a time; a second while one waits rejects. The host stops
+   * the run's clock while the reader types, for at most its hold in all across the run. Stop rejects
+   * it, as the run's signal aborts.
    */
   input(prompt?: string): Promise<string | null>;
 }
@@ -591,16 +593,16 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   let asks = 0;
 
   /**
-   * `ctx.input` of one produce (D97): the reader through the host where it named `input`, else
-   * the lines of `stdin`.
+   * `ctx.input` of one produce (D97): the lines of `stdin` where it holds text, else the reader
+   * through the host where it named `input`.
    */
   const inputOf = (produce: Id, signal: AbortSignal, stdin: string | undefined) => {
-    const lines = stdin === undefined ? [] : stdin.split(/\r?\n/);
-    if (lines.at(-1) === "") lines.pop();
+    const given = stdin ? stdin.split(/\r?\n/) : undefined;
+    if (given?.at(-1) === "") given.pop();
     let waiting = false;
     return (prompt?: string): Promise<string | null> => {
       if (signal.aborted) return Promise.reject(new Cancelled());
-      if (!host.features.includes("input")) return Promise.resolve(lines.shift() ?? null);
+      if (given || !host.features.includes("input")) return Promise.resolve(given?.shift() ?? null);
       if (waiting) return Promise.reject(new Error("input: one request at a time"));
       waiting = true;
       begun.delete(produce);
