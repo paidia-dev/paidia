@@ -25,9 +25,9 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   page marked `autorun` runs its own, unchanged text when it comes near (see "Autorun"), and
   `preload="engine"` starts a language, with no program and told nothing (see "An engine started
   ahead").
-- **Until it is stopped.** Stop ends a run at once, and its worker as soon as the browser does. In
-  Chromium a worker that computes goes on for 2 s after that, and for 2 s more for each worker that a
-  worker of it made.
+- **Until it is stopped.** Stop ends a run at once, and its worker a second later if the worker did not
+  end the run itself. In Chromium a worker that computes goes on for 2 s after that, and for 2 s more for
+  each worker that a worker of it made.
 - **With every message checked.** Both sides validate what the other sends, and output is
   text, never markup. Renderers and `text/html` output run in a sandboxed frame of their own.
 - **With no browser feature.** Frame documents are served with a `Permissions-Policy` that
