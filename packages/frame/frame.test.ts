@@ -114,7 +114,7 @@ interface Boot {
   compiles: boolean;
   interrupt: boolean;
   control: MessagePort;
-  say(message: string): void;
+  say(message: unknown): void;
   stopped: boolean;
 }
 
@@ -127,11 +127,11 @@ function connectedFrame(policy: string) {
   vi.stubGlobal(
     "Worker",
     class {
-      onmessage: (event: { data: unknown }) => void = () => {};
+      onmessage: ((event: { data: unknown }) => void) | null = null;
       #boot: Boot | undefined;
       postMessage(message: Omit<Boot, "say" | "stopped"> | string) {
         if (typeof message === "string") return;
-        this.#boot = { ...message, say: (data) => this.onmessage({ data }), stopped: false };
+        this.#boot = { ...message, say: (data) => this.onmessage?.({ data }), stopped: false };
         boots.push(this.#boot);
         ports.push(message.control);
       }
@@ -307,10 +307,58 @@ describe("the frame's count of a run (D133)", () => {
     expect(together()).toEqual([1, 3, 1]);
   });
 
+  it("holds up no first item for the empty list that said that its run begins", async () => {
+    const { worker, together } = await running();
+    for (const count of [0, 1, 1]) worker.say(items(1, count));
+    await vi.waitFor(() => expect(together()).toEqual([1, 1, 1]));
+    // By the timer: the clock stands still.
+    expect(worker.stopped).toBe(false);
+  });
+
+  it("stops a worker that sends too many other messages in a second, on either port (D180)", async () => {
+    const step = JSON.stringify({
+      method: "playground/progress",
+      params: { request: 1, step: "x" },
+    });
+    let now = performance.now();
+    // Long ones count for more: four of the longest a second, and no fifth.
+    const long = step.padEnd(16 * 1024 * 1024);
+    for (const [flood, most] of [
+      [step, 5000],
+      [{ any: "value" }, 5000],
+      [long, 4],
+    ] as const) {
+      const { worker, heard, handed } = await running();
+      for (let second = 0; second < 2; second++) {
+        now += 1000;
+        vi.spyOn(performance, "now").mockReturnValue(now);
+        for (let i = 0; i < most; i++) worker.say(flood);
+      }
+      // A run's items count for their run alone.
+      worker.say(items(1, 1));
+      worker.say(items(1, 1));
+      expect(worker.stopped).toBe(false);
+      worker.say(flood);
+      expect(worker.stopped).toBe(true);
+      worker.say(flood);
+      await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("unavailable"));
+      // What came before is handed on.
+      expect(handed().filter((message) => message === items(1, 1))).toHaveLength(2);
+    }
+    // What the bootstrap says of refused requests, which a program makes in a loop as easily.
+    const { worker, heard } = await running();
+    for (let i = 0; i < 5000; i++) worker.control.postMessage({ type: "refused", what: "/x" });
+    await vi.waitFor(() => expect(heard.filter((m) => m.type === "refused")).toHaveLength(5000));
+    expect(worker.stopped).toBe(false);
+    worker.control.postMessage({ type: "refused", what: "/x" });
+    await vi.waitFor(() => expect(heard.at(-1)?.type).toBe("unavailable"));
+    expect(worker.stopped).toBe(true);
+  });
+
   it("hands on no more together than one message may carry", async () => {
     const { worker, handed, together } = await running(MAX_TEXT * 2);
     const half = items(1, 1).padEnd(MAX_TEXT / 2);
-    for (const message of [items(1, 0), half, half, items(1, 0)]) worker.say(message);
+    for (const message of [items(1, 1), half, half, items(1, 0)]) worker.say(message);
     await vi.waitFor(() => expect(handed()).toHaveLength(4));
     expect(together()).toEqual([1, 2, 1]);
   });

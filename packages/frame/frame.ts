@@ -17,6 +17,9 @@
  *   once it handed on the message that went past. The page counts the same and
  *   ends the run; but a page that draws after each message hardly gets to its
  *   own count while a loop posts one a line.
+ * - It stops a worker that sends more than `MAX_OTHERS` of any other messages, or
+ *   fewer long ones, in a second (docs/plan.md D180): behind a loop of them, neither the page's word
+ *   to stop it nor the reader's press gets its turn.
  * - It writes a worker's interrupt word when the page stops a run (docs/plan.md
  *   D165) and the worker says, in the same word, that it computes that run: 2,
  *   in a word that only this worker and the frame hold. What the worker says
@@ -107,6 +110,13 @@ type CompileOptions = ModuleRequest["options"];
 const MAX_ASKED = 64;
 
 /**
+ * The most messages of one worker in a second that are no items of a run (docs/protocol.md §4.5). A
+ * long one counts again for each `OTHER_LENGTH` of its text.
+ */
+const MAX_OTHERS = 5000;
+const OTHER_LENGTH = 16 * 1024;
+
+/**
  * How long the frame gathers a run's items before it hands them on, in milliseconds: longer the
  * more there are, by 10 ms for each thousand, as the page's drawing takes longer too.
  */
@@ -160,6 +170,9 @@ interface Running {
   length: number;
   handed: number;
   timer: ReturnType<typeof setTimeout> | undefined;
+  /** How many messages came since `since`, a second ago at most, that are no items of a run. */
+  others: number;
+  since: number;
   /** Its interrupt word, made by its bootstrap before the package's code ran (D165). */
   word: Int32Array | undefined;
   /** The runs the page stopped, each until it was interrupted or answered, and the timer for them. */
@@ -414,9 +427,9 @@ export function serve(frame: Window): void {
   const handOn = (id: string, running: Running) => {
     clearTimeout(running.timer);
     running.timer = undefined;
-    running.handed = performance.now();
     const messages = running.gathered;
     if (messages.length === 0) return;
+    running.handed = performance.now();
     running.gathered = [];
     running.length = 0;
     tell({ type: "messages", worker: id, messages });
@@ -428,8 +441,26 @@ export function serve(frame: Window): void {
     clearTimeout(running.timer);
     clearTimeout(running.looking);
     running.worker.terminate();
+    // A loop's messages keep coming for as long as the browser takes: with no listener they cost less.
+    running.worker.onmessage = null;
     URL.revokeObjectURL(running.url);
     workers.delete(id);
+  };
+
+  /** Counts a message that is no item of a run. True past the bound: the worker is stopped then. */
+  const floods = (id: string, running: Running, length = 0): boolean => {
+    const now = performance.now();
+    if (now - running.since >= 1000) {
+      running.since = now;
+      running.others = 0;
+    }
+    running.others += 1 + Math.floor(length / OTHER_LENGTH);
+    if (running.others <= MAX_OTHERS) return false;
+    handOn(id, running);
+    stop(id);
+    const message = `it sent more than ${MAX_OTHERS} messages in a second`;
+    tell({ type: running.ready ? "failed" : "unavailable", worker: id, message });
+    return true;
   };
 
   const start = (
@@ -460,6 +491,8 @@ export function serve(frame: Window): void {
       asking: 0,
       runs: new Map(),
       gathered: [],
+      others: 0,
+      since: performance.now(),
       length: 0,
       handed: -Infinity,
       timer: undefined,
@@ -484,7 +517,7 @@ export function serve(frame: Window): void {
     }
     const control = new MessageChannel();
     control.port1.onmessage = (event: MessageEvent) => {
-      if (workers.get(id) !== running) return;
+      if (workers.get(id) !== running || floods(id, running)) return;
       const said = event.data as {
         type?: unknown;
         message?: unknown;
@@ -508,9 +541,12 @@ export function serve(frame: Window): void {
       }
     };
     worker.onmessage = (event: MessageEvent) => {
-      if (workers.get(id) !== running || typeof event.data !== "string") return;
-      const text = event.data;
-      const left = counted(running, text);
+      if (workers.get(id) !== running) return;
+      const text: unknown = event.data;
+      const left = typeof text === "string" ? counted(running, text) : undefined;
+      if (left === undefined && floods(id, running, typeof text === "string" ? text.length : 0))
+        return;
+      if (typeof text !== "string") return;
       if (running.stopped.size > 0) interruptStopped(running);
       if (left === undefined) {
         // In order: what was gathered goes first.
@@ -527,6 +563,8 @@ export function serve(frame: Window): void {
       // A loop leaves the timer no turn, so the time is looked at with each message too.
       if (past || performance.now() - running.handed >= wait) handOn(id, running);
       else running.timer ??= setTimeout(() => handOn(id, running), wait);
+      // An empty list says that the run begins (docs/protocol.md §4.4): its first items wait for nothing.
+      if (left.sent === 0) running.handed = -Infinity;
       if (!past) return;
       // The page ends the run by its own count, at that message. Where it counts less (an item
       // that does not fit), it hears of a worker that failed.
