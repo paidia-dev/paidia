@@ -70,6 +70,12 @@ export interface Messages {
   step: string;
   /** Button that checks the code up to the cursor. @max 24 */
   stepTo: string;
+  /** Button of an exercise that opens the next hint the page wrote. @max 14 */
+  hint: string;
+  /** Follows Hint, in a part of its own: {n} is how many hints are left to open, 0 and 1 too, so choose words that fit every number. @max 18 */
+  hintsLeft: string;
+  /** Toggle button of an exercise that opens and closes the solution the page wrote. @max 14 */
+  solution: string;
   /** Button that copies the code to the clipboard, for a site that offers it. @max 14 */
   copy: string;
   /** Button that copies an output's text to the clipboard, for a site that offers it. @max 20 */
@@ -106,6 +112,10 @@ export interface Messages {
   outputsLabel: string;
   /** Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. @max 32 */
   filesLabel: string;
+  /** Button under an exercise's solution, drawn as the lines it changes in the reader's code: puts the solution in the editor in place of that code. @max 30 */
+  useSolution: string;
+  /** Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution. @max 36 */
+  hintsLabel: string;
   /** Name of an example without a title: {n} is its place in the list. */
   exampleN: string;
 
@@ -190,6 +200,8 @@ export interface Messages {
   srFinished: string;
   /** What a screen reader hears after Reset put the original code back: the Undo reset button, now in Reset's place, brings the reader's code back. @max 80 */
   srReset: string;
+  /** What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint. */
+  srHint: string;
 
   // ---- An output
   /** Button that computes an output again. @max 16 */
@@ -218,7 +230,7 @@ export interface Messages {
   couldNotDraw: string;
   /** Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels. */
   imageTooLarge: string;
-  /** Shown in a pane that compares two outputs when they are the same. */
+  /** Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. */
   compareNone: string;
   /** Shown in a pane that compares two outputs while one of them has no result yet. */
   compareWaiting: string;

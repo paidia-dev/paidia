@@ -447,6 +447,29 @@ export interface NotesKeys {
   readonly files: readonly Readonly<SiblingFile>[] | undefined;
 }
 
+/** What an exercise shows the reader now, of the `hints` and the `solution` its page wrote (D172). */
+export interface HintsState {
+  /** The hints the reader opened, the first first. */
+  readonly shown: readonly string[];
+  /** How many are left to open. */
+  readonly left: number;
+  /**
+   * The page's solution and whether the reader has it open; `undefined` where the page wrote none.
+   * `used`: the reader made it the code, and nothing has changed the code since.
+   */
+  readonly solution:
+    | { readonly text: string; readonly shown: boolean; readonly used: boolean }
+    | undefined;
+}
+
+/**
+ * The key of the `hints` feature (D172): `undefined` while it is not loaded, and for a playground
+ * whose page wrote no hint and no solution.
+ */
+export interface HintsKeys {
+  readonly hints: HintsState | undefined;
+}
+
 /**
  * Everything a view draws, immutable: the same object until something changes
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
@@ -462,6 +485,7 @@ export type PlaygroundSnapshot = ModelSnapshot &
   SessionKeys &
   AskingKeys &
   NotesKeys &
+  HintsKeys &
   StepsKeys;
 
 /**
@@ -656,6 +680,19 @@ export interface PlaygroundOptions {
    * page's own text, like `argv`.
    */
   files?: readonly SiblingFile[];
+  /**
+   * An exercise's hints (D172), in the order the reader opens them; an empty one is none. The
+   * page's words to the reader, never part of the program: no run, server, store or link gets them.
+   * Loads the `hints` feature, as `solution` does.
+   */
+  hints?: readonly string[];
+  /**
+   * An exercise's solution (D172), which the reader may open, compare with their code and put in
+   * the editor; an empty one is none. The page's own text, like `hints`: never another reader's
+   * program, which `loadText(text, { provenance: "foreign" })` shows. One the page knows as a
+   * stranger's stays foreign when it is used (D115).
+   */
+  solution?: string;
   /** How long the cursor rests before an output that follows it is produced again, in ms (D95): 250 by default, 0 at once. Read by the `follow` feature. */
   followDelay?: number;
   /** A ceiling for a whole `run()`, in ms (default none): it can stop one sooner, and never extends an output's own `timeoutMs`. */
@@ -724,6 +761,8 @@ export type PlaygroundUpdate = {
     | "notes"
     | "after"
     | "files"
+    | "hints"
+    | "solution"
     | "followDelay"
     | "session"]?: PlaygroundOptions[K] | undefined;
 };

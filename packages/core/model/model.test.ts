@@ -10,6 +10,7 @@ import { Cells } from "../cells.ts";
 import { applyTextChanges, diffText, type TextChange } from "../changes.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { cells } from "../features/cells.ts";
+import { hints } from "../features/hints.ts";
 import { input } from "../features/input.ts";
 import { lsp } from "../features/lsp.ts";
 import { storage } from "../features/stored.ts";
@@ -952,6 +953,78 @@ describe("the editor's history (D171)", () => {
     expect(steps).toEqual(["undo"]);
     model.detach();
     expect(model.snapshot.history).toBeUndefined();
+  });
+});
+
+describe("an exercise's hints and solution (D172)", () => {
+  const exercise = { hints: ["hint\r\none", " ", "hint two"], solution: "answer" };
+  const none = { text: "answer", shown: false, used: false };
+
+  it("are the page's words to the reader: in no document, request or stored entry, and no event tells them", async () => {
+    const saved = vi.fn(async (key = "") => ({ key, updated: "" }));
+    const store = { ...noStorage(), save: saved };
+    const { model, engine } = rig({ ...exercise, prelude: "p", storage: store, storageKey: "k" });
+    const page = siteEditor();
+    const produce = vi.spyOn(engine, "produce");
+    const send = vi.spyOn(engine.channel, "send");
+    const told = vi.fn();
+    const api = model.use(hints);
+    model.use(lsp);
+    const { document } = model.use({ name: "acme.host", install: (host) => host });
+    const kept = model.use(storage);
+    await model.attach({} as HTMLElement, { editor: page.make });
+    model.onEvent(told);
+    expect(api.next()).toBe(true);
+    api.showSolution(true);
+    expect(told).not.toHaveBeenCalled();
+    await model.run("run", { by: readerToken() });
+    page.type("b");
+    await kept.flush();
+    const params = produce.mock.calls.map(([given]) => given);
+    const all = JSON.stringify([params, send.mock.calls, document.composed(), saved.mock.calls]);
+    expect(document.composed().text).toBe("p\nab");
+    expect(saved).toHaveBeenCalledOnce();
+    for (const word of ["hint one", "hint\\none", "hint two", "answer"])
+      expect(all).not.toContain(word);
+  });
+
+  it("open one after the other, and start closed when the page writes others", () => {
+    const { model } = rig(exercise);
+    expect(model.snapshot.hints).toBeUndefined();
+    const api = model.use(hints);
+    expect(model.snapshot.hints).toEqual({ shown: [], left: 2, solution: none });
+    expect([api.next(), api.next(), api.next()]).toEqual([true, true, false]);
+    api.showSolution(true);
+    const open = { shown: ["hint\none", "hint two"], left: 0, solution: { ...none, shown: true } };
+    expect(model.snapshot.hints).toEqual(open);
+    // The same texts, as a framework gives them again at each render: what is open stays open.
+    model.update({ hints: [...exercise.hints] });
+    expect(model.snapshot.hints).toEqual(open);
+    model.update({ hints: ["other"] });
+    expect(model.snapshot.hints).toEqual({ ...open, shown: [], left: 1 });
+    model.update({ solution: "better" });
+    expect(model.snapshot.hints).toMatchObject({ solution: { text: "better", shown: false } });
+    model.update({ hints: [" "], solution: "" });
+    expect(model.snapshot.hints).toBeUndefined();
+  });
+
+  it("are closed by a Reset, and open again when it is undone", async () => {
+    const { model } = rig(exercise);
+    const api = model.use(hints);
+    await model.reset();
+    expect(model.snapshot.canUndoReset).toBe(false);
+    api.next();
+    api.showSolution(true);
+    const open = model.snapshot.hints;
+    await model.reset();
+    expect(model.snapshot.hints).toEqual({ shown: [], left: 2, solution: none });
+    await model.undoReset();
+    expect(model.snapshot.hints).toEqual(open);
+    // What was open of a text the page has changed since is not.
+    await model.reset();
+    model.update({ solution: "better" });
+    await model.undoReset();
+    expect(model.snapshot.hints).toMatchObject({ left: 1, solution: { shown: false } });
   });
 });
 

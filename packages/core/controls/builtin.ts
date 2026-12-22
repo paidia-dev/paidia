@@ -219,6 +219,7 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   edit,
   examples,
   { name: "format", load: () => import("./server.ts").then((m) => m.format) },
+  { name: "hint", load: () => import("./exercise.ts").then((m) => m.hint) },
   keymap,
   { name: "redo", load: () => import("./undo-redo.ts").then((m) => m.redo) },
   refresh,
@@ -227,6 +228,7 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   reset,
   { name: "reset-session", load: () => import("./session-reset.ts").then((m) => m.resetSession) },
   run,
+  { name: "solution", load: () => import("./exercise.ts").then((m) => m.solution) },
   // Their keys only where the package steps (D95).
   {
     name: "step",

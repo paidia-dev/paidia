@@ -111,6 +111,12 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     load: () => import("./follow.ts").then((m) => m.follow),
   },
   {
+    name: "hints",
+    // The page wrote hints or a solution for an exercise (D172).
+    when: { option: (o) => Boolean(o.hints?.length || o.solution) },
+    load: () => import("./hints.ts").then((m) => m.hints),
+  },
+  {
     name: "input",
     // An output that asks the reader for input up front gets its fields (D91).
     when: { manifest: (m, o) => Boolean(o.inputs) && asksInput(m) },

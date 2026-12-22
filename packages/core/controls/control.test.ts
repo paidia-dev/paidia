@@ -55,10 +55,12 @@ const t = createTranslator("en");
 const LAZY = [
   "diff",
   "format",
+  "hint",
   "rename",
   "code-actions",
   "reset-session",
   "rerun-session",
+  "solution",
   "step",
   "step-back",
   "step-to",
@@ -129,6 +131,7 @@ describe("the built-in definitions", () => {
       "edit",
       "examples",
       "format",
+      "hint",
       "keymap",
       "redo",
       "refresh",
@@ -137,6 +140,7 @@ describe("the built-in definitions", () => {
       "reset",
       "reset-session",
       "run",
+      "solution",
       "step",
       "step-back",
       "step-to",
@@ -265,6 +269,25 @@ describe("the built-in definitions", () => {
     await control(pg, "undo").press();
     await control(pg, "redo").press();
     expect(calls).toEqual([["undo"], ["redo"]]);
+  });
+
+  test("Hint and Solution are there where the page wrote something for them; Hint says how many are left (D172)", async () => {
+    const hints = { shown: ["a"], left: 1, solution: { text: "x", shown: false, used: false } };
+    for (const name of ["hint", "solution"]) {
+      expect(stateOf(name, snap()).hidden).toBe(true);
+      const none = { shown: [], left: 0, solution: undefined };
+      expect(stateOf(name, snap({ hints: none })).hidden).toBe(true);
+    }
+    const hint = { label: "Hint", detail: "(1 left)", disabled: false };
+    expect(stateOf("hint", snap({ hints }))).toEqual(hint);
+    // None left: still there, as the reader's focus is on it.
+    const none = snap({ hints: { ...hints, shown: ["a", "b"], left: 0 } });
+    expect(stateOf("hint", none)).toEqual({ ...hint, detail: "(0 left)", disabled: true });
+    expect(stateOf("solution", snap({ hints }))).toEqual({ label: "Solution", pressed: false });
+    const { pg, calls } = fakePlayground({ snapshot: snap({ hints }) });
+    await control(pg, "hint").press(PRESS);
+    await control(pg, "solution").press(PRESS);
+    expect(calls).toEqual([["next"], ["showSolution", true]]);
   });
 
   test("an output's own Run, Refresh and Stop", () => {
@@ -409,7 +432,10 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     edit: record("edit"),
     setKeymap: record("setKeymap"),
     // A feature's method is reached through `feature()`: the `diff` feature's `pin`.
-    feature: async (name: string) => (name === "diff" ? { pin: record("pin") } : {}),
+    feature: async (name: string) =>
+      name === "diff"
+        ? { pin: record("pin") }
+        : { next: record("next"), showSolution: record("showSolution") },
     subscribe: (l: () => void) => {
       listeners.add(l);
       return () => listeners.delete(l);

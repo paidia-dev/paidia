@@ -45,6 +45,9 @@ export const english: Readonly<Messages> = Object.freeze({
   stepBack: "Step back",
   step: "Step",
   stepTo: "Step to cursor",
+  hint: "Hint",
+  hintsLeft: "({n} left)",
+  solution: "Solution",
   copy: "Copy",
   copyOutput: "Copy output",
   copied: "Copied",
@@ -63,6 +66,8 @@ export const english: Readonly<Messages> = Object.freeze({
   variantLacks: "Here {name} runs a build that lacks:",
   outputsLabel: "Outputs",
   filesLabel: "Files beside the code",
+  useSolution: "Use the solution",
+  hintsLabel: "Hints and solution",
   exampleN: "Example {n}",
 
   packageNotLoaded: "The package did not load.",
@@ -106,6 +111,7 @@ export const english: Readonly<Messages> = Object.freeze({
   srError: "Finished with an error.",
   srFinished: "Finished.",
   srReset: "The code was reset. This can be undone.",
+  srHint: "Hint {n}: {text}",
 
   refresh: "Refresh",
   pressRun: "Press Run.",

@@ -30,6 +30,7 @@ const CORE_EXPORTS = [
   "encodeProgram",
   "examplesFeature",
   "followFeature",
+  "hintsFeature",
   "httpStorage",
   "inputFeature",
   "inputLiveFeature",

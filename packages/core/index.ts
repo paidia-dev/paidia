@@ -139,6 +139,7 @@ export {
   examples as examplesFeature,
 } from "./features/examples.ts";
 export { type FollowApi, follow as followFeature } from "./features/follow.ts";
+export { type HintsApi, hints as hintsFeature } from "./features/hints.ts";
 export { splitArgv } from "./argv.ts";
 export { type InputApi, input as inputFeature } from "./features/input.ts";
 export {
@@ -159,6 +160,8 @@ export type {
   DiffKeys,
   DocumentHighlight,
   FoldingRange,
+  HintsKeys,
+  HintsState,
   InputKeys,
   InputKind,
   InputValues,

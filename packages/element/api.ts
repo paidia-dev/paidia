@@ -150,6 +150,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   edit: 'Makes the code editable; with `editor="none"`, loads the editor then.',
   examples: "Does nothing: the examples menu is a choice, not a press.",
   format: "Formats the code with the language server (D94).",
+  hint: "Opens the next hint of the exercise (D172); nothing where none is left or the page wrote none.",
   keymap: "Turns the Vim keys on or off.",
   redo: "Takes the step again that `--undo` took back.",
   refresh:
@@ -161,6 +162,8 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   "reset-session":
     "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
   run: "Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates.",
+  solution:
+    "Opens the exercise's solution, or closes it (D172); nothing where the page wrote none.",
   step: 'Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. On a foreign document it steps only on a press that names `activate`: the toolbar\'s button, a `<paidia-control>`, or a button with `data-pg-act="activate"`; never on a key.',
   "step-back":
     "Moves the checked code back by one step (D95). On a foreign document, only on a press that names `activate`, as `--step`.",
@@ -252,7 +255,7 @@ export const API: ElementApi[] = [
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
       tabs: "The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174).",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids.",
-      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run.`,
+      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`, and \`hint\` and \`solution\` for an exercise that has them; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run.`,
       readonly:
         "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history.",
       editor:
@@ -557,6 +560,19 @@ export const API: ElementApi[] = [
       m("format-label", "", "Format's label."),
       m("rename-label", "", "Rename's label."),
       m("code-actions-label", "", "Code actions' label."),
+      m(
+        "hint",
+        "",
+        "The Hint button of an exercise with hints (docs/plan.md D172): in the toolbar the page did not set, or where the page names `hint` in `toolbar`.",
+      ),
+      m("hint-label", "", "Hint's label."),
+      m("hint-size", "", "What follows Hint's label: how many hints are left."),
+      m(
+        "solution",
+        "",
+        "The Solution button of an exercise with a solution, a toggle: in the toolbar the page did not set, or where the page names `solution` in `toolbar`.",
+      ),
+      m("solution-label", "", "Solution's label."),
       m("activate", "", "The Activate button, where the page names `activate` in `toolbar`."),
       m("activate-label", "", "Activate's label."),
       m(
@@ -729,6 +745,10 @@ export const API: ElementApi[] = [
       m("rename-label", "", "Replaces Rename's label."),
       m("code-actions-icon", "", "An icon before Code actions' label."),
       m("code-actions-label", "", "Replaces Code actions' label."),
+      m("hint-icon", "", "An icon before Hint's label."),
+      m("hint-label", "", "Replaces Hint's label."),
+      m("solution-icon", "", "An icon before Solution's label."),
+      m("solution-label", "", "Replaces Solution's label."),
       m("copy-icon", "", "An icon before Copy's label."),
       m("copy-label", "", "Replaces Copy's label."),
       m("download-icon", "", "An icon before Download's label."),

@@ -12,6 +12,7 @@ import type { ConfigureOptions, open, VariantOption } from "../../kernel/index.t
 import type { Arranged, OutputGroup } from "../../protocol/index.ts";
 import type { ControlLanguage } from "../controls/control.ts";
 import type {
+  HintsState,
   LanguageInfo,
   PlaygroundOptions,
   PlaygroundSnapshot,
@@ -92,6 +93,18 @@ describe("a Reset that can be undone (D171)", () => {
     expectTypeOf<Playground["redo"]>().toEqualTypeOf<Model["undo"]>();
     expectTypeOf<Model["snapshot"]["history"]>().toEqualTypeOf<History>();
     expectTypeOf<Pick<EditorAdapter, "history">>().toMatchTypeOf<{ readonly history?: object }>();
+  });
+});
+
+describe("an exercise's hints and solution (D172)", () => {
+  it("are two live options, a key of the snapshot, and what a control reads", () => {
+    expectTypeOf<PlaygroundOptions["hints"]>().toEqualTypeOf<readonly string[] | undefined>();
+    expectTypeOf<PlaygroundOptions["solution"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<PlaygroundUpdate>().toHaveProperty("hints");
+    expectTypeOf<PlaygroundUpdate>().toHaveProperty("solution");
+    expectTypeOf<PlaygroundSnapshot["hints"]>().toEqualTypeOf<HintsState | undefined>();
+    expectTypeOf<Model["snapshot"]["hints"]>().toEqualTypeOf<HintsState | undefined>();
+    expectTypeOf<ControlSnapshot["hints"]>().toEqualTypeOf<HintsState | undefined>();
   });
 });
 

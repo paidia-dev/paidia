@@ -21,6 +21,7 @@ const NAMES: Record<keyof FeatureApis, true> = {
   diff: true,
   examples: true,
   follow: true,
+  hints: true,
   input: true,
   "input-live": true,
   lsp: true,

@@ -546,6 +546,15 @@ export const MODULES = {
     entry: "core/features/notes.lines.ts",
     reach: "page",
   },
+  hints: {
+    holds:
+      "the `hints` feature (D172): an exercise's hints and solution, and what the reader opened of them",
+    by: ["a playground with `<template data-hint>` or `<template data-solution>`"],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/hints.ts",
+    reach: "page",
+  },
   "files-region": {
     holds:
       "a region: the files beside the code above it on the `plain` and `none` rungs, a button per file that shows its text, and their look (D140, D164)",
@@ -736,6 +745,16 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     entry: "core/controls/download.ts",
+    reach: "page",
+  },
+  "control-hints": {
+    holds: "the Hint and Solution controls of an exercise (D172, D130)",
+    by: [
+      'a playground with hints or a solution whose page set no toolbar, `hint` or `solution` in a toolbar, `<paidia-control name="hint">`, `command="--hint"` or `command="--solution"`',
+    ],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/exercise.ts",
     reach: "page",
   },
   "control-pin": {

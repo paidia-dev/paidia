@@ -150,6 +150,8 @@ describe("the elements' documented API", () => {
     "format",
     "rename",
     "code-actions",
+    "hint",
+    "solution",
     "copy",
     "download",
     "step-back",
@@ -184,12 +186,13 @@ describe("the elements' documented API", () => {
           used.add(`${name}-size`);
       }
     }
-    // The view's buttons: only Run has a size (its download).
+    // The view's buttons: Run has a size (its download), and Hint (how many are left).
     for (const name of BUTTONS) {
       used.add(name);
       used.add(`${name}-label`);
     }
     used.add("run-size");
+    used.add("hint-size");
     const documented = new Set(API.flatMap((e) => e.parts.map((p) => p.name)));
     expect(sorted([...documented])).toEqual(sorted([...used]));
     for (const e of API) expect(e.parts.map((p) => p.name)).toContain("root");
