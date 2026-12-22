@@ -122,6 +122,21 @@
       white-space: break-spaces;
       overflow-wrap: anywhere;
     }
+    /* As large as the editor that follows makes it with a coarse pointer, and with CodeMirror's tabs. */
+    @media (pointer: coarse) {
+      &:where(
+        paidia-playground:not([editor="none"]) > *,
+        :has(+ paidia-playground:not([editor="none"]))
+      ) {
+        font-size: max(16px, var(--pg-font-size-code, var(--pgd-font-size-code)));
+      }
+    }
+    &:where(
+      paidia-playground:not([editor="none"], [editor="plain"]) > *,
+      :has(+ paidia-playground:not([editor="none"], [editor="plain"]))
+    ) {
+      tab-size: 4;
+    }
   }
   paidia-playground[attach]:not(:state(mounted)),
   pre:has(+ paidia-playground[attach]:state(mounted)) {
@@ -238,8 +253,7 @@
   }
   /*
    * With `wrap` CodeMirror wraps too (D170), and the code breaks where it will: its `.cm-lineWrapping`
-   * values and tab width, its size with a coarse pointer, its lines' own padding, and the place of its
-   * line numbers (`editor.css`).
+   * values, its lines' own padding, and the place of its line numbers (`editor.css`).
    */
   paidia-playground[wrap]:not([editor="none"], [editor="plain"]):not(:state(mounted)) > pre,
   pre:has(
@@ -248,10 +262,6 @@
     --_gutter: calc(var(--_px) + 2ch);
     white-space: break-spaces;
     overflow-wrap: anywhere;
-    tab-size: 4;
-    @media (pointer: coarse) {
-      font-size: max(16px, var(--pg-font-size-code, var(--pgd-font-size-code)));
-    }
     @container style(--pg-editor-gutters: none) {
       --_gutter: 0px;
     }

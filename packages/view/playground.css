@@ -633,19 +633,24 @@
   .pg .pg-static.pg-wrap {
     white-space: pre-wrap;
   }
+  /* As large as the editor that follows makes it with a coarse pointer, and with CodeMirror's tabs. */
+  .pg .pg-static.pg-edited {
+    @media (pointer: coarse) {
+      font-size: max(16px, var(--pg-font-size-code, var(--pgd-font-size-code)));
+    }
+  }
+  .pg .pg-static:is(.pg-numbered, :not(.pg-wrap)) {
+    tab-size: 4;
+  }
   /*
-   * As CodeMirror wraps (D170): its `.cm-lineWrapping` values and tab width, the editor's size with a
-   * coarse pointer, its lines' own padding, and the place of its line numbers (`editor.css`).
+   * As CodeMirror wraps (D170): its `.cm-lineWrapping` values, its lines' own padding, and the place of
+   * its line numbers (`editor.css`).
    */
   .pg .pg-static.pg-numbered {
     --_gutter: calc(var(--pg-pad, var(--pgd-pad)) + 2ch);
     padding-inline: 0;
     white-space: break-spaces;
     overflow-wrap: anywhere;
-    tab-size: 4;
-    @media (pointer: coarse) {
-      font-size: max(16px, var(--pg-font-size-code, var(--pgd-font-size-code)));
-    }
     @container style(--pg-editor-gutters: none) {
       --_gutter: 0px;
     }

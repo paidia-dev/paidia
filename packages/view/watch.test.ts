@@ -220,7 +220,7 @@ describe("the view's parts", () => {
     const pg = rig();
     const drawn = () => {
       const slice = codeSlice(pg, () => undefined)(pg.snapshot);
-      return [slice?.wrap, slice?.numbered, slice?.label !== undefined];
+      return [slice?.wrap, slice?.numbered, slice?.label !== undefined, slice?.edited];
     };
     pg.update({ label: "The code" });
     for (const editor of ["none", "plain", "basic", "full"] as const)
@@ -232,6 +232,7 @@ describe("the view's parts", () => {
           field || wrap,
           !field && wrap,
           !field && !wrap,
+          editor !== "none",
         ]);
       }
   });

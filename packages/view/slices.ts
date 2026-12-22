@@ -34,6 +34,8 @@ export interface CodeSlice {
   readonly wrap: boolean;
   /** They wrap beside the place of CodeMirror's line numbers (D170). */
   readonly numbered: boolean;
+  /** An editor follows, on every rung but `none`: with a coarse pointer the code has its size. */
+  readonly edited: boolean;
   /** Where it scrolls: the name the page gives the editor, and the language's, for its tab stop. */
   readonly label: string | undefined;
   readonly language: string | undefined;
@@ -60,6 +62,7 @@ export const codeSlice =
       reserve: pg.dependsOn.length > 0,
       wrap,
       numbered: wrap && !field,
+      edited: s.editorRung !== "none",
       label: wrap ? undefined : pg.label,
       language: wrap ? undefined : s.language?.name,
     };

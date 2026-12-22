@@ -598,7 +598,7 @@ async function phases<R>(
 }
 
 /**
- * The code of each playground of the page as it is drawn: the text and the start of each line on the
+ * The code of each playground of the page as it is drawn: the text and the ends of each line on the
  * screen, how far its box scrolls sideways, and whether the box is a tab stop. With the editor, also
  * how far each line number stands from the top of its line.
  */
@@ -614,7 +614,7 @@ const readCode = (page: Page, phase: Phase) =>
             after: drawn?.shadowRoot?.querySelector(".cm-scroller, textarea"),
           }[phase] as Element;
           const code = box.querySelector(".cm-content") ?? box;
-          const lines: { text: string; left: number }[] = [];
+          const lines: { text: string; left: number; right: number }[] = [];
           let top = Number.NEGATIVE_INFINITY;
           const range = document.createRange();
           const walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
@@ -625,9 +625,11 @@ const readCode = (page: Page, phase: Phase) =>
               range.setEnd(node, i + 1);
               const rect = range.getClientRects()[0];
               if (!rect || node.data[i] === "\n") continue;
-              if (Math.abs(rect.top - top) > 4) lines.push({ text: "", left: rect.left });
+              if (Math.abs(rect.top - top) > 4) lines.push({ text: "", left: rect.left, right: 0 });
               top = rect.top;
-              (lines.at(-1) as { text: string }).text += node.data[i];
+              const line = lines.at(-1) as (typeof lines)[number];
+              line.text += node.data[i];
+              line.right = rect.right;
             }
           }
           const tops = (selector: string) =>
@@ -686,13 +688,22 @@ test("wrapped code breaks at the same places with scripts off, before the editor
           ).toBeLessThanOrEqual(1);
       }
       // `plain` wraps as it does without `wrap`.
-      for (const id of width === 320 ? WRAPPED : [...WRAPPED, "wrap-plain"])
+      for (const id of [...WRAPPED, "wrap-plain", "scrolls"])
         expect(
           Math.abs((seen[phase].heights[id] as number) - (seen.before.heights[id] as number)),
           `${id} ${phase} at ${width}`,
         ).toBeLessThanOrEqual(1);
       // Beside them, code without `wrap` keeps one line on the screen for each of its own.
-      expect(seen[phase].code["scrolls"]?.lines).toHaveLength(5);
+      const lines = seen[phase].code["scrolls"]?.lines ?? [];
+      expect(lines).toHaveLength(5);
+      // As wide in every phase: one size of the text, one width of a tab.
+      for (const [i, line] of lines.entries()) {
+        const first = seen.before.code["scrolls"]?.lines[i];
+        const width = (l: typeof first) => (l ? l.right - l.left : Number.NaN);
+        expect(Math.abs(width(line) - width(first)), `${phase}: ${line.text}`).toBeLessThanOrEqual(
+          1,
+        );
+      }
       expect(seen[phase].code["scrolls"]?.scrolls).toBeGreaterThan(0);
     }
     expect(seen.mounted.code["scrolls"]?.stop).toBe(true);
