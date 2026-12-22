@@ -488,23 +488,31 @@ test.describe("a document from a link", () => {
     expect(await page.locator("iframe").count()).toBe(0);
   });
 
-  test("that came between the pointer going down on Run and its release is refused; the next press runs it", {
+  test("that came during a press of Run is refused, another key pressed or not; the next press runs it", {
     tag: "@cross-browser",
   }, async ({ page }) => {
     await open(page);
-    await page.locator("#a .pg-run").hover();
-    await page.mouse.down();
-    await page.evaluate(() =>
-      (
-        document.getElementById("a") as El & {
-          playground?: { loadText(text: string, options: object): void };
-        }
-      ).playground?.loadText('echo "late"', { provenance: "foreign" }),
-    );
-    await page.mouse.up();
-    await expect(page.locator("#a .pg-output")).toContainText("Could not run: run() was refused");
-    await page.locator("#a .pg-run").click();
-    await expect(page.locator("#a .pg-output")).toContainText('echo "late"');
+    const run = page.locator("#a .pg-run");
+    const output = page.locator("#a .pg-output");
+    for (const by of ["the mouse", "Space"]) {
+      if (by === "Space") await run.focus();
+      else await run.hover();
+      await (by === "Space" ? page.keyboard.down(by) : page.mouse.down());
+      await page.evaluate(
+        (by) =>
+          (
+            document.getElementById("a") as El & {
+              playground?: { loadText(text: string, options: object): void };
+            }
+          ).playground?.loadText(`echo "late for ${by}"`, { provenance: "foreign" }),
+        by,
+      );
+      await page.keyboard.press("Shift");
+      await (by === "Space" ? page.keyboard.up(by) : page.mouse.up());
+      await expect(output).toContainText("Could not run: run() was refused");
+      await run.click();
+      await expect(output).toContainText(`echo "late for ${by}"`);
+    }
   });
 
   test("is admitted by Space held on Run and released there: one press (D158)", {

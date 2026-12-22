@@ -23,8 +23,8 @@
  * already down when the focus came to a control, until it is released (D158). Space clicks when
  * it is released, so its click is judged by its first keydown, if the focus stayed where that
  * was. An agreement is a press that began after its question was on the page. A press is as old as
- * its beginning, the pointer or the key going down: a text that came before the release is not the
- * one the reader pressed for.
+ * its beginning, the pointer or the key going down, whatever else comes before the release
+ * (`began`): a text that came between the two is not the one the reader pressed for.
  *
  * Nothing here runs when the module is imported (the build drops modules without side
  * effects): `startReader()` installs the listener and takes the getters. It refuses to start a
@@ -64,7 +64,10 @@ export type Act = "run" | "activate";
 export interface Press {
   /** The event (a `command`'s own, or the click behind it). */
   readonly event: object;
-  /** When it began: the `timeStamp` of the pointer or the key going down behind a click, else the event's. */
+  /**
+   * When it began: the `timeStamp` of the pointer or the key going down behind a click, else the
+   * event's. `-Infinity` where that cannot be told, so it admits no foreign text (`began`).
+   */
   readonly stamp: number;
   /** The acts the controls on its path name. */
   readonly acts: ReadonlySet<Act>;
@@ -83,6 +86,8 @@ interface Getters {
   stamp: Slot;
   key: Slot | undefined;
   repeat: Slot | undefined;
+  button: Slot | undefined;
+  pointer: Slot | undefined;
   composing: Slot | undefined;
   ctrl: Slot | undefined;
   meta: Slot | undefined;
@@ -134,13 +139,61 @@ export interface Behind {
    * presses nothing until it is released, and the click the browser gives for it names nothing.
    */
   readonly held: boolean;
-  /** The event's `timeStamp`. */
-  readonly stamp: number;
   /** The event's path, its target first. */
   readonly path: readonly unknown[];
 }
 
 let behind: Behind | undefined;
+
+/** A press that began and may still end in a click. */
+interface Begun {
+  /** The `timeStamp` of the pointer or the key going down. */
+  readonly stamp: number;
+  /** What it went down on; of a key held on, what its repeats came to also. */
+  readonly path: readonly unknown[];
+  /** When it came up again, or was up as good as: Enter clicks when it goes down. */
+  up?: number | undefined;
+}
+
+/**
+ * The presses that began (D115), by what went down: a pointer (its id), the mouse's main button
+ * (`"mouse"`: while another button is down, it sends a `mousedown` and no `pointerdown`), Enter and
+ * Space. One ends with its click, with its `pointercancel`, and once it is up when the next pointer
+ * goes down. Nothing else ends it, unlike `behind`: a key, a second finger or the window losing the
+ * focus before the release makes a press no younger.
+ */
+const begun = new Map<unknown, Begun>();
+
+/**
+ * When the press began that a click at `stamp` on `target` ends: with the oldest that went down on
+ * it. Not to be told (`-Infinity`) where a pointer went down elsewhere and its click is still to
+ * come: a tap is clicked where the finger lifts, on what has moved there. Else nothing went down for
+ * it (a button's access key, an assistive tool's activation): it is a press by itself.
+ */
+function began(target: unknown, stamp: number): number {
+  let first = Number.POSITIVE_INFINITY;
+  let last = Number.NEGATIVE_INFINITY;
+  let key = false;
+  let elsewhere = false;
+  for (const [by, press] of begun) {
+    // The click of one that is long up would have come.
+    if (press.up !== undefined && stamp - press.up >= PRESS_MS) begun.delete(by);
+    else if (press.path.includes(target)) {
+      first = Math.min(first, press.stamp);
+      if (press.up !== undefined && press.up >= last) {
+        last = press.up;
+        key = isPressKey(by);
+      }
+    } else if (typeof by === "number")
+      elsewhere ||= press.up !== undefined || stamp - press.stamp < PRESS_MS;
+  }
+  // What came up last made the click. A key's leaves the pointers': a tap's click may still come.
+  for (const [by, press] of begun)
+    if (press.up !== undefined && isPressKey(by) === key && press.path.includes(target))
+      begun.delete(by);
+  // `last` is still itself where nothing that went down on the target came up.
+  return elsewhere && last < 0 ? last : Math.min(first, stamp);
+}
 
 /**
  * The element whose focus is not the reader's (D157): the browser put it there for the reader's
@@ -367,7 +420,7 @@ function onDispatch(event: Event): void {
     const target = path[0];
     const stamp = Reflect.apply(g.stamp, event, []) as number;
     if (type === "pointerdown") {
-      behind = { pointer: true, press: false, held: false, stamp, path };
+      behind = { pointer: true, press: false, held: false, path };
       if (lent !== undefined && path.includes(lent)) lent = undefined;
       return;
     }
@@ -385,8 +438,7 @@ function onDispatch(event: Event): void {
           : undefined;
       return;
     }
-    const began = type === "click" && ownClick(before, target) ? before?.stamp : undefined;
-    const recorded = record(event, type, path, began ?? stamp);
+    const recorded = record(event, type, path, type === "click" ? began(target, stamp) : stamp);
     if (!recorded) return;
     const onLent = lent !== undefined && path.includes(lent);
     let held = false;
@@ -396,7 +448,16 @@ function onDispatch(event: Event): void {
       if (down.has(key) && down.get(key) !== target) stale.add(key);
       held = isPressKey(key) && (repeat || stale.has(key));
       if (isPressKey(key) && !down.has(key)) down.set(key, target);
-      behind = { pointer: false, press: isPressKey(key) && !onLent && !held, held, stamp, path };
+      behind = { pointer: false, press: isPressKey(key) && !onLent && !held, held, path };
+      if (isPressKey(key)) {
+        const first = repeat ? begun.get(key) : undefined;
+        const on = first?.path ?? [];
+        begun.set(key, {
+          stamp: first?.stamp ?? stamp,
+          path: on.includes(target) ? on : [...on, ...path],
+          up: isSpace(key) ? undefined : stamp,
+        });
+      }
       if (isSpace(key) && !held) space = behind;
     }
     // What the browser gave the target names nothing, nor the click a held key gives, and neither
@@ -419,10 +480,41 @@ function onDispatch(event: Event): void {
   }
 }
 
+/** Enter or Space came up at `stamp` (`begun`): Space clicks now, Enter did when it went down. */
+function released(key: string, stamp: number): void {
+  const press = begun.get(key);
+  if (press && isSpace(key)) press.up = stamp;
+  else begun.delete(key);
+}
+
+/** The pointers and the mouse's main button, down and up (`begun`). The other buttons press nothing. */
+function onPointer(event: Event): void {
+  const g = getters;
+  if (!g) return;
+  try {
+    const type = Reflect.apply(g.type, event, []) as string;
+    if (!trusted(event)) return;
+    const stamp = Reflect.apply(g.stamp, event, []) as number;
+    const mouse = type === "mousedown" || type === "mouseup";
+    const by = mouse ? "mouse" : g.pointer ? Reflect.apply(g.pointer, event, []) : 0;
+    const main = !g.button || Reflect.apply(g.button, event, []) === 0;
+    const press = begun.get(by);
+    if (type === "pointercancel") begun.delete(by);
+    else if (type === "pointerup" || type === "mouseup") {
+      if (press && (main || !mouse)) press.up = stamp;
+    } else if (main) {
+      if (!mouse) for (const [other, { up }] of begun) if (up !== undefined) begun.delete(other);
+      begun.set(by, { stamp, path: event.composedPath() });
+    }
+  } catch {
+    // Not a real event: nothing began.
+  }
+}
+
 /**
- * A key released: it may press again (`stale`). Space released where its first keydown was, the
- * focus not moved since, puts that keydown back behind the click the browser gives now: a Space
- * held past the repeat delay is still one press, its repeats none.
+ * A key released: it may press again (`stale`). The browser clicks for Space now, where one of its
+ * keydowns was, whatever key came between: that click is judged by the first keydown if that was
+ * here and the focus has not moved since, and by a held key otherwise.
  */
 function onKeyup(event: Event): void {
   const g = getters;
@@ -431,15 +523,14 @@ function onKeyup(event: Event): void {
     if (!trusted(event)) return;
     const key = Reflect.apply(g.key, event, []) as string;
     const target = event.composedPath().find(isElement);
-    if (
-      isSpace(key) &&
-      space !== undefined &&
-      !stale.has(key) &&
-      space.path[0] === target &&
-      behind?.held === true
-    )
-      behind = space;
+    // In a text Space clicks nothing: a pointer that went down since keeps what is behind its click.
+    const clicks = target?.localName === "button" || behind?.pointer !== true;
+    if (isSpace(key) && clicks && begun.get(key)?.path.includes(target)) {
+      const own = space !== undefined && !stale.has(key) && space.path[0] === target;
+      behind = own ? space : { pointer: false, press: false, held: true, path: [target] };
+    }
     if (isSpace(key)) space = undefined;
+    released(key, Reflect.apply(g.stamp, event, []) as number);
     down.delete(key);
     stale.delete(key);
   } catch {
@@ -455,6 +546,7 @@ function onBlur(event: Event): void {
   if (event.target !== globalThis) return;
   behind = undefined;
   space = undefined;
+  for (const key of down.keys()) released(key, performance.now());
   down.clear();
   stale.clear();
 }
@@ -487,6 +579,8 @@ export function startReader(): void {
       `Paidia ${first.version} from ${first.tree} runs on this page, and a second copy (${mine.version} from ${mine.tree}) does not start. Load it once: in one bundle, or by script tags from one address, not both`,
     );
   const key = typeof KeyboardEvent === "undefined" ? undefined : KeyboardEvent.prototype;
+  const mouse = typeof MouseEvent === "undefined" ? undefined : MouseEvent.prototype;
+  const pointer = typeof PointerEvent === "undefined" ? undefined : PointerEvent.prototype;
   const command =
     typeof (globalThis as { CommandEvent?: { prototype: object } }).CommandEvent === "undefined"
       ? undefined
@@ -496,6 +590,8 @@ export function startReader(): void {
     stamp: accessor(Event.prototype, "timeStamp") ?? (() => 0),
     key: accessor(key, "key"),
     repeat: accessor(key, "repeat"),
+    button: accessor(mouse, "button"),
+    pointer: accessor(pointer, "pointerId"),
     composing: accessor(key, "isComposing"),
     ctrl: accessor(key, "ctrlKey"),
     meta: accessor(key, "metaKey"),
@@ -516,6 +612,8 @@ export function startReader(): void {
     lent = focused;
   for (const type of ["click", "keydown", "pointerdown", "focusin"] as const)
     document.addEventListener(type, onDispatch, own({ capture: true }));
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "pointercancel"])
+    document.addEventListener(type, onPointer, own({ capture: true }));
   document.addEventListener("keyup", onKeyup, own({ capture: true }));
   addEventListener("blur", onBlur, own({ capture: true }));
   document.addEventListener("command", onCommand, own({ capture: true }));
