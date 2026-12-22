@@ -167,11 +167,20 @@ templates import by path.
 - Any other LSP request (inlay hints, signature help, semantic tokens) goes in `requests`, by
   method, with its capability in `capabilities`.
 - A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and
-  `firstLine`, streams with `emit(items)`, announces steps with `step(name)`, and sees a cancel
-  on `signal`. It returns a status, or a status and items. Each `emit` is one message, or several
-  for a text too long for one: past 1000 a second for a run they wait, and past 16 MiB waiting
-  the run fails. So does a run of more than 20,000 items or 32 Mi characters in all, replaced
-  items counted too (`docs/protocol.md` §4.5). Emit lines in batches, not one by one.
+  `firstLine`, sends what the program prints with `print(stream, text)` and any other item with
+  `emit(items)`, announces steps with `step(name)`, and sees a cancel on `signal`. It returns a
+  status, or a status and items.
+- **What a program prints goes through `ctx.print("stdout", text)`** (or `"stderr"`), at each
+  write, as it comes. Keep no buffer, set no timer, and do not wait for whole lines: the first
+  writes are sent at once, so a program that prints and then hangs has shown its last lines, and
+  a program that prints much is sent in one message each 40 ms, however fast it writes. The page
+  shows one text, wherever the writes were cut. An output with the trigger `change` returns its
+  items too: on `change` the answer's items replace all that was printed or emitted.
+- Each `emit` is one message, or several for a text too long for one: past 1000 a second for a
+  run they wait, and past 16 MiB waiting the run fails. So does a run of more than 20,000 items
+  or 32 Mi characters in all, replaced items counted too (`docs/protocol.md` §4.5). What a program
+  prints on one stream is few items; one that writes to stdout and stderr in turn, line by line,
+  has an item for each line, and fails after 20,000.
 
 **In another language**, write a function `handle(message: string)` and a JavaScript
 glue of a few lines:
@@ -189,6 +198,11 @@ self.addEventListener("message", (e) => instance.handle(e.data));
   `Js.export` and a glue.
 - Haskell: `foreign export javascript "handleMessage"` with GHC's JSFFI; Koka's server, in
   `paidia-dev/languages`, exports the same name.
+
+What a program prints, sent by hand: a `text/x-ansi` item at each write while a run has made few
+(`serve()` counts 500), then the writes gathered into one message each 40 ms. Look at the clock at
+each write, since no timer runs in a worker that computes, and set a timer for the rest. Send
+what waits before any other item, a question to the reader and the answer.
 
 ## 3. Your files
 

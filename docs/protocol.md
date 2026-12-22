@@ -893,11 +893,13 @@ The host validates every item, and treats every string as text, never as markup.
 when both have the same `stream` and neither has a member beside `kind`, `data` and
 `op: "append"`. Send a program's text in pieces cut anywhere, inside an escape sequence or between
 the halves of a surrogate pair too: it reads as if sent at once, on the page, in a stored result
-and in every text form below. Pieces stay apart while another item stands between them, one of the
-other stream among them; when `clear` removes that item, they join. An `id` keeps an item apart.
-Text that an action of an item prints joins what it follows too, unless it has an `id`.
-`text/plain` never joins, since it names no stream: each such item is a text of its own. A host
-older than this rule shows each piece as a block of its own.
+and in every text form below. Send the first writes as they come, so that a program that hangs has
+shown them, and gather later ones, within the limits of §4.5 (`print()` of `serve()` does). Pieces
+stay apart while another item stands between them, one of the other stream among them; when `clear`
+removes that item, they join. An `id` keeps an item apart. Text that an action of an item prints
+joins what it follows too, unless it has an `id`. `text/plain` never joins, since it names no
+stream: each such item is a text of its own. A host older than this rule shows each piece as a
+block of its own.
 
 | Kind | `data` | The host shows |
 |---|---|---|

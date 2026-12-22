@@ -9,7 +9,7 @@
  *   serve({
  *     name: "toy", outputs: [...],
  *     diagnose: (doc) => [...],
- *     produce: { run: async ({ document, emit }) => { emit([...]); return "ok"; } },
+ *     produce: { run: async ({ document, print }) => { print("stdout", "…\n"); return "ok"; } },
  *   });
  */
 import type {
@@ -56,6 +56,7 @@ import {
   validate,
 } from "../protocol/index.ts";
 import { deferred } from "../protocol/methods.ts";
+import { printer, type Stream } from "./print.ts";
 
 export interface Document {
   uri: string;
@@ -171,6 +172,18 @@ export interface ProduceContext {
    * cancelled the run.
    */
   emit(items: Item[]): void;
+  /**
+   * What the program prints, on one of its streams: call it at each write, as it comes. A run's
+   * first writes are sent at once, so a program that prints and then never yields has shown what it
+   * printed; one that prints much is sent in one message each 40 ms, and only what it printed since
+   * the last is lost if it hangs. All of it comes before what `emit` sends next, a `step`, an
+   * `input` that asks, and the run's answer or error. The host shows it as one text, wherever the
+   * writes were cut (docs/protocol.md §5.3), an item for each change of stream: a run may have
+   * 20,000 (§4.5). On `change`, the items the run returns replace what it printed, so it returns that
+   * too. Like `emit`, it throws only once the host has cancelled the run; what it is given after the
+   * run's answer, the host drops.
+   */
+  print(stream: "stdout" | "stderr", text: string): void;
   /**
    * A step of the request begins, named as the reader would name it ("the
    * phrase at line 3"): the host's time limit applies to each step, and a
@@ -369,7 +382,10 @@ interface Run {
   readonly id: Id;
   readonly signal: AbortSignal;
   emit(items: Item[]): void;
+  print(stream: Stream, text: string): void;
   step(name: string): void;
+  /** Sends what the run has printed, before it asks the reader. */
+  flush(): void;
 }
 
 /**
@@ -596,7 +612,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
    * `ctx.input` of one produce (D97): the lines of `stdin` where it holds text, else the reader
    * through the host where it named `input`.
    */
-  const inputOf = (produce: Id, signal: AbortSignal, stdin: string | undefined) => {
+  const inputOf = ({ id: produce, signal, flush }: Run, stdin: string | undefined) => {
     const given = stdin ? stdin.split(/\r?\n/) : undefined;
     if (given?.at(-1) === "") given.pop();
     let waiting = false;
@@ -635,6 +651,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
           else resolve("text" in answer.value ? answer.value.text : null);
         });
         signal.addEventListener("abort", cancelled, { once: true });
+        flush();
         send(
           request(id, METHOD.input.name, {
             request: produce,
@@ -720,7 +737,8 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       return value === null ? null : { contents: { kind: "markdown", value } };
     });
   if (completion) on(METHOD.completion, true, (params) => completion(doc(params), params.position));
-  on(METHOD.produce, true, async (p, { id, emit, step, signal }) => {
+  on(METHOD.produce, true, async (p, ctx) => {
+    const { emit, print, step, signal } = ctx;
     // The server's own output: not `constructor` or `toString` from Object.prototype.
     const outputs = server.produce;
     const run = outputs && Object.hasOwn(outputs, p.output) ? outputs[p.output] : undefined;
@@ -750,14 +768,15 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       ...(p.session === undefined ? {} : { session: p.session }),
       host,
       emit,
+      print,
       step,
       signal,
-      input: inputOf(id, signal, p.stdin),
+      input: inputOf(ctx, p.stdin),
     });
     return settle(produced);
   });
   if (action)
-    on(METHOD.action, true, async (p, { emit, step, signal }) => {
+    on(METHOD.action, true, async (p, { emit, print, step, signal }) => {
       const produced = await action({
         document: doc(p),
         item: p.item,
@@ -765,6 +784,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         args: p.args,
         host,
         emit,
+        print,
         step,
         signal,
       });
@@ -837,15 +857,26 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       if (misfit !== undefined) throw new RpcError(ErrorCodes.InvalidParams, misfit);
       /** What ended the run from inside `emit`: its answer, once the handler returns. */
       let ended: RpcError | undefined;
+      const prints = printer((items) => {
+        ended ??= stream(id, items);
+      });
+      signal.addEventListener("abort", prints.drop, { once: true });
       const run: Run = {
         id,
         signal,
         emit: (items) => {
           if (signal.aborted) throw new Cancelled();
+          prints.flush();
           ended ??= stream(id, items);
         },
+        print: (to, text) => {
+          if (signal.aborted) throw new Cancelled();
+          prints.print(to, text);
+        },
+        flush: prints.flush,
         step: (name) => {
           if (signal.aborted) throw new Cancelled();
+          prints.flush();
           send(notification(METHOD.progress.name, { request: id, step: name.slice(0, 200) }));
         },
       };
@@ -853,7 +884,9 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       let answer: unknown;
       try {
         answer = await handling.handle(params as never, run);
+        prints.flush();
       } catch (error) {
+        prints.flush();
         throw ended ?? error;
       }
       if (ended) throw ended;
