@@ -148,6 +148,8 @@ export interface EngineOptions {
   missing?: (probes: readonly string[]) => readonly string[];
   /** The engine runs foreign code (D105): what a requirement is judged on (D160). */
   foreign?: boolean;
+  /** Its programs may reach outside the frame (`sandbox.network`): no run is sent twice (D180). */
+  network?: boolean;
   /** How this engine gets an isolated frame (D160); absent: it gets none. */
   isolation?: Isolation | undefined;
   /** Which of the package's variants may run (D160); absent: all of them. */

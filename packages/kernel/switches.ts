@@ -111,6 +111,18 @@ export async function networkHooks(
 const said = ({ rules }: Switch<unknown>, values: SwitchValues): string =>
   `the page's sandbox.${rules.id} is ${rules.describe(switchValue(values, rules))}`;
 
+/** The switch whose value opens this page's worker frames in place of the default's, if one is set (D105). */
+const opener = (switches: AnySwitches, values: SwitchValues) =>
+  switches.find(
+    ({ rules }) => rules.hook === "launcher" && rules.loads(switchValue(values, rules)),
+  );
+
+/** Whether a program in this page's worker frames may reach outside them: a switch opens the frames. */
+export const framesReachOut = (
+  switches: AnySwitches = SWITCHES,
+  values: SwitchValues = sandboxSettings(),
+): boolean => opener(switches, values) !== undefined;
+
 /**
  * Why the page's settings let no engine have an isolated frame (D160), if they do: the switch that
  * opens one is off, or another switch has worker frames of its own, and the build makes no document
@@ -120,10 +132,9 @@ export function isolationRefused(
   switches: AnySwitches = SWITCHES,
   values: SwitchValues = sandboxSettings(),
 ): string | undefined {
-  const loads = ({ rules }: Switch<unknown>) => rules.loads(switchValue(values, rules));
   const own = switches.find((s) => s.rules.hook === "isolated");
-  if (own && !loads(own)) return said(own, values);
-  const other = switches.find((s) => s.rules.hook === "launcher" && loads(s));
+  if (own && !own.rules.loads(switchValue(values, own.rules))) return said(own, values);
+  const other = opener(switches, values);
   return other && `${said(other, values)}, and no frame is built for it that is isolated too`;
 }
 

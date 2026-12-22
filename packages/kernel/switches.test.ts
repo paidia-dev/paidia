@@ -20,9 +20,14 @@ vi.mock("../sandbox/threads/page.ts", () => ({
   page: () => ({ isolated: async (policy: string) => ({ isolated: policy }) }),
 }));
 
-const { autorunGate, isolationRefused, networkHooks, openIsolated, rendererAllowed } = await import(
-  "./switches.ts"
-);
+const {
+  autorunGate,
+  framesReachOut,
+  isolationRefused,
+  networkHooks,
+  openIsolated,
+  rendererAllowed,
+} = await import("./switches.ts");
 const host = {} as never;
 
 afterEach(() =>
@@ -68,17 +73,19 @@ describe("the page's side of the switches (D119)", () => {
   });
 
   it("opens an isolated frame by default, and none with threads off or a network list, naming the switch (D160)", async () => {
-    expect(isolationRefused()).toBeUndefined();
+    expect([isolationRefused(), framesReachOut()]).toEqual([undefined, false]);
     expect(await openIsolated(host, "wasm")).toEqual({ isolated: "wasm" });
-    for (const [sandbox, reason] of [
-      [{ threads: "off" }, /sandbox\.threads is off/],
+    for (const [sandbox, reason, reach] of [
+      [{ threads: "off" }, /sandbox\.threads is off/, false],
       [
         { threads: "auto", network: ["https://api.example.org"] },
         /sandbox\.network is .*api\.example/,
+        true,
       ],
     ] as const) {
       configure({ sandbox: { network: [], ...sandbox } });
       expect(isolationRefused()).toMatch(reason);
+      expect(framesReachOut()).toBe(reach);
       await expect(openIsolated(host, "wasm")).rejects.toThrow(reason);
     }
   });

@@ -34,6 +34,7 @@ import { frameSource } from "./frames.ts";
 import { type Allowed, allowedBy, type Isolation } from "./engine/requirements.ts";
 import {
   autorunGate as gate,
+  framesReachOut,
   isolationRefused,
   networkHooks,
   openIsolated,
@@ -338,6 +339,7 @@ export class Registry {
         ahead,
         variants: variants(),
         foreign: isForeign,
+        network: !isForeign && framesReachOut(),
         ...(isForeign ? {} : { isolation: ISOLATION }),
         launch: async (policy, isolated) => {
           await this.#current(entry);

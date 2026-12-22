@@ -282,6 +282,8 @@ your list, and the world's `fetch` passes a listed origin to the browser's with
 - **Foreign code stays at the default.** Code from a link, another user's entry, a
   collaborator or the framed embed's parent runs in an engine of its own, in the default frame with no
   network, even on a page with a list. It cannot reach your listed hosts.
+- **No run starts twice.** Without a list, a run that waited while a stopped one restarted its worker is
+  sent again. With one, its reader is told to press Run again: the program may have reached a host.
 - **A host with no headers** (docs/hosts.md) gets the same list from the frame document's own
   policy, and the escape tests run for it.
 - **A CDN page** that serves no frames of its own adds the list to its `connect-src`:

@@ -215,9 +215,12 @@ export async function runRequest<P extends { output: string }>(
       "the engine was restarted before this run was over: run it again",
       { output: output.id },
     );
-  // An item's action, and a run that names a session, need what the workers' memory held (D145).
+  // An item's action, and a run that names a session, need what the workers' memory held (D145). A
+  // program that reaches outside its frame may have done so before it said anything.
   const repeats =
-    (row as Method) === METHOD.produce && (params as { session?: string }).session === undefined;
+    (row as Method) === METHOD.produce &&
+    (params as { session?: string }).session === undefined &&
+    !me.options.network;
   /** Whether the document changed since the run was first sent. */
   let changed: (() => boolean) | undefined;
   const admit = () => {

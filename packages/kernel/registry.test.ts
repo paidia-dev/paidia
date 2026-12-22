@@ -403,6 +403,26 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     expect(allowed).toEqual([false, true]);
   });
 
+  it("tells the engine of a page with a network list that its programs reach out, foreign code's never (D180)", async () => {
+    const reach: unknown[] = [];
+    replaced.Engine = class {
+      constructor({ network }: { network: unknown }) {
+        reach.push(network);
+        throw new Error("made");
+      }
+    };
+    for (const network of [[], ["https://api.example.org"]]) {
+      const { Registry, configure } = await page();
+      configure({ sandbox: { network } });
+      serveAt({ fits: true });
+      for (const foreign of [false, true]) {
+        const { engine } = await new Registry("https://pin.test/pg/", { foreign }).language("toy");
+        await expect(engine.activate()).rejects.toThrow(/made/);
+      }
+    }
+    expect(reach).toEqual([false, false, true, false]);
+  });
+
   it("gives each choice of variants an engine of its own, foreign code's too (D160)", async () => {
     const chosen: unknown[] = [];
     replaced.Engine = class {

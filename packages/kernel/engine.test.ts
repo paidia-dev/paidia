@@ -16,7 +16,7 @@ import { unknown } from "../protocol/schema.ts";
 import { applyChanges } from "../protocol/text.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { open } from "./connection.ts";
-import { Engine, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
+import { Engine, type EngineOptions, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
 import { FAILURES_BEFORE_PAUSE, STAYED_UP_MS, WORKER_START_MS } from "./engine/workers.ts";
 import { NODE_REQUIREMENTS, readerToken } from "./node.ts";
 import { GRACE_MS, STOP_MS } from "./peer.ts";
@@ -125,6 +125,7 @@ type Heard = {
 function spoken(
   hear: (message: Heard, say: (message: object) => void) => void,
   described: Manifest = manifest(),
+  options: Partial<EngineOptions> = {},
 ) {
   const log: string[] = [];
   const heard: Heard[] = [];
@@ -166,6 +167,7 @@ function spoken(
     launch,
     fetch: fetchFiles,
     missing: () => [],
+    ...options,
   });
   return {
     engine,
@@ -2194,7 +2196,7 @@ describe("a run that is stopped, and those behind it (D180)", () => {
    * A worker that takes its messages up one after the other: a run of a document that says `loop`
    * has no end, and one that says `loop loudly` prints once more each 100 ms. Every other says its text.
    */
-  async function inTurn() {
+  async function inTurn(options: Partial<EngineOptions> = {}) {
     const toy = manifest();
     const outputs = toy.outputs.map((output) => ({ ...output, session: true as const }));
     const texts = new Map<string, string>();
@@ -2223,6 +2225,7 @@ describe("a run that is stopped, and those behind it (D180)", () => {
         if (!busy) say({ id, result: { status: "ok", items: [text(said)] } });
       },
       { ...toy, outputs },
+      options,
     );
     const { engine } = rig;
     await engine.activate();
@@ -2308,8 +2311,10 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     ["one whose document changed since", {}],
     ["one with a file beside its text that changed", {}],
     ["an item's action", { item: "i", action: "a" }],
+    ["one whose program may reach a network", {}],
   ])("sends nothing again of %s", async (what, more) => {
-    const { engine, open, say, heard } = await inTurn();
+    const network = what === "one whose program may reach a network";
+    const { engine, open, say, heard } = await inTurn({ network });
     const { stop } = await looping(engine);
     const row = "action" in more ? METHOD.action : METHOD.produce;
     const sent = () =>
