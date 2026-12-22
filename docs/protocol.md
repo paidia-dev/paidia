@@ -245,7 +245,11 @@ The frame's origin is opaque, and its policy allows no request.
 - **Failure.** If your entry throws, or a promise given to `starting` rejects, or an
   unhandled rejection happens before the worker is ready, the frame tells the host that
   this variant is *unavailable*, and the host tries the next one. Later
-  failures restart the worker (§4.4).
+  failures restart the worker (§4.4). An error in a callback, or a rejection, that nothing catches
+  is no failure if your listener for its event (`error`, `unhandledrejection`) calls
+  `event.preventDefault()`: a runtime for JavaScript prints the program's error there and goes on.
+  Only a browser has these events. Under the conformance kit, and on a remote that runs your worker
+  in Node.js (§3.2), such an error or rejection always ends the worker.
 
 You need no library for this. In TypeScript, `serve({ … })` gives you the loop
 (the npm package `@paidia/worker`, `packages/worker` here). It handles each method by the
@@ -508,8 +512,8 @@ A worker that computes without yielding cannot see a cancel, and that is fine: t
 is the cancel, unless it reads an interrupt word (below). Keep nothing a reader would miss in a worker's memory beyond what replay
 restores.
 
-A worker that fails once it runs (an error it does not catch, a process that ends) is restarted
-at once, also during a replay; so are workers that leave a request past its limit (an editor
+A worker that fails once it runs (an error or a rejection that nothing handles, §3.1; a process that
+ends) is restarted at once, also during a replay; so are workers that leave a request past its limit (an editor
 request after 60 s, an output that does not end after its cancel) or print too much (§4.5). When
 that happens three times with no two minutes of running between, the host does not restart them: it
 stops them and says the failure (`worker-failed`), and the next run or activation starts them

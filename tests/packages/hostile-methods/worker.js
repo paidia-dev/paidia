@@ -1,7 +1,7 @@
 // A package that breaks the protocol (docs/protocol.md) in each way a worker can: the document
 // names the way. What it tries to get onto the page holds the word "forged"; a run that behaves
-// prints how many there were, so a worker that was started again is seen. Written without this
-// repo's libraries.
+// prints how many there were, so a worker that was started again is seen. Other documents name a
+// failure nothing catches. Written without this repo's libraries.
 var documents = {};
 var runs = 0;
 var asked = 0;
@@ -56,6 +56,37 @@ function all(count, then, distinct) {
 }
 function forged(id) {
   tell("playground/items", { request: id, items: [{ kind: "text/plain", data: "forged" }] });
+}
+/**
+ * A run in which nothing catches what `fail` throws or rejects with. The worker's listener for the
+ * event `type` takes it (`preventDefault()`), and `then` goes on while the frame may act on it.
+ */
+function takes(type, fail, then) {
+  return function (id, print) {
+    addEventListener(type, function (event) {
+      event.preventDefault();
+      if (then) setTimeout(then, 100, print);
+    }, { once: true });
+    setTimeout(fail);
+  };
+}
+/** The same, with a listener that only keeps the event from every other one. */
+function leaves(type, fail) {
+  return function () {
+    addEventListener(type, function (event) {
+      event.stopImmediatePropagation();
+    }, { capture: true, once: true });
+    setTimeout(fail);
+  };
+}
+function throws() {
+  throw new Error("thrown");
+}
+function rejects() {
+  Promise.reject(new Error("rejected"));
+}
+function goesOn(print) {
+  print("went on");
 }
 
 var WAYS = {
@@ -207,6 +238,11 @@ var WAYS = {
         items: [{ kind: "text/plain", data: "line " + ++line + "\n" }],
       });
   },
+  "an error it takes": takes("error", throws, goesOn),
+  "a rejection it takes": takes("unhandledrejection", rejects, goesOn),
+  "an error it leaves": leaves("error", throws),
+  "a rejection it leaves": leaves("unhandledrejection", rejects),
+  "a rejection it takes, and no answer": takes("unhandledrejection", rejects),
   // Longer than the 16 MiB a message may have.
   "a long message": function (id, print) {
     tell("playground/items", {

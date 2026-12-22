@@ -4,7 +4,8 @@
  * again for it, and the next Run works. Its requests for a line (D97) are held to the run that
  * asks, one at a time, a plain-text prompt of a bounded length, and the run's hold. Its items'
  * tags are refused unless they lie inside their text, and a tag's detail about foreign code is
- * words only (D95). A run that prints without end is stopped.
+ * words only (D95). A run that prints without end is stopped. A failure nothing catches restarts the
+ * worker, unless the worker's own listener takes it (D147).
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -155,6 +156,33 @@ for (const program of ["an endless print", "an endless print, a message a line"]
     await expect(a.getByText("run 1", { exact: true })).toBeVisible();
     await expect(a.getByText("line 1", { exact: true })).toHaveCount(0);
   });
+
+test("an error or a rejection nothing catches restarts the worker, unless its own listener takes it", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await hostilePage(page);
+  expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: "run 1" });
+  let runs = 1;
+  for (const way of ["an error it takes", "a rejection it takes"])
+    await test.step(`${way}: the run goes on, in the same worker`, async () => {
+      expect(await runOn(page, way)).toMatchObject({ status: "ok", printed: "went on" });
+      runs += 2;
+      expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: `run ${runs}` });
+    });
+  for (const way of ["an error it leaves", "a rejection it leaves"])
+    await test.step(`${way}: the run fails, and the worker is started again`, async () => {
+      expect(await runOn(page, way)).toMatchObject({
+        status: "failed",
+        error: expect.stringContaining("a worker failed"),
+      });
+      expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: "run 1" });
+    });
+  await test.step("a run that takes its failure and never answers meets its time limit", async () => {
+    expect(await runOn(page, "a rejection it takes, and no answer", "run", 500)).toMatchObject({
+      status: "timeout",
+    });
+  });
+});
 
 test("a worker asks for a line only for its own running output, one at a time, with a short plain-text prompt, and not after Stop", {
   tag: "@cross-browser",

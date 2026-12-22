@@ -13,7 +13,9 @@
  * On the control port it says `ready` once the entry ran and every promise
  * it gave `playground.starting` resolved, `unavailable` if it threw or
  * rejected before that, `failed` for an unhandled rejection after, and
- * `refused` for each request the world turned down. The port is
+ * `refused` for each request the world turned down. A rejection whose event
+ * the package's listener prevented is handled, as an error is: the browser
+ * hands the frame no error that a listener here prevented. The port is
  * the bootstrap's alone: the package's code cannot reach it, even through a
  * method it replaces, nor (the script is strict) a function here that speaks
  * on it, so it cannot speak for the frame.
@@ -43,7 +45,7 @@ export interface Boot {
 export function bootstrap(install: typeof InstallWorld): void {
   const scope = self as unknown as Parameters<typeof InstallWorld>[0] & {
     importScripts?: (...urls: string[]) => void;
-    addEventListener(type: string, listener: (event: MessageEvent) => void): void;
+    addEventListener(type: string, listener: (event: MessageEvent) => void, capture?: true): void;
     removeEventListener(type: string, listener: (event: MessageEvent) => void): void;
   };
   const onBoot = (event: MessageEvent) => {
@@ -59,6 +61,7 @@ export function bootstrap(install: typeof InstallWorld): void {
     const dataOf = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data")?.get;
     const apply = Reflect.apply;
     const say = (message: object) => post(message, []);
+    const later = setTimeout; // Taken now, as `post` is.
     const reason = (error: unknown) =>
       error instanceof Error ? (error.stack ?? error.message) : String(error);
     let ready = false;
@@ -137,9 +140,19 @@ export function bootstrap(install: typeof InstallWorld): void {
       ...(native ? { importScripts: (url: string) => native(url) } : {}),
       refused: (what) => say({ type: "refused", what }),
     });
-    scope.addEventListener("unhandledrejection", ((event: PromiseRejectionEvent) => {
-      say({ type: ready ? "failed" : "unavailable", message: reason(event.reason) });
-    }) as unknown as (event: MessageEvent) => void);
+    // First, before any listener of the package can stop the event. Whether one prevented it shows in
+    // a later task: a microtask would run between two listeners.
+    const onRejection = (event: PromiseRejectionEvent) => {
+      later(() => {
+        if (event.defaultPrevented) return;
+        say({ type: ready ? "failed" : "unavailable", message: reason(event.reason) });
+      });
+    };
+    scope.addEventListener(
+      "unhandledrejection",
+      onRejection as unknown as (event: MessageEvent) => void,
+      true,
+    );
 
     const playground = (scope as { playground?: { url(path: string): string } }).playground;
     const load = (async () => {
