@@ -7,7 +7,7 @@
 
 import { type ChainPart, composeChain, usedDocuments } from "../../data/chain.ts";
 import { documentHash, type Prefix } from "../../data/prefix.ts";
-import type { By, Why, WhyDocument } from "../../kernel/index.ts";
+import { type By, isReaderPress, type Why, type WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { type ContextFile, contextKey, isFilePath, PlaygroundError } from "../../protocol/index.ts";
 import {
@@ -256,6 +256,48 @@ export function load(
     me.attach.editor?.markHistory?.();
   }
   provenanceIs(me, provenance);
+}
+
+/**
+ * Makes `text`, which `provenance` wrote, the code, one undo step in an editor that has undo. The
+ * page hears it as the reader's change when `by` is their press, so what it bound to the code
+ * follows (D118), else as the site's. For the document it is a load either way: no edit, and no
+ * reason to call the text the reader's. `said`: see `load`.
+ */
+function replaceCode(
+  me: Parts,
+  text: string,
+  provenance: Provenance,
+  said: boolean,
+  by: By | undefined,
+): void {
+  const was = me.model.code;
+  me.document.nextBy = isReaderPress(by) ? undefined : "host";
+  try {
+    load(me, "host", text, provenance, (editor) => editor.setText(text), said);
+    // With no editor to report it.
+    const now = me.model.code;
+    if (!me.attach.editor && now !== was) {
+      localChange(me, diffText(was, now), now, me.document.nextBy ?? "reader");
+      me.document.made = undefined;
+    }
+  } finally {
+    me.document.nextBy = undefined;
+  }
+}
+
+/** Makes the site's own text the code, for `reset()`: the site says that it wrote it. */
+export function resetCode(me: Parts, by?: By): void {
+  replaceCode(me, me.document.original, "page", true, by);
+}
+
+/**
+ * Makes `text` the code for a control that puts a text in or back (D171): `whose` is what was kept
+ * beside the text. That is no new word on who wrote it, so a text that the page holds as foreign
+ * stays so everywhere else.
+ */
+export function putText(me: Parts, text: string, whose: Provenance, by?: By): void {
+  replaceCode(me, text, whose, false, by);
 }
 
 export function loadText(

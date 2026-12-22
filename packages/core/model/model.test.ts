@@ -2,7 +2,7 @@
  * The model's modules (docs/plan.md D137), each on the kernel's connection over an engine the
  * test drives. What the whole playground does is in `../playground.test.ts`.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { EngineState } from "../../kernel/engine.ts";
 import { readerToken } from "../../kernel/node.ts";
 import type { Item, Manifest } from "../../protocol/index.ts";
@@ -15,7 +15,7 @@ import { lsp } from "../features/lsp.ts";
 import { storage } from "../features/stored.ts";
 import { Highlighter } from "../highlight.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
-import { noStorage, type Program, type Storage } from "../storage.ts";
+import { noStorage, type Program, type Storage, webStorage } from "../storage.ts";
 import { createModel, type Model } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
 import { textSince } from "./since.ts";
@@ -546,7 +546,7 @@ describe("a Reset undone (D171)", () => {
 
   /** A playground of the reader's program `mine` in a site's store that deletes when `forget()` lets it. */
   const stored = async () => {
-    const entries = new Map<string, Program>();
+    const entries = new Map<string, Program & { version?: string }>();
     const asked: (() => void)[] = [];
     const store: Storage = {
       ...noStorage(),
@@ -561,8 +561,10 @@ describe("a Reset undone (D171)", () => {
       },
     };
     const program = (text: string) => ({ language: "toy", files: [{ name: "main", text }] });
-    entries.set("k", { ...program("mine"), provenance: "reader", meta: { title: "T" } });
-    entries.set("other", program("other"));
+    entries.set("k", {
+      ...{ ...program("mine"), provenance: "reader", meta: { title: "T" } },
+      version: "7",
+    });
     const { model } = rig({ storage: store, storageKey: "k" });
     const page = siteEditor();
     model.use(storage);
@@ -575,11 +577,12 @@ describe("a Reset undone (D171)", () => {
       for (const done of asked.splice(0)) done();
       await turn();
     };
-    return { model, page, entries, program, turn, forget, kept: () => entries.get("k") };
+    return { model, page, entries, program, forget };
   };
 
   it("puts the stored entry back at once, as it was, and tells a site's store of no reader", async () => {
-    const { model, page, program, forget, kept } = await stored();
+    const { model, page, entries, program, forget } = await stored();
+    const kept = () => entries.get("k");
     const reset = async () => {
       const done = model.reset();
       await forget();
@@ -601,41 +604,241 @@ describe("a Reset undone (D171)", () => {
     // is a text the site sets meanwhile kept for it.
     const done = model.reset();
     page.type("b");
-    const saved = (await model.feature("storage")).flush();
+    const { flush } = await model.feature("storage");
+    const saved = flush();
     model.code = "other";
     await forget();
     await Promise.all([done, saved]);
     expect(kept()).toMatchObject({ files: [{ text: "ab" }] });
+    // What another tab saves since is neither written over nor deleted.
+    const another = async () => {
+      entries.set("k", program("another"));
+      await flush();
+      await forget();
+      expect(kept()).toEqual(program("another"));
+    };
+    await another();
+    await reset();
+    await another();
+    await model.undoReset();
+    expect(kept()).toEqual(program("another"));
   });
 
-  it("gives way to what the reader did while a slow store still forgot", async () => {
-    type Made = Awaited<ReturnType<typeof stored>>;
-    /** Reset and undone with the store still forgetting, the entry or an edit that waited; then `act`. */
-    const during = async (edit: string, act: (made: Made) => unknown) => {
-      const made = await stored();
-      if (edit) made.page.type(edit);
-      void made.model.reset();
-      await made.turn();
-      void made.model.undoReset();
-      await act(made);
-      await made.forget();
-      await made.forget();
-      return made;
+  it("leaves each kind of store with what the last act asks for, however slow it is", async () => {
+    // A small generator with a seed: the same sequences each time.
+    let seed = 171;
+    const random = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
     };
-    const typed = await during("", async ({ model, page }) => {
-      page.type("?");
-      void (await model.feature("storage")).flush();
+    const pick = <T>(from: readonly T[]): T => from[Math.floor(random() * from.length)] as T;
+    const acts = [
+      ...["type", "type", "type", "reset", "reset", "reset", "undo", "undo", "undo"],
+      ...["flush", "site", "clear", "open", "open and type", "open and back", "another tab"],
+    ] as const;
+    // Each was wrong once.
+    const known: (typeof acts)[number][][] = [
+      ["type", "reset", "reset", "undo"],
+      ["type", "reset", "undo", "reset", "undo"],
+      ["type", "flush", "type", "reset", "reset", "undo"],
+      ["type", "site"],
+      ["open and type", "open"],
+      ["type", "open and back", "type"],
+      ["type", "reset", "undo", "site", "open and back"],
+      ["type", "reset", "another tab", "reset", "undo"],
+      ["type", "reset", "another tab", "undo"],
+    ];
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
     });
-    expect(typed.kept()).toMatchObject({ files: [{ text: "mine?" }] });
-    for (const edit of ["", "!"]) {
-      const again = await during(edit, ({ model }) => void model.reset());
-      expect([again.model.code, again.kept()]).toEqual(["a", undefined]);
-    }
-    const opened = await during("!", ({ model }) => {
-      void model.installed("storage")?.openKey("other", "");
-    });
-    await vi.waitFor(() => expect(opened.model.code).toBe("other"));
-    expect(opened.entries.get("other")).toEqual(opened.program("other"));
+    type Ms = ((call: "load" | "save" | "delete") => number) | "local";
+    /** One sequence on a store whose calls take `ms()`; what is wrong at its end. */
+    const play = async (ms: Ms, given?: (typeof acts)[number][]): Promise<string | undefined> => {
+      const entries = new Map<string, Program>();
+      const answer = async (call: "load" | "save" | "delete") => {
+        const wait = ms === "local" ? 0 : ms(call);
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      };
+      const slow: Storage = {
+        ...noStorage(),
+        load: async (key) => {
+          await answer("load");
+          return entries.get(key);
+        },
+        save: async (key = "", program) => {
+          await answer("save");
+          entries.set(key, program);
+          return { key, updated: "" };
+        },
+        delete: async (key) => {
+          await answer("delete");
+          entries.delete(key);
+        },
+      };
+      const kept = new Map<string, string>();
+      vi.stubGlobal("localStorage", {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => void kept.set(key, value),
+        removeItem: (key: string) => void kept.delete(key),
+      });
+      const store = ms === "local" ? webStorage() : slow;
+      const { model } = rig({ storage: ms === "local" ? "local" : slow, storageKey: "k" });
+      const reader = siteEditor();
+      model.use(storage);
+      const wait = (time: number) => vi.advanceTimersByTimeAsync(time);
+      await wait(3000);
+      await model.attach({} as HTMLElement, { editor: reader.make });
+      const api = await model.feature("storage");
+      // What must hold: the code, the program of each key, and what an undo would give back.
+      let [code, key] = ["a", "k"];
+      const programs: Record<string, string | undefined> = {};
+      let before: { code: string; program: string | undefined } | undefined;
+      const log: string[] = [];
+      const sequence =
+        given ?? Array.from({ length: 3 + Math.floor(random() * 8) }, () => pick(acts));
+      for (const [i, act] of sequence.entries()) {
+        const after = given ? 50 : pick([0, 50, 600, 1100]);
+        log.push(`${act} ${after}`);
+        const type = () => {
+          reader.type(String(i));
+          code += String(i);
+          programs[key] = code;
+          before = undefined;
+        };
+        if (act === "type") type();
+        else if (act === "reset") {
+          void model.reset();
+          if (code !== "a") before = { code, program: programs[key] };
+          else if (before) before.program = programs[key] ?? before.program;
+          code = "a";
+          programs[key] = undefined;
+        } else if (act === "undo") {
+          void model.undoReset();
+          if (before) {
+            code = before.code;
+            programs[key] ??= before.program;
+          }
+          before = undefined;
+        } else if (act === "site") {
+          code = given ? "site" : pick(["site", code]);
+          model.code = code;
+          before = undefined;
+        } else if (act === "clear") {
+          void api.clearStored();
+          programs[key] = undefined;
+          if (before) before.program = undefined;
+        } else if (act === "another tab") {
+          // Once this one's calls are answered: which of two at the same time wins is the store's.
+          await wait(9000);
+          programs[key] = `tab ${i}`;
+          const file = { name: "main", text: `tab ${i}` };
+          void store.save(key, { language: "toy", files: [file] });
+          await wait(3000);
+        } else if (act.startsWith("open")) {
+          const next = key === "k" ? "other" : "k";
+          const typing = act === "open and type";
+          const fallback = typing ? code + String(i) : "a";
+          const opened = [api.openKey(next, fallback)];
+          await wait(after);
+          let open = false;
+          if (act === "open and back") opened.push(api.openKey(key, fallback));
+          else
+            void opened[0]?.then(() => {
+              open = true;
+            });
+          await wait(0);
+          // Until the text of the new key is there, the reader types into the old one's.
+          if (typing && !open) type();
+          let done = false;
+          void Promise.all(opened).then(() => {
+            done = true;
+          });
+          while (!done) await wait(50);
+          if (act !== "open and back") key = next;
+          code = programs[key] ?? fallback;
+          before = undefined;
+        } else void api.flush();
+        await wait(after);
+      }
+      await wait(30_000);
+      const read = async (name: string) => {
+        const entry = store.load(name);
+        await wait(3000);
+        return (await entry)?.files[0]?.text;
+      };
+      const is = [model.code, await read("k"), await read("other")];
+      const want = [code, programs["k"], programs["other"]];
+      model.dispose();
+      return is.join() === want.join()
+        ? undefined
+        : `${log.join(", ")}: ${is.join()}, not ${want.join()}`;
+    };
+    const wrong: string[] = [];
+    for (const [kind, ms] of [
+      ["localStorage", "local"],
+      ["at once", () => 0],
+      ["1.2 s", () => 1200],
+      ["slow to save", (call: string) => (call === "save" ? 1200 : 100)],
+      ["up to 1.2 s", () => random() * 1200],
+    ] as const)
+      for (const given of [...known, ...Array.from({ length: 30 }, () => undefined)]) {
+        const found = await play(ms, given);
+        if (found) wrong.push(`${kind}: ${found}`);
+      }
+    expect(wrong).toEqual([]);
+  });
+
+  it("sends the newest edit at once when the page is left, also beside a save that is not answered yet", async () => {
+    const page = new EventTarget();
+    /** The page is there while the feature looks for it, and not for the kernel, which would keep it. */
+    const inPage = (act: () => void) => {
+      for (const name of ["document", "window"]) vi.stubGlobal(name, page);
+      act();
+      vi.unstubAllGlobals();
+    };
+    const calls: { text: string | undefined; answer: () => void }[] = [];
+    let held: string | undefined;
+    const store: Storage = {
+      ...noStorage(),
+      save: async (key = "", program) => {
+        const text = program.files[0]?.text;
+        await new Promise<void>((answer) => calls.push({ text, answer }));
+        held = text;
+        return { key, updated: "" };
+      },
+    };
+    const { model } = rig({ storage: store, storageKey: "k" });
+    const reader = siteEditor();
+    inPage(() => model.use(storage));
+    await model.attach({} as HTMLElement, { editor: reader.make });
+    const sent = () => calls.map((call) => call.text);
+    const leave = () => page.dispatchEvent(new Event("pagehide"));
+    reader.type("b");
+    leave();
+    expect(sent()).toEqual(["ab"]);
+    reader.type("c");
+    leave();
+    expect(sent()).toEqual(["ab", "abc"]);
+    // The page stayed, and the first save arrives last: the newest is said again after it.
+    calls[1]?.answer();
+    calls[0]?.answer();
+    await vi.waitFor(() => expect(sent()).toEqual(["ab", "abc", "abc"]));
+    calls[2]?.answer();
+    await vi.waitFor(() => expect(held).toBe("abc"));
+    // What the store did not take is given to it again.
+    const { flush } = await model.feature("storage");
+    const { save } = store;
+    store.save = () => {
+      throw new Error("full");
+    };
+    reader.type("d");
+    await flush();
+    store.save = save;
+    leave();
+    expect(sent().at(-1)).toBe("abcd");
+    inPage(() => model.dispose());
   });
 
   it("asks each feature to put back what it took away, the last first", async () => {

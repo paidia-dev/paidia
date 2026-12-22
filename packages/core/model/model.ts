@@ -58,9 +58,10 @@ import {
   documentLayout,
   hidden,
   insertText,
-  load,
   loadStored,
   loadText,
+  putText,
+  resetCode,
   resetStands,
   trust,
   withLineFeeds,
@@ -481,7 +482,7 @@ export class Model extends EventTarget {
     const { document } = this.#m;
     const { original, provenance, beforeReset: earlier } = document;
     const code = this.code;
-    this.#replace(original, "page");
+    resetCode(this.#m);
     // What this Reset replaced can be put back at once (D171). One that changed nothing leaves an
     // earlier one's as it was.
     const replaced = this.code !== code;
@@ -509,7 +510,7 @@ export class Model extends EventTarget {
     if (!before || this.#m.disposed) return false;
     try {
       // Whose the text was is what was kept beside it, never looked up: a stranger's stays theirs.
-      this.#replace(before.code, before.provenance, false);
+      putText(this.#m, before.code, before.provenance);
     } finally {
       // An editor threw, or an extension of the site's kept the text out: it can still be undone.
       if (this.code !== before.code) {
@@ -542,16 +543,6 @@ export class Model extends EventTarget {
     if (!history?.redoable || this.readOnly) return false;
     history.redo();
     return true;
-  }
-
-  /** Makes `text` the code as the site's change, one undo step in an editor. `said`: see `load`. */
-  #replace(text: string, provenance: Provenance, said = true): void {
-    this.#m.document.nextBy = "host";
-    try {
-      load(this.#m, "host", text, provenance, (editor) => editor.setText(text), said);
-    } finally {
-      this.#m.document.nextBy = undefined;
-    }
   }
 
   // ---- queries
