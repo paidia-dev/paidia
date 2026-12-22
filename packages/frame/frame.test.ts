@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { build } from "esbuild";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { success } from "../protocol/index.ts";
 import { serve } from "./frame.ts";
@@ -17,6 +19,16 @@ function fakeWindow(origin: string, ownParent: boolean, policy = "default-src 'n
   self["parent"] = ownParent ? self : parent;
   return { window: self as unknown as Window, told, listeners, parent };
 }
+
+describe("a frame's document", () => {
+  it.each(["main.ts", "render-main.ts"])("holds no schema of a manifest: %s", async (entry) => {
+    const entryPoints = [join(import.meta.dirname, entry)];
+    const { metafile } = await build({ entryPoints, bundle: true, write: false, metafile: true });
+    const inputs = Object.keys(metafile.inputs);
+    expect(inputs.filter((path) => path.endsWith("protocol/schema.ts"))).toHaveLength(1);
+    expect(inputs.filter((path) => path.endsWith("protocol/manifest.ts"))).toEqual([]);
+  });
+});
 
 describe("the frame", () => {
   it("listens only when sandboxed (an opaque origin) and inside a page", () => {

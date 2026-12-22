@@ -115,6 +115,17 @@ export function string(
   );
 }
 
+/**
+ * A path inside a package: relative, forward slashes, no `..`, no scheme; what the host appends to
+ * the package's base URL. `manifest.ts` gives it on. It is here because a sandbox frame checks the
+ * entry it is told to start by it (`frame/messages.ts`), and holds this module and no schema of a
+ * manifest.
+ */
+export const packagePath = string({
+  pattern: /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/,
+  maxLength: 512,
+});
+
 export function number(
   options: { integer?: boolean; minimum?: number; maximum?: number } = {},
 ): Schema<number> {

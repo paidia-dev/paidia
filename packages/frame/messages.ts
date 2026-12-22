@@ -13,7 +13,6 @@
  *   page → frame    start, run, send, interrupt, stop
  *   frame → page    started, unavailable, failed, message, messages, refused
  */
-import { packagePath } from "../protocol/manifest.ts";
 import {
   array,
   boolean,
@@ -23,6 +22,7 @@ import {
   number,
   object,
   optional,
+  packagePath,
   record,
   string,
   union,

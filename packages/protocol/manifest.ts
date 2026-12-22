@@ -17,6 +17,7 @@ import {
   object,
   oneOf,
   optional,
+  packagePath,
   record,
   refine,
   type Schema,
@@ -34,17 +35,10 @@ import { arrangementProblem } from "./parts-check.ts";
  */
 export const MAX_LICENSE_LENGTH: number = 1024;
 
+export { packagePath };
+
 /** A package's id, and every alias: what a code fence names. */
 export const identifier = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
-
-/**
- * A path inside the package: relative, forward slashes, no `..`, no
- * scheme; what the host appends to the package's base URL.
- */
-export const packagePath = string({
-  pattern: /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/,
-  maxLength: 512,
-});
 
 /**
  * The WebAssembly features a variant may need. Each has a probe in the core:
