@@ -311,11 +311,18 @@ keep working on the others. It costs that page:
   from another site (a video, a payment form) without `Cross-Origin-Embedder-Policy`.
 - `window.opener` between it and windows of another origin: sign-in popups may stop working.
 
-`verify` fails a page with a playground that is sent `Cross-Origin-Embedder-Policy` and is not isolated
-by the two headers: the other is missing, or one is sent twice. Such a page pays the cost and has no
-threads in Firefox and WebKit. It also fails a page isolated whole when the directory has no frame for
-threads, since nothing runs there (a warning where a package may run on a remote), and with `--online`
-a page that is not sent what your `_headers` sets of the two.
+`verify` fails a page whose code cannot run:
+
+- one sent `Cross-Origin-Embedder-Policy` without `Cross-Origin-Opener-Policy: same-origin`: it is not
+  isolated, and still loads no frame but the one for threads;
+- one isolated whole, in a directory with no frame for threads.
+
+Each is a warning where a package may run on a remote, and on a page that holds only `<paidia-items>`
+(text items show there, HTML items do not). So is a `Cross-Origin-Embedder-Policy` that no browser
+reads, as two rules that both set it make (`require-corp, require-corp`): the page is not isolated, and
+its frames load. `unsafe-none` is what a browser does without the header, so `verify` takes it as not
+sent, on a frame too. With `--online` it also fails a page that your `_headers` isolates and the
+server does not.
 
 The rendered rules also take the site's `Cross-Origin-Embedder-Policy` and
 `Document-Isolation-Policy` off the frame documents and off the framed embed's page (`embed/`),

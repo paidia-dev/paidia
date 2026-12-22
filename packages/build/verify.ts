@@ -144,6 +144,8 @@ export interface ServedPage extends Served {
   metas: readonly string[];
   /** The one its head begins with. */
   first: string | undefined;
+  /** Whether code runs on it: false where it holds only `<paidia-items>`. */
+  runs: boolean;
   /** What the site's `_headers` sets there, where there is one. */
   file: Sent | undefined;
 }
@@ -314,15 +316,36 @@ const splitPolicies = (value: string): string[] =>
 const headerOf = (headers: Sent, header: string): string | undefined =>
   Object.entries(headers).find(([name]) => name.toLowerCase() === header.toLowerCase())?.[1];
 
+/** A header's one word, without its parameters: a value sent twice (`a, a`) is none (RFC 9651). */
+const wordOf = (value: string | undefined): string | undefined =>
+  /^\s*([a-z-]+)\s*(?:;[^,]*)?$/.exec(value ?? "")?.[1];
+
+/** The values that say what a browser does without the header. */
+const DEFAULTS: Record<string, string> = {
+  [COEP]: "unsafe-none",
+  "Document-Isolation-Policy": "none",
+};
+
+/** A header's value, or `undefined` where it is the browser's default, which changes nothing. */
+function setting(headers: Sent, header: string): string | undefined {
+  const value = headerOf(headers, header);
+  const none = DEFAULTS[header];
+  const says = none === undefined || !value?.split(",").every((one) => wordOf(one) === none);
+  return says ? value : undefined;
+}
+
 /**
- * Whether a page holds a playground, as its HTML shows it: `<paidia-playground>`,
- * `<paidia-items>`, or a code block that `upgrade()` makes one (`pre > code` with a
- * `language-` class) on a page with a module script. An element a script makes is not seen.
+ * Whether code runs on a page, as its HTML shows it: `<paidia-playground>`, or a code block that
+ * `upgrade()` makes one (`pre > code` with a `language-` class) on a page with a module script. An
+ * element a script makes is not seen.
  */
-const holdsPlayground = (html: string): boolean =>
-  /<paidia-(?:playground|items)\b/i.test(html) ||
+const runsCode = (html: string): boolean =>
+  /<paidia-playground\b/i.test(html) ||
   (/<pre\b[^>]*>\s*<code\b[^>]*\bclass\s*=\s*["']?[^"'>]*\blanguage-/i.test(html) &&
     /<script\b[^>]*\btype\s*=\s*["']?module\b/i.test(html));
+
+/** Whether a page holds a playground: one that runs code, or `<paidia-items>`. */
+const holdsPlayground = (html: string): boolean => /<paidia-items\b/i.test(html) || runsCode(html);
 
 // ---- the checks ---------------------------------------------------------------
 
@@ -763,7 +786,7 @@ const frameHeadersCheck: Check = async (loaded) => {
     else if (csp !== undefined && (csp.match(/default-src/g) ?? []).length !== 1)
       findings.push(fail(name, `is served with more than one policy: ${csp.slice(0, 80)}…`));
     for (const header of guarded) {
-      const value = headerOf(headers, header);
+      const value = setting(headers, header);
       if ((host === "none" ? value : csp) !== undefined && value !== want[header])
         findings.push(
           fail(
@@ -923,59 +946,53 @@ const pagesCheck: Check = ({ host, data, pages }) => {
   return findings;
 };
 
-/** A header's one word, without its parameters: a value sent twice (`a, a`) is none (RFC 9651). */
-const wordOf = (value: string | undefined): string | undefined =>
-  /^\s*([a-z-]+)\s*(?:;[^,]*)?$/.exec(value ?? "")?.[1];
+/** The `Cross-Origin-Embedder-Policy` a browser reads that keeps out frames without the header. */
+const embedderOf = (headers: Sent): string | undefined =>
+  ["require-corp", "credentialless"].find((word) => word === wordOf(headerOf(headers, COEP)));
+
+/** Whether a page sent these headers is isolated whole. */
+const isolates = (headers: Sent): boolean =>
+  wordOf(headerOf(headers, COOP)) === "same-origin" && embedderOf(headers) !== undefined;
 
 /**
  * A page with a playground that is sent the headers which isolate it whole (docs/hosts.md,
- * "Threads") gets both, each once: with `Cross-Origin-Embedder-Policy` alone it is not isolated and
- * still loads no frame but the isolated ones. What `_headers` sets of them the server sends, and on
- * a page isolated whole the directory has frames that load.
+ * "Threads") gets both: with `Cross-Origin-Embedder-Policy` alone it is not isolated and still loads
+ * no frame but the isolated ones. One that `_headers` isolates is isolated by what the server sends,
+ * and the directory has frames that load there. It fails where no code can run; a page of items
+ * alone, or one whose code a remote may run, is a warning.
  */
 const isolatedPagesCheck: Check = (loaded) => {
   const findings: Finding[] = [];
   const why = noIsolation(loaded);
+  const remote = loaded.manifests.some(({ manifest }) => remoteMayRun(manifest));
   let isolated = 0;
-  for (const { path, headers, file } of loaded.pages) {
+  for (const { path, headers, file, runs } of loaded.pages) {
     if (headers === undefined) continue;
-    const name = `page ${path}`;
-    const [opener, embedder] = [COOP, COEP].map((header) => headerOf(headers, header));
-    const other = [COOP, COEP].filter((header) => {
-      const set = file && headerOf(file, header);
-      return set !== undefined && set !== headerOf(headers, header);
-    });
-    const whole =
-      wordOf(opener) === "same-origin" &&
-      ["require-corp", "credentialless"].includes(wordOf(embedder) ?? "");
-    for (const header of other)
+    const check = `page ${path}`;
+    const warn = (message: string) => findings.push({ check, ok: true, warning: true, message });
+    /** A page that loads no frame a variant without threads needs, for the reason `message` gives. */
+    const noFrame = (message: string) => {
+      if (!runs) warn(`${message}: an item that needs a frame, HTML, is not drawn there`);
+      else if (remote) warn(`${message}: code runs only on a remote`);
+      else findings.push(fail(check, `${message}: no playground on it can run`));
+    };
+    const sent = (header: string) => `${header}: ${headerOf(headers, header) ?? "none"}`;
+    if (isolates(headers)) {
+      isolated++;
+      if (why !== undefined)
+        noFrame(`is isolated whole, where only a frame sent ${COEP} loads, and ${why}`);
+    } else if (file !== undefined && isolates(file))
       findings.push(
-        fail(
-          name,
-          `is sent ${header}: ${headerOf(headers, header) ?? "none"}, and _headers sets ${headerOf(file ?? {}, header)}`,
-        ),
+        fail(check, `is isolated by _headers, and is sent ${sent(COOP)} and ${sent(COEP)}`),
       );
-    if (whole) isolated++;
-    else if (other.length === 0 && embedder !== undefined && wordOf(embedder) !== "unsafe-none")
-      findings.push(
-        fail(
-          name,
-          `is sent ${COEP}: ${embedder} and ${COOP}: ${opener ?? "none"}, which do not isolate it: that takes require-corp and same-origin, each once`,
-        ),
+    else if (embedderOf(headers) !== undefined)
+      noFrame(
+        `is sent ${sent(COEP)} and ${sent(COOP)}, which do not isolate it (that takes require-corp and same-origin) and keep out every frame without the first`,
       );
-    if (whole && why !== undefined) {
-      const message = `is isolated whole, where only a frame sent Cross-Origin-Embedder-Policy loads, and ${why}`;
-      findings.push(
-        loaded.manifests.some(({ manifest }) => remoteMayRun(manifest))
-          ? {
-              check: name,
-              ok: true,
-              warning: true,
-              message: `${message}: code runs only on a remote`,
-            }
-          : fail(name, `${message}: no playground on it can run`),
+    else if (setting(headers, COEP) !== undefined)
+      warn(
+        `is sent ${sent(COEP)}, which no browser reads (it takes require-corp, once): it is not isolated`,
       );
-    }
   }
   if (isolated > 0 && findings.length === 0)
     findings.push(ok("isolated pages", `${isolated} pages isolated whole, by both headers`));
@@ -1063,10 +1080,11 @@ async function* pagesOf({ site, dir, base, prefix }: Files) {
   }
 }
 
-/** The policies a page's HTML holds. */
-const policiesOf = (html: string) => ({
+/** What the checks read of a page's HTML. */
+const readPage = (html: string) => ({
   metas: pageMetaPolicies(html),
   first: firstMetaPolicy(html),
+  runs: runsCode(html),
 });
 
 /** What is sent, and what was found in reading it. */
@@ -1085,7 +1103,7 @@ async function servedByFiles(files: Files): Promise<Reading> {
   const pages: ServedPage[] = [];
   for await (const { html, path } of pagesOf(files)) {
     const headers = known ? headersAt(path, rules ?? []) : undefined;
-    pages.push({ path, headers, file: headers, ...policiesOf(html) });
+    pages.push({ path, headers, file: headers, ...readPage(html) });
   }
   return { documents, pages, findings: [] };
 }
@@ -1138,11 +1156,11 @@ async function servedByServer(files: Files, origin: string): Promise<Reading> {
     for (const url of urls) {
       const { headers, body, problem, failed } = await ask(url);
       const html = body?.toString("utf8") ?? "";
-      if (holdsPlayground(html)) return { path, headers, file, ...policiesOf(html) };
+      if (holdsPlayground(html)) return { path, headers, file, ...readPage(html) };
       problems.push(problem ?? "is answered with no playground on it: another version is live");
       if (failed) break;
     }
-    return { path, headers: undefined, file, ...policiesOf(""), problem: problems[0] };
+    return { path, headers: undefined, file, ...readPage(""), problem: problems[0] };
   };
   const pages: Promise<ServedPage>[] = [];
   for await (const { path, urls } of pagesOf(files)) pages.push(page(path, urls));

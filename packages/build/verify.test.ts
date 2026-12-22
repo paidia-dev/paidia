@@ -415,15 +415,48 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
         /^page \/page\/: is sent Cross-Origin-Embedder-Policy: require-corp and Cross-Origin-Opener-Policy: none, which do not isolate it/,
       ),
     ]);
-    // Two rules that both set it join to a value no browser reads.
-    expect(
-      await of(`\n/p*\n  Cross-Origin-Embedder-Policy: require-corp\n${ISOLATED}`, threads),
-    ).toContainEqual(expect.stringMatching(/^page .*: require-corp, require-corp and /));
     expect(await of(ISOLATED)).toEqual([
       expect.stringMatching(
         /^page \/page\/: .* no frame that carries it: no playground on it can run$/,
       ),
     ]);
+  });
+
+  it("fails no page or embed page whose code or items still show", async () => {
+    const embedder = (value: string) => `\n/*\n  Cross-Origin-Embedder-Policy: ${value}\n`;
+    const of = async (lines: string, page?: string, build: Parameters<typeof site>[1] = {}) => {
+      const root = await site((parts) => {
+        parts.page = page ? parts.page.replace(/<paidia-playground.*/, page) : parts.page;
+        // Before the directory's rules, which take the header off its own documents.
+        parts.headers = `${lines}${parts.headers}`;
+      }, build);
+      return (await verifySite(root, { base: "/paidia/" }))
+        .filter((f) => !f.ok || f.warning)
+        .map((f) => `${f.ok ? "warns" : "fails"} ${f.check}: ${f.message}`);
+    };
+    // The browser's own default says nothing, on a page, a frame or the embed page.
+    const added = await embedOptions();
+    const both = await site((parts) => {
+      parts.headers += embedder("unsafe-none");
+    }, added);
+    expect(await failures(both)).toEqual([]);
+
+    const remote = await echoPackage((source) => {
+      for (const worker of source.workers as Worker[]) worker.remote = { build: "0".repeat(64) };
+    });
+    const items = '<paidia-items type="application/json">[]</paidia-items>';
+    const alone = embedder("require-corp");
+    const cases: [string, string | undefined, Parameters<typeof site>[1], RegExp][] = [
+      [ISOLATED, items, {}, /: an item that needs a frame, HTML, is not drawn there$/],
+      [alone, items, {}, /: an item that needs a frame, HTML, is not drawn there$/],
+      [alone, undefined, { packages: [remote] }, /: code runs only on a remote$/],
+      // No browser reads the value of two rules, so the page is not isolated, and its frames load.
+      [`${alone}${ISOLATED}`, undefined, {}, /require-corp, require-corp, which no browser reads/],
+    ];
+    for (const [lines, page, build, words] of cases)
+      expect(await of(lines, page, build)).toEqual([
+        expect.stringMatching(new RegExp(`^warns page /page/: .*${words.source}`)),
+      ]);
   });
 });
 
@@ -559,7 +592,7 @@ describe("what the live site answers (--online)", () => {
         headers.delete("Cross-Origin-Opener-Policy");
         headers.delete("Cross-Origin-Embedder-Policy");
       }),
-      /^page \/page\/: is sent Cross-Origin-(Opener|Embedder)-Policy: none, and _headers sets (same-origin|require-corp)$/,
+      /^page \/page\/: is isolated by _headers, and is sent Cross-Origin-Opener-Policy: none and Cross-Origin-Embedder-Policy: none$/,
     ],
     [
       "puts another policy on a page",
