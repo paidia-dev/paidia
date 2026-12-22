@@ -68,6 +68,7 @@ import {
   sessionIs,
   syncForCheck,
   syncHeadless,
+  turn,
 } from "./session.ts";
 import { featureSlice, refresh, touched } from "./state.ts";
 import type { PlaygroundOptions, RemoteState } from "./types.ts";
@@ -586,6 +587,7 @@ function port(me: Parts): CorePort {
           const l = me.session.conn;
           return l !== undefined && hasLanguageServer(me, l) && asksServer(me);
         },
+        asked: () => turn(me),
         state: (next: "off" | "starting" | "ready" | "failed", error?: unknown) => {
           sessionIs(me, next);
           if (next === "failed" && error !== undefined) me.session.engineError ??= asError(error);

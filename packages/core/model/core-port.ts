@@ -141,6 +141,11 @@ export interface ServerLink {
    * asked (D113, D125).
    */
   wanted(): boolean;
+  /**
+   * The page asks the server something, which counts as the reader's turn to the editor (D178): a
+   * server that waited for it starts, if the engine runs. Resolves once it is there or did not come.
+   */
+  asked(): Promise<void>;
   /** What the session says of itself (`state.server`); with `failed`, `error` is why. */
   state(next: "off" | "starting" | "ready" | "failed", error?: unknown): void;
   /** The session takes the document over: the model's own, opened without a session, is closed at the worker. */

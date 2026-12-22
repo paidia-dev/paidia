@@ -538,8 +538,9 @@ describe("the core's own features", () => {
     >();
     expectTypeOf<ServerEngine["link"]>().toEqualTypeOf<LspLink>();
     expectTypeOf<keyof ServerLink>().toEqualTypeOf<
-      "wanted" | "state" | "closeHeadless" | "foreign"
+      "wanted" | "asked" | "state" | "closeHeadless" | "foreign"
     >();
+    expectTypeOf<ServerLink["asked"]>().toEqualTypeOf<() => Promise<void>>();
   });
 
   it("autorun: the switch's rules on the model's facts, and the run it starts", () => {

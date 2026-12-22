@@ -529,6 +529,12 @@ export async function connect(me: Parts, l: Connection): Promise<void> {
   ]);
 }
 
+/** The page asks the language server something (D178): one that waited for that starts, if the engine runs. */
+export async function turn(me: Parts): Promise<void> {
+  const l = me.session.conn;
+  if (l?.state.kind === "ready") await connect(me, l).catch(() => {});
+}
+
 /**
  * The engine's language-server side for this playground (`CorePort.server`, D85, D113): the
  * session's link, under this playground's reason and the kernel's admission, and the engine's one
