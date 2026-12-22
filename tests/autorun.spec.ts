@@ -6,8 +6,8 @@
  * which `tests/remote.spec.ts` runs beside its remote.
  *
  * The default page carries marked blocks and the ways a marked block must not run: a script's
- * later `value`, a share link, a stored entry and a package from a directory the site did not
- * list. Save-Data is set through the page's
+ * later `value`, a share link, a stored entry, a stranger's file beside the code and a package from
+ * a directory the site did not list. Save-Data is set through the page's
  * `navigator.connection`, which only Chromium has: the others get one defined, as the rule
  * reads it. A directory built with `--autorun off` refuses every mark, and an engine started
  * ahead of the reader (`preload`, D175), whose two rows are here too.
@@ -121,6 +121,13 @@ test("a marked block runs once when near, the next after it, and the others show
   expect(await started(page, "shared")).toBe(false);
 
   // Far from the viewport it waits; scrolled near, it runs, and each ran only once.
+  await page.locator("#beside").evaluate(async (el) => {
+    const model = await (el as unknown as { ready: Promise<{ use(f: object): unknown }> }).ready;
+    const files = [{ name: "lib/x", text: "", provenance: "foreign" }];
+    type Host = { document: { contribute(get: () => object): unknown } };
+    const install = (host: Host) => host.document.contribute(() => ({ files }));
+    model.use({ name: "acme.file", install });
+  });
   row("a marked block far from the viewport", await outcome(page, "far", false));
   expect(await started(page, "far")).toBe(false);
   await page.locator("#far").scrollIntoViewIfNeeded();
@@ -129,6 +136,7 @@ test("a marked block runs once when near, the next after it, and the others show
   await expect(page.locator("#edited .pg-run")).toBeVisible();
   await page.waitForTimeout(1000);
   row("the page's text changed before the element loaded", await outcome(page, "edited", true));
+  row("a stranger's file beside a marked block", await outcome(page, "beside", true));
   expect((await runs(page)).filter((entry) => entry.endsWith(":on")).sort()).toEqual(
     ["far:on", "first:on", "last:on", "second:on"].sort(),
   );

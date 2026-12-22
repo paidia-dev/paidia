@@ -1344,6 +1344,8 @@ const autorunPage = (script: string) =>
     marked("far", ' editor="none" autorun', 'echo "far"'),
     // Changed by a script before its chunk loads, which is near the viewport: not the markup's text.
     marked("edited", ' editor="none" autorun', 'echo "markup"'),
+    // A feature puts a stranger's file beside it before it is near.
+    marked("beside", ' editor="none" autorun', 'echo "beside"'),
     "</main></body>",
     "</html>",
     "",

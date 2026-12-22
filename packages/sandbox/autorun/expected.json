@@ -10,6 +10,7 @@
     "a share link": "refused",
     "a stored entry": "refused",
     "a foreign package's marked block": "refused",
+    "a stranger's file beside a marked block": "refused",
     "Save-Data": "refused",
     "sandbox.autorun off": "refused",
     "an engine started ahead of the reader": "starts, told nothing",
@@ -23,6 +24,7 @@
     "the reader's stdin in a marked block on a remote": "asks",
     "the reader's option in a marked block on a remote": "asks",
     "an output that follows the code after an autorun on a remote": "asks",
+    "a file the page changed after an autorun on a remote": "asks",
     "a program's request for a line in a marked block on a remote": "eof"
   }
 }

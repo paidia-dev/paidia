@@ -572,6 +572,19 @@ test("autorun on a remote: the page's own text runs near the viewport with no qu
   await expect(page.locator("#far .pg-output")).toContainText('echo "far"');
   expect(sockets).toHaveLength(2);
 
+  // A file the page puts beside a text that ran is no part of that run: the reader's press asks.
+  const second = page.locator("#second");
+  await second.evaluate((el) => {
+    (el as unknown as { files: object[] }).files = [{ name: "lib/x", text: "CHANGED FILE" }];
+  });
+  await second.locator(".pg-run").click();
+  await expect(second.locator(".pg-remote")).toBeVisible();
+  await page.waitForTimeout(500);
+  row(
+    "a file the page changed after an autorun on a remote",
+    sent.some((frame) => frame.includes("CHANGED FILE")) ? "sent" : "asks",
+  );
+
   // The reader's edit is theirs: their press asks, and nothing of it is sent before they agree.
   await near.scrollIntoViewIfNeeded();
   await near.locator(".cm-content").click();
@@ -589,6 +602,8 @@ test("autorun on a remote: the page's own text runs near the viewport with no qu
   await expect(near.locator(".pg-output")).toContainText('echo "near" EDITED');
   // The frames are watched: the agreed text is among them, the others never.
   expect(sent.join()).toContain("EDITED");
+  await second.locator(".pg-run").click();
+  await expect.poll(() => sent.join()).toContain("CHANGED FILE");
   expect(sent.join()).not.toMatch(/from the (link|store)/);
 });
 
