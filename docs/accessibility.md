@@ -4,8 +4,8 @@ For a site's author who has to say how a page meets WCAG 2.2: what a playground 
 and AA, criterion by criterion, which test holds it, and what is left to the site.
 
 - **The claim is the site's.** WCAG is claimed for whole pages, and a playground is a part of one.
-- **What to claim.** Of the 37 criteria that apply, a playground meets 26, meets 3 in part, and
-  8 have no test. A page that shows what a row marked *partly* names does not meet that criterion.
+- **What to claim.** Of the 37 criteria that apply, a playground meets 28, meets 3 in part, and
+  6 have no test. A page that shows what a row marked *partly* names does not meet that criterion.
   Avoid it as the last column says, or name it in your statement.
 - **How it is checked.** Tests press the keys and run axe-core in Chromium, Firefox and WebKit, with
   the default look. The contrast of the default look and of the theme presets is also computed from
@@ -28,11 +28,11 @@ that way, and no test would tell if it stopped. T1 to T50 are [the tests](#the-t
 | 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | | |
 | 1.4.1 Use of Color (A) | met | A problem says "Error" or "Warning", in the editor's tooltip and list and in an output. The error stream has a line at its start. Inserted, deleted and marked lines have a bar, the first two `+` and `-` too, and a marked word a line below it and a hidden word before it. What is linked to a pointed part has a line too. | T3, T23, T25, T37, T42, T43, T45, T48 | Keep these signs in a sheet of your own. |
 | 1.4.3 Contrast (Minimum) (AA) | met | The code and the playground's words reach 4.5:1 on the code's ground and on each tint: the current line, marked, inserted, deleted, linked and checked code, bands, and selected text. A program's coloured text does on the ground of an output. This holds in the default look and each preset. The hidden code that the reader opens has no opacity. | T1, T25, T34, T35, T41, T45 | Keep your own colours at 4.5:1: the theme builder ([styling.md](styling.md)) shows the ratios. Set `color-scheme` on a dark page. A program that sets a text's ground and colour chooses their contrast. |
-| 1.4.4 Resize Text (AA) | not tested | Text grows with the page's. At 200 % in a window 1000 px wide, no word of a toolbar or tab is cut (measured in Chromium). | | Leave zooming on in the viewport tag. |
+| 1.4.4 Resize Text (AA) | met | Text grows with the page's. At 200 % in a window 1000 px wide, no word is cut (tested in English). | T26 | Leave zooming on in the viewport tag. |
 | 1.4.5 Images of Text (AA) | not tested | A playground draws its own words as text. | | A package's picture may hold words: see 1.1.1. |
 | 1.4.10 Reflow (AA) | met | At 320 px the page does not scroll sideways: long lines scroll in the code's box, or wrap with `wrap`, and a wide table or graph scrolls in its own box. Until the first run, the size of the download is on Run at every width, below the label in a narrow playground. | T8, T26, T50 | Set `wrap` unless the line breaks of the code matter. |
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1 in the default look and each preset. | T34, T35, T36 | Keep `--pg-focus` and `--pg-accent` at 3:1. |
-| 1.4.12 Text Spacing (AA) | not tested | With the spacing the criterion asks for, no word of a toolbar or tab is cut, 1000 and 320 px wide (measured in Chromium). | | |
+| 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 | |
 | 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the output. The pointer need not move. | T33, T49 | |
 | 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists and terms work by key. A part of an output that links to the code marks it on focus, and Enter or Space scrolls to it. A table or a graph wider than its output is a tab stop while it is, and the arrow keys scroll it. | T1, T3, T6, T9, T16, T26, T28, T33, T43 | |
 | 2.1.2 No Keyboard Trap (A) | met | Tab indents in the editor; Escape, then Tab, leaves it, and its description says so. With Vim's keys it says "Escape twice", as insert mode takes the first. A tooltip that is open under the pointer takes an Escape too, and closes. | T1, T6, T10 | An editor of your own must let the keyboard out too. |
@@ -43,7 +43,7 @@ that way, and no test would tell if it stopped. T1 to T50 are [the tests](#the-t
 | 2.4.3 Focus Order (A) | met | The list of problems, the search and the full window give the focus back; a server's question takes it when a press raised it; Reset keeps it, and so does Run during a run, when a press does nothing. Stop gives it to Run as the run ends. | T3, T11, T16, T30, T31 | A button of your own in `<paidia-control name="run">` is `disabled` during a run and loses the focus. So does a `<paidia-control name="stop">` that your sheet hides after the run. |
 | 2.4.4 Link Purpose (In Context) (A) | met | A problem's code that is a link names the host it opens. | T23, T24 | Give a cell that others build on a `label`: links to it show that text. |
 | 2.4.6 Headings and Labels (AA) | met | Buttons and fields are named for what they do, and the code's field after its language ("Python code"). | T6, T20 | Put a heading before a playground. Where a page has several, give each a `label`. |
-| 2.4.7 Focus Visible (AA) | met | A ring shows the focus. Tested on the code's box, not on the buttons. | T4 | Keep the ring in a sheet of your own (`--pg-focus`). |
+| 2.4.7 Focus Visible (AA) | met | A ring shows the focus, on the code's box, on each control and on each part of an output that takes it. | T4, T26, T43 | Keep the ring in a sheet of your own (`--pg-focus`). |
 | 2.4.11 Focus Not Obscured (Minimum) (AA) | not tested | A playground fixes nothing over the page. Filling the window, it keeps the focus inside (T10). | | A sticky header must not cover what has the focus (`scroll-padding`). |
 | 2.5.2 Pointer Cancellation (A) | met | A press counts when it is released on the button it began on. | T17 | |
 | 2.5.3 Label in Name (A) | met | The name of a button holds the words it shows. | T5, T38 | Change words with `messages`: the name follows. The slot `run-label` changes only what is shown. |

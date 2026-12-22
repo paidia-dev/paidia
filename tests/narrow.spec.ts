@@ -5,7 +5,9 @@
  * and never moves the code (D106), a page's own toolbar and the tabs wrap instead of squeezing their
  * labels, every control is at least 24 px
  * square (WCAG 2.2, 2.5.8) and 44 px tall with a coarse pointer, and code
- * is 16 px there (smaller text makes iOS zoom in on focus).
+ * is 16 px there (smaller text makes iOS zoom in on focus). A box that scrolls sideways is a tab
+ * stop while it does, no word is cut with the text at 200 % or spaced out, and every tab stop shows a
+ * ring (WCAG 2.1.1, 1.4.4, 1.4.12, 2.4.7).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +20,34 @@ test.use({ viewport: { width: 320, height: 640 } });
 
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** The words that a box which does not scroll cuts, in every playground of the page. */
+const cut = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("paidia-playground")].flatMap((el) => {
+      const words: string[] = [];
+      const root = el.shadowRoot as ShadowRoot;
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        const parent = node.parentElement;
+        if (!node.textContent?.trim() || !parent || parent.closest("style, .pg-sr")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const text = range.getBoundingClientRect();
+        // A ghost keeps a button's place for its other word and is not seen.
+        if (!text.width || getComputedStyle(parent).visibility !== "visible") continue;
+        for (let box: Element | null = parent; box; box = box.parentElement) {
+          const { overflowX, overflowY } = getComputedStyle(box);
+          if (/auto|scroll/.test(overflowX + overflowY)) break;
+          if (overflowX === "visible" && overflowY === "visible") continue;
+          const r = box.getBoundingClientRect();
+          if (text.right > r.right + 1 || text.left < r.left - 1 || text.bottom > r.bottom + 2)
+            words.push(`${el.id}: ${node.textContent} in ${box.className}`);
+        }
+      }
+      return words;
+    }),
+  );
 
 /**
  * Lines a button's label takes: the distinct tops of its text. The words of one label may be
@@ -112,6 +142,63 @@ test("fits a 320 px screen before and after a run, with every output open", {
     expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(24);
     expect(box?.width ?? 0, name).toBeGreaterThanOrEqual(24);
   }
+
+  await test.step("every tab stop shows a ring (WCAG 2.4.7)", async () => {
+    await page.evaluate(() => {
+      const start = Object.assign(document.createElement("button"), { textContent: "start" });
+      document.querySelector("main")?.prepend(start);
+      start.focus();
+    });
+    const seen: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      // Out of an editor too.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Tab");
+      const stop = await page.evaluate(async () => {
+        // An editor says a moment later that it has the focus.
+        await new Promise((done) => setTimeout(done, 50));
+        let at = document.activeElement;
+        if (!at?.shadowRoot) return;
+        while (at.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+        const ringed = at.closest(".cm-editor") ?? at;
+        const { outlineStyle, outlineWidth } = getComputedStyle(ringed);
+        const ring = outlineStyle !== "none" && Number.parseFloat(outlineWidth) >= 2;
+        return `${at.getAttribute("class")}: ${ring ? "a ring" : "none"}`;
+      });
+      if (stop === undefined) break;
+      seen.push(stop);
+    }
+    expect(seen.length).toBeGreaterThan(8);
+    expect(seen.filter((stop) => stop.endsWith(": none"))).toEqual([]);
+  });
+
+  await test.step("no word is cut with the text at 200 % or spaced out (WCAG 1.4.4, 1.4.12)", async () => {
+    await page.setViewportSize({ width: 1000, height: 640 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    const size = () =>
+      echo
+        .locator("[part=run-label]")
+        .evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
+    expect(await size()).toBeGreaterThanOrEqual(26);
+    expect(await cut(page)).toEqual([]);
+    expect(await overflow(page)).toBe(0);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "";
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important } p { margin-block-end: 2em !important }",
+      );
+      for (const el of document.querySelectorAll("paidia-playground")) {
+        const root = el.shadowRoot as ShadowRoot;
+        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      }
+    });
+    for (const width of [1000, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      expect(await cut(page), `${width}`).toEqual([]);
+      expect(await overflow(page), `${width}`).toBe(0);
+    }
+  });
 });
 
 test("the toolbar keeps its one row down to 240 px", { tag: "@cross-browser" }, async ({
