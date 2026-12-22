@@ -7,11 +7,11 @@
  * kind, and text with tags (D95), is a view of its own (`items/`), loaded with the first item of
  * its kind.
  */
-import { openEscapeAt, parseAnsi, sgrAt } from "../protocol/ansi.ts";
+import { openEscapeAt, parseAnsi, type Run, sgrAt } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
-import { type Entry, h, outputSink, set } from "./dom.ts";
+import { blocksIn, type Entry, h, frame as nextFrame, set } from "./dom.ts";
 import { siteViews } from "./site-views.ts";
 import { type Linker, linkState, paintBand } from "./linker.ts";
 import type { ItemView } from "./items/types.ts";
@@ -68,11 +68,9 @@ const HOST = { load: () => import("./items/host.ts").then((m) => m.mountItemView
 /** Whether every item is of a kind the base draws. */
 export const plain = (items: readonly Item[]): boolean => items.every(asText);
 
-/** ANSI text as nodes: a span for each run with a style, text for the rest. */
-const drawn = (text: string): (HTMLElement | Text)[] =>
-  parseAnsi(text).map((run) =>
-    run.classes ? h("span", { class: run.classes }, run.text) : document.createTextNode(run.text),
-  );
+/** Text of one style as a node: a span with the style's classes, or text where it has none. */
+const nodeOf = (text: string, classes: string): HTMLElement | Text =>
+  classes ? h("span", { class: classes }, text) : document.createTextNode(text);
 
 /**
  * Whether the cut between `last` and `next`, of one style, is inside a word that may be drawn as a
@@ -80,43 +78,104 @@ const drawn = (text: string): (HTMLElement | Text)[] =>
  * is there, as WebKit shapes each node by itself. Any other text is a node of its own: Firefox
  * tells a screen reader a node that is added, but all of one that grows.
  */
-const goesOn = (last: ChildNode | null, next: ChildNode | undefined): last is ChildNode => {
-  if (!last || !next || (last as HTMLElement).className !== (next as HTMLElement).className)
-    return false;
+const goesOn = (last: ChildNode | null, next: ChildNode): last is ChildNode => {
+  if (!last || (last as HTMLElement).className !== (next as HTMLElement).className) return false;
   const cut = `${last.textContent?.slice(-1)}${next.textContent?.slice(0, 1)}`;
   return !/\s/.test(cut) && /[^!-~]/.test(cut);
 };
 
 /**
- * Draws a text with SGR escapes into `target`, again and again as it grows: only what was added is
- * read and appended (D177), so what is there keeps its nodes and the reader's selection. A text that
- * does not go on from the last one is drawn anew.
+ * How many characters a text that grows draws in one frame, and how many of an item's first text are
+ * there at once (docs/plan.md D181). Both are longer than any escape, so each draws something.
  */
-function ansiSink(target: HTMLElement): (text: string) => void {
+const PER_FRAME = 65_536;
+const AT_ONCE = 262_144;
+
+/** How a kind's text is read: its runs, where it ends inside an escape, the style in force at its end. */
+interface Reading {
+  runs(text: string): Run[];
+  openAt(text: string): number;
+  styleAt(text: string): string;
+}
+const ANSI: Reading = { runs: parseAnsi, openAt: openEscapeAt, styleAt: sgrAt };
+const TEXT: Reading = {
+  runs: (text) => (text ? [{ text, classes: "" }] : []),
+  openAt: () => -1,
+  styleAt: () => "",
+};
+
+/**
+ * Draws a text into `target`, again and again as it grows: only what was added is read and appended
+ * (D177), so what is there keeps its nodes and the reader's selection. A text that does not go on from
+ * the last one is drawn anew. What there is to draw is drawn at once, up to `AT_ONCE` characters of a
+ * new text and `PER_FRAME` a frame of one that grows (D181): the rest follows by frame, and a press is
+ * heard between two of them.
+ */
+function textSink(
+  target: HTMLElement,
+  read: Reading,
+): { update(text: string): void; destroy(): void } {
+  const blocks = blocksIn(target);
+  let text = "";
   /** The text the nodes hold for good, and the style in force at its end, as an escape. */
   let settled = "";
   let style = "";
   /** What comes after it: an escape or a surrogate pair begun, drawn as it is until its rest comes. */
   let open: ChildNode[] = [];
-  return (text) => {
-    for (const node of open) node.remove();
-    if (!text.startsWith(settled)) {
-      target.replaceChildren();
-      settled = style = "";
-    }
-    const added = text.slice(settled.length);
-    const begun = openEscapeAt(added);
+  /** Whether some of `text` is still to be drawn, and how much of it may be in this frame. */
+  let behind = false;
+  let room = PER_FRAME;
+  let cancel: (() => void) | undefined;
+  const draw = (most: number): void => {
+    const added = text.slice(settled.length, settled.length + most);
+    const begun = read.openAt(added);
     const end = begun < 0 ? added.length - (/[\ud800-\udbff]$/.test(added) ? 1 : 0) : begun;
+    behind = settled.length + added.length < text.length;
+    // No room for the escape that comes next, which a whole frame has.
+    if (behind && end === 0) return;
+    for (const node of open) node.remove();
     const more = style + added.slice(0, end);
-    const nodes = drawn(more);
-    const last = target.lastChild;
-    if (goesOn(last, nodes[0]))
-      ((last.firstChild ?? last) as Text).appendData(nodes.shift()?.textContent ?? "");
-    target.append(...nodes);
+    blocks.write(read.runs(more), (into, piece, { classes }) => {
+      const last = into.lastChild;
+      const node = nodeOf(piece, classes);
+      if (goesOn(last, node)) ((last.firstChild ?? last) as Text).appendData(piece);
+      else into.append(node);
+    });
     settled = text.slice(0, settled.length + end);
-    style = sgrAt(more);
-    open = drawn(style + added.slice(end));
-    target.append(...open);
+    style = read.styleAt(more);
+    open = behind
+      ? []
+      : read.runs(style + added.slice(end)).map((run) => nodeOf(run.text, run.classes));
+    blocks.last.append(...open);
+    room -= end;
+  };
+  const grow = () => {
+    if (behind && room > 0) {
+      // Compared once a frame, however often the text grows: a long one takes a while.
+      const grows = settled !== "" && text.startsWith(settled);
+      if (!grows) {
+        blocks.clear();
+        settled = style = "";
+        open = [];
+      }
+      draw(grows ? room : AT_ONCE);
+    }
+    if (behind || room < PER_FRAME)
+      cancel ??= nextFrame(() => {
+        cancel = undefined;
+        // This frame is painted next, with what the updates since the last one drew.
+        grow();
+        room = PER_FRAME;
+      });
+  };
+  return {
+    update(next) {
+      if (next === text) return;
+      text = next;
+      behind = true;
+      grow();
+    },
+    destroy: () => cancel?.(),
   };
 }
 
@@ -128,13 +187,11 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   frame.append(body);
   let current = first;
   let kind: string | undefined;
-  let text:
-    | {
-        content: HTMLElement;
-        sink?: ReturnType<typeof outputSink>;
-        ansi?: ReturnType<typeof ansiSink>;
-      }
-    | undefined;
+  let text: { content: HTMLElement; sink: ReturnType<typeof textSink> } | undefined;
+  const dropText = () => {
+    text?.sink.destroy();
+    text = undefined;
+  };
   let shown: Item | undefined;
   let view: ItemView | undefined;
   let loading: string | undefined;
@@ -170,36 +227,16 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
   frame.addEventListener("focusout", inOrOut(false));
 
   function drawText(item: Item): void {
+    const ansi =
+      item.kind === "text/x-ansi" ? (item.data as { text: string; stream: string }) : undefined;
     if (!text || shown?.kind !== item.kind) {
-      text?.sink?.destroy();
-      const content =
-        item.kind === "text/x-ansi"
-          ? h("pre", {
-              class: `pg-item pg-item-ansi pg-${(item.data as { stream: string }).stream}`,
-              part: "item-ansi",
-            })
-          : h("pre", { class: "pg-item pg-item-text", part: "item-text" });
-      text = {
-        content,
-        ...(item.kind === "text/plain"
-          ? { sink: outputSink(content) }
-          : { ansi: ansiSink(content) }),
-      };
+      dropText();
+      const content = ansi ? h("pre", { part: "item-ansi" }) : h("pre", { part: "item-text" });
+      text = { content, sink: textSink(content, ansi ? ANSI : TEXT) };
       body.replaceChildren(content);
     }
-    if (item.kind === "text/x-ansi") {
-      const data = item.data as { text: string; stream: string };
-      if (shown?.data !== item.data) {
-        text.ansi?.(data.text);
-        set(text.content, "class", `pg-item pg-item-ansi pg-${data.stream}`);
-      }
-    } else {
-      const next = String(item.data);
-      const was = text.sink?.text ?? "";
-      // The first text is there at once, so an item never shows empty; what is added comes by frame.
-      if (was !== "" && next.startsWith(was)) text.sink?.append(next.slice(was.length));
-      else text.sink?.set(next);
-    }
+    set(text.content, "class", `pg-item pg-item-${ansi ? `ansi pg-${ansi.stream}` : "text"}`);
+    text.sink.update(ansi ? ansi.text : String(item.data));
   }
 
   function drawView(item: Item): void {
@@ -207,8 +244,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     if (kind !== item.kind || text) {
       view?.destroy();
       view = undefined;
-      text?.sink?.destroy();
-      text = undefined;
+      dropText();
       body.replaceChildren();
     }
     if (view) {
@@ -303,7 +339,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
     },
     destroy() {
       destroyed = true;
-      text?.sink?.destroy();
+      dropText();
       view?.destroy();
       if (told !== "[]") outer()?.show([]);
     },

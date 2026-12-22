@@ -67,10 +67,15 @@ function apply(style: Style, params: number[]): Style {
 // that the escape and bell characters are written as escapes.
 const ESC = "\u001b";
 const BEL = "\u0007";
-const ESCAPE = new RegExp(
-  `${ESC}\\[([0-9;?]*)([A-Za-z])|${ESC}\\][^${BEL}${ESC}]*(?:${BEL}|${ESC}\\\\)`,
-  "g",
-);
+/**
+ * The most characters between a sequence's start and its end: what goes on for longer is text, or one
+ * that never ends would hold back all that follows. The longest honest one is a link (OSC 8), whose
+ * address terminals bound at about 2000.
+ */
+const LONGEST = 4096;
+const CSI = `${ESC}\\[([0-9;?]{0,${LONGEST}})`;
+const OSC = `${ESC}\\][^${BEL}${ESC}]{0,${LONGEST}}`;
+const ESCAPE = /* @__PURE__ */ new RegExp(`${CSI}([A-Za-z])|${OSC}(?:${BEL}|${ESC}\\\\)`, "g");
 
 /** An SGR escape's parameters as numbers, an empty one as 0. */
 const numbers = (params: string | undefined): number[] =>
@@ -99,7 +104,7 @@ export function sgrAt(text: string): string {
  * An escape sequence `ESCAPE` would read, begun but not ended: an ESC alone, a CSI, or an OSC, which
  * may have the first half of its `ESC \\`.
  */
-const OPEN = /* @__PURE__ */ new RegExp(`${ESC}(?:\\[[0-9;?]*|\\][^${BEL}${ESC}]*${ESC}?)?$`);
+const OPEN = /* @__PURE__ */ new RegExp(`(?:${ESC}|${CSI}|${OSC}${ESC}?)$`);
 
 /**
  * Where `text` ends inside an escape sequence: the index of its ESC, or -1. Cut there, neither part

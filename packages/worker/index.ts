@@ -415,7 +415,7 @@ const PIECE_LENGTH = MAX_MESSAGE_LENGTH / 8;
 /**
  * An item as the pieces it is sent in: itself, or, for a text or ANSI item with a longer text than
  * `PIECE_LENGTH` that only appends (no `id`, `ref` or `actions`), its text cut between code points.
- * An ANSI cut moves before an escape sequence it would split, however long, and each later piece
+ * An ANSI cut moves before an escape sequence it would split, and each later piece
  * starts with the style in force at its cut (`sgrAt`): an older host draws each from the default,
  * in a block of its own, and so does any host an item with a `source`. The pieces of an ANSI item
  * that only prints are one item again on the page (`applyItems`).

@@ -801,6 +801,10 @@
   .pg-item-frame:last-child .pg-item:last-child {
     margin-bottom: 0;
   }
+  /* A part of a long text, whole lines of it (`blocksIn`, docs/plan.md D181). */
+  .pg-block {
+    display: block;
+  }
   .pg-stderr,
   .pg-severity-error,
   .pg-fail {

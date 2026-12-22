@@ -1014,7 +1014,7 @@ block of its own.
 | Kind | `data` | The host shows |
 |---|---|---|
 | `text/plain` | `string` | text |
-| `text/x-ansi` | `{ stream: "stdout" \| "stderr", text }` | text with SGR colours |
+| `text/x-ansi` | `{ stream: "stdout" \| "stderr", text }` | text with SGR colours, without other escape sequences; one of more than 4096 characters is text |
 | `application/vnd.playground.code+json` | `{ language, text, mappings? }` | code highlighted by that package's grammar (`language` is a package id or alias, or `text`). `mappings: { from, to }[]` pairs a range of `text` (`from`) with the document's range it came from (`to`); hovering one highlights the other. |
 | `application/vnd.playground.tree+json` | `{ label, kind?, range?, children? }` | a collapsible tree; a node's `range` highlights the document |
 | `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range? }[], edges: { from, to, label? }[], layout? }` | a graph that the host lays out (`layered`, `tree` or `force`); a node's `range` highlights the document. Self-loops are drawn. |

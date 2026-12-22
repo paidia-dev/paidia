@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The helpers every view is built from (docs/plan.md D118): element builders, setters, a keyed
- * list and an output sink. Internal: the npm package does not export them.
+ * list and the blocks of a long text. Internal: the npm package does not export them.
  *
  * - `h()` and `s()` make an element with `createElement` and `setAttribute`, `textContent` and
  *   listeners. Never `style`, never markup: the one HTML sink is the kernel's `toNodes`.
@@ -9,7 +9,7 @@
  * - `keyedList()` keeps each item's node and moves only the nodes outside the longest run
  *   already in order, with `moveBefore()` where the browser has it (it keeps focus and a frame's
  *   document) and `insertBefore()` elsewhere.
- * - `outputSink()` appends text to the last text node and writes once per animation frame.
+ * - `blocksIn()` cuts a long text into blocks of whole lines, and `frame()` waits for the next frame.
  * - `turning()` makes a button one that its press turns into the way back (D171).
  * - `drawnIn()`, `inside()` and `isOver()` read the tree as it is drawn, through slots and shadow
  *   roots: what an element is in, and whether an event is in something shown over it.
@@ -195,21 +195,64 @@ export function keyedList<T>(
   };
 }
 
-// ---- the output sink
+// ---- a long text
 
-export interface Sink {
-  /** Adds text after what is there; written at the next animation frame. */
-  append(text: string): void;
-  /** Replaces everything. */
-  set(text: string): void;
-  /** Writes what is waiting now. */
-  flush(): void;
-  /** The text now, waiting included. */
-  readonly text: string;
-  destroy(): void;
+/** A block of a long text goes on in another from the next line after this many characters (docs/plan.md D181). */
+const BLOCK = 16_384;
+
+/** A text that grows in blocks of whole lines (`blocksIn`). */
+export interface Blocks {
+  /** The block that grows. */
+  readonly last: HTMLElement;
+  /** Gives `draw` the parts' texts, cut where a block ends, each with the block it goes into. */
+  write<P extends { text: string }>(
+    parts: readonly P[],
+    draw: (into: HTMLElement, piece: string, part: P) => void,
+  ): void;
+  clear(): void;
 }
 
-const frame = (f: () => void): (() => void) => {
+/**
+ * Cuts a text that grows in `target` into blocks of whole lines (D181): a browser lays out all of a
+ * block again when it grows, so of a long text only the last one may. The first stays in `target`
+ * itself, where most texts end.
+ */
+export function blocksIn(target: HTMLElement): Blocks {
+  let last = target;
+  let size = 0;
+  /** `last` holds enough, and ends with a line. */
+  let full = false;
+  return {
+    get last() {
+      return last;
+    },
+    write(parts, draw) {
+      for (const part of parts)
+        for (let rest = part.text; rest; ) {
+          if (full) {
+            last = h("span", { class: "pg-block" });
+            target.append(last);
+            size = 0;
+          }
+          const end = size + rest.length < BLOCK ? 0 : rest.indexOf("\n", BLOCK - size - 1) + 1;
+          const piece = end > 0 ? rest.slice(0, end) : rest;
+          draw(last, piece, part);
+          size += piece.length;
+          full = size >= BLOCK && piece.endsWith("\n");
+          rest = rest.slice(piece.length);
+        }
+    },
+    clear() {
+      target.replaceChildren();
+      last = target;
+      size = 0;
+      full = false;
+    },
+  };
+}
+
+/** Calls `f` at the next animation frame, unless the returned function is called before. */
+export const frame = (f: () => void): (() => void) => {
   if (typeof requestAnimationFrame === "function") {
     const id = requestAnimationFrame(f);
     return () => cancelAnimationFrame(id);
@@ -217,45 +260,6 @@ const frame = (f: () => void): (() => void) => {
   const id = setTimeout(f, 16);
   return () => clearTimeout(id);
 };
-
-/** Text streamed into `target`: appended to its last text node, written once per animation frame. */
-export function outputSink(target: Node): Sink {
-  let written = target.textContent ?? "";
-  let waiting = "";
-  let cancel: (() => void) | undefined;
-  const flush = () => {
-    cancel?.();
-    cancel = undefined;
-    if (waiting === "") return;
-    const last = target.lastChild;
-    if (last && last.nodeType === 3) (last as Text).appendData(waiting);
-    else target.appendChild(document.createTextNode(waiting));
-    written += waiting;
-    waiting = "";
-  };
-  return {
-    append(text) {
-      if (text === "") return;
-      waiting += text;
-      cancel ??= frame(flush);
-    },
-    set(text) {
-      cancel?.();
-      cancel = undefined;
-      waiting = "";
-      written = text;
-      target.textContent = text;
-    },
-    flush,
-    get text() {
-      return written + waiting;
-    },
-    destroy() {
-      cancel?.();
-      cancel = undefined;
-    },
-  };
-}
 
 // ---- a button that is its own way back
 

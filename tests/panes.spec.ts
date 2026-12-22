@@ -3,9 +3,10 @@
  * before and after its playground, with and without controls, styled on its
  * own; `tabs="none"` and a list of outputs on `<paidia-playground>`. An item in
  * a renderer frame gets the page's tokens where it is shown (D13, D140). Text that comes in
- * pieces is one block, whose nodes stay (D177). Parts of an output and groups of outputs (D174).
+ * pieces is one block, whose nodes stay (D177); a long one is cut into blocks of whole lines and
+ * drawn over several frames (D181). Parts of an output and groups of outputs (D174).
  */
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
 test("panes show a playground's outputs wherever they are, and run from their own button", async ({
@@ -193,20 +194,25 @@ test("a renderer frame gets only the reader's own text values, and none if the r
     expect(await tokens(reader), reader).toEqual({ accent: "", fg: "" });
 });
 
-test("text that comes in pieces is drawn as if it came at once, and what is drawn stays", {
-  tag: "@cross-browser",
-}, async ({ page }) => {
+/** An empty page with the elements, for `<paidia-items>` that a test makes itself. */
+async function openItemsPage(page: Page): Promise<void> {
   await servePage(
     page,
-    `${FULL}/pieces-test.html`,
+    `${FULL}/items-test.html`,
     [
       "<!doctype html>",
-      '<html lang="en"><head><meta charset="utf-8"><title>pieces</title>',
+      '<html lang="en"><head><meta charset="utf-8"><title>items</title>',
       '<script type="module" src="/element/define.js"></script></head>',
       "<body><main></main></body></html>",
     ].join("\n"),
   );
-  await page.goto(`${FULL}/pieces-test.html`);
+  await openPage(page, `${FULL}/items-test.html`);
+}
+
+test("text that comes in pieces is drawn as if it came at once, and what is drawn stays", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openItemsPage(page);
   const wrong = await page.evaluate(async () => {
     type Items = HTMLElement & { items: unknown[] };
     // The Arabic word is of letters that join, two of them into one glyph; the emoji is of three.
@@ -273,6 +279,245 @@ test("text that comes in pieces is drawn as if it came at once, and what is draw
     });
   });
   expect(wrong).toEqual([]);
+});
+
+test("a long text is cut into blocks of whole lines, and reads, measures and copies as one", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openItemsPage(page);
+  const wrong = await page.evaluate(async () => {
+    type Items = HTMLElement & { items: unknown[] };
+    const lines = (count: number, line: (i: number) => string) =>
+      Array.from({ length: count }, (_, i) => `${line(i)}\n`).join("");
+    const texts = {
+      short: lines(9000, (i) => `x ${i}`),
+      wrapped: lines(400, (i) => `${i} ${"some words ".repeat(20)}`),
+      // A colour that goes on over the borders, and one word wider than the page.
+      coloured: `\u001b[31m${lines(9000, (i) => (i === 7000 ? "w".repeat(400) : i % 999 ? `r ${i}` : `r \u001b[1mbold ${i}`))}`,
+      "other letters": lines(9000, (i) => `\u03b1\u03b2\t\u6587 ${i}`),
+      // A line longer than a block, and a last one that has no end.
+      "long line": `${"ab ".repeat(20_000)}\n${lines(9000, (i) => `y ${i}`)}end`,
+    };
+    const wrong: string[] = [];
+    const frame = () => new Promise((next) => requestAnimationFrame(() => setTimeout(next)));
+    const texted = (node: Node) => {
+      const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const found: Text[] = [];
+      while (walk.nextNode()) found.push(walk.currentNode as Text);
+      return found;
+    };
+    const look = async (kind: string, name: string, text: string) => {
+      const check = (what: string, got: unknown, want: unknown) => {
+        const [a, b] = [JSON.stringify(got), JSON.stringify(want)];
+        if (a !== b) wrong.push(`${kind}, ${name}: ${what}: ${a}, not ${b}`.slice(0, 300));
+      };
+      const view = document.createElement("paidia-items") as Items;
+      document.querySelector("main")?.append(view);
+      const pre = (of = view) => of.shadowRoot?.querySelector("pre") as HTMLElement;
+      const cut = (of = view) => [...pre(of).querySelectorAll<HTMLElement>(".pg-block")];
+      const item = (text: string) => ({
+        kind,
+        data: kind === "text/plain" ? text : { stream: "stdout", text },
+      });
+      const show = async (upTo: number) => {
+        const piece = text.slice(0, upTo);
+        view.items = [item(piece)];
+        const plain = piece.replaceAll("\u001b[31m", "").replaceAll("\u001b[1m", "");
+        while (pre()?.textContent !== plain) await frame();
+      };
+      await show(1000);
+      check("blocks of a short text", cut().length, 0);
+      for (const part of [0.2, 0.5, 0.9]) await show(Math.ceil(text.length * part));
+
+      // More text goes to the end: only the last block changes, so only it is laid out again.
+      const before = cut().slice(0, -1);
+      let records: MutationRecord[] = [];
+      const changes = new MutationObserver((more) => {
+        records = [...records, ...more];
+      });
+      changes.observe(pre(), { subtree: true, childList: true, characterData: true });
+      await show(text.length);
+      records.push(...changes.takeRecords());
+      changes.disconnect();
+      const blocks = cut();
+      check("several blocks", blocks.length > 1 && records.length > 0, true);
+      check(
+        "a full block that changed",
+        before.findIndex((block) => records.some(({ target }) => block.contains(target))),
+        -1,
+      );
+      check(
+        "a block that ends inside a line",
+        blocks.slice(0, -1).findIndex((block) => !block.textContent?.endsWith("\n")),
+        -1,
+      );
+
+      // The same nodes in one block are as high and as wide, and each block stays where it was
+      // when the reader comes to it.
+      const one = pre().cloneNode() as HTMLElement;
+      for (const node of pre().childNodes)
+        one.append(
+          ...(blocks.includes(node as HTMLElement) ? [...node.childNodes] : [node]).map((child) =>
+            child.cloneNode(true),
+          ),
+        );
+      pre().after(one);
+      const size = (block: HTMLElement) => [block.offsetHeight, block.scrollWidth];
+      check("height and width", size(pre()), size(one));
+      const [first, second] = blocks as [HTMLElement, HTMLElement];
+      const start = () =>
+        Math.round(second.getBoundingClientRect().top - pre().getBoundingClientRect().top);
+      const at = start();
+      for (const block of [second, first]) {
+        block.scrollIntoView();
+        await frame();
+        check("where the second block starts", start(), at);
+        check("height and width in view", size(pre()), size(one));
+      }
+
+      // Given whole, before it is in the page, it is as high at once, and while the reader scrolls.
+      const given = document.createElement("paidia-items") as Items;
+      given.items = [item(text)];
+      view.after(given);
+      while (!pre(given)) await frame();
+      check("blocks of a text given whole", cut(given).length, blocks.length);
+      for (const block of [first, ...cut(given).slice(-1), ...cut(given).slice(0, 1)]) {
+        block.scrollIntoView();
+        await frame();
+        check("height and width of a text given whole", size(pre(given)), size(one));
+      }
+      given.remove();
+
+      // From the end of the first block to the start of the second.
+      const from = texted(first).at(-1) as Text;
+      const to = texted(second)[0] as Text;
+      const root = view.shadowRoot as ShadowRoot & { getSelection?(): Selection };
+      const selection = getSelection() as Selection;
+      selection.setBaseAndExtent(from, from.length - 3, to, 2);
+      await frame();
+      check(
+        "copied",
+        (root.getSelection?.() ?? selection).toString(),
+        from.data.slice(-3) + to.data.slice(0, 2),
+      );
+      selection.removeAllRanges();
+      view.remove();
+    };
+    for (const [name, text] of Object.entries(texts)) {
+      await look("text/x-ansi", name, text);
+      if (name !== "coloured") await look("text/plain", name, text);
+    }
+    return wrong;
+  });
+  expect(wrong).toEqual([]);
+});
+
+test("a text that grows faster than it can be drawn is drawn over several frames", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openItemsPage(page);
+  const wrong = await page.evaluate(async () => {
+    type Items = HTMLElement & { items: unknown[] };
+    const PER_FRAME = 65_536;
+    const wrong: string[] = [];
+    const frame = () => new Promise((next) => requestAnimationFrame(next));
+    const lines = (before: (i: number) => string) =>
+      Array.from({ length: 60_000 }, (_, i) => `${before(i)}x ${i}\n`);
+    const plain = lines(() => "");
+    const cases = {
+      "text/x-ansi": plain,
+      // More than half of it is escapes, so what a frame draws often ends inside one.
+      "text/x-ansi, coloured": lines((i) => `\u001b[0;0;0;0;0;3${i % 8}m`),
+      "text/plain": plain,
+    };
+    for (const [name, text] of Object.entries(cases)) {
+      const kind = name.split(",")[0] as string;
+      const view = document.createElement("paidia-items") as Items;
+      document.querySelector("main")?.append(view);
+      const show = (count: number, before = "") => {
+        const piece = before + text.slice(0, count).join("");
+        view.items = [
+          { kind, data: kind === "text/plain" ? piece : { stream: "stdout", text: piece } },
+        ];
+      };
+      const drawn = () => view.shadowRoot?.querySelector("pre")?.textContent ?? "";
+      show(1);
+      while (drawn() === "") await frame();
+      const steps = [drawn().length];
+      // It goes on growing by a line a frame while most of it is still to come.
+      for (let count = 50_000; drawn().length < plain.slice(0, count).join("").length; ) {
+        show(++count);
+        steps.push(drawn().length);
+        await frame();
+      }
+      const most = Math.max(...steps.map((now, i) => now - (steps[i - 1] ?? now)));
+      if (most > PER_FRAME) wrong.push(`${name}: ${most} characters in a frame`);
+      show(text.length);
+      while (drawn().length < plain.join("").length) await frame();
+      if (drawn() !== plain.join("")) wrong.push(`${name}: not the text`);
+
+      // Another text in its place while some of the first is still to come.
+      show(text.length, text.join(""));
+      show(1);
+      for (let i = 0; i < 4; i++) await frame();
+      if (drawn() !== plain[0]) wrong.push(`${name}: ${drawn().slice(0, 40)}`);
+
+      // One given whole: more of it at once, so that a page seldom grows, and the rest by frame.
+      show(0);
+      show(text.length);
+      const given = [drawn().length];
+      while (drawn().length < plain.join("").length) {
+        await frame();
+        given.push(drawn().length);
+      }
+      const [first = 0, ...rest] = given;
+      if (first <= PER_FRAME || first > 4 * PER_FRAME) wrong.push(`${name}: ${first} at once`);
+      if (rest.some((now, i) => now - (given[i] ?? 0) > PER_FRAME))
+        wrong.push(`${name}: given whole, then ${rest.slice(0, 5)}`);
+      view.remove();
+    }
+    return wrong;
+  });
+  expect(wrong).toEqual([]);
+});
+
+type Finds = { find(text: string): boolean };
+
+test("a long text is found, printed and copied whole", {
+  tag: "@cross-browser",
+}, async ({ page, browserName }) => {
+  await openItemsPage(page);
+  const text = Array.from({ length: 9000 }, (_, i) => `x ${i}\n`).join("");
+  await page.evaluate((text) => {
+    const view = document.createElement("paidia-items") as HTMLElement & { items: unknown[] };
+    view.items = [{ kind: "text/x-ansi", data: { stream: "stdout", text } }];
+    document.querySelector("main")?.append(view, document.createElement("textarea"));
+  }, text);
+  const pre = page.locator("paidia-items pre");
+  await expect.poll(() => pre.evaluate((e) => e.textContent)).toBe(text);
+  expect(await pre.locator(".pg-block").count()).toBeGreaterThan(1);
+
+  // WebKit's `find()` looks into no shadow tree, whatever is in it. Firefox scrolls a moment later.
+  if (browserName !== "webkit") {
+    const find = "x 8765";
+    expect(await page.evaluate((text) => (window as unknown as Finds).find(text), find)).toBe(true);
+    await expect.poll(() => page.evaluate(() => scrollY > innerHeight)).toBe(true);
+  }
+
+  // Every line has a box, also far from the window.
+  for (const media of ["print", "screen"] as const) {
+    await page.emulateMedia({ media });
+    // biome-ignore lint/performance/useDomNodeTextContent: this one leaves out what has no box
+    expect((await pre.innerText()).match(/.+/g)).toEqual(text.match(/.+/g));
+  }
+
+  await pre.evaluate((e) => getSelection()?.setBaseAndExtent(e, 0, e, e.childNodes.length));
+  await page.keyboard.press("ControlOrMeta+c");
+  await page.locator("textarea").focus();
+  await page.keyboard.press("ControlOrMeta+v");
+  // Firefox copies the last line break too, Chromium and WebKit do not.
+  const pasted = async () => (await page.locator("textarea").inputValue()).trimEnd();
+  await expect.poll(pasted).toBe(text.trimEnd());
 });
 
 /** A playground of the package whose run has parts (`tests/packages/parts`), and panes beside it. */
@@ -403,6 +648,46 @@ test("every pane says itself that its run failed or was stopped, and one a run l
   expect(await empty()).toEqual([]);
   // The verdict, the other output that Run makes, was done before: the program did not finish.
   await expect(page.locator("#p .pg-sr[role=status]")).toHaveText("");
+});
+
+test("Stop is heard while a run prints without end, and what it printed is then drawn whole", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/flood-test.html`,
+    partsPage("flood", 'tabs="none"', '<paidia-output for="p" output="run"></paidia-output>'),
+  );
+  await openPage(page, `${FULL}/flood-test.html`);
+  await page.locator("#p .pg-run").click();
+  const pre = page.locator("paidia-output pre");
+  await pre.evaluate((e) => {
+    // What each frame draws: the page hears a press between two of them.
+    const drawn = [e.textContent.length];
+    Object.assign(window, { drawn });
+    new MutationObserver(() => drawn.push(e.textContent.length)).observe(e, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn: number[] }).drawn);
+  await expect.poll(async () => (await drawn()).at(-1)).toBeGreaterThan(500_000);
+  await page.locator("#p .pg-stop").click();
+  await expect(page.locator("paidia-output .pg-output")).toHaveAttribute(
+    "data-status",
+    "cancelled",
+  );
+
+  const all = await page.locator("#p").evaluate((e) => {
+    type Pg = { playground: { output(id: string): { items: { data: { text: string } }[] } } };
+    const { items } = (e as unknown as Pg).playground.output("run");
+    return items.map((item) => item.data.text).join("");
+  });
+  await expect.poll(async () => (await drawn()).at(-1)).toBe(all.length);
+  expect(await pre.evaluate((e) => e.textContent)).toBe(all);
+  const steps = (await drawn()).map((now, i, lengths) => now - (lengths[i - 1] ?? now));
+  expect(Math.max(...steps)).toBeLessThanOrEqual(65_536);
 });
 
 test("a group is one pane with one Run, a named section for each output", {

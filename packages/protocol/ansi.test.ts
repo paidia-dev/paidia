@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { expect, test } from "vitest";
-import { openEscapeAt, sgrAt } from "./ansi.ts";
+import { openEscapeAt, parseAnsi, sgrAt } from "./ansi.ts";
 
 test("sgrAt gives the style in force at the end, from the default", () => {
   expect(sgrAt("a\u001b[1;31mb\u001b[44m")).toBe("\u001b[1;31;44m");
@@ -8,7 +8,7 @@ test("sgrAt gives the style in force at the end, from the default", () => {
   expect(sgrAt("\u001b[31mred\u001b[0m")).toBe("");
 });
 
-test("openEscapeAt finds an escape the text ends inside, however long", () => {
+test("openEscapeAt finds an escape the text ends inside", () => {
   const link = `\u001b]8;;https://example.com/${"a".repeat(200)}`;
   expect(openEscapeAt(`ab${link}`)).toBe(2);
   expect(openEscapeAt(`ab${link}\u001b`)).toBe(2);
@@ -17,4 +17,19 @@ test("openEscapeAt finds an escape the text ends inside, however long", () => {
   expect(openEscapeAt("a\u001b[3")).toBe(1);
   expect(openEscapeAt("a\u001b[31m")).toBe(-1);
   expect(openEscapeAt("a\u001bc")).toBe(-1);
+});
+
+test("an escape that does not end within 4096 characters is text, and holds nothing back", () => {
+  for (const [start, end] of [
+    ["\u001b]0;", "\u0007"],
+    ["\u001b[0;", "m"],
+  ] as const) {
+    const longest = start.padEnd(2 + 4096, "1");
+    expect(openEscapeAt(`ab${longest}`)).toBe(2);
+    expect(parseAnsi(`ab${longest}${end}cd`)).toEqual([{ text: "abcd", classes: "" }]);
+    const endless = `ab${longest}1`;
+    expect(openEscapeAt(endless)).toBe(-1);
+    // Also once its end comes: a text drawn as it grew reads as one drawn whole.
+    expect(parseAnsi(`${endless}${end}`)).toEqual([{ text: `${endless}${end}`, classes: "" }]);
+  }
 });

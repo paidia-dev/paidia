@@ -1,13 +1,15 @@
 // A package whose one run gives items of several sorts (docs/plan.md D174). Each line of its
 // document is a word and a text: `out` and `err` print the text on a stream, `fig` draws a square of
-// that colour, `bad` reports the text at its line, `fail` ends the run with that error, and `wait`
-// keeps it going until it is stopped. The first line a run prints is how often `run` was produced,
-// unless the document says `quiet`. `check` counts the document's words and `tree` its lines, and
-// both fail with the same error. Written without this repo's libraries.
+// that colour, `bad` reports the text at its line, `fail` ends the run with that error, `wait`
+// keeps it going until it is stopped, and `flood` prints numbered lines until then. The first line a
+// run prints is how often `run` was produced, unless the document says `quiet`. `check` counts the
+// document's words and `tree` its lines, and both fail with the same error. Written without this
+// repo's libraries.
 var documents = {};
 var runs = 0;
-/** The request of a run that waits to be stopped. */
+/** The request of a run that waits to be stopped, and the timer of one that prints until then. */
 var waiting;
+var flood;
 function send(message) {
   postMessage(JSON.stringify(message));
 }
@@ -42,6 +44,16 @@ function produce(output, text) {
   });
   return items;
 }
+/** Prints 10,000 lines each 40 ms, as often as `ctx.print` sends for a program that never stops. */
+function prints(request) {
+  var line = 0;
+  flood = setInterval(function () {
+    var text = "";
+    for (var i = 0; i < 10000; i++) text += "line " + line++ + "\n";
+    var item = { kind: ANSI, data: { stream: "stdout", text: text } };
+    send({ jsonrpc: "2.0", method: "playground/items", params: { request: request, items: [item] } });
+  }, 40);
+}
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
   if (m.method === "textDocument/didOpen") {
@@ -53,6 +65,7 @@ addEventListener("message", function (event) {
     return;
   }
   if (m.method === "$/cancelRequest" && m.params.id === waiting) {
+    clearInterval(flood);
     send({ jsonrpc: "2.0", id: waiting, error: { code: -32800, message: "cancelled" } });
     waiting = undefined;
     return;
@@ -68,8 +81,10 @@ addEventListener("message", function (event) {
       },
     });
   if (m.method === "playground/produce") {
-    if (m.params.output === "run" && /^wait/m.test(documents[m.params.textDocument.uri])) {
+    var says = /^(wait|flood)/m.exec(documents[m.params.textDocument.uri]);
+    if (m.params.output === "run" && says) {
       waiting = m.id;
+      if (says[1] === "flood") prints(m.id);
       return;
     }
     try {
