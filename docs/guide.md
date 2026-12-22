@@ -380,7 +380,9 @@ and its statuses (`server:js#1: as server:js`).
 An example in the manifest takes `expected` (the text of what Run prints), `expectedOutputs`
 (`{ <output id>: path }`, the output's text in the form `itemsToText` prints, protocol §5.3; for
 an output of any trigger), `status`, the hidden parts `setup`, `prelude` and `tests`, the files
-beside its code (`files`, a list of `{ path, source }`: its name there, the package's file), and the
+beside its code (`files`, a list of `{ path, source }`: its name there, the package's file; a page
+that lists the example has its code alone, so code that needs the file fails there, in the editor and
+on Run, unless the page gives the file too), and the
 input it runs with: `stdin` (a file's path) and `argv` (a list of strings). The kit composes the
 document (`composeDocument`), sends `firstLine`, passes the tests in `context`, gives the files to a
 worker that names `files` or `documentContext`, and the input to the outputs that take it, so an example is checked as a page would run it. It compares
@@ -420,7 +422,7 @@ try {
 | Name | What |
 |---|---|
 | `startPackage(dir, { variant?, roles?, locale?, timeoutMs?, remote?, features? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold, as in Node's worker threads, where `threads` does, and whose probes pass, with the page's fallback); `remote` (`{ url, token? }`, as the kit's) runs every worker through that remote instead (a loopback one over an engines directory: `startEngineServer` of `@paidia/remote/testing`, `{ url, token: () => server.ticket() }`); a worker with no browser variant runs only so; `features` names the host features a page would and serves them: `checking: true` (`playground/checking`: `pkg.diagnostics` waits while a variant that declares `checking`, or a remote-only worker whose `remote.features` does, says it has ranges left) and `input: [lines]` (each `playground/input` answered with the next line of the one list, shared by every run, then the end of input); without it the host names none |
-| `pkg.open(text, { uri? })` | opens a document and returns its URI; under a URI already open, replaces its text |
+| `pkg.open(text, { uri?, context? })` | opens a document and returns its URI; under a URI already open, replaces its text; `context` is what goes with it for a worker that names `documentContext` (`{ files, firstLine, codeStart, afterLength }`) |
 | `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first |
 | `pkg.diagnostics(uri)` | the diagnostics published since the document was opened, or the next; with `features: { checking: true }` and a variant that declares `checking`, those published once the worker said nothing is left to check |
 | `pkg.unchecked(uri)` | whether the worker's last `playground/checking` of the document names ranges left: what `diagnostics` waits for there. After a `timeout` it tells a worker that still checks from one that published nothing |

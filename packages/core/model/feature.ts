@@ -119,7 +119,8 @@ export interface AfterPart {
 
 /**
  * A file beside the reader's code (D152): a run of a worker that names the feature `files` gets it
- * as a context file of the role `file`, its name the path. The document holds no file. `provenance`
+ * as a context file of the role `file`, its name the path, and one that names `documentContext` is
+ * told it with the document (D179). The document's text holds no file. `provenance`
  * says who wrote it; absent means `foreign`, so a file counts for the engine's place and the
  * admission as a part of the document does (D109, D115).
  */
