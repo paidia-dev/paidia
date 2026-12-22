@@ -114,14 +114,6 @@ many are left (`left`), and `solution`: its `text`, whether it is open (`shown`)
 code now (`used`). `feature("hints")` opens them: `next()` and `showSolution(shown)`. `useSolution()`
 makes the solution the code, and `undoSolution()` gives back what it replaced while `used`.
 
-## Ready ahead of the reader
-
-`await pg.preload("files")` downloads what the next Run would, now; `"engine"` then starts it and
-leaves it waiting, told nothing of the document. Both resolve with whether it is ready, `false` where
-the page or the browser does not let it, and never reject; Run works either way. The option
-`preload` asks for the same behind the page, once it is idle, one playground after the other. What it
-costs your visitors and when not to: [sites.md](sites.md#ready-before-the-reader-gets-there).
-
 `reset()` puts the page's text back, and `undoReset()` what it replaced, while
 `snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry
 (D171). Setting the code (`pg.code = …`) ends that, for a page that several readers share. `reset()`,
@@ -129,6 +121,14 @@ costs your visitors and when not to: [sites.md](sites.md#ready-before-the-reader
 `run()` does: with the reader's press the change is told as theirs. A feature that forgets something
 on a reset (`host.onReset`) returns a function that puts it back, and nothing where there was nothing
 to forget: a function says that the Reset can be undone.
+
+## Ready ahead of the reader
+
+`await pg.preload("files")` downloads what the next Run would, now; `"engine"` then starts it and
+leaves it waiting, told nothing of the document. Both resolve with whether it is ready, `false` where
+the page or the browser does not let it, and never reject; Run works either way. The option
+`preload` asks for the same behind the page, once it is idle, one playground after the other. What it
+costs your visitors and when not to: [sites.md](sites.md#ready-before-the-reader-gets-there).
 
 ## Queries without a view
 
