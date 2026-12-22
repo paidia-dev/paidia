@@ -666,6 +666,12 @@ export function isReaderPress(by: unknown): boolean {
   return now - stamp < PRESS_MS && now - stamp >= -1;
 }
 
+/** When the reader's press behind `by` began (`Press.stamp`); undefined where `by` is none. */
+export function pressBegan(by: unknown): number | undefined {
+  const press = inspect(by);
+  return typeof press === "string" ? undefined : press.stamp;
+}
+
 /** `by` as an event: a framework's synthetic event is read through its `nativeEvent`. */
 export function eventOf(by: unknown): Event | undefined {
   if (typeof Event === "undefined") return undefined;

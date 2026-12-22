@@ -362,10 +362,14 @@ export function mountPlayground(
 
   /** Leaves the window, while the playground fills it (D173); its code loads at the first press. */
   let leave: (() => void) | undefined;
+  let turnedAt = Number.NEGATIVE_INFINITY;
   /** Offered while there is a toolbar to leave by, in a browser with a top layer. */
   const expansion: Expansion = {
     get expanded() {
       return destroyed || bare() || !("popover" in root) ? undefined : leave !== undefined;
+    },
+    get since() {
+      return turnedAt;
     },
     async toggle() {
       if (leave) return leave();
@@ -376,6 +380,7 @@ export function mountPlayground(
         escapes: () => pg.snapshot.keymap === "vim",
         turned(to) {
           leave = to;
+          turnedAt = performance.now();
           parts.toolbar.draw();
           layout();
           offerExpansion(pg, expansion);

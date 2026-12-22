@@ -180,6 +180,23 @@ test("fills the window and goes back: the run, the frames, the focus and the pag
   await button.click();
   await expect(button).toHaveText("Expand");
   expect(await loads.evaluate((seen) => seen.count)).toBe(0);
+
+  await test.step("a press that began before does not turn it back: the reader read the other label", async () => {
+    await button.hover();
+    await page.mouse.down();
+    await page.locator("#far button").press("Enter");
+    await expect.poll(async () => (await look(page)).expanded).toBe(true);
+    await expect(button).toHaveText("Expand");
+    await page.mouse.up();
+    await expect(button).toHaveText("Leave full window");
+    await button.hover();
+    await page.mouse.down();
+    await button.press("Escape");
+    expect((await look(page)).expanded).toBe(false);
+    await page.mouse.up();
+    await expect(button).toHaveText("Expand");
+    expect((await look(page)).expanded).toBe(false);
+  });
 });
 
 test("a control elsewhere on the page expands it, and gets the focus back", {

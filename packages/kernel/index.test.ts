@@ -22,6 +22,7 @@ const KERNEL_EXPORTS = [
   "onConfigure",
   "open",
   "prepareEngine",
+  "pressBegan",
   "serve",
   "settings",
   "siteSettings",

@@ -69,7 +69,7 @@ export type { EngineState } from "./engine.ts";
 export type { Prepared } from "./engine/handle.ts";
 export { prepareEngine } from "./engine/load.ts";
 export type { GrammarSource } from "./grammar.ts";
-export { isReaderPress, PRESS_MS } from "./reader.ts";
+export { isReaderPress, PRESS_MS, pressBegan } from "./reader.ts";
 export { markupText } from "./switches.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
 export {

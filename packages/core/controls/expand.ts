@@ -4,9 +4,10 @@
  * `command="--expand"` press the same thing, and the control is not there where no view offers it
  * (a model on its own, `chrome="none"`, a browser without popovers). Its two labels say what a
  * press does next; it is no `aria-pressed` toggle, whose label would have to stay. Filling the window
- * takes the reader's press (`isReaderPress`), as Copy and Download do; leaving it takes none.
+ * takes the reader's press (`isReaderPress`), as Copy and Download do; leaving it takes none. A press
+ * that began before the window was filled or left does nothing: the other label was read.
  */
-import { isReaderPress } from "../../kernel/index.ts";
+import { isReaderPress, pressBegan } from "../../kernel/index.ts";
 import { type Control, expansionOf } from "./control.ts";
 
 export const expand: Control = {
@@ -18,6 +19,7 @@ export const expand: Control = {
       : { label: t(s.expanded ? "expandLeave" : "expand") },
   async press(pg, event) {
     const view = expansionOf(pg);
-    if (view?.expanded || isReaderPress(event)) await view?.toggle();
+    if (!view || (pressBegan(event) ?? Number.POSITIVE_INFINITY) < view.since) return;
+    if (view.expanded || isReaderPress(event)) await view.toggle();
   },
 };

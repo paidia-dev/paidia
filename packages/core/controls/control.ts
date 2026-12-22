@@ -608,6 +608,8 @@ export function onAcknowledgement(pg: PlaygroundCore, listener: () => void): () 
 export interface Expansion {
   /** Whether the playground fills the window; undefined while the view cannot make it. */
   readonly expanded: boolean | undefined;
+  /** When it last filled the window or left it (`performance.now()`); `-Infinity`: never. */
+  readonly since: number;
   /** Fills the window, or leaves it. */
   toggle(): Promise<void>;
 }

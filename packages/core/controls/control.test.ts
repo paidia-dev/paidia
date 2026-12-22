@@ -819,6 +819,7 @@ describe("the full window, which a playground's view offers (D173)", () => {
       get expanded() {
         return expanded;
       },
+      since: Number.NEGATIVE_INFINITY,
       async toggle() {
         expanded = !expanded;
         offerExpansion(pg, view);
