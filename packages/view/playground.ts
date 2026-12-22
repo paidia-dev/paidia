@@ -56,7 +56,10 @@ export interface PlaygroundViewOptions {
    * these names.
    */
   tabs?: "all" | "none" | readonly string[];
-  /** The built-in controls, in order (default `run stop reset`). */
+  /**
+   * The controls, in order (default `run stop reset`; an exercise's Hint and Solution then have a
+   * row of their own below the code, D172).
+   */
   toolbar?: readonly string[] | undefined;
   /** The colouring the page's `<pre>` came with, for the code it held: a view with no editor keeps it (D112). */
   coloured?: { code: string; tokens: readonly Token[] } | undefined;
@@ -160,24 +163,23 @@ export function mountPlayground(
     title: options.title,
     notice: settings().sandbox.consent === "notice",
   });
+  const draw = (name: string): DrawnControl =>
+    drawControl(name, {
+      pg,
+      translator: t,
+      facts,
+      before: (which) => {
+        if (which === "run") showRunTab();
+      },
+      examples: {
+        list: examples,
+        choose: (example) =>
+          options.onExample ? options.onExample(example) : replaceCode(example),
+      },
+    });
   function control(name: string): DrawnControl {
-    let found = drawn.get(name);
-    if (!found) {
-      found = drawControl(name, {
-        pg,
-        translator: t,
-        facts,
-        before: (which) => {
-          if (which === "run") showRunTab();
-        },
-        examples: {
-          list: examples,
-          choose: (example) =>
-            options.onExample ? options.onExample(example) : replaceCode(example),
-        },
-      });
-      drawn.set(name, found);
-    }
+    const found = drawn.get(name) ?? draw(name);
+    drawn.set(name, found);
     return found;
   }
 
@@ -277,7 +279,7 @@ export function mountPlayground(
   };
 
   // The regions (D140): the input fields of the selected output (D91), and what later rows add.
-  const regions = createRegions(PLACES, regionContext(pg, t), () => layout());
+  const regions = createRegions(PLACES, regionContext(pg, t, draw), () => layout());
 
   // The selected output's pane, and what it watches.
   let pane: { id: string; view: Pane; off: Disposer } | undefined;
@@ -404,6 +406,21 @@ export function mountPlayground(
       acknowledged = "";
       setText(sr, "");
     }
+  }
+
+  /** How many hints were open when last looked at: a new one is said once (D172). */
+  let hinted = pg.snapshot.hints?.shown.length ?? 0;
+  let saidHint = "";
+  function sayHint(open: readonly string[] | undefined): void {
+    const n = open?.length ?? 0;
+    const text = open?.[n - 1];
+    if (n === hinted + 1 && text !== undefined) {
+      acknowledged = "";
+      saidHint = t()("srHint", { n, text });
+      setText(sr, saidHint);
+      // Closed again: the same hint is said when it opens the next time.
+    } else if (n < hinted && sr.textContent === saidHint) setText(sr, "");
+    hinted = n;
   }
 
   /** Arrow keys, Home and End move between the tabs, as the tabs pattern asks. */
@@ -731,12 +748,24 @@ export function mountPlayground(
     tabs: part(tabsSlice, drawTabs),
     regions: part(
       (s) => [
-        ...regions.pick(s, bare() ? undefined : { output: fieldsOf(s), page: options.host, asks }),
+        ...regions.pick(
+          s,
+          bare()
+            ? undefined
+            : {
+                output: fieldsOf(s),
+                page: options.host,
+                asks,
+                toolbar: options.toolbar !== undefined,
+                disabled: options.disabled,
+              },
+        ),
         moves,
       ],
       (values) => regions.draw(values),
     ),
     status: part(statusSlice, drawStatus),
+    hints: part((s) => s.hints?.shown, sayHint),
   };
   /** Every part again: the options or the words changed. */
   const drawAll = () => {

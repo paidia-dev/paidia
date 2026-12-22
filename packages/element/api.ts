@@ -255,7 +255,7 @@ export const API: ElementApi[] = [
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
       tabs: "The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174).",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids.",
-      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`, and \`hint\` and \`solution\` for an exercise that has them; the others only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run.`,
+      toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`, with a row of \`hint\` and \`solution\` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the server has answered, which is when it has started (see \`start\`), so the toolbar never changes its line, and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run.`,
       readonly:
         "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history.",
       editor:
@@ -331,7 +331,7 @@ export const API: ElementApi[] = [
       m(
         "solution",
         "string | undefined",
-        "An exercise's solution, as `<template data-solution>` gives it (D172): the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Set, it wins over the template.",
+        "An exercise's solution, as `<template data-solution>` gives it (D172): the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Only a text of the page's own: another reader's program is shown with `loadText(text, { provenance: 'foreign' })`. Set, it wins over the template.",
       ),
       m(
         "afterCode",
@@ -454,7 +454,7 @@ export const API: ElementApi[] = [
       m(
         "playground-change",
         '{ changes: Change[]; value: string; by: "reader" | "host" }',
-        "The code changed; `by` is who changed it.",
+        "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script and a form's reset are yours.",
       ),
       m(
         "input",
@@ -573,16 +573,37 @@ export const API: ElementApi[] = [
       m(
         "hint",
         "",
-        "The Hint button of an exercise with hints (docs/plan.md D172): in the toolbar the page did not set, or where the page names `hint` in `toolbar`.",
+        "The Hint button of an exercise with hints (docs/plan.md D172): in the row below the code (`hints-bar`), or where the page names `hint` in `toolbar`.",
       ),
       m("hint-label", "", "Hint's label."),
       m("hint-size", "", "What follows Hint's label: how many hints are left."),
       m(
         "solution",
         "",
-        "The Solution button of an exercise with a solution, a toggle: in the toolbar the page did not set, or where the page names `solution` in `toolbar`.",
+        "The Solution button of an exercise with a solution, a toggle: in the row below the code (`hints-bar`), or where the page names `solution` in `toolbar`.",
       ),
       m("solution-label", "", "Solution's label."),
+      m(
+        "hints",
+        "",
+        "An exercise's help below the code, a named group: the row of its controls and what the reader opened (docs/plan.md D172).",
+      ),
+      m(
+        "hints-bar",
+        "",
+        "The row of Hint and Solution below the code, where the page set no `toolbar`.",
+      ),
+      m("hint-list", "", "The hints the reader opened, a numbered list."),
+      m(
+        "solution-diff",
+        "",
+        "The solution while it is open: the lines it changes in the reader's code, with the look of a compare pane (`--pg-ins`, `--pg-del`).",
+      ),
+      m(
+        "use-solution",
+        "",
+        "The button that puts the solution in the editor, and until the code changes again takes it back.",
+      ),
       m("activate", "", "The Activate button, where the page names `activate` in `toolbar`."),
       m("activate-label", "", "Activate's label."),
       m(

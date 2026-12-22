@@ -1,0 +1,321 @@
+/**
+ * An exercise's hints and solution (docs/plan.md D172) in real browsers: `<template data-hint>` and
+ * `<template data-solution>` give the playground a row of two controls below the code (that it moves
+ * nothing is in `narrow.spec.ts`); a hint is said once and focus stays on its button; the solution is drawn as the lines it changes, replaces the code in one undo step and is taken back
+ * by the same button; Reset hides them. The feature's rules are in `core/model/model.test.ts`.
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { FULL, openPage, servePage, shareLink } from "./sites.ts";
+
+const HELP = [
+  "<template data-hint>\n    Read <b>line two</b>.\n      Twice.\n  </template>",
+  "<template data-hint>Change it.</template>",
+  "<template data-solution>\n    echo one\n    echo 2\n  </template>",
+].join("");
+
+const playground = (attributes: string, help: string) =>
+  [
+    `<paidia-playground language="echo" base="/" ${attributes}>`,
+    "<pre><code>echo one\necho two</code></pre>",
+    help,
+    "</paidia-playground>",
+  ].join("");
+
+const page = (body: string, lang = "en", head = "") =>
+  [
+    "<!doctype html>",
+    `<html lang="${lang}"><head><meta charset="utf-8"><title>exercise</title>`,
+    '<link rel="stylesheet" href="/element/static.css">',
+    head,
+    '<script type="module" src="/element/define.js"></script>',
+    `</head><body><main>${body}</main></body></html>`,
+  ].join("");
+
+/** Opens a page of one playground, and gives what the tests read of it. */
+async function open(p: Page, attributes = "", help = HELP, hash = "") {
+  const body = page(playground(`id="p" ${attributes}`, help));
+  await servePage(p, `${FULL}/exercise.html`, body);
+  await openPage(p, `${FULL}/exercise.html${hash}`);
+  const el = p.locator("#p");
+  // The editor is there: CodeMirror's, or the text field of `plain`.
+  await expect(el.getByRole("textbox").first()).toBeVisible();
+  return {
+    el,
+    code: el.locator(".cm-content"),
+    hint: el.getByRole("button", { name: /^Hint/ }),
+    solution: el.getByRole("button", { name: "Solution", exact: true }),
+    region: el.getByRole("group", { name: "Hints and solution" }),
+    said: el.locator('span.pg-sr[role="status"]'),
+    items: el.getByRole("listitem"),
+    diff: el.getByRole("group", { name: "Solution", exact: true }),
+    box: () => el.locator(".pg-editor").boundingBox(),
+  };
+}
+
+/** What the page's script does to the element or its model. */
+const act = (p: Page, source: string) =>
+  p.evaluate(
+    (body) => new Function("el", `return (${body})`)(document.getElementById("p")),
+    source,
+  );
+
+/** The changes the page hears, by who made them, and the element's `input` events. */
+const told = (p: Page) => p.evaluate(() => (window as unknown as { told: string[] }).told);
+const listen = (p: Page) =>
+  act(
+    p,
+    `(window.told = [],
+      el.addEventListener("playground-change", (e) => window.told.push(e.detail.by + ":" + e.detail.value)),
+      el.addEventListener("input", () => window.told.push("input")),
+      undefined)`,
+  );
+
+test("hints open below the code, one a press, each said once, with focus kept on the button", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  const { el, hint, solution, region, items, diff, said, box } = await open(p);
+  await expect(hint).toHaveText(/Hint\s*\(2 left\)/);
+  await expect(solution).toHaveAttribute("aria-pressed", "false");
+  // The row is the region's first line, right below the code.
+  await expect(region.getByRole("button")).toHaveCount(2);
+  const before = await box();
+  expect((await region.boundingBox())?.y).toBe((before?.y ?? 0) + (before?.height ?? 0));
+
+  await hint.focus();
+  await p.keyboard.press("Enter");
+  // The page's words as text, dedented, never as markup.
+  await expect(items).toHaveText(["Read line two.\n  Twice."], { useInnerText: true });
+  await expect(said).toHaveText("Hint 1: Read line two.\n  Twice.");
+  await expect(hint).toHaveText(/\(1 left\)/);
+  await expect(hint).toBeFocused();
+  expect(await box()).toEqual(before);
+
+  await p.keyboard.press("Enter");
+  await expect(items).toHaveCount(2);
+  await expect(said).toHaveText("Hint 2: Change it.");
+  // None is left: the button says so and keeps the focus, also at a press of the mouse.
+  await expect(hint).toHaveText(/\(0 left\)/);
+  await expect(hint).toHaveAttribute("aria-disabled", "true");
+  await p.keyboard.press("Enter");
+  await expect(hint).toBeFocused();
+  await expect(items).toHaveCount(2);
+  await solution.click();
+  await hint.click({ force: true });
+  await expect(hint).toBeFocused();
+  // Another view of the reader's says nothing of a hint again.
+  await expect(said).toHaveText("Hint 2: Change it.");
+  expect(await box()).toEqual(before);
+  const { violations } = await new AxeBuilder({ page: p })
+    .include("#p")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  // Reset hides them, and its undo shows them again.
+  await el.getByRole("button", { name: "Reset" }).click();
+  await expect(items).toHaveCount(0);
+  await expect(diff).toHaveCount(0);
+  await expect(hint).toHaveText(/\(2 left\)/);
+  await act(p, "el.playground.undoReset()");
+  await expect(items).toHaveCount(2);
+  await expect(solution).toHaveAttribute("aria-pressed", "true");
+  // The same hint, closed by the page's new list, is said again.
+  await act(p, "(el.hints = ['Change it.'])");
+  await hint.click();
+  await expect(said).toHaveText("Hint 1: Change it.");
+  await act(p, "(el.hints = ['Change it.', 'More.'])");
+  await expect(said).toHaveText("");
+});
+
+test("the solution is the lines it changes in the reader's code, and the button that puts it there takes it back", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  for (const rung of ["full", "plain"]) {
+    const { el, solution, region, diff, box } = await open(p, `editor="${rung}"`);
+    const value = () => act(p, "el.value");
+    await listen(p);
+    const editor = el.getByRole("textbox").first();
+    await editor.press("ControlOrMeta+End");
+    await p.keyboard.type("!");
+    const before = await box();
+    await solution.click();
+    await expect(diff.locator("ins")).toHaveText(["echo 2"]);
+    await expect(diff.locator("del")).toHaveText(["echo two!"]);
+    await expect(diff.locator(".pg-diff-sign")).toHaveText([" ", "-", "+"]);
+    expect(await box()).toEqual(before);
+
+    // One button in one box, which keeps the focus.
+    const use = region.getByRole("button", { name: "Use the solution" });
+    const undo = region.getByRole("button", { name: "Undo", exact: true });
+    const wide = await use.boundingBox();
+    // A key held down presses once (D171), and what follows waits out a double click.
+    const turned = () => p.waitForTimeout(600);
+    await use.focus();
+    await p.keyboard.down("Enter");
+    await expect(undo).toBeVisible();
+    await turned();
+    await p.keyboard.down("Enter");
+    await p.keyboard.up("Enter");
+    await expect.poll(value).toBe("echo one\necho 2");
+    await expect(region.getByRole("status")).toHaveText("No differences.");
+    await expect(diff.locator("ins, del")).toHaveCount(0);
+    await expect(undo).toBeVisible();
+    expect((await undo.boundingBox())?.width).toBe(wide?.width);
+    // A run does not take the way back away.
+    await el.getByRole("button", { name: /^Run/ }).click();
+    await expect(el.locator(".pg-output")).toContainText("2");
+    await undo.click();
+    await expect(use).toBeVisible();
+    await expect.poll(value).toBe("echo one\necho two!");
+    await expect(diff.locator("ins")).toHaveText(["echo 2"]);
+    // An edit does.
+    await turned();
+    await use.click();
+    await expect(undo).toBeVisible();
+    await editor.press("ControlOrMeta+End");
+    await p.keyboard.type("?");
+    await expect(use).toBeVisible();
+    // The page hears what the reader pressed for as their change, a Reset too, and its own not so.
+    const heard = [
+      ...["echo two!", "echo 2", "echo two!", "echo 2", "echo 2?"],
+      ...["echo two", "echo 2?"],
+    ].flatMap((line) => [`reader:echo one\n${line}`, "input"]);
+    await el.getByRole("button", { name: "Reset", exact: true }).click();
+    await turned();
+    await el.getByRole("button", { name: "Undo reset" }).click();
+    await expect.poll(() => told(p)).toEqual(heard);
+    await act(p, "el.reset()");
+    await expect.poll(async () => (await told(p)).at(-1)).toBe("host:echo one\necho two");
+    // It closed with the Reset, and the toggle closes it.
+    await expect(diff).toHaveCount(0);
+    await solution.click();
+    await expect(diff.locator("ins")).toHaveCount(1);
+    await solution.click();
+    await expect(diff).toHaveCount(0);
+  }
+});
+
+test("a reload finds what the reader wrote, not the solution nobody edited", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  const { el, code, solution } = await open(p, 'storage="local"');
+  await code.press("ControlOrMeta+End");
+  await p.keyboard.type("!");
+  await solution.click();
+  await el.getByRole("button", { name: "Use the solution" }).click();
+  await expect(code).toContainText("echo 2");
+  await p.reload();
+  await expect(code.locator(".cm-line")).toHaveText(["echo one", "echo two!"]);
+});
+
+test("what a press opened is scrolled into the window, and nothing a script opened", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 700, height: 400 });
+  const long = "echo a\n".repeat(30);
+  const { el, hint, solution, items, diff, code } = await open(p);
+  await act(p, `el.value = ${JSON.stringify(long)}`);
+  await expect(code.locator(".cm-line").first()).toHaveText("echo a");
+  await hint.evaluate((b) => b.scrollIntoView({ block: "end", behavior: "instant" }));
+  const y = () => p.evaluate(() => scrollY);
+  const at = await y();
+  // A script of the page's, with no press behind it: the driver's own calls count as one.
+  const active = (value?: boolean) =>
+    p.evaluate((isActive) => {
+      if (isActive === undefined) Reflect.deleteProperty(navigator, "userActivation");
+      else
+        Object.defineProperty(navigator, "userActivation", {
+          value: { isActive },
+          configurable: true,
+        });
+    }, value);
+  await active(false);
+  await act(p, "el.playground.feature('hints').then((h) => h.next())");
+  await expect(items).toHaveCount(1);
+  expect(await y()).toBe(at);
+  await active();
+  await hint.focus();
+  await p.keyboard.press("Enter");
+  await expect(items.last()).toBeInViewport({ ratio: 1 });
+  await solution.press("Enter");
+  await expect(diff.locator(".pg-diff-line").first()).toBeInViewport();
+  await expect(el.getByRole("button", { name: "Use the solution" })).toBeVisible();
+});
+
+test("a pressed control looks pressed, and paper has what is open without a button of it", async ({
+  page: p,
+}) => {
+  const { hint, solution, region, items, diff } = await open(p);
+  const ring = () => solution.evaluate((e) => getComputedStyle(e).boxShadow);
+  expect(await ring()).toBe("none");
+  await hint.click();
+  await solution.click();
+  await expect(diff).toBeVisible();
+  expect(await ring()).not.toBe("none");
+  await p.emulateMedia({ media: "print" });
+  await expect(region.getByRole("button")).toHaveCount(0);
+  await expect(items).toBeVisible();
+  await expect(diff).toBeVisible();
+});
+
+test("a link's program stays foreign with the solution in it, and still runs on a press alone", async ({
+  page: p,
+}) => {
+  const link = `#${shareLink("p", "echo from a link")}`;
+  const { el, code, solution, region } = await open(p, 'share="p"', HELP, link);
+  await expect(code).toContainText("echo from a link");
+  await solution.click();
+  await region.getByRole("button", { name: "Use the solution" }).click();
+  await expect(code.locator(".cm-line")).toHaveText(["echo one", "echo 2"]);
+  expect(await act(p, "el.playground.provenance")).toBe("foreign");
+  expect(await act(p, "el.run().then(() => 'ran', (e) => e.code)")).toBe("foreign-code");
+  await el.getByRole("button", { name: /^Run/ }).click();
+  await expect(el.locator(".pg-output")).toContainText("one");
+});
+
+test("a long program from a link is not compared line by line", async ({ page: p }) => {
+  const link = `#${shareLink("p", "\n".repeat(20_000))}`;
+  const { code, solution, region, diff } = await open(p, 'share="p"', HELP, link);
+  await solution.click();
+  await expect(diff.locator(".pg-diff-line")).toHaveText([/echo one$/, /echo 2$/]);
+  await expect(diff.locator("ins, del")).toHaveCount(0);
+  await expect(region.getByRole("status")).toHaveText("");
+  await region.getByRole("button", { name: "Use the solution" }).click();
+  await expect(code.locator(".cm-line")).toHaveText(["echo one", "echo 2"]);
+  await expect(region.getByRole("status")).toHaveText("No differences.");
+});
+
+test("a toolbar the page set has them where it names them; without any, no chunk is fetched; a changed template counts", async ({
+  page: p,
+}) => {
+  const asked: string[] = [];
+  p.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  const fetched = () => asked.filter((path) => /\/(hints|hints-region|exercise)-/.test(path));
+  const none = await open(p, "", "");
+  await expect(none.el.getByRole("button", { name: /^Run/ })).toBeVisible();
+  await p.waitForLoadState("networkidle");
+  await expect(none.region).toHaveCount(0);
+  expect(fetched()).toEqual([]);
+
+  // Set later, as a framework's prop: the row comes then.
+  await act(p, "el.hints = ['Late.']");
+  await none.hint.click();
+  await expect(none.items).toHaveText(["Late."]);
+  await expect(none.solution).toHaveCount(0);
+
+  const named = await open(p, 'toolbar="hint run"');
+  await expect(
+    named.el.locator(".pg-toolbar").getByRole("button", { name: /^Hint/ }),
+  ).toBeVisible();
+  await expect(named.solution).toHaveCount(0);
+  await expect(named.region).toHaveCount(0);
+  await named.hint.click();
+  await expect(named.region.getByRole("listitem")).toHaveCount(1);
+  await expect(named.region.getByRole("button")).toHaveCount(0);
+  // The page's new text starts closed.
+  await act(p, "el.querySelector('template[data-hint]').innerHTML = 'Other.'");
+  await expect(named.region).toHaveCount(0);
+  await named.hint.click();
+  await expect(named.region.getByRole("listitem")).toHaveText(["Other."]);
+});

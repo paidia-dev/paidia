@@ -132,6 +132,9 @@ export const standsIn = (name: string, names: readonly string[]): boolean =>
  */
 const KEEPS_FOCUS: ReadonlySet<string> = new Set(["undo", "redo"]);
 
+/** Hint too keeps the focus it has at its last press (D172), but a press gives it the focus. */
+const SAYS_DISABLED: ReadonlySet<string> = new Set([...KEEPS_FOCUS, "hint"]);
+
 export function drawControl(
   name: string,
   env: ControlEnv,
@@ -193,8 +196,9 @@ function drawButton(
     label,
   );
   const turns = theirs && turning(button, mine, theirs);
-  const keeps = KEEPS_FOCUS.has(name);
-  if (keeps) button.addEventListener("mousedown", (event) => event.preventDefault());
+  const soft = SAYS_DISABLED.has(name);
+  if (KEEPS_FOCUS.has(name))
+    button.addEventListener("mousedown", (event) => event.preventDefault());
   // On the way to a control that starts the workers, the engine's code (D141): nothing else.
   if (controlNamed(name)?.starts) {
     button.addEventListener("pointerenter", prepareEngine, { once: true });
@@ -230,8 +234,8 @@ function drawButton(
       }
       set(button, "aria-label", words);
       set(button, "title", words);
-      set(button, "disabled", !keeps && (s.disabled ?? false));
-      if (keeps) set(button, "aria-disabled", s.disabled ? "true" : undefined);
+      set(button, "disabled", !soft && (s.disabled ?? false));
+      if (soft) set(button, "aria-disabled", s.disabled ? "true" : undefined);
       set(button, "aria-busy", s.busy ? "true" : undefined);
       set(button, "aria-pressed", s.pressed === undefined ? undefined : String(s.pressed));
       set(button, "data-pg-act", s.act);

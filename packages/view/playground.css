@@ -373,7 +373,7 @@
       white-space: nowrap;
       text-overflow: ellipsis;
     }
-    .pg-size {
+    .pg-run .pg-size {
       display: none;
     }
     .pg-run,
@@ -607,6 +607,24 @@
       block-size: 44px;
     }
   }
+  /*
+   * An exercise's Hint and Solution (D172): a row of their own below the code, as tall as the
+   * toolbar, held in the same way.
+   */
+  .pg-region[data-region="hints"][data-held],
+  .pg-hints-bar {
+    box-sizing: content-box;
+    min-block-size: var(--pg-control-height, var(--pgd-control-height));
+    padding-block: var(--pg-space-2, var(--pgd-space-2));
+    border-top: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+  }
+  @media (pointer: coarse) {
+    .pg-region[data-region="hints"][data-held],
+    .pg-hints-bar {
+      min-block-size: 44px;
+    }
+  }
 
   /* Tabs: text, the selected one underlined over the hairline below. */
   .pg-tabs {
@@ -768,6 +786,7 @@
     cursor: default;
   }
   .pg-reset:hover,
+  .pg-reset[aria-pressed="true"],
   .pg-stop:hover,
   .pg-examples:hover,
   .pg-keymap:hover,
@@ -776,6 +795,18 @@
   .pg-session-button:hover {
     color: var(--pg-fg, var(--pgd-fg));
     background: var(--pg-hover, var(--pgd-hover));
+  }
+  /* A toggle that is on (Solution, Pin, a site's own): the hover's look, with a ring. */
+  .pg-reset[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 var(--pg-border-width, var(--pgd-border-width))
+      var(--pg-muted, var(--pgd-muted));
+  }
+  @media (forced-colors: active) {
+    .pg-reset[aria-pressed="true"] {
+      forced-color-adjust: none;
+      color: SelectedItemText;
+      background: SelectedItem;
+    }
   }
 
   /* ANSI colours (protocol/ansi.ts): the 16 terminal colours, as tokens. */

@@ -41,9 +41,10 @@ const at = (s: PlaygroundSnapshot, output?: string, page?: Element) =>
   Object.fromEntries(regions.pick(s, { output, page }).map((value, i) => [names[i], value]));
 
 describe("the regions' rows", () => {
-  it("are the files above the code, the input fields below it, the line a program asks for below the output, the remote's question at an output's start, the session chip at the toolbar's end", () => {
+  it("are the files above the code, an exercise's hints and the input fields below it, the line a program asks for below the output, the remote's question at an output's start, the session chip at the toolbar's end", () => {
     expect(REGIONS.map((row) => [row.name, row.place])).toEqual([
       ["files", "above-code"],
+      ["hints", "below-code"],
       ["input-fields", "below-code"],
       ["input-line", "below-output"],
       ["remote-notice", "output-start"],
@@ -68,9 +69,11 @@ describe("the regions' rows", () => {
       undefined,
       undefined,
       undefined,
+      undefined,
     ]);
     expect(at(snapshot(), "run")).toEqual({
       files: undefined,
+      hints: undefined,
       "input-fields": undefined,
       "input-line": undefined,
       "remote-notice": undefined,
@@ -100,6 +103,42 @@ describe("the regions' rows", () => {
     expect(held(snapshot(), page(true, true))).toBeUndefined();
     // The feature read them and found none: nothing is held.
     expect(held(snapshot({ editorRung: "plain", files: [] }), page(true, true))).toBeUndefined();
+  });
+
+  it("show an exercise's controls and what the reader opened, and hold their row for what the page wrote (D172)", () => {
+    const pick = (s: PlaygroundSnapshot, place: RegionAt) =>
+      regions.pick(s, place)[names.indexOf("hints")];
+    const help = (shown: string[], open: boolean, place: RegionAt = {}, over = {}) =>
+      pick(
+        snapshot({
+          code: "mine",
+          hints: { shown, left: 1, solution: { text: "x", shown: open, used: false } },
+          ...over,
+        }),
+        place,
+      );
+    const controls = { left: 1, pressed: false, disabled: false };
+    expect(help([], false)).toEqual({ controls, hints: [], solution: undefined });
+    expect(help([], false, { disabled: true })).toMatchObject({ controls: { disabled: true } });
+    const solution = { text: "x", code: "mine", usable: true, used: false };
+    expect(help([], true)).toEqual({
+      controls: { ...controls, pressed: true },
+      hints: [],
+      solution,
+    });
+    expect(help([], true, {}, { readOnly: true })).toMatchObject({ solution: { usable: false } });
+    // A toolbar the page set says where the controls are: only what is open shows.
+    const toolbar = { toolbar: true };
+    expect(help([], false, toolbar)).toBeUndefined();
+    expect(help(["a"], false, toolbar)).toEqual({ hints: ["a"] });
+
+    const page = (own: object) => ({ page: own as Element });
+    for (const own of [{ hints: ["a"] }, { solution: "x" }]) {
+      expect(pick(snapshot(), page(own))).toBeTypeOf("symbol");
+      expect(pick(snapshot(), { ...page(own), ...toolbar })).toBeUndefined();
+    }
+    for (const own of [{}, { hints: [" ", 1], solution: "" }])
+      expect(pick(snapshot(), page(own))).toBeUndefined();
   });
 
   it("show the fields of the output the place shows, once the feature holds its values", () => {

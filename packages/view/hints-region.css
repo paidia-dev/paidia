@@ -1,0 +1,73 @@
+/*
+ * An exercise's hints and solution (docs/plan.md D172, D140): adopted with their chunk, after
+ * `playground.css` and in its cascade layer. The height of the controls' row is the base sheet's,
+ * which holds it before the chunk arrives. The lines of the solution look as a compare pane's do
+ * (`marks.css`). They read the tokens `playground.css` sets.
+ */
+@layer paidia {
+  .pg-hints-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-gap, var(--pgd-gap));
+    padding-inline: var(--pg-pad, var(--pgd-pad));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  .pg-hints-open {
+    padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
+    border-top: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  .pg-hints-bar + .pg-hints-open {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .pg-hint-list {
+    margin: 0;
+    padding-inline-start: 1.6em;
+  }
+  .pg-hint-list:empty {
+    display: none;
+  }
+  /* The page's words, with its line breaks. */
+  .pg-hint-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* Taller than the window it is scrolled to its top: the row of its button stays in view. */
+  .pg-solution {
+    scroll-margin-top: calc(44px + 2 * var(--pg-space-2, var(--pgd-space-2)));
+  }
+  .pg-hint-list:not(:empty) + .pg-solution {
+    margin-top: var(--pg-space-2, var(--pgd-space-2));
+  }
+  /* Code reads left to right in every language; it wraps, so nothing scrolls sideways. */
+  .pg-solution-diff {
+    margin-bottom: var(--pg-space-2, var(--pgd-space-2));
+    font-family: var(--pg-font-mono, var(--pgd-font-mono));
+    font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
+    line-height: var(--pg-line-height, var(--pgd-line-height));
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .pg-solution-same {
+    margin: 0;
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  .pg-solution-same:not(:empty) {
+    margin-bottom: var(--pg-space-2, var(--pgd-space-2));
+  }
+  /* On paper, what the reader opened: a button does nothing there. */
+  @media print {
+    .pg-hints-bar,
+    .pg-solution .pg-action {
+      display: none;
+    }
+    .pg-hints-bar + .pg-hints-open {
+      padding-top: var(--pg-space-2, var(--pgd-space-2));
+      border-top: var(--pg-border-width, var(--pgd-border-width)) solid
+        var(--pg-border, var(--pgd-border));
+    }
+  }
+}

@@ -495,8 +495,12 @@ export const MODULES = {
     reach: "page",
   },
   "marks-sheet": {
-    holds: "the look of bands and of the compare pane (D90): `marks.css`",
-    by: ["the first band drawn on an output part", "`<paidia-output compare>`"],
+    holds: "the look of bands and of a line diff (D90): `marks.css`, and a diff's line",
+    by: [
+      "the first band drawn on an output part",
+      "`<paidia-output compare>`",
+      "an exercise's hints or solution (D172)",
+    ],
     loads: "use",
     needs: ["playground"],
     entry: "view/marks-sheet.ts",
@@ -718,6 +722,17 @@ export const MODULES = {
     entry: "view/input-line.ts",
     reach: "page",
   },
+  "hints-region": {
+    holds:
+      "a region: the row of Hint and Solution below the code, the open hints, the solution as the lines it changes in the reader's code, and their look (D140, D172)",
+    by: [
+      "a playground with hints or a solution; where its page set the toolbar, once the reader opens one",
+    ],
+    loads: "near",
+    needs: ["playground", "hints", "marks-sheet"],
+    entry: "view/hints-region.ts",
+    reach: "page",
+  },
   "input-fields": {
     holds:
       "a region: the fields of an output that asks for input up front (a text area, a line, radio groups) and their layout (D140)",
@@ -747,12 +762,12 @@ export const MODULES = {
     entry: "core/controls/download.ts",
     reach: "page",
   },
-  "control-hints": {
+  "control-exercise": {
     holds: "the Hint and Solution controls of an exercise (D172, D130)",
     by: [
-      'a playground with hints or a solution whose page set no toolbar, `hint` or `solution` in a toolbar, `<paidia-control name="hint">`, `command="--hint"` or `command="--solution"`',
+      'a playground with hints or a solution, `hint` or `solution` in a toolbar, `<paidia-control name="hint">`, `command="--hint"` or `command="--solution"`',
     ],
-    loads: "use",
+    loads: "near",
     needs: ["playground"],
     entry: "core/controls/exercise.ts",
     reach: "page",

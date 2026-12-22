@@ -11,7 +11,7 @@
  * view's (`ViewContext`): the words, the package's id, the catalogue, a press of a control with the
  * reader's event, and a feature's API. No model, no connection, no setting.
  */
-import { pressControl } from "../core/controls/index.ts";
+import { loadControl, pressControl } from "../core/controls/index.ts";
 import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { FeatureApis } from "../core/model/feature.ts";
@@ -21,6 +21,7 @@ import { share } from "../core/store.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import type { OutputDecl } from "../protocol/index.ts";
+import type { DrawnControl } from "./controls.ts";
 import { h } from "./dom.ts";
 
 /**
@@ -41,6 +42,10 @@ export interface RegionAt {
   readonly page?: Element | undefined;
   /** Where a question for the reader would be asked here (D174). */
   readonly asks?: AskPlace | undefined;
+  /** The page named the toolbar's controls itself: a region draws none of its own (D172). */
+  readonly toolbar?: boolean | undefined;
+  /** The controls are unavailable, as a disabled form control's are (D118). */
+  readonly disabled?: boolean | undefined;
 }
 
 /** What only one place on the page asks (D174): whether to send the code, and a program's line. */
@@ -73,6 +78,8 @@ export interface ViewContext {
    * the press's `by` (D115).
    */
   press(control: string, event: Event): void;
+  /** Draws a control that is loaded, as the toolbar draws its own; none in an output's pane. */
+  readonly draw?: ((control: string) => DrawnControl) | undefined;
   /**
    * The same object wherever this playground is shown: what a view keeps by it (a `WeakMap`)
    * outlives its place. It is empty, and leads to nothing.
@@ -124,6 +131,32 @@ export interface RemoteQuestion {
   readonly asks: number;
 }
 
+/** An exercise's help (D172): its two controls, and what the reader opened. */
+export interface ExerciseHelp {
+  /** The row of Hint and Solution, by what the two read; none where the page set the toolbar. */
+  readonly controls?:
+    | {
+        readonly left: number;
+        /** The solution is open; none where the page wrote no solution. */
+        readonly pressed: boolean | undefined;
+        readonly disabled: boolean;
+      }
+    | undefined;
+  readonly hints: readonly string[];
+  /**
+   * The solution while it is open, with the code it is compared to. `usable`: the code may change.
+   * `used`: the solution is the code, and what it replaced can be put back.
+   */
+  readonly solution?:
+    | {
+        readonly text: string;
+        readonly code: string;
+        readonly usable: boolean;
+        readonly used: boolean;
+      }
+    | undefined;
+}
+
 /** The rungs that draw no CodeMirror: the files beside the code are a region there (D164). */
 const regionRung = (s: PlaygroundSnapshot): boolean =>
   s.editorRung === "plain" || s.editorRung === "none";
@@ -142,6 +175,42 @@ const files: RegionRow<readonly Readonly<SiblingFile>[]> = {
     at.page?.hasAttribute("notes") === true &&
     at.page.querySelector(":scope > template[data-file]") !== null,
   load: () => import("./files-region.ts").then((m) => m.view),
+};
+
+/** Whether the page wrote a text: not an empty one, and not something else that a script set. */
+const written = (text: unknown): boolean => typeof text === "string" && text.trim() !== "";
+
+/** The view of an exercise's help, and its two controls, which it draws: the row comes whole. */
+const HINTS = {
+  load: () => import("./hints-region.ts"),
+  controls: () => Promise.all([loadControl("hint"), loadControl("solution")]),
+};
+
+const hints: RegionRow<ExerciseHelp> = {
+  name: "hints",
+  place: "below-code",
+  when(s, at) {
+    if (!s.hints) return undefined;
+    const { shown, left, solution } = s.hints;
+    if (at.toolbar && shown.length === 0 && !solution?.shown) return undefined;
+    return {
+      controls: at.toolbar
+        ? undefined
+        : { left, pressed: solution?.shown, disabled: at.disabled === true },
+      hints: shown,
+      solution: solution?.shown
+        ? { text: solution.text, code: s.code, usable: !s.readOnly, used: solution.used }
+        : undefined,
+    };
+  },
+  // The page wrote hints or a solution, in its templates or by a script, and the feature has not
+  // read them yet: the row of their controls comes. The static view holds it the same way.
+  holds(s, at) {
+    if (s.hints || at.toolbar || !at.page) return false;
+    const page = at.page as { hints?: readonly unknown[]; solution?: unknown };
+    return written(page.solution) || page.hints?.some(written) === true;
+  },
+  load: () => Promise.all([HINTS.load(), HINTS.controls()]).then(([m]) => m.view),
 };
 
 const inputFields: RegionRow<InputFields> = {
@@ -184,13 +253,17 @@ const sessionChip: RegionRow<SessionState> = {
   load: () => import("./session-chip.ts").then((m) => m.view),
 };
 
-export const REGIONS = [files, inputFields, inputLine, remoteNotice, sessionChip] as const;
+export const REGIONS = [files, hints, inputFields, inputLine, remoteNotice, sessionChip] as const;
 
 /** `ViewContext.key` of each playground. */
 const keys = new WeakMap<Playground, object>();
 
-/** The context of a region of `pg`, speaking with `translator`. */
-export function regionContext(pg: Playground, translator: () => Translator): ViewContext {
+/** The context of a region of `pg`, speaking with `translator`; `draw`: see `ViewContext`. */
+export function regionContext(
+  pg: Playground,
+  translator: () => Translator,
+  draw?: (control: string) => DrawnControl,
+): ViewContext {
   const key = keys.get(pg) ?? {};
   keys.set(pg, key);
   return {
@@ -209,6 +282,7 @@ export function regionContext(pg: Playground, translator: () => Translator): Vie
       if (again) void again(event).catch(() => {});
       else void pressControl(pg, control, event);
     },
+    draw,
     key,
     feature: (name) => pg.feature(name),
   };

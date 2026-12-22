@@ -12,7 +12,7 @@ import type { LineDiff } from "../core/diff.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import type { Item } from "../protocol/index.ts";
 import { h, set, setText } from "./dom.ts";
-import { useMarksSheet } from "./marks-sheet.ts";
+import { diffLine, useMarksSheet } from "./marks-sheet.ts";
 import { type Pane, type PaneOptions, startRegions } from "./pane.ts";
 
 export type CompareLayout = "unified" | "split";
@@ -34,19 +34,6 @@ export interface CompareOptions extends Pick<PaneOptions, "pg" | "translator" | 
   layout: CompareLayout;
 }
 
-const SIGN = { same: " ", ins: "+", del: "-" } as const;
-const TAG = { same: "span", ins: "ins", del: "del" } as const;
-
-/** One cell of a row: a line of text with its sign, or nothing. */
-function cell(line: LineDiffLine | undefined, className: string) {
-  if (!line) return h("div", { class: `pg-diff-line ${className} pg-diff-empty` });
-  return h(
-    "div",
-    { class: `pg-diff-line pg-diff-${line.kind} ${className}` },
-    h("span", { class: "pg-diff-sign", "aria-hidden": "true" }, SIGN[line.kind]),
-    h(TAG[line.kind], undefined, line.text === "" ? "​" : line.text),
-  );
-}
 type LineDiffLine = LineDiff["lines"][number];
 
 /** Rows of two columns: kept lines on both sides, a run of changes with deletions left and insertions right. */
@@ -131,12 +118,17 @@ export function createCompare(options: CompareOptions): Pane {
           h("div", { class: "pg-diff-name" }, names[1]),
         ),
         ...splitRows(diff.lines).map(([a, b]) =>
-          h("div", { class: "pg-diff-row" }, cell(a, "pg-diff-old"), cell(b, "pg-diff-new")),
+          h(
+            "div",
+            { class: "pg-diff-row" },
+            diffLine(a, "pg-diff-old"),
+            diffLine(b, "pg-diff-new"),
+          ),
         ),
       );
     } else
       body.replaceChildren(
-        ...diff.lines.map((line) => h("div", { class: "pg-diff-row" }, cell(line, "pg-diff-one"))),
+        ...diff.lines.map((line) => h("div", { class: "pg-diff-row" }, diffLine(line))),
       );
     const same = diff.inserted === 0 && diff.deleted === 0;
     setText(status, same ? t("compareNone") : "");
