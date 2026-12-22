@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { VariantOption } from "../../data/variant.ts";
 import type { Manifest, Variant } from "../../protocol/index.ts";
-import { detectUnmet } from "./judge.ts";
+import { detectUnmet, runsIsolated } from "./judge.ts";
 import {
   chooseVariant,
   downloadOf,
@@ -45,6 +45,19 @@ describe("the variant chosen by requirement and probe (D8, D160)", () => {
         { index: 0, kind: "unmet", requires: ["gpu"], reason: `gpu: ${UNKNOWN_REQUIREMENT}` },
       ],
     });
+  });
+
+  it("reads a variant's own requirements, not what `Object.prototype` holds", () => {
+    const plain = variant();
+    const proto = Object.prototype as { requires?: string[] };
+    proto.requires = ["threads"];
+    try {
+      expect(chooseVariant(pkg(plain), 0, none, lacksThreads)).toEqual({ index: 0, skipped: [] });
+      expect(runsIsolated([plain])).toBe(false);
+    } finally {
+      delete proto.requires;
+    }
+    expect(runsIsolated([variant({ requires: ["threads"] })])).toBe(true);
   });
 
   it("tries the last variant whose requirements hold when no probes pass, and none when none hold", () => {

@@ -19,7 +19,13 @@
  */
 
 import type { VariantOption } from "../../data/variant.ts";
-import { type Manifest, type Requirement, variantCount, variantsAt } from "../../protocol/index.ts";
+import {
+  type Manifest,
+  type Requirement,
+  type Variant,
+  variantCount,
+  variantsAt,
+} from "../../protocol/index.ts";
 
 /** Why a requirement does not hold here, in a developer's words; `undefined` while it may. */
 export type Verdict = string | undefined;
@@ -78,9 +84,13 @@ export const REQUIREMENT_ROWS: RequirementRows = /* @__PURE__ */ Object.freeze({
   }),
 });
 
+/** What a variant requires: its own key only, for a page may have a `requires` on `Object.prototype`. */
+export const requiresOf = (variant: Variant): readonly string[] =>
+  Object.hasOwn(variant, "requires") ? (variant.requires ?? []) : [];
+
 /** What the variants at `index` require, together: each worker's, or its last's. */
 export function requiresAt(manifest: Manifest, index: number): string[] {
-  return [...new Set(variantsAt(manifest, index).flatMap((v) => v?.requires ?? []))];
+  return [...new Set(variantsAt(manifest, index).flatMap((v) => (v ? requiresOf(v) : [])))];
 }
 
 /** The variants of one package that a site's or a playground's option leaves (D160). */

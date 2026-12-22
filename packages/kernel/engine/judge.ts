@@ -18,6 +18,7 @@ import {
   type RequirementFacts,
   type RequirementRows,
   requiresAt,
+  requiresOf,
   type Verdict,
 } from "./requirements.ts";
 
@@ -81,7 +82,7 @@ export const runsIsolated = (
   variants: readonly Variant[],
   rows: RequirementRows = REQUIREMENT_ROWS,
 ): boolean =>
-  variants.some((v) => v.requires?.some((need) => rowOf(rows, need)?.isolated === true));
+  variants.some((v) => requiresOf(v).some((need) => rowOf(rows, need)?.isolated === true));
 
 /** Why a variant was passed over, for a developer: what is missing, or whose option left it out. */
 export const reasonOf = (skipped: SkippedVariant, { variants }: Unmet): string =>
