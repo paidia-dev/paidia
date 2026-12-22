@@ -331,10 +331,10 @@ keep working on the others. It costs that page:
   isolated, and still loads no frame but the one for threads;
 - one isolated whole, in a directory with no frame for threads.
 
-Each is a warning where a package may run on a remote, and on a page that holds only `<paidia-items>`
-(text items show there, HTML items do not). So is a `Cross-Origin-Embedder-Policy` that no browser
-reads, as two rules that both set it make (`require-corp, require-corp`): the page is not isolated, and
-its frames load. `unsafe-none` is what a browser does without the header, so `verify` takes it as not
+Each is a warning where a remote may run every language that the page's HTML names (any of the
+directory, where it names none), and on a page that holds only `<paidia-items>` (text items show
+there, HTML items do not). So is a `Cross-Origin-Embedder-Policy` that no browser reads, as two rules
+that both set it make (`require-corp, require-corp`): the page is not isolated, and its frames load. `unsafe-none` is what a browser does without the header, so `verify` takes it as not
 sent, on a frame too. With `--online` it also fails a page that your `_headers` isolates and the
 server does not.
 

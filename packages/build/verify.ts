@@ -146,6 +146,8 @@ export interface ServedPage extends Served {
   first: string | undefined;
   /** Whether code runs on it: false where it holds only `<paidia-items>`. */
   runs: boolean;
+  /** The languages its HTML names for that code. */
+  languages: readonly string[];
   /** What the site's `_headers` sets there, where there is one. */
   file: Sent | undefined;
 }
@@ -394,32 +396,43 @@ function setting(headers: Sent, header: string): string | undefined {
   return says ? value : undefined;
 }
 
+/** An attribute's value in a tag's text. */
+function attributeOf(tag: string, name: string): string | undefined {
+  const value = new RegExp(
+    `(?<![\\w-])${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]*))`,
+    "i",
+  ).exec(tag);
+  return value?.[1] ?? value?.[2] ?? value?.[3];
+}
+
 /**
- * Whether code runs on a page, as its HTML shows it: `<paidia-playground>`, or a code block that
- * `upgrade()` makes one (`pre > code` with a `language-` class) on a page with a module script. An
- * element a script makes is not seen.
+ * Whether code runs on a page, as its HTML shows it, and the languages it names: in
+ * `<paidia-playground>`, or in a code block that `upgrade()` makes one (`pre > code` with a
+ * `language-` class) on a page with a module script. An element a script makes is not seen.
  */
-function runsCode(html: string): boolean {
-  if (/<paidia-playground\b/i.test(html)) return true;
-  if (!html.includes("language-")) return false;
-  let block = false;
+function codeOf(html: string): Pick<ServedPage, "runs" | "languages"> {
+  const element = /<paidia-playground\b/i.test(html);
+  if (!element && !html.includes("language-")) return { runs: false, languages: [] };
+  const [elements, blocks] = [new Set<string>(), new Set<string>()];
   let module = false;
   /** Where the `<pre>` ends that only space separates from the next tag. */
   let pre: number | undefined;
   for (const { name, tag, at } of tagsOf(html)) {
     if (name === "script") module ||= /\btype\s*=\s*["']?module\b/i.test(tag);
+    if (name === "paidia-playground") elements.add(attributeOf(tag, "language") ?? "");
     if (name === "code" && pre !== undefined && html.slice(pre, at).trim() === "") {
-      const value = /(?<![\w-])class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]*))/i.exec(tag);
-      block ||= /\blanguage-/.test(value?.[1] ?? value?.[2] ?? value?.[3] ?? "");
+      const language = /\blanguage-(\S*)/.exec(attributeOf(tag, "class") ?? "")?.[1];
+      if (language !== undefined) blocks.add(language);
     }
-    if (block && module) return true;
     pre = name === "pre" ? at + tag.length : undefined;
   }
-  return false;
+  const languages = [...elements, ...(module ? blocks : [])];
+  return { runs: element || languages.length > 0, languages };
 }
 
 /** Whether a page holds a playground: one that runs code, or `<paidia-items>`. */
-const holdsPlayground = (html: string): boolean => /<paidia-items\b/i.test(html) || runsCode(html);
+const holdsPlayground = (html: string): boolean =>
+  /<paidia-items\b/i.test(html) || codeOf(html).runs;
 
 // ---- the checks ---------------------------------------------------------------
 
@@ -1052,22 +1065,29 @@ const isolates = (headers: Sent): boolean =>
  * "Threads") gets both: with `Cross-Origin-Embedder-Policy` alone it is not isolated and still loads
  * no frame but the isolated ones. One that `_headers` isolates is isolated by what the server sends,
  * and the directory has frames that load there. It fails where no code can run; a page of items
- * alone, or one whose code a remote may run, is a warning.
+ * alone, or one all of whose languages a remote may run, is a warning.
  */
 const isolatedPagesCheck: Check = (loaded) => {
   const findings: Finding[] = [];
   const why = noIsolation(loaded);
-  const remote = loaded.manifests.some(({ manifest }) => remoteMayRun(manifest));
+  const packages = loaded.manifests.map(({ manifest }) => manifest);
   let isolated = 0;
-  for (const { path, headers, file, runs } of loaded.pages) {
+  for (const { path, headers, file, runs, languages } of loaded.pages) {
     if (headers === undefined) continue;
     const check = `page ${path}`;
     const warn = (message: string) => findings.push({ check, ok: true, warning: true, message });
     /** A page that loads no frame a variant without threads needs, for the reason `message` gives. */
     const noFrame = (message: string) => {
+      const named = packages.filter(({ id, aliases }) =>
+        [id, ...aliases].some((name) => languages.includes(name)),
+      );
+      const stuck = named.filter((manifest) => !remoteMayRun(manifest)).map(({ id }) => id);
+      // Where the HTML names none of them, any may be meant.
+      const remote = named.length > 0 ? stuck.length === 0 : packages.some(remoteMayRun);
+      const of = stuck.length > 0 ? ` of ${stuck.join(", ")}` : "";
       if (!runs) warn(`${message}: an item that needs a frame, HTML, is not drawn there`);
       else if (remote) warn(`${message}: code runs only on a remote`);
-      else findings.push(fail(check, `${message}: no playground on it can run`));
+      else findings.push(fail(check, `${message}: no playground${of} on it can run`));
     };
     const sent = (header: string) => `${header}: ${headerOf(headers, header) ?? "none"}`;
     if (isolates(headers)) {
@@ -1181,10 +1201,7 @@ async function* pagesOf({ site, dir, base, prefix, host }: Files) {
 }
 
 /** What the checks read of a page's HTML. */
-const readPage = (html: string) => ({
-  ...headPolicies(html),
-  runs: runsCode(html),
-});
+const readPage = (html: string) => ({ ...headPolicies(html), ...codeOf(html) });
 
 /** What is sent, and what was found in reading it. */
 type Reading = Pick<Loaded, "documents" | "pages"> & { findings: Finding[] };

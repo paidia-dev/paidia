@@ -429,7 +429,7 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
     ]);
     expect(await of(ISOLATED)).toEqual([
       expect.stringMatching(
-        /^page \/page\/: .* no frame that carries it: no playground on it can run$/,
+        /^page \/page\/: .* no frame that carries it: no playground of echo on it can run$/,
       ),
     ]);
   });
@@ -471,6 +471,25 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
       expect(await of(lines, page, build)).toEqual([
         expect.stringMatching(new RegExp(`^warns page /page/: .*${words.source}`)),
       ]);
+
+    // A remote for one language runs no other: the page's own count.
+    const away = await echoPackage((source) => {
+      Object.assign(source, { id: "away", aliases: ["far"] });
+      for (const worker of source.workers as Worker[]) worker.remote = { build: "0".repeat(64) };
+    });
+    const two = { packages: [await echoPackage(), away] };
+    const element = (language: string) =>
+      `<paidia-playground language="${language}">x</paidia-playground>`;
+    const block =
+      '<script type="module"></script><pre><code class="hl language-echo">x</code></pre>';
+    const stuck = /^fails page \/page\/: .*: no playground of echo on it can run$/;
+    for (const [page, words] of [
+      [element("far"), /^warns .*: code runs only on a remote$/],
+      [element("echo"), stuck],
+      [element("far") + element("echo"), stuck],
+      [element("far") + block, stuck],
+    ] as const)
+      expect(await of(alone, page, two), page).toEqual([expect.stringMatching(words)]);
   });
 });
 
