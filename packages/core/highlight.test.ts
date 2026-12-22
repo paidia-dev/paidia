@@ -5,7 +5,8 @@ import { translate } from "./highlight-translate.ts";
 import { escapeHtml, type Grammar, Highlighter } from "./highlight.ts";
 
 const grammars = [...ocaml, ...haskell] as unknown as Grammar[];
-const h = new Highlighter(grammars, { translate });
+// No time limit: the first line compiles its patterns, and a busy machine passes 500 ms.
+const h = new Highlighter(grammars, { translate, tokenizeTimeLimit: 0 });
 
 describe("highlighting", () => {
   it("refuses a grammar with patterns when it has neither compiled patterns nor a translator (D121)", () => {
