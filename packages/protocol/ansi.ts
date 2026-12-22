@@ -95,16 +95,18 @@ export function sgrAt(text: string): string {
   return codes.length === 0 ? "" : `${ESC}[${codes.join(";")}m`;
 }
 
-/** An escape sequence `ESCAPE` would read, begun but not ended: CSI or OSC, or an ESC alone. */
-const OPEN = /* @__PURE__ */ new RegExp(`^${ESC}(?:\\[[0-9;?]*|\\][^${BEL}${ESC}]*)?$`);
+/**
+ * An escape sequence `ESCAPE` would read, begun but not ended: an ESC alone, a CSI, or an OSC, which
+ * may have the first half of its `ESC \\`.
+ */
+const OPEN = /* @__PURE__ */ new RegExp(`${ESC}(?:\\[[0-9;?]*|\\][^${BEL}${ESC}]*${ESC}?)?$`);
 
 /**
  * Where `text` ends inside an escape sequence: the index of its ESC, or -1. Cut there, neither part
  * holds half a sequence.
  */
 export function openEscapeAt(text: string): number {
-  const at = text.lastIndexOf(ESC);
-  return at >= 0 && OPEN.test(text.slice(at)) ? at : -1;
+  return text.search(OPEN);
 }
 
 export function parseAnsi(text: string): Run[] {

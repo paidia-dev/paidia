@@ -116,7 +116,8 @@ worker: wrap it with JSPI (`new WebAssembly.Suspending(() => ctx.input())`, the 
 `jspi` on that variant, and give a variant without them after it, which reads `produce.stdin`:
 the page then asks for the input before Run (for an output that `takes` `stdin`).
 
-**Items** are typed: `text/plain`, `text/x-ansi` (stdout and stderr), `code` (highlighted
+**Items** are typed: `text/x-ansi` (what a program prints, on stdout or stderr: pieces of one
+stream read as one text, protocol §5.3), `text/plain` (a text of its own), `code` (highlighted
 by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
 `application/vnd.playground.<name>+json`), `image/svg+xml`, and `image/png`, `image/jpeg` and
 `image/webp`. The host draws them in the page's style. Prefer them to a renderer of your own.

@@ -2,6 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { parseAnsi } from "./ansi.ts";
 import { applyItems, releasedRefs } from "./items.ts";
+import { itemsToText } from "./items-text.ts";
+import type { Item } from "./outputs.ts";
+
+const print = (text: string, more: Record<string, unknown> = {}, stream = "stdout") =>
+  ({ kind: "text/x-ansi", data: { stream, text }, ...more }) as Item;
 
 describe("items", () => {
   it("appends, replaces by id, and clears by id", () => {
@@ -16,6 +21,54 @@ describe("items", () => {
     expect(
       applyItems([], [{ kind: "text/plain", data: "x", id: "q", op: "replace" }]),
     ).toHaveLength(1);
+  });
+
+  it.each([
+    ["lines", "a\n\nb\r\nc"],
+    [
+      "colours and a link",
+      "\u001b[1;31mred\u001b[0m \u001b]8;;https://a.b\u001b\\x\u001b]8;;\u001b\\",
+    ],
+    ["characters of several units", "e\u0301 \u{1F468}\u200d\u{1F469} \u{1F600}"],
+  ])("reads %s printed in pieces as if sent at once, wherever they are cut", (_, text) => {
+    const whole = [print(text)];
+    for (let cut = 0; cut <= text.length; cut++) {
+      // Each piece in a message of its own, as the wire carries it.
+      const pieces = [text.slice(0, cut), text.slice(cut)].map(
+        (piece) => JSON.parse(JSON.stringify(print(piece, { op: "append" }))) as Item,
+      );
+      const shown = pieces.reduce<Item[]>((before, piece) => applyItems(before, [piece]), []);
+      expect(shown.map(({ kind, data }) => ({ kind, data }))).toEqual(whole);
+      expect(applyItems([], pieces)).toEqual(shown);
+      expect(itemsToText(pieces)).toBe(itemsToText(whole));
+    }
+  });
+
+  const source = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
+  it.each<[string, Item, Item]>([
+    ["another stream", print("a"), print("b", {}, "stderr")],
+    ["an id", print("a", { id: "p" }), print("b")],
+    ["an id on the later one", print("a"), print("b", { id: "p" })],
+    ["a ref", print("a", { ref: "r" }), print("b")],
+    ["a source", print("a", { source }), print("b", { source })],
+    ["actions, none among them", print("a", { actions: [] }), print("b")],
+    ["tags", print("a"), print("b", { tags: [] })],
+    ["a member of a later version", print("a"), print("b", { constructor: 1 })],
+    ["a replace", print("a"), print("b", { op: "replace" })],
+    ["text of no stream", { kind: "text/plain", data: "a" }, { kind: "text/plain", data: "b" }],
+    ["another kind", print("a"), { kind: "text/plain", data: "b" }],
+  ])("keeps two texts apart: %s", (_, a, b) => {
+    expect(applyItems([], [a, b])).toEqual([a, b]);
+  });
+
+  it("joins what stood on both sides of an item that goes", () => {
+    const step = { kind: "text/plain", data: "50 %", id: "p" };
+    const shown = applyItems([], [print("a"), step, print("b")]);
+    expect(shown).toEqual([print("a"), step, print("b")]);
+    const after = applyItems(shown, [{ ...step, op: "clear" }]);
+    expect(after).toEqual([print("ab")]);
+    // A stored result reads as the live one.
+    expect(applyItems([], after)).toEqual(after);
   });
 
   it("finds the refs no longer shown", () => {

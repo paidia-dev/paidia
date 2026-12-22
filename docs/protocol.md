@@ -755,7 +755,9 @@ params: { request: number | string; items: Item[] }   // request: the produce's 
 ```
 
 Stream items while the request runs, then answer it. Any items in the answer come after the
-streamed ones.
+streamed ones, except on `change`: there they take the place of all that is shown, the streamed ones
+too, so an output that streams on `change` answers with all its items, or nothing stays. What the
+last run showed goes with the first items of this one, streamed or answered.
 
 **`playground/progress`** (notification, worker → host)
 
@@ -883,6 +885,16 @@ the document, and a position in the document marks the output. A mapping or node
 for the ranges of its ancestors.
 
 The host validates every item, and treats every string as text, never as markup.
+
+**What a program prints is one text** (D177). A `text/x-ansi` item joins the item right before it
+when both have the same `stream` and neither has a member beside `kind`, `data` and
+`op: "append"`. Send a program's text in pieces cut anywhere, inside an escape sequence or between
+the halves of a surrogate pair too: it reads as if sent at once, on the page, in a stored result
+and in every text form below. Pieces stay apart while another item stands between them, one of the
+other stream among them; when `clear` removes that item, they join. An `id` keeps an item apart.
+Text that an action of an item prints joins what it follows too, unless it has an `id`.
+`text/plain` never joins, since it names no stream: each such item is a text of its own. A host
+older than this rule shows each piece as a block of its own.
 
 | Kind | `data` | The host shows |
 |---|---|---|

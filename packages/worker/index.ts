@@ -381,8 +381,9 @@ const PIECE_LENGTH = MAX_MESSAGE_LENGTH / 8;
  * An item as the pieces it is sent in: itself, or, for a text or ANSI item with a longer text than
  * `PIECE_LENGTH` that only appends (no `id`, `ref` or `actions`), its text cut between code points.
  * An ANSI cut moves before an escape sequence it would split, however long, and each later piece
- * starts with the style in force at its cut (`sgrAt`), since the view draws each from the default.
- * Shown one after another, each in a block of its own, the pieces read as the item.
+ * starts with the style in force at its cut (`sgrAt`): an older host draws each from the default,
+ * in a block of its own, and so does any host an item with a `source`. The pieces of an ANSI item
+ * that only prints are one item again on the page (`applyItems`).
  */
 function pieces(item: Item): Item[] {
   const ansi = item.kind === "text/x-ansi";
@@ -406,8 +407,8 @@ function pieces(item: Item): Item[] {
       // A surrogate pair stays whole, and so does an escape sequence (an OSC 8 link's long URL).
       const code = text.charCodeAt(end - 1);
       if (code >= 0xd800 && code <= 0xdbff) end -= 1;
-      const open = () => (ansi ? openEscapeAt(text.slice(at, end)) : -1);
-      for (let cut = open(); cut > 0; cut = open()) end = at + cut;
+      const open = ansi ? openEscapeAt(text.slice(at, end)) : -1;
+      if (open > 0) end = at + open;
     }
     const part = carry + text.slice(at, end);
     out.push({ ...item, data: typeof data === "string" ? part : { ...data, text: part } });

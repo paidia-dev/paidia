@@ -494,3 +494,30 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `@codemirror/lint` in `editorExtensions` found the language server's problems on `full` (`lintGutter()`, `forEachDiagnostic()`, `nextDiagnostic()`, `openLintPanel()`) | it finds none: the editor keeps its problems itself (D169). They are `snapshot.diagnostics`, the server's, and an output's items of the kind `application/vnd.playground.diagnostics+json`, a run's; F8 and Ctrl/⌘+Shift+M go through both. A site's own `linter(source)` is drawn beside them | none |
 | `@codemirror/lint`, a dependency of `@paidia/core` | gone (D169): a site that imports it names it in its own `package.json` | none: `npm install @codemirror/lint` |
 | F8, Shift+F8, Ctrl/⌘+Shift+M and Ctrl/⌘+F with the focus in the code: a site's `keymap.of()` in `editorExtensions`, else the browser | the editor's: the problems and the search in the code (D169); a control's `key` wins, and a site's keymap with `Prec.high` | none: `Prec.high(keymap.of([…]))` |
+
+## What a program prints is one item (D177)
+
+The `text/x-ansi` items a run sends one after another on one stream are one item, which grows. A
+listener that draws only the items it has not seen misses what is added to the last one:
+
+```js
+el.addEventListener("playground-items", ({ detail }) => {
+  for (const item of detail.items.slice(seen)) out.append(draw(item)); // misses what an item gains
+  seen = detail.items.length;
+});
+```
+
+`detail.items` is always the whole output. Draw it whole, or let the framework do it
+(`<paidia-items>`, `itemsToText(items)`):
+
+```js
+el.addEventListener("playground-items", ({ detail }) => {
+  out.replaceChildren(...detail.items.map(draw));
+});
+```
+
+| Before | Now | `sed` |
+|---|---|---|
+| `playground-items`, `Run` and the snapshot had an item for each piece of text a program printed | they have one item for the text of one stream that nothing interrupts; its `data.text` grows | none: draw the whole list, not what is past the last index |
+| an iteration of a `Run` got every batch, however late | one that lags or begins late gets the newest of each output, which holds all the items so far, and always the final one | none: to hear of each batch, listen to `playground-items` |
+| `applyItems()` kept each `text/x-ansi` item | it joins the ones that only print, on the same stream | none: give an item an `id` to keep it apart |

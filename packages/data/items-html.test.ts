@@ -3,6 +3,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { type CodeToken, codeHtml, itemsToHtml } from "./items-html.ts";
 import { resolveMarkers } from "./fence.ts";
+import { itemsToMarkdown } from "./markdown.ts";
 import type { Item } from "../protocol/outputs.ts";
 
 const text = (data: string, extra: Partial<Item> = {}): Item => ({
@@ -206,6 +207,17 @@ describe("itemsToHtml", () => {
     expect(
       itemsToHtml([{ kind: "application/vnd.playground.table+json", data: "no" }, 3, null]),
     ).toBe("");
+  });
+
+  test("text a run printed in pieces is one block, as if sent at once", () => {
+    const print = (s: string): Item => ({
+      kind: "text/x-ansi",
+      data: { stream: "stdout", text: s },
+    });
+    const pieces = ["a\u001b[3", "1mb", "\u001b[0m<c>\n"];
+    const whole = [print(pieces.join(""))];
+    expect(itemsToHtml(pieces.map(print))).toBe(itemsToHtml(whole));
+    expect(itemsToMarkdown(pieces.map(print))).toBe(itemsToMarkdown(whole));
   });
 
   test("a deep tree does not overflow", () => {

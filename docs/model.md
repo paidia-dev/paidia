@@ -17,12 +17,15 @@ configure({ sources: ["/paidia/"] });
 const pg = createPlayground({ language: "python", code });
 button.onclick = async () => {                       // the reader's action
   const run = pg.run("run");
-  for await (const batch of run) draw(batch.items);  // streamed; `run.cancel()` ends it
+  for await (const batch of run) draw(batch.items);  // all items so far; `run.cancel()` ends it
   const { outputs } = await run;                     // as before
 };
 const errors = pg.select((s) => s.diagnostics);      // one part, identical until it changes
 errors.subscribe(() => show(errors.get()));
 ```
+
+A batch holds all the items of its output so far. An iteration that lags or begins late gets only
+the newest of each output, and always its final one, so it misses no item.
 
 `pg.snapshot` (also `pg.getSnapshot()`) is immutable and the same object until something changes
 (`Object.is`; parts that did not change keep their identity). `pg.subscribe(listener)` and

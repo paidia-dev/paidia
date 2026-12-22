@@ -127,10 +127,10 @@ function inputsOf(
 }
 
 /**
- * Gives a run's promise its handle: `id`, `cancel()`, and an async iterator
- * over the `playground-items` batches of that run. Batches are kept from the
- * start, so an iteration that begins late still sees them; once the run has
- * settled and nobody iterates, only each output's last one is kept.
+ * Gives a run's promise its handle: `id`, `cancel()`, and an async iterator over the
+ * `playground-items` batches of that run. Only each output's newest batch waits for the iteration:
+ * it holds all the output's items so far, so an iteration that lags or begins late skips to it and
+ * misses no item. More would be a copy of the whole text for each message a program prints (D177).
  */
 function runHandle(
   pg: EventTarget,
@@ -138,15 +138,15 @@ function runHandle(
   result: Promise<RunResult>,
   cancel: () => void,
 ): Run {
-  const batches: ItemsDetail[] = [];
-  let iterated = false;
+  /** The newest batch of each output not yet given; the outputs run one after another. */
+  const batches = new Map<string, ItemsDetail>();
   let settled = false;
   let failure: { error: unknown } | undefined;
   let wake: (() => void) | undefined;
   const heard = (event: Event) => {
     const detail = (event as CustomEvent<ItemsDetail>).detail;
     if (detail.run?.id !== id) return;
-    batches.push(detail);
+    batches.set(detail.output, detail);
     wake?.();
   };
   pg.addEventListener("playground-items", heard);
@@ -154,11 +154,6 @@ function runHandle(
     settled = true;
     failure = error;
     pg.removeEventListener("playground-items", heard);
-    if (!iterated) {
-      const last = new Map<string, ItemsDetail>();
-      for (const b of batches) last.set(b.output, b);
-      batches.splice(0, batches.length, ...last.values());
-    }
     wake?.();
   };
   result.then(
@@ -169,12 +164,14 @@ function runHandle(
     id,
     cancel,
     [Symbol.asyncIterator](): AsyncIterator<ItemsDetail> {
-      iterated = true;
       return {
         async next(): Promise<IteratorResult<ItemsDetail>> {
           for (;;) {
-            const batch = batches.shift();
-            if (batch) return { value: batch, done: false };
+            const [batch] = batches.values();
+            if (batch) {
+              batches.delete(batch.output);
+              return { value: batch, done: false };
+            }
             if (settled) {
               if (failure) {
                 const { error } = failure;
@@ -190,7 +187,7 @@ function runHandle(
           }
         },
         async return(): Promise<IteratorResult<ItemsDetail>> {
-          batches.length = 0;
+          batches.clear();
           return { value: undefined, done: true };
         },
       };
@@ -371,15 +368,17 @@ function emit(me: Parts, id: string, final: boolean): void {
 
 /**
  * Shows items for an output: `replace` them, or apply them as ops. `foreign` says it of the run
- * that gave them; an output that keeps an earlier foreign run's items stays foreign.
+ * that gave them; an output that keeps an earlier foreign run's items stays foreign. Items that
+ * replace seeded ones are of this session.
  */
 function show(me: Parts, id: string, next: Item[], replace: boolean, foreign = false): void {
   const o = me.outputs.outs.get(id) as OutState;
   const before = o.items;
-  const after = replace ? next : applyItems(before, next);
+  const after = applyItems(replace ? [] : before, next);
   // What came and went within `next` was never shown, and the worker keeps it all the same.
   const refs = releasedRefs([...(o.seeded ? [] : before), ...next], after);
   if (refs.length > 0) me.session.conn?.tell(METHOD.release, { refs });
+  if (replace) o.seeded = false;
   o.items = after;
   o.foreign = after.length > 0 && (foreign || (!replace && o.foreign === true));
 }
@@ -402,7 +401,7 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
         }
         if (me.outputs.running.has(id)) continue;
         me.outputs.outs.set(id, {
-          items: snapshot.items.filter((i) => i.op !== "clear"),
+          items: applyItems([], snapshot.items),
           status: snapshot.status === "running" ? "idle" : snapshot.status,
           ...(snapshot.error ? { error: snapshot.error } : {}),
           ...(snapshot.code === undefined ? {} : { code: snapshot.code }),
@@ -555,7 +554,6 @@ function refused(
     delete state.step;
     // As a run that fails: what an earlier run showed goes.
     show(me, id, [], true);
-    state.seeded = false;
     outputMoved(me, id);
     emit(me, id, true);
   }
@@ -627,10 +625,9 @@ async function produce(
   state.code = me.model.code;
   state.firstLine = doc.firstLine;
   state.documentHash = doc.hash;
-  if (fresh && kind !== "change") {
-    show(me, id, [], true);
-    state.seeded = false;
-  }
+  // A `change` run keeps what is shown until it has items, which take its place.
+  const over = fresh && kind === "change";
+  if (fresh && !over) show(me, id, [], true);
   me.outputs.running.add(id);
   outputMoved(me, id);
   emit(me, id, false);
@@ -640,12 +637,15 @@ async function produce(
   let printed: Item[] = [];
   /** Whether foreign code gives this run's items: said by the engine it goes to. */
   let foreign = false;
+  /** Whether the next items take the place of the last run's. */
+  let first = over;
   const tell = () => {
     if (printed.length === 0) return;
     const items = printed;
     printed = [];
     if (me.outputs.controllers.get(id) !== controller) return;
-    show(me, id, items, false, foreign);
+    show(me, id, items, first, foreign);
+    first = false;
     outputMoved(me, id);
     emit(me, id, false);
   };
@@ -761,7 +761,7 @@ async function produce(
         );
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     tell();
-    show(me, id, result.items ?? [], kind === "change" && !extra.action, foreign);
+    show(me, id, result.items ?? [], over, foreign);
     return finish(result.status);
   } catch (error) {
     if (me.outputs.controllers.get(id) !== controller) {

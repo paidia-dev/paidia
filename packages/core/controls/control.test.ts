@@ -704,6 +704,18 @@ describe("Copy and Download, which load on demand", () => {
     expect(copy?.state(snap({ output: "run", outputs: outputs("hi") }), t)).toEqual({
       label: "Copy output",
     });
+    // A long print whose start holds no text but escapes, one of them cut by the start.
+    const printed = (text: string) => ({
+      run: {
+        ...blank,
+        items: [{ kind: "text/x-ansi" as const, data: { stream: "stdout", text } }],
+      },
+    });
+    const colours = "\u001b[31m".repeat(300);
+    const long = (text: string) =>
+      copy?.state(snap({ output: "run", outputs: printed(colours + text) }), t)?.disabled;
+    expect(long("")).toBe(true);
+    expect(long("hi")).toBeUndefined();
     expect(copy?.state(snap({ acknowledged: "copied" }), t)).toEqual({ label: "Copied" });
   });
 

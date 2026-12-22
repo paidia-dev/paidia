@@ -450,7 +450,9 @@ export type PlaygroundCoreSnapshot = ModelSnapshot &
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),
- * and an async iterable over the batches of items as they stream.
+ * and an async iterable over the batches of items as they stream. A batch holds
+ * all the items of its output so far; an iteration that lags or begins late
+ * gets only the newest of each output, and always its final one.
  */
 export interface Run extends Promise<RunResult>, AsyncIterable<ItemsDetail> {
   readonly id: string;

@@ -2,8 +2,9 @@
 /**
  * An output's items as the host shows them (docs/protocol.md §5.3): an item
  * appends, unless it names an `id` already shown with `op: "replace"` (it
- * takes that place) or `op: "clear"` (that item goes). Shared by the UI and
- * the conformance kit, so both read a stream the same way.
+ * takes that place) or `op: "clear"` (that item goes). What a program prints
+ * in pieces is one text (`joined`, D177). Every reader of items goes through
+ * `applyItems`: the page, a static copy, Copy, the conformance kit.
  */
 import type { Id } from "./jsonrpc.ts";
 import { checkItem, type Item } from "./outputs.ts";
@@ -20,15 +21,51 @@ export function streamedItems(params: unknown): { request: Id; items: unknown[] 
   return Array.isArray(items) ? { request, items } : undefined;
 }
 
-/** The items shown after applying `incoming` to `shown`, as a new array. */
+/** The members of an item that only prints; any other (one a later version adds too) sets it apart. */
+const PRINTS: ReadonlySet<string> = /* @__PURE__ */ new Set(["kind", "data", "op"]);
+
+/** The stream and the text of a `text/x-ansi` item that only prints; undefined for any other. */
+function pieceOf(item: Item | undefined): { stream: string; text: string } | undefined {
+  if (item?.kind !== "text/x-ansi" || (item.op ?? "append") !== "append") return undefined;
+  if (Object.entries(item).some(([name, value]) => value !== undefined && !PRINTS.has(name)))
+    return undefined;
+  const { stream, text } = (item.data ?? {}) as { stream?: unknown; text?: unknown };
+  return typeof stream === "string" && typeof text === "string" ? { stream, text } : undefined;
+}
+
+/**
+ * Two neighbours as the one item they read as, where both only print, on the same stream; undefined
+ * where they stay apart. The text is as if sent at once, a character or an escape sequence cut
+ * between the two included.
+ */
+function joined(before: Item | undefined, after: Item | undefined): Item | undefined {
+  const a = pieceOf(before);
+  const b = a && pieceOf(after);
+  if (!b || a.stream !== b.stream) return undefined;
+  return { kind: "text/x-ansi", data: { stream: a.stream, text: a.text + b.text } };
+}
+
+/**
+ * The items shown after applying `incoming` to `shown`, as a new array. An item that only prints
+ * joins the one it follows on the same stream (`joined`); applied again to its own result, nothing
+ * changes.
+ */
 export function applyItems(shown: readonly Item[], incoming: readonly Item[]): Item[] {
   const out = [...shown];
   for (const item of incoming) {
     const at = item.id === undefined ? -1 : out.findIndex((s) => s.id === item.id);
     if (item.op === "clear") {
-      if (at >= 0) out.splice(at, 1);
+      if (at < 0) continue;
+      out.splice(at, 1);
+      // What it stood between are neighbours now.
+      const one = at > 0 ? joined(out[at - 1], out[at]) : undefined;
+      if (one) out.splice(at - 1, 2, one);
     } else if (item.op === "replace" && at >= 0) out[at] = item;
-    else out.push(item);
+    else {
+      const one = joined(out.at(-1), item);
+      if (one) out[out.length - 1] = one;
+      else out.push(item);
+    }
   }
   return out;
 }

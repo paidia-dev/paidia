@@ -726,6 +726,46 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(by).toEqual([]);
   });
 
+  it("shows a change run's items in place of the last run's or the seeded ones, from its first", async () => {
+    const { pg, engine } = rig();
+    const print = (text: string): Item => ({
+      kind: "text/x-ansi",
+      data: { stream: "stdout", text },
+    });
+    const shown: string[] = [];
+    pg.addEventListener("playground-items", (e) =>
+      shown.push(e.detail.items.map((i) => (i.data as { text: string }).text).join("|")),
+    );
+    const prints = (run: string) => {
+      engine.handler = async (_p, emit) => {
+        emit([print(`${run}1 `)]);
+        // One event tells what a turn brings.
+        await settle();
+        emit([print(`${run}2 `)]);
+        // The answer's items replace the streamed ones, and are one text as those are.
+        return { status: "ok", items: [print(`${run} a`), print("ll")] };
+      };
+    };
+    pg.seed({
+      snapshot: 1,
+      output: "lines",
+      language: "toy",
+      items: [print("stored")],
+      status: "ok",
+      code: "let x = 1",
+    });
+    prints("old");
+    await pg.run("lines");
+    // What a run showed is its own: the seeded items, which act for nobody, are gone.
+    expect(pg.isLive("lines")).toBe(true);
+    prints("new");
+    await pg.run("lines");
+    expect(shown).toEqual([
+      ...["stored", "old1 ", "old1 old2 ", "old all"],
+      ...["old all", "new1 ", "new1 new2 ", "new all"],
+    ]);
+  });
+
   it("with live=all brings every change and demand output, and run outputs wait for Run", async () => {
     const { pg, engine } = rig({ live: "all" });
     await pg.activate();
@@ -1120,6 +1160,11 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     later.seed(toStorable(old));
     await vi.waitFor(() => expect(later.output("run").items).toEqual(old.items));
     expect(later.output("run").foreign).toBe(true);
+    // In pieces, as an older version stored what a program printed: one text (D177), foreign still.
+    const print = (text: string) => ({ kind: "text/x-ansi", data: { stream: "stdout", text } });
+    later.seed({ ...toStorable(old), items: [print("a"), print("b")] });
+    await vi.waitFor(() => expect(later.output("run").items).toEqual([print("ab")]));
+    expect(later.output("run").foreign).toBe(true);
     await pg.run("run");
     expect(pg.output("run")).toMatchObject({ status: "ok", code: "mine" });
     expect(pg.output("run").foreign).toBeUndefined();
@@ -1484,6 +1529,29 @@ describe("the model: a Run", () => {
     expect(seen.slice(0, -1).every((s) => !s.final)).toBe(true);
     expect(seen.at(-1)).toEqual({ final: true, status: "ok" });
     expect((await run).outputs["run"]?.status).toBe("ok");
+  });
+
+  it("holds one batch of each output while nobody iterates, and an iteration that lags gets the newest", async () => {
+    const { pg, engine } = rig();
+    engine.handler = async (p, emit) => {
+      for (let n = 1; n <= 3; n++) {
+        emit(items(n));
+        await settle();
+      }
+      return { status: "ok", items: items(p.output === "run" ? 4 : 5) };
+    };
+    const run = pg.run(["run", "tree"]);
+    const iteration = run[Symbol.asyncIterator]();
+    const { value } = await iteration.next();
+    expect(value).toMatchObject({ output: "run", status: "running" });
+    await run;
+    // Each batch holds all the items so far, so the ones between are not missed.
+    const rest = [await iteration.next(), await iteration.next(), await iteration.next()];
+    expect(rest).toMatchObject([
+      { value: { output: "run", final: true, items: [1, 2, 3, 4].flatMap(items) } },
+      { value: { output: "tree", final: true, items: [1, 2, 3, 5].flatMap(items) } },
+      { done: true },
+    ]);
   });
 
   it("ends a run whose waiting output the kernel cut as failed, with the items that came and why", async () => {

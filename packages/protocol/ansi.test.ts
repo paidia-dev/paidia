@@ -11,7 +11,8 @@ test("sgrAt gives the style in force at the end, from the default", () => {
 test("openEscapeAt finds an escape the text ends inside, however long", () => {
   const link = `\u001b]8;;https://example.com/${"a".repeat(200)}`;
   expect(openEscapeAt(`ab${link}`)).toBe(2);
-  expect(openEscapeAt(`ab${link}\u001b`)).toBe(2 + link.length);
+  expect(openEscapeAt(`ab${link}\u001b`)).toBe(2);
+  expect(openEscapeAt("a\u001b[31\u001b")).toBe(5);
   expect(openEscapeAt(`ab${link}\u001b\\`)).toBe(-1);
   expect(openEscapeAt("a\u001b[3")).toBe(1);
   expect(openEscapeAt("a\u001b[31m")).toBe(-1);

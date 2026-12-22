@@ -8,6 +8,7 @@
  * a page that names none pays for the name only.
  */
 import { applyItems } from "../../protocol/items.ts";
+import { openEscapeAt } from "../../protocol/ansi.ts";
 import { itemsToText } from "../../protocol/items-text.ts";
 import type { Item } from "../../protocol/outputs.ts";
 import type { Control, ControlSnapshot } from "./control.ts";
@@ -29,6 +30,21 @@ const clean = (text: string) => [...text.replace(/\r\n?/g, "\n")].filter(kept).j
 const outputText = (s: ControlSnapshot): string | undefined =>
   s.output === undefined ? undefined : clean(itemsToText(s.outputs[s.output]?.items ?? []));
 
+/** As much of a program's text as `hasText` reads first. */
+const START_LENGTH = 1024;
+
+/**
+ * The start of what a program prints, cut outside an escape sequence; another item as it is. A text
+ * that grows is a new item at each notification, and its start nearly always answers for it.
+ */
+function startOf(item: Item): Item {
+  if (item.kind !== "text/x-ansi") return item;
+  const data = item.data as { stream: string; text: string };
+  const start = data.text.slice(0, START_LENGTH);
+  const open = openEscapeAt(start);
+  return { kind: item.kind, data: { ...data, text: open < 0 ? start : start.slice(0, open) } };
+}
+
 /** Whether an item prints any text, by item: each is printed once, however often it is asked. */
 const itemHasText = new WeakMap<Item, boolean>();
 /** Whether an output's items print any text, by the snapshot's array. */
@@ -45,7 +61,7 @@ function hasText(items: readonly Item[]): boolean {
     known = applyItems([], items).some((item) => {
       let has = itemHasText.get(item);
       if (has === undefined) {
-        has = clean(itemsToText([item])) !== "";
+        has = [startOf(item), item].some((it) => clean(itemsToText([it])) !== "");
         itemHasText.set(item, has);
       }
       return has;
