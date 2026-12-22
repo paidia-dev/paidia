@@ -245,6 +245,23 @@ describe("expand", () => {
     expect(await expand(dir, "*.js")).toEqual(["top.js"]);
   });
 
+  it("marks the files an entry names as lazy, in the variant that says so", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "assemble-"));
+    await cp(echo, dir, { recursive: true });
+    await writeFile(join(dir, "data", "a.pack"), "a");
+    await writeFile(join(dir, "data", "b.pack"), "b");
+    const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+    const [variant] = source.workers[0]?.variants ?? [];
+    if (!variant) throw new Error("the echo package has no variant");
+    source.workers[0]?.variants.push({ ...variant, files: [...variant.files, "data/a.pack"] });
+    variant.files.push({ path: "data/*.pack", lazy: true });
+    const manifest = await assemble(dir, source);
+    const lazy = manifest.workers[0]?.variants.map((v) =>
+      v.files.filter((f) => f.lazy).map((f) => f.path),
+    );
+    expect(lazy).toEqual([["data/a.pack", "data/b.pack"], []]);
+  });
+
   it("fails when nothing matches", async () => {
     const dir = await mkdtemp(join(tmpdir(), "assemble-"));
     await expect(expand(dir, "*.wasm")).rejects.toThrow(/matches no file/);

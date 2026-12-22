@@ -151,8 +151,10 @@ added without a new version.
   - `entry`: the worker script.
   - `files`: everything the worker may read, the entry included. A file with `lazy: true`
     is fetched, checked and handed to the worker when it first asks for it, not at start (an
-    interface pack a compiler reads on demand). A host that does not know `lazy` loads it at
-    start; the worker sees no difference.
+    interface pack a compiler reads on demand). A host that does not know `lazy`, or does not
+    act on it, loads it at start; the worker sees no difference. This repository's host still
+    loads it at start. In the source spec that `assemble` reads, a file is its path, or
+    `{ "path": …, "lazy": true }`.
   - `module?`: a module worker, instead of classic. Chromium does not start a module
     worker from the frame's `blob:` URL (Firefox and WebKit do), so prefer a classic script:
     bundle to one file and load asynchronously; the world queues early messages.

@@ -1,7 +1,8 @@
 /**
  * A package's manifest from its source spec: the spec lists each variant's
  * files by path (a name in the last segment may hold one `*`, for a file
- * whose name the build chooses: `app.assets/*.wasm`); this adds every file's
+ * whose name the build chooses: `app.assets/*.wasm`), or as `{ path, lazy }`
+ * for one the worker reads on demand; this adds every file's
  * sha256, size and compressed size
  * (brotli, what a reader downloads from a host that compresses), checks the
  * result against the schema, and writes `manifest.json`. `mkLanguage` runs
@@ -37,7 +38,7 @@ import {
 } from "../protocol/index.ts";
 
 type SourceVariant = Omit<Manifest["workers"][number]["variants"][number], "files"> & {
-  files: string[];
+  files: (string | Pick<FileEntry, "path" | "lazy">)[];
 };
 /** The largest file a site may serve: 25 MiB, what Cloudflare Workers static assets accept. */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -274,9 +275,15 @@ export async function assemble(
         variants: await Promise.all(
           w.variants.map(async (v) => ({
             ...v,
-            files: await Promise.all(
-              (await Promise.all(v.files.map((f) => expand(dir, f)))).flat().map(entry),
-            ),
+            files: (
+              await Promise.all(
+                v.files.map(async (f) => {
+                  const { path, lazy } = typeof f === "string" ? { path: f } : f;
+                  const found = await Promise.all((await expand(dir, path)).map(entry));
+                  return lazy ? found.map((e) => ({ ...e, lazy })) : found;
+                }),
+              )
+            ).flat(),
           })),
         ),
       })),
