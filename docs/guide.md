@@ -553,10 +553,10 @@ webServer: { command: "node_modules/.bin/paidia-test-server dist 4310 full", url
 ```
 
 ```ts
-import { playground } from "@paidia/core/testing";
+import { openPage, playground } from "@paidia/core/testing";
 
 test("runs", async ({ page }) => {
-  await page.goto("http://127.0.0.1:4310/index.html");
+  await openPage(page, "http://127.0.0.1:4310/index.html");
   const p = playground(page); // the page's first <paidia-playground>; or playground(page, "#id")
   await p.ready();
   await p.setCode('print("hi")');
@@ -564,6 +564,9 @@ test("runs", async ({ page }) => {
   expect((await p.diagnostics()).length).toBe(0);
 });
 ```
+
+Open each page with `openPage(page, url)`, the harness page too: `page.goto` can wait for ever in
+WebKit on a loaded machine, because the test server's headers isolate the page.
 
 `startTestServer({ dir, mode })` does the same from a test's own setup and returns `{ url,
 requests(), close() }`: `requests()` is what the page fetched since the last call (for a test that the sandbox

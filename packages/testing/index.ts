@@ -4,10 +4,10 @@
  * elements work inside. A language package's own repository uses it the same
  * way as this one:
  *
- *   import { startTestServer, playground } from "@paidia/core/testing";
+ *   import { openPage, playground, startTestServer } from "@paidia/core/testing";
  *
  *   const server = await startTestServer({ dir: "dist" });        // a built directory
- *   await page.goto(`${server.url}/index.html`);
+ *   await openPage(page, `${server.url}/index.html`);             // not `page.goto`: see `openPage`
  *   const p = playground(page);                                   // the first <paidia-playground>
  *   await p.ready();
  *   await p.setCode('print "hi"');
@@ -17,7 +17,8 @@
  * It drives the elements only through their public API (`docs/elements.md`):
  * the element's `value` and `ready`, and the model `ready` resolves with
  * (D137); it reads nothing but the directory the server serves. `page` is a
- * Playwright `Page`, or anything with `evaluate` and `waitForFunction`.
+ * Playwright `Page`, or anything with `evaluate` and `waitForFunction`
+ * (`openPage`: with the members of `OpeningPage`).
  */
 import type { OutputSnapshot, PlaygroundState } from "../core/facade.ts";
 
@@ -36,6 +37,44 @@ export interface BrowserPage {
     arg: A,
     options?: { timeout?: number },
   ): Promise<unknown>;
+}
+
+/** The part of a Playwright `Page` that `openPage` uses. */
+export interface OpeningPage {
+  goto(url: string, options: { waitUntil: "commit" }): Promise<unknown>;
+  route(url: string, handler: (route: OpeningRoute) => Promise<void>): Promise<unknown>;
+  unroute(url: string, handler: (route: OpeningRoute) => Promise<void>): Promise<void>;
+  waitForLoadState(): Promise<void>;
+}
+
+/** The part of a Playwright `Route` that `openPage` uses. */
+export interface OpeningRoute {
+  fallback(): Promise<void>;
+}
+
+/**
+ * Opens `url` in place of `page.goto`, which can wait for ever in WebKit: a page with
+ * `Cross-Origin-Opener-Policy`, as the test server sends it, moves the tab to a new process, and on a
+ * loaded machine the answer can come before the old process has reported the request; it then drops
+ * the navigation, and Playwright does not hear of it. Here the request is reported before it is sent.
+ * It is held only until the page commits, since a page with a route has no HTTP cache. Resolves once
+ * the page has loaded, or with `until: "commit"` as soon as its document arrives.
+ */
+export async function openPage(
+  page: OpeningPage,
+  url: string,
+  until: "load" | "commit" = "load",
+): Promise<void> {
+  const document = new URL(url);
+  document.hash = "";
+  const reported = (route: OpeningRoute): Promise<void> => route.fallback();
+  await page.route(document.href, reported);
+  try {
+    await page.goto(url, { waitUntil: "commit" });
+  } finally {
+    await page.unroute(document.href, reported);
+  }
+  if (until === "load") await page.waitForLoadState();
 }
 
 interface Host extends HTMLElement {

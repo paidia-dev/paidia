@@ -13,13 +13,13 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { writeEngine } from "../packages/build/engines.ts";
 import { startEngineServer } from "../packages/remote/testing.ts";
-import { playground, startTestServer } from "../packages/testing/index.ts";
+import { openPage, playground, startTestServer } from "../packages/testing/index.ts";
 import { FULL } from "./sites.ts";
 
 test("the handle waits for the editor, runs, reads the output, the model and the events", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/element.html`);
+  await openPage(page, `${FULL}/element.html`);
   const first = playground(page, "#first");
   await first.listen("playground-state");
   await first.ready();
@@ -45,7 +45,7 @@ test("the handle waits for the editor, runs, reads the output, the model and the
 });
 
 test("a missing element is an error that names the selector", async ({ page }) => {
-  await page.goto(`${FULL}/element.html`);
+  await openPage(page, `${FULL}/element.html`);
   await expect(playground(page, "#nothing").code()).rejects.toThrow();
 });
 
@@ -87,7 +87,7 @@ test("the harness runs a playground through the remote its server names, once th
   try {
     const sockets: string[] = [];
     page.on("websocket", (ws) => sockets.push(ws.url()));
-    await page.goto(`${server.url}/`);
+    await openPage(page, `${server.url}/`);
     await page.evaluate(() =>
       window.harness.playground("echo", "a", { code: "far", remote: true }),
     );
