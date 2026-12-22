@@ -365,7 +365,19 @@ test("what stops it from being drawn gives the page back", { tag: "@cross-browse
       });
       return seen;
     });
+    // The press is over once the playground has seen that it is not drawn: only then does it open.
+    const asked = await p.evaluateHandle((e) => {
+      const root = e.shadowRoot?.querySelector(".pg") as HTMLElement;
+      const told = { drawn: undefined as boolean | undefined };
+      root.checkVisibility = (options) => {
+        const drawn = Element.prototype.checkVisibility.call(root, options);
+        if (!options) told.drawn = drawn;
+        return drawn;
+      };
+      return told;
+    });
     await far.click();
+    await expect.poll(() => asked.evaluate((told) => told.drawn)).toBe(false);
     await back();
     await details.evaluate((d) => {
       d.open = true;
