@@ -926,11 +926,13 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
   await openPage(page, `${SITE}/element.html`);
+  // The controls of this test stand above the page's playgrounds, which change their height as they
+  // load: a press whose button moves between its down and its up is no click.
   await page.evaluate(() => {
     const main = document.querySelector("main") as HTMLElement;
     main.insertAdjacentHTML(
-      "beforeend",
-      '<paidia-playground id="h" language="echo" base="/" chrome="none"><pre><code>echo "h"</code></pre></paidia-playground><paidia-control id="drawn" for="h" name="run"></paidia-control><paidia-control id="wrapped" for="h" name="run"><button id="mine" type="button">Go</button></paidia-control><paidia-control id="edit" for="h" name="edit"></paidia-control>',
+      "afterbegin",
+      '<paidia-control id="drawn" for="h" name="run"></paidia-control><paidia-control id="wrapped" for="h" name="run"><button id="mine" type="button">Go</button></paidia-control><paidia-control id="edit" for="h" name="edit"></paidia-control><paidia-playground id="h" language="echo" base="/" chrome="none"><pre><code>echo "h"</code></pre></paidia-playground>',
     );
   });
   const drawn = page.locator("#drawn button");
@@ -971,8 +973,8 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
     await early.evaluate(() => {
       const main = document.querySelector("main") as HTMLElement;
       main.insertAdjacentHTML(
-        "beforeend",
-        '<paidia-playground id="e" language="echo" base="/" chrome="none"><pre><code>echo "e"</code></pre></paidia-playground><paidia-control id="early" for="e" name="run" load="eager"><button id="go" type="button">Go</button></paidia-control>',
+        "afterbegin",
+        '<paidia-control id="early" for="e" name="run" load="eager"><button id="go" type="button">Go</button></paidia-control><paidia-playground id="e" language="echo" base="/" chrome="none"><pre><code>echo "e"</code></pre></paidia-playground>',
       );
       const el = document.getElementById("e") as HTMLElement;
       const w = window as unknown as { starts: number };
@@ -1019,7 +1021,7 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
       await late.evaluate(() => {
         const main = document.querySelector("main") as HTMLElement;
         main.insertAdjacentHTML(
-          "beforeend",
+          "afterbegin",
           '<paidia-control id="late" for="l" name="run" load="eager"><button id="go-late" type="button">Go</button></paidia-control>',
         );
       });
@@ -1038,7 +1040,7 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
       await late.waitForTimeout(wait);
       await late.evaluate(() => {
         (document.getElementById("late") as HTMLElement).insertAdjacentHTML(
-          "beforebegin",
+          "afterend",
           '<paidia-playground id="l" language="echo" base="/" chrome="none"><pre><code>echo "l"</code></pre></paidia-playground>',
         );
         const el = document.getElementById("l") as HTMLElement;
