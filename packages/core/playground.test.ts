@@ -18,6 +18,7 @@ import type * as Reader from "../kernel/reader.ts";
 import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
 import { configure } from "../kernel/config.ts";
 import { Timeout } from "../kernel/rpc.ts";
+import { askedBy } from "./runs.ts";
 import type { Program, Storage } from "./storage.ts";
 import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
@@ -2147,6 +2148,21 @@ describe("the model: the remote's consent (D93)", () => {
       options: { mode: "b" },
       range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } },
     });
+  });
+
+  it("does again what it held back once the reader agrees: an item's action, or its output where the code is another (D174)", async () => {
+    for (const edited of [false, true]) {
+      const { pg, engine } = await withRemote();
+      // The page's own text needs no agreement (D123); the button in its output does.
+      await pg.run(undefined, { by: mintAutorun() });
+      const before = engine.produced.length;
+      await pg.act("run", "an-item", "an-action", { n: 1 }, { by: reader });
+      expect(engine.actions).toEqual([]);
+      if (edited) pg.code = "other";
+      await askedBy.get(pg)?.again?.(readerToken({ named: "question" }) as unknown as Event);
+      expect(engine.actions).toHaveLength(edited ? 0 : 1);
+      expect(engine.produced.slice(before).map((p) => p.output)).toEqual(edited ? ["run"] : []);
+    }
   });
 
   it("asks for foreign text, and takes the agreement only from the question's own button, for that text", async () => {

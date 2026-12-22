@@ -10,3 +10,19 @@ export function runOutputs<O extends { readonly triggers: readonly string[] }>(
   const runs = outputs.filter((o) => o.triggers.includes("run"));
   return runs.length > 0 ? runs : outputs.filter((o) => o.triggers.includes("demand"));
 }
+
+/** The call behind a question for the reader. */
+export interface AskedBy {
+  /** The reader's event, or `"host"` for the site's own call. */
+  readonly by: unknown;
+  /** Does again what was held back, as the reader's press `by`; undefined: the playground's own Run. */
+  readonly again?: ((by: Event) => Promise<unknown>) | undefined;
+}
+
+/**
+ * What a playground may ask its reader about (docs/plan.md D174): their last press, which the
+ * site's remote may have held back (D93), or the run whose program wants a line (D97). The view
+ * draws the question where that press was made, and its Send repeats it. Nothing is admitted by
+ * this: the kernel judges the event of each call itself (D115).
+ */
+export const askedBy = new WeakMap<object, AskedBy>();

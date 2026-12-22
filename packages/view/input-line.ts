@@ -9,7 +9,8 @@
  * `answer()` and nowhere else: the field never autofills, and nothing stores or shares it. Focus
  * moves to the field only when the reader's own press started the run (`asking.focus`), and only
  * while the focus is still in this playground or on nothing: a program that asks again later never
- * takes it from where the reader went (D115). The playground's live region says the program waits.
+ * takes it from where the reader went (D115). Where a page has `<paidia-output>` elements, the line
+ * is in the one whose Run was pressed (D174). The playground's live region says the program waits.
  * When the run's hold is spent, a note says its time limit runs while it waits. In a package with
  * more than one output, the field's label also names the output that asks, around the prompt as
  * `inputFrom` places it: the line is drawn under whichever output is selected (D147). Parts `ask`,
@@ -28,23 +29,28 @@ let nextId = 0;
 /** The longest line the field takes: within the 64 KiB in UTF-8 an answer may be. */
 const LINE_MAX = 16_384;
 
+/** The id of the playground that an element of these shows; "" for any other element. */
+const playgroundOf = (el: Element): string =>
+  el.localName === "paidia-playground"
+    ? el.id
+    : ["paidia-control", "paidia-output"].includes(el.localName)
+      ? (el.getAttribute("for") ?? "")
+      : "";
+
 /**
- * The focus is in the playground that holds `el`, on a `<paidia-control>` for it, or on nothing.
- * The playground is the element in whose shadow root `el` is, or the view's root (`.pg`) in a
- * page's own DOM.
+ * The focus is in the element that holds `el`, on another that shows the same playground (a
+ * control, an output's pane, the playground itself), or on nothing. The element is the host of the
+ * shadow root `el` is in, or the view's root (`.pg`) in a page's own DOM.
  */
 function focusHere(el: Element): boolean {
   const active = document.activeElement;
   if (active === null || active === document.body) return true;
   const root = el.getRootNode();
-  const playground = root instanceof ShadowRoot ? root.host : el.closest(".pg");
-  if (playground === null) return false;
-  if (playground === active || playground.contains(active)) return true;
-  return (
-    active.localName === "paidia-control" &&
-    playground.id !== "" &&
-    active.getAttribute("for") === playground.id
-  );
+  const here = root instanceof ShadowRoot ? root.host : el.closest(".pg");
+  if (here === null) return false;
+  if (here === active || here.contains(active)) return true;
+  const id = playgroundOf(here);
+  return id !== "" && playgroundOf(active) === id;
 }
 
 export const view: RegionView<Asking> = (host, ctx) => {

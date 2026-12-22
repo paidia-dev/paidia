@@ -16,6 +16,7 @@ import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { FeatureApis } from "../core/model/feature.ts";
 import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
+import { askedBy } from "../core/runs.ts";
 import { share } from "../core/store.ts";
 import type { CatalogView } from "../kernel/index.ts";
 import type { SiblingFile } from "../data/notes.ts";
@@ -35,10 +36,30 @@ export type RegionPlace =
 
 /** What the place knows that the snapshot does not: the output it shows, and the page's element. */
 export interface RegionAt {
-  readonly output: string | undefined;
+  readonly output?: string | undefined;
   /** The element whose light DOM holds what the page wrote with its code; none in an output's pane. */
   readonly page?: Element | undefined;
+  /** Where a question for the reader would be asked here (D174). */
+  readonly asks?: AskPlace | undefined;
 }
+
+/** What only one place on the page asks (D174): whether to send the code, and a program's line. */
+export type Question = RemoteQuestion | Asking;
+
+/** A place that may ask the reader something: a playground's own view, or a `<paidia-output>`. */
+export interface AskPlace {
+  readonly pg: Playground;
+  /** The element the reader sees there; undefined while it shows no output. */
+  shown(): Element | undefined;
+  /** Draws its questions again. */
+  draw(): void;
+}
+
+/**
+ * Whether a question is this place's to ask (D174). A playground's own view asks unless a
+ * `<paidia-output>` is on the page, whose chunk (`asks.ts`) says which of them does.
+ */
+export const asker = { asks: (_question: Question, _place: AskPlace | undefined) => true };
 
 /** What a region's view reads of where it is drawn. Read at each `update`, never kept: they change. */
 export interface ViewContext {
@@ -52,6 +73,11 @@ export interface ViewContext {
    * the press's `by` (D115).
    */
   press(control: string, event: Event): void;
+  /**
+   * The same object wherever this playground is shown: what a view keeps by it (a `WeakMap`)
+   * outlives its place. It is empty, and leads to nothing.
+   */
+  readonly key: object;
   /** A feature's API (D117). */
   feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
 }
@@ -132,10 +158,11 @@ const inputFields: RegionRow<InputFields> = {
 const remoteNotice: RegionRow<RemoteQuestion> = {
   name: "remote-notice",
   place: "output-start",
-  when(s) {
+  when(s, at) {
     const remote = s.state.remote;
     if (remote?.status !== "consent" || !(remote.check || (remote.asks ?? 0) > 0)) return undefined;
-    return { host: remote.host, check: remote.check === true, asks: remote.asks ?? 0 };
+    const question = { host: remote.host, check: remote.check === true, asks: remote.asks ?? 0 };
+    return asker.asks(question, at.asks) ? question : undefined;
   },
   load: () => import("./remote-notice.ts").then((m) => m.view),
 };
@@ -144,7 +171,7 @@ const inputLine: RegionRow<Asking> = {
   name: "input-line",
   place: "below-output",
   // A running program asks the reader for a line, and no listener of `playground-ask` cancelled it (D97).
-  when: (s) => (s.asking?.line ? s.asking : undefined),
+  when: (s, at) => (s.asking?.line && asker.asks(s.asking, at.asks) ? s.asking : undefined),
   load: () => import("./input-line.ts").then((m) => m.view),
 };
 
@@ -159,8 +186,13 @@ const sessionChip: RegionRow<SessionState> = {
 
 export const REGIONS = [files, inputFields, inputLine, remoteNotice, sessionChip] as const;
 
+/** `ViewContext.key` of each playground. */
+const keys = new WeakMap<Playground, object>();
+
 /** The context of a region of `pg`, speaking with `translator`. */
 export function regionContext(pg: Playground, translator: () => Translator): ViewContext {
+  const key = keys.get(pg) ?? {};
+  keys.set(pg, key);
   return {
     get catalog() {
       return pg.catalog;
@@ -171,7 +203,13 @@ export function regionContext(pg: Playground, translator: () => Translator): Vie
     get translator() {
       return translator();
     },
-    press: (control, event) => void pressControl(pg, control, event),
+    press(control, event) {
+      // The question's Send does what the press that was held back was for (D174).
+      const again = control === "run" ? askedBy.get(pg)?.again : undefined;
+      if (again) void again(event).catch(() => {});
+      else void pressControl(pg, control, event);
+    },
+    key,
     feature: (name) => pg.feature(name),
   };
 }

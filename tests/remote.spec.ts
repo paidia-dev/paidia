@@ -14,7 +14,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { writeEngine } from "../packages/build/engines.ts";
 import { type EngineServer, startEngineServer } from "../packages/remote/testing.ts";
 import { refusalTable, sharePayload } from "./escape-table.ts";
-import { NONE } from "./sites.ts";
+import { NONE, serveFile } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
 const cli = join(root, "packages", "build", "cli.ts");
@@ -128,6 +128,73 @@ test("nothing is sent before the reader agrees; the notice names the host and Ca
   expect(await status()).toBe("consent");
   expect(sockets).toEqual([]);
   expect(server.sessions()).toBe(0);
+});
+
+test("the question is asked once, where the reader pressed or can see it; its Send runs what the press named", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const pane = (id: string, output: string) =>
+    `<paidia-output id="${id}" for="p" output="${output}" controls></paidia-output>`;
+  // Bare, as this server sends its own pages.
+  await serveFile(
+    page,
+    `${NONE}/remote-panes.html`,
+    "text/html; charset=utf-8",
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>panes on a remote</title>',
+      '<script type="module" src="/remote.js"></script>',
+      '<script type="module" src="/element/define.js"></script></head><body><main>',
+      `<details>${pane("closed", "run")}</details>`,
+      '<paidia-playground id="p" language="echo" base="/" remote="run"><pre><code>echo "p"</code></pre></paidia-playground>',
+      pane("run", "run"),
+      pane("graph", "graph"),
+      "</main></body></html>",
+    ].join("\n"),
+  );
+  await open(page, "ask", "remote-panes.html");
+  const notice = page.locator(".pg-remote");
+  const cancel = async (id: string) => {
+    await expect(page.locator(`#${id} .pg-remote`)).toBeVisible();
+    await expect(notice).toHaveCount(1);
+    await notice.locator(".pg-remote-cancel").click();
+    await expect(notice).toHaveCount(0);
+  };
+  const own = page.locator("#p");
+  await page.locator("#run .pg-run").click();
+  await cancel("run");
+  await own.locator(".pg-run").click();
+  await expect(own.locator(".pg-remote-send")).toBeFocused();
+  // Another tab takes the question with it, and leaves the focus where the reader put it. One they
+  // refused does not come back with the next.
+  const choose = async (index: number) => {
+    const tab = own.locator(".pg-tab").nth(index);
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toBeFocused();
+  };
+  await choose(1);
+  await cancel("p");
+  await choose(0);
+  await expect(notice).toHaveCount(0);
+  // The playground shows no output of its own: the first pane the reader sees asks.
+  await own.evaluate((e) => e.setAttribute("tabs", "none"));
+  await own.locator(".pg-run").click();
+  await cancel("run");
+  const hide = (value: string) =>
+    page.locator("#run").evaluate((e, value) => {
+      e.style.visibility = value;
+    }, value);
+  await hide("hidden");
+  await own.locator(".pg-run").click();
+  await cancel("graph");
+  await hide("");
+
+  await page.locator("#graph").getByRole("button", { name: "Refresh" }).click();
+  await expect(page.locator("#graph .pg-remote")).toBeVisible();
+  await notice.locator(".pg-remote-send").click();
+  await expect(page.locator("#graph .pg-output")).toHaveAttribute("data-status", "ok");
+  await expect(page.locator("#run .pg-output")).toHaveAttribute("data-status", "idle");
 });
 
 test("a key held since the press that raised the question answers nothing; a new press does", {

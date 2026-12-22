@@ -13,7 +13,9 @@
  * at once; raised otherwise (a foreign text the reader agreed to send, then typed in, needs a new
  * yes) it takes none: the pane's live region announces it, and every key the reader types goes on
  * to the editor, never to its button. Escape or Cancel closes either (nothing is sent), until the
- * next press asks again. A region (D140, `regions.ts`): a page with no remote never loads it.
+ * next press asks again. The answer is the playground's, not the pane's: the question may stand in
+ * another one next (a tab, a `<paidia-output>`), where a refused one does not come back and one
+ * already seen takes no focus. A region (D140, `regions.ts`): a page with no remote never loads it.
  */
 import type { RemoteApi } from "../core/features/remote.ts";
 import { addDefaultSheet } from "../core/styles.ts";
@@ -99,15 +101,23 @@ function draw(ctx: ViewContext, cancel: () => void, named: Promise<RemoteApi>) {
   };
 }
 
+/** What the reader has seen and answered in one playground. */
+interface Answers {
+  /** How many held-back presses the reader has answered with Cancel. */
+  dismissed: number;
+  /** The reader said "not now" to checking the code on the remote (D125). */
+  notNow: boolean;
+  /** The held-back presses seen: one more is a press of the reader's. */
+  seen: number;
+}
+
+const answers = new WeakMap<object, Answers>();
+
 export const view: RegionView<RemoteQuestion> = (host, ctx) => {
   addDefaultSheet(css);
   const named = ctx.feature("remote");
-  /** How many held-back presses the reader has answered with Cancel. */
-  let dismissed = 0;
-  /** The reader said "not now" to checking the code on the remote (D125). */
-  let notNow = false;
-  /** The held-back presses seen: one more is a press of the reader's. */
-  let seen = 0;
+  const given = answers.get(ctx.key) ?? { dismissed: 0, notNow: false, seen: 0 };
+  answers.set(ctx.key, given);
   let last: RemoteQuestion | undefined;
   let drawn: ReturnType<typeof draw> | undefined;
   const drop = () => {
@@ -115,16 +125,16 @@ export const view: RegionView<RemoteQuestion> = (host, ctx) => {
     drawn = undefined;
   };
   const cancel = () => {
-    if (last?.check) notNow = true;
-    else dismissed = last?.asks ?? 0;
+    if (last?.check) given.notNow = true;
+    else given.dismissed = last?.asks ?? 0;
     drop();
   };
   return {
     update(question) {
       last = question;
-      const press = (question?.asks ?? 0) > seen;
-      seen = Math.max(seen, question?.asks ?? 0);
-      if (!question || (question.check ? notNow : question.asks <= dismissed)) {
+      const press = (question?.asks ?? 0) > given.seen;
+      given.seen = Math.max(given.seen, question?.asks ?? 0);
+      if (!question || (question.check ? given.notNow : question.asks <= given.dismissed)) {
         drop();
         return;
       }

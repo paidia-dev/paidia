@@ -18,7 +18,7 @@ import { assemble } from "../packages/build/assemble.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildFrames } from "../packages/frame/build.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
-import { FULL, serveFile, servePage } from "./sites.ts";
+import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
 const PAGE = [
   "<!doctype html>",
@@ -491,6 +491,41 @@ test("a program that asks gets the reader's lines and the end of input; Stop end
     );
     expect(heard).toMatchObject([{ output: "run", prompt: "Page?" }]);
   });
+});
+
+test("the line is asked for once: in the pane whose Run was pressed, else in one the reader sees", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const pane = (id: string) =>
+    `<paidia-output id="${id}" for="p" output="run" controls></paidia-output>`;
+  await servePage(
+    page,
+    `${FULL}/live-panes.html`,
+    LIVE.replace('share="p"', 'share="p" tabs="none"').replace(
+      "<label>",
+      `<details>${pane("closed")}</details>${pane("first")}${pane("second")}<label>`,
+    ),
+  );
+  await page.addInitScript(() => {
+    if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
+      Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
+  });
+  await openPage(page, `${FULL}/live-panes.html`);
+  const ask = page.locator(".pg-ask");
+  const end = () => ask.getByRole("button", { name: "End of input" }).click();
+  await page.locator("#second .pg-run").click();
+  await expect(ask).toHaveCount(1);
+  await expect(page.locator("#second .pg-ask").getByLabel("Name?")).toBeFocused();
+  await end();
+  await expect(ask).toHaveCount(0);
+  // A run no pane started; the line is then where the reader sees one.
+  await page.locator("#p").evaluate((e) => {
+    void (e as unknown as { run(): Promise<unknown> }).run();
+  });
+  await expect(page.locator("#first .pg-ask")).toBeVisible();
+  await expect(ask).toHaveCount(1);
+  await end();
+  await expect(page.locator("#second .pg-output")).toContainText("end of input");
 });
 
 test.describe("a package with two outputs", () => {

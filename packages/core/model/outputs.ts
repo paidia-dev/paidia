@@ -13,7 +13,7 @@ import {
   validateSnapshot,
 } from "../../data/snapshot.ts";
 import { type By, type Connection, isAutorun, serve } from "../../kernel/index.ts";
-import { runOutputs } from "../runs.ts";
+import { type AskedBy, askedBy, runOutputs } from "../runs.ts";
 import {
   applyItems,
   type Item,
@@ -242,17 +242,22 @@ function isLiveOutput(me: Parts, id: string): boolean {
   return live.includes(id);
 }
 
-/** A feature holds this run, item's action or output that follows the code back (the remote, until the reader agrees). */
+/**
+ * A feature holds this run, item's action or output that follows the code back (the remote, until
+ * the reader agrees). `again` does it once more, for the question's Send (`AskedBy`).
+ */
 export function holds(
   me: Parts,
   conn: Connection,
   kind: "reader" | "host" | "auto",
   by: By | "auto",
   check = false,
+  again?: AskedBy["again"],
 ): boolean {
   let held = false;
   // Every question is asked: one may count the ask (the remote's consent).
   for (const question of me.hosts.hooks.hold) if (question({ kind, by, check })) held = true;
+  if (kind === "reader") askedBy.set(me.model, { by, again });
   // No feature to ask the reader: an output that follows the code never starts a remote.
   return held || (kind === "auto" && reachesRemote(conn, "outputs") && !me.hosts.remote);
 }
@@ -480,7 +485,8 @@ async function runMany(
   run.by = conn.admission.reader(by) ? "reader" : "host";
   // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
   // an element that names its host carries it. A press without it is held back, and the view asks.
-  if (holds(me, conn, run.by, by)) return { run, outputs: {} };
+  const again = wanted === undefined ? undefined : (by: Event) => me.model.run(wanted, { by });
+  if (holds(me, conn, run.by, by, false, again)) return { run, outputs: {} };
   askServerAgain(me);
   const manifest = (me.session.conn as Connection).package.manifest;
   const ids =
@@ -709,9 +715,13 @@ async function produce(
       ...(extra.action
         ? []
         : [...me.hosts.runServed].map(([row, handler]) =>
-            serve(row, (params, { signal }) =>
-              handler(params, Object.freeze({ signal, output: id, run: info.id, kind: info.by })),
-            ),
+            serve(row, (params, { signal }) => {
+              askedBy.set(me.model, { by });
+              return handler(
+                params,
+                Object.freeze({ signal, output: id, run: info.id, kind: info.by }),
+              );
+            }),
           )),
     ];
     // Where the reader put the cursor is theirs: no part of an autorun's run (D123).
@@ -889,7 +899,13 @@ export function act(
   };
   // An item's button sends what the reader chose: toward the site's remote their press waits for
   // their agreement, as a press of Run does (D93); an autorun's output is none (D123).
-  if (conn && holds(me, conn, run.by, by)) return Promise.resolve({ run, outputs: {} });
+  // Send presses the button again; once the code is another, whose output this is not, it runs that.
+  const again = (by: Event) =>
+    isLive(me, output)
+      ? me.model.act(output, item, action, args, { by })
+      : me.model.run(output, { by });
+  if (conn && holds(me, conn, run.by, by, false, again))
+    return Promise.resolve({ run, outputs: {} });
   return produce(me, output, by, "demand", {
     run,
     action: { id: action, item, ...(args === undefined ? {} : { args }) },
