@@ -115,6 +115,31 @@ after another. A result that must not depend on what the reader ran before belon
 When a site is built, `paidia precompute` runs a page's session once, its cells in the page's order
 (D176); at a run whose `status` is `error` it ends, and the later cells get no results.
 
+**Runs at the same time** (D183, protocol §5.2). The playgrounds of a page share your worker. While one
+run waits for a timer, an `await` or the reader's line, the next one begins: from another
+playground, another output, or a live output that an edit starts. Each must give what it gives alone.
+So keep nothing about "the run" in one place for the whole worker: who prints, a patched `console`, an
+interpreter's standard output, the reader's line. Either
+
+- **give each run its own state**: an instance of the runtime, a `print` that belongs to the run; or
+- **begin a run when the one before has ended**, where the runtime has one of something:
+
+  ```ts
+  let last: Promise<unknown> = Promise.resolve();
+  /** Begins `run` once each run before it has ended, however it ended. */
+  function inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const mine = last.then(run, run);
+    last = mine;
+    return mine;
+  }
+  ```
+
+  Every output that uses the runtime goes through the same queue. A run that was stopped while it
+  waited need not begin: look at `ctx.signal` first.
+
+Prefer the first: in a queue, one program that waits for its reader holds up every other playground.
+The kit sends runs at the same time and compares each with itself alone.
+
 **Input during a run** (D97, protocol §5.2). A program that reads its standard input while it
 runs can ask the reader for each line. Where the host named the feature `input` at
 `initialize`, send the request `playground/input { request, prompt? }` while the produce runs,
@@ -355,7 +380,13 @@ It checks:
 - for a package that declares `steps`, `checking`, `inspect` or `viewRange` (D95), as a host that
   renders every kind: the features agree, steps on the first example, `checking`, the lines in
   view, and a tag's detail on the first tagged item of any example, at its end or, for an output
-  that needs a place, at the end of its lines (checks named `steps: …`).
+  that needs a place, at the end of its lines (checks named `steps: …`);
+- that runs at the same time do not mix (`runs together`, §2): two examples, another output, the example
+  that waits longest twice, one that asks for a line twice, a button of an item and a run that is
+  stopped, all sent at once, then, where something waits, in the opposite order. Each must give the status, the text of each
+  stream and the items it gives alone. The kit types a line only once nothing else moves. A run may wait
+  for its turn; the kit's patience is for the time in which no run says anything. Where no example
+  waits or asks, the check passes and says `not proved`: give a program that waits as the option `waits`.
 
 It runs these checks once for each variant, by index as `startPackage`'s `variant` counts them,
 each named by its workers' runtimes (`server:js`; with its index after a variant of the same
@@ -376,6 +407,7 @@ and its statuses (`server:js#1: as server:js`).
 | `wordCompletion` | `text`, `line`, `character`, `label` | the manifest has `editor.wordChars`, `label` has one of them, and completion offers `label` |
 | `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | `text` uses the files, after the hidden parts. The kit tells it three times, the text unchanged: with another file in place of these the server reports an error, with them none, with no file one again, and none in a hidden line. For a package that names the feature `documentContext`; without the option the kit says that it skipped the check |
 | `input` | a list of lines | each `playground/input` names a running produce and fits the row; the kit names the host feature `input` and answers the lines in turn, then the end of input. Without it a worker reads `stdin`. |
+| `waits` | `text` | the program prints, waits (a timer, an `await`) and prints again, and two of it at the same time each give what one gives alone. For a language that can wait and has no example that does |
 
 An example in the manifest takes `expected` (the text of what Run prints), `expectedOutputs`
 (`{ <output id>: path }`, the output's text in the form `itemsToText` prints, protocol §5.3; for
@@ -734,6 +766,8 @@ engines directory) or `--remote <url>` (with `--secret-file`).
 - [ ] Each `run` starts fresh unless it names a session; a runaway program is the host's
       timeout or its bound on output, not a hang of the editor (put the language server in a worker of its own if runs
       can be long).
+- [ ] Two runs at the same time do not mix: a run's state is its own, or runs begin one after the other
+      (§2). The kit's `runs together` does not say `not proved`, if a program of the language can wait.
 - [ ] A worker that runs a program in steps (a toplevel's phrases, a check's properties)
       announces each with `step(name)` (`playground/progress`): the time limit then applies to
       each step, and a timeout names it. One that reads `firstLine` counts its own line numbers

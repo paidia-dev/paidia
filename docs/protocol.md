@@ -827,6 +827,10 @@ result: { status: "ok" | "error"; items?: Item[] }
   a document the package names (`invalid`, D64).
 - **Fresh state.** Each `run` starts from a fresh environment: nothing of an earlier run or
   of another document is visible, unless it names a session.
+- **Runs at the same time.** The host sends a `produce` or an `action` while others are under way: a
+  package's worker serves every playground of the page. Each gives the items, the text of each stream
+  and the status it gives alone, also when another one is stopped. A worker may begin a run
+  only when the one before has ended. The conformance kit checks it (docs/plan.md D183).
 - **Sessions.** `session` names an environment the worker keeps from one run to the next, for
   an output that declares `session` (§5.1). A name is `[A-Za-z0-9][\w.:-]{0,79}`; one that ends
   in `:foreign` holds code from outside the page (a link's), kept apart from the page's own

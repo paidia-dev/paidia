@@ -28,7 +28,10 @@
  *      example's outputs answer as with every worker;
  *   9. stepping (D95): a package that declares `steps`, `checking`, `inspect` or `viewRange`
  *      steps, says what it checks and gives a tag's detail as the protocol says, the tag found on
- *      any example and at any line's end (`checks/steps.ts`).
+ *      any example and at any line's end (`checks/steps.ts`);
+ *  10. runs at the same time (D183): two runs, a run beside another output, a button or a line of
+ *      input, and a run beside one that is stopped each give what they give alone
+ *      (`checks/together.ts`).
  *
  * `Probes` the Node.js running it lacks skip that variant, with a note.
  * With `update`, the expected files are written instead of compared.
@@ -91,6 +94,7 @@ import {
   exampleSent,
 } from "./checks/files.ts";
 import { checkSteps } from "./checks/steps.ts";
+import { type Alone, checkTogether, hearing, listener, rangeOf } from "./checks/together.ts";
 import { array, number, object, optional, string } from "../protocol/schema.ts";
 import {
   describeClose,
@@ -165,6 +169,12 @@ export interface KitOptions {
    * running `produce`. Without it the kit names no host feature, and a worker reads `stdin`.
    */
   input?: readonly string[];
+  /**
+   * A program that prints, waits (for a timer, an `await`) and prints again, for the check of runs
+   * at the same time (D183): the kit runs it twice at once. Without it the kit takes the example
+   * that waits longest, and says so if none does.
+   */
+  waits?: { text: string };
   /** Per-request patience, ms; a package's own timeouts apply on top. */
   patienceMs?: number;
   /**
@@ -207,6 +217,7 @@ export const kitOptions = strict({
   invalid: optional(strict({ text: string() })),
   documentContext: optional(contextProbe),
   input: optional(array(string())),
+  waits: optional(strict({ text: string() })),
   patienceMs: optional(number({ minimum: 0 })),
   remote: optional(remoteOptions),
 });
@@ -726,6 +737,8 @@ async function checkVariant(
   const at = (check: string) => `${label}: ${check}`;
   // The features the package named at `initialize`, once it answered: the session's checks run then.
   let named: string[] | undefined;
+  // What each output gave on each example, for the check of runs at the same time.
+  const alone: Alone[] = [];
   try {
     try {
       await Promise.all(started.map((s) => s.node.ready));
@@ -1113,12 +1126,6 @@ async function checkVariant(
         caret?: "start" | "end";
       } = {},
     ) => {
-      const lines = text.split("\n");
-      const start = { line: 0, character: 0 };
-      const end = { line: lines.length - 1, character: (lines.at(-1) ?? "").length };
-      // `selection` gets the whole text; `position` an empty range at the caret.
-      const caret = hidden.caret === "end" ? end : start;
-      const range = output.needs === "position" ? { start: caret, end: caret } : { start, end };
       const pending = track(
         client.request<ProduceResult>(
           METHODS.produce,
@@ -1126,7 +1133,7 @@ async function checkVariant(
             output: output.id,
             textDocument: { uri },
             trigger,
-            ...(output.needs ? { range } : {}),
+            ...(output.needs ? { range: rangeOf(output, text, hidden.caret) } : {}),
             ...(hidden.firstLine ? { firstLine: hidden.firstLine } : {}),
             ...(hidden.context ? { context: hidden.context } : {}),
             ...hidden.inputs,
@@ -1165,6 +1172,7 @@ async function checkVariant(
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, text);
     };
+    const hears = listener(started);
     for (const example of manifest.examples) {
       const { doc, hidden, beside } = await exampleSent(dir, manifest, example, named);
       const stdin = await read(example.stdin);
@@ -1182,9 +1190,16 @@ async function checkVariant(
           );
           try {
             const inputs = inputsOf(output, stdin, example.argv);
+            const during = hearing(hears);
             const { result, items } = await produce(output, uri, trigger, text, {
               ...hidden,
               inputs,
+            }).finally(during.stop);
+            const range = output.needs ? { range: rangeOf(output, text) } : {};
+            alone.push({
+              ...{ of: example.name, text, beside, status: result.status, items },
+              params: { output: output.id, trigger, ...range, ...hidden, ...inputs },
+              heard: during.stop(),
             });
             if (trigger === "run") {
               printed += printedText(items);
@@ -1418,6 +1433,10 @@ async function checkVariant(
   if (named === undefined) return;
   await checkOutputsAlone(dir, manifest, chosen, label, options, note);
   await checkSteps(dir, manifest, chosen, label, options, note);
+  await checkTogether({
+    ...{ manifest, chosen, alone, patience, checking: declared, waits: options.waits },
+    note: (ok, message) => note(at("runs together"), ok, message),
+  });
   // The editor features again through the host's session (D85), while the editor's library
   // client remains: on workers of its own, started once the kit's have stopped (a remote may
   // run one jail at a time), which the session initializes as a page does (D84).

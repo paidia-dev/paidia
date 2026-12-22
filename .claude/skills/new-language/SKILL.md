@@ -68,6 +68,9 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 4. If the language's code can use a file beside it (an include, a module, data), name the features
    `files` (a run gets them) and `documentContext` (the language server does), and give an example
    `files` and the kit the option `documentContext` (`docs/guide.md` §2).
+5. If a program of the language can wait (a timer, an `await`), give the kit one as the option `waits`,
+   unless an example does. Runs at the same time must not mix: give each its own state, or begin
+   one when the one before has ended (`docs/guide.md` §2).
 
 ## 4. Build and check
 
