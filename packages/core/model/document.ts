@@ -306,6 +306,33 @@ export function putText(me: Parts, text: string, whose: Provenance, by?: By): vo
   replaceCode(me, text, whose, false, by);
 }
 
+/**
+ * Replaces the code by a text the reader asked for (`CorePort.replace`), and gives what puts the
+ * text it replaced back. Who wrote the document is said again as it is: a foreign one stays foreign.
+ * The text can only make it less trusted: a stranger's that the site hands on as its own is foreign
+ * still (`foreignTexts`). As after an edit of the reader's, a program that is still looked up does
+ * not take its place.
+ */
+export function replaceForReader(
+  me: Parts,
+  text: string,
+  by?: By,
+): ((by?: By) => boolean) | undefined {
+  const { code } = me.model;
+  const { provenance } = me.document;
+  const put = (next: string, whose: Provenance, by?: By): boolean => {
+    if (me.disposed || readOnly(me)) return false;
+    putText(me, next, whose, by);
+    if (me.model.code !== next) return false;
+    me.document.edited = true;
+    touched(me);
+    return true;
+  };
+  return put(text, foreignTexts.has(text) ? "foreign" : provenance, by)
+    ? (by) => put(code, provenance, by)
+    : undefined;
+}
+
 export function loadText(
   me: Parts,
   text: string,

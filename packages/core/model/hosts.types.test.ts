@@ -485,6 +485,7 @@ describe("the core's own features", () => {
       source(source: StoredSource): () => void;
       loadStored(force: boolean): Promise<boolean>;
       fallback(text: string): void;
+      replace(text: string, by?: By): ((by?: By) => boolean) | undefined;
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
       autorun(original: string): Promise<AutorunGate | undefined>;
       server(client: ServerClient): ServerLink;

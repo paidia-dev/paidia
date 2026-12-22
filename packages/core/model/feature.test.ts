@@ -470,6 +470,29 @@ describe("the core's port", () => {
   });
 });
 
+describe("the core's port for a text of the page's that the reader asked for", () => {
+  it.each(["page", "reader", "foreign"] as const)(
+    "replaces the code of a document that is the %s's, which it stays (D172)",
+    async (whose) => {
+      const model = modelOf();
+      let port!: CorePort;
+      model.use(
+        coreFeature({ name: "probe", install: (_h: FeatureHost, c: CorePort) => (port = c) }),
+      );
+      if (whose === "foreign") model.loadText("theirs", { provenance: whose });
+      if (whose === "reader") model.applyChanges([{ from: 0, to: 0, insert: "b" }], { as: whose });
+      const { code } = model;
+      const back = port.replace("answer");
+      expect(model).toMatchObject({ code: "answer", provenance: whose });
+      model.update({ readOnly: true });
+      expect([port.replace("other"), back?.(), model.code]).toEqual([undefined, false, "answer"]);
+      model.update({ readOnly: false });
+      expect(back?.()).toBe(true);
+      expect(model).toMatchObject({ code, provenance: whose });
+    },
+  );
+});
+
 describe("the core's port for the language server", () => {
   it("takes one session, says the server's state, and gives an engine without its connection (D85)", async () => {
     const model = modelOf("a", { remote: true });

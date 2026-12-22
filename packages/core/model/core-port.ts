@@ -168,6 +168,18 @@ export interface CorePort {
    */
   fallback(text: string): void;
   /**
+   * Makes `text`, the page's own, the code because the reader asked for it (`useSolution()`,
+   * D172): one undo step in an editor that has undo. Who wrote the document stays as it was: a
+   * foreign one stays foreign, and is admitted again before it runs; a text the page knows as a
+   * stranger's makes it foreign. The page hears the change as the reader's when `by` is their press
+   * (`playground-change`), and a store keeps it only once the reader edits it.
+   *
+   * Gives what puts the replaced text back, with whose it was, the same way; the feature offers it
+   * only until the code changes again. None when the code is not `text` then: a read-only
+   * playground, or an extension of the site's that kept it out.
+   */
+  replace(text: string, by?: By): ((by?: By) => boolean) | undefined;
+  /**
    * Registers the feature that asks the reader before code goes to the site's remote (D93,
    * D115, D125), with the `remote` part of the playground's state it gives for the remote as it
    * is now (asked at each change of the state). The model starts no worker there without one.

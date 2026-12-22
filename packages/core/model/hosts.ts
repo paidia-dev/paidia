@@ -25,6 +25,7 @@ import {
   loadStored,
   makeWhy,
   prefixSoon,
+  replaceForReader,
   trackText,
 } from "./document.ts";
 import { editorPartsChanged, linesPartsChanged } from "./editor-attach.ts";
@@ -537,6 +538,7 @@ function port(me: Parts): CorePort {
     },
     loadStored: (force) => loadStored(me, force),
     fallback: (text) => fallbackText(me, text),
+    replace: (text, by) => replaceForReader(me, text, by),
     remote: (state) => {
       if (me.hosts.remote)
         throw new TypeError("a feature asks for the remote already: one per model");
