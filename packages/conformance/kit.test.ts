@@ -136,16 +136,32 @@ describe.concurrent("the conformance kit", () => {
     );
   });
 
-  it("tells a server the files beside the code: no error where it uses one (D179)", async () => {
+  it("tells a server the files beside the code: no error where it uses one, once it is there (D179)", async () => {
     const check = "server:js: document context";
     const of = async (dir: string, given: KitOptions = options) =>
       (await checkPackage(dir, given)).find((f) => f.check === check);
     expect(await of(await echo())).toEqual({ check, ok: true });
-    // A server that asks for the files and does not read them marks the line that uses one.
-    const deaf = await echo((s) =>
-      s.replace("contexts[m.params.textDocument.uri] = m.params;", ""),
-    );
-    expect(await of(deaf)).toEqual({ check, ok: false, message: "line 2: no file lib/a.echo" });
+    // Servers that ask for the files and do not read them, read them once, keep one that went, wait
+    // for another text, or take a hidden line for the reader's.
+    const keeps = "contexts[m.params.textDocument.uri] = m.params;";
+    const before = "contexts[m.params.textDocument.uri]";
+    const change = 'if (m.method === "textDocument/didChange") {';
+    const same = "documents[m.params.textDocument.uri] === m.params.contentChanges[0].text";
+    for (const [was, faulty, message] of [
+      [keeps, "", /^with the files: line 2: no file lib\/a\.echo$/],
+      [keeps, `${before} = ${before} || m.params;`, /^with the files: line 2: no file/],
+      [
+        keeps,
+        `if (${before}) m.params.files = ${before}.files.concat(m.params.files); ${keeps}`,
+        /^with the files: line 2: conformance\/other\.echo: a bang$/,
+      ],
+      [change, `${change} if (${same}) return;`, /^with the files: .*no diagnostics published/],
+      ["context.firstLine", "0", /^before the files are there: one in a hidden line: .*line 1: /],
+    ] as const)
+      expect(await of(await echo((s) => s.replace(was, faulty))), faulty).toEqual({
+        ...{ check, ok: false },
+        message: expect.stringMatching(message),
+      });
     // No code to check it with is said; code for a package that names no such feature fails.
     const { documentContext: _, ...bare } = options;
     expect(await of(await echo(), bare)).toMatchObject({ ok: true, message: /^skipped/ });

@@ -6,7 +6,8 @@
  *   the hidden text after the code (the role `after`), as a host sends them. The worker answers as it
  *   does without them: a result whose items its output declares. One output, once.
  * - The feature `documentContext` (D179, §4.2): the server of a package that names it reports no
- *   error for code that uses a file beside it, after hidden lines. The package gives the code.
+ *   error for code that uses a file beside it, after hidden lines, and one while the file is not
+ *   there. The package gives the code.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -100,12 +101,24 @@ export const contextProbe = object(
 );
 export type ContextProbe = Infer<typeof contextProbe>;
 
-/** Checks `documentContext` if the worker names it: no error for `probe`, by `errorsOf`. */
+/** An error of the server in a document: its line, from 0, and its words. */
+export interface ServerError {
+  line: number;
+  message: string;
+}
+
+/**
+ * Checks `documentContext` if the worker names it, on one document that is told three times with the
+ * same text, as a host does when a file changes: with another file, whose text is `broken`, in place
+ * of those of `probe` the server reports an error, with them none, and with no file one again. None
+ * is in a hidden line. `errorsOf` tells the document and gives the errors.
+ */
 export async function checkContext(
   manifest: Manifest,
   named: readonly string[],
   probe: ContextProbe | undefined,
-  errorsOf: (text: string, beside: DocumentContext) => Promise<string[]>,
+  broken: string,
+  errorsOf: (text: string, beside: DocumentContext) => Promise<ServerError[]>,
   note: (ok: boolean, message?: string) => void,
 ): Promise<void> {
   if (!named.includes("documentContext")) {
@@ -116,8 +129,24 @@ export async function checkContext(
     return note(true, "skipped: the package gives no code that uses a file (`documentContext`)");
   const { text: code, files, setup, prelude } = probe;
   const doc = composeDocument({ setup, prelude, code }, manifest);
-  await errorsOf(doc.text, contextFor(doc, files)).then(
-    (errors) => note(errors.length === 0, errors.join("; ") || undefined),
-    (e: unknown) => note(false, String(e)),
-  );
+  const other = { name: `conformance/other${manifest.extensions[0] ?? ""}`, text: broken };
+  const told: [string, ContextProbe["files"]][] = [
+    ["before the files are there", [other]],
+    ["with the files", files],
+    ["after the files went", []],
+  ];
+  for (const [when, given] of told) {
+    let why: string | undefined;
+    try {
+      const errors = await errorsOf(doc.text, contextFor(doc, given));
+      const said = errors.map((e) => `line ${e.line + 1}: ${e.message}`).join("; ");
+      if (given === files) why = said || undefined;
+      else if (errors.length === 0) why = "no error for code that uses them";
+      else if (errors.some((e) => e.line < doc.firstLine)) why = `one in a hidden line: ${said}`;
+    } catch (error) {
+      why = String(error);
+    }
+    if (why !== undefined) return note(false, `${when}: ${why}`);
+  }
+  note(true);
 }

@@ -154,7 +154,8 @@ export interface KitOptions {
   invalid?: { text: string };
   /**
    * For a package whose workers name `documentContext` (docs/protocol.md §4.2, D179): code that uses
-   * `files`, after its hidden `setup` and `prelude`. The server must report no error for it.
+   * `files`, after its hidden `setup` and `prelude`. The server must report no error for it, and one
+   * for the same code while the files are not there.
    */
   documentContext?: ContextProbe;
   /**
@@ -814,22 +815,25 @@ async function checkVariant(
     client.notify("initialized", {});
 
     let version = 0;
-    /** Opens `text`, with what goes with it (D179) for the workers that take it. */
-    const open = (name: string, text: string, beside: DocumentContext = NO_CONTEXT) => {
+    /** Opens `text`, or tells it `again`, with what goes with it (D179) for the workers that take it. */
+    const open = (
+      name: string,
+      text: string,
+      beside: DocumentContext = NO_CONTEXT,
+      again = false,
+    ) => {
       const uri = `playground:///conformance/${name}${manifest.extensions[0] ?? ""}`;
-      checked.opened(uri, version + 1);
-      client.notify(METHODS.documentContext, {
-        ...beside,
-        textDocument: { uri, version: version + 1 },
-      });
-      client.notify("textDocument/didOpen", {
-        textDocument: {
-          uri,
-          languageId: manifest.languageId ?? manifest.id,
-          version: ++version,
-          text,
-        },
-      });
+      const textDocument = { uri, version: ++version };
+      checked.opened(uri, version);
+      client.notify(METHODS.documentContext, { ...beside, textDocument });
+      if (again)
+        client.notify("textDocument/didChange", { textDocument, contentChanges: [{ text }] });
+      else {
+        const languageId = manifest.languageId ?? manifest.id;
+        client.notify("textDocument/didOpen", {
+          textDocument: { ...textDocument, languageId, text },
+        });
+      }
       return uri;
     };
     // A document's diagnostics once the worker checked it (D162): an incremental server's first
@@ -1040,14 +1044,19 @@ async function checkVariant(
       }
     }
 
+    let told = false;
     await checkContext(
       manifest,
       named,
       options.documentContext,
-      async (text, beside) =>
-        ((await diagnosticsOf(open("document-context", text, beside))) as Diagnostic[])
+      options.diagnostic?.text ?? "",
+      async (text, beside) => {
+        const uri = open("document-context", text, beside, told);
+        told = true;
+        return ((await diagnosticsOf(uri)) as Diagnostic[])
           .filter((d) => (d.severity ?? 1) === 1)
-          .map((d) => `line ${(d.range?.start.line ?? 0) + 1}: ${d.message}`),
+          .map((d) => ({ line: d.range?.start.line ?? 0, message: d.message }));
+      },
       (ok, message) => note(at("document context"), ok, message),
     );
 

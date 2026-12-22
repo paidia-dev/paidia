@@ -373,7 +373,7 @@ and its statuses (`server:js#1: as server:js`).
 | `signatureHelp` | `text`, `line`, `character`, `contains` | a signature's label contains `contains` |
 | `definition` | `text`, `line`, `character`, `target?` | the server gives a place, starting at `target` (`{ line, character? }`) if given |
 | `wordCompletion` | `text`, `line`, `character`, `label` | the manifest has `editor.wordChars`, `label` has one of them, and completion offers `label` |
-| `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | the server reports no error for `text`, which uses the files, after the hidden parts. For a package that names the feature `documentContext`; without the option the kit says that it skipped the check |
+| `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | `text` uses the files, after the hidden parts. The kit tells it three times, the text unchanged: with another file in place of these the server reports an error, with them none, with no file one again, and none in a hidden line. For a package that names the feature `documentContext`; without the option the kit says that it skipped the check |
 | `input` | a list of lines | each `playground/input` names a running produce and fits the row; the kit names the host feature `input` and answers the lines in turn, then the end of input. Without it a worker reads `stdin`. |
 
 An example in the manifest takes `expected` (the text of what Run prints), `expectedOutputs`
