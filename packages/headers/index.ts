@@ -27,7 +27,7 @@
  * where the host supports it (`_headers`' `! Content-Security-Policy`).
  * Every rule also detaches Cross-Origin-Resource-Policy before setting it,
  * so that a host that joins rules sends one valid value (see `headersData`),
- * and a frame's rule the headers that isolate a document (`ISOLATING`).
+ * and a frame's and the embed page's rule the headers that isolate a document (`ISOLATING`).
  * `X-Frame-Options` is left alone by default (`xFrameOptions: "keep"`):
  * `frame-ancestors` overrides it in every browser, and some hosts refuse to
  * let a site change it (D18). `"detach"` removes it from the frames.
@@ -195,7 +195,8 @@ export function normaliseBase(base: string): string {
 /**
  * The headers that isolate a document, so that its workers share memory. Every frame's rule takes
  * away the site's (D7, D109 row 25): only the threads frames have them, from their own rule (D160),
- * where the site's `require-corp` joined to it would be no valid policy.
+ * where the site's `require-corp` joined to it would be no valid policy. So does the framed embed's
+ * page, which with either would load none of the frames its code runs in.
  */
 const ISOLATING = ["Cross-Origin-Embedder-Policy", "Document-Isolation-Policy"];
 
@@ -240,7 +241,7 @@ export function headersData(options: DataOptions): HeadersData {
       : [
           {
             pattern: "embed/*",
-            detach: ["Content-Security-Policy", ...detach],
+            detach: ["Content-Security-Policy", ...detach, ...ISOLATING],
             set: {
               ...common,
               "Content-Security-Policy": options.embed.header,

@@ -532,6 +532,18 @@ describe("the framed embed's page (D101)", () => {
     }
   });
 
+  it("detaches the headers of a site that isolates its pages, with which it would load no frame", () => {
+    const isolating = {
+      ...site,
+      "Cross-Origin-Embedder-Policy": "require-corp",
+      "Document-Isolation-Policy": "isolate-and-require-corp",
+    };
+    const sent = headersAt("/embed/", rulesFor(embedded, { base: "/" }), isolating);
+    expect(Object.keys(sent)).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/Embedder-Policy|Isolation-Policy/)]),
+    );
+  });
+
   it("detaches X-Frame-Options only when asked, as the frames do", () => {
     const [kept, detached] = (["keep", "detach"] as const).map(
       (xFrameOptions) =>

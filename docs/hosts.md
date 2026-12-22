@@ -318,12 +318,12 @@ threads, since nothing runs there (a warning where a package may run on a remote
 a page that is not sent what your `_headers` sets of the two.
 
 The rendered rules also take the site's `Cross-Origin-Embedder-Policy` and
-`Document-Isolation-Policy` off the frame documents, and `verify` fails a frame served with either.
-They cannot take away what is added after them: by an edge function or a proxy in front, nginx's
+`Document-Isolation-Policy` off the frame documents and off the framed embed's page (`embed/`),
+which with either would load no frame. `verify` fails a frame or that page served with one of them.
+The rules cannot take away what is added after them: by an edge function or a proxy in front, nginx's
 `add_header_inherit merge`, or a deferred `header` in a Caddy `route` around the snippet (`verify
---online` finds it). Leave the directory's `frame/` out of each, or `frame/threads/` may get a
-header twice and not load. Do not send `Cross-Origin-Embedder-Policy` to the framed embed's page
-(`embed/`) either: the rules leave it there, the page then loads no frame, and `verify` fails it.
+--online` finds it). Leave the directory's `frame/` and `embed/` out of each, or `frame/threads/` may
+get a header twice and not load.
 
 ## A remote behind the proxy
 
