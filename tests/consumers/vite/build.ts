@@ -259,17 +259,18 @@ for (const [name, body, client] of pages) {
   );
 }
 // A third party's extensions (tests/ext.spec.ts): plain HTML, one script, the same strict policy;
-// the last playground's notes and the text after its code are set from the script.
-const extBody = `<paidia-playground id="marked" language="echo" base="/paidia/" data-acme-mark><pre><code class="language-echo">echo "marked"</code></pre></paidia-playground>
-<paidia-control for="marked" name="acme.shout"></paidia-control>
-<paidia-output for="marked" output="rich"></paidia-output>
-<paidia-playground id="plain" language="echo" base="/paidia/" toolbar="run acme.shout"><pre><code class="language-echo">echo "plain"</code></pre></paidia-playground>
-<paidia-control for="plain" name="acme.shout"></paidia-control>
-<paidia-output for="plain" output="rich"></paidia-output>
-<paidia-playground id="late" language="echo" base="/paidia/" toolbar="run acme.late"><pre><code class="language-echo">echo "late"</code></pre></paidia-playground>
-<paidia-output for="late" output="rich"></paidia-output>
-<paidia-playground id="noted" language="echo" base="/paidia/"><pre><code class="language-echo">echo "noted"</code></pre></paidia-playground>
-<paidia-playground id="gated" language="echo" base="/paidia/"><pre><code class="language-echo">echo "gated"</code></pre><template data-file="planted.echo">planted</template></paidia-playground>`;
+// the last playground's notes and the text after its code are set from the script. Its elements load
+// at once, not when they come near the view: the test is of what they do then.
+const extBody = `<paidia-playground load="eager" id="marked" language="echo" base="/paidia/" data-acme-mark><pre><code class="language-echo">echo "marked"</code></pre></paidia-playground>
+<paidia-control load="eager" for="marked" name="acme.shout"></paidia-control>
+<paidia-output load="eager" for="marked" output="rich"></paidia-output>
+<paidia-playground load="eager" id="plain" language="echo" base="/paidia/" toolbar="run acme.shout"><pre><code class="language-echo">echo "plain"</code></pre></paidia-playground>
+<paidia-control load="eager" for="plain" name="acme.shout"></paidia-control>
+<paidia-output load="eager" for="plain" output="rich"></paidia-output>
+<paidia-playground load="eager" id="late" language="echo" base="/paidia/" toolbar="run acme.late"><pre><code class="language-echo">echo "late"</code></pre></paidia-playground>
+<paidia-output load="eager" for="late" output="rich"></paidia-output>
+<paidia-playground load="eager" id="noted" language="echo" base="/paidia/"><pre><code class="language-echo">echo "noted"</code></pre></paidia-playground>
+<paidia-playground load="eager" id="gated" language="echo" base="/paidia/"><pre><code class="language-echo">echo "gated"</code></pre><template data-file="planted.echo">planted</template></paidia-playground>`;
 await mkdir(join(out, "ext"), { recursive: true });
 await writeFile(
   join(out, "ext", "index.html"),

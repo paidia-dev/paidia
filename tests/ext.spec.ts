@@ -53,8 +53,8 @@ test("a third party's control, feature, item view and words work on a strict pag
 }, async ({ page }) => {
   const found = problems(page);
   await page.addInitScript(recordLightWrites);
-  // The whole page in view: an editor, and with it a note, loads only where the reader can see it.
-  await page.setViewportSize({ width: 1280, height: 8000 });
+  // The whole page in view, so nothing scrolls: Firefox warns of what scrolls with the page.
+  await page.setViewportSize({ width: 1280, height: 2400 });
   await openPage(page, `${FRAMEWORKS}/ext/`);
   await expect(page.locator("html")).toHaveAttribute("data-ready", "");
   const marked = page.locator("paidia-playground#marked");
