@@ -26,6 +26,7 @@
 import type { PreloadStage } from "../data/preload.ts";
 import {
   type ContextFile,
+  contextKey,
   type DocumentContext,
   formatIssues,
   type Infer,
@@ -42,6 +43,7 @@ import {
 } from "../protocol/index.ts";
 import { own } from "../protocol/freeze.ts";
 import {
+  ADMITTED_ROLES,
   Admission,
   admissionKey,
   admitContext,
@@ -496,6 +498,16 @@ function connect(
       ? undefined
       : (consentKey(d, text) ?? (l.weighs() ? admissionKey(text ?? "", contextOf(d)) : undefined));
 
+  /**
+   * `d` as it is weighed toward the remote with what is sent beside its text: a file it does not
+   * name counts too, so the text is not taken for the one that was agreed to without it.
+   */
+  const withSent = (d: WhyDocument, sent: readonly ContextFile[]): WhyDocument => {
+    const named = contextOf(d);
+    const keys = sent.filter((file) => ADMITTED_ROLES.includes(file.role)).map(contextKey);
+    return { ...d, context: [...named, ...keys.filter((key) => !named.includes(key))] };
+  };
+
   /** Whether `why` is an autorun of the page's text its run was admitted with (`autorunTexts`). */
   const autorunOwn = (why: Why): boolean => {
     if (foreignPackage || !isAutorun(why.by)) return false;
@@ -664,13 +676,16 @@ function connect(
     return read.value;
   };
 
+  /** What a request sends beside the document. */
+  const sentBeside = (sent: unknown): readonly ContextFile[] =>
+    own(Object(sent) as { context?: ContextFile[] }).context ?? [];
+
   /**
    * Admits a check or a run: the composed text and, of a foreign document, the text the workers
    * hold, for that is what they evaluate. An item's action names no text, so only the held one counts.
    */
   const admitted = (row: Method, cls: "check" | "run", why: Why, sent: unknown): void => {
-    const { context = [] } = own(Object(sent) as { context?: ContextFile[] });
-    admitContext(why, context);
+    admitContext(why, sentBeside(sent));
     const held = heldAs(why);
     if (held === undefined || row !== METHOD.action) admit(cls, why);
     if (held !== undefined) judgeHeld(cls, why, held, rolesOf(row));
@@ -723,7 +738,8 @@ function connect(
     const sent = checked(row, given);
     if (why && row.admits !== "none") admitted(row, row.admits as "check" | "run", why, sent);
     if (why) autorunToRemote(why, rolesOf(row));
-    toRemote(remoteKey(why?.document), rolesOf(row), row.admits === "run" ? why : undefined);
+    const document = why && withSent(why.document, sentBeside(sent));
+    toRemote(remoteKey(document), rolesOf(row), row.admits === "run" ? why : undefined);
     // What the workers hold may change before the request goes (a sync while they start): it is
     // judged again there, in the same turn, as the call judged it (D149).
     const judge =
@@ -836,8 +852,10 @@ function connect(
       const context = row === METHOD.didClose ? undefined : structuredClone(given);
       if (context)
         checked(METHOD.documentContext, { ...context, textDocument: message.params.textDocument });
-      admitContext(why, filesOf(context));
-      const isForeign = why.document.provenance === "foreign";
+      const files = filesOf(context);
+      admitContext(why, files);
+      const document = withSent(why.document, files);
+      const isForeign = document.provenance === "foreign";
       // A text the engine holds goes to the remote at its next start there: kept under its key.
       const keeps = isForeign || l.engine.remote !== undefined;
       // Admission and the remote's consent judge the text the workers will hold, not the model's.
@@ -847,7 +865,7 @@ function connect(
         row !== METHOD.didClose && keeps
           ? (text) => {
               if (isForeign) admit("check", why, text);
-              toRemote(remoteKey(why.document, text), ROLES);
+              toRemote(remoteKey(document, text), ROLES);
             }
           : undefined,
         context,
@@ -857,7 +875,7 @@ function connect(
       if (!keeps) return;
       const held = row === METHOD.didClose ? undefined : l.engine.text(uri);
       holding = held !== undefined;
-      l.holds(uri, held === undefined ? undefined : admissionKey(held, contextOf(why.document)));
+      l.holds(uri, held === undefined ? undefined : admissionKey(held, contextOf(document)));
     },
     shared: (key, make, close) => l.shared(`page:${key}`, make, close),
     unshare: (key, value) => l.unshare(`page:${key}`, value),

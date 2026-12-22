@@ -510,7 +510,10 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     const engine = new FakeEngine();
     engine.remoteWorkers.push("w");
     Object.assign(engine, { remote: { name: "default", host: "run.example" } });
-    const language = fakeLanguage({ manifest, engine }) as { weighs(): boolean };
+    const language = fakeLanguage({ manifest, engine }) as {
+      weighs(): boolean;
+      holds(uri: string, key: string | undefined): void;
+    };
     const scope = `c-${++scopes}`;
     fakes.set(
       scope,
@@ -570,6 +573,21 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     await conn.call(METHOD.produce, produce, { why: auto });
     expect(engine.produced).toHaveLength(2);
 
+    // Nor a file beside that text that the reason does not name, with the text or with its run.
+    const beside = {
+      firstLine: 0,
+      codeStart: 0,
+      afterLength: 0,
+      files: [{ name: "x", text: "F" }],
+    };
+    expect(() => conn.sync(changed("a()"), same.why, beside)).toThrow(
+      expect.objectContaining(refused),
+    );
+    const files = [{ name: "x", text: "F", role: "file" as const }];
+    const withFile = conn.call(METHOD.produce, { ...produce, context: files }, { why: auto });
+    await expect(withFile).rejects.toMatchObject(refused);
+    expect([engine.sent.join().includes('"F"'), engine.produced.length]).toEqual([false, 2]);
+
     // An edit goes nowhere until the reader agrees: no sync, start, call or initialize.
     const edited = why(reader, { text: "b()" });
     expect(() => conn.sync(changed("b()"), why("host", { text: "b()" }))).toThrow(
@@ -593,6 +611,14 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     const unbound = why(mintAutorun(), { text: "d()" });
     await expect(conn.start("run", unbound)).rejects.toMatchObject(refused);
     expect(engine.produced).toHaveLength(2);
+
+    // A file told before any autorun is kept with its text: the text's autorun does not cover it.
+    const early = await remoteConnection();
+    early.engine.held = "a()";
+    const holds = vi.spyOn(early.language, "holds");
+    for (const given of [undefined, beside]) early.conn.sync(opened("a()"), same.why, given);
+    const [alone, withIt] = holds.mock.calls.map(([, key]) => key);
+    expect([typeof withIt, alone === withIt]).toEqual(["string", false]);
   });
 
   it("gives the reader's own text to the remote only with their agreement, which covers every text", async () => {
