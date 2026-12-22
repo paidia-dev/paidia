@@ -195,7 +195,7 @@ describe("the site's features (D124, D137)", () => {
     const cell = playground("toy", { id: "first" });
     const pg = playground("toy", {
       element,
-      autorun: { near, hash: "h" },
+      autorun: { near, code: "a" },
       dependsOn: [cell, "second"],
       editorExtensions: [],
     });
@@ -211,7 +211,7 @@ describe("the site's features (D124, D137)", () => {
       language: "toy",
       code: "a",
       scope: expect.any(String),
-      autorun: { hash: "h" },
+      autorun: { code: "a" },
       dependsOn: ["first", "second"],
     });
     expect(declared?.attributes).toEqual(new Map([["data-acme", "on"]]));

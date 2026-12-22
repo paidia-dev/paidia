@@ -23,7 +23,7 @@ const near = (...elements: Element[]) => {
   observer.callback(elements.map((target) => ({ target, isIntersecting: true })));
 };
 
-const good: AutorunFacts = { hash: "h", originalHash: "h", provenances: ["page"] };
+const good: AutorunFacts = { text: "a", original: "a", provenances: ["page"] };
 const host = { autorunBy: () => ({ autorun: true }) } as unknown as PageHost;
 
 /** Elements in document order: `compareDocumentPosition` says which follows. */
@@ -51,7 +51,7 @@ describe("the autorun switch's rules (D123)", () => {
     const { autorun } = page("marked", host);
     expect(autorun.permits(good)).toBe(true);
     for (const refused of [
-      { hash: "other" },
+      { text: "other" },
       { provenances: ["page", "reader"] },
       { provenances: ["foreign", "page"] },
     ])
@@ -75,7 +75,7 @@ describe("the autorun switch's rules (D123)", () => {
     });
     autorun.enlist(entry(a, "a"));
     autorun.enlist(entry(b, "b"));
-    autorun.enlist(entry(c, "c", { ...good, hash: "edited" }));
+    autorun.enlist(entry(c, "c", { ...good, text: "edited" }));
     // Not near: nothing starts. Near in the wrong order: still document order.
     expect(log).toEqual([]);
     near(c, b);

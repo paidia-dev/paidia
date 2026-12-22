@@ -203,7 +203,7 @@ const LIVE = ["element", "cells", "editorExtensions", "autorun", "dependsOn"] as
 /**
  * What a playground declares, as a site's condition reads it: plain data, a deep-frozen copy made
  * at each call (a condition cannot leave a change for the next). The element's attributes, not the
- * element; the autorun mark's hash, not the element it is near; the ids of the cells it builds on
+ * element; the autorun mark's code, not the element it is near; the ids of the cells it builds on
  * (`null` for a model with none), not the models.
  */
 function declared(options: Readonly<PlaygroundOptions>): FeatureDeclarations {
@@ -217,7 +217,7 @@ function declared(options: Readonly<PlaygroundOptions>): FeatureDeclarations {
     ),
     options: own({
       ...structuredClone(data),
-      ...(autorun && { autorun: { hash: autorun.hash } }),
+      ...(autorun && { autorun: { code: autorun.code } }),
       ...(dependsOn && {
         dependsOn: dependsOn.map((d) => (typeof d === "string" ? d : (d.id ?? null))),
       }),

@@ -13,10 +13,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
 import { configure } from "../kernel/config.ts";
 import type { EngineState } from "../kernel/engine.ts";
+import { documentHash } from "../data/prefix.ts";
 import { applyTextChanges, diffText } from "./changes.ts";
 import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { extender } from "./editor/extend.ts";
 import { createPlayground } from "./facade.ts";
+import { foreignTexts } from "./foreign-texts.ts";
 import { encodeProgram, noStorage } from "./storage.ts";
 import { type FakeRegistry, fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
@@ -39,6 +41,7 @@ const scoped = (registry: FakeRegistry) => {
 afterEach(() => {
   vi.unstubAllGlobals();
   configure({ sandbox: { network: [] } });
+  foreignTexts.clear();
 });
 
 class FakeEngine {
@@ -391,9 +394,10 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
       language = manifest,
       ...options
     }: { make?: typeof stateEditor; editorExtensions?: unknown[]; language?: Manifest } = {},
+    theirs = "evil()",
   ) => {
     vi.stubGlobal("location", { href: "https://site.test/", hash: "" });
-    if (foreign) await link("evil()");
+    if (foreign) await link(theirs);
     const editor = siteEditor();
     const pg = createPlayground({
       ...options,
@@ -406,7 +410,9 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
         load: async (key) =>
           key === "mine"
             ? { language: "toy", files: [{ name: "main", text: "ok()" }], provenance: "reader" }
-            : undefined,
+            : key === "theirs"
+              ? { language: "toy", files: [{ name: "main", text: "evil()  " }] }
+              : undefined,
       },
       storageKey: "none",
     });
@@ -594,6 +600,142 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     expect(pg.provenance).toBe("page");
     pg.code = "evil(1)";
     expect(pg.provenance).toBe("foreign");
+    // Set again, it is the newest: the next one drives out another.
+    pg.loadText("evil()", { provenance: "foreign" });
+    const now = ["evil(1)", "evil(2)"].map((text) => {
+      pg.code = "ok()";
+      pg.code = text;
+      return pg.provenance;
+    });
+    expect(now).toEqual(["foreign", "page"]);
+    pg.dispose();
+  });
+
+  it("is foreign after Reset too when it has the short hash of the page's own text", async () => {
+    // Made for the test in a second: Reset says the page's text is the site's, and no other.
+    const twin =
+      "evil() # \u5ca8\u8061a\u8061\u8061\u8061\u8061\u8061\u8061\u8061aaa\u8061\u8061\u8061aa\u8061\u8061\u8061aa\u8061\u8061\u8061aa\u8061\u8061aaaa\u8061aa\u337f\u0106";
+    expect(documentHash(twin)).toBe(documentHash("ok()"));
+    const { pg } = await made(true, {}, twin);
+    const kept = pg.code;
+    expect(kept).toBe(twin);
+    for (const own of [() => pg.reset(), async () => pg.loadText("ok()", { provenance: "page" })]) {
+      await own();
+      expect(pg.provenance).toBe("page");
+      pg.code = kept;
+      expect(pg.provenance).toBe("foreign");
+      await expect(pg.run()).rejects.toEqual(refused);
+    }
+    pg.dispose();
+  });
+
+  /** How a foreign text comes in. */
+  const GIVEN: Record<string, (pg: Made["pg"]) => unknown> = {
+    "loadText()": (pg) => pg.loadText("evil()  ", { provenance: "foreign" }),
+    "another's stored program": async (pg) =>
+      (await pg.feature("storage")).openKey("theirs", "fallback()"),
+    "a collaborator's change": (pg) =>
+      pg.applyChanges([{ from: 0, to: pg.code.length, insert: "evil()  " }]),
+  };
+  it.each(Object.entries(GIVEN))(
+    "is foreign as the site has it when the editor holds it another way, after %s",
+    async (_name, give) => {
+      const { pg } = await made(false, { make: siteEditor((text) => text.trimEnd()).make });
+      await give(pg);
+      expect(pg.code).toBe("evil()");
+      expect(pg.provenance).toBe("foreign");
+      pg.code = "tab()";
+      expect(pg.provenance).toBe("page");
+      pg.code = "evil()  ";
+      expect(pg.provenance).toBe("foreign");
+      pg.dispose();
+    },
+  );
+
+  it("is foreign as an element's children give it back: without its last line break and common indentation", async () => {
+    const { pg, editor } = await made(true, {}, "\n  evil()\n    more()\n");
+    const kept = pg.code;
+    for (const [text, by] of [
+      ["  evil()\n    more()", "foreign"],
+      ["evil()\n  more()", "foreign"],
+      ["evil()\nmore()", "page"],
+      [kept, "foreign"],
+    ]) {
+      pg.code = text as string;
+      expect(pg.provenance, JSON.stringify(text)).toBe(by);
+    }
+    // As the reader left it: that text was never given, and nothing replaced it yet.
+    editor.change("evil()1\n", "typed");
+    pg.code = "evil()1";
+    expect(pg.provenance).toBe("foreign");
+    pg.dispose();
+  });
+
+  it("is foreign in another playground of the page, also when the first is gone", async () => {
+    const { pg: a, editor } = await made(true);
+    const { pg: b } = await made(false);
+    b.code = a.code;
+    expect(b.provenance).toBe("foreign");
+    await expect(b.run()).rejects.toEqual(refused);
+    b.code = "tab()";
+    editor.change("evil(1)", "typed");
+    const kept = a.code;
+    a.dispose();
+    b.code = kept;
+    expect(b.provenance).toBe("foreign");
+    // The code a playground starts with is the page's, and the reader's own undo back to it is theirs.
+    b.loadText("ok()", { provenance: "foreign" });
+    const { pg: c, editor: own } = await made(false);
+    own.change("ok()1", "typed");
+    own.change("ok()", "history");
+    expect(c.provenance).toBe("reader");
+    // Any other foreign text is not, from a button of the site's say.
+    c.applyChanges(diffText("ok()", "evil()"), { as: "reader" });
+    expect(c.provenance).toBe("foreign");
+    // Nor is its own where a foreign one was replaced.
+    c.code = "tab()";
+    own.change("ok()", "other");
+    expect(c.provenance).toBe("foreign");
+    for (const pg of [b, c]) pg.dispose();
+  });
+
+  it("is not driven out by what a collaborator types, nor by its length", async () => {
+    const { pg } = await made(true);
+    const kept = pg.code;
+    pg.code = "tab()";
+    // Their typing passes through the link's very text.
+    pg.applyChanges(diffText("tab()", kept));
+    for (let i = 0; i < 300; i++) pg.applyChanges([{ from: 0, to: 0, insert: "x" }]);
+    const typed = pg.code;
+    const now = (text: string) => {
+      pg.loadText("tab()", { provenance: "page" });
+      pg.code = text;
+      return pg.provenance;
+    };
+    expect([kept, typed].map(now)).toEqual(["foreign", "foreign"]);
+    // Long texts, together over the bound: the oldest go, the newest stays whatever its length.
+    const long = (name: string, length: number) => name.padEnd(length, "x");
+    for (let i = 0; i < 17; i++) foreignTexts.add(long(`evil${i} `, 1_000_000));
+    expect([kept, long("evil0 ", 1_000_000), long("evil16 ", 1_000_000)].map(now)).toEqual([
+      "page",
+      "page",
+      "foreign",
+    ]);
+    foreignTexts.add(long("evil ", 20_000_000));
+    expect(foreignTexts.has(long("evil ", 20_000_000))).toBe(true);
+    expect(foreignTexts.has(long("evil16 ", 1_000_000))).toBe(false);
+    pg.dispose();
+  });
+
+  it("is taken at once however many lines it has", async () => {
+    const { pg } = await made(false);
+    const text = `evil()${"\n".repeat(900_000)}evil()`;
+    const start = performance.now();
+    pg.loadText(text, { provenance: "foreign" });
+    pg.code = "tab()";
+    pg.code = text;
+    expect(pg.provenance).toBe("foreign");
+    expect(performance.now() - start).toBeLessThan(10_000);
     pg.dispose();
   });
 

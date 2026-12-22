@@ -56,9 +56,12 @@ export type { FrameSource, FrameVariant, Release };
 
 /** What the page knows of a marked playground when an autorun is weighed (D123). */
 export interface AutorunFacts {
-  /** The hash of the text the playground holds now, and of the page's markup when its element was parsed. */
-  readonly hash: string;
-  readonly originalHash: string;
+  /**
+   * The text the playground holds now, and what the page's markup said when its element was parsed:
+   * the texts, as a stranger can make another with the same short hash.
+   */
+  readonly text: string;
+  readonly original: string;
   /** Who wrote each part of the composed document: the cells it builds on, then its own code. */
   readonly provenances: readonly string[];
 }

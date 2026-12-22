@@ -171,12 +171,12 @@ export interface CorePort {
    */
   remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
   /**
-   * The autorun switch's rules (D123), loaded now, for this playground and the hash of the text
-   * the page's markup gave it; none when the site turned autorun off. Rejects as the model's
-   * `ready` does. The facts they weigh are the model's: the hash of the code, who wrote each
-   * part of the composed document (a part that does not say is `foreign`).
+   * The autorun switch's rules (D123), loaded now, for this playground and the text the page's
+   * markup gave it; none when the site turned autorun off. Rejects as the model's `ready` does.
+   * The facts they weigh are the model's: the code, who wrote each part of the composed document
+   * (a part that does not say is `foreign`).
    */
-  autorun(originalHash: string): Promise<AutorunGate | undefined>;
+  autorun(original: string): Promise<AutorunGate | undefined>;
   /**
    * Registers the feature that holds the language server's session (D85, D113): `initialize`, a
    * start of the server's worker and the document's sync reach it through the engine it is given,

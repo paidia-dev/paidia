@@ -87,13 +87,15 @@ export interface PlaygroundCore extends EventTarget {
   readonly selection: CodeRange;
   /**
    * The code, with `\n` for each line break whatever the text given had (D38): a text set with
-   * `\r\n` reads back with `\n`. Set: the host's write, silent.
+   * `\r\n` reads back with `\n`. Set: the host's write, silent, as `loadText(text)`: a foreign text
+   * set again stays foreign, any other is the site's.
    */
   code: string;
   /**
    * Who wrote the code (D105). Foreign code (a share link, another user's program, a
-   * collaborator's `applyChanges`) is foreign until `reset()` or the reader's edit; the
-   * site's `run()` of it fails with `foreign-code` until the reader has pressed Run on it.
+   * collaborator's `applyChanges`) stays foreign when the reader edits it, until `reset()` or until
+   * the site gives a text of its own (`loadText`). The site's `run()` of it fails with
+   * `foreign-code` until the reader has pressed Run on it.
    */
   readonly provenance: Provenance;
   /**
@@ -142,9 +144,11 @@ export interface PlaygroundCore extends EventTarget {
   /**
    * Puts `text` in the editor as the site's own: its provenance is `page`, or `foreign` where the
    * site says the text is not its own (a stranger's program it fetched). Where it says neither, a
-   * foreign text that the code holds, or held before other text replaced it, stays `foreign`: a net
-   * for the last 256. A site that keeps texts it read from `code` keeps `provenance` beside each, and
-   * says `foreign` here of a foreign one. `code =` is `loadText(text)`.
+   * foreign text that a playground of the page holds or held stays `foreign`: a net for the last
+   * 256, as they were given and as they were when other text replaced them. So does a text of the
+   * site's own that a link held too, until the site says `page` of it. A site that keeps texts it read
+   * from `code` keeps `provenance` beside each, and says `foreign` here of a foreign one. `code =` is
+   * `loadText(text)`.
    */
   loadText(text: string, options?: { provenance?: "page" | "foreign" }): void;
   insertText(text: string, options?: { at?: "cursor" | "end" }): Promise<boolean>;

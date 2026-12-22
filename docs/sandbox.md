@@ -64,29 +64,32 @@ where its code came from, and the snapshot says it (`provenance`):
 
 A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
 builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
-with the foreign text it holds, or one it held before other text took its place, keeps it foreign,
-and `loadText(text, { provenance })` states one. It also stays foreign if the editor does not take the
-new text (an extension of yours filters it). After `reset()` or the site's other text, an undo or
-redo that goes back to before it makes the document foreign again; the undo of what the reader
-typed since stays theirs. The `plain` editor, and one of your own without `markHistory()`, cannot
-tell the two apart: there every undo or redo makes it foreign. The reader's own typing
-after their first press on that document carries what they admitted. A stored entry is foreign
+with a foreign text that a playground of the page holds, or held before other text took its place,
+keeps it foreign, and `loadText(text, { provenance })` states one. It also stays foreign if the
+editor does not take the new text (an extension of yours filters it). After `reset()` or the site's
+other text, an undo or redo that goes back to before it makes the document foreign again; the undo of
+what the reader typed since stays theirs. The `plain` editor, and one of your own without
+`markHistory()`, cannot tell the two apart: there every undo or redo makes it foreign. The reader's
+own typing after their first press on that document carries what they admitted. A stored entry is foreign
 unless it says it is the reader's: the built-in storage saves foreign text the reader edited as
 foreign, so it is foreign again after a reload, and a custom adapter's entry says so itself.
 
 If your site keeps texts it read from `code` (tabs, an undo button), keep `provenance` beside each,
 and give a foreign one back with `loadText(text, { provenance: "foreign" })`. That a foreign text set
-again stays foreign by itself is only a net: the playground, or the element, knows the last 256,
-each whole, as it was given and as it was when other text replaced it. The other way round, a text of
-your site's own that a link may hold too, an example say, is yours again with
-`loadText(text, { provenance: "page" })`.
+again stays foreign by itself is only a net: the page knows the last 256 that its playgrounds had,
+each whole, as it was given and as it was when other text replaced it; a common indentation and
+empty first and last lines make no difference. The code a playground starts with is always the
+page's. The other way round, a text of your site's own that a link held too, an example say, is
+yours again with `loadText(text, { provenance: "page" })`.
 
 An editor of your own (`attach(host, { editor })`) says `history` in `onLocalChange` of an undo, a
 redo and any other way it brings earlier text back (a local history, a restored draft, a kill ring);
 none of these is `typed`. It has `markHistory()` only if it can count its steps both back and forth,
 and says `history` of each one it cannot count: joined with one from before the mark, dropped by a
 trimmed history, rebased on a change from outside, or of a second undo stack. Give each playground
-an editor with an empty history: one reused from another playground brings its steps along.
+an editor with an empty history: one reused from another playground brings its steps along. Another
+writer's text goes in through `applyChanges`: a change that your editor reports as `remote` by itself
+does not make the code foreign.
 
 What a foreign document printed stays foreign when the site then gives other code: the output's
 snapshot says `foreign: true` until another run fills it, also in a copy your site stores and gives
@@ -137,7 +140,10 @@ button.addEventListener("click", (event) => pg.run(undefined, { by: event }));
 **Your script's `run()` does not run foreign code.** `run()` with `by: "host"` is the host's
 call, not the reader's, and a page that ran it on load would run a stranger's link without anyone
 pressing anything. So it is refused with the error `foreign-code` until the reader has run that
-same text. Code you set yourself, and code the reader typed, runs from your script as before.
+same text. Code the reader typed runs from your script, and so does code you set yourself, with one
+exception: a text that a playground of the page had from a link, another user or a remote change is
+foreign when you set it again, also if it is your own example. Only a visitor who came by such a
+link sees that. If the text is yours, say so: `loadText(text, { provenance: "page" })`.
 
 **No worker sees a foreign document before the press.** The language server too: a foreign
 document gets no diagnostics, hover or completion until the reader presses Run or Activate.
@@ -316,9 +322,9 @@ manifest or a message.
 
 What runs, and when:
 
-- **Only the page's own text.** The text the markup had when the element started, compared by
-  hash, and only when every part of the document (the cells it builds on, setup, prelude, code)
-  is the page's. A script's later `value`, a changed page text, the reader's stored edit, a share
+- **Only the page's own text.** The text the markup had when the element started, compared
+  character by character, and only when every part of the document (the cells it builds on, setup,
+  prelude, code) is the page's. A script's later `value`, a changed page text, the reader's stored edit, a share
   link and a collaborator's change never autorun: the playground shows the ordinary Run, and
   nothing else says that it was refused. Foreign code and a foreign package never autorun.
   The run sends the playground's own `stdin` and `argv`, never what a reader typed or chose in

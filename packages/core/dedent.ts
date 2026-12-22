@@ -8,11 +8,13 @@ export const lineFeeds = (text: string): string =>
  * does the build step that runs it ahead of time (packages/build/precompute.ts).
  */
 export function dedent(text: string): string {
-  const lines = lineFeeds(text)
-    .replace(/^\s*\n/, "")
-    .replace(/\n\s*$/, "")
-    .split("\n");
-  const indents = lines.filter((l) => l.trim()).map((l) => /^[ \t]*/.exec(l)?.[0].length ?? 0);
-  const common = indents.length ? Math.min(...indents) : 0;
-  return lines.map((l) => l.slice(common)).join("\n");
+  const code = lineFeeds(text).replace(/^\s*\n/, "");
+  // Linear in the length, as a stranger's text goes through here too: `/\n\s*$/` is not.
+  const end = code.indexOf("\n", code.trimEnd().length);
+  const lines = (end < 0 ? code : code.slice(0, end)).split("\n");
+  let common = Infinity;
+  for (const line of lines) if (line.trim()) common = Math.min(common, line.search(/[^ \t]/));
+  return common === 0 || common === Infinity
+    ? lines.join("\n")
+    : lines.map((l) => l.slice(common)).join("\n");
 }

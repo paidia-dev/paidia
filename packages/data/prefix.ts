@@ -120,7 +120,8 @@ export function composeDocument(parts: DocumentParts, manifest?: DocumentRules):
 /**
  * A short hash of a document's text, to tell whether an output was made from
  * the document now in the playground (hidden parts included). Not
- * cryptographic: 53 bits (cyrb53), the same in every runtime, synchronous.
+ * cryptographic: 53 bits (cyrb53), the same in every runtime, synchronous. It decides nothing about
+ * trust: anyone can make a text with a given hash.
  */
 export function documentHash(text: string): string {
   let h1 = 0xdeadbeef;

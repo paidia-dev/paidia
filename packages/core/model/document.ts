@@ -21,7 +21,7 @@ import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import { lineFeeds } from "../dedent.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { PlaygroundCore } from "../facade.ts";
-import { ForeignTexts } from "../foreign-texts.ts";
+import { foreignTexts } from "../foreign-texts.ts";
 import type { Provenance } from "../storage.ts";
 import { linesTrustChanged, needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
 import type { StoredSource } from "./core-port.ts";
@@ -72,8 +72,8 @@ export class DocumentState {
   provenance: Provenance = "page";
   /** Other text took a foreign one's place: an editor's undo may bring it back (`historyMoved`). */
   replacedForeign = false;
-  /** The foreign texts this playground had; the element's own set, where it made the model. */
-  foreignTexts = new ForeignTexts();
+  /** Names the writer of this playground's remote changes to `foreignTexts`. */
+  readonly remoteWriter = {};
   /** When (`performance.now()`) the composed text or its provenance last changed: a press before it admits nothing (D115). */
   since = 0;
   textKey = "";
@@ -204,27 +204,31 @@ export function historyMoved(me: Parts): void {
 const TRUST: readonly Provenance[] = ["page", "reader", "foreign"];
 
 /**
- * Makes `next`, which `provenance` wrote, the code: a load, by the site or from a store or a link,
- * and `reset()`. `write`: see `setCode`. At no moment is a text called more trusted than it is:
- * less trust is said before the write, more after it, and only if the model holds `next` then. An
+ * Makes `given`, which `stated` wrote, the code: a load, by the site or from a store or a link, and
+ * `reset()`. `write`: see `setCode`. At no moment is a text called more trusted than it is: less
+ * trust is said before the write, more after it, and only if the model holds the text then. An
  * editor may throw, or an extension of the site's may filter the change: the old text stays what it
- * was. A foreign text that is replaced is remembered, as an undo or the site may bring it back.
+ * was. A foreign text is remembered as it is given and as it is when it is replaced, since an undo
+ * or the site may bring it back. With nothing stated, one of those is foreign: a site's tabs or undo
+ * button read it and set it again (D115). Any other text is the site's.
  */
 export function load(
   me: Parts,
   by: "host" | "remote",
   given: string,
-  provenance: Provenance,
+  stated: Provenance | undefined,
   write?: (editor: EditorAdapter) => void,
 ): void {
   const next = lineFeeds(given);
   const was = me.document.provenance;
-  if (was === "foreign") me.document.foreignTexts.add(me.model.code);
+  if (was === "foreign") foreignTexts.add(me.model.code);
+  const provenance = stated ?? (foreignTexts.has(next) ? "foreign" : "page");
+  // Before the write: the editor may hold the text another way.
+  foreignTexts[provenance === "foreign" ? "add" : "delete"](next);
   me.session.conn?.admission.dropCarry();
   if (TRUST.indexOf(provenance) > TRUST.indexOf(was)) provenanceIs(me, provenance);
   setCode(me, by, next, write);
   if (me.model.code !== next) return;
-  me.document.foreignTexts[provenance === "foreign" ? "add" : "delete"](next);
   if (was === "foreign") {
     me.document.replacedForeign = true;
     me.attach.editor?.markHistory?.();
@@ -237,20 +241,14 @@ export function loadText(
   text: string,
   options: { provenance?: "page" | "foreign" } = {},
 ): void {
-  const next = lineFeeds(String(text));
+  const next = String(text);
   const as = own(options).provenance;
   if (as !== undefined && as !== "page" && as !== "foreign")
     throw new TypeError(
       `loadText(text, { provenance }): "page" or "foreign", not ${JSON.stringify(as)}`,
     );
   me.document.hostOwned = true;
-  // The site wrote it, unless it says the text is not its own. Where it says nothing, the foreign
-  // text the code holds stays foreign (`code = code`), and so does each it held: a site's tabs or
-  // undo button read it and set it again (D115).
-  const kept =
-    (next === me.model.code && me.document.provenance === "foreign") ||
-    me.document.foreignTexts.has(next);
-  load(me, "host", next, as ?? (kept ? "foreign" : "page"));
+  load(me, "host", next, as);
 }
 
 /**
@@ -488,14 +486,14 @@ export function applyChanges(
     return;
   }
   me.document.hostOwned = true;
+  const next = applyTextChanges(me.document.code, changes);
   // A remote change is somebody else's text in the code (D105).
   if (changes.length > 0) {
+    foreignTexts.add(next, me.document.remoteWriter);
     provenanceIs(me, "foreign");
     me.session.conn?.admission.dropCarry();
   }
-  setCode(me, "remote", applyTextChanges(me.document.code, changes), (editor) =>
-    editor.applyRemote(changes),
-  );
+  setCode(me, "remote", next, (editor) => editor.applyRemote(changes));
 }
 
 export async function insertText(
@@ -567,8 +565,11 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   // carries the admission to the new text; any other edit stops it. The site's
   // `insertText()` does not make the code theirs (D105). A foreign text back whole, and not
   // typed, is foreign whoever put it there: an editor that does not report its history
-  // (`historyMoved`), or an undo of the site's own.
-  if (!typed && me.document.foreignTexts.has(code)) provenanceIs(me, "foreign");
+  // (`historyMoved`), or an undo of the site's own. Where none was replaced, the text the page gave
+  // this playground is not, though a link to another may hold it too.
+  const { replacedForeign, original } = me.document;
+  if (!typed && (replacedForeign || code !== original) && foreignTexts.has(code))
+    provenanceIs(me, "foreign");
   else if (me.document.nextBy !== "host") readerWrote(me);
   if (typed) me.session.conn?.admission.carry(before, after);
   else me.session.conn?.admission.dropCarry();

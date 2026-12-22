@@ -6,7 +6,6 @@
  * listener a listener.
  */
 
-import { documentHash } from "../../data/prefix.ts";
 import type { AutorunFacts, By, Connection } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
 import { METHOD, type Method } from "../../protocol/index.ts";
@@ -552,15 +551,15 @@ function port(me: Parts): CorePort {
         changed: () => refresh(me, true),
       });
     },
-    autorun: async (originalHash) => {
+    autorun: async (original) => {
       await me.session.ready;
       const gate = await me.session.conn?.autorun();
       if (!gate) return undefined;
       const facts = (): AutorunFacts => {
         const { before, after, files } = contributed(me);
         return {
-          hash: documentHash(me.model.code),
-          originalHash,
+          text: me.model.code,
+          original,
           // Every part counts, wherever it sits: a part that does not say is foreign (D152).
           provenances: [
             ...[...before, ...after, ...files].map((part) => part.provenance ?? "foreign"),

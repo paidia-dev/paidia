@@ -5,7 +5,8 @@
  * A cell that builds on a foreign cell is foreign as a whole: it runs only on the reader's press,
  * in an engine of its own at the default, beside the site's own engine for its own cells. A link's
  * text the reader edited is stored as foreign and read back foreign, after a reload without it;
- * so is one that the reader's undo brought back after the site's own text took its place.
+ * so is one that the reader's undo, or the site itself, brought back after the site's own text took
+ * its place.
  */
 import { FULL, NETWORK_FULL, serveFile, servePage } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
@@ -225,7 +226,7 @@ for (const rung of ["full", "plain"])
     expect(await frames(page)).toEqual([]);
   });
 
-test("a link's text that the site sets again stays foreign over another language and while the element has no playground", async ({
+test("a link's text that the site sets again stays foreign over another language, as the element's children and while it has no playground", async ({
   page,
 }) => {
   const url = `${FULL}/tabs.html`;
@@ -260,7 +261,8 @@ test("a link's text that the site sets again stays foreign over another language
       },
       [value, language] as const,
     );
-  const theirs = 'echo "from the link"';
+  // With a line break at the end, as most programs have.
+  const theirs = 'echo "from the link"\n';
   await page.clock.install();
   await page.goto(url);
   const link = await payload(page, theirs);
@@ -273,6 +275,21 @@ test("a link's text that the site sets again stays foreign over another language
     expect(await now(theirs)).toBe(`foreign: ${theirs}`);
     expect(await now("b", "echo")).toBe("page: b");
     expect(await now(theirs, "links")).toBe(`foreign: ${theirs}`);
+  });
+
+  await test.step("written into the element's children, as a framework draws what it read", async () => {
+    const children = (text: string) =>
+      page.evaluate((text) => {
+        const code = document.querySelector("#p code");
+        if (code) code.textContent = text;
+      }, text);
+    await children("c\n");
+    expect(await now()).toBe("page: c");
+    // The one line break that a `<pre>` ends with is no line of the code.
+    await children(theirs);
+    expect(await now()).toBe(`foreign: ${theirs.trimEnd()}`);
+    expect(await siteRun(page, "p")).toBe("foreign-code");
+    expect(await now(theirs)).toBe(`foreign: ${theirs}`);
   });
 
   await test.step("set while the element is out of the page and has no playground", async () => {

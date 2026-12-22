@@ -230,13 +230,20 @@ const PRESSES = {
   question: tokenPress("question"),
 };
 
-const refusal = (cls: Class) =>
-  new PlaygroundError(
-    "foreign-code",
+const refusal = (cls: Class) => {
+  const [what, press, does] =
     cls === "run"
-      ? "run() was refused: the code, or a cell it builds on, came from a share link, another user or a remote change, and the reader has not run it yet; it runs when the reader presses Run"
-      : "the language server was not started: the code, or a cell it builds on, came from a share link, another user or a remote change, and the reader has not activated or run it yet; it starts when the reader presses Activate or Run",
+      ? ["run() was refused", "run it yet", "runs when the reader presses Run"]
+      : [
+          "the language server was not started",
+          "activated or run it yet",
+          "starts when the reader presses Activate or Run",
+        ];
+  return new PlaygroundError(
+    "foreign-code",
+    `${what}: the code, or a cell it builds on, came from a share link, another user or a remote change, or the site set such a text again, and the reader has not ${press}; it ${does}. A text of the site's own that a link held too: loadText(text, { provenance: "page" }) says it is the site's`,
   );
+};
 
 /**
  * Refuses a run of a foreign document that sends context its admission does not cover: the key of

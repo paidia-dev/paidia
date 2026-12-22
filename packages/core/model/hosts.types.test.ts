@@ -480,7 +480,7 @@ describe("the core's own features", () => {
       loadStored(force: boolean): Promise<boolean>;
       fallback(text: string): void;
       remote(state: (now: RemoteNow | undefined) => RemoteState | undefined): RemoteLink;
-      autorun(originalHash: string): Promise<AutorunGate | undefined>;
+      autorun(original: string): Promise<AutorunGate | undefined>;
       server(client: ServerClient): ServerLink;
       sync(by: By): Promise<void>;
       told(): number | undefined;

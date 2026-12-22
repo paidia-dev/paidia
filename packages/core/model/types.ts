@@ -553,9 +553,9 @@ export interface PlaygroundOptions {
   /**
    * The page marked this playground `autorun` (D123): it runs by itself, once, when it is near the
    * viewport, if its text is still the page's. `near` is the element whose box says where it is;
-   * `hash` is the document hash of what the markup said when the element was parsed.
+   * `code` is what the markup said when the element was parsed.
    */
-  autorun?: { readonly near: Element; readonly hash: string };
+  autorun?: { readonly near: Element; readonly code: string };
   live?: Live;
   /** This playground's name in share links: `#pg.<share>=…` fills it. Without it, none. */
   share?: string;

@@ -6,7 +6,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mintAutorun } from "../../kernel/admit.ts";
 import type { EngineState } from "../../kernel/engine.ts";
-import { documentHash } from "../../data/prefix.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import type { AutorunEntry } from "../../sandbox/switch.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
@@ -90,7 +89,7 @@ function marked(part: DocumentPart, more: Omit<DocumentContribution, "before"> =
     language: "toy",
     code: "a",
     scope,
-    autorun: { near: {} as Element, hash: documentHash("a") },
+    autorun: { near: {} as Element, code: "a" },
   });
   models.push(model);
   model.use({
@@ -104,12 +103,13 @@ function marked(part: DocumentPart, more: Omit<DocumentContribution, "before"> =
 describe("the autorun feature", () => {
   it("counts a part before the code that says nobody wrote it as foreign: such a document never runs by itself (D123)", async () => {
     marked({ name: "page's", code: "p", provenance: "page" });
-    marked({ name: "unsaid", code: "q" });
+    const later = marked({ name: "unsaid", code: "q" });
     await enlisted(2);
-    const told = fakes.enlisted.map((entry) => entry.facts().provenances);
-    expect(told).toEqual([
-      ["page", "page"],
-      ["foreign", "page"],
+    // The texts whole: a stranger can make another with the short hash of the page's.
+    later.code = "b";
+    expect(fakes.enlisted.map((entry) => entry.facts())).toEqual([
+      { text: "a", original: "a", provenances: ["page", "page"] },
+      { text: "b", original: "a", provenances: ["foreign", "page"] },
     ]);
   });
 
@@ -143,7 +143,7 @@ describe("the autorun's run, over a real worker", () => {
       inputs: true,
       stdin: "page input",
       argv: "page-arg",
-      autorun: { near: {} as Element, hash: documentHash(code) },
+      autorun: { near: {} as Element, code },
     });
     models.push(model);
     let provenance: FilePart["provenance"] = "page";

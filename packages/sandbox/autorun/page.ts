@@ -6,9 +6,9 @@
  *
  * A marked playground runs only:
  *
- * - its original text: the hash of what its markup said when the element was parsed, never a
- *   script's later `value`, a stored edit, a share link, a changed page text or a
- *   collaborator's change; and only when every part of the composed document is the page's;
+ * - its original text: what its markup said when the element was parsed, never a script's later
+ *   `value`, a stored edit, a share link, a changed page text or a collaborator's change; and only
+ *   when every part of the composed document is the page's;
  * - when it is near the viewport and the document is visible, one at a time in document
  *   order, and never with Save-Data set.
  *
@@ -34,9 +34,7 @@ const world = (): World => ({
 
 /** Whether the facts allow an autorun for ever (not whether it is its turn). */
 const allowed = (facts: AutorunFacts, now: World): boolean =>
-  facts.hash === facts.originalHash &&
-  facts.provenances.every((p) => p === "page") &&
-  !now.saveData;
+  facts.text === facts.original && facts.provenances.every((p) => p === "page") && !now.saveData;
 
 /** Document order of two elements. */
 const inOrder = (a: AutorunEntry, b: AutorunEntry): number =>

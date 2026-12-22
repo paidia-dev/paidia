@@ -23,9 +23,8 @@ import {
   type PlaygroundUpdate,
   type StorageOption,
 } from "../core/facade.ts";
-import { ForeignTexts } from "../core/foreign-texts.ts";
+import { foreignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
-import { foreignTextsAre } from "../core/model/model.ts";
 import type { InputKind } from "../core/model/types.ts";
 import type { Storage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
@@ -41,7 +40,6 @@ import {
 } from "../data/attributes.ts";
 import type { Marker } from "../data/fence.ts";
 import { type Note, readNotes, type SiblingFile } from "../data/notes.ts";
-import { documentHash } from "../data/prefix.ts";
 import { parseVariant } from "../data/variant.ts";
 import {
   mountPlayground,
@@ -201,8 +199,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #code: string | undefined;
   /** The kept code was foreign (a share link's, D105): the next model holds it as foreign too. */
   #foreign = false;
-  /** The foreign texts the element had, in each model it makes (D115). */
-  readonly #foreignTexts = new ForeignTexts();
   #parts: { setup?: string | undefined; prelude?: string | undefined; tests?: string | undefined } =
     {};
   /**
@@ -270,7 +266,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
         : {
             near: this.#value("attach") ? (preOf(this.#host) ?? this.#host) : this.#host,
             // The text when the element was first seen, not what the children are now (D123).
-            hash: documentHash(this.#pageCode(parsedOf(this.#host) ?? codeOf(this.#host))),
+            code: this.#pageCode(parsedOf(this.#host) ?? codeOf(this.#host)),
           },
     diff: () => {},
     bands: (on) => on,
@@ -538,7 +534,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #make(): Model {
     const options = this.#options();
     const model = createPlayground(options);
-    foreignTextsAre(model, this.#foreignTexts);
     // The kept code comes back as it was: a share link's text stays foreign, never the page's
     // (D105); any other text is the site's, as a write of `value` is.
     const kept = this.#code;
@@ -674,10 +669,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       if (model.code !== text) model.code = text;
       this.#setForm(model.code);
     } else if (text !== this.#code) {
-      // Writing back the text it holds keeps a foreign text foreign, as `loadText` does (D115);
-      // the next model knows the foreign texts from before.
+      // Writing back the text it holds, or another foreign one, keeps it foreign, as `loadText`
+      // does (D115).
       this.#code = text;
-      this.#foreign = false;
+      this.#foreign = foreignTexts.has(text);
     }
   }
 
@@ -753,7 +748,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#watcher = undefined;
     this.#code = model.code;
     this.#foreign = model.provenance === "foreign";
-    if (this.#foreign) this.#foreignTexts.add(model.code);
     model.dispose();
     this.#model = undefined;
     this.#indicator = "none";
@@ -891,7 +885,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#dirty = false;
     const text = this.#pageCode();
     this.#code = text;
-    this.#foreign = false;
+    this.#foreign = foreignTexts.has(text);
     this.#setForm(text);
     const model = this.#model;
     if (model)
