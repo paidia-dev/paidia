@@ -25,6 +25,22 @@ test("Escape, then Tab, leaves the editor, and the editor says so", {
     /Escape, then Tab, leaves the editor/,
   );
 
+  // Selected code is black, or white on a dark page: the colours of the syntax are too faint there
+  // (WCAG 1.4.3). Firefox's white is 251 of 255.
+  for (const scheme of ["dark", "light"]) {
+    await page.evaluate((s) => (document.documentElement.style.colorScheme = s), scheme);
+    for (const text of [".cm-line", "[class*=pg-t-]"]) {
+      const colour = await content
+        .locator(text)
+        .first()
+        .evaluate((e) => getComputedStyle(e, "::selection").color);
+      const parts = (colour.match(/\d+/g) ?? []).map(Number);
+      const extreme = parts.map((part) => (scheme === "dark" ? part > 250 : part < 5));
+      expect(extreme, `${text}, ${scheme}: ${colour}`).toEqual([true, true, true]);
+    }
+  }
+  await page.evaluate(() => (document.documentElement.style.colorScheme = ""));
+
   await content.click();
   // Tab alone indents: focus stays.
   await page.keyboard.press("Tab");

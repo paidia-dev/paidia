@@ -64,6 +64,7 @@
         transparent
       )
     );
+    --pgd-selection-fg: var(--pgt-selection-fg, CanvasText);
     --pgd-error: var(--pgt-error, var(--pg-red, var(--pgd-red)));
     --pgd-warning: var(--pgt-warning, var(--pg-yellow, var(--pgd-yellow)));
     --pgd-ok: var(--pgt-ok, var(--pg-green, var(--pgd-green)));
@@ -80,7 +81,7 @@
       --pgt-marked,
       color-mix(
         in oklab,
-        var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%,
+        var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%,
         transparent
       )
     );
@@ -92,22 +93,8 @@
         transparent
       )
     );
-    --pgd-highlight-read: var(
-      --pgt-highlight-read,
-      color-mix(
-        in oklab,
-        var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%,
-        transparent
-      )
-    );
-    --pgd-highlight-write: var(
-      --pgt-highlight-write,
-      color-mix(
-        in oklab,
-        var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%,
-        transparent
-      )
-    );
+    --pgd-highlight-read: var(--pgt-highlight-read, var(--pg-accent, var(--pgd-accent)));
+    --pgd-highlight-write: var(--pgt-highlight-write, var(--pg-accent, var(--pgd-accent)));
     --pgd-space-1: var(--pgt-space-1, 4px);
     --pgd-space-2: var(--pgt-space-2, 8px);
     --pgd-space-3: var(--pgt-space-3, 12px);
@@ -913,6 +900,14 @@
   }
 
   /* ANSI colours (protocol/ansi.ts): the 16 terminal colours, as tokens. */
+  /* Dimmed text is muted; one with a colour of its own keeps it whole: fainter it would not read. */
+  .pg-ansi-dim {
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  /* The error stream's colour is one. */
+  :where(.pg-stderr) .pg-ansi-dim {
+    color: inherit;
+  }
   .pg-ansi-fg-0 {
     color: var(--pg-ansi-0, var(--pgd-ansi-0));
   }
@@ -963,9 +958,6 @@
   }
   .pg-ansi-bold {
     font-weight: 700;
-  }
-  .pg-ansi-dim {
-    opacity: 0.7;
   }
   .pg-ansi-italic {
     font-style: italic;
@@ -1051,8 +1043,33 @@
     background: var(--pg-marked, var(--pgd-marked));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   }
+  /*
+   * The tint is too faint to tell alone: a line, solid when linked and dashed when marked, as in the
+   * code. A piece of code has it below, for a range is a piece for each colour of its syntax.
+   */
+  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li).pg-marked {
+    outline: 1px dashed var(--pg-accent, var(--pgd-accent));
+  }
+  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li).pg-linked {
+    outline: 1px solid var(--pg-accent, var(--pgd-accent));
+  }
+  .pg-map.pg-marked {
+    text-decoration: underline dashed 2px var(--pg-accent, var(--pgd-accent));
+  }
+  .pg-map.pg-linked {
+    text-decoration: underline solid 2px var(--pg-accent, var(--pgd-accent));
+  }
+  /*
+   * One tint under a text: two would take its contrast. What lies in a tinted piece keeps its line or
+   * number; an item's own tint gives way to those of its parts.
+   */
+  :is(.pg-band, .pg-marked, .pg-linked):not(.pg-item-frame)
+    :is(.pg-band, .pg-marked, .pg-linked, .pg-tag),
+  .pg-item-frame.pg-band:has(.pg-band, .pg-marked, .pg-linked, .pg-tag) {
+    background: none;
+  }
   .pg-item-frame.pg-linked {
-    outline: 2px solid var(--pg-linked, var(--pgd-linked));
+    outline: 1px solid var(--pg-accent, var(--pgd-accent));
     outline-offset: 2px;
   }
   .pg-item-frame.pg-marked {

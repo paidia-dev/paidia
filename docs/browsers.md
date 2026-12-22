@@ -57,6 +57,7 @@ what the repository knows of them.
 |---|---|---|---|
 | A module worker started from the frame's `blob:` URL | Chromium does not start it; Firefox and WebKit do | a package's worker is a classic script (`module?` in a variant is for a host that starts one) | `docs/protocol.md` §3 |
 | What a screen reader is told of a new line in an output (measured 2026-12-22) | Chromium tells the whole output again, Firefox the new line, WebKit nothing | long output is hard to follow while it grows | [accessibility.md](accessibility.md#known-limits), D177 |
+| `currentColor` in a `::selection` rule (measured 2026-12-22) | Firefox and WebKit take the selected text's colour, Chromium black, the page's first | the default of `--pg-selection-fg` is `CanvasText`; one of your own must not be a share of `currentColor` | D185, `tests/access.spec.ts` |
 | A table wider than its output (measured 2026-12-22) | Chromium and Firefox let the keyboard scroll it, WebKit does not | the reader needs a pointer | [accessibility.md](accessibility.md#the-criteria) (2.1.1) |
 
 ## Adding a row

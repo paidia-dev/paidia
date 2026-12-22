@@ -4,11 +4,12 @@ For a site's author who has to say how a page meets WCAG 2.2: what a playground 
 and AA, criterion by criterion, which test holds it, and what is left to the site.
 
 - **The claim is the site's.** WCAG is claimed for whole pages, and a playground is a part of one.
-- **What to claim.** Of the 37 criteria that apply, a playground meets 17, meets 12 in part, and
+- **What to claim.** Of the 37 criteria that apply, a playground meets 19, meets 10 in part, and
   8 have no test. A page that shows what a row marked *partly* names does not meet that criterion.
   Avoid it as the last column says, or name it in your statement.
 - **How it is checked.** Tests press the keys and run axe-core in Chromium, Firefox and WebKit, with
-  the default look. The contrast of the theme presets is computed. No test uses a screen reader.
+  the default look. The contrast of the default look and of the theme presets is also computed from
+  their tokens. No test uses a screen reader.
 
 The criteria are those of the [W3C's text](https://www.w3.org/TR/WCAG22/), read on 2026-12-22. What
 is marked *measured* was measured by hand on that day: no test holds it.
@@ -16,7 +17,7 @@ is marked *measured* was measured by hand on that day: no test holds it.
 ## The criteria
 
 *Met*: the tests named hold it. *Partly*: the row says what fails. *Not tested*: the code is made
-that way, and no test would tell if it stopped. T1 to T40 are [the tests](#the-tests).
+that way, and no test would tell if it stopped. T1 to T42 are [the tests](#the-tests).
 
 | Criterion | State | How | Tests | The site |
 |---|---|---|---|---|
@@ -25,12 +26,12 @@ that way, and no test would tell if it stopped. T1 to T40 are [the tests](#the-t
 | 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | | Keep that order where you place the parts yourself. |
 | 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | | The same in your text: "press Run", not "the button on the left". |
 | 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | | |
-| 1.4.1 Use of Color (A) | partly | The editor's problems say "Error" or "Warning", and inserted and deleted lines have `+` and `-`. Only colour tells the error stream, how grave a problem in an output's list is, and a marked word in the code. | T3, T23, T25, T37 | Quote a marked word in your text; do not write "the marked word". |
-| 1.4.3 Contrast (Minimum) (AA) | partly | Text reaches 4.5:1 on the code's ground, on the current line, and on checked and linked code, in the default look and each preset. In the default look on a light page it is lower elsewhere (measured, at worst): 3.1:1 on marked, selected and highlighted code, 2.8:1 in hidden code that the reader opens, 3.1:1 in coloured text that a program prints dimmed. | T34, T35 | Keep your own colours at 4.5:1: the theme builder ([styling.md](styling.md)) shows the ratios. Set fainter `--pg-mark` and `--pg-marked`. Set `color-scheme` on a dark page. |
+| 1.4.1 Use of Color (A) | partly | The editor's problems say "Error" or "Warning". Inserted, deleted and marked lines have a bar, the first two `+` and `-` too, and a marked word a line below it and a hidden word before it. What is linked to a pointed part has a line too. Only colour tells the error stream and how grave a problem in an output's list is. | T3, T23, T25, T37, T42 | Keep these signs in a sheet of your own. |
+| 1.4.3 Contrast (Minimum) (AA) | met | The code and the playground's words reach 4.5:1 on the code's ground and on each tint: the current line, marked, inserted, deleted, linked and checked code, bands, and selected text. A program's coloured text does on the ground of an output. This holds in the default look and each preset. The hidden code that the reader opens has no opacity. | T1, T25, T34, T35, T41 | Keep your own colours at 4.5:1: the theme builder ([styling.md](styling.md)) shows the ratios. Set `color-scheme` on a dark page. A program that sets a text's ground and colour chooses their contrast. |
 | 1.4.4 Resize Text (AA) | not tested | Text grows with the page's. At 200 % in a window 1000 px wide, no word of a toolbar or tab is cut (measured in Chromium). | | Leave zooming on in the viewport tag. |
 | 1.4.5 Images of Text (AA) | not tested | A playground draws its own words as text. | | A package's picture may hold words: see 1.1.1. |
 | 1.4.10 Reflow (AA) | partly | At 320 px the page does not scroll sideways: long lines scroll in the code's box, or wrap with `wrap`. In a playground 22rem wide or less, the size of the download is only in Run's name and tooltip. | T8, T26 | Set `wrap` unless the line breaks of the code matter. |
-| 1.4.11 Non-text Contrast (AA) | partly | The status icon reaches 3:1 in each preset; the focus ring has 8:1 in the default look (measured). Too faint (measured): the border of the editor's search and rename fields, 1.4:1, and the tint of the chosen line in its lists, 1.5:1. | T36 | Set a stronger `--pg-border`. |
+| 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1 in the default look and each preset. | T34, T35, T36 | Keep `--pg-focus` and `--pg-accent` at 3:1. |
 | 1.4.12 Text Spacing (AA) | not tested | With the spacing the criterion asks for, no word of a toolbar or tab is cut, 1000 and 320 px wide (measured in Chromium). | | |
 | 1.4.13 Content on Hover or Focus (AA) | partly | The detail of a term in an output closes with Escape, the pointer still on the term. The editor's tooltip with the type of a name does not (measured). | T33 | `disable="hover"` turns that tooltip off (measured); Ctrl/⌘+I still reads the type to a screen reader. |
 | 2.1.1 Keyboard (A) | partly | The controls, the editor, tabs, lists and terms work by key. A table wider than its output cannot be scrolled by key in WebKit, Safari's engine (measured). A leaf of a tree, a node of a graph or a problem in an output marks its code on focus, but only a click scrolls to it. | T1, T3, T6, T9, T16, T28, T33 | Prefer outputs that fit the column. |
@@ -124,3 +125,5 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T38 | `packages/core/locales-gen.test.ts` | a catalogue in the directory is sound, complete and named, and its file name is its language | unit |
 | T39 | `packages/core/features/input-live.test.ts` | says when the run's hold is spent: its time limit runs while it waits | unit |
 | T40 | `packages/core/controls/control.test.ts` | refuses %s with a TypeError that names it | unit |
+| T41 | `tests/prelude.spec.ts` | a setup and a prelude run before the code, folded and read-only, out of the code | Chromium |
+| T42 | `packages/core/editor/markers.test.ts` | draws lines and words, and moves them with an edit | unit |

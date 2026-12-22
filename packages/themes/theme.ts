@@ -12,9 +12,18 @@
  *
  * Pure: Node's generator, the tests and the builder page share it.
  */
-import { hex, luminance, over, type Rgb, ratio, toHex } from "../core/contrast.ts";
+import {
+  editorGrounds,
+  hex,
+  luminance,
+  over,
+  type Rgb,
+  ratio,
+  selectionGrounds,
+  toHex,
+} from "../core/contrast.ts";
 import { ALL } from "../core/tokens-all.ts";
-import { CHECKED_SHARE, LINKED_SHARE, type Token } from "../core/tokens.ts";
+import type { Token } from "../core/tokens.ts";
 import { PRESETS, type Preset, type Scheme } from "./presets.ts";
 import { refusal } from "./values.ts";
 
@@ -31,6 +40,7 @@ export const THEMED: readonly string[] = [
   "fg",
   "surface",
   "accent-fg",
+  "selection-fg",
   "muted",
   "gutter",
   "token-comment",
@@ -73,12 +83,6 @@ function nudge(c: Rgb, fg: Rgb, grounds: Rgb[], target: number): Rgb {
   return fg;
 }
 
-/** The editor's ground and its current line on a page of `bg` and `fg`. */
-export function grounds(bg: Rgb, fg: Rgb): [Rgb, Rgb] {
-  const ground = over(fg, bg, 0.04);
-  return [ground, over(fg, ground, 0.05)];
-}
-
 function schemeValues(s: Scheme, preset: Preset): Record<string, string> {
   const { target, radius } = preset;
   const bg = hex(s.bg);
@@ -86,30 +90,19 @@ function schemeValues(s: Scheme, preset: Preset): Record<string, string> {
   const extreme: Rgb = luminance(bg) > 0.5 ? [0, 0, 0] : [255, 255, 255];
   const fg = s.exact
     ? hex(s.fg)
-    : nudge(hex(s.fg), extreme, [grounds(bg, hex(s.fg))[1]], target + 0.1);
-  // The editor's grounds: its own, the current line's, the checked code's (D95), a tint of the
-  // green, and the linked code's (D90), a tint of the yellow; the two hues read on all four, found
-  // again until they hold still.
-  const [ground, line] = grounds(bg, fg);
-  const given = { green: hex(s.hues[3] as string), yellow: hex(s.hues[2] as string) };
-  const onTints = (green: Rgb, yellow: Rgb) => [
-    ground,
-    line,
-    over(green, ground, CHECKED_SHARE),
-    over(yellow, ground, LINKED_SHARE),
-  ];
-  let { green, yellow } = given;
+    : nudge(hex(s.fg), extreme, editorGrounds(bg, hex(s.fg), []), target + 0.1);
+  // The hues read on every ground of the editor, their own tints among them: found again until they
+  // hold still.
+  const given = s.hues.map(hex);
+  let hues = given;
   for (let i = 0; i < 8 && !s.exact; i++) {
-    const next = {
-      green: nudge(given.green, fg, onTints(green, yellow), target),
-      yellow: nudge(given.yellow, fg, onTints(green, yellow), target),
-    };
-    if (toHex(next.green) === toHex(green) && toHex(next.yellow) === toHex(yellow)) break;
-    ({ green, yellow } = next);
+    const on = editorGrounds(bg, fg, hues);
+    const next = given.map((h) => nudge(h, fg, on, target));
+    if (next.every((h, n) => toHex(h) === toHex(hues[n] as Rgb))) break;
+    hues = next;
   }
-  const on = onTints(green, yellow);
+  const on = editorGrounds(bg, fg, hues);
   const out: Record<string, string> = { bg: s.bg, fg: toHex(fg), radius };
-  const hues = s.hues.map((h) => (s.exact ? hex(h) : nudge(hex(h), fg, on, target)));
   HUE_NAMES.forEach((name, i) => {
     out[name] = toHex(hues[i] as Rgb);
   });
@@ -129,6 +122,8 @@ function schemeValues(s: Scheme, preset: Preset): Record<string, string> {
   out["accent-fg"] = toHex(
     choices.reduce((best, c) => (ratio(c, blue) > ratio(best, blue) ? c : best)),
   );
+  // Selected text: the text colour, moved toward black or white where it does not read on the accent.
+  out["selection-fg"] = toHex(nudge(fg, extreme, selectionGrounds(bg, fg, blue, hues), target));
   // Muted text, line numbers and comments are the text colour at a share: the least that reads.
   for (const [name, from] of [
     ["muted", 70],

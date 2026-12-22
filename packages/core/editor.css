@@ -50,6 +50,7 @@
       transparent
     )
   );
+  --pgd-selection-fg: var(--pgt-selection-fg, CanvasText);
   --pgd-error: var(--pgt-error, var(--pg-red, var(--pgd-red)));
   --pgd-warning: var(--pgt-warning, var(--pg-yellow, var(--pgd-yellow)));
   --pgd-info: var(--pgt-info, var(--pg-blue, var(--pgd-blue)));
@@ -65,26 +66,12 @@
     --pgt-marked,
     color-mix(
       in oklab,
-      var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%,
+      var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%,
       transparent
     )
   );
-  --pgd-highlight-read: var(
-    --pgt-highlight-read,
-    color-mix(
-      in oklab,
-      var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%,
-      transparent
-    )
-  );
-  --pgd-highlight-write: var(
-    --pgt-highlight-write,
-    color-mix(
-      in oklab,
-      var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%,
-      transparent
-    )
-  );
+  --pgd-highlight-read: var(--pgt-highlight-read, var(--pg-accent, var(--pgd-accent)));
+  --pgd-highlight-write: var(--pgt-highlight-write, var(--pg-accent, var(--pgd-accent)));
   --pgd-space-3: var(--pgt-space-3, 12px);
   --pgd-space-4: var(--pgt-space-4, 16px);
   --pgd-pad: var(--pgt-pad, var(--pg-space-4, var(--pgd-space-4)));
@@ -262,9 +249,19 @@
 .cm-editor .cm-cursor {
   border-left-color: currentColor;
 }
-.cm-editor .cm-selectionBackground,
+/*
+ * On the selection's ground all text is black or white: the colours of the syntax are too
+ * faint there (WCAG 1.4.3). While the focus is elsewhere a browser may colour no selected text: the
+ * ground is a mark's.
+ */
+.cm-editor .cm-selectionBackground {
+  background: var(--pg-marked, var(--pgd-marked));
+}
 .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
   background: var(--pg-selection, var(--pgd-selection));
+}
+.cm-editor .cm-content ::selection {
+  color: var(--pg-selection-fg, var(--pgd-selection-fg));
 }
 .cm-editor .pg-prelude-toggle,
 .cm-editor .pg-prelude-reserve {
@@ -286,27 +283,79 @@
   outline: 2px solid var(--pg-focus, var(--pgd-focus));
   outline-offset: 2px;
 }
+/* The page's hidden code, shown: a line at its start, a border as forced colours keep one, and no line numbers. */
 .cm-editor .pg-prelude-line {
-  opacity: 0.7;
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-start: 2px solid var(--pg-muted, var(--pgd-muted));
+  }
 }
+/* A tint and a line below the text, solid or dashed as around a graph's node: the tint alone is too faint to tell. */
 .cm-editor .pg-marked {
   background: var(--pg-marked, var(--pgd-marked));
-  border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  border-block-end: 2px dashed var(--pg-accent, var(--pgd-accent));
 }
 .cm-editor .pg-linked {
   background: var(--pg-linked, var(--pgd-linked));
-  border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  border-block-end: 2px solid var(--pg-accent, var(--pgd-accent));
 }
+/* Rings, which leave the text its contrast on the current line, where the cursor is. */
 .cm-editor .pg-highlight-read {
-  background: var(--pg-highlight-read, var(--pgd-highlight-read));
+  outline: 1px solid var(--pg-highlight-read, var(--pgd-highlight-read));
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
 }
 .cm-editor .pg-highlight-write {
-  background: var(--pg-highlight-write, var(--pgd-highlight-write));
+  outline: 2px solid var(--pg-highlight-write, var(--pgd-highlight-write));
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
 }
+/*
+ * One tint under a text: two would take its contrast (WCAG 1.4.3). The outer one stays, and what lies
+ * in it keeps its line, its number or its bar. The current line's gives way too; the gutter shows it.
+ */
+.cm-editor
+  :is(
+    .pg-line-mark,
+    .pg-line-ins,
+    .pg-line-del,
+    .pg-word-mark,
+    .pg-word-ins,
+    .pg-word-del,
+    .pg-band,
+    .pg-note-hl,
+    .pg-checked,
+    .pg-marked,
+    .pg-linked
+  )
+  :is(
+    .pg-word-mark,
+    .pg-word-ins,
+    .pg-word-del,
+    .pg-band,
+    .pg-note-hl,
+    .pg-checked,
+    .pg-marked,
+    .pg-linked
+  ),
+.cm-editor
+  .cm-activeLine:not(.pg-line-mark, .pg-line-ins, .pg-line-del):has(
+    .pg-word-mark,
+    .pg-word-ins,
+    .pg-word-del,
+    .pg-band,
+    .pg-note-hl,
+    .pg-checked,
+    .pg-marked,
+    .pg-linked
+  ),
+.cm-editor:not(.cm-focused):has(.cm-selectionBackground) .cm-activeLine {
+  background: none;
+}
 .cm-editor .cm-foldPlaceholder {
-  color: var(--pg-muted, var(--pgd-muted));
+  color: var(--pg-fg, var(--pgd-fg));
   background: var(--pg-hover, var(--pgd-hover));
   border: none;
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
@@ -317,7 +366,7 @@
   color: inherit;
   background: transparent;
   margin: 2px;
-  border: 1px solid var(--pg-border, var(--pgd-border));
+  border: 1px solid var(--pg-muted, var(--pgd-muted));
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   padding: 2px 6px;
 }
@@ -339,8 +388,13 @@
   cursor: pointer;
   white-space: pre;
 }
-.cm-editor .pg-list li[aria-selected="true"] {
+/* The chosen line of a list: a ring too, which is seen where the tint is too faint (WCAG 1.4.11) or dropped. */
+.cm-editor .pg-list li[aria-selected="true"],
+.cm-editor .cm-tooltip-autocomplete ul li[aria-selected],
+.cm-editor .pg-problems [aria-selected="true"] {
   background: var(--pg-selection, var(--pgd-selection));
+  outline: 1px solid var(--pg-focus, var(--pgd-focus));
+  outline-offset: -1px;
 }
 /*
  * The theme of CodeMirror's lint package, which a site's extension may bring, draws its own underline
@@ -372,8 +426,13 @@
 /* The code of the problem chosen in the list. */
 .cm-editor .cm-lintRange-active {
   background: var(--pg-selection, var(--pgd-selection));
-  outline: 1px solid transparent;
+  outline: 1px solid var(--pg-focus, var(--pgd-focus));
   outline-offset: -1px;
+}
+/* On the selection's ground the text has the colour of selected text. */
+.cm-editor :is(.cm-lintRange-active, .cm-searchMatch),
+.cm-editor :is(.cm-lintRange-active, .cm-searchMatch) span {
+  color: var(--pg-selection-fg, var(--pgd-selection-fg));
 }
 .cm-editor .cm-lintPoint-error {
   color: var(--pg-error, var(--pgd-error));
@@ -405,10 +464,6 @@
 .cm-editor .cm-tooltip :is(code, pre),
 .cm-editor .cm-tooltip-autocomplete > ul {
   font-family: var(--pg-font-mono, var(--pgd-font-mono));
-}
-.cm-editor .cm-tooltip-autocomplete ul li[aria-selected] {
-  background: var(--pg-selection, var(--pgd-selection));
-  color: var(--pg-tooltip-fg, var(--pgd-tooltip-fg));
 }
 .cm-editor .cm-diagnostic-error {
   border-left-color: var(--pg-error, var(--pgd-error));
@@ -447,12 +502,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.cm-editor .pg-problems [aria-selected="true"] {
-  background: var(--pg-selection, var(--pgd-selection));
-  /* Seen where the reader's system sets the colours, which drops the background. */
-  outline: 1px solid transparent;
-  outline-offset: -1px;
-}
 .cm-editor .pg-problems ul:focus-visible,
 .cm-editor .cm-panel :is(input, button):focus-visible {
   outline: 2px solid var(--pg-focus, var(--pgd-focus));
@@ -466,7 +515,7 @@
   font: inherit;
   color: inherit;
   background: transparent;
-  border: 1px solid var(--pg-border, var(--pgd-border));
+  border: 1px solid var(--pg-muted, var(--pgd-muted));
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   padding: 2px 6px;
 }
@@ -490,7 +539,7 @@
   background: var(--pg-selection, var(--pgd-selection));
 }
 .cm-editor .cm-searchMatch-selected {
-  outline: 1px solid var(--pg-accent, var(--pgd-accent));
+  outline: 2px solid var(--pg-accent, var(--pgd-accent));
 }
 /*
  * On paper (docs/plan.md D170): the whole code, wrapped, with no box that scrolls or ends. CodeMirror

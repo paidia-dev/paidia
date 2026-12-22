@@ -3,6 +3,7 @@
  * `tokens.test.ts` and `packages/themes` hold the default look and every preset to
  * 4.5:1 with them, and the theme builder shows the ratios live.
  */
+import { MARK_SHARE, SELECTION_SHARE, TINT_SHARE } from "./tokens.ts";
 
 export type Rgb = [number, number, number];
 
@@ -38,6 +39,31 @@ export function ratio(a: Rgb, b: Rgb): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/**
+ * Every ground that coloured text of the editor lies on, on a page of `bg` and `fg`: the editor's
+ * own first, the current line's, a marked line's, and a tint of each hue. The fainter tints of the
+ * checked code (D95) and the linked code (D90) lie between the first and the green's and the
+ * yellow's. No two tints lie under one text (`editor.css`).
+ */
+export function editorGrounds(bg: Rgb, fg: Rgb, hues: readonly Rgb[]): [Rgb, ...Rgb[]] {
+  return tinted(over(fg, bg, 0.04), fg, hues);
+}
+
+/** `ground`, and what each tint of the editor makes of it. */
+const tinted = (ground: Rgb, fg: Rgb, hues: readonly Rgb[]): [Rgb, ...Rgb[]] => [
+  ground,
+  over(fg, ground, 0.05),
+  over(fg, ground, MARK_SHARE),
+  ...hues.map((hue) => over(hue, ground, TINT_SHARE)),
+];
+
+/**
+ * The grounds of selected text (`--pg-selection`): over the editor's own, and there under each tint,
+ * as the editor draws the selection behind its lines.
+ */
+export const selectionGrounds = (bg: Rgb, fg: Rgb, accent: Rgb, hues: readonly Rgb[]): Rgb[] =>
+  tinted(over(accent, over(fg, bg, 0.04), SELECTION_SHARE), fg, hues);
 
 /**
  * A token's colour over `ground` on a page whose text is `fg`; undefined for what is not a

@@ -4,7 +4,7 @@
  * values: the default look defines them in `marks.css`, which a page downloads when it first
  * uses one. `tokens-all.ts` has them in order with the rest.
  */
-import { ink, type Token, use, YELLOW } from "./tokens.ts";
+import { ink, MARK_SHARE, percent, TINT_SHARE, type Token, use, YELLOW } from "./tokens.ts";
 
 const HUE_PLAIN = {
   red: "light-dark(#97423e, #eea099)",
@@ -16,8 +16,8 @@ const HUE_PLAIN = {
 } as const;
 const hue = (name: keyof typeof HUE_PLAIN) => use(name, HUE_PLAIN[name]);
 /** A hue as a tint over the ground: a mark or a band that leaves the text readable. */
-const tint = (colour: string, percent: number) =>
-  `color-mix(in oklab, ${colour} ${percent}%, transparent)`;
+const tint = (colour: string) =>
+  `color-mix(in oklab, ${colour} ${percent(TINT_SHARE)}%, transparent)`;
 /** The band colours, in the order the bands take them: far apart in hue before near ones. */
 const BAND_COLOURS = [
   hue("blue"),
@@ -33,27 +33,27 @@ const BAND_COLOURS = [
 export const MARK_TOKENS: Token[] = [
   {
     name: "mark",
-    light: ink(14),
+    light: ink(percent(MARK_SHARE)),
     lazy: true,
     doc: "Lines and words the page marks in the code (`markers`).",
   },
   {
     name: "ins",
     lazy: true,
-    light: tint(hue("green"), 14),
+    light: tint(hue("green")),
     doc: "Inserted lines and words (`ins`, a `diff` fence).",
   },
   {
     name: "del",
     lazy: true,
-    light: tint(hue("red"), 14),
+    light: tint(hue("red")),
     doc: "Deleted lines and words (`del`, a `diff` fence).",
   },
   ...BAND_COLOURS.map(
     (colour, i): Token => ({
       name: `band-${i + 1}`,
       lazy: true,
-      light: tint(colour, 16),
+      light: tint(colour),
       doc: `Band ${i + 1}: a source range that parts of an output map to (\`bands\`).`,
     }),
   ),

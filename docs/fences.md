@@ -43,8 +43,9 @@ closes skips to the next white space. Nothing throws.
 A mark in the editor is the same mark as in the static view, and moves with the text: a range
 follows an edit, and a word mark is dropped when its text is gone. A label follows the text of the
 range's first line and is read aloud before it ("inserted: label"). Colour is never the only cue:
-an inserted or deleted line has a `+` or `-` in the gutter, a band its number, every range a word
-for screen readers, and forced colours draw an outline.
+a line has a bar, an inserted or deleted one a `+` or `-` too, a word a line below it, a band its number,
+and forced colours draw an outline. In the editor a screen reader hears a word before every range and
+word; the static view has them in `<ins>`, `<del>` and `<mark>`.
 
 Limits: 4000 characters of meta, 100 markers, 32 attributes, 32 flags, 1000 characters per value;
 a text over 1 MiB gets no regex; at most 2000 word marks are resolved.
@@ -239,7 +240,8 @@ integration passes neither (its `annotate: true` gives `allow: ["notes"]`). Both
 The code ends with one line feed. It is coloured by the language's grammar (`pg-t-*` classes, no `style` attributes) and
 marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins">`,
 `<del class="pg-line-del">`) holding its line feed, a label is an empty `<span data-pg-label>` before that line feed, a word is
-`<mark class="pg-word-mark">` (`pg-word-ins`, `pg-word-del`). A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
+`<mark class="pg-word-mark">` (`pg-word-ins`, `pg-word-del`). `static.css` draws the `+` or `-` of an inserted
+or deleted line, which is no part of the text. A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
 it unchanged. A block for a language the playgrounds do not have is left as it is, but for a `hint` or
 `solution`, which is removed. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
@@ -310,5 +312,5 @@ Markdown pipeline of a site's own:
 | `Marker`, `printMarkers(markers)` | a marker as data (a line range, or a word or regular expression; `MarkType`: `mark`, `ins` or `del`), and the text of the `markers` attribute |
 | `resolveMarkers(text, markers)` | the markers as places in a text: `ResolvedMarkers`, whose `lines` are `LineMark`s and whose `words` are `WordMark`s (columns in UTF-16 code units, at most 2000 words, no regular expression on a text over 1 MiB) |
 | `splitDiff(code)` | a `diff` fence's code as the "before" and "after" texts: `SplitDiff`, with the `RemovedLine`s |
-| `itemsToHtml(items, options)` | items as escaped HTML (above); `ItemsHtmlOptions` sets `tokens` (a `Tokenizer`, which returns `CodeToken`s for a code item), `words` (`ItemWords`, in the page's language: `passed` and `failed`, a verdict's for screen readers, and `imageTooLarge`) and `imageUrl` (the URL of an image of pixels, an `ItemImage`) |
+| `itemsToHtml(items, options)` | items as escaped HTML (above); `ItemsHtmlOptions` sets `tokens` (a `Tokenizer`, which returns `CodeToken`s for a code item), `words` (`ItemWords`, in the page's language, English by default: `error`, `warning`, `information` and `hint`, before a problem's message; `errorStream`, before the error stream, and `passed` and `failed`, before a verdict, for screen readers; and `imageTooLarge`) and `imageUrl` (the URL of an image of pixels, an `ItemImage`) |
 

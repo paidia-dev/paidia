@@ -505,6 +505,9 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `@codemirror/lint` in `editorExtensions` found the language server's problems on `full` (`lintGutter()`, `forEachDiagnostic()`, `nextDiagnostic()`, `openLintPanel()`) | it finds none: the editor keeps its problems itself (D169). They are `snapshot.diagnostics`, the server's, and an output's items of the kind `application/vnd.playground.diagnostics+json`, a run's; F8 and Ctrl/⌘+Shift+M go through both. A site's own `linter(source)` is drawn beside them | none |
 | `@codemirror/lint`, a dependency of `@paidia/core` | gone (D169): a site that imports it names it in its own `package.json` | none: `npm install @codemirror/lint` |
 | F8, Shift+F8, Ctrl/⌘+Shift+M and Ctrl/⌘+F with the focus in the code: a site's `keymap.of()` in `editorExtensions`, else the browser | the editor's: the problems and the search in the code (D169); a control's `key` wins, and a site's keymap with `Prec.high` | none: `Prec.high(keymap.of([…]))` |
+| `--pg-highlight-read` and `--pg-highlight-write` were the ground of the other places of the name at the cursor | they are the colour of a ring around them (D185). A value with little opacity can hardly be seen: set a full colour, or leave the token out for the accent | none |
+| selected code kept the colours of its syntax | it is black, or white on a dark page: they were too faint there (D185). `--pg-selection-fg` sets the colour; a share of `currentColor` is black in Chromium | none |
+| the tints of marks, bands and linked code were strong enough to be the only sign | they are 6 or 8 % of a colour, and a bar, a line or a number tells each (D185). A sheet that hides the sign brings the stronger tint back with its token (`--pg-mark`, `--pg-ins`, `--pg-del`, `--pg-band-1`, …) and checks the contrast | none |
 
 ## What a program prints is one item (D177)
 

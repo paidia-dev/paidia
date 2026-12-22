@@ -113,23 +113,22 @@ export const PRESETS: Preset[] = [
     target: 4.5,
     radius: "4px",
     // Hand-tuned from Ethan Schoonover's palette. Solarized's accents sit near 3:1 by design.
-    // Where one is below 4.5:1 on the editor's ground (the page's bg with 4% of the text over
-    // it, its current line and its checked code, D95), only its OKLCH lightness moved: hue and
-    // chroma are kept.
+    // Where one is below 4.5:1 on a ground of the editor (`editorGrounds`), only its OKLCH
+    // lightness moved: hue and chroma are kept.
     light: {
-      // base3 as is. Text is base01 a little darker (#586e75 reads 4.47:1 on the current
+      // base3 as is. Text is base01 a little darker (#586e75 reads 4.2:1 on a marked
       // line). Accents darkened: red #dc322f, orange #cb4b16, yellow #b58900, green #859900,
       // cyan #2aa198, blue #268bd2, violet #6c71c4.
       bg: "#fdf6e3",
-      fg: "#566b72",
-      hues: ["#cc1c20", "#bb3c00", "#8a6000", "#5e6f00", "#00746c", "#006bb0", "#5d5fb1"],
+      fg: "#53686f",
+      hues: ["#c8161c", "#b73800", "#875d00", "#5c6c00", "#007169", "#0068ad", "#5b5cae"],
       exact: true,
     },
     dark: {
       // base03 and base1 as is. The same accents lightened.
       bg: "#002b36",
       fg: "#93a1a1",
-      hues: ["#ff685c", "#f67244", "#bf9319", "#8ea31a", "#36aaa1", "#3fa0e8", "#8b92e9"],
+      hues: ["#ff6e61", "#f97547", "#c2961e", "#90a61f", "#39ada3", "#42a3eb", "#8e95ec"],
       exact: true,
     },
   },
@@ -139,21 +138,21 @@ export const PRESETS: Preset[] = [
     target: 4.5,
     radius: "6px",
     // Hand-tuned from nordtheme.com's sixteen colours. Ground and text are canonical (nord6
-    // and nord0 light, nord0 and nord4 dark). An accent that misses 4.5:1 on the editor's
-    // ground, current line and checked code (D95) keeps its hue and chroma and moves in OKLCH
-    // lightness only, by the least that reaches it; the others are canonical.
+    // and nord0 light, nord0 and nord4 dark). An accent that misses 4.5:1 on a ground of
+    // the editor (`editorGrounds`) keeps its hue and chroma and moves in OKLCH lightness only, by
+    // the least that reaches it; the others are canonical.
     light: {
       // nord11, nord12, nord13, nord14, nord7, nord10, nord15, all darkened.
       bg: "#eceff4",
       fg: "#2e3440",
-      hues: ["#a04550", "#93503b", "#7b5e1c", "#51693b", "#3e6968", "#42648d", "#7a5774"],
+      hues: ["#9e444f", "#914f3a", "#795c1a", "#50683a", "#3d6867", "#41638c", "#795673"],
       exact: true,
     },
     dark: {
       // nord13, nord14 and nord8 as is; nord11, nord12, nord10 and nord15 lightened.
       bg: "#2e3440",
       fg: "#d8dee9",
-      hues: ["#f7939a", "#e89d85", "#ebcb8b", "#a3be8c", "#88c0d0", "#92b3d3", "#cba4c4"],
+      hues: ["#fc979e", "#eda189", "#ebcb8b", "#a3be8c", "#88c0d0", "#96b7d7", "#cfa8c8"],
       exact: true,
     },
   },

@@ -221,25 +221,20 @@ export function createMarks(host: MarksHost) {
 
     const decorations = (doc: Text, parts: Parts): DecorationSet => {
       const spoken = setup.words();
+      const says = { mark: spoken.marked, ins: spoken.inserted, del: spoken.deleted };
       const ranges: Range<Decoration>[] = [];
       for (const span of parts.lines) {
         const first = doc.lineAt(span.from).number;
         const last = doc.lineAt(span.to).number;
         for (let n = first; n <= last; n++)
           ranges.push(Decoration.line({ class: `pg-line-${span.type}` }).range(doc.line(n).from));
-        const word =
-          span.type === "ins"
-            ? spoken.inserted
-            : span.type === "del"
-              ? spoken.deleted
-              : spoken.marked;
         if (span.label)
           ranges.push(
             Decoration.widget({ widget: new Label(span.label), side: 1 }).range(doc.line(first).to),
           );
         ranges.push(
           Decoration.widget({
-            widget: new Cue(`${word}${span.label ? ` ${span.label}` : ""}: `),
+            widget: new Cue(`${says[span.type]}${span.label ? ` ${span.label}` : ""}: `),
             side: -1,
           }).range(doc.line(first).from),
         );
@@ -253,6 +248,7 @@ export function createMarks(host: MarksHost) {
         if (base + w.line > doc.lines) continue;
         const at = doc.line(base + w.line).from + w.start;
         ranges.push(
+          Decoration.widget({ widget: new Cue(`${says[w.type]}: `), side: -1 }).range(at),
           Decoration.mark({ class: `pg-word-${w.type}` }).range(at, at + w.end - w.start),
         );
       }

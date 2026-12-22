@@ -27,6 +27,7 @@
       transparent
     )
   );
+  --pgd-selection-fg: var(--pgt-selection-fg, CanvasText);
   --pgd-space-3: var(--pgt-space-3, 12px);
   --pgd-space-4: var(--pgt-space-4, 16px);
   --pgd-pad: var(--pgt-pad, var(--pg-space-4, var(--pgd-space-4)));
@@ -85,6 +86,7 @@ textarea:focus-visible {
   outline-offset: -2px;
 }
 textarea::selection {
+  color: var(--pg-selection-fg, var(--pgd-selection-fg));
   background: var(--pg-selection, var(--pgd-selection));
 }
 @media (pointer: coarse) {

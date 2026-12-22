@@ -69,7 +69,8 @@ server's. Where one worker does both, both are there after Run. To have the serv
 `activate()` ([model.md](model.md#queries-without-a-view)).
 
 **What the server's requests look like** (D94): the cursor's name has its
-other places marked (`--pg-highlight-read`, `--pg-highlight-write`), Ctrl-Shift-[ and ] fold and unfold by
+other places in a ring (`--pg-highlight-read`, and a thicker one, `--pg-highlight-write`, where the
+name is written), Ctrl-Shift-[ and ] fold and unfold by
 the server's ranges, F2 asks for a new name, Shift-F12 lists the references, Ctrl-. the code actions and
 Shift-Alt-F formats (the selection, when the server formats a range). The toolbar names `format`,
 `rename` and `code-actions` draw the same as buttons (`toolbar="run format rename"`): they are not

@@ -19,6 +19,13 @@ test.describe("with scripts off", () => {
       .locator("#mk .pg-line-ins")
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(background).not.toBe("rgba(0, 0, 0, 0)");
+    // A bar in the full green and a sign that is no part of the text tell it (WCAG 1.4.1).
+    expect(
+      await page.locator("#mk .pg-line-ins").evaluate((el) => {
+        const { borderInlineStart } = getComputedStyle(el);
+        return [borderInlineStart, getComputedStyle(el, "::before").content, el.textContent];
+      }),
+    ).toEqual(["3px solid rgb(35, 114, 59)", '"+"', "gamma"]);
   });
 });
 
@@ -55,6 +62,23 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
     const ground = (selector: string) =>
       mk.locator(selector).evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(await ground(".cm-activeLine.pg-line-mark")).toBe(await ground(".pg-word-mark"));
+    // A bar and a line tell the marks without a colour (WCAG 1.4.1).
+    for (const mark of ["mark", "ins"])
+      expect(
+        await mk
+          .locator(`.cm-line.pg-line-${mark}`)
+          .evaluate((e) => getComputedStyle(e, "::before").borderInlineStartStyle),
+      ).toBe("solid");
+    await expect(mk.locator(".pg-word-mark")).toHaveCSS("border-block-end-style", "solid");
+    // The signs are as dark as the line numbers, whose colour the token test holds (WCAG 1.4.3).
+    const colour = (selector: string, hasText: string | RegExp) =>
+      mk
+        .locator(selector, { hasText })
+        .first()
+        .evaluate((e) => getComputedStyle(e).color);
+    expect(await colour(".pg-marks-cell", "+")).toBe(
+      await colour(".cm-lineNumbers .cm-gutterElement:not(.cm-activeLineGutter)", /^2$/),
+    );
     // In sight, not only in the page: the column has no width and must not cut what is in it.
     await expect(mk.locator(".pg-marks-cell:visible", { hasText: "+" })).toBeInViewport();
     await expect(df.locator(".cm-content")).toBeVisible();

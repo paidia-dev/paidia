@@ -354,5 +354,5 @@ const LOOK = EditorView.baseTheme({
     borderLeft: "5px solid",
     whiteSpace: "pre-wrap",
   },
-  ".cm-diagnosticSource": { fontSize: "70%", opacity: "0.7" },
+  ".cm-diagnosticSource": { fontSize: "70%" },
 });

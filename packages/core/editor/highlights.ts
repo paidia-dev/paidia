@@ -1,6 +1,6 @@
 /**
  * Document highlights (docs/plan.md D94): while the cursor rests on a name, the places that read
- * it and the places that write it are marked (`--pg-highlight-read`, `--pg-highlight-write`).
+ * it and the places that write it have a ring (`--pg-highlight-read`, `--pg-highlight-write`).
  * Typing or moving the cursor clears them; they are asked for again once the cursor rests.
  * Part of the chunk `capable.ts`.
  */

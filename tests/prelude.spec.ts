@@ -5,6 +5,7 @@
  * package prints its whole document back on Run, so the output shows what
  * the server saw.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { FULL } from "./sites.ts";
 
@@ -41,6 +42,12 @@ test("a setup and a prelude run before the code, folded and read-only, out of th
   await expect(content).toContainText('echo "from the prelude"');
   await expect(content).not.toContainText("from the setup");
   await expect(el.locator(".cm-lintRange-error")).toHaveCount(2);
+  // Shown, it is read as the code is: no opacity takes its contrast (WCAG 1.4.3).
+  const { violations } = await new AxeBuilder({ page })
+    .withRules(["color-contrast"])
+    .include("#pre")
+    .analyze();
+  expect(violations.flatMap((v) => v.nodes.map((n) => n.html))).toEqual([]);
 
   // Read-only: typing in the prelude changes nothing.
   await content.locator(".pg-prelude-line").first().click();

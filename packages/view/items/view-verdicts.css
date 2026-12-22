@@ -17,7 +17,6 @@
   .pg-verdict-message {
     margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
     padding-inline-start: 1.5em;
-    color: var(--pg-muted, var(--pgd-muted));
     font: inherit;
     white-space: pre-wrap;
   }

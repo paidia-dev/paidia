@@ -13,30 +13,25 @@
   --pgd-cyan: var(--pgt-cyan, light-dark(#036e77, #65c9d4));
   --pgd-blue: var(--pgt-blue, light-dark(#2e61a0, #8ebaf4));
   --pgd-purple: var(--pgt-purple, light-dark(#704d94, #c5a8e9));
-  --pgd-fg: var(--pgt-fg, currentColor);
-  --pgd-gutter: var(--pgt-gutter, color-mix(in oklab, currentColor 66%, transparent));
-  --pgd-mark: var(--pgt-mark, color-mix(in oklab, currentColor 14%, transparent));
+  --pgd-muted: var(--pgt-muted, color-mix(in oklab, currentColor 70%, transparent));
+  --pgd-mark: var(--pgt-mark, color-mix(in oklab, currentColor 6%, transparent));
   --pgd-ins: var(
     --pgt-ins,
     color-mix(
       in oklab,
-      var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%,
+      var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%,
       transparent
     )
   );
   --pgd-del: var(
     --pgt-del,
-    color-mix(
-      in oklab,
-      var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%,
-      transparent
-    )
+    color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)
   );
   --pgd-band-1: var(
     --pgt-band-1,
     color-mix(
       in oklab,
-      var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%,
+      var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 8%,
       transparent
     )
   );
@@ -44,7 +39,7 @@
     --pgt-band-2,
     color-mix(
       in oklab,
-      var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%,
+      var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 8%,
       transparent
     )
   );
@@ -52,7 +47,7 @@
     --pgt-band-3,
     color-mix(
       in oklab,
-      var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%,
+      var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%,
       transparent
     )
   );
@@ -60,7 +55,7 @@
     --pgt-band-4,
     color-mix(
       in oklab,
-      var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%,
+      var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 8%,
       transparent
     )
   );
@@ -68,7 +63,7 @@
     --pgt-band-5,
     color-mix(
       in oklab,
-      var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%,
+      var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%,
       transparent
     )
   );
@@ -76,17 +71,13 @@
     --pgt-band-6,
     color-mix(
       in oklab,
-      var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%,
+      var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 8%,
       transparent
     )
   );
   --pgd-band-7: var(
     --pgt-band-7,
-    color-mix(
-      in oklab,
-      var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%,
-      transparent
-    )
+    color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)
   );
   --pgd-band-8: var(
     --pgt-band-8,
@@ -97,7 +88,7 @@
           var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%,
           var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))
         )
-        16%,
+        8%,
       transparent
     )
   );
@@ -122,24 +113,39 @@
   }
   .cm-editor .pg-line-mark {
     background: var(--pg-mark, var(--pgd-mark));
+    --_bar: var(--pg-muted, var(--pgd-muted));
   }
   .cm-editor .pg-line-ins {
     background: var(--pg-ins, var(--pgd-ins));
+    --_bar: var(--pg-green, var(--pgd-green));
   }
   .cm-editor .pg-line-del {
     background: var(--pg-del, var(--pgd-del));
+    --_bar: var(--pg-red, var(--pgd-red));
   }
+  /* A bar at the line's start, as the tint is too faint to tell alone; a border, which forced colours keep. */
+  .cm-editor :is(.pg-line-mark, .pg-line-ins, .pg-line-del) {
+    position: relative;
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      border-inline-start: 3px solid var(--_bar);
+    }
+  }
+  /* The line below a word tells its mark without a colour: solid, double when inserted, dashed when deleted. */
   .cm-editor .pg-word-mark {
     background: var(--pg-mark, var(--pgd-mark));
-    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+    border-block-end: 3px solid var(--pg-muted, var(--pgd-muted));
   }
   .cm-editor .pg-word-ins {
     background: var(--pg-ins, var(--pgd-ins));
-    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+    border-block-end: 3px double var(--pg-green, var(--pgd-green));
   }
   .cm-editor .pg-word-del {
     background: var(--pg-del, var(--pgd-del));
-    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+    border-block-end: 3px dashed var(--pg-red, var(--pgd-red));
   }
   .cm-editor .pg-band-1 {
     background: var(--pg-band-1, var(--pgd-band-1));
@@ -168,8 +174,8 @@
   .cm-editor .pg-band {
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   }
+  /* Its text has the colour of the line numbers (`editor.css`): a share of that colour would be too faint. */
   .cm-editor .pg-marks-gutter {
-    color: var(--pg-gutter, var(--pgd-gutter));
     width: 0;
     min-width: 0;
   }
@@ -186,15 +192,18 @@
     line-height: inherit;
   }
   .cm-editor .pg-marks-label {
-    opacity: 0.7;
+    color: var(--pg-muted, var(--pgd-muted));
     font-size: 0.85em;
     user-select: none;
+  }
+  /* Beside the line's bar. */
+  .cm-editor .pg-marks-sign:first-child {
+    margin-inline-start: 4px;
   }
   .cm-editor .pg-marks-band {
     min-width: 1.2em;
     text-align: center;
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
-    color: var(--pg-fg, var(--pgd-fg));
   }
   .cm-editor .pg-removed {
     cursor: default;

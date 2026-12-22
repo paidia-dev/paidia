@@ -5,11 +5,11 @@
  * `paidia theme` writes). Static: no engine, no network, no `style` attribute; the
  * preview takes the theme through one constructed style sheet.
  */
-import { colour, hex, ratio } from "../../core/contrast.ts";
+import { colour, editorGrounds, hex, ratio } from "../../core/contrast.ts";
 import { HUES } from "../../core/tokens.ts";
 import { ALL } from "../../core/tokens-all.ts";
 import { type Hues, PRESETS, type Preset, type Scheme } from "../presets.ts";
-import { grounds, presetValues, resolveAll, themeCss } from "../theme.ts";
+import { presetValues, resolveAll, themeCss } from "../theme.ts";
 import { refusal } from "../values.ts";
 
 const TEXT =
@@ -146,16 +146,17 @@ function update() {
   sheet.replaceSync(text);
   css.value = text;
   preview.dataset["scheme"] = scheme;
-  // Contrast of every text colour on the editor's ground, in both schemes.
+  // Contrast of every text colour on the editor's grounds, in both schemes.
   const lines: string[] = [];
   for (const which of ["light", "dark"] as const) {
     const all = resolveAll(values, which);
     const fg = hex(all["fg"] as string);
-    const [ground, line] = grounds(hex(all["bg"] as string), fg);
+    const hues = HUE_NAMES.map((name) => hex(all[name] as string));
+    const grounds = editorGrounds(hex(all["bg"] as string), fg, hues);
     const rows: { name: string; r: number }[] = [];
     for (const t of ALL) {
       if (!TEXT.test(t.name)) continue;
-      for (const g of EDITOR.test(t.name) ? [ground, line] : [ground]) {
+      for (const g of EDITOR.test(t.name) ? grounds : [grounds[0]]) {
         const c = colour(all[t.name] as string, fg, g);
         if (c) rows.push({ name: t.name, r: ratio(c, g) });
       }

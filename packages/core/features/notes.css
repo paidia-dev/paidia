@@ -47,14 +47,15 @@
   }
   .cm-editor .pg-note-hl {
     print-color-adjust: exact;
-    background: var(--pg-mark, var(--pgd-mark, color-mix(in oklab, currentColor 14%, transparent)));
-    border-radius: var(--pg-radius-small, var(--pgd-radius-small, 2px));
+    background: var(--pg-mark, var(--pgd-mark, color-mix(in oklab, currentColor 6%, transparent)));
+    border-block-end: 2px solid var(--pg-muted, var(--pgd-muted, currentColor));
   }
   ::highlight(pg-note) {
     background-color: var(
       --pg-mark,
-      var(--pgd-mark, color-mix(in oklab, currentColor 14%, transparent))
+      var(--pgd-mark, color-mix(in oklab, currentColor 6%, transparent))
     );
+    text-decoration: underline;
   }
   .cm-editor .pg-note-file {
     color: var(--pg-muted, var(--pgd-muted, currentColor));

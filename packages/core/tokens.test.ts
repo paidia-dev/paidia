@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { colour, hex, over, ratio } from "./contrast.ts";
+import { colour, editorGrounds, hex, ratio, selectionGrounds } from "./contrast.ts";
 import { ALL } from "./tokens-all.ts";
-import { CHECKED_SHARE, LINKED_SHARE } from "./tokens.ts";
+import { HUES, MARK_SHARE, percent, SELECTION_SHARE, TINT_SHARE } from "./tokens.ts";
 import {
   readBy,
   sameCss,
@@ -77,52 +77,55 @@ describe("contrast", () => {
   /** Text on the editor ground: syntax, muted text (placeholder, status, language), line numbers, statuses, hues, ANSI. */
   const TEXT =
     /^(muted|gutter|error|warning|ok|info|accent|token-(?!variable|punctuation).*|ansi-\d+|red|orange|yellow|green|cyan|blue|purple)$/;
-  /**
-   * What the editor also draws on the current line's tint, on the checked code's (D95) and on the
-   * linked code's (D90); on a line with checked code the current line's tint gives way
-   * (`stepper.css`), so they never stack.
-   */
-  const EDITOR = /^(muted|gutter|token-.*)$/;
+  /** What lies on a tint too: the editor's text, and an output's that is linked or marked. */
+  const TINTED = /^(muted|gutter|error|warning|ok|info|accent|token-.*)$/;
 
   for (const page of pages) {
     test(`default text colours reach 4.5:1 on a ${page.name} page`, () => {
       const fg = hex(page.fg);
-      const ground = over(fg, hex(page.bg), 0.04);
-      const line = over(fg, ground, 0.05);
-      const green = ALL.find((t) => t.name === "green");
-      const tint = hex((page.dark ? green?.dark : green?.light) as string);
-      const checked = over(tint, ground, CHECKED_SHARE);
-      const yellow = ALL.find((t) => t.name === "yellow");
-      const linked = over(
-        hex((page.dark ? yellow?.dark : yellow?.light) as string),
-        ground,
-        LINKED_SHARE,
-      );
+      const hues = HUES.map((t) => hex((page.dark ? t.dark : t.light) as string));
+      const grounds = editorGrounds(hex(page.bg), fg, hues);
+      const accent = hues[5] as (typeof hues)[number];
       const low: string[] = [];
       let seen = 0;
       for (const t of ALL) {
         if (!TEXT.test(t.name)) continue;
         const value = page.dark && t.dark ? t.dark : t.light;
-        const grounds = EDITOR.test(t.name)
-          ? ([
-              [ground, "ground"],
-              [line, "current line"],
-              [checked, "checked code"],
-              [linked, "linked code"],
-            ] as const)
-          : ([[ground, "ground"]] as const);
-        for (const [on, label] of grounds) {
+        for (const [n, on] of (TINTED.test(t.name) ? grounds : grounds.slice(0, 1)).entries()) {
           const c = colour(value, fg, on);
           if (!c) continue;
           seen++;
           const r = ratio(c, on);
-          if (r < 4.5) low.push(`${t.name} on the ${label}: ${r.toFixed(2)}`);
+          if (r < 4.5) low.push(`${t.name} on ground ${n}: ${r.toFixed(2)}`);
         }
       }
-      expect(seen).toBeGreaterThan(30);
+      expect(seen).toBeGreaterThan(200);
       expect(low).toEqual([]);
+      // Selected text is black or white (`selection-fg`).
+      const canvasText = hex(page.dark ? "#ffffff" : "#000000");
+      for (const on of selectionGrounds(hex(page.bg), fg, accent, hues))
+        expect(ratio(canvasText, on)).toBeGreaterThanOrEqual(4.5);
+      // The focus ring lies between the accent and the text's colour, which both reach 3:1 (WCAG 1.4.11).
+      for (const end of [accent, fg])
+        for (const on of [hex(page.bg), ...grounds])
+          expect(ratio(end, on)).toBeGreaterThanOrEqual(3);
     });
   }
+
+  test("every tint under coloured text is one of the grounds the colours are held on", () => {
+    const share = (name: string) =>
+      Number(/ (\d+)%, transparent\)$/.exec(ALL.find((t) => t.name === name)?.light ?? "")?.[1]);
+    expect(share("active-line")).toBe(5);
+    expect(share("mark")).toBe(percent(MARK_SHARE));
+    const tints = ["marked", "linked", "checked", "ins", "del"];
+    for (const name of [...tints, ...ALL.map((t) => t.name).filter((n) => /^band-/.test(n))])
+      expect(share(name), name).toBeLessThanOrEqual(percent(TINT_SHARE));
+    expect(share("selection")).toBe(percent(SELECTION_SHARE));
+    expect(ALL.find((t) => t.name === "selection-fg")?.light).toBe("CanvasText");
+    expect(ALL.find((t) => t.name === "focus")?.light).toMatch(
+      /--pg-accent.* 60%, currentColor\)$/,
+    );
+  });
 
   test("the Run button's text reads on the accent", () => {
     const accent = ALL.find((t) => t.name === "accent");

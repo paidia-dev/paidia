@@ -129,7 +129,7 @@ describe("the stepper in the editor", () => {
     expect(state.field(checkingField)).toEqual([]);
   });
 
-  it("draws the bars in a gutter of no width, solid and dashed, an outline in forced colours, and one tint", () => {
+  it("draws the bars in a gutter of no width, solid and dashed, and an outline in forced colours", () => {
     const css = readFileSync(join(import.meta.dirname, "stepper.css"), "utf8").replace(/\s+/g, " ");
     expect(css).toContain(".cm-editor .pg-checking-gutter { width: 0; min-width: 0;");
     expect(css).toMatch(/\.pg-checking-bar \{[^}]*repeating-linear-gradient/);
@@ -140,10 +140,6 @@ describe("the stepper in the editor", () => {
     expect(forced).toMatch(/\.cm-editor \.pg-checked-bar \{ background: CanvasText/);
     // The tint is the token's, not a copy of its default (D83).
     expect(css).toContain("background: var(--pg-checked, var(--pgd-checked));");
-    // Never two tints under the text: the current line's gives way.
-    expect(css).toContain(
-      ".cm-editor .cm-activeLine:has(.pg-checked) { background: transparent; }",
-    );
   });
 });
 

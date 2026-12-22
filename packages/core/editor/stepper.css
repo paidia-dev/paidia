@@ -76,8 +76,3 @@
 .cm-editor .pg-checking-gutter {
   overflow: visible;
 }
-/* The current line's tint, unlayered too, gives way on a line with checked code: two tints under the
-   text would take its contrast; the gutter still shows the current line. */
-.cm-editor .cm-activeLine:has(.pg-checked) {
-  background: transparent;
-}

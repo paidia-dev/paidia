@@ -39,13 +39,19 @@ information all change; set `--pg-accent` and only the accent does.
   `color-scheme`. A page chooses it: `color-scheme: light dark` follows the reader's system,
   `color-scheme: dark` forces dark, and with none the playground is light. Set it to match the
   page: on a dark page that sets no `color-scheme`, the neutral colours still follow the text
-  colour and Run stays legible, but the syntax colours are the light scheme's.
+  colour and Run stays legible, but the syntax colours and selected text are the light scheme's.
 - **Neutral colours.** `--pg-muted`, `--pg-border`, `--pg-code-bg`, `--pg-hover` and the like
   are `color-mix(in oklab, currentColor N%, transparent)`: they follow the page's text colour.
   Set them to any colour to take control. The text ones (muted text and placeholders at 70%,
-  line numbers and comments at 66%) are at least 4.5:1 (WCAG AA) on the editor's ground on a
-  white page with near-black text, a cream one and a dark one with near-white text; a test holds
-  that line. Your own colours are yours to check.
+  line numbers and comments at 66%) are at least 4.5:1 (WCAG AA) on a white page with near-black
+  text, a cream one and a dark one with near-white text, on the editor's ground and on every tint
+  below; a test holds that line. Your own colours are yours to check.
+- **Tints.** The current line, a marked, inserted or deleted line, a band, and linked or checked
+  code have a ground of 5 to 8 % of a colour, the most that leaves a text its contrast, and never two
+  under one text: the outer one stays. A sign beside the tint tells each without a colour: a bar, a
+  line below or around, `+` and `-`, a number. `--pg-highlight-read` and `--pg-highlight-write` are
+  the colours of a ring and have no ground. All selected text is black, or white on a dark page
+  (`--pg-selection-fg`), as its ground (`--pg-selection`) is too strong for the syntax's colours.
 - **Space.** `--pg-space-1` to `--pg-space-6` are a scale on a 4px base. `--pg-pad` is the one
   left edge: the toolbar's label, the line numbers (or the code, with no numbers) and the output
   text all start there.
@@ -79,27 +85,28 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-accent` | `--pg-blue` |  | The Run button, the selection. |
 | `--pg-accent-fg` | `#ffffff` | `#10151c` | Text on the accent. |
 | `--pg-focus` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 60%, currentColor)` |  | The keyboard focus ring. |
-| `--pg-selection` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 28%, transparent)` |  | Selected text. |
+| `--pg-selection` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 28%, transparent)` |  | The ground of selected text, found text and the chosen line of a list. |
+| `--pg-selection-fg` | `CanvasText` |  | All text on that ground, where the colours of the syntax are too faint: by default black, or white on a dark page. |
 | `--pg-error` | `--pg-red` |  | Errors. |
 | `--pg-warning` | `--pg-yellow` |  | Warnings. |
 | `--pg-ok` | `--pg-green` |  | Success. |
 | `--pg-info` | `--pg-blue` |  | Information. |
 | `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)` |  | Code linked to a hovered item. |
-| `--pg-marked` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 22%, transparent)` |  | Code marked by `mark()`. |
-| `--pg-mark` | `color-mix(in oklab, currentColor 14%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
-| `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 14%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
-| `--pg-del` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 14%, transparent)` |  | Deleted lines and words (`del`, a `diff` fence). |
-| `--pg-band-1` | `color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)` |  | Band 1: a source range that parts of an output map to (`bands`). |
-| `--pg-band-2` | `color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 16%, transparent)` |  | Band 2: a source range that parts of an output map to (`bands`). |
-| `--pg-band-3` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 16%, transparent)` |  | Band 3: a source range that parts of an output map to (`bands`). |
-| `--pg-band-4` | `color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 16%, transparent)` |  | Band 4: a source range that parts of an output map to (`bands`). |
-| `--pg-band-5` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 16%, transparent)` |  | Band 5: a source range that parts of an output map to (`bands`). |
-| `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 16%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
-| `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 16%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
-| `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 16%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
+| `--pg-marked` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Code marked by `mark()`. |
+| `--pg-mark` | `color-mix(in oklab, currentColor 6%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
+| `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
+| `--pg-del` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)` |  | Deleted lines and words (`del`, a `diff` fence). |
+| `--pg-band-1` | `color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Band 1: a source range that parts of an output map to (`bands`). |
+| `--pg-band-2` | `color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 8%, transparent)` |  | Band 2: a source range that parts of an output map to (`bands`). |
+| `--pg-band-3` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%, transparent)` |  | Band 3: a source range that parts of an output map to (`bands`). |
+| `--pg-band-4` | `color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 8%, transparent)` |  | Band 4: a source range that parts of an output map to (`bands`). |
+| `--pg-band-5` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%, transparent)` |  | Band 5: a source range that parts of an output map to (`bands`). |
+| `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 8%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
+| `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
+| `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 8%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
 | `--pg-checked` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)` |  | The code before the step position, checked by a language that checks in steps (D95). |
-| `--pg-highlight-read` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 16%, transparent)` |  | Other places that read the name at the cursor (the server's document highlights). |
-| `--pg-highlight-write` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 34%, transparent)` |  | Places that write the name at the cursor (the server's document highlights). |
+| `--pg-highlight-read` | `--pg-accent` |  | The thin ring around other places that read the name at the cursor (the server's document highlights). |
+| `--pg-highlight-write` | `--pg-accent` |  | The thick ring around the places that write the name at the cursor (the server's document highlights). |
 | `--pg-space-1` | `4px` |  | Spacing scale: 4px. |
 | `--pg-space-2` | `8px` |  | Spacing scale: 8px. |
 | `--pg-space-3` | `12px` |  | Spacing scale: 12px. |
@@ -279,7 +286,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 The notes (`notes`, D96) are no part: they are drawn inside the editor and the static code (but
 the row of files on `plain` and `none`, above). Their
 tokens restyle them: `--pg-info` the box's left border, `--pg-muted` its text and a file beside
-the code, `--pg-mark` the highlight of the noted words.
+the code, `--pg-mark` the ground of the noted words.
 
 A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`. A
 `<paidia-control>` has the states `disabled`, `busy`, `running`, `problem`, `unavailable` and `pressed`

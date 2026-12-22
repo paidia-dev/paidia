@@ -117,6 +117,7 @@ test("diagnostics link to their ranges, and the editor marks tree and graph node
   await expect(diagnostic).toContainText("the second line");
   await pointer(diagnostic, "mouseenter");
   await expect(linked(el)).toHaveText("beta");
+  await expect(linked(el)).toHaveCSS("border-block-end-style", "solid");
   await pointer(diagnostic, "mouseleave");
   await expect(linked(el)).toHaveCount(0);
 
@@ -126,6 +127,8 @@ test("diagnostics link to their ranges, and the editor marks tree and graph node
     .nth(2)
     .hover({ position: { x: 4, y: 4 } });
   await expect(el.locator(".pg-tree-leaf.pg-linked")).toHaveText("gamma");
+  // A line tells it without a colour (WCAG 1.4.1).
+  await expect(el.locator(".pg-tree-leaf.pg-linked")).toHaveCSS("outline-style", "solid");
   await expect(el.locator(".pg-graph-node.pg-linked")).toHaveText("gamma");
   await el
     .locator(".cm-line")

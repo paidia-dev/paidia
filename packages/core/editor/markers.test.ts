@@ -25,6 +25,17 @@ const drawn = (state: EditorState): string[] => {
   return out.sort();
 };
 
+/** The hidden words, as `text@place`. */
+const said = (state: EditorState): string[] =>
+  state.facet(EditorView.decorations).flatMap((source) => {
+    const out: string[] = [];
+    for (const iter = (source as DecorationSet).iter(); iter.value; iter.next()) {
+      const { widget } = iter.value.spec as { widget?: { text?: string } };
+      if (widget?.text) out.push(`${widget.text}@${iter.from}`);
+    }
+    return out;
+  });
+
 const start = (doc: string) =>
   EditorState.create({ doc, extensions: [marksExtension({ start: () => 0, words: () => words })] });
 
@@ -37,6 +48,8 @@ describe("editor marks", () => {
       }),
     }).state;
     expect(drawn(state)).toEqual(["pg-line-ins@4-4", "pg-word-mark@8-10"]);
+    // Each is said before its text, for a screen reader.
+    expect(said(state)).toEqual(["inserted: @4", "marked: @8"]);
     // Text typed above shifts both.
     state = state.update({ changes: { from: 0, insert: "zero\n" } }).state;
     expect(drawn(state)).toEqual(["pg-line-ins@9-9", "pg-word-mark@13-15"]);

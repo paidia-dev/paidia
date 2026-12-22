@@ -37,6 +37,21 @@ export const CHECKED_SHARE = 0.07;
  */
 export const LINKED_SHARE = 0.06;
 
+/**
+ * How much of a hue is in the other tints that lie under a text: code marked by the page, inserted
+ * and deleted code, the bands. Every colour of a text reads on them at 4.5:1 (D185).
+ */
+export const TINT_SHARE = 0.08;
+
+/** How much of the text's colour is in the tint of a marked line or word: the most that keeps 4.5:1 (D185). */
+export const MARK_SHARE = 0.06;
+
+/** How much of the accent is in the ground of selected text. */
+export const SELECTION_SHARE = 0.28;
+
+/** A share as the percentage a `color-mix()` takes. */
+export const percent = (share: number): number => Math.round(share * 100);
+
 /** The hues every other colour is derived from: calm, of one perceived lightness (OKLCH). */
 export const HUES: Token[] = [
   { name: "red", light: "#97423e", dark: "#eea099", doc: "Red: errors, deletions." },
@@ -139,8 +154,14 @@ export const TOKENS: Token[] = [
   },
   {
     name: "selection",
-    light: `color-mix(in oklab, ${ACCENT} 28%, transparent)`,
-    doc: "Selected text.",
+    light: `color-mix(in oklab, ${ACCENT} ${percent(SELECTION_SHARE)}%, transparent)`,
+    doc: "The ground of selected text, found text and the chosen line of a list.",
+  },
+  {
+    name: "selection-fg",
+    // No share of `currentColor`: Chromium takes the page's first colour, black, for it in `::selection`.
+    light: "CanvasText",
+    doc: "All text on that ground, where the colours of the syntax are too faint: by default black, or white on a dark page.",
   },
   { name: "error", light: "#97423e", dark: "#eea099", from: "red", doc: "Errors." },
   { name: "warning", light: "#7a5b00", dark: "#d3b36e", from: "yellow", doc: "Warnings." },
@@ -148,28 +169,32 @@ export const TOKENS: Token[] = [
   { name: "info", light: "#2e61a0", dark: "#8ebaf4", from: "blue", doc: "Information." },
   {
     name: "linked",
-    light: `color-mix(in oklab, ${YELLOW} ${Math.round(LINKED_SHARE * 100)}%, transparent)`,
+    light: `color-mix(in oklab, ${YELLOW} ${percent(LINKED_SHARE)}%, transparent)`,
     doc: "Code linked to a hovered item.",
   },
   {
     name: "marked",
-    light: `color-mix(in oklab, ${ACCENT} 22%, transparent)`,
+    light: `color-mix(in oklab, ${ACCENT} ${percent(TINT_SHARE)}%, transparent)`,
     doc: "Code marked by `mark()`.",
   },
   {
     name: "checked",
-    light: `color-mix(in oklab, ${use("green", "light-dark(#23723b, #8bc997)")} ${Math.round(CHECKED_SHARE * 100)}%, transparent)`,
+    light: `color-mix(in oklab, ${use("green", "light-dark(#23723b, #8bc997)")} ${percent(CHECKED_SHARE)}%, transparent)`,
     doc: "The code before the step position, checked by a language that checks in steps (D95).",
   },
   {
     name: "highlight-read",
-    light: `color-mix(in oklab, ${ACCENT} 16%, transparent)`,
-    doc: "Other places that read the name at the cursor (the server's document highlights).",
+    light: "#2e61a0",
+    dark: "#8ebaf4",
+    from: "accent",
+    doc: "The thin ring around other places that read the name at the cursor (the server's document highlights).",
   },
   {
     name: "highlight-write",
-    light: `color-mix(in oklab, ${ACCENT} 34%, transparent)`,
-    doc: "Places that write the name at the cursor (the server's document highlights).",
+    light: "#2e61a0",
+    dark: "#8ebaf4",
+    from: "accent",
+    doc: "The thick ring around the places that write the name at the cursor (the server's document highlights).",
   },
   // Space: a scale on a 4px base, and the names the parts use.
   { name: "space-1", light: "4px", doc: "Spacing scale: 4px." },

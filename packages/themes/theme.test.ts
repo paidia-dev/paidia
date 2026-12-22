@@ -1,14 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { colour, hex, over, ratio } from "../core/contrast.ts";
+import { colour, editorGrounds, hex, over, ratio, selectionGrounds } from "../core/contrast.ts";
 import { sameCss } from "../core/tokens-gen.ts";
+import { HUES } from "../core/tokens.ts";
 import { ALL } from "../core/tokens-all.ts";
-import { CHECKED_SHARE, LINKED_SHARE } from "../core/tokens.ts";
 import { files } from "./generate.ts";
 import {
   customValues,
-  grounds,
   PRESETS,
   presetFile,
   presetValues,
@@ -21,7 +20,7 @@ import { isColour, isFont, isLength, isNumber, refusal } from "./values.ts";
 /** Text on the editor ground (as in `core/tokens.test.ts`). */
 const TEXT =
   /^(muted|gutter|error|warning|ok|info|accent|token-(?!variable|punctuation).*|ansi-\d+|red|orange|yellow|green|cyan|blue|purple)$/;
-const EDITOR = /^(muted|gutter|token-.*)$/;
+const TINTED = /^(muted|gutter|error|warning|ok|info|accent|token-.*)$/;
 
 describe("presets", () => {
   test("there are twelve presets", () => {
@@ -86,7 +85,7 @@ describe("presets", () => {
                 ? { bg: "#ffffff", fg: "#111111" }
                 : { bg: "#121212", fg: "#eeeeee" };
           const fg = hex(page.fg);
-          const [ground] = grounds(hex(page.bg), fg);
+          const [ground] = editorGrounds(hex(page.bg), fg, []);
           const toolbar = hex(page.bg);
           for (const name of ["indicator-color", "indicator-error"])
             for (const g of [ground, toolbar]) {
@@ -107,21 +106,13 @@ describe("presets", () => {
                 : [{ bg: "#121212", fg: "#eeeeee" }];
           for (const page of pages) {
             const fg = hex(page.fg);
-            const [ground, line] = grounds(hex(page.bg), fg);
-            // The checked code (D95): 7 % of the preset's green over the editor's ground.
-            const green = colour(all["green"] as string, fg, ground);
-            if (!green) throw new Error("no green");
-            const checked = over(green, ground, CHECKED_SHARE);
-            // The linked code (D90): 6 % of the preset's yellow.
-            const yellow = colour(all["yellow"] as string, fg, ground);
-            if (!yellow) throw new Error("no yellow");
-            const linked = over(yellow, ground, LINKED_SHARE);
+            const hues = HUES.map((t) => hex(all[t.name] as string));
+            const grounds = editorGrounds(hex(page.bg), fg, hues);
             const low: string[] = [];
             let seen = 0;
             for (const t of ALL) {
               if (!TEXT.test(t.name)) continue;
-              const on = EDITOR.test(t.name) ? [ground, line, checked, linked] : [ground];
-              for (const g of on) {
+              for (const g of TINTED.test(t.name) ? grounds : [grounds[0]]) {
                 const c = colour(all[t.name] as string, fg, g);
                 if (!c) continue;
                 seen++;
@@ -129,8 +120,22 @@ describe("presets", () => {
                 if (r < preset.target) low.push(`${t.name}: ${r.toFixed(2)}`);
               }
             }
-            expect(seen).toBeGreaterThan(30);
+            expect(seen).toBeGreaterThan(200);
             expect(low).toEqual([]);
+            // Selected text, in its own colour: `native`'s is the page's black or white.
+            const selected = all["selection-fg"] as string;
+            const own = hex(
+              selected !== "CanvasText" ? selected : scheme === "light" ? "#000000" : "#ffffff",
+            );
+            for (const g of selectionGrounds(hex(page.bg), fg, hex(all["accent"] as string), hues))
+              expect(ratio(own, g)).toBeGreaterThanOrEqual(preset.target);
+            // What tells a state or a place reaches 3:1 (WCAG 1.4.11): the focus ring lies between
+            // the accent and the text's colour, a field's border is the muted text's.
+            for (const name of ["accent", "fg", "muted", "green", "red"])
+              for (const g of [hex(page.bg), ...grounds]) {
+                const c = colour(name === "fg" ? page.fg : (all[name] as string), fg, g);
+                expect(c ? ratio(c, g) : 0, name).toBeGreaterThanOrEqual(3);
+              }
             // The frame's own text and the tooltip's.
             expect(ratio(fg, over(fg, hex(page.bg), 0.06))).toBeGreaterThanOrEqual(preset.target);
             // Run's text on the accent.
