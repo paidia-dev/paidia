@@ -115,13 +115,15 @@ test("a ::part rule of the page reaches the editor's insides", async ({ page }) 
 test("`unstyled` and setDefaultStyles(false) drop the default look, not what function needs", async ({
   page,
 }) => {
-  await make(page, "a", { unstyled: "" });
+  await make(page, "a", { unstyled: "", toolbar: "run copy" });
   await make(page, "b");
   const a = page.locator("#a");
   const b = page.locator("#b");
   await expect(a.locator(".cm-content")).toContainText("echo");
   await expect(b.locator(".cm-content")).toContainText("echo");
   await expect(a.locator(".pg-toolbar")).toHaveCSS("display", "block");
+  // What a button may say later is not drawn beside its label (D143).
+  await expect(a.locator(".pg-toolbar .pg-ghost").first()).toHaveCSS("visibility", "hidden");
   await expect(b.locator(".pg-toolbar")).toHaveCSS("display", "flex");
   // Hidden text for screen readers stays hidden, in both roots.
   await expect(a.locator(".pg-sr").first()).toHaveCSS("position", "absolute");
