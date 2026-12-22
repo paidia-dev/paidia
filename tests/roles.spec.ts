@@ -3,10 +3,11 @@
  * has one worker that serves `outputs` and one that serves `lsp`, and both list one shared
  * file. Run alone starts and downloads only the outputs worker; the language server joins
  * later without a second `initialize`, with the file already there; starting both together
- * fetches the shared file once.
+ * fetches the shared file once. On a page the language server waits for the reader to turn to the
+ * editor (D178).
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage, servePage } from "./sites.ts";
 
 const uri = "playground:///roles/main.roles";
 
@@ -81,4 +82,74 @@ test("the language server first: Run starts the outputs worker by itself", async
   expect(JSON.stringify(ran.result.items)).toContain("from roles: two");
   await settle(page);
   expect(bodies).toHaveLength(3);
+});
+
+/** A page with two playgrounds of the package, an engine each, and which workers' files it fetched. */
+async function twoPlaygrounds(page: Page) {
+  const fetched: string[] = [];
+  let letGo = () => {};
+  const gate = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  await page.route("**/blobs/**", async (route) => {
+    const response = await route.fetch();
+    const [worker] = /roles-(outputs|lsp)/.exec(await response.text()) ?? [];
+    if (worker) fetched.push(worker);
+    if (worker === "roles-lsp") await gate;
+    await route.fulfill({ response });
+  });
+  const one = (id: string) =>
+    `<paidia-playground id="${id}" language="roles" base="/" scope="${id}"><pre><code>!one</code></pre></paidia-playground>`;
+  await servePage(
+    page,
+    `${FULL}/turn.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>turn</title><script type="module" src="/element/define.js"></script></head><body><main>${one("a")}${one("b")}</main></body></html>`,
+  );
+  await openPage(page, `${FULL}/turn.html`);
+  await expect(page.locator("#b .cm-editor")).toBeVisible();
+  return { a: page.locator("#a"), b: page.locator("#b"), fetched, letGo };
+}
+
+test("the language server comes once the reader turns to the editor, and Run does not wait for it (D178)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const { a, b, fetched, letGo } = await twoPlaygrounds(page);
+
+  // Run alone: the outputs' worker. The label named its download and keeps to it.
+  const size = await a.locator("[part~=run-size]").textContent();
+  await a.locator(".pg-run").click();
+  await expect(a.locator(".pg-output")).toContainText("from roles: !one");
+  await settle(page);
+  expect(fetched).toEqual(["roles-outputs"]);
+
+  // Typing before the first Run starts nothing and changes no label.
+  await b.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" more");
+  await settle(page);
+  expect(fetched).toEqual(["roles-outputs"]);
+  await expect(b.locator("[part~=run-size]")).toHaveText(size ?? "");
+  // Then Run brings both; the output is there while the server's file is still on its way.
+  await b.locator(".pg-run").click();
+  await expect(b.locator(".pg-output")).toContainText("from roles: !one more");
+  await expect.poll(() => fetched).toEqual(["roles-outputs", "roles-outputs", "roles-lsp"]);
+  await expect(b.locator(".cm-lintRange-error")).toHaveCount(0);
+  await expect(b.locator(".pg-indicator")).toHaveAccessibleName("Starting the language server…");
+
+  // A pointer that rests on the code the reader ran is a turn too.
+  const box = await a.locator(".cm-content").boundingBox();
+  if (!box) throw new Error("no code");
+  await page.mouse.move(box.x + 6, box.y + 6);
+  await page.mouse.move(box.x + 12, box.y + 8);
+  await expect.poll(() => fetched).toHaveLength(4);
+  letGo();
+  for (const pg of [a, b]) await expect(pg.locator(".cm-lintRange-error")).toHaveCount(1);
+
+  // The run's output stayed, and another run reads what is typed now.
+  await expect(b.locator(".pg-output")).toContainText("from roles: !one more");
+  await b.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("!");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(b.locator(".pg-output")).toContainText("from roles: !one more!");
 });

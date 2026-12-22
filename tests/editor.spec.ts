@@ -217,6 +217,16 @@ test("a link's host is drawn in its own order, whatever the server wrote before 
     );
     await row.locator(".pg-run").click();
     await expect(row.locator(".pg-output")).toContainText("from roles");
+    // The server has a worker of its own, which starts once the reader is in the code (D178).
+    await row.locator(".cm-content").focus();
+    await expect
+      .poll(() =>
+        row.evaluate(async (el) => {
+          type Model = { state: { server: string } };
+          return (await (el as unknown as { ready: Promise<Model> }).ready).state.server;
+        }),
+      )
+      .toBe("ready");
     // The pointer at rest on the code, as an event: WebKit's own does not reach the editor here.
     const box = await row.locator(".cm-line").first().boundingBox();
     await row

@@ -7,8 +7,8 @@
  * near). Each prints the bytes of the script it downloads, which fail nothing (D131).
  *
  * Phases: `parse` (the page loaded, nothing scrolled), `near` (the first playground
- * scrolled into view), `active` (Run pressed, its output shown). A phase ends when the
- * servers have had no request for a second.
+ * scrolled into view), `active` (Run pressed, its output shown), `edit` (Edit pressed, or the
+ * code clicked). A phase ends when the servers have had no request for a second.
  *
  * Run by `checks.configurations-<browser>` and the dev shell's `configurations`, which set
  * E2E_CONFIGURATIONS to the directory `tests/configurations-prepare.ts` built (skipped
@@ -314,6 +314,22 @@ const run = (id: string, prints: string, button = `#${id} .pg-run`): Step => ({
   act: (page) => page.locator(button).click(),
   done: (page) => expect(page.locator(`#${id} .pg-output`)).toContainText(prints),
 });
+/** The reader clicks into the code, and the language server is there (D178). */
+const turn = (id: string): Step => ({
+  phase: "edit",
+  act: (page) => page.locator(`#${id} .cm-content`).click(),
+  done: (page) =>
+    expect
+      .poll(() =>
+        page.evaluate(async (id) => {
+          const element = document.getElementById(id) as HTMLElement & {
+            ready: Promise<{ state: { server: string } }>;
+          };
+          return (await element.ready).state.server;
+        }, id),
+      )
+      .toBe("ready"),
+});
 const mounted = (id: string) => (page: Page) =>
   expect(page.locator(`#${id} .pg-toolbar`)).toBeVisible();
 const near = (id: string): Step => ({
@@ -405,13 +421,14 @@ for (const name of ["run", "parts", "plain", "basic", "full"] as const)
     const found: Record<string, Record<string, string[]>> = {};
     const scripts: number[] = [];
     for (const [language, { prints }] of Object.entries(languages())) {
-      const { phases, script, requested } = await record(
+      const { phases, script, requested, requestedIn } = await record(
         browser,
         `${site.url}/${name}-${language}.html`,
         [siteSource],
         [
           { phase: "parse", done: mounted("p") },
           name === "parts" ? run("p", prints, "#go button") : run("p", prints),
+          ...(name === "full" ? [turn("p")] : []),
         ],
         "p",
       );
@@ -436,9 +453,16 @@ for (const name of ["run", "parts", "plain", "basic", "full"] as const)
       if ((noEditor || plain) && textOnly)
         expect(ofRows(fetched, ...VIEWS, "pane-toolbar", "remote-notice")).toEqual([]);
       if (name === "basic") expect(ofRows(fetched, "editor-lsp", "lsp", "markdown")).toEqual([]);
-      // `run`, `plain` and `basic` never start the `lsp` role: no file only its worker lists (D113, D114).
-      if (name !== "full")
-        for (const file of lspOnlyFiles(language)) expect(requested).not.toContain(file);
+      // `run`, `plain` and `basic` never start the `lsp` role: no file only its worker lists (D113,
+      // D114). `full` starts it once the reader is in the code, not with Run (D178).
+      for (const file of lspOnlyFiles(language))
+        if (name !== "full") expect(requested).not.toContain(file);
+        else {
+          expect([...(requestedIn["parse"] ?? []), ...(requestedIn["active"] ?? [])]).not.toContain(
+            file,
+          );
+          expect(requestedIn["edit"]).toContain(file);
+        }
       console.log(`configuration ${name}, ${language}: ${script} B`);
       found[language] = phases;
       scripts.push(script);
