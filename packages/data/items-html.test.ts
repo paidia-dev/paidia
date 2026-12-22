@@ -288,7 +288,7 @@ describe("codeHtml", () => {
     const html = codeHtml(code, { tokens, lines: marks.lines });
     expect(html).toBe(
       '<del class="pg-line-del"><span class="pg-t-keyword">import</span> math\n</del>' +
-        '<mark class="pg-line-mark" data-pg-label="A&quot;"><span class="pg-t-number">r </span>= 2\n</mark>',
+        '<mark class="pg-line-mark"><span class="pg-t-number">r </span>= 2<span data-pg-label="A&quot;"></span>\n</mark>',
     );
     expect(shown(html)).toBe(code);
   });

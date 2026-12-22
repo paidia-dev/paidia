@@ -800,8 +800,8 @@ await writeFile(
 );
 
 // Heights with scripts off against heights once mounted (D80, D106): a code line wider than the
-// box on each rung, an item that is only a line feed, two precomputed outputs, and a toolbar in a
-// narrow column.
+// box on each rung, an item that is only a line feed, two precomputed outputs, a labelled line, and
+// a toolbar in a narrow column.
 const outputRun = (items: unknown[]) => ({
   snapshot: 1,
   output: "run",
@@ -858,6 +858,15 @@ await writeFile(
     ),
     '<paidia-playground id="bar" language="echo" base="/" tabs="none"><pre><code>echo "bar"</code></pre></paidia-playground>',
     '<paidia-playground id="tabs" language="echo" base="/"><pre><code>echo "tabs"</code></pre></paidia-playground>',
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "marked"',
+        markers: '{"Look":1}',
+        attributes: { id: "marked", tabs: "none" },
+      },
+      { base: "/" },
+    ),
     "</main></body>",
     "</html>",
     "",

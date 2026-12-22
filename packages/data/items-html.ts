@@ -59,8 +59,8 @@ const LINE_TAG = { mark: "mark", ins: "ins", del: "del" } as const;
  * a marked line wrapped in `<mark class="pg-line-mark">` (`<ins
  * class="pg-line-ins">`, `<del class="pg-line-del">`) with its line feed
  * inside, a marked word in `<mark class="pg-word-mark">` (`-ins`, `-del`)
- * inside the line. The wrapper of a range's first line carries its label
- * as `data-pg-label`. A line of `hidden` (from 1; a notes' hidden span, D96)
+ * inside the line. The first line of a range ends with its label, an empty
+ * `<span data-pg-label>`. A line of `hidden` (from 1; a notes' hidden span, D96)
  * is wrapped outermost in `<span class="pg-line-cut">`, its line feed inside.
  * The text of the result is `code`, unchanged.
  */
@@ -90,11 +90,7 @@ export function codeHtml(
     const marks = lines.filter((m) => m.from <= n && n <= m.to);
     const cut = hidden.has(n);
     if (cut) html += '<span class="pg-line-cut">';
-    for (const m of marks) {
-      const label =
-        m.from === n && m.label !== undefined ? ` data-pg-label="${escapeAttribute(m.label)}"` : "";
-      html += `<${LINE_TAG[m.type]} class="pg-line-${m.type}"${label}>`;
-    }
+    for (const m of marks) html += `<${LINE_TAG[m.type]} class="pg-line-${m.type}">`;
     // This line's word marks that do not overlap one before, by start.
     const here: WordMark[] = [];
     for (const w of words.filter((w) => w.line === n).sort((a, b) => a.start - b.start)) {
@@ -137,6 +133,10 @@ export function codeHtml(
       html += classes ? `<span class="${classes}">${text}</span>` : text;
     }
     if (open) html += "</mark>";
+    // Before the line feed: drawn after it, a label would take a row of its own.
+    for (const m of marks)
+      if (m.from === n && m.label !== undefined)
+        html += `<span data-pg-label="${escapeAttribute(m.label)}"></span>`;
     if (!last) html += "\n";
     for (let m = marks.length - 1; m >= 0; m--)
       html += `</${LINE_TAG[(marks[m] as LineMark).type]}>`;

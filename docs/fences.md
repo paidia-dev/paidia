@@ -194,7 +194,7 @@ integration passes neither (its `annotate: true` gives `allow: ["notes"]`). Both
 
 The code ends with one line feed. It is coloured by the language's grammar (`pg-t-*` classes, no `style` attributes) and
 marked: a marked line is `<mark class="pg-line-mark">` (`<ins class="pg-line-ins">`,
-`<del class="pg-line-del">`) holding its line feed, a label is `data-pg-label`, a word is
+`<del class="pg-line-del">`) holding its line feed, a label is an empty `<span data-pg-label>` before that line feed, a word is
 `<mark class="pg-word-mark">` (`pg-word-ins`, `pg-word-del`). A diff fence keeps its signed text in the `<pre>`, and the element derives the after text. The text of the `<pre>` is exactly the code, so the element reads
 it unchanged. A block for a language the playgrounds do not have is left as it is. With outputs
 computed in advance, `<template data-outputs>` and a `<div slot="output-<id>">` per output follow (`renderStatic`
