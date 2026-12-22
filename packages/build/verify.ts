@@ -5,8 +5,8 @@
  * it as the host does, with no server, by the matcher `paidia serve` uses
  * (`headersAt` of packages/headers):
  *
- *   - `index.json`, `headers.json` and every manifest are valid; ids and
- *     aliases are unique;
+ *   - `index.json`, `headers.json` and every manifest are valid; the index gives
+ *     each package its manifest's id and aliases, and no two share one;
  *   - every worker file is in `blobs/` under its hash, and no file in the
  *     site is over 25 MiB (what Cloudflare Workers static assets take);
  *   - each message catalogue `index.json` lists is there under its hash and sound (D81);
@@ -90,7 +90,7 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
-import { embedPageDocument, pieces } from "./site.ts";
+import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
 
 export interface VerifyOptions
   extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> {
@@ -278,6 +278,10 @@ const packagesCheck: Check = ({ index, manifests }) => {
     const found = manifests.find((m) => m.path === entry.path);
     if (!found || found.manifest.id !== entry.id)
       findings.push(fail(`package ${entry.id}`, `no valid manifest with this id at ${entry.path}`));
+    else {
+      const differ = aliasesDiffer(entry, found.manifest);
+      if (differ) findings.push(fail(`package ${entry.id}`, differ));
+    }
     for (const name of new Set([entry.id, ...entry.aliases])) {
       const other = owner.get(name);
       if (other !== undefined)

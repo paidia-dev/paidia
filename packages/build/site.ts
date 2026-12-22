@@ -251,6 +251,20 @@ export function indexEntry(manifest: Manifest, path: string): IndexPackage {
 }
 
 /**
+ * How an index entry's aliases differ from its manifest's; `undefined` where they are the same. A
+ * page finds a package by the index's names, and a site configures it by the manifest's (D160).
+ */
+export function aliasesDiffer(
+  entry: Pick<IndexPackage, "aliases">,
+  manifest: Pick<Manifest, "aliases">,
+): string | undefined {
+  const [listed, own] = [entry.aliases, manifest.aliases].map((names) =>
+    JSON.stringify([...names].sort()),
+  );
+  return listed === own ? undefined : `the index's aliases are ${listed}, its manifest's ${own}`;
+}
+
+/**
  * The catalogues the framework ships (D103): `locales/<tag>.json` of the repository, and of the
  * npm package beside `locales/<tag>.js`.
  */
@@ -364,6 +378,8 @@ async function addBuilt(
     const text = await readFile(join(root, path, "manifest.json"), "utf8");
     const result = validate(manifestSchema, JSON.parse(text));
     if (!result.ok) throw new Error(`${root}/${path}: ${formatIssues(result.issues)}`);
+    const differ = aliasesDiffer(entry, result.value);
+    if (differ) throw new Error(`${root}/${path}: ${differ}`);
     read.push(result.value);
     for (const piece of pieces(result.value)) {
       const name = blobName(piece.hash, piece.file);

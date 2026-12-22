@@ -86,5 +86,18 @@ describe("a site from npm language packages", () => {
     expect(
       headers.rules.find((r) => r.pattern === "frame/wasm/*")?.set["Content-Security-Policy"],
     ).toBe(`${META}; sandbox allow-scripts`);
+
+    // A prebuilt index that names the package otherwise than its manifest is not merged.
+    const path = join(language, "cdn", "index.json");
+    const built = JSON.parse(await readFile(path, "utf8")) as { packages: { aliases: string[] }[] };
+    for (const entry of built.packages) entry.aliases = ["other"];
+    await writeFile(path, JSON.stringify(built));
+    await expect(
+      assembleSite({
+        out: await mkdtemp(join(tmpdir(), "site-")),
+        frames: cdn,
+        packages: [language],
+      }),
+    ).rejects.toThrow(/the index's aliases are \["other"\], its manifest's \[\]/);
   });
 });

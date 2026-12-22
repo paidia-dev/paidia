@@ -332,6 +332,16 @@ describe("verifySite", () => {
     expect((await failures(broken))[0]?.check).toBe("the directory at /paidia/");
   });
 
+  it("fails an index that gives a package other aliases than its manifest", async () => {
+    const root = await site();
+    const path = join(root, "paidia", "index.json");
+    const text = await readFile(path, "utf8");
+    await writeFile(path, text.replace(/"aliases": \[[^\]]*\]/, '"aliases": ["other"]'));
+    expect(await failures(root)).toMatchObject([
+      { check: "package echo", message: expect.stringMatching(/\["other"\], its manifest's \[/) },
+    ]);
+  });
+
   it("holds nginx and Caddy to the file headers.json renders for the base", async () => {
     const root = await site();
     const dir = join(root, "paidia");
