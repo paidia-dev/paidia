@@ -329,6 +329,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     scope: (value) => value || undefined,
     remote: (value) => value || undefined,
     chrome: () => {},
+    wrap: (on) => on,
     share: (value) => value || undefined,
     storage: (value) =>
       this.#storage ??

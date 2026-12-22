@@ -77,4 +77,4 @@ not taken as a value: attach autorun bands base chrome class compare consent con
                       dir follow-delay for frames hidden href integrity is lang language layout load
                       name notes onclick output part precompute preload readonly remote remotes
                       run-timeout sandbox scope share slot sources src srcdoc storage storage-key
-                      style unstyled variant
+                      style unstyled variant wrap

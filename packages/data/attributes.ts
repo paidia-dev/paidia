@@ -120,6 +120,7 @@ export type PlaygroundAttribute =
   | "variant"
   | "preload"
   | "chrome"
+  | "wrap"
   | "share"
   | "storage"
   | "storage-key"
@@ -179,6 +180,7 @@ export const ATTRIBUTES = {
   // data and memory, so the site's choice alone. No `content`, whatever a build allows a fence.
   preload: { type: "string", live: "update", values: PRELOADS },
   chrome: { type: "string", live: "view", values: CHROME },
+  wrap: { type: "boolean", live: "update" },
   share: { type: "string", live: "update" },
   storage: {
     type: "string",

@@ -54,6 +54,15 @@ describe("the variants a site lets run (D160)", () => {
   });
 });
 
+describe("wrapped lines (D170)", () => {
+  it("are an option, live, and a key of the snapshot; an editor may have no choice", () => {
+    expectTypeOf<PlaygroundOptions["wrap"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<PlaygroundUpdate["wrap"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<PlaygroundSnapshot["wrap"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<EditorAdapter["setWrap"]>().toEqualTypeOf<((wrap: boolean) => void) | undefined>();
+  });
+});
+
 describe("a bare model's snapshot (D117)", () => {
   it("has a built-in feature's keys as optional, with or without use()", () => {
     expectTypeOf<Model["snapshot"]["diagnostics"]>().toEqualTypeOf<

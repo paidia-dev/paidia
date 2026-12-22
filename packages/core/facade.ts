@@ -223,7 +223,7 @@ export interface PlaygroundCore extends EventTarget {
   progressOf(output: string): { step?: string; since?: number };
   /** Switches the editor's key bindings. */
   setKeymap(keymap: Keymap): void;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`. */
+  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`. */
   update(changes: PlaygroundUpdate): void;
   /** The API of the feature `name`, loading a built-in one first (`lsp`, `marks`, `storage`, …); a site's is the one it installed. */
   feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;

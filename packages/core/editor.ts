@@ -465,6 +465,8 @@ export interface EditorOptions {
   name?: string;
   /** Key bindings: CodeMirror's (default), or Vim's, loaded on first use. */
   keymap?: Keymap;
+  /** Long lines wrap instead of scrolling (D170). An editor that always wraps them ignores it. */
+  wrap?: boolean;
   /**
    * Characters of a word besides letters, digits and `_` (the manifest's
    * `editor.wordChars`): completion filters by the word at the cursor.
@@ -525,6 +527,11 @@ export interface EditorAdapter {
   setReadOnly(readOnly: boolean): void;
   /** Switches the key bindings; Vim's load on first use. */
   setKeymap(keymap: Keymap): Promise<void>;
+  /**
+   * Wraps long lines or lets them scroll, in place: the selection and history stay (D170). An
+   * editor that has only one way leaves it out.
+   */
+  setWrap?(wrap: boolean): void;
   /**
    * Applies another writer's changes, against the current code: no undo
    * entry and no `onLocalChange`. Throws a RangeError for an invalid set.

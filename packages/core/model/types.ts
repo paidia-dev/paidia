@@ -290,6 +290,8 @@ export interface ModelSnapshot {
   readonly editorRung: EditorRung;
   /** The editor's key bindings, when the site named them. */
   readonly keymap: Keymap | undefined;
+  /** The site asked for long lines to wrap: the `wrap` option. */
+  readonly wrap: boolean;
   /** The words `disable` names: the editor features and server requests turned off. */
   readonly disable: readonly EditorFeature[];
   /** How many examples the package offers. */
@@ -642,6 +644,11 @@ export interface PlaygroundOptions {
    */
   editor?: EditorRung;
   keymap?: Keymap;
+  /**
+   * Long lines wrap in CodeMirror (`basic`, `full`) instead of scrolling; `none` and `plain` always
+   * wrap (D170). Live: the editor keeps its selection and history.
+   */
+  wrap?: boolean;
   label?: string;
   disable?: readonly EditorFeature[];
   /**
@@ -750,6 +757,7 @@ export type PlaygroundUpdate = {
     | "editor"
     | "disable"
     | "keymap"
+    | "wrap"
     | "live"
     | "preload"
     | "markers"

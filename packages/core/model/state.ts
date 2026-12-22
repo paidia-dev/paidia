@@ -208,6 +208,7 @@ function coreSlices(me: Parts): CoreSlices {
       readOnly: readOnly(me),
       editorRung: editorRung(me),
       keymap: me.options.keymap,
+      wrap: me.options.wrap === true,
       disable: me.options.disable ?? [],
       language: me.model.language,
     })),
