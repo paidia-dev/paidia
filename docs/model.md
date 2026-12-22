@@ -24,6 +24,9 @@ const errors = pg.select((s) => s.diagnostics);      // one part, identical unti
 errors.subscribe(() => show(errors.get()));
 ```
 
+`run.cancel()`, `pg.cancel()` and the `signal` given to `run()` end a run at once. If its worker has not
+ended it a second later, the worker is restarted.
+
 A batch holds all the items of its output so far. An iteration that lags or begins late gets only
 the newest of each output, and always its final one, so it misses no item.
 

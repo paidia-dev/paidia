@@ -14,7 +14,7 @@
  *   rest of its limit to end, and of its bound to print, or the workers restart too. The session
  *   batches document changes: `session.flush()` before `produce`, so the worker has the
  *   text the reader sees.
- * - **A run that was stopped** (D180). One the reader stops has `STOP_MS` to end, then the workers
+ * - **A run that was stopped** (D180). One ended on purpose has `STOP_MS` to end, then the workers
  *   restart, and no fault is counted. A run the worker had not taken up when another run's end
  *   restarted it is sent again, as it was admitted; any other that waited ends with
  *   `engine-restarted`.

@@ -535,7 +535,7 @@ export interface RunOptions {
   range?: RangeInput;
   /** The limit per step, in ms (default: each output's own). */
   timeout?: number;
-  /** Gives the run up when aborted: its worker may take the rest of the limit, where `cancel()` ends it within about a second (D180). */
+  /** Ends the run when aborted, as `cancel()` does (D180). */
   signal?: AbortSignal;
   /**
    * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"host"`

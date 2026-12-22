@@ -17,6 +17,7 @@ import { applyChanges } from "../protocol/text.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { open } from "./connection.ts";
 import { Engine, type EngineOptions, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
+import { SUPERSEDED } from "./engine/rows.ts";
 import { FAILURES_BEFORE_PAUSE, STAYED_UP_MS, WORKER_START_MS } from "./engine/workers.ts";
 import { NODE_REQUIREMENTS, readerToken } from "./node.ts";
 import { GRACE_MS, STOP_MS } from "./peer.ts";
@@ -901,7 +902,7 @@ describe("engine", () => {
     );
     const over = expect(run).rejects.toMatchObject({ name: "AbortError" });
     await vi.waitFor(() => expect(got).toContain("more"));
-    stop.abort();
+    stop.abort(SUPERSEDED);
     const before = got.length;
     const since = performance.now();
     await Promise.all([over, restarted]);
@@ -2252,36 +2253,43 @@ describe("a run that is stopped, and those behind it (D180)", () => {
       (error: Error) => error.name,
     );
     await vi.advanceTimersByTimeAsync(0);
-    return { stop: () => stop.abort(stopped()), over };
+    return { stop: (why: Error = stopped()) => stop.abort(why), over };
   };
 
-  it("restarts the workers a second after the stop, sends again what waited, and counts no fault", async () => {
-    const { engine, log, sent } = await inTurn();
-    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
-      const { stop, over } = await looping(engine);
-      const admit = vi.fn();
-      const other = engine.call(METHOD.produce, params(uri, { args: { round } }), {
-        timeoutMs: 100,
-        admit,
-      });
-      // It waits its turn: its limit has not begun.
-      await vi.advanceTimersByTimeAsync(5000);
-      stop();
-      expect(await over).toBe("AbortError");
-      await vi.advanceTimersByTimeAsync(STOP_MS - 1);
-      expect(log).toHaveLength(round);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(await other).toEqual({ status: "ok", items: [text("fine")] });
-      const [first, again] = sent(uri).slice(-2);
-      expect(again?.params).toEqual(first?.params);
-      // Judged again as it is sent.
-      expect(admit).toHaveBeenCalledTimes(2);
-    }
-    // In the same frame, with what it compiled: the loop said nothing.
-    expect(new Set(log)).toEqual(new Set(["start"]));
-    expect(engine.state.kind).toBe("ready");
-    engine.close();
-  });
+  it.each([
+    ["Stop", stopped()],
+    ["the site's ceiling", new PlaygroundError("timeout", "the run took longer than 500 ms")],
+    ["a signal of the page's", new DOMException("", "AbortError")],
+  ])(
+    "restarts the workers a second after %s, sends again what waited, and counts no fault",
+    async (_, why) => {
+      const { engine, log, sent } = await inTurn();
+      for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+        const { stop, over } = await looping(engine);
+        const admit = vi.fn();
+        const other = engine.call(METHOD.produce, params(uri, { args: { round } }), {
+          timeoutMs: 100,
+          admit,
+        });
+        // It waits its turn: its limit has not begun.
+        await vi.advanceTimersByTimeAsync(5000);
+        stop(why);
+        expect(await over).toBe("AbortError");
+        await vi.advanceTimersByTimeAsync(STOP_MS - 1);
+        expect(log).toHaveLength(round);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await other).toEqual({ status: "ok", items: [text("fine")] });
+        const [first, again] = sent(uri).slice(-2);
+        expect(again?.params).toEqual(first?.params);
+        // Judged again as it is sent.
+        expect(admit).toHaveBeenCalledTimes(2);
+      }
+      // In the same frame, with what it compiled: the loop said nothing.
+      expect(new Set(log)).toEqual(new Set(["start"]));
+      expect(engine.state.kind).toBe("ready");
+      engine.close();
+    },
+  );
 
   it("sends again what waited behind a run that reached its limit, or prints on, in a new frame", async () => {
     const { engine, log, open, sent } = await inTurn();
@@ -2301,6 +2309,20 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     expect(await next).toMatchObject({ status: "ok" });
     expect(log).toEqual(["start", "start", "close", "start"]);
     expect(sent(uri)).toHaveLength(4);
+    engine.close();
+  });
+
+  it("sends nothing again after a crash", async () => {
+    const { engine, sent, fail } = await inTurn();
+    const { over } = await looping(engine);
+    const other = engine.call(METHOD.produce, params(uri), {});
+    const failed = expect(other).rejects.toThrow(/out of memory/);
+    await vi.advanceTimersByTimeAsync(100);
+    fail("out of memory");
+    await vi.advanceTimersByTimeAsync(STOP_MS);
+    await failed;
+    expect(await over).not.toBe("ok");
+    expect(sent(uri)).toHaveLength(1);
     engine.close();
   });
 

@@ -43,6 +43,12 @@ export function asTimeout(error: unknown, output: string | undefined): unknown {
   });
 }
 
+/**
+ * The reason to abort a run that nobody waits for any more, where another takes its place: its
+ * worker has the rest of the run's time. Any other reason ends the run on purpose (D180).
+ */
+export const SUPERSEDED: DOMException = Object.freeze(new DOMException("superseded", "AbortError"));
+
 /** Takes back what was set up; a second call does nothing. */
 export type Disposer = () => void;
 

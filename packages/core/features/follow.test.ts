@@ -4,6 +4,7 @@
  * cursor, one that does not step too.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SUPERSEDED } from "../../kernel/index.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import { FOLLOW_DELAY, follow, follower } from "./follow.ts";
@@ -108,9 +109,10 @@ describe("the follow feature", () => {
     expect(asked(fake.runs)).toEqual([["graph", undefined]]);
     follow.moved();
     vi.advanceTimersByTime(FOLLOW_DELAY);
-    expect(fake.runs[0]?.signal.aborted).toBe(true);
+    // Given up, not stopped: its worker is not restarted for it (D180).
+    expect(fake.runs[0]?.signal.reason).toBe(SUPERSEDED);
     fake.dispose();
-    expect(fake.runs[1]?.signal.aborted).toBe(true);
+    expect(fake.runs[1]?.signal.reason).toBe(SUPERSEDED);
   });
 
   it("holds a place at once, which the cursor does not move until it is released", () => {

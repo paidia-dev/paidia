@@ -14,6 +14,7 @@
  *
  * The table loads it for a package with an output that follows the cursor.
  */
+import { SUPERSEDED } from "../../kernel/index.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 
@@ -54,7 +55,7 @@ export function follower(host: FeatureHost): Follower {
   /** Produces the live outputs that follow the cursor again: at `at`, or at the selection. */
   const produce = (at: number | undefined) => {
     clearTimeout(timer);
-    asking?.abort();
+    asking?.abort(SUPERSEDED);
     const controller = new AbortController();
     asking = controller;
     for (const o of model.outputs) {
@@ -69,7 +70,7 @@ export function follower(host: FeatureHost): Follower {
   };
   host.onDispose(() => {
     clearTimeout(timer);
-    asking?.abort();
+    asking?.abort(SUPERSEDED);
   });
 
   const made: Follower = {

@@ -9,6 +9,7 @@ const KERNEL_EXPORTS = [
   "PRESS_MS",
   "PlaygroundError",
   "RpcError",
+  "SUPERSEDED",
   "catalog",
   "checkVariant",
   "configure",

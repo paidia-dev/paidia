@@ -17,6 +17,7 @@ import {
 } from "../protocol/index.ts";
 import { method } from "../protocol/methods.ts";
 import { literal, map, number, object, optional, string, union } from "../protocol/schema.ts";
+import { SUPERSEDED } from "./engine/rows.ts";
 import { GRACE_MS, Peer, RpcError, type Speaker, STOP_MS, serve, Timeout } from "./peer.ts";
 
 const requestId = union([number(), string()]);
@@ -233,7 +234,7 @@ describe("what the peer sends", () => {
     expect(stuck).toHaveBeenCalledTimes(1);
   });
 
-  it("gives a cancelled request the rest of its limit, which nothing starts again (D133)", async () => {
+  it("gives a superseded run the rest of its limit, which nothing starts again (D133)", async () => {
     const { peer, sent, says, asks } = rig({ host: ["input"] });
     const stuck = vi.fn();
     const stop = new AbortController();
@@ -248,7 +249,7 @@ describe("what the peer sends", () => {
     // The reader's answer is waited for, until the request is given up.
     await asks("playground/input", { request: deaf.id });
     vi.advanceTimersByTime(300);
-    stop.abort();
+    stop.abort(SUPERSEDED);
     const told = sent.length;
     for (let ms = 0; ms < 50; ms += 10) {
       says("playground/progress", { request: deaf.id, step: "on and on" });
@@ -269,14 +270,14 @@ describe("what the peer sends", () => {
     const edit = new AbortController();
     const older = peer.call(METHOD.produce, run, { ...its, signal: edit.signal });
     const over = [older.result.catch((error: Error) => error.name)];
-    edit.abort();
+    edit.abort(SUPERSEDED);
     vi.advanceTimersByTime(5000);
     const stop = new AbortController();
     const newer = peer.call(METHOD.produce, run, { ...its, signal: stop.signal });
     over.push(newer.result.catch((error: Error) => error.name));
     vi.advanceTimersByTime(5000);
     expect(its.stuck).not.toHaveBeenCalled();
-    stop.abort(new PlaygroundError("cancelled", "stopped"));
+    stop.abort();
     expect(await Promise.all(over)).toEqual(["AbortError", "AbortError"]);
     vi.advanceTimersByTime(STOP_MS - 1);
     expect(its.stuck).not.toHaveBeenCalled();
@@ -285,6 +286,35 @@ describe("what the peer sends", () => {
       stopped: true,
       loud: false,
     });
+  });
+
+  it("hurries no run but those of the same output that were given up (D180)", () => {
+    const { peer, says } = rig();
+    const owner = {};
+    const ended: string[] = [];
+    const start = (name: string, owner: object, output = "run") => {
+      const stop = new AbortController();
+      const { id, result } = peer.call(
+        METHOD.produce,
+        { ...run, output },
+        { owner, signal: stop.signal, timeoutMs: 60_000, stuck: () => void ended.push(name) },
+      );
+      result.catch(() => {});
+      return { id, stop: (why?: unknown) => stop.abort(why) };
+    };
+    const [another, other, , before, last] = [
+      start("another playground's", {}),
+      start("another output's", owner, "other"),
+      start("one that goes on", owner),
+      start("given up before", owner),
+      start("stopped", owner),
+    ] as const;
+    // The worker took all of them up: each one's time counts.
+    says("playground/progress", { request: last.id, step: "begun" });
+    for (const run of [another, other, before]) run.stop(SUPERSEDED);
+    last.stop();
+    vi.advanceTimersByTime(STOP_MS);
+    expect(ended).toEqual(["given up before", "stopped"]);
   });
 
   it("counts a run's time from its turn, and a stopped one's too that waited for the reader (D180)", async () => {
@@ -339,7 +369,7 @@ describe("what the peer sends", () => {
     print(1);
     expect(stuck).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ code: "output-too-long" }),
-      { stopped: false, loud: true },
+      { stopped: true, loud: true },
     );
     await over;
     expect(shown).toHaveBeenCalledTimes(1);

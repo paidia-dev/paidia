@@ -77,6 +77,7 @@ export {
   type Handler,
   type HandlerContext,
   RpcError,
+  SUPERSEDED,
   serve,
 } from "./engine/rows.ts";
 export { htmlSink } from "./sink.ts";

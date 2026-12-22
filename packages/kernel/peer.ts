@@ -57,6 +57,7 @@ import {
   type Owner,
   ownRow,
   RpcError,
+  SUPERSEDED,
   type Serving,
   serve,
   Timeout,
@@ -77,9 +78,9 @@ export interface Sending {
   /**
    * Aborting it sends `$/cancelRequest`. Nothing the worker says about the request is handed on
    * then, and the call rejects with an `AbortError`: a run's at once, any other once the worker
-   * answers or its limit is over. A run's worker has the rest of the limit to end it, but with a
-   * `PlaygroundError` as the reason (`cancelled`: Stop; `timeout`: a limit of the page's) at most
-   * `STOP_MS`, and so has each run of the same output that was given up before (D180).
+   * answers or its limit is over. A run's worker has `STOP_MS` at most to end it, and to end each run
+   * of the same output that was given up before; with the reason `SUPERSEDED` it has the rest of the
+   * limit (D180).
    */
   readonly signal?: AbortSignal | undefined;
   /** How long the worker may take, in ms; by default the row's own limit. */
@@ -92,8 +93,8 @@ export interface Sending {
   readonly owner?: Owner | undefined;
   /**
    * The worker did not answer the cancel within `GRACE_MS` of the limit, or in the time a cancelled
-   * run has, or it printed more than the request may: `why` the request failed. `stopped`: the
-   * reader's Stop ended it; `loud`: the worker said something of it after its cancel. Without this
+   * run has, or it printed more than the request may: `why` the request failed. `stopped`: it was
+   * ended on purpose; `loud`: the worker said something of it after its cancel. Without this
    * the request fails at the limit.
    */
   readonly stuck?:
@@ -403,8 +404,8 @@ interface Waiting {
   readonly runs: string | undefined;
   /** For a run: `Sent.taken`. */
   taken: boolean;
-  /** The time a run that was given up has is `STOP_MS` at most; `stopped` by the reader's Stop. */
-  hurry(stopped: boolean): void;
+  /** It is ended on purpose: its worker has `STOP_MS` at most. */
+  hurry(): void;
   readonly row: Method;
   readonly owner: Owner | undefined;
   readonly during: ReadonlyMap<Method, Served>;
@@ -559,11 +560,9 @@ export class Peer {
         this.#waiting.set(id, waiting);
         this.#turn();
       }
-      const why: unknown = signal?.reason;
-      if (!(why instanceof PlaygroundError)) return;
+      if (signal?.reason === SUPERSEDED) return;
       for (const w of this.#waiting.values())
-        if (w.runs === runs && w.owner === owner && w.gone.signal.aborted)
-          w.hurry(why.code === "cancelled");
+        if (w.runs === runs && w.owner === owner && w.gone.signal.aborted) w.hurry();
     };
     const clock = new Clock(ms, () => {
       // The page gave it up before: the worker had the rest of the limit to answer the cancel.
@@ -584,8 +583,8 @@ export class Peer {
     const waiting: Waiting = {
       runs,
       taken: false,
-      hurry: (byStop) => {
-        stopped ||= byStop;
+      hurry: () => {
+        stopped = true;
         clock.cap(STOP_MS);
       },
       row: row as Method,

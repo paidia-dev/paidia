@@ -12,7 +12,7 @@ import {
   type RunResult,
   validateSnapshot,
 } from "../../data/snapshot.ts";
-import { type By, type Connection, isAutorun, serve } from "../../kernel/index.ts";
+import { type By, type Connection, isAutorun, SUPERSEDED, serve } from "../../kernel/index.ts";
 import { type AskedBy, askedBy, runOutputs } from "../runs.ts";
 import {
   applyItems,
@@ -101,8 +101,6 @@ const DEBOUNCE_MS = 500;
 
 /** Why a run ends that was stopped: the kernel gives its worker a second to end it (D180). */
 const stopped = () => new PlaygroundError("cancelled", "the run was stopped");
-/** Why a run ends that nobody waits for any more: its worker may take the rest of its time. */
-const givenUp = () => new DOMException("superseded", "AbortError");
 
 /** Stops the runs under way, of one output or of all, and those asked for that have not begun. */
 export function stopRuns(me: Parts, output?: string, left = false): void {
@@ -119,7 +117,7 @@ export function endRuns(me: Parts, output?: string, left = false): void {
   const { controllers, outs } = me.outputs;
   for (const [id, controller] of [...controllers])
     if (output === undefined || id === output)
-      controller.abort(left && outs.get(id)?.run?.by === "auto" ? givenUp() : stopped());
+      controller.abort(left && outs.get(id)?.run?.by === "auto" ? SUPERSEDED : stopped());
 }
 
 let nextRun = 0;
@@ -647,7 +645,7 @@ async function produce(
   if (extra.action && !info.action) info.action = { id: extra.action.id, item: extra.action.item };
   const options = own(extra.options ?? {});
   // The reader who presses Run again waits no longer for the older run than after Stop (D180).
-  me.outputs.controllers.get(id)?.abort(info.by === "reader" ? stopped() : givenUp());
+  me.outputs.controllers.get(id)?.abort(info.by === "reader" ? stopped() : SUPERSEDED);
   const controller = new AbortController();
   me.outputs.controllers.set(id, controller);
   // What ends this output: a later run or `cancel()`, the caller's signal, the run's ceiling.
@@ -846,7 +844,7 @@ async function produce(
     if (signal.reason instanceof PlaygroundError && signal.reason.code === "timeout")
       return finish("timeout", signal.reason);
     if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
-      if (signal.reason instanceof PlaygroundError) state.stopped = doc.hash;
+      if (signal.reason !== SUPERSEDED) state.stopped = doc.hash;
       return finish("cancelled");
     }
     if (error instanceof PlaygroundError && error.code === "timeout")

@@ -554,11 +554,11 @@ steps start the time no more. How long the worker has to end it depends on who c
 
 | Cancelled by | The worker has |
 |---|---|
-| Stop, `cancel()`, a Run the reader presses for the same output, the site's ceiling | one second, from the run's turn on |
-| an edit, a newer run the page starts, a `signal` the page aborts | the rest of the run's time |
+| Stop, `cancel()`, a `signal` the page aborts, a Run the reader presses for the same output, the site's ceiling | one second, from the run's turn on |
+| an edit, a newer run the page starts, the cursor | the rest of the run's time |
 
-A worker that is still at it then is restarted as above, from step 3. After Stop that is no failure
-of the worker (below).
+A worker that is still at it then is restarted as above, from step 3. After a run that was ended on purpose
+(the first row) that is no failure of the worker (below).
 
 **The runs behind it.** When the host restarts the workers because one run did not end or printed too
 much, the other runs that waited are sent again after the replay, with the same parameters and their
