@@ -956,6 +956,31 @@ describe("the files beside the code, told with the document (D179)", () => {
     expect([news(), produced().length]).toEqual([[], 2]);
     expect(JSON.stringify(heard)).not.toContain("evil()");
   });
+
+  it("are admitted with a foreign text by the press of Activate, and by one that checks", async () => {
+    const file = { text: "three()" };
+    const { model, heard } = spokenModel({}, answers, {}, ["documentContext"]);
+    let port!: CorePort;
+    model.use(coreFeature({ name: "peek", install: (_h: FeatureHost, c: CorePort) => (port = c) }));
+    model.loadText("third()", { provenance: "foreign" });
+    const notes = model.use(suffixed({ provenance: "foreign" }, file));
+    const news = looks(heard);
+    await model.activate({ by: readerToken() });
+    await port.sync("host");
+    expect(news()).toEqual([
+      ["documentContext", 1, lib("three()")],
+      ["didOpen", 1, "third()\ncheck()\n"],
+    ]);
+    file.text = "four()";
+    notes.invalidate();
+    await port.sync("host");
+    expect(news()).toEqual([]);
+    await port.sync(readerToken());
+    expect(news()).toEqual([
+      ["documentContext", 2, lib("four()")],
+      ["didChange", 2, "third()\ncheck()\n"],
+    ]);
+  });
 });
 
 describe("a session's name (D145)", () => {
