@@ -381,17 +381,6 @@ describe("the interrupt word (D165)", () => {
     Atomics.store(its, 1, 3);
     worker.say(JSON.stringify({ method: "playground/progress", params: { request: 3 } }));
     expect(Atomics.exchange(its, 0, 0)).toBe(2);
-    // The worker went on to the next run between the frame's look and its interrupt: taken back.
-    const store = vi.spyOn(Atomics, "store").mockImplementationOnce((_word, _index, value) => {
-      Atomics.exchange(its, 1, 4);
-      Atomics.exchange(its, 0, 2);
-      return value;
-    });
-    Atomics.exchange(its, 1, 1);
-    stopped(1);
-    await vi.waitFor(() => expect(store).toHaveBeenCalledTimes(2));
-    store.mockRestore();
-    expect(Atomics.load(its, 0)).toBe(0);
     // An answer ends it: the page that has not read it yet stops nothing.
     worker.say(JSON.stringify(success(1, null)));
     stopped(1);
@@ -407,5 +396,42 @@ describe("the interrupt word (D165)", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(load).not.toHaveBeenCalled();
     load.mockRestore();
+  });
+
+  it("never shows an interrupt to the run after the stopped one, whenever the worker goes on to it", async () => {
+    const { load, store, compareExchange } = Atomics;
+    const real = { load, store, compareExchange };
+    /** Whether the run 2 could read an interrupt, if the worker goes on to it before the frame's `nth` step. */
+    const reaches = async (nth: number) => {
+      const frame = connectedFrame(PLAIN_POLICY);
+      const its = word();
+      const worker = await started(frame, "w", [its]);
+      for (const id of [1, 2]) frame.tell({ type: "run", worker: "w", id, items: 1, length: 1 });
+      let steps = 0;
+      let read = false;
+      const spies = (["load", "store", "compareExchange"] as const).map((name) =>
+        vi.spyOn(Atomics, name).mockImplementation(((...given: unknown[]) => {
+          // As docs/protocol.md §4.4 has a worker go on to its next run.
+          if (steps++ === nth) {
+            real.store(its, 1, 0);
+            real.store(its, 0, 0);
+            real.store(its, 1, 2);
+          }
+          const gave = (real[name] as (...given: unknown[]) => unknown)(...given);
+          read ||= real.load(its, 1) === 2 && real.load(its, 0) !== 0;
+          return gave;
+        }) as never),
+      );
+      frame.tell({ type: "interrupt", worker: "w", id: 1 });
+      await vi.waitFor(() => expect(steps).toBeGreaterThan(1));
+      // The frame looks again until the run 1 was interrupted.
+      worker.say("null");
+      worker.say("null");
+      for (const spy of spies) spy.mockRestore();
+      frame.tell({ type: "stop", worker: "w" });
+      await vi.waitFor(() => expect(worker.stopped).toBe(true));
+      return read;
+    };
+    for (const nth of [0, 1, 2, 3]) expect([nth, await reaches(nth)]).toEqual([nth, false]);
   });
 });

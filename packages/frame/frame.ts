@@ -19,8 +19,8 @@
  *   own count while a loop posts one a line.
  * - It writes a worker's interrupt word when the page stops a run (docs/plan.md
  *   D165) and the worker says, in the same word, that it computes that run: 2,
- *   or 0 to take it back, in a word that only this worker and the frame hold.
- *   What the worker says there is compared and goes nowhere.
+ *   in a word that only this worker and the frame hold. What the worker says
+ *   there is compared and goes nowhere.
  * - It compiles the WebAssembly its workers ask for from the files it holds,
  *   and keeps each Module under the sha256 of its bytes for as long as the
  *   frame lives (docs/plan.md D161): a worker started again compiles nothing
@@ -174,11 +174,30 @@ const INTERRUPT = 2;
 const LOOK_MS = 10;
 
 /**
- * An interrupt word as the bootstrap makes one: two elements, shared with the worker. Told by what
- * its buffer is not: a frame may hold shared memory and have no `SharedArrayBuffer` (WebKit's).
+ * An interrupt word as the bootstrap makes one: two elements, shared with the worker, from the start
+ * of their buffer. Told by what its buffer is not: a frame may hold shared memory and have no
+ * `SharedArrayBuffer` (WebKit's).
  */
 const isWord = (word: unknown): word is Int32Array =>
-  word instanceof Int32Array && word.length === 2 && !(word.buffer instanceof ArrayBuffer);
+  word instanceof Int32Array &&
+  word.length === 2 &&
+  word.byteOffset === 0 &&
+  !(word.buffer instanceof ArrayBuffer);
+
+/**
+ * Stores the interrupt in `word` if the worker computes `run`; whether it did. Both elements are
+ * compared and written as one: a worker that goes on to its next run meanwhile never sees it.
+ */
+function interrupted(word: Int32Array, run: number): boolean {
+  const shared = new BigInt64Array(word.buffer, 0, 1);
+  const whole = new BigInt64Array(1);
+  const halves = new Int32Array(whole.buffer);
+  const was = Atomics.load(shared, 0);
+  whole[0] = was;
+  if (halves[1] !== run) return false;
+  halves[0] = INTERRUPT;
+  return Atomics.compareExchange(shared, 0, was, whole[0]) === was;
+}
 
 /**
  * Interrupts a worker that computes a run the page stopped (docs/plan.md D165). Which run it computes
@@ -191,12 +210,9 @@ function interruptStopped(running: Running): void {
   const { word, stopped } = running;
   if (word === undefined) return;
   const run = Atomics.load(word, 1);
-  if (stopped.has(run)) {
-    Atomics.store(word, 0, INTERRUPT);
-    if (Atomics.load(word, 1) === run) {
-      stopped.delete(run);
-      Atomics.notify(word, 0);
-    } else Atomics.store(word, 0, 0); // It went on to another meanwhile, which is not to end.
+  if (stopped.has(run) && interrupted(word, run)) {
+    stopped.delete(run);
+    Atomics.notify(word, 0);
   }
   clearTimeout(running.looking);
   running.looking = stopped.size > 0 ? setTimeout(interruptStopped, LOOK_MS, running) : undefined;
