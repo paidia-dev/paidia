@@ -33,6 +33,7 @@ import {
   METHOD,
   PAGE_KINDS,
   type PageRequest,
+  PlaygroundError,
   type Position,
   PROTOCOL_VERSION,
   type Range,
@@ -474,7 +475,7 @@ export class LspSession {
    * Sends what the server has not heard; what the link holds back stays unsent, for the next flush.
    * `again`: also a text it has heard, whole, for what the link tells with it changed (D179).
    */
-  flush(again = false): void {
+  send(again = false): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
     if (this.#closed || (this.synced && !again)) return;
@@ -507,6 +508,18 @@ export class LspSession {
     this.#sent = after;
     this.#sentAt = Date.now();
     for (const listener of [...this.#sentListeners]) listener(this.#version, after);
+  }
+
+  /**
+   * `send()` after a pause and before a query. A text too long for a message stays unsent, as one
+   * the link holds back; the next run says so.
+   */
+  flush(): void {
+    try {
+      this.send();
+    } catch (error) {
+      if (!(error instanceof PlaygroundError && error.code === "protocol")) throw error;
+    }
   }
 
   #received(items: shape.DiagnosticAnswer[], version: number | undefined): void {

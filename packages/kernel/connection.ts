@@ -31,6 +31,7 @@ import {
   formatIssues,
   type Infer,
   type Manifest,
+  MAX_MESSAGE_LENGTH,
   METHOD,
   type Method,
   type PageNotification,
@@ -406,6 +407,9 @@ const consentKey = (d: WhyDocument | undefined, text = d?.text): string | undefi
  */
 const autorunTexts = new WeakMap<object, string>();
 
+/** Room in a message for what is not its parameters: the method's name and the id. */
+const ENVELOPE = 256;
+
 /** The files of a document's context, as a run sends them: what admission reads. */
 const filesOf = (context: DocumentContext | undefined): ContextFile[] =>
   (context?.files ?? []).map(({ name, text }) => ({ name, text, role: "file" }));
@@ -661,16 +665,18 @@ function connect(
     ]);
   };
 
-  /** The parameters, if they fit the row and speak of this connection's own document. */
+  /**
+   * The parameters, if they fit the row, speak of this connection's own document, and fit into one
+   * message: a worker drops a longer one, and would answer from the text and the files before it.
+   */
   const checked = <P>(row: Method<P>, params: unknown): P => {
     const read = validate(row.params, params);
     const { output } = (params ?? {}) as { output?: string };
-    if (!read.ok)
-      throw new PlaygroundError(
-        "protocol",
-        `${row.name}: ${formatIssues(read.issues)}`,
-        typeof output === "string" ? { output } : {},
-      );
+    const refuse = (message: string) =>
+      new PlaygroundError("protocol", message, typeof output === "string" ? { output } : {});
+    if (!read.ok) throw refuse(`${row.name}: ${formatIssues(read.issues)}`);
+    if (JSON.stringify([read.value]).length + ENVELOPE > MAX_MESSAGE_LENGTH)
+      throw refuse("the code, or the files beside it, are too long to check or run");
     if (row.document && row.document(read.value as never) !== uri)
       throw new TypeError(`${row.name}: a connection speaks of its own document, ${uri}`);
     return read.value;

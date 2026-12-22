@@ -259,7 +259,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
       sync: (text, again) => {
         if (!session) return false;
         give(session, text);
-        session.flush(again);
+        session.send(again);
         return true;
       },
       open: () => session !== undefined,

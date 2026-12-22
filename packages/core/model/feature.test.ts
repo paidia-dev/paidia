@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Channel, pair } from "../../kernel/channel.ts";
 import { Engine, type EngineState } from "../../kernel/engine.ts";
 import { readerToken } from "../../kernel/node.ts";
-import { type Manifest, METHOD } from "../../protocol/index.ts";
+import { type Manifest, MAX_MESSAGE_LENGTH, METHOD } from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import { type CorePort, coreFeature } from "./core-port.ts";
 import type { Feature, FeatureHost, RunServeContext } from "./feature.ts";
@@ -904,6 +904,15 @@ describe("the files beside the code, told with the document (D179)", () => {
         ["didChange", 3, "s()\nab\ncheck()\n"],
       ]),
     );
+    // Files that fit into no message: the worker keeps what it has, and the run says why.
+    file.text = "x".repeat(MAX_MESSAGE_LENGTH);
+    model.loadText("abc");
+    const long = await model.run("run");
+    expect(long.outputs["run"]).toMatchObject({
+      status: "failed",
+      error: { code: "protocol", message: expect.stringMatching(/^the code, or .* too long/) },
+    });
+    expect(news()).toEqual([]);
     // A worker that does not ask hears the text alone, and nothing of a changed file.
     const plain = spokenModel({}, answers, {}, ["files"]);
     const others = plain.model.use(suffixed({ provenance: "page" }, file));

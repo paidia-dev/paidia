@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { hostNegotiation, PAGE_KINDS, PROTOCOL_VERSION } from "../protocol/index.ts";
+import {
+  hostNegotiation,
+  PAGE_KINDS,
+  PlaygroundError,
+  PROTOCOL_VERSION,
+} from "../protocol/index.ts";
 import { type Channel, linkOver, pair } from "../kernel/node.ts";
 import { fake, type Handler, echoServer } from "./lsp-fake.ts";
 import { LspConnection, type LspSession } from "./lsp-session.ts";
@@ -151,7 +156,7 @@ describe("the session's document", () => {
         contentChanges: expected,
       });
       // The same text again, whole, where what goes with it changed (D179).
-      session.flush(true);
+      session.send(true);
       await settle();
       expect(server.seen.at(-1)?.params).toMatchObject({
         textDocument: { uri: URI, version: 3 },
@@ -168,13 +173,28 @@ describe("the session's document", () => {
       { textDocumentSync: 1, hoverProvider: true },
       { "textDocument/hover": () => null },
     );
-    const session = (await LspConnection.start(linkOver(server.channel))).open(URI, "toy", "a");
+    const over = linkOver(server.channel);
+    const link = { ...over };
+    const session = (await LspConnection.start(link)).open(URI, "toy", "a");
     session.update("ab");
     await session.hover({ line: 0, character: 0 });
     expect(server.seen.at(-1)?.method).toBe("textDocument/didChange");
     session.update("abc");
     await new Promise((r) => setTimeout(r, 200));
-    expect(server.seen.filter((s) => s.method === "textDocument/didChange")).toHaveLength(2);
+    const changes = () => server.seen.filter((s) => s.method === "textDocument/didChange").length;
+    expect(changes()).toBe(2);
+    // A text that cannot be sent waits: neither throws, but a run's `send()` does.
+    link.sync = () => {
+      throw new PlaygroundError("protocol", "too long");
+    };
+    session.update("abcd");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await session.hover({ line: 0, character: 0 })).toBeNull();
+    expect(() => session.send()).toThrow("too long");
+    link.sync = over.sync;
+    session.flush();
+    await settle();
+    expect([changes(), session.synced]).toEqual([3, true]);
   });
 
   it("settles at once for the version a server publishes, and ignores a version it has not been sent", async () => {
