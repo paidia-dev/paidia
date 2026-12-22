@@ -1925,7 +1925,7 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     };
     const host = new EventTarget();
     await pg.attach(host as HTMLElement, {
-      editor: ({ doc }) => {
+      editor: ({ doc, onChange }) => {
         let text = doc;
         const editor: Partial<EditorAdapter> = {
           text: () => text,
@@ -1934,7 +1934,9 @@ describe("the model: a language server with a worker of its own (D178)", () => {
           applyRemote: (changes) => {
             for (const c of [...changes].reverse())
               text = text.slice(0, c.from) + c.insert + text.slice(c.to);
+            onChange?.(text, true);
           },
+          setPrefix: () => {},
           destroy: () => {},
         };
         return editor as EditorAdapter;
@@ -2034,6 +2036,7 @@ describe("the model: a language server with a worker of its own (D178)", () => {
       ["textDocument/didOpen", expect.objectContaining({ version: 1, text: "!one" })],
       ["textDocument/didChange", expect.objectContaining({ version: 2 })],
     ]);
+    expect(told[1]?.params).toMatchObject({ contentChanges: [{ text: "fine\n!two" }] });
     const { uri } = { ...(told[0]?.params.textDocument as { uri: string } | undefined) };
     const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
     const problem = (message: string, version: number) =>
@@ -2057,6 +2060,42 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     expect(await (await pg.feature("lsp")).hover(0)).toBeNull();
     expect(starts).toEqual([["outputs"]]);
     expect(pg.state.server).toBe("off");
+    await pg.run(undefined, { by: reader });
+    await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+  });
+
+  it("a stranger's text brings a server that alone takes the files beside it, and tells it both (D179)", async () => {
+    const files = [{ name: "lib.toy", text: "one" }];
+    const { pg, engine, host, starts, come } = await mounted({ files });
+    for (const text of ["a()", "b()"]) {
+      pg.loadText(text, { provenance: "foreign" });
+      await pg.run(undefined, { by: reader });
+    }
+    host.dispatchEvent(new Event("focusin"));
+    await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
+    // Only now a worker says that it takes them.
+    engine.negotiated = { host: [], worker: ["documentContext"] };
+    engine.sent.length = 0;
+    come();
+    await vi.waitFor(() => expect(pg.state.server).toBe("ready"));
+    const sent = engine.sent.map((text) => JSON.parse(text) as { method: string; params: object });
+    expect(sent.find(({ method }) => method === "playground/documentContext")?.params).toEqual(
+      expect.objectContaining({ files }),
+    );
+    expect(sent.find(({ method }) => method === "textDocument/didChange")?.params).toMatchObject({
+      contentChanges: [{ text: "b()" }],
+    });
+  });
+
+  it("a file the reader has not run a stranger's text with brings no server (D179)", async () => {
+    const { pg, host, starts } = await mounted({ files: [{ name: "lib.toy", text: "one" }] });
+    pg.loadText("a()", { provenance: "foreign" });
+    await pg.run(undefined, { by: reader });
+    pg.update({ files: [{ name: "lib.toy", text: "two" }] });
+    await settle();
+    host.dispatchEvent(new Event("focusin"));
+    await settle();
+    expect(starts).toEqual([["outputs"]]);
     await pg.run(undefined, { by: reader });
     await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
   });
