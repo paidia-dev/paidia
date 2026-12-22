@@ -3,7 +3,7 @@
  * worker with its `session` output run on Run: it names its run in the session and the words the
  * runs before defined (`def w`, `use w`), `size` the lines of the text it was given.
  */
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -114,6 +114,7 @@ describe("the cells of a session, computed at build time", () => {
         "changed.html": [
           cell('id="a" session="nb"', "def other"),
           cell('id="b" session="nb" depends-on="a" precompute', "use w"),
+          cell('id="c" session="nb" depends-on="b" precompute', "image a dot"),
         ],
         // `d` runs first, as `c` builds on it: named there, `c` or `e` would be a cycle.
         "later.html": [
@@ -152,8 +153,15 @@ describe("the cells of a session, computed at build time", () => {
       expect(said(await shown(site, "changed.html"))).toEqual({
         a: "undefined",
         b: "run 2\nw: undefined",
+        c: "run 3",
       });
-      const filled = engines.length > 0 ? 15 : 17;
+      // An image a cell shows is a file of the site too, linked from the page's copy (D168).
+      const [image] = await readdir(join(site, "paidia-images"));
+      expect(image).toMatch(/^[0-9a-f]{64}\.png$/);
+      expect(await readFile(join(site, "changed.html"), "utf8")).toContain(
+        `<img class="pg-item pg-item-image" src="paidia-images/${image}" alt="a dot"`,
+      );
+      const filled = engines.length > 0 ? 16 : 18;
       const add = (page: string, cells: string) =>
         `precompute: ${join(site, page)}: session "nb": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add all of these to depends-on: ${cells}`;
       // What the page's Run would not run first is said, with what to write: `e` reaches `a`, `b`
