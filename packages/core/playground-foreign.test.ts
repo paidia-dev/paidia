@@ -9,6 +9,7 @@ import type { By } from "../kernel/index.ts";
 import { type CorePort, coreFeature } from "./model/core-port.ts";
 import type { FeatureHost } from "./model/feature.ts";
 import { EditorState } from "@codemirror/state";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../protocol/index.ts";
 import { configure } from "../kernel/config.ts";
@@ -783,6 +784,108 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     expect(c.provenance).toBe("foreign");
     await expect(c.run()).rejects.toEqual(refused);
     for (const pg of [a, b, c]) pg.dispose();
+  });
+
+  it("stays foreign as an exercise's solution, and as what the solution replaced (D172)", async () => {
+    const { pg } = await made(true);
+    const { useSolution, undoSolution } = await pg.feature("hints");
+    const is = () => [pg.code, pg.provenance];
+    // The page's solution in the stranger's document, which comes back as theirs.
+    pg.update({ solution: "mine()" });
+    useSolution();
+    expect(is()).toEqual(["mine()", "foreign"]);
+    await expect(pg.run()).rejects.toEqual(refused);
+    undoSolution();
+    expect(is()).toEqual(["evil()", "foreign"]);
+    await expect(pg.run()).rejects.toEqual(refused);
+    // The stranger's text that the site hands on as its own solution.
+    await pg.reset();
+    pg.update({ solution: "evil()" });
+    useSolution();
+    expect(is()).toEqual(["evil()", "foreign"]);
+    await expect(pg.run()).rejects.toEqual(refused);
+    undoSolution();
+    expect(is()).toEqual(["ok()", "page"]);
+    pg.dispose();
+  });
+
+  it("stays foreign where another playground's link holds it, when this one's solution is taken back (D172)", async () => {
+    const { pg: a, editor } = await made(false);
+    const { pg: b } = await made(false);
+    const { pg: c } = await made(false);
+    a.update({ solution: "mine()" });
+    const { useSolution, undoSolution } = await a.feature("hints");
+    editor.change("hers()", "typed");
+    b.loadText("hers()", { provenance: "foreign" });
+    useSolution();
+    undoSolution();
+    expect([a.code, a.provenance]).toEqual(["hers()", "reader"]);
+    c.code = b.code;
+    expect(c.provenance).toBe("foreign");
+    await expect(c.run()).rejects.toEqual(refused);
+    for (const pg of [a, b, c]) pg.dispose();
+  });
+
+  it("is never the page's or the reader's, whatever is done around a Reset and a solution (D171, D172)", async () => {
+    // A text with a capital is a stranger's: nobody else here writes one.
+    const own = fc.stringMatching(/^[a-c]{1,3}$/);
+    const step = <T>(op: string, text: fc.Arbitrary<T>) => fc.tuple(fc.constant(op), text);
+    const steps = fc.array(
+      fc.oneof(
+        step("link", fc.stringMatching(/^[A-C][a-c]{0,2}$/)),
+        step("code", own),
+        step("type", own),
+        step("solution", own),
+        step("the link's solution", fc.constant("")),
+        ...["reset", "undoReset", "use", "take back"].map((op) => step(op, fc.constant(""))),
+        step("their link", fc.constant("")),
+      ),
+      { minLength: 3, maxLength: 20 },
+    );
+    const open = () => {
+      const scope = scoped(fake("page", []));
+      return createPlayground({ language: "toy", code: "ok", solution: "answer", scope });
+    };
+    await fc.assert(
+      fc.asyncProperty(steps, fc.boolean(), async (list, attached) => {
+        foreignTexts.clear();
+        const [pg, other] = [open(), open()];
+        const editor = siteEditor();
+        if (attached) await pg.attach({} as HTMLElement, { editor: editor.make });
+        const { useSolution, undoSolution } = await pg.feature("hints");
+        let linked = "ok";
+        let theirs: string | undefined;
+        const does: Record<string, (text: string) => unknown> = {
+          link: (text) => {
+            linked = text;
+            pg.loadText(text, { provenance: "foreign" });
+          },
+          code: (text) => {
+            pg.code = text;
+          },
+          type: (text) => attached && editor.change(pg.code + text, "typed"),
+          solution: (solution) => pg.update({ solution }),
+          "the link's solution": () => pg.update({ solution: linked }),
+          reset: () => pg.reset(),
+          undoReset: () => pg.undoReset(),
+          use: () => useSolution(),
+          "take back": () => undoSolution(),
+          // The other playground opens a link with this one's very text.
+          "their link": () => {
+            theirs = pg.code;
+            other.loadText(theirs, { provenance: "foreign" });
+          },
+        };
+        for (const [op, text] of list) {
+          await does[op]?.(text);
+          if (/[A-C]/.test(pg.code)) expect(pg.provenance, op).toBe("foreign");
+          // Reset says that the page's own text is the page's.
+          if (theirs && theirs !== "ok") expect(foreignTexts.has(theirs), op).toBe(true);
+        }
+        for (const one of [pg, other]) one.dispose();
+      }),
+      { numRuns: 300 },
+    );
   });
 
   it("is the site's again after Reset when it is the site's very text", async () => {

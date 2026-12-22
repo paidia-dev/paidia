@@ -5,14 +5,19 @@
  *
  * - **The page's words to the reader, never part of the program.** The feature contributes nothing to
  *   the document, a run's input or a request, and nothing here writes them to the store or a link.
+ *   The solution becomes the code only when the reader asks for it (`useSolution`).
+ * - **There is a way back from the solution** (`undoSolution`) until the code changes again, on every
+ *   rung: what the solution replaced is kept beside it, in memory only.
  * - **What the reader opened** is in the snapshot (`hints`) and nowhere else: no event tells it, and
  *   nothing keeps it for the next visit. Other texts from the page start closed, and so does a
  *   Reset, whose undo opens them again (D171).
  *
  * The table loads it for a playground with hints or a solution; no other downloads it.
  */
+import type { By } from "../../kernel/index.ts";
+import { own } from "../../protocol/freeze.ts";
 import { lineFeeds } from "../dedent.ts";
-import { coreFeature } from "../model/core-port.ts";
+import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { HintsKeys, HintsState } from "../model/types.ts";
 
@@ -22,6 +27,18 @@ export interface HintsApi {
   next(): boolean;
   /** Opens the solution, or closes it; nothing where the page wrote none. */
   showSolution(shown: boolean): void;
+  /**
+   * Makes the solution the code, as one undo step. Whose the document is stays as it was: a
+   * foreign one stays foreign (D115). A store keeps what the reader wrote before, until they edit
+   * the solution. `by`: the reader's press, whose change the page hears as theirs
+   * (`playground-change`). `false` where there is none, or the playground is read-only.
+   */
+  useSolution(options?: { by?: By }): boolean;
+  /**
+   * Puts back what the solution replaced, with whose it was, while `snapshot.hints.solution.used`.
+   * `false` when there is nothing to put back.
+   */
+  undoSolution(options?: { by?: By }): boolean;
 }
 
 declare module "../model/feature.ts" {
@@ -36,7 +53,7 @@ const textOf = (given: unknown): string | undefined =>
 
 export const hints = coreFeature({
   name: "hints",
-  install: (host: FeatureHost): HintsApi => {
+  install: (host: FeatureHost, core: CorePort): HintsApi => {
     /** The options as last read, and the texts they gave. */
     let given: { hints?: unknown; solution?: unknown } = {};
     let texts: readonly string[] = [];
@@ -44,6 +61,14 @@ export const hints = coreFeature({
     /** What the reader opened: so many hints, and the solution. */
     let opened = 0;
     let open = false;
+    /** Puts back what the solution replaced, while the code is that solution as it was put there. */
+    let back: ReturnType<CorePort["replace"]>;
+    /** What `back` was before the code last changed: an undone Reset brings it back too. */
+    let backBefore: typeof back;
+    host.document.onCode(() => {
+      backBefore = back;
+      back = undefined;
+    });
 
     /** Reads the options again: another text closes what was open of the old ones. */
     const read = (): void => {
@@ -56,7 +81,10 @@ export const hints = coreFeature({
         opened = 0;
       }
       const other = textOf(now.solution);
-      if (other !== solution) open = false;
+      if (other !== solution) {
+        open = false;
+        back = undefined;
+      }
       solution = other;
     };
     const state = (): HintsState | undefined => {
@@ -65,7 +93,10 @@ export const hints = coreFeature({
       return {
         shown: texts.slice(0, opened),
         left: texts.length - opened,
-        solution: solution === undefined ? undefined : { text: solution, shown: open, used: false },
+        solution:
+          solution === undefined
+            ? undefined
+            : { text: solution, shown: open, used: back !== undefined },
       };
     };
     const slice = host.slice<HintsKeys>({ hints: undefined }, () => ({ hints: state() }));
@@ -76,11 +107,12 @@ export const hints = coreFeature({
     };
 
     host.onReset(() => {
-      if (opened === 0 && !open) return undefined;
-      const was = { texts, solution, opened, open };
+      if (opened === 0 && !open && !backBefore) return undefined;
+      const was = { texts, solution, opened, open, back: backBefore };
       show(0, false);
       return () => {
         read();
+        if (solution === was.solution && host.model.code === solution) back = was.back;
         // Of texts the page has changed since, nothing was open; what was opened since stays.
         show(
           texts === was.texts ? Math.max(opened, was.opened) : opened,
@@ -99,6 +131,20 @@ export const hints = coreFeature({
       showSolution(shown) {
         read();
         if (solution !== undefined && shown !== open) show(opened, shown);
+      },
+      useSolution(options = {}) {
+        read();
+        if (solution === undefined) return false;
+        if (host.model.code === solution) return true;
+        // An edit that still waits to be saved is saved first: this is no edit, and saves nothing.
+        void host.model.installed("storage")?.flush();
+        back = core.replace(solution, own(options).by);
+        slice.set({});
+        return back !== undefined;
+      },
+      undoSolution(options = {}) {
+        read();
+        return back?.(own(options).by) ?? false;
       },
     };
   },

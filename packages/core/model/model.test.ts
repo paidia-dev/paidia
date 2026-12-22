@@ -959,6 +959,7 @@ describe("the editor's history (D171)", () => {
 describe("an exercise's hints and solution (D172)", () => {
   const exercise = { hints: ["hint\r\none", " ", "hint two"], solution: "answer" };
   const none = { text: "answer", shown: false, used: false };
+  const mine = (text: string) => ({ name: "main", text });
 
   it("are the page's words to the reader: in no document, request or stored entry, and no event tells them", async () => {
     const saved = vi.fn(async (key = "") => ({ key, updated: "" }));
@@ -1025,6 +1026,73 @@ describe("an exercise's hints and solution (D172)", () => {
     model.update({ solution: "better" });
     await model.undoReset();
     expect(model.snapshot.hints).toMatchObject({ left: 1, solution: { shown: false } });
+  });
+
+  it("make the solution the code when the reader asks, and the store keeps what they wrote", async () => {
+    const save = vi.fn(async (key = "") => ({ key, updated: "" }));
+    const store = { ...noStorage(), save };
+    const { model } = rig({ ...exercise, storage: store, storageKey: "k" });
+    const page = siteEditor();
+    const api = model.use(hints);
+    const kept = model.use(storage);
+    await model.attach({} as HTMLElement, { editor: page.make });
+    page.type("b");
+    expect(api.useSolution()).toBe(true);
+    await kept.flush();
+    expect(model.snapshot).toMatchObject({ code: "answer", provenance: "reader" });
+    expect(save.mock.calls).toEqual([["k", expect.objectContaining({ files: [mine("ab")] })]]);
+    page.type("!");
+    await kept.flush();
+    expect(save).toHaveBeenLastCalledWith(
+      "k",
+      expect.objectContaining({ files: [mine("answer!")] }),
+    );
+    model.update({ solution: undefined });
+    expect(api.useSolution()).toBe(false);
+  });
+
+  it("give the reader's code back after the solution, until the code changes again", async () => {
+    for (const attached of [true, false]) {
+      const { model } = rig(exercise);
+      const page = siteEditor();
+      const api = model.use(hints);
+      const used = () => model.snapshot.hints?.solution?.used;
+      expect(api.undoSolution()).toBe(false);
+      await model.attach({} as HTMLElement, { editor: page.make });
+      page.type("b");
+      if (!attached) model.detach();
+      api.useSolution();
+      expect(used()).toBe(true);
+      // Neither a run nor a Reset that is undone ends it.
+      await model.run("run");
+      await model.reset();
+      expect(used()).toBe(false);
+      await model.undoReset();
+      expect(used()).toBe(true);
+      expect(api.undoSolution()).toBe(true);
+      expect(model.snapshot).toMatchObject({ code: "ab", provenance: "reader" });
+      expect([used(), api.undoSolution()]).toEqual([false, false]);
+      // Another solution from the page is not the one that was used.
+      api.useSolution();
+      model.update({ solution: "better" });
+      expect([used(), api.undoSolution(), model.code]).toEqual([false, false, "answer"]);
+      api.useSolution();
+      model.code = "other";
+      expect([used(), api.undoSolution(), model.code]).toEqual([false, false, "other"]);
+    }
+  });
+
+  it("keep their solution as the code when a stored program is found after it", async () => {
+    let found = (_program: Program) => {};
+    const load = vi.fn(() => new Promise<Program>((resolve) => (found = resolve)));
+    const { model } = rig({ ...exercise, storage: { ...noStorage(), load }, storageKey: "k" });
+    model.use(storage);
+    const api = model.use(hints);
+    await vi.waitFor(() => expect(load).toHaveBeenCalled());
+    api.useSolution();
+    found({ language: "toy", files: [mine("stored")], provenance: "reader" });
+    await model.attach({} as HTMLElement, { editor: siteEditor().make });
+    expect(model.code).toBe("answer");
   });
 });
 

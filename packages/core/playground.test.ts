@@ -1510,6 +1510,19 @@ describe("the model: the built-in features", () => {
   });
 });
 
+describe("the model: an exercise's help (D172)", () => {
+  it("is in the snapshot of a playground with hints or a solution alone, and of no other", async () => {
+    const help = async (options: Partial<PlaygroundOptions>) => {
+      const { pg } = rig(options);
+      await pg.ready;
+      return pg.snapshot.hints;
+    };
+    expect(await help({ hints: ["a"] })).toMatchObject({ left: 1, solution: undefined });
+    expect(await help({ solution: "x" })).toMatchObject({ left: 0, solution: { text: "x" } });
+    expect(await help({ hints: [], solution: "" })).toBeUndefined();
+  });
+});
+
 describe("the model: examples", () => {
   it("fetches the package's examples", async () => {
     vi.stubGlobal("fetch", async (url: URL) => new Response(`code of ${url.pathname}`));
