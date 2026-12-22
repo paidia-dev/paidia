@@ -1,5 +1,5 @@
 /**
- * The `degradations` feature (docs/plan.md D94): when this browser runs a fallback variant that
+ * The `degradations` feature (docs/plan.md D94): when a later variant runs here that
  * lacks features the package's first variant declares (`variants[].features`: `input`, say),
  * the snapshot says which, once, and the output's pane says it in words, below the code. The
  * table loads it only for a playground whose variant lacks one (`lackedFeatures`, D107, D130): a

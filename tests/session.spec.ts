@@ -237,13 +237,11 @@ test("a browser that runs the fallback variant is told what it lacks, once, belo
   await expect(d.locator(".pg-note-line")).toHaveCount(0);
   const code = await d.locator(".pg-editor").boundingBox();
   await d.locator(".pg-run").click();
-  await expect(d.locator(".pg-note-line")).toHaveText(
-    "In this browser Degrade runs without input.",
-  );
+  await expect(d.locator(".pg-note-line")).toHaveText("Here Degrade runs without input.");
   await expect(d.locator(".pg-output")).toContainText("print");
   // The field for typed-ahead input says why the program cannot ask (D97).
   await expect(d.locator("[part=stdin-note]")).toHaveText(
-    "This browser cannot pause a program for input: type it before Run.",
+    "Here a program cannot pause for input: type it before Run.",
   );
   // Below the code: the editor's box did not move.
   expect(await d.locator(".pg-editor").boundingBox()).toEqual(code);

@@ -59,8 +59,8 @@ Shift-Alt-F formats (the selection, when the server formats a range). The toolba
 `rename` and `code-actions` draw the same as buttons (`toolbar="run format rename"`): they are not
 there when the package has no server or the server cannot do it, cannot be pressed until the server has
 answered, and refuse in a read-only editor; either way the toolbar keeps its line. `disable="rename folding"`
-turns requests off. When this browser runs a fallback variant that lacks features the package's first one
-declares, the output says so. [browsers.md](browsers.md) lists what degrades where.
+turns requests off. When the variant that runs here lacks features the package's first one declares, the
+output says so. [browsers.md](browsers.md) lists what degrades where.
 
 **Other attributes.** Add `keymap="vim"` for Vim's key bindings, `readonly`, `label` (the
 editor's accessible name), `start="edit"` or `start="focus"` to start the language server on the

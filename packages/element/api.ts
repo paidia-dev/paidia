@@ -564,7 +564,7 @@ export const API: ElementApi[] = [
       m(
         "stdin-note",
         "",
-        "A note under the standard input's text area: this browser cannot pause a program for input, so the reader types it before Run (docs/plan.md D97).",
+        "A note under the standard input's text area: here a program cannot pause for input, so the reader types it before Run (docs/plan.md D97).",
       ),
       m(
         "ask",
@@ -645,7 +645,7 @@ export const API: ElementApi[] = [
       m(
         "degraded",
         "",
-        "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94).",
+        "A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94).",
       ),
       m(
         "lacks",
@@ -842,7 +842,7 @@ export const API: ElementApi[] = [
       m(
         "degraded",
         "",
-        "A note above an output: this browser runs a build of the language that lacks features the package declares (docs/plan.md D94).",
+        "A note above an output: the build of the language that runs here lacks features the package declares (docs/plan.md D94).",
       ),
       m(
         "lacks",

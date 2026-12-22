@@ -84,13 +84,13 @@ export interface Messages {
   inputEnd: string;
   /** Note under that line once the program has waited long: from now on the run's time limit counts while it waits, and may stop it. @max 80 */
   inputTimed: string;
-  /** Note under the standard-input field: this browser cannot pause a program to ask for input, so the reader types it before Run. */
+  /** Note under the standard-input field: here a program cannot pause to ask for input, so the reader types it before Run. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. */
   inputCannotPause: string;
   /** Note: the engine runs as plain JavaScript because this browser lacks something. @max 36 */
   jsFallback: string;
   /** Tooltip of that note: {features} is a list of browser features. */
   missingFeatures: string;
-  /** Note above an output when this browser runs a build of the language that lacks features the package declared elsewhere: {name} is the language, {features} a list of the package's own feature names ("input"). */
+  /** Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"). "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. */
   degraded: string;
   /** Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser. */
   variantLacks: string;

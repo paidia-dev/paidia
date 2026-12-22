@@ -18,7 +18,7 @@ loses, and what was measured. Every measurement is dated; a claim is as old as i
   way to the next one for the rest of the page's life.
 - **What the fallback lacks.** A variant also lists the features it uses (`features`: `input`,
   `steps`, `checking`). When the variant that runs lacks one the first variant declares, the
-  output's pane says it once, below the code: "In this browser Lang runs without input." The code
+  output's pane says it once, below the code: "Here Lang runs without input." The code
   does not move. The snapshot's `degraded` lists the same names.
   A variant's `lacks` (the package's words: "one core") is listed below that sentence, as
   written; `snapshot.variant.lacks` holds them.

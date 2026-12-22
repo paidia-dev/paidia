@@ -399,7 +399,7 @@ export const MODULES = {
   },
   degradations: {
     holds:
-      "the `degradations` feature (D94): the features the package's first variant declares that the fallback this browser runs lacks",
+      "the `degradations` feature (D94): the features the package's first variant declares that the variant that runs here lacks",
     by: [
       "a playground on a fallback variant that lacks a feature the first declares (the feature says which)",
     ],
