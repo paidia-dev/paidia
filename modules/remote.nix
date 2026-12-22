@@ -51,7 +51,7 @@ let
     ../packages/build/cli-table.ts
     ../packages/build/worker-commands.ts
     # The native workers (`worker exec`, `worker lsp`, D99): the protocol layer and the worker library.
-    ../packages/worker/index.ts
+    ../packages/worker
     ../packages/build/native-cli.ts
     ../packages/build/native-exec.ts
     ../packages/build/native-lsp.ts
