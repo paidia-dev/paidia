@@ -579,10 +579,13 @@ test("autorun on a remote gives a program that asks for a line the end of input;
   );
   await line.locator(".pg-run").click();
   await line.locator(".pg-remote .pg-remote-send").click();
-  await expect(ask).toBeVisible();
+  const field = ask.locator(".pg-ask-line");
+  await expect(field).toBeFocused();
   await page.keyboard.type("Ada");
   await page.keyboard.press("Enter");
   await expect(line.locator(".pg-output")).toContainText("heard: Ada");
+  // The program prints, then asks again: a key before its next line is there goes nowhere.
+  await expect(field).toBeFocused();
   await page.keyboard.press("Control+d");
   await expect(line.locator(".pg-output")).toContainText("end of input");
 });
