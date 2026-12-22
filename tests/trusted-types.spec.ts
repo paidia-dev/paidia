@@ -19,7 +19,7 @@ import { importMap } from "../packages/build/inline-scripts.ts";
 import * as fc from "fast-check";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { markup } from "./markup-arbitrary.ts";
-import { servePage } from "./sites.ts";
+import { openPage, servePage } from "./sites.ts";
 
 const dir = process.env["E2E_DIR"] ?? join(import.meta.dirname, "..", ".cache", "e2e");
 
@@ -60,7 +60,7 @@ test("a page that enforces Trusted Types runs the elements, the editor, Vim and 
   tag: "@cross-browser",
 }, async ({ page }) => {
   const found = await watch(page);
-  await page.goto(`${server.url}/element.html`);
+  await openPage(page, `${server.url}/element.html`);
   test.skip(
     !(await page.evaluate(() => "trustedTypes" in window)),
     "this browser has no Trusted Types",
@@ -130,7 +130,7 @@ test("under the policy, toNodes gives nodes that parse again to the same tree", 
   tag: "@cross-browser",
 }, async ({ page }) => {
   await watch(page);
-  await page.goto(`${server.url}/`);
+  await openPage(page, `${server.url}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   test.skip(
     !(await page.evaluate(() => "trustedTypes" in window)),
@@ -236,6 +236,8 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     await r.locator(".cm-content").click();
     for (const name of ["format", "rename", "code-actions"])
       await expect(r.locator(`button[part=${name}]`)).toBeEnabled({ timeout: 15000 });
+    // The server's keys reach the editor with its marks, after it is ready (chunks of their own).
+    await expect(r.locator(".cm-lintRange-warning")).toHaveCount(1);
     await page.keyboard.press("ControlOrMeta+Home");
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
     await page.keyboard.press("F2");
@@ -270,7 +272,7 @@ test("the session chip draws with no Trusted Types violation", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   const found = await watch(page);
-  await page.goto(`${server.url}/sessions.html`);
+  await openPage(page, `${server.url}/sessions.html`);
   test.skip(
     !(await page.evaluate(() => "trustedTypes" in window)),
     "this browser has no Trusted Types",

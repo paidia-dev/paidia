@@ -5,32 +5,16 @@
  * positives are real presses made by the browser (Playwright's input is trusted).
  */
 import type * as Controls from "../packages/core/controls/index.ts";
-import { FULL } from "./sites.ts";
+import { FULL, openPage, shareLink } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
 const SITE = FULL;
 
-async function link(page: Page, id: string, text: string): Promise<string> {
-  const fragment = await page.evaluate(async (code) => {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({ language: "echo", files: [{ name: "main", text: code }] }),
-    );
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-    const out = new Uint8Array(await new Response(stream).arrayBuffer());
-    return btoa(String.fromCharCode(...out))
-      .replaceAll("+", "-")
-      .replaceAll("/", "_")
-      .replace(/=+$/, "");
-  }, text);
-  return `pg.${id}=${fragment}`;
-}
-
 async function open(page: Page): Promise<void> {
-  await page.goto(`${SITE}/reader.html`);
-  const a = await link(page, "a", "echo from a");
-  const b = await link(page, "b", "echo from b");
-  await page.goto("about:blank");
-  await page.goto(`${SITE}/reader.html#${a}&${b}`);
+  await openPage(
+    page,
+    `${SITE}/reader.html#${shareLink("a", "echo from a")}&${shareLink("b", "echo from b")}`,
+  );
   await expect(page.locator("#a .cm-content")).toContainText("echo from a");
   await expect(page.locator("#b .cm-content")).toContainText("echo from b");
 }
@@ -128,10 +112,7 @@ test.describe("a document from a link", () => {
 
   /** Opens the page with a link's document in playground `id`. */
   async function openWith(page: Page, id: string): Promise<void> {
-    await page.goto(`${SITE}/reader.html`);
-    const fragment = await link(page, id, `echo from ${id}`);
-    await page.goto("about:blank");
-    await page.goto(`${SITE}/reader.html#${fragment}`);
+    await openPage(page, `${SITE}/reader.html#${shareLink(id, `echo from ${id}`)}`);
     // It loads near the viewport (D110).
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await expect(page.locator(`#${id} .cm-content`)).toContainText(`echo from ${id}`);
@@ -353,10 +334,10 @@ test.describe("a document from a link", () => {
     await expect.poll(() => outcomes(page)).toEqual(expected);
 
     // A click on the label before the page's script has loaded lends the focus too.
-    const fragment = await link(page, "a", "echo from a again");
+    const fragment = shareLink("a", "echo from a again");
     await page.goto("about:blank");
     const script = await holdScript(page);
-    await page.goto(`${SITE}/reader.html#${fragment}`, { waitUntil: "commit" });
+    await openPage(page, `${SITE}/reader.html#${fragment}`, "commit");
     await page.locator("#for-act").click();
     await expect(page.locator("#site-act")).toBeFocused();
     script.release();
@@ -492,7 +473,7 @@ test.describe("a document from a link", () => {
       await held;
       await route.continue();
     });
-    await page.goto(`${SITE}/reader.html`);
+    await openPage(page, `${SITE}/reader.html`);
     await page.locator("#a .pg-run").click();
     await page.evaluate(() =>
       (
@@ -573,12 +554,8 @@ test.describe("a document from a link, at every rung of the editor (D105, D114)"
         const path = new URL(request.url()).pathname;
         if (/^\/(blobs|frame)\//.test(path)) fetched.push(path);
       });
-      await page.goto(`${SITE}/reader.html`);
-      const hash = (await Promise.all(["a", "c"].map((i) => link(page, i, `echo from ${i}`)))).join(
-        "&",
-      );
-      await page.goto("about:blank");
-      await page.goto(`${SITE}/reader.html#${hash}`);
+      const hash = ["a", "c"].map((i) => shareLink(i, `echo from ${i}`)).join("&");
+      await openPage(page, `${SITE}/reader.html#${hash}`);
       await expect(page.locator(`#${id}`)).toContainText(shown);
       // The link has reached its cell, which the `none` block builds on.
       await expect(page.locator("#a")).toContainText("echo from a");
@@ -626,7 +603,7 @@ test.describe("a control that acts on the page (D153)", () => {
     // The clipboard permission is Chromium's to grant, and only there does the test read it.
     const chromium = browserName === "chromium";
     if (chromium) await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.goto(`${SITE}/reader.html`);
+    await openPage(page, `${SITE}/reader.html`);
     await expect(page.locator("#a .cm-content")).toContainText('echo "a"');
     const said = () =>
       page.evaluate(async () => {

@@ -4,7 +4,7 @@
  * frame) shared by two playgrounds, outputs, and the second editor's
  * diagnostics once the first activated the language.
  */
-import { FULL, servePage } from "./sites.ts";
+import { FULL, openPage, servePage, shareLink } from "./sites.ts";
 import { expect, test } from "@playwright/test";
 import {
   ATTRIBUTES,
@@ -16,6 +16,17 @@ import {
 } from "../packages/data/attributes.ts";
 
 const SITE = FULL;
+
+/** A page that holds only what its test needs: the static view's sheet, the elements and `body`. */
+const pageOf = (title: string, body: string): string =>
+  [
+    "<!doctype html>",
+    `<html lang="en"><head><meta charset="utf-8"><title>${title}</title>`,
+    '<link rel="stylesheet" href="/element/static.css">',
+    `<script type="module" src="/element/define.js"></script></head><body><main>`,
+    body,
+    "</main></body></html>",
+  ].join("\n");
 
 test("two playgrounds share one engine, and break no policy", { tag: "@cross-browser" }, async ({
   page,
@@ -29,7 +40,7 @@ test("two playgrounds share one engine, and break no policy", { tag: "@cross-bro
     )
       violations.push(text);
   });
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   const first = page.locator("#first");
   const second = page.locator("#second");
 
@@ -80,7 +91,7 @@ test("two playgrounds share one engine, and break no policy", { tag: "@cross-bro
 test("keeps the reader's edits, restores them, and Reset brings the original back", async ({
   page,
 }) => {
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   const second = page.locator("#second");
   await expect(second.locator(".cm-content")).toContainText('echo "two"');
   await second.locator(".cm-content").click();
@@ -97,22 +108,7 @@ test("keeps the reader's edits, restores them, and Reset brings the original bac
 });
 
 test("a share link pre-fills one playground and runs nothing", async ({ page }) => {
-  await page.goto(`${SITE}/element.html`);
-  // The fragment's format: deflate-raw, then base64url (core/storage.ts).
-  const payload = await page.evaluate(async () => {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({ language: "echo", files: [{ name: "main", text: "echo shared" }] }),
-    );
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-    const out = new Uint8Array(await new Response(stream).arrayBuffer());
-    return btoa(String.fromCharCode(...out))
-      .replaceAll("+", "-")
-      .replaceAll("/", "_")
-      .replace(/=+$/, "");
-  });
-  // A fresh load, as a reader opens a link: a same-page fragment change reloads nothing.
-  await page.goto("about:blank");
-  await page.goto(`${SITE}/element.html#pg.first=${payload}`);
+  await openPage(page, `${SITE}/element.html#${shareLink("first", "echo shared")}`);
   await expect(page.locator("#first .cm-content")).toContainText("echo shared");
   await expect(page.locator("#second .cm-content")).toContainText('echo "two"');
   await page.waitForTimeout(500);
@@ -174,20 +170,7 @@ test("the page's own run() of a link's program is refused until the reader has r
   tag: "@cross-browser",
 }, async ({ page }) => {
   await page.clock.install();
-  await page.goto(`${SITE}/element.html`);
-  const payload = await page.evaluate(async () => {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({ language: "echo", files: [{ name: "main", text: "echo from a link" }] }),
-    );
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-    const out = new Uint8Array(await new Response(stream).arrayBuffer());
-    return btoa(String.fromCharCode(...out))
-      .replaceAll("+", "-")
-      .replaceAll("/", "_")
-      .replace(/=+$/, "");
-  });
-  await page.goto("about:blank");
-  await page.goto(`${SITE}/element.html#pg.first=${payload}`);
+  await openPage(page, `${SITE}/element.html#${shareLink("first", "echo from a link")}`);
   await expect(page.locator("#first .cm-content")).toContainText("echo from a link");
   type El = HTMLElement & { run(): Promise<unknown> };
   const call = () =>
@@ -232,18 +215,6 @@ test("the page's own run() of a link's program is refused until the reader has r
 test("the form state the browser restores after Back never makes a link's text the reader's (D105)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${SITE}/element.html`);
-  const payload = await page.evaluate(async () => {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({ language: "echo", files: [{ name: "main", text: "echo from a link" }] }),
-    );
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-    const out = new Uint8Array(await new Response(stream).arrayBuffer());
-    return btoa(String.fromCharCode(...out))
-      .replaceAll("+", "-")
-      .replaceAll("/", "_")
-      .replace(/=+$/, "");
-  });
   // Served with `no-store`: Back loads the page again and the browser restores its form state.
   await page.route(`${SITE}/element.html`, async (route) => {
     const response = await route.fetch();
@@ -252,15 +223,14 @@ test("the form state the browser restores after Back never makes a link's text t
       headers: { ...response.headers(), "cache-control": "no-store" },
     });
   });
-  await page.goto("about:blank");
-  await page.goto(`${SITE}/element.html#pg.second=${payload}`);
+  await openPage(page, `${SITE}/element.html#${shareLink("second", "echo from a link")}`);
   const second = page.locator("#second");
   await expect(second.locator(".cm-content")).toContainText("echo from a link");
   type El = HTMLElement & { value: string; playground: { provenance: string } };
   expect(await second.evaluate((el) => (el as El).playground.provenance)).toBe("foreign");
   // The link is gone from the address; Back comes to the page without it.
   await page.evaluate(() => history.replaceState(null, "", location.pathname));
-  await page.goto(`${SITE}/reader.html`);
+  await openPage(page, `${SITE}/reader.html`);
   await page.goBack();
   await expect(second.locator(".cm-content")).toContainText('echo "two"');
   await page.waitForTimeout(500);
@@ -275,24 +245,11 @@ test("the form state the browser restores after Back never makes a link's text t
 test("a command presses a built-in control, or a site's that says command: true, and no command admits a link's program but the reader's Run (D137)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${SITE}/reader.html`);
+  await openPage(page, `${SITE}/reader.html#${shareLink("a", "echo from a link")}`);
   test.skip(
     await page.evaluate(() => !("CommandEvent" in globalThis)),
     "the browser has no command events",
   );
-  const payload = await page.evaluate(async () => {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({ language: "echo", files: [{ name: "main", text: "echo from a link" }] }),
-    );
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-    const out = new Uint8Array(await new Response(stream).arrayBuffer());
-    return btoa(String.fromCharCode(...out))
-      .replaceAll("+", "-")
-      .replaceAll("/", "_")
-      .replace(/=+$/, "");
-  });
-  await page.goto("about:blank");
-  await page.goto(`${SITE}/reader.html#pg.a=${payload}`);
   await expect(page.locator("#a .cm-content")).toContainText("echo from a link");
   // Two controls of the site, one a command and one not, and a button in the page for each. A
   // press records its event and asks for a run with it.
@@ -366,7 +323,7 @@ test("a command presses a built-in control, or a site's that says command: true,
 });
 
 test("a check-only language activates instead of running", async ({ page }) => {
-  await page.goto(`${FULL}/element.html`);
+  await openPage(page, `${FULL}/element.html`);
   const third = page.locator("#third");
   await expect(third.locator(".pg-run")).toHaveText(/^Activate \(\d+ (B|kB)\)$/);
   await expect(third.locator(".pg-tabs")).toHaveCount(0);
@@ -378,7 +335,7 @@ test("a check-only language activates instead of running", async ({ page }) => {
 test("draws HTML in a renderer frame, where scripts stay put; a package's own kind needs the site's say (D109)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/element.html`);
+  await openPage(page, `${FULL}/element.html`);
   const second = page.locator("#second");
   await second.locator(".pg-run").click();
   await expect(second.locator(".pg-output")).toContainText("echo");
@@ -417,7 +374,7 @@ test("keymap=vim loads Vim's bindings, and switching back restores the default",
     )
       violations.push(text);
   });
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   const first = page.locator("#first");
   const content = first.locator(".cm-content");
   await expect(content).toContainText("echo");
@@ -446,7 +403,7 @@ test("keymap=vim loads Vim's bindings, and switching back restores the default",
 test("in dark mode, a token set on an ancestor wins, and the active line is the playgrounds'", async ({
   page,
 }) => {
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   const first = page.locator("#first");
   await expect(first.locator(".cm-content")).toContainText("echo");
   // Dark by `color-scheme`, which every browser here honours (Playwright's
@@ -467,7 +424,7 @@ test("in dark mode, a token set on an ancestor wins, and the active line is the 
 test("a page that produces HTML: its markup stays, a move keeps the editor, its text is live, a form submits the code (D118)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   await page.evaluate(() => {
     const form = document.createElement("form");
     form.id = "f";
@@ -590,7 +547,7 @@ test("a page that produces HTML: its markup stays, a move keeps the editor, its 
 test("a property reads one type before and after the element's code loads (D69)", async ({
   page,
 }) => {
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   type El = HTMLElement & {
     live: unknown;
     storage: unknown;
@@ -626,7 +583,7 @@ test("a property reads one type before and after the element's code loads (D69)"
 test("a method of a playground not in a document waits until it is inserted, then settles", async ({
   page,
 }) => {
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   const settled = await page.evaluate(async () => {
     type El = HTMLElement & { run(): Promise<{ outputs: object }>; ready: Promise<unknown> };
     const e = document.createElement("paidia-playground") as El;
@@ -656,7 +613,7 @@ test("a session attribute the model does not take is dropped with one warning; t
     if (m.type() === "warning" && m.text().includes("session=")) warnings.push(m.text());
   });
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   await page.evaluate(() => {
     const e = document.createElement("paidia-playground");
     e.id = "bad-session";
@@ -693,19 +650,21 @@ test("a session attribute the model does not take is dropped with one warning; t
 test("every attribute is live: a change does what its row's `live` says (D139)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${SITE}/element.html`);
-  await page.evaluate(() => {
-    document
-      .querySelector("main")
-      ?.insertAdjacentHTML(
-        "beforeend",
-        '<form id="wf"><paidia-playground id="w" language="echo" base="/" load="eager"><pre><code>echo "w"</code></pre></paidia-playground></form><paidia-output id="wo" for="w" output="run" controls></paidia-output><paidia-items id="wi" for="w" output="run"></paidia-items><paidia-control id="wc" for="w" name="run"></paidia-control>',
-      );
-  });
+  await servePage(
+    page,
+    `${SITE}/attributes.html`,
+    pageOf(
+      "attributes",
+      '<form id="wf"><paidia-playground id="w" language="echo" base="/" load="eager"><pre><code>echo "w"</code></pre></paidia-playground></form><paidia-output id="wo" for="w" output="run" controls></paidia-output><paidia-items id="wi" for="w" output="run"></paidia-items><paidia-control id="wc" for="w" name="run"></paidia-control>',
+    ),
+  );
+  await page.goto(`${SITE}/attributes.html`);
   const w = page.locator("#w");
   await expect(w.locator(".cm-content")).toContainText('echo "w"');
   await w.locator(".pg-run").click();
   await expect(page.locator("#wi")).toContainText("w");
+  // The output's toolbar is a chunk of its own.
+  await expect(page.locator("#wo .pg-pane-toolbar .pg-run")).toBeVisible();
 
   /**
    * What a `view` row changes: the element's shadow tree (not what the editor holds, static or
@@ -753,20 +712,27 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
       },
       [name, value],
     );
-  /** The element's effects once two reads 100 ms apart agree: after a lazy part has drawn. */
+  /**
+   * The element's effects at rest: the ring of a run that ended is gone (it stays 600 ms), and two
+   * reads 100 ms apart agree.
+   */
   const settled = async (id: string) => {
     let last = await effects(id);
     await expect
       .poll(async () => {
         const was = last;
         last = await effects(id);
-        return JSON.stringify(last) === JSON.stringify(was);
+        const rests = !last.shadow.includes("pg-indicator-svg");
+        return rests && JSON.stringify(last) === JSON.stringify(was);
       })
       .toBe(true);
     return last;
   };
-  /** A row's effect, and the other attributes it has an effect with (`layout` needs `compare`). */
-  type Expected = Effect | { effect: Effect; with: Record<string, string> };
+  /**
+   * A row's effect; or with it the other attributes it needs (`layout` needs `compare`) and what
+   * they draw, each part of which is a chunk of its own: the baseline is read once that is there.
+   */
+  type Expected = Effect | { effect: Effect; with: Record<string, string>; drawn: string };
   /** Each `view` row changes what it says, and changing it back restores the element. */
   const walk = async (
     id: string,
@@ -776,8 +742,11 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
     const views = Object.keys(table).filter((name) => table[name]?.live === "view");
     expect(Object.keys(expected).sort()).toEqual(views.sort());
     for (const [name, entry] of Object.entries(expected)) {
-      const { effect, with: given = {} } =
-        typeof entry === "object" && entry !== null ? entry : { effect: entry };
+      const {
+        effect,
+        with: given = {},
+        drawn,
+      } = typeof entry === "object" && entry !== null ? entry : { effect: entry };
       const label = Object.entries(given).map(([k, v]) => ` with ${k}="${v}"`);
       await test.step(`#${id} ${name}: ${effect ?? "no run-time effect"}${label.join("")}`, async () => {
         const row = table[name] as AttributeRow;
@@ -785,6 +754,8 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
           .locator(`#${id}`)
           .evaluate((el, name) => el.getAttribute(name), name);
         for (const [other, value] of Object.entries(given)) await attribute(id, other, value);
+        const parts = drawn ? page.locator(`#${id} ${drawn}`) : undefined;
+        if (parts) await expect(parts.first()).toBeAttached();
         const before = await settled(id);
         await attribute(id, name, otherOf(name, row, was));
         if (effect)
@@ -796,6 +767,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
         await attribute(id, name, was);
         await expect.poll(() => seen(id, effect)).toEqual(seenOf(before, effect));
         for (const other of Object.keys(given)) await attribute(id, other, null);
+        if (parts) await expect(parts).toHaveCount(0);
       });
     }
   };
@@ -804,7 +776,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
     output: "shadow",
     compare: "shadow",
     // How a comparison is laid out: unified or side by side, an output compared with itself.
-    layout: { effect: "shadow", with: { compare: "run" } },
+    layout: { effect: "shadow", with: { compare: "run" }, drawn: ".pg-diff-row" },
     controls: "shadow",
     chrome: "shadow",
     unstyled: "sheets",
@@ -911,7 +883,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
       const option = optionOf(name, row);
       const was = await w.evaluate((el, name) => el.getAttribute(name), name);
       const other = otherOf(name, row, was);
-      const before = await effects("w");
+      const before = row.live === "view" ? await settled("w") : await effects("w");
       for (const value of [other, was]) {
         await change(name, value, option);
         if (row.live === "remake") {
@@ -953,7 +925,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
 test("<paidia-control> draws or wraps a control, names its states, and an empty one keeps its box (D118)", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
-  await page.goto(`${SITE}/element.html`);
+  await openPage(page, `${SITE}/element.html`);
   await page.evaluate(() => {
     const main = document.querySelector("main") as HTMLElement;
     main.insertAdjacentHTML(
@@ -995,7 +967,7 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
       await new Promise((resolve) => setTimeout(resolve, 1500));
       await route.continue();
     });
-    await early.goto(`${SITE}/element.html`);
+    await openPage(early, `${SITE}/element.html`);
     await early.evaluate(() => {
       const main = document.querySelector("main") as HTMLElement;
       main.insertAdjacentHTML(
@@ -1043,7 +1015,7 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
   for (const [what, wait] of waits)
     await test.step(`a press on the site's own button before its playground is there ${what} (D61)`, async () => {
       const late = await page.context().newPage();
-      await late.goto(`${SITE}/element.html`);
+      await openPage(late, `${SITE}/element.html`);
       await late.evaluate(() => {
         const main = document.querySelector("main") as HTMLElement;
         main.insertAdjacentHTML(
@@ -1113,14 +1085,10 @@ test.describe("disable", () => {
     await servePage(
       page,
       `${SITE}/disable.html`,
-      [
-        "<!doctype html>",
-        '<html lang="en"><head><meta charset="utf-8"><title>disable</title>',
-        '<link rel="stylesheet" href="/element/static.css">',
-        '<script type="module" src="/element/define.js"></script></head><body><main>',
-        '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" disable="rename folding" toolbar="format rename code-actions"><pre><code>let foo = 1\nfn {\n  foo\n}</code></pre></paidia-playground>',
-        "</main></body></html>",
-      ].join("\n"),
+      pageOf(
+        "disable",
+        '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" disable="rename folding" toolbar="format rename code-actions"><pre><code>let foo = 1\nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>',
+      ),
     );
     await page.goto(`${SITE}/disable.html`);
     const r = page.locator("#r");
@@ -1129,6 +1097,8 @@ test.describe("disable", () => {
     for (const name of ["format", "code-actions"])
       await expect(r.locator(`button[part=${name}]`)).toBeEnabled({ timeout: 15000 });
     await expect(r.locator("button[part=rename]")).toHaveCount(0);
+    // The server's mark comes with its keys: from here on a key it left out is one it does not have.
+    await expect(r.locator(".cm-lintRange-warning")).toHaveCount(1);
     await page.keyboard.press("ControlOrMeta+Home");
     await page.keyboard.press("F2");
     await page.waitForTimeout(300);

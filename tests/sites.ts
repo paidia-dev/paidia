@@ -13,6 +13,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { deflateRawSync } from "node:zlib";
 import type { Page, Route } from "@playwright/test";
 
 const port = Number(process.env["E2E_PORT"] ?? 4310);
@@ -55,6 +56,15 @@ export function hasPackage(id: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * A share link's part for the playground `id` that holds `code`: deflate-raw, then base64url
+ * (core/storage.ts).
+ */
+export function shareLink(id: string, code: string): string {
+  const program = JSON.stringify({ language: "echo", files: [{ name: "main", text: code }] });
+  return `pg.${id}=${deflateRawSync(program).toString("base64url")}`;
 }
 
 /**

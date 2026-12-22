@@ -30,6 +30,7 @@ import { brotli, measure, normalisePath } from "../packages/element/sizes.ts";
 import { importMap } from "../packages/build/inline-scripts.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { requestsOf } from "./rows.ts";
+import { openPage } from "./sites.ts";
 
 const dir = process.env["E2E_CONFIGURATIONS"];
 const frameworks = process.env["E2E_FRAMEWORKS"];
@@ -167,7 +168,7 @@ async function recordOn(
   let first: number | undefined;
   const counted = new Set<string>();
   const tops: (number | undefined)[] = [];
-  await page.goto(url);
+  await openPage(page, url);
   for (const step of steps) {
     await step.act?.(page);
     await step.done?.(page);

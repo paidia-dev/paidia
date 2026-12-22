@@ -4,12 +4,12 @@
  * passes its limit ends it with the reason said. A share link's code runs in an environment of its
  * own (`nb:foreign`), and a foreign chain goes whole with the reader's press. The echo fixture's
  * `session` output names the session it ran in, counts its runs and the words its runs defined
- * (`def w`, `use w`); a document that starts with "hang" never answers. The chip, its controls and the feature are downloaded only by a playground with
- * `session`.
+ * (`def w`, `use w`); a document that starts with "hang" never answers. That a page without
+ * `session` downloads none of it is in the file lists of `tests/configurations.spec.ts`.
  */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { expect, type Locator, test } from "@playwright/test";
+import { FULL, openPage, shareLink } from "./sites.ts";
 
 type Pg = HTMLElement & {
   run(output: string, options?: { by?: Event }): Promise<object>;
@@ -19,45 +19,10 @@ type Pg = HTMLElement & {
 const run = (p: Locator) => p.evaluate(async (e) => JSON.stringify(await (e as Pg).run("session")));
 const chip = (p: Locator) => p.locator(".pg-session");
 
-/** A share link's fragment: deflate-raw, then base64url (core/storage.ts). */
-async function payload(page: Page, text: string): Promise<string> {
-  return page.evaluate(async (code) => {
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({ language: "echo", files: [{ name: "main", text: code }] }),
-    );
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
-    const out = new Uint8Array(await new Response(stream).arrayBuffer());
-    return btoa(String.fromCharCode(...out))
-      .replaceAll("+", "-")
-      .replaceAll("/", "_")
-      .replace(/=+$/, "");
-  }, text);
-}
-
-/** The code box's top, in the host's box, sampled once per frame for `ms`. */
-async function codeTops(page: Page, ms: number): Promise<number[]> {
-  return page.evaluate(
-    (span) =>
-      new Promise<number[]>((resolve) => {
-        const host = document.getElementById("a") as HTMLElement;
-        const tops: number[] = [];
-        const end = performance.now() + span;
-        const tick = () => {
-          const code = host.shadowRoot?.querySelector(".pg-editor, .pg-code");
-          if (code) tops.push(code.getBoundingClientRect().top - host.getBoundingClientRect().top);
-          if (performance.now() < end) requestAnimationFrame(tick);
-          else resolve(tops);
-        };
-        tick();
-      }),
-    ms,
-  );
-}
-
 test("playgrounds of one session share an environment; Reset session forgets it", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/sessions.html`);
+  await openPage(page, `${FULL}/sessions.html`);
   const a = page.locator("#a");
   const b = page.locator("#b");
   const c = page.locator("#c");
@@ -119,10 +84,7 @@ test("playgrounds of one session share an environment; Reset session forgets it"
 test("a share link's code runs in an environment of its own: it sees none of the page's, and changes none of it", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/sessions.html`);
-  const link = await payload(page, "def w");
-  await page.goto("about:blank");
-  await page.goto(`${FULL}/sessions.html#pg.f=${link}`);
+  await openPage(page, `${FULL}/sessions.html#${shareLink("f", "def w")}`);
   const f = page.locator("#f");
   await expect(f.locator(".cm-content")).toContainText("def w");
   await expect(chip(f)).toContainText("Session nb");
@@ -152,10 +114,10 @@ test("a foreign chain runs whole on the reader's press, and not at all without i
 }, async ({ page }) => {
   // Tall enough for every playground of the page to be seen, so each asks for its editor.
   await page.setViewportSize({ width: 1280, height: 2400 });
-  await page.goto(`${FULL}/sessions.html`);
-  const [g, h] = [await payload(page, "def v"), await payload(page, "use v")];
-  await page.goto("about:blank");
-  await page.goto(`${FULL}/sessions.html#pg.g=${g}&pg.h=${h}`);
+  await openPage(
+    page,
+    `${FULL}/sessions.html#${shareLink("g", "def v")}&${shareLink("h", "use v")}`,
+  );
   await expect(page.locator("#h .cm-content")).toContainText("use v");
   // The site's calls run none of it: each refusal names foreign code.
   for (const id of ["#g", "#h"]) {
@@ -192,7 +154,7 @@ test("a foreign chain runs whole on the reader's press, and not at all without i
 test("a run past its limit ends the session, says why, and Run all again starts a new one", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/sessions.html`);
+  await openPage(page, `${FULL}/sessions.html`);
   const a = page.locator("#a");
   const b = page.locator("#b");
   await expect(chip(a)).toContainText("Session nb · 0 runs");
@@ -212,30 +174,11 @@ test("a run past its limit ends the session, says why, and Run all again starts 
   await expect(chip(a)).toContainText("Session nb · 1 run", { timeout: 15_000 });
 });
 
-test("the chip arriving moves nothing: the code box stays where it is", async ({ page }) => {
-  await page.goto(`${FULL}/sessions.html`);
-  const tops = await codeTops(page, 1500);
-  expect(tops.length).toBeGreaterThan(1);
-  const settled = tops.at(-1) as number;
-  // The box is in place from the first frame it exists, to the sub-pixel the browsers round to.
-  for (const top of tops) expect(Math.abs(top - settled)).toBeLessThan(0.75);
-});
-
-test("a page without a session downloads none of the feature, the chip or its controls", async ({
-  page,
-}) => {
-  const files: string[] = [];
-  page.on("request", (request) => files.push(new URL(request.url()).pathname));
-  await page.goto(`${FULL}/element.html`);
-  await expect(page.locator("#first .cm-content")).toBeAttached();
-  expect(files.filter((f) => /\/session-[^/]*\.js$/.test(f))).toEqual([]);
-});
-
-/** The toolbar's controls' boxes, by their class, but the chip's region. */
+/** The boxes of the toolbar's controls, but the chip's region, and of the code, by their class. */
 const boxes = (p: Locator) =>
   p.evaluate((e) => {
-    const bar = e.shadowRoot?.querySelector(".pg-toolbar");
-    return [...(bar?.children ?? [])]
+    const root = e.shadowRoot;
+    return [...(root?.querySelectorAll(".pg-toolbar > *, .pg-editor") ?? [])]
       .filter((c) => !c.hasAttribute("data-region"))
       .map((c) => {
         const r = c.getBoundingClientRect();
@@ -243,7 +186,7 @@ const boxes = (p: Locator) =>
       });
   });
 
-test("the chip's place is held from the first paint: no control moves when it arrives", {
+test("the chip's place is held from the first paint: no control and no code moves when it arrives", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   // The chip's chunk waits until the test lets it through.
@@ -255,7 +198,7 @@ test("the chip's place is held from the first paint: no control moves when it ar
     await gate;
     await route.continue();
   });
-  await page.goto(`${FULL}/sessions.html`);
+  await openPage(page, `${FULL}/sessions.html`);
   const a = page.locator("#a");
   await expect(a.locator(".pg-run")).toBeVisible();
   // The package's entry in the catalogue names the language and Run's download, which widen the
@@ -273,7 +216,7 @@ test("the chip's place is held from the first paint: no control moves when it ar
 test("a narrow toolbar holds the rows it had without a session", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/sessions.html`);
+  await openPage(page, `${FULL}/sessions.html`);
   // Both toolbars drawn in full: the language, Run's download and, in #a, the chip.
   await expect(page.locator("#a .pg-session")).toContainText("Session nb");
   for (const id of ["#a", "#c"]) {
