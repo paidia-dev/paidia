@@ -170,9 +170,9 @@ test("a working frame stays open after it has loaded", { tag: "@cross-browser" }
   expect(await page.evaluate(() => window.harness.frames())).toBe(1);
   await page.evaluate(() => window.harness.open("echo", "playground:///s/main.echo", "later\n"));
   const { result } = await page.evaluate(() =>
-    window.harness.run("echo", "playground:///s/main.echo"),
+    window.harness.run("echo", "playground:///s/main.echo", "run", undefined, { stdin: "typed" }),
   );
-  expect(result.status).toBe("ok");
+  expect(result).toMatchObject({ status: "ok", items: [{ data: { text: "later\ntyped" } }] });
 });
 
 test("a frame refused by its headers fails at once, saying why", { tag: "@cross-browser" }, async ({

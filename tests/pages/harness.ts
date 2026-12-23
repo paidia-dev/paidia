@@ -222,13 +222,23 @@ const harness = {
       textDocument: { uri, languageId: id, version: 1, text },
     });
   },
-  /** An output's result: a run, or with a position an output on demand there. */
-  async run(id: string, uri: string, output = "run", at?: { line: number; character: number }) {
+  /**
+   * An output's result: a run, or with a position an output on demand there. `input` is what an
+   * output that `takes` it reads.
+   */
+  async run(
+    id: string,
+    uri: string,
+    output = "run",
+    at?: { line: number; character: number },
+    input: { stdin?: string; argv?: string[] } = {},
+  ) {
     const streamed: Item[] = [];
+    const run = { output, textDocument: { uri }, ...input };
     const result = await get(id).engine.produce(
       at
-        ? { output, textDocument: { uri }, trigger: "demand", range: { start: at, end: at } }
-        : { output, textDocument: { uri }, trigger: "run" },
+        ? { ...run, trigger: "demand", range: { start: at, end: at } }
+        : { ...run, trigger: "run" },
       (items) => streamed.push(...items),
     );
     return { streamed, result };
