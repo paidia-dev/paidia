@@ -74,9 +74,10 @@ export interface CodeChange {
    * The edits that made it, as one set on the code of the change before (D157): applying them to
    * that code gives `code`, however many edits the editor made in between. Present for an edit the
    * editor reported: the reader's, a server's (Format, a rename), the site's for the reader
-   * (`applyChanges(…, { as: "reader" })`) and `insertText()`. Absent for code set whole (`code`,
-   * a share link, the store), a remote change, and an editor whose reports do not add up: what
-   * follows the code (a note's place) moves by them, and starts again without them.
+   * (`applyChanges(…, { as: "reader" })`) and `insertText()`; and for a collaborator's
+   * (`applyChanges()`, text an editor took from elsewhere; D206). Absent for code set whole (`code`,
+   * a share link, the store) and for an editor whose reports do not add up: what follows the code (a
+   * note's place) moves by them, and starts again without them.
    */
   readonly changes?: readonly TextChange[];
 }

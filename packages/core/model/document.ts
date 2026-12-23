@@ -626,7 +626,7 @@ export function prefixNow(me: Parts): void {
 
 /** The code changed with no editor to report it: a call of the site's, or a remote source's. */
 function documentChanged(me: Parts, by: "host" | "remote"): void {
-  codeIs(me, me.document.code, by, "model");
+  codeIs(me, me.document.code, by, "model", me.document.made?.changes);
   touched(me);
   void syncHeadless(me).catch(() => {});
 }
@@ -660,7 +660,10 @@ export function applyChanges(
   me.document.hostOwned = true;
   const next = applyTextChanges(me.document.code, changes);
   if (changes.length > 0) othersWrote(me, next);
+  // Told with the change, whether an editor reports it or not (`CodeChange.changes`).
+  me.document.made = { changes, code: next };
   setCode(me, "remote", next, (editor) => editor.applyRemote(changes));
+  me.document.made = undefined;
 }
 
 export async function insertText(
@@ -726,8 +729,10 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   const { before, after } = trackText(me);
   const set = me.document.setBy;
   if (set !== undefined || remote) {
-    // The code set whole (`setCode`): its listeners hear it once, as the setter's.
-    if (code !== was) codeIs(me, code, set ?? "remote", "model");
+    // The code set whole (`setCode`): its listeners hear it once, as the setter's, with the edits of
+    // a collaborator's change.
+    const told = elsewhere ? diffText(was, code) : set === "remote" ? edits : undefined;
+    if (code !== was) codeIs(me, code, set ?? "remote", "model", told);
     if (elsewhere) {
       localChange(me, diffText(was, code), code, "host");
       me.document.made = undefined;
@@ -748,13 +753,7 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   else if (me.document.nextBy !== "host") readerWrote(me);
   if (typed) me.session.conn?.admission.carry(before, after);
   else me.session.conn?.admission.dropCarry();
-  codeIs(
-    me,
-    code,
-    me.document.nextBy === "host" ? "host" : "reader",
-    "editor",
-    edits && Object.freeze(edits.map((change) => Object.freeze({ ...change }))),
-  );
+  codeIs(me, code, me.document.nextBy === "host" ? "host" : "reader", "editor", edits);
 }
 
 /**
@@ -853,6 +852,12 @@ function codeIs(
   changes?: readonly TextChange[],
 ): void {
   resetStands(me);
-  const change: CodeChange = Object.freeze({ code, by, from, ...(changes ? { changes } : {}) });
+  const edits = changes && Object.freeze(changes.map((edit) => Object.freeze({ ...edit })));
+  const change: CodeChange = Object.freeze({
+    code,
+    by,
+    from,
+    ...(edits ? { changes: edits } : {}),
+  });
   for (const listener of [...me.document.codeListeners]) listener(change);
 }

@@ -439,7 +439,7 @@ describe("a change of the code", () => {
       return told;
     };
     const told = [
-      ["aR", "remote", "model", false],
+      ["aR", "remote", "model", true],
       ["zz", "host", "model", false],
       ["y", "host", "model", false],
       ["xy", "host", "editor", true],
