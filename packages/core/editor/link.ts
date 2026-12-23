@@ -6,10 +6,12 @@
  * changed since, and so places the server's answers (diagnostics, tokens and
  * hints are for a past version) in the document as it is now.
  */
-import { ChangeSet, Facet, type Text } from "@codemirror/state";
+import { ChangeSet, Facet, MapMode, type Text } from "@codemirror/state";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { Position } from "../../protocol/index.ts";
+import type { TextChange } from "../changes.ts";
 import type { LspSession } from "../lsp-session.ts";
+import type { TextEdit } from "../queries/shape.ts";
 import { giveProblems, type Problem, problemOf, SERVER } from "./problems.ts";
 
 /** How many past versions are kept to place answers. */
@@ -98,6 +100,25 @@ export class SessionLink {
     const entry = this.#entry(version);
     if (!entry) return null;
     return entry.changes.mapPos(offsetOf(entry.doc, position), assoc);
+  }
+
+  /**
+   * `edits` of the text of `version` as changes of the view's document now; null if the text at one of
+   * them changed since, or the version is no longer kept.
+   */
+  placeEdits(version: number, edits: readonly TextEdit[]): TextChange[] | null {
+    const entry = this.#entry(version);
+    if (!entry) return null;
+    const placed: TextChange[] = [];
+    for (const { range, newText: insert } of edits) {
+      const [from, to] = [offsetOf(entry.doc, range.start), offsetOf(entry.doc, range.end)];
+      if (from !== to && entry.changes.touchesRange(from, to)) return null;
+      // An insertion stays before what was typed at its place.
+      const at = entry.changes.mapPos(from, -1, MapMode.TrackDel);
+      if (at === null || to < from) return null;
+      placed.push({ from: at, to: at + to - from, insert });
+    }
+    return placed;
   }
 
   /** Sends what is pending; the version a query asked now is answered for. */

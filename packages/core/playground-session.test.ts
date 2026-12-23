@@ -229,6 +229,7 @@ describe("the model's edits from the server", () => {
     renameProvider: true,
     codeActionProvider: true,
     foldingRangeProvider: true,
+    completionProvider: {},
   };
 
   async function active(
@@ -312,9 +313,22 @@ describe("the model's edits from the server", () => {
   it("formats the code as the reader's edit, and refuses edits that reach hidden code", async () => {
     let edits: unknown[] = [{ range: range(1, 0, 3), newText: "LET" }];
     const { pg } = await active(
-      { "textDocument/formatting": () => edits },
+      {
+        "textDocument/formatting": () => edits,
+        "textDocument/completion": () =>
+          [1, 0].map((line) => ({
+            label: "sin",
+            additionalTextEdits: [{ range: range(line, 0, 0), newText: "use m\n" }],
+          })),
+      },
       { setup: "hidden", code: "let x = 1" },
     );
+    // So is what a completion changes elsewhere (D187).
+    const items = await (await pg.feature("lsp")).complete(0);
+    expect(items).toEqual([
+      { label: "sin", insertText: "sin", changes: [{ from: 0, to: 0, insert: "use m\n" }] },
+      { label: "sin", insertText: "sin" },
+    ]);
     const changes: unknown[] = [];
     pg.addEventListener("playground-change", (e) => changes.push(e.detail.by));
     expect(await (await pg.feature("lsp")).format()).toBe(true);

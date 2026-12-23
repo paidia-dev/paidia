@@ -78,7 +78,8 @@ Shift-Alt-F formats (the selection, when the server formats a range). The toolba
 there when the package has no server or the server cannot do it, cannot be pressed until the language
 runs, and refuse in a read-only editor; either way the toolbar keeps its line. A press starts a server
 that waits for the reader. `disable="rename folding"`
-turns requests off. When the variant that runs here lacks features the package's first one declares, the
+turns requests off. A name taken from the completion list brings the import it needs, where the server
+says so, and one undo takes both back (D187). When the variant that runs here lacks features the package's first one declares, the
 output says so. [browsers.md](browsers.md) lists what degrades where.
 
 **Other attributes.** Add `keymap="vim"` for Vim's key bindings, `readonly`, `label` (the

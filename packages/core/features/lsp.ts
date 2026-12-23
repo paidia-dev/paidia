@@ -340,17 +340,24 @@ export const lsp = /* @__PURE__ */ coreFeature({
     async function complete(at: number | Position): Promise<CompletionItem[]> {
       const position = atPosition(at);
       const layout = layoutNow();
+      const doc = host.document.composed();
       const answer = await ask(undefined, (s) => s.completion(position));
-      return (answer?.items ?? []).map((i) => ({
-        label: i.label,
-        ...(i.kind === undefined ? {} : { kind: i.kind }),
-        ...(i.detail ? { detail: i.detail } : {}),
-        ...(i.documentation ? { documentation: i.documentation.value } : {}),
-        insertText: i.insertText,
-        ...(i.filterText ? { filterText: i.filterText } : {}),
-        ...(i.sortText ? { sortText: i.sortText } : {}),
-        ...(i.range ? { range: toCode(i.range, layout) } : {}),
-      }));
+      return (answer?.items ?? []).map((i) => {
+        // An edit of hidden code is not offered, as nowhere.
+        const changes =
+          i.additionalTextEdits && codeChanges(doc.text, doc.codeStart, i.additionalTextEdits);
+        return {
+          label: i.label,
+          ...(i.kind === undefined ? {} : { kind: i.kind }),
+          ...(i.detail ? { detail: i.detail } : {}),
+          ...(i.documentation ? { documentation: i.documentation.value } : {}),
+          insertText: i.insertText,
+          ...(i.filterText ? { filterText: i.filterText } : {}),
+          ...(i.sortText ? { sortText: i.sortText } : {}),
+          ...(i.range ? { range: toCode(i.range, layout) } : {}),
+          ...(changes ? { changes } : {}),
+        };
+      });
     }
 
     async function signatureHelp(at: number | Position): Promise<SignatureHelp | null> {

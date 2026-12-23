@@ -9,6 +9,11 @@ const edit = (raw: unknown) => {
   const read = shape.workspaceEdit(raw);
   return read && { ...read, changes: { ...read.changes } };
 };
+/** The items without the server's own objects, which resolving sends back. */
+const completed = (raw: unknown) => {
+  const { items, incomplete } = shape.completion(raw);
+  return { items: items.map(({ raw: _, ...item }) => item), incomplete };
+};
 /** What is no range: each form leaves out the range, or the entry that needs one. */
 const noRange = { start: at(0, 1), end: { line: 0, character: -1 } };
 
@@ -79,7 +84,7 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
   completion: [
     [
       "a list: every field that fits, each on its own",
-      shape.completion([
+      completed([
         {
           label: "map",
           kind: 3,
@@ -90,6 +95,10 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
           insertText: "never, beside an edit",
           textEdit: { range: R, newText: "map " },
           commitCharacters: [".", 1, "("],
+          additionalTextEdits: [
+            { range: R, newText: "import" },
+            { range: noRange, newText: "" },
+          ],
         },
         {
           label: "all wrong but the label",
@@ -101,6 +110,7 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
           insertText: 3,
           textEdit: "no",
           commitCharacters: "no",
+          additionalTextEdits: { range: R, newText: "" },
         },
         { label: 1 },
         "no",
@@ -117,6 +127,7 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
             filterText: "f",
             sortText: "s",
             commitCharacters: [".", "("],
+            additionalTextEdits: [{ range: R, newText: "import" }],
           },
           { label: "all wrong but the label", insertText: "all wrong but the label" },
         ],
@@ -125,7 +136,7 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
     ],
     [
       "a CompletionList: snippets as text, an InsertReplaceEdit's replace range",
-      shape.completion({
+      completed({
         isIncomplete: true,
         items: [
           { label: "f", insertText: `f(\${1:x}, \${2|a,b|})$0 \\}`, insertTextFormat: 2 },
@@ -144,12 +155,12 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
     ],
     [
       "at most 10,000 entries",
-      shape.completion(Array.from({ length: 10_001 }, () => ({ label: "a" }))).items.length,
+      completed(Array.from({ length: 10_001 }, () => ({ label: "a" }))).items.length,
       10_000,
     ],
     [
       "what is neither",
-      [shape.completion(null), shape.completion({ items: 1, isIncomplete: 1 })],
+      [completed(null), completed({ items: 1, isIncomplete: 1 })],
       Array(2).fill({ items: [], incomplete: false }),
     ],
   ],

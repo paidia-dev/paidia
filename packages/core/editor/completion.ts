@@ -1,20 +1,29 @@
 /**
- * The session's completion in the editor (docs/plan.md D85): a completion
- * source that asks the model's `LspSession`.
+ * The session's completion in the editor (docs/plan.md D85, D187): a completion source that asks the
+ * model's `LspSession`.
+ *
+ * An item may change the document elsewhere too, such as an import at its start. Those edits are made
+ * with the name, in one step, or right after it if the server gives them only when asked
+ * (`completionItem/resolve`); the item chosen in the list is asked for ahead. They touch the reader's
+ * code alone: if one reaches hidden code, text that changed since or the name itself, none is made,
+ * and the name goes in without them.
  */
 import {
   type Completion,
   type CompletionContext,
   type CompletionResult,
   type CompletionSource,
+  pickedCompletion,
   startCompletion,
 } from "@codemirror/autocomplete";
-import { EditorState, type Extension } from "@codemirror/state";
+import { EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { type EditorView, ViewPlugin } from "@codemirror/view";
+import type { Position, Range } from "../../protocol/index.ts";
+import { checkChanges, type TextChange } from "../changes.ts";
 import { justTyped } from "../editor.ts";
 import { render } from "../queries/markup.ts";
 import type { CompletionItem } from "../queries/shape.ts";
-import { linkOf, positionOf } from "./link.ts";
+import { linkOf, positionOf, type SessionLink, sessionSetup } from "./link.ts";
 
 /** CodeMirror's completion type for LSP's `CompletionItemKind`. */
 const TYPES: Record<number, string> = {
@@ -42,44 +51,95 @@ const TYPES: Record<number, string> = {
 
 const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|\-/]/g, "\\$&");
 
+/** `changes` in the document's order; undefined if one is not in the reader's code, or two overlap. */
+function possible(state: EditorState, changes: readonly TextChange[]): TextChange[] | undefined {
+  const start = state.facet(sessionSetup)?.codeStart ?? 0;
+  // Stable: what goes in where the name starts comes before it.
+  const all = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
+  try {
+    checkChanges(all, state.doc.length);
+  } catch {
+    return undefined;
+  }
+  return all.some((c) => c.from < start) ? undefined : all;
+}
+
+/** Puts the name in, with what its item changes `besides` if that is possible; the cursor goes after the name. */
+export function accepted(
+  state: EditorState,
+  name: TextChange,
+  besides: readonly TextChange[],
+): TransactionSpec {
+  const all = possible(state, [...besides, name]) ?? [name];
+  const length = (c: TextChange) => state.toText(c.insert).length;
+  const moved = all
+    .slice(0, all.indexOf(name))
+    .reduce((sum, c) => sum + length(c) - (c.to - c.from), 0);
+  return {
+    changes: all,
+    selection: { anchor: name.from + moved + length(name) },
+    scrollIntoView: true,
+    userEvent: "input.complete",
+  };
+}
+
+/** `item`, for the list asked for after `word` in the text of `version`. */
 function toCompletion(
   item: CompletionItem,
-  view: EditorView,
-  at: { from: number; to: number },
+  link: SessionLink,
+  word: Range,
   version: number,
 ): Completion {
-  const link = linkOf(view);
-  const range =
-    item.range && link
-      ? {
-          from: link.place(version, item.range.start, 1),
-          to: link.place(version, item.range.end, -1),
-        }
-      : undefined;
-  const replaces =
-    range && range.from !== null && range.to !== null && range.to >= range.from
-      ? { from: range.from, to: range.to }
-      : undefined;
-  const documentation = item.documentation;
+  const { session } = link;
+  const { detail, range, insertText: insert } = item;
+  const { sortText, filterText = item.label } = item;
+  /** The item with what the server gives only when asked for it, once it is here. */
+  let got = session.resolvesCompletion ? undefined : item;
+  let asked: Promise<CompletionItem> | undefined;
+  const whole = () => (asked ??= session.resolveCompletion(item).then((it) => (got = it)));
+
+  /** What the item changes elsewhere, placed in the document as it is now. */
+  const besides = (): TextChange[] => {
+    const changes = link.placeEdits(version, (got ?? item).additionalTextEdits ?? []) ?? [];
+    // LSP does not say which text an edit given later counts from. Before the name it is the same text.
+    const start = link.place(version, word.start, -1) ?? 0;
+    return got !== item && changes.some((c) => c.to > start) ? [] : changes;
+  };
+
+  const apply = (view: EditorView, completion: Completion, from: number, to: number): void => {
+    // The server's own range, with what was typed in it since; else the word before the cursor.
+    const first = (range && link.place(version, range.start, -1)) ?? from;
+    const last = (range && link.place(version, range.end, 1)) ?? to;
+    const name = { from: first, to: Math.max(first, last), insert };
+    const waits = !got && !item.additionalTextEdits;
+    view.dispatch({
+      ...accepted(view.state, name, besides()),
+      annotations: pickedCompletion.of(completion),
+    });
+    if (waits)
+      void whole().then(() => {
+        if (linkOf(view) !== link || view.state.readOnly) return;
+        const changes = possible(view.state, besides());
+        if (changes?.length) view.dispatch({ changes, userEvent: "input.complete" });
+      });
+  };
+  const same = (a: Position, b: Position) => a.line === b.line && a.character === b.character;
+  const ofWord = !range || (same(range.start, word.start) && same(range.end, word.end));
+
   return {
-    label: item.label,
-    ...(item.detail ? { detail: item.detail } : {}),
+    label: filterText,
+    ...(filterText === item.label ? {} : { displayLabel: item.label }),
+    ...(sortText ? { sortText } : {}),
+    ...(detail ? { detail } : {}),
     ...(item.kind !== undefined && TYPES[item.kind] ? { type: TYPES[item.kind] as string } : {}),
-    // A server's own range replaces what it says; else the word before the cursor.
-    apply:
-      replaces && (replaces.from !== at.from || replaces.to !== at.to)
-        ? (v: EditorView) => {
-            v.dispatch({
-              changes: { ...replaces, insert: item.insertText },
-              selection: { anchor: replaces.from + item.insertText.length },
-              userEvent: "input.complete",
-            });
-          }
-        : item.insertText,
-    ...(documentation
+    // As a text CodeMirror drops an item it has twice.
+    apply: got && ofWord && !item.additionalTextEdits ? insert : apply,
+    ...(item.documentation || !got
       ? {
           info: async () => {
-            const { nodes } = await render([documentation], link?.session.foreignMarkup() ?? false);
+            const { documentation } = await whole();
+            if (!documentation) return null;
+            const { nodes } = await render([documentation], session.foreignMarkup());
             const dom = document.createElement("div");
             dom.className = "cm-lsp-documentation";
             if (nodes) dom.append(nodes);
@@ -107,12 +167,16 @@ export function sessionCompletion(): CompletionSource {
       ...(triggered && !context.explicit ? { triggerCharacter: before } : {}),
       explicit: context.explicit,
     });
-    if (context.aborted || answer.items.length === 0) return null;
+    if (context.aborted) return null;
     const from = word && word.from !== word.to ? word.from : context.pos;
-    const at = { from, to: context.pos };
+    if (answer.items.length === 0)
+      // If the reader typed on meanwhile, CodeMirror asks again after an outdated list, not after null.
+      return view.state.doc === context.state.doc ? null : { from, options: [] };
+    const { doc } = context.state;
+    const range = { start: positionOf(doc, from), end: positionOf(doc, context.pos) };
     return {
       from,
-      options: answer.items.map((i) => toCompletion(i, view, at, version)),
+      options: answer.items.map((i) => toCompletion(i, link, range, version)),
       // A partial list is asked again as the word grows.
       ...(answer.incomplete ? {} : { validFor: new RegExp(`^[\\w${escapeRegExp(wordChars)}]*$`) }),
     };

@@ -48,9 +48,15 @@ export interface CompletionItem {
   insertText: string;
   /** The range `insertText` replaces, when the server says (one range, in this document). */
   range?: Range;
+  /** What the word typed is matched with, in place of the label. */
   filterText?: string;
+  /** What the server orders its items by, in place of the label. */
   sortText?: string;
   commitCharacters?: string[];
+  /** What else it changes in the document, such as the import that the name needs. */
+  additionalTextEdits?: TextEdit[];
+  /** For `completionItem/resolve`: the server's own object. */
+  raw: Record<string, unknown>;
 }
 
 export interface CompletionAnswer {
@@ -314,6 +320,9 @@ export function snippetText(snippet: string): string {
   return parts.join("");
 }
 
+const textEdit: Read<TextEdit> = fields({ range, newText: text });
+export const textEdits = each(textEdit);
+
 const completionItem = fields(
   { label: text },
   {
@@ -323,18 +332,20 @@ const completionItem = fields(
     filterText: words,
     sortText: words,
     commitCharacters: some(text),
+    additionalTextEdits: some(textEdit),
     insertText: text,
     insertTextFormat: fits(literal(2)),
     // `InsertReplaceEdit` has `replace` and `insert`; the replace range is what a word replaced means.
     textEdit: fields({}, { newText: text, range, replace: range }),
   },
-  ({ insertText, insertTextFormat, textEdit, ...item }): CompletionItem => {
+  ({ insertText, insertTextFormat, textEdit, ...item }, raw): CompletionItem => {
     const inserted = textEdit?.newText ?? insertText ?? item.label;
     const replaced = textEdit?.range ?? textEdit?.replace;
     return {
       ...item,
       insertText: insertTextFormat ? snippetText(inserted) : inserted,
       ...(replaced ? { range: replaced } : {}),
+      raw,
     };
   },
 );
@@ -345,6 +356,16 @@ const completionList = fields(
 );
 export const completion = (raw: unknown): CompletionAnswer =>
   completionList(Array.isArray(raw) ? { items: raw } : raw) ?? { items: [], incomplete: false };
+
+/** `item` with what the server's answer to `completionItem/resolve` may add: LSP lets it change nothing else. */
+export function resolvedCompletion(item: CompletionItem, raw: unknown): CompletionItem {
+  const { documentation, additionalTextEdits } = completionItem(raw) ?? {};
+  return {
+    ...item,
+    ...(documentation ? { documentation } : {}),
+    ...(additionalTextEdits ? { additionalTextEdits } : {}),
+  };
+}
 
 const parameter = fields(
   { label: fits(union([string(), tuple([whole, whole])])) },
@@ -408,9 +429,6 @@ export const inlayHints = each<InlayHintAnswer>(
     { kind: uint, paddingLeft: yes, paddingRight: yes },
   ),
 );
-
-const textEdit: Read<TextEdit> = fields({ range, newText: text });
-export const textEdits = each(textEdit);
 
 const documentEdit = fields({ textDocument: fields({ uri: text }), edits: list(textEdit) });
 export const workspaceEdit = fields(

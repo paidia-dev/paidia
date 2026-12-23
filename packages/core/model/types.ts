@@ -83,6 +83,11 @@ export interface CompletionItem {
   sortText?: string;
   /** The text `insertText` replaces, when the server says (in the reader's code). */
   range?: CodeRange;
+  /**
+   * What else the item changes in the code as it was when asked, such as the import that the name
+   * needs (D187). Not there if the server has no such change, or gives it only for one item at a time.
+   */
+  changes?: readonly TextChange[];
 }
 
 export interface SignatureHelp {

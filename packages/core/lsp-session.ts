@@ -88,7 +88,12 @@ function clientCapabilities(): Obj {
       hover: { dynamicRegistration: false, contentFormat: markdown },
       completion: {
         dynamicRegistration: false,
-        completionItem: { snippetSupport: false, documentationFormat: markdown },
+        completionItem: {
+          snippetSupport: false,
+          documentationFormat: markdown,
+          // Not `detail`: the list shows it, so it comes with the list.
+          resolveSupport: { properties: ["documentation", "additionalTextEdits"] },
+        },
         contextSupport: true,
       },
       signatureHelp: {
@@ -640,7 +645,30 @@ export class LspSession {
       },
       this.capabilities.completion,
     );
-    return shape.completion(raw);
+    const { items, incomplete } = shape.completion(raw);
+    return { items: items.map((item) => this.#editsShown(item)), incomplete };
+  }
+
+  /** `item` without its edits elsewhere if one reaches the hidden text after the code (D152). */
+  #editsShown({ additionalTextEdits, ...item }: shape.CompletionItem): shape.CompletionItem {
+    return additionalTextEdits && this.showsAll(additionalTextEdits)
+      ? { ...item, additionalTextEdits }
+      : item;
+  }
+
+  /** Whether the server gives an item's documentation, or its edits elsewhere, only when asked for that item. */
+  get resolvesCompletion(): boolean {
+    return obj(this.#connection.server["completionProvider"])?.["resolveProvider"] === true;
+  }
+
+  /** `item` with what the server gives only when asked for it; as it is, if the server says nothing. */
+  async resolveCompletion(item: shape.CompletionItem): Promise<shape.CompletionItem> {
+    if (this.#closed || this.#connection.closed || !this.resolvesCompletion) return item;
+    // The server's own item, sent back whole.
+    const raw = await this.#answer(METHOD.completionResolve, item.raw as { label: string }).catch(
+      () => undefined,
+    );
+    return this.#editsShown(shape.resolvedCompletion(item, raw));
   }
 
   /** The characters after which completion or signature help opens by itself. */

@@ -141,7 +141,9 @@ and `const lsp = await pg.feature("lsp")`, then `lsp.hover(at)`, `lsp.complete(a
 `lsp.signatureHelp(at)`, `lsp.definition(at)`, `lsp.references(at)`, `lsp.highlights(at)`,
 `lsp.foldingRanges()`, `lsp.inlayHints()`, `lsp.codeActions(range)`, `lsp.format()`, `lsp.rename(at, name)`
 and `await lsp.diagnosticsSettled()` (the server's diagnostics for the document as it is now).
-Positions are in the reader's code; an edit that reaches hidden code is refused. A query asks only
+Positions are in the reader's code; an edit that reaches hidden code is refused. An item of
+`lsp.complete(at)` has `changes`, such as the import its name needs, if the server gives them with the
+list: `pg.applyChanges()` makes them with the name (D187). A query asks only
 what the server offers (`snapshot.capabilities`, all false until it is ready) and
 answers nothing before the engine runs. After a run, the first query starts a server that waits for the
 reader to turn to the editor (D178), and waits for it; so a page that lists the server's problems after each run calls

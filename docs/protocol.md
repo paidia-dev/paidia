@@ -412,7 +412,8 @@ so the playground that starts it decides. What a program prints is not translate
 
 The editor and the model ask only what the server's `initialize` result offers, in LSP's own
 terms, and announce what they can take (`prepareSupport` for rename, `resolveSupport` for a
-code action's `edit`, `workspace.applyEdit`): `textDocument/hover`, `completion`,
+code action's `edit` and for a completion's `documentation` and `additionalTextEdits`,
+`workspace.applyEdit`): `textDocument/hover`, `completion` (and `completionItem/resolve`),
 `signatureHelp`, `definition`, `references`, `documentHighlight`, `foldingRange`, `inlayHint`,
 `semanticTokens/full`, `formatting` and `rangeFormatting`, `prepareRename` and `rename`,
 `codeAction` (and `codeAction/resolve`). Positions are UTF-16. An edit applies only to the
@@ -421,6 +422,16 @@ operation refuses the whole answer, and a code action that only runs a `command`
 offered. A server's edit is the reader's edit in the undo history, but it is not typing (it
 does not change who wrote the code, docs/plan.md D115). Read-only code refuses format,
 rename and code actions.
+
+**Completion** (D187). The editor lists the items by how well `filterText` matches the word typed, then
+by `sortText`; the label stands in for either. Send the import that a name needs as the item's
+`additionalTextEdits`: the editor makes them with the name, as one step of the undo history. If they
+cost too much for a whole list, offer `completionProvider.resolveProvider: true` and give them, and the
+documentation, in the answer to `completionItem/resolve`: the editor asks for the item chosen in the
+list, and makes edits that come after the reader took it as a second step. Such an edit must lie before
+the name, as LSP does not say which text its place counts from. When an edit reaches hidden code, text
+that changed since or the name itself, the name goes in without any of them. `detail` stays in the
+list: it is not resolved.
 
 ### 4.2 Documents
 
