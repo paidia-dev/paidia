@@ -728,8 +728,7 @@ export function inspect(by: unknown, now = performance.now()): Press | string {
         return "a command not from a trusted click in this task";
       // The command names the act: a site's own button with `command="--run"` needs no attribute.
       const name = g.command ? Reflect.apply(g.command, event, []) : undefined;
-      const act: Act | undefined =
-        name === "--run" ? "run" : name === "--activate" ? "activate" : undefined;
+      const act: Act | undefined = name === "--run" ? "run" : undefined;
       // A click a label forwarded, or a held key gave, names no act, through a command neither.
       press =
         act && click.refused === undefined

@@ -142,7 +142,6 @@ export function attributesOf<T extends AttributeTable>(
 
 /** What each built-in control's command does (`command="--<name>"`); every built-in control has one. */
 const COMMAND_DOC: Readonly<Record<string, string>> = {
-  activate: "Activates.",
   "code-actions":
     "Lists the language server's code actions at the cursor. On a foreign document, only on a press that names `activate`, as `--step`.",
   copy: 'Copies the code to the clipboard; the playground\'s live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s.',
@@ -157,8 +156,6 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   keymap: "Turns the Vim keys on or off.",
   pin: "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
   redo: "Takes the step again that `--undo` took back.",
-  refresh:
-    "Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless the button pressed carries `data-pg-act`.",
   rename:
     "Opens the box for the new name of the name at the cursor. On a foreign document, only on a press that names `activate`, as `--step`.",
   "rerun-session":
@@ -166,7 +163,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   reset: "Resets, always: a Reset is undone by `--undo-reset`.",
   "reset-session":
     "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
-  run: "Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates.",
+  run: "Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates. The one command that names the reader's act: another admits no foreign document unless the button pressed carries `data-pg-act`.",
   solution:
     "Opens the exercise's solution, or closes it (D172); nothing where the page wrote none.",
   step: 'Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. On a foreign document it steps only on a press that names `activate`: the toolbar\'s button, a `<paidia-control>`, or a button with `data-pg-act="activate"`; never on a key.',
@@ -612,8 +609,6 @@ export const API: ElementApi[] = [
         "",
         "The button that puts the solution in the editor, and until the code changes again takes it back.",
       ),
-      m("activate", "", "The Activate button, where the page names `activate` in `toolbar`."),
-      m("activate-label", "", "Activate's label."),
       m(
         "copy",
         "",
@@ -794,8 +789,6 @@ export const API: ElementApi[] = [
       m("redo-label", "", "Replaces Redo's label."),
       m("edit-icon", "", "An icon before Edit's label."),
       m("edit-label", "", "Replaces Edit's label."),
-      m("activate-icon", "", "An icon before Activate's label."),
-      m("activate-label", "", "Replaces Activate's label."),
       m("pin-icon", "", "An icon before Pin's label."),
       m("pin-label", "", "Replaces Pin's label."),
       m("format-icon", "", "An icon before Format's label."),
@@ -838,12 +831,12 @@ export const API: ElementApi[] = [
     tag: "paidia-control",
     className: "PaidiaControl",
     summary:
-      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Undo reset, Undo, Redo, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
+      "One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives.",
     attributes: attributesOf(CONTROL_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to control.",
       name: `The control: a built-in's name (${CONTROL_NAMES}) or one the site defined with \`defineControl\`.`,
       output:
-        "The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none.",
+        "The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none.",
       unstyled: "Leaves out the default look; what function needs stays.",
       load: LOAD_DOC,
     }),
@@ -900,10 +893,6 @@ export const API: ElementApi[] = [
       m("rename-label", "", "Rename's label."),
       m("code-actions", "", "The Code actions button."),
       m("code-actions-label", "", "Code actions' label."),
-      m("activate", "", "The Activate button."),
-      m("activate-label", "", "Activate's label."),
-      m("refresh", "", "The Refresh button."),
-      m("refresh-label", "", "Refresh's label."),
       m("pin", "", "The Pin button: holds an output's result to compare later ones with."),
       m("pin-label", "", "Pin's label."),
       m("examples", "", "The examples menu."),
@@ -979,10 +968,12 @@ export const API: ElementApi[] = [
       m("indicator-track", "", "The indicator's ring behind the arc."),
       m("indicator-arc", "", "The indicator's arc."),
       m("indicator-cross", "", "The indicator's mark for a failure."),
-      m("run", "", "The Run button."),
-      m("run-label", "", "Run's label."),
-      m("refresh", "", "The Refresh button of an output that runs on demand."),
-      m("refresh-label", "", "Refresh's label."),
+      m(
+        "run",
+        "",
+        "The Run button; it says Refresh for outputs that are computed on demand alone.",
+      ),
+      m("run-label", "", "Its label."),
       m("stop", "", "The Stop button, while a run is in progress."),
       m("stop-label", "", "Stop's label."),
       m("status", "", "A line of status: why a run failed or timed out."),
@@ -1015,9 +1006,7 @@ export const API: ElementApi[] = [
     ],
     slots: [
       m("run-icon", "", "An icon or any content before Run's label."),
-      m("run-label", "", "Replaces Run's label; its name stays the words."),
-      m("refresh-icon", "", "An icon before Refresh's label."),
-      m("refresh-label", "", "Replaces Refresh's label."),
+      m("run-label", "", "Replaces Run's label, and Refresh's; its name stays the words."),
       m("stop-icon", "", "An icon before Stop's label."),
       m("stop-label", "", "Replaces Stop's label."),
     ],

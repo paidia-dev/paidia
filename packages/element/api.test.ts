@@ -143,8 +143,6 @@ describe("the elements' documented API", () => {
     "undo-reset",
     "undo",
     "redo",
-    "activate",
-    "refresh",
     "edit",
     "pin",
     "format",

@@ -90,8 +90,6 @@ export interface DrawnControl {
 /** The class a control's button carries: the look it shares with the built-in buttons. */
 const CLASS: Record<string, string> = {
   run: "pg-run",
-  activate: "pg-run",
-  refresh: "pg-run",
   stop: "pg-stop",
   reset: "pg-reset",
   edit: "pg-reset pg-edit",
@@ -136,24 +134,21 @@ export const standsIn = (name: string, names: readonly string[]): boolean =>
  */
 const KEEPS_FOCUS: ReadonlySet<string> = new Set(["undo", "redo"]);
 
-/** The controls that start a run, and cannot be pressed while it goes on. */
-const RUNS: ReadonlySet<string> = new Set(["run", "activate", "refresh"]);
-
 /**
  * Hint too keeps the focus it has at its last press (D172), and Run during its run (D185), but a
  * press gives them the focus.
  */
-const SAYS_DISABLED: ReadonlySet<string> = new Set([...KEEPS_FOCUS, ...RUNS, "hint"]);
+const SAYS_DISABLED: ReadonlySet<string> = new Set([...KEEPS_FOCUS, "run", "hint"]);
 
 /**
- * A Stop that goes with its run gives the focus it has to the button that starts one (D185): a toolbar
- * calls this before it takes from the page what no longer applies.
+ * A Stop that goes with its run gives the focus it has to Run (D185): a toolbar calls this before it
+ * takes from the page what no longer applies.
  */
 export function passFocus(drawn: ReadonlyMap<string, DrawnControl>): void {
   const stop = drawn.get("stop");
   if (!stop?.hidden || !stop.node.matches(":focus")) return;
-  const next = [...RUNS].map((name) => drawn.get(name)).find((other) => other && !other.hidden);
-  next?.node.focus({ preventScroll: true });
+  const run = drawn.get("run");
+  if (run && !run.hidden) run.node.focus({ preventScroll: true });
 }
 
 export function drawControl(
@@ -203,7 +198,8 @@ function drawButton(
       type: "button",
       class: CLASS[name] ?? "pg-reset",
       part,
-      "aria-keyshortcuts": shortcutOf(name),
+      // The key presses the playground's own control, not one for some of its outputs.
+      "aria-keyshortcuts": env.facts().output === undefined ? shortcutOf(name) : undefined,
       onclick: (event: MouseEvent) => {
         // As it was drawn when it was pressed.
         if (button.getAttribute("aria-disabled") === "true") return;
@@ -226,7 +222,7 @@ function drawButton(
   if (KEEPS_FOCUS.has(name))
     button.addEventListener("mousedown", (event) => event.preventDefault());
   // It keeps the focus after a run: Enter held down is one press, not a run after a run.
-  if (RUNS.has(name))
+  if (name === "run")
     button.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && event.repeat) event.preventDefault();
     });

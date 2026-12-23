@@ -62,8 +62,8 @@ export interface ControlLanguage {
 /**
  * What a control's `state` and `press` read: the model's snapshot (D117: the package, the
  * read-only flag, the keymap and the example count are keys of it), and the one output a
- * control acts on, which only the view that draws it knows (a `<paidia-output>`'s Run,
- * Refresh, Stop); else the playground's own. All plain data, so a test builds one by hand.
+ * control acts on, which only the view that draws it knows (a `<paidia-output>`'s Run and
+ * Stop); else the playground's own. All plain data, so a test builds one by hand.
  */
 export type ControlSnapshot = Pick<
   PlaygroundSnapshot,
@@ -134,7 +134,7 @@ export interface Control {
    */
   readonly command?: true;
   /**
-   * Its press starts the package's workers (Run, Activate, Refresh): when the pointer or the focus
+   * Its press starts the package's workers (Run): when the pointer or the focus
    * comes to the control, the engine's code may be fetched before the press (D141). Nothing else
    * loads then: no package file, frame or connection.
    */

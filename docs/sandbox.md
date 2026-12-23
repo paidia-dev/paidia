@@ -131,11 +131,11 @@ is pressed before the release: a foreign text that comes between the two is not 
 one by a tap that began beside a button the page then moved under the finger, and the output
 says that the run was refused. `click()`, `dispatchEvent`, an object that
 looks like an event, a `Proxy` of one and an event from another frame's realm do not count.
-Only a press on a control that names the act admits a foreign document: the toolbar's Run and
-Activate, the notice's buttons, a site's button with `command="--run"` or `--activate` (or
-`data-pg-act`), and the chord Mod+Enter in the editor. The buttons that ask for a check (Step and
-its two neighbours, Format, Rename, Code actions) name `activate`: their press admits the document
-for the language server, not for a run. The control pressed names the act: the
+Only a press on a control that names the act admits a foreign document: the toolbar's Run, the
+notice's buttons, a site's button with `command="--run"` (or `data-pg-act`), and the chord Mod+Enter
+in the editor. The buttons that ask for a check (Run where the language has nothing to run and says
+Activate, Step and its two neighbours, Format, Rename, Code actions) name `activate`: their press
+admits the document for the language server, not for a run. The control pressed names the act: the
 first button or `<paidia-control>` on the event's path, before any field, editor or playground; an
 element around it, or around a playground, names nothing. A click the browser gives a button for
 the reader's press of something else names no act and no remote's host: a click on the button's

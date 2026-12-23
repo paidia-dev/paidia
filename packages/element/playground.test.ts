@@ -42,7 +42,7 @@ describe("the control a command presses", () => {
   defineControl({ name: "acme.cmd", command: true, state, press: () => {} });
 
   it("is any built-in control's, by its name after two hyphens", () => {
-    for (const name of ["run", "activate", "stop", "reset", "edit", "format", "copy", "download"])
+    for (const name of ["run", "stop", "reset", "edit", "format", "copy", "download"])
       expect(commandControl(`--${name}`)).toBe(name);
   });
 

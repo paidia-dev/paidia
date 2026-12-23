@@ -13,6 +13,7 @@
 | Before | Now | `sed` |
 |---|---|---|
 | the control `diff`: `toolbar="run diff"`, `<paidia-control name="diff">`, `command="--diff"`, `::part(diff)`, `slot="diff-label"` | `pin` in each. The attribute `diff` and `feature("diff")` keep their name | none |
+| the controls `activate` and `refresh`, with their commands, parts and slots | `run`: it says Refresh for an output that is computed on demand alone, and Activate where the language has nothing to run. Their parts and slots are `run`, `run-label`, `run-icon`. `playground.activate()` is as before | none |
 
 ## The language server comes with the editor (D178)
 
@@ -110,7 +111,7 @@
 | `el.openKey(key)` | `(await (await el.ready).feature("storage")).openKey(key, fallback)`: `fallback` is the program where nothing is kept under `key` | none |
 | `el.packageExamples()` | `(await (await el.ready).feature("examples")).list()` | none |
 | `command="--stop"` stopped the runs and the engine | it presses the Stop control: the run in progress stops and the engine stays. `el.stop()` still lets the engine go | none |
-| ten commands (`--run`, `--activate`, `--stop`, `--reset`, `--edit` and five more); `--run` on a check-only package ran nothing | every built-in control is a command (`--refresh`, `--diff`, `--keymap` too), and a site's control is one if its definition says `command: true`; `--run` presses Run, which activates a check-only package | none |
+| ten commands (`--run`, `--activate`, `--stop`, `--reset`, `--edit` and five more); `--run` on a check-only package ran nothing | every built-in control is a command (`--pin`, `--keymap` too), and a site's control is one if its definition says `command: true`; `--run` presses Run, which activates a check-only package | none |
 | the element dispatched four events of the model (`playground-items`, `-state`, `-diagnostics`, `-link`) | it dispatches every event of the model: `playground-input` and each event a site's feature emits too; `preventDefault()` on a cancelable one cancels it for the feature | none |
 | `:state()` held the model's states and the element's own | it also holds each state a feature holds (a site's: `:state(acme--graded)`) | none |
 | `<paidia-control>` and `<paidia-items>` named the same model again in `playground-bind` when they were made again for it | each view names a model once, as `<paidia-output>` did | none |
@@ -291,7 +292,7 @@ stays AGPL-3.0-or-later and `templates/` 0BSD.
 | The line `part="status"` above the code: the download, the start, the language server | an indicator beside Run (`part="indicator"`, with `indicator-track`, `-arc`, `-cross`); `status` is one line below the code, only for a failure of the package, the engine or the language server that no output shows (a run's failure is in its output only) |
 | The running line (`pg-status-running`) in an output | the indicator (in the toolbar, or the pane's own with `controls`) |
 | `::part(status)` styled to place or hide the download line | `::part(indicator)` |
-| The message keys `runSized` and `activateSized` ("Run ({name}, {size})") | `downloadSize` ("({size})": the language is not in the visible words), in its own part `run-size`; Run's label is `run` or `activate`; its name and tooltip are `downloadWords` ("Run: downloads Echo, 2.8 MB") |
+| The message keys `runSized` and `activateSized` ("Run ({name}, {size})") | `downloadSize` ("({size})": the language is not in the visible words), in its own part `run-size`; Run's label is `run`, `refresh` or `activate`; its name and tooltip are `downloadWords` ("Run: downloads Echo, 2.8 MB") |
 | Run's, Stop's and Reset's text as one text node | `<part>-label` and, for Run, `<part>-size`; slots `run-icon`, `run-label`, `stop-icon`, `stop-label`, `reset-icon`, `reset-label` (`refresh-…` of an output) |
 | A page's text children of the element that fill a slot were part of plain-text code | children with a `slot` attribute are not code |
 | Run's label turned into "Loading…" while the package loaded; the message key `loading` | Run keeps its label, is disabled and `aria-busy`; the indicator carries the words; `loading` is gone and `loadingLanguage` is speech only |
@@ -520,7 +521,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `@codemirror/lint`, a dependency of `@paidia/core` | gone (D169): a site that imports it names it in its own `package.json` | none: `npm install @codemirror/lint` |
 | F8, Shift+F8, Ctrl/⌘+Shift+M and Ctrl/⌘+F with the focus in the code: a site's `keymap.of()` in `editorExtensions`, else the browser | the editor's: the problems and the search in the code (D169); a control's `key` wins, and a site's keymap with `Prec.high` | none: `Prec.high(keymap.of([…]))` |
 | `--pg-highlight-read` and `--pg-highlight-write` were the ground of the other places of the name at the cursor | they are the colour of a ring around them (D185). A value with little opacity can hardly be seen: set a full colour, or leave the token out for the accent | none |
-| Run, Activate and Refresh had the attribute `disabled` during a run | they are `aria-disabled` and keep the focus (D185); `disabled` is there when the whole playground is disabled. A test that presses Run waits for `:not([aria-disabled="true"])` | `s/::part(run):disabled/:state(running)::part(run)/g` |
+| Run had the attribute `disabled` during a run | it is `aria-disabled` and keeps the focus (D185); `disabled` is there when the whole playground is disabled. A test that presses Run waits for `:not([aria-disabled="true"])` | `s/::part(run):disabled/:state(running)::part(run)/g` |
 | selected code kept the colours of its syntax | it is black, or white on a dark page: they were too faint there (D185). `--pg-selection-fg` sets the colour; a share of `currentColor` is black in Chromium | none |
 | the tints of marks, bands and linked code were strong enough to be the only sign | they are 6 or 8 % of a colour, and a bar, a line or a number tells each (D185). A sheet that hides the sign brings the stronger tint back with its token (`--pg-mark`, `--pg-ins`, `--pg-del`, `--pg-band-1`, …) and checks the contrast | none |
 | an output's pane had its padding alone above the items | with items it is 10 px taller, for the line that says the output may be out of date (D185); `::part(outdated) { display: none }` takes line and place away | none |

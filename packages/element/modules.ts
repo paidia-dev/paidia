@@ -295,7 +295,7 @@ export const MODULES = {
     reach: "page",
   },
   "pane-toolbar": {
-    holds: "the toolbar of `<paidia-output controls>`: title, indicator, Run, Refresh, Stop",
+    holds: "the toolbar of `<paidia-output controls>`: title, indicator, Run, Stop",
     by: ["`controls` on `<paidia-output>`"],
     loads: "use",
     needs: ["pane"],

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The toolbar of an output on its own (`<paidia-output controls>`, docs/plan.md D40, D106, D126):
- * its title, the indicator, and Run, Refresh and Stop for this output. While it runs the indicator
+ * its title, the indicator, and Run (Refresh, where it is computed on demand) and Stop for this output. While it runs the indicator
  * names the step in its tooltip, and after 5 s the time passed. A pane of an output's parts or of
  * several outputs has the same one toolbar for all it shows (D174).
  */
@@ -18,7 +18,7 @@ export interface PaneToolbar {
   destroy(): void;
 }
 
-const NAMES = ["run", "refresh", "stop"] as const;
+const NAMES = ["run", "stop"] as const;
 
 /** What a pane shows, as its toolbar needs it. */
 export interface PaneSubject {

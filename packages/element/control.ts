@@ -1,7 +1,6 @@
 /**
  * `<paidia-control>`'s implementation (docs/plan.md D116, D118): one control of a playground
- * (`name`: `run`, `stop`, `reset`, `activate`, `refresh`, `keymap`, `examples`, `edit`, or a
- * `defineControl` name) wherever the page puts it. The playground is the `playground` property
+ * (`name`: a built-in's, such as `run` or `copy`, or a `defineControl` name) wherever the page puts it. The playground is the `playground` property
  * (an element or a model), else the `<paidia-playground>` that `for` names in the control's root,
  * else the one it is inside.
  *

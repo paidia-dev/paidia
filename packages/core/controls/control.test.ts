@@ -119,12 +119,11 @@ describe("the built-in definitions", () => {
   test("the controls whose press starts the workers say so (D141)", () => {
     expectTypeOf<Control["starts"]>().toEqualTypeOf<true | undefined>();
     const starting = CONTROLS.filter((row) => "starts" in row && row.starts === true);
-    expect(starting.map((row) => row.name)).toEqual(["activate", "refresh", "run"]);
+    expect(starting.map((row) => row.name)).toEqual(["run"]);
   });
 
   test("one table names every built-in control, none with a dot, and each message key exists", () => {
     expect(CONTROLS.map((row) => row.name)).toEqual([
-      "activate",
       "code-actions",
       "copy",
       "download",
@@ -136,7 +135,6 @@ describe("the built-in definitions", () => {
       "keymap",
       "pin",
       "redo",
-      "refresh",
       "rename",
       "rerun-session",
       "reset",
@@ -208,30 +206,25 @@ describe("the built-in definitions", () => {
   test("a package with nothing to run has Activate until its server runs", () => {
     const check = snap({ declared: [{ id: "check", triggers: ["change"] }] });
     expect(stateOf("run", check).label).toBe("Activate");
-    expect(stateOf("activate", check).label).toBe("Activate");
     const served = snap({
       declared: [{ id: "check", triggers: ["change"] }],
       state: { server: "ready", engine: "ready" },
     });
     expect(stateOf("run", served).hidden).toBe(true);
-    expect(stateOf("activate", served).hidden).toBe(true);
-    expect(stateOf("activate", snap()).hidden).toBe(true);
   });
 
   test("a package whose outputs are all on demand has Run, which runs them (D157)", async () => {
     const demand = snap({ declared: [{ id: "goals", triggers: ["demand"] }] });
     expect(stateOf("run", demand)).toMatchObject({ label: "Run", act: "run" });
-    expect(stateOf("activate", demand).hidden).toBe(true);
     const { pg, calls } = fakePlayground();
     await controlNamed("run")?.press?.(pg, PRESS, demand);
     expect(calls).toEqual([["run", undefined, { by: PRESS }]]);
   });
 
-  test("until the package's outputs are known Run says Run and runs, and Activate is not there (D106)", async () => {
+  test("until the package's outputs are known Run says Run and runs (D106)", async () => {
     const loading = snap({ declared: [], state: { package: "loading" } });
     expect(stateOf("run", loading).label).toBe("Run");
     expect(stateOf("run", loading).act).toBe("run");
-    expect(stateOf("activate", loading).hidden).toBe(true);
     const { pg, calls } = fakePlayground();
     const event = new Event("click");
     await controlNamed("run")?.press?.(pg, event, loading);
@@ -296,7 +289,7 @@ describe("the built-in definitions", () => {
     expect(calls).toEqual([["next"], ["showSolution", true]]);
   });
 
-  test("an output's own Run, Refresh and Stop", () => {
+  test("an output's own Run, which is Refresh where it is computed on demand, and Stop (D191)", () => {
     const declared = [
       { id: "a", triggers: ["run"] },
       { id: "b", triggers: ["demand"] },
@@ -305,14 +298,12 @@ describe("the built-in definitions", () => {
     const of = (output: string, running: string[] = []) =>
       snap({ declared, output, state: { engine: "ready", running } });
     expect(stateOf("run", of("a"))).toMatchObject({ label: "Run" });
-    expect(stateOf("run", of("b")).hidden).toBe(true);
     expect(stateOf("run", of("c")).hidden).toBe(true);
-    expect(stateOf("refresh", of("b")).label).toBe("Refresh");
-    expect(stateOf("refresh", of("a")).hidden).toBe(true);
+    expect(stateOf("run", of("b"))).toMatchObject({ label: "Refresh", act: "run" });
     expect(stateOf("stop", of("a")).hidden).toBe(true);
     expect(stateOf("stop", of("a", ["a"])).label).toBe("Stop");
     expect(stateOf("stop", of("a", ["b"])).hidden).toBe(true);
-    expect(stateOf("refresh", of("b", ["b"]))).toMatchObject({ disabled: true, busy: true });
+    expect(stateOf("run", of("b", ["b"]))).toMatchObject({ disabled: true, busy: true });
     // No size beside an output's own Run.
     expect(stateOf("run", snap({ declared, output: "a" })).detail).toBeUndefined();
   });
@@ -395,10 +386,7 @@ describe("the built-in definitions", () => {
       expect(run(name).state(t)).toMatchObject({ label: "Run", busy: true });
     expect(run("run.nope").state(t).hidden).toBe(true);
     // One button: Run where an output of the group runs, Refresh where none does.
-    const refresh = (output: string) => control(pg, "refresh", () => ({ output })).state(t);
-    expect(refresh("all").hidden).toBe(true);
-    expect(run("trees").state(t).hidden).toBe(true);
-    expect(refresh("trees").label).toBe("Refresh");
+    expect(run("trees").state(t).label).toBe("Refresh");
     expect(control(pg, "stop", () => ({ output: "check" })).state(t).hidden).toBe(true);
     await run("run.stdout run.stderr").press(PRESS);
     // Every output of the group, the one produced on demand too.
@@ -532,17 +520,7 @@ describe("control(pg, name)", () => {
     const { pg, calls } = fakePlayground({ snapshot: snap({ declared: [] }) });
     expect(control(pg, "run").state(t).act).toBe("activate");
     await control(pg, "run").press();
-    await control(pg, "activate").press();
-    expect(calls).toEqual([
-      ["activate", { by: "host" }],
-      ["activate", { by: "host" }],
-    ]);
-  });
-
-  test("each control that starts work names its act, as the press rule reads it", () => {
-    const { pg } = fakePlayground();
-    expect(control(pg, "run").state(t).act).toBe("run");
-    expect(control(pg, "refresh", () => ({ output: "b" })).state(t).act).toBeUndefined();
+    expect(calls).toEqual([["activate", { by: "host" }]]);
   });
 
   test("presses do what the control does, as the reader's", async () => {
@@ -551,8 +529,7 @@ describe("control(pg, name)", () => {
     await control(pg, "run").press(event);
     await control(pg, "stop", () => ({ output: "a" })).press(event);
     await control(pg, "reset").press(event);
-    await control(pg, "activate").press(event);
-    await control(pg, "refresh", () => ({ output: "b" })).press(event);
+    await control(pg, "run", () => ({ output: "b" })).press(event);
     await control(pg, "keymap", () => ({ keymap: "default" })).press(event);
     await control(pg, "keymap", () => ({ keymap: "vim" })).press(event);
     await control(pg, "edit").press(event);
@@ -560,7 +537,6 @@ describe("control(pg, name)", () => {
       ["run", undefined, { by: event }],
       ["cancel", "a"],
       ["reset", { by: event }],
-      ["activate", { by: event }],
       ["run", "b", { by: event }],
       ["setKeymap", "vim"],
       ["setKeymap", "default"],

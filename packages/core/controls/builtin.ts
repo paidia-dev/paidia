@@ -1,10 +1,10 @@
 /**
  * The built-in controls as data (docs/plan.md D116): the logic of the toolbar's buttons, one
  * definition each, and `CONTROLS`, the one table of them. Their names never contain a dot.
- * `run` is the toolbar's Run, which a package with nothing to run turns into Activate until its
- * server runs; `activate` is that button on its own, for a site that wants it apart. `edit` is
- * opt-in: no stock toolbar has it; a site adds it by name, and it is hidden while the code is
- * editable.
+ * `run` is the one button that starts work (D191): it says Run, Refresh for an output that is
+ * computed on demand alone, and Activate for a package with nothing to run, until its server runs.
+ * `edit` is opt-in: no stock toolbar has it; a site adds it by name, and it is hidden while the
+ * code is editable.
  */
 import { freeze } from "../../protocol/freeze.ts";
 import type { PlaygroundCore } from "../facade.ts";
@@ -38,14 +38,14 @@ const triggered = (s: ControlSnapshot, trigger: string) =>
   );
 
 /**
- * The outputs that make a control Run and not Refresh (D56): the playground's `run` ones, or the
+ * The outputs that make the button say Run and not Refresh (D56): the playground's `run` ones, or the
  * `demand` ones where none runs (D157); of a control that stands for some outputs, the `run` ones
  * of them.
  */
 const runOutputs = (s: ControlSnapshot) =>
   s.output === undefined ? playgroundRuns(s.language?.outputs ?? []) : triggered(s, "run");
 
-/** Outputs none of which runs, and some on demand, have Refresh in place of Run. */
+/** Outputs named of which none runs, and some are computed on demand: the button says Refresh. */
 const refreshable = (s: ControlSnapshot) =>
   runOutputs(s).length === 0 && triggered(s, "demand").length > 0;
 
@@ -73,10 +73,11 @@ export const run: Control = {
   name: "run",
   starts: true,
   key: "Mod-Enter",
-  messages: ["run", "activate", "runOn", "downloadSize", "downloadWords"],
+  messages: ["run", "refresh", "activate", "runOn", "downloadSize", "downloadWords"],
   state(s, t) {
     const own = s.output !== undefined;
-    if (own && runOutputs(s).length === 0) return hiddenState;
+    const refreshes = refreshable(s);
+    if (own && runOutputs(s).length === 0 && !refreshes) return hiddenState;
     const runs = own || runsAnything(s);
     // A check-only package's button goes once its server runs.
     if (!own && !runs && s.state.server === "ready") return hiddenState;
@@ -89,7 +90,7 @@ export const run: Control = {
     const asked = named && remote ? t("runOn", { host: remote.host }) : undefined;
     const label =
       asked === undefined
-        ? t(runs ? "run" : "activate")
+        ? t(refreshes ? "refresh" : runs ? "run" : "activate")
         : asked.includes(remote?.host ?? "")
           ? asked
           : `Run on ${remote?.host}`;
@@ -131,36 +132,6 @@ export const reset: Control = {
   state: (_s, t) => ({ label: t("reset") }),
   async press(pg, event) {
     await pg.reset({ by: event ?? "host" });
-  },
-};
-
-export const activate: Control = {
-  name: "activate",
-  starts: true,
-  messages: ["activate"],
-  state(s, t) {
-    // Until the package's outputs are known nobody can say it is check-only: `run` stands for it.
-    if (s.state.package !== "loaded" || runOutputs(s).length > 0 || s.state.server === "ready")
-      return hiddenState;
-    const busy = loading(s);
-    return { label: t("activate"), disabled: busy, busy, act: "activate" };
-  },
-  async press(pg, event) {
-    await pg.activate({ by: event ?? "host" });
-  },
-};
-
-export const refresh: Control = {
-  name: "refresh",
-  starts: true,
-  messages: ["refresh"],
-  state(s, t) {
-    if (!refreshable(s)) return hiddenState;
-    const busy = running(s) || loading(s);
-    return { label: t("refresh"), disabled: busy, busy, act: "run" };
-  },
-  async press(pg, event, s) {
-    await runPress(pg, event, s);
   },
 };
 
@@ -211,7 +182,6 @@ export type ControlRow = Control | LazyControl;
 
 /** Every built-in control, one row each, in the order of their names; frozen. */
 export const CONTROLS: readonly ControlRow[] = freeze([
-  activate,
   { name: "code-actions", load: () => import("./server.ts").then((m) => m.codeActions) },
   { name: "copy", load: () => import("./copy.ts").then((m) => m.copy) },
   { name: "download", load: () => import("./download.ts").then((m) => m.download) },
@@ -223,7 +193,6 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   keymap,
   { name: "pin", load: () => import("./pin.ts").then((m) => m.pin) },
   { name: "redo", load: () => import("./undo-redo.ts").then((m) => m.redo) },
-  refresh,
   { name: "rename", load: () => import("./server.ts").then((m) => m.rename) },
   { name: "rerun-session", load: () => import("./session-reset.ts").then((m) => m.rerunSession) },
   reset,

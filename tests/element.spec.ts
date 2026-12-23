@@ -379,7 +379,7 @@ test("a command presses a built-in control, or a site's that says command: true,
       const CommandCtor = (
         globalThis as unknown as { CommandEvent: new (t: string, i: unknown) => Event }
       ).CommandEvent;
-      for (const command of ["--run", "--activate", "--test.cmd"])
+      for (const command of ["--run", "--test.cmd"])
         a.dispatchEvent(new CommandCtor("command", { command, source: a }));
       document.getElementById("site-run")?.click();
       document.getElementById("test-cmd")?.click();
