@@ -56,7 +56,7 @@ const text = (value: unknown): string | undefined =>
 
 export function rehypePlaygrounds(options: MarkdownOptions) {
   const fences = new Fences(options);
-  return (tree: Node): void => {
+  return (tree: Node, file?: { path?: string }): void => {
     const document = fences.document();
     const visit = (node: Node) => {
       node.children?.forEach((child, i) => {
@@ -98,6 +98,7 @@ export function rehypePlaygrounds(options: MarkdownOptions) {
       });
     };
     visit(tree);
+    document.end(file?.path);
   };
 }
 

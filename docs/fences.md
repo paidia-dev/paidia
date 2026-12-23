@@ -109,7 +109,9 @@ their code ([playgrounds.md](playgrounds.md#exercises)).
 - **They are no secret.** Both are in the page's source, and a tool that takes the tags off a page and
   keeps the text, as some builders of feeds do, shows them.
 - **Help that no playground takes is left out of the page:** after the last playground of its language,
-  or in a language the playgrounds do not have.
+  or in a language the playgrounds do not have. The build warns of it on the console, with the file's
+  path where the generator tells it. The same holds for any other part fence (`setup`, `tests`, `stdin`)
+  after the last playground of its language.
 - **Only a plugin reads these fences**, and the rehype plugin only where the HTML kept their words
   (`data-meta`). Anywhere else ([below](#the-plugins)) a `solution` fence is a code block that everybody
   sees: write the playground in HTML there, with `<template data-hint>` and `<template data-solution>`.

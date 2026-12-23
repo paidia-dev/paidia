@@ -190,7 +190,7 @@ export function load(dir: string): Languages {
   );
   const languages: Languages = new Map();
   for (const { entry, grammar, comment } of entries) {
-    const language = { id: entry.id, highlighter, grammar: grammar.name, comment };
+    const language = { id: entry.id, highlighter, grammar: grammar.scopeName, comment };
     for (const name of [entry.id, ...entry.aliases]) languages.set(name, language);
   }
   return languages;
@@ -226,6 +226,8 @@ export class Document {
   #first = true;
   /** What waits for the next playground, by language. */
   readonly #pending = new Map<string, Waiting>();
+  /** The languages the playgrounds do not have that a hint or a solution names. */
+  readonly #unknown = new Set<string>();
 
   constructor(fences: Fences) {
     this.#fences = fences;
@@ -245,7 +247,11 @@ export class Document {
     const role = fence.playground ? undefined : fence.role;
     const language = languages.get(lang);
     // A solution is never a block of the page, whatever its language (D172).
-    if (!language) return role === "hint" || role === "solution" ? "" : undefined;
+    if (!language) {
+      if (role !== "hint" && role !== "solution") return undefined;
+      this.#unknown.add(lang);
+      return "";
+    }
     // Attributes and markers a generator kept as `data-pg-*`: below the meta's own, and as untrusted.
     fence.attributes = { ...extra.attributes, ...fence.attributes };
     if (extra.markers) fence.markers.push(...parseFence(extra.markers).markers);
@@ -299,6 +305,27 @@ export class Document {
         : "";
     this.#first = false;
     return script + html;
+  }
+
+  /**
+   * To be called after the last block: warns of the part fences that no playground takes, which are
+   * nowhere on the page. On the console, since no generator prints what a plugin tells the
+   * processor (a VFile's messages, Sätteri's diagnostics). `file` is the document's path, if known.
+   */
+  end(file?: string): void {
+    const where = file === undefined ? "" : `${file}: `;
+    for (const [id, { parts, hints, solution }] of this.#pending) {
+      const roles = Object.keys(parts);
+      if (hints.length > 0) roles.push("hint");
+      if (solution !== undefined) roles.push("solution");
+      console.warn(
+        `paidia: ${where}no ${id} playground comes after these fences, which are left out: ${roles.join(", ")}`,
+      );
+    }
+    for (const lang of this.#unknown)
+      console.warn(
+        `paidia: ${where}the playgrounds have no language ${JSON.stringify(lang)}, whose hint or solution is left out`,
+      );
   }
 
   /** Keeps a part fence's text for the next playground of the language `id`. */

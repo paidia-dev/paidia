@@ -6,7 +6,8 @@ import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { satteriPlaygrounds } from "../astro/satteri.ts";
 import { playgroundsPlugin } from "./markdown-it.ts";
 import { rehypePlaygrounds } from "./rehype.ts";
 import { remarkPlaygrounds } from "./remark.ts";
@@ -25,8 +26,8 @@ async function playgroundsDir(): Promise<string> {
   );
   await writeFile(
     join(dir, "packages", "echo.abc", "g.json"),
+    // No `name`: TextMate leaves it optional.
     JSON.stringify({
-      name: "echo",
       scopeName: "source.echo",
       patterns: [{ match: "\\becho\\b", name: "keyword.control.echo" }],
     }),
@@ -121,6 +122,33 @@ function viaMarkdownIt(options: { dir: string; base: string; script?: boolean })
 }
 
 describe("the three pipelines", () => {
+  test("each says which part fences no playground takes, with the document's path (D190)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    const options = { dir: await playgroundsDir(), base: "/paidia/" };
+    const said = () => warn.mock.calls.splice(0).map(([message]) => message);
+    const lost = (where: string) => [
+      `paidia: ${where}no echo playground comes after these fences, which are left out: solution`,
+      `paidia: ${where}the playgrounds have no language "cobol", whose hint or solution is left out`,
+    ];
+    for (const via of [viaRemark, viaRehype, viaMarkdownIt]) {
+      await via(options);
+      expect(said()).toEqual(lost(""));
+    }
+    const tree = { type: "root", children: [{ type: "code", lang: "echo", meta: "setup hint" }] };
+    remarkPlaygrounds(options)(tree, { path: "/site/a.md" });
+    expect(said()).toEqual([expect.stringMatching(/^paidia: \/site\/a\.md: no echo playground/)]);
+    const md = new MarkdownIt();
+    md.use(playgroundsPlugin as never, options);
+    md.render("```echo tests\nx\n```", { path: "/site/b.md" });
+    expect(said()).toEqual([expect.stringMatching(/^paidia: \/site\/b\.md: .*: tests$/)]);
+    const visitor = satteriPlaygrounds(options)();
+    const fileURL = new URL("file:///site/c.md");
+    visitor.code({ lang: "cobol", meta: "hint", value: "x" }, { fileURL, replaceNode() {} });
+    visitor.after(undefined, { fileURL, replaceNode() {} });
+    expect(said()).toEqual([expect.stringMatching(/^paidia: \/site\/c\.md: .*"cobol"/)]);
+  });
+
   test("write the same HTML for one Markdown file", async () => {
     const options = { dir: await playgroundsDir(), base: "/paidia/" };
     const [a, b, c] = [await viaRemark(options), await viaRehype(options), viaMarkdownIt(options)];

@@ -8,6 +8,7 @@
  * this package needs no `satteri`: a factory, called once per document, that
  * returns a visitor for `code` blocks.
  */
+import { fileURLToPath } from "node:url";
 import { Fences, type MarkdownOptions } from "@paidia/core/fences";
 
 interface Code {
@@ -16,6 +17,7 @@ interface Code {
   value: string;
 }
 interface Context {
+  fileURL?: URL | undefined;
   replaceNode(node: Code, replacement: { type: "html"; value: string }): void;
 }
 
@@ -28,6 +30,9 @@ export function satteriPlaygrounds(options: MarkdownOptions) {
       code(node: Code, ctx: Context) {
         const html = document.convert(node);
         if (html !== undefined) ctx.replaceNode(node, { type: "html", value: html });
+      },
+      after(_root: unknown, { fileURL }: Context) {
+        document.end(fileURL && fileURLToPath(fileURL));
       },
     };
   };

@@ -26,7 +26,7 @@ export type { FenceDefaults, MarkdownOptions } from "./fences.ts";
 
 export function remarkPlaygrounds(options: MarkdownOptions) {
   const fences = new Fences(options);
-  return (tree: Node): void => {
+  return (tree: Node, file?: { path?: string }): void => {
     const document = fences.document();
     const visit = (node: Node) => {
       node.children?.forEach((child, i) => {
@@ -36,6 +36,7 @@ export function remarkPlaygrounds(options: MarkdownOptions) {
       });
     };
     visit(tree);
+    document.end(file?.path);
   };
 }
 
