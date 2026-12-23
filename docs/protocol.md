@@ -1601,7 +1601,7 @@ files, as a site serves them, and `remote.json`:
 ```json
 { "remote": 1, "id": "echo", "build": "<sha256 of manifest.json>",
   "workers": { "server": { "command": ["node", "cli.ts", "worker", "world", "{engine}", "server"],
-                           "closure": [], "env": {}, "limits": {}, "warm": true } } }
+                           "closure": [], "env": {}, "limits": {} } } }
 ```
 
 - **`build`** is the sha256 of the directory's `manifest.json`, and the directory's name says

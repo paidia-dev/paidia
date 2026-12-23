@@ -31,6 +31,12 @@ These hold for the `editor` of a manifest.
 | `module`, which nothing loaded | gone, and refused | none: delete it |
 | `createEditor({ indent, wordChars })` of `@paidia/core` | `createEditor({ syntax: { indentUnit, wordChars } })`: the manifest's `editor`, whole | none |
 
+## Names and fields of a package (D2, D99, D174)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `warm` in `mkLanguage`'s `remote`, and in `remote.json` | gone: nothing read it | none: delete it |
+
 ## Words of a later version (D209)
 
 | Before | Now | `sed` |

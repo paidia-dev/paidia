@@ -300,8 +300,6 @@ export const remoteWorkerSchema = refine(
     }),
     /** What it asks for; the operator's caps win. */
     limits: optional(limitsSchema),
-    /** May be started ahead (default true). */
-    warm: optional(boolean()),
   }),
   (worker) => {
     for (const name of Object.keys(worker.env ?? {}))

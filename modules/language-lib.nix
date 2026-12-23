@@ -22,7 +22,7 @@
 #       language server behind the wire: `paidia worker lsp`) or `{ command = [ … ]; }`
 #       (a program that speaks the protocol on stdio itself), with `closure` (the
 #       packages the jail may read besides `nodejs-slim_24` and the framework's worker files),
-#       `env`, `limits`, `warm` and `startMs`. A step is `{ name, argv, diagnostics? }`.
+#       `env`, `limits` and `startMs`. A step is `{ name, argv, diagnostics? }`.
 #       The worker is declared in `source' with `remote = { }`; its entry (command and
 #       closure: store paths, so never in the package, D74) goes to `passthru.native`,
 #       a file beside the package that `assemble' hashes into the manifest's
@@ -225,8 +225,7 @@ let
               inherit command;
             }
             // lib.optionalAttrs (w ? env) { inherit (w) env; }
-            // lib.optionalAttrs (w ? limits) { inherit (w) limits; }
-            // lib.optionalAttrs (w ? warm) { inherit (w) warm; };
+            // lib.optionalAttrs (w ? limits) { inherit (w) limits; };
           in
           {
             inherit plain closure;
