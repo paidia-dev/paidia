@@ -6,8 +6,10 @@
  *
  * It is there while the page has tests, until the package is loaded and has no output for them. Like
  * Run it may be pressed before: the press waits for the package, and the kernel admits no foreign text
- * that came meanwhile (D115). It is a run like another: a remote it needs asks the reader first.
+ * that came meanwhile (D115). It is a run like another: a remote it needs asks the reader first, and
+ * before the first press it names the download, as Run does.
  */
+import { downloadOf } from "./builtin.ts";
 import type { Control } from "./control.ts";
 
 const LOADING = ["loading", "starting"];
@@ -15,12 +17,13 @@ const LOADING = ["loading", "starting"];
 export const check: Control = {
   name: "check",
   starts: true,
-  messages: ["check"],
+  messages: ["check", "downloadSize", "downloadWords"],
   state(s, t) {
     const answers = s.language?.outputs.some((o) => o.tests);
     if (!s.tests || (s.state.package === "loaded" && !answers)) return { label: "", hidden: true };
     const busy = s.state.running.length > 0 || LOADING.includes(s.state.engine);
-    return { label: t("check"), disabled: busy, busy, act: "run" };
+    const label = t("check");
+    return { label, disabled: busy, busy, act: "run", ...downloadOf(s, t, label) };
   },
   async press(pg, event) {
     await pg.ready;

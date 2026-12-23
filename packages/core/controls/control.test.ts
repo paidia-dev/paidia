@@ -317,6 +317,8 @@ describe("the built-in definitions", () => {
     const s = snap({ declared, tests: "x is 1" });
     expect(stateOf("check", s)).toEqual({
       label: "Check",
+      detail: "(840 kB)",
+      words: "Check: downloads Echo, 840 kB",
       disabled: false,
       busy: false,
       act: "run",

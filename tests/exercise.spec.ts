@@ -345,7 +345,10 @@ test("Check runs the page's tests and nothing else, says how many passed, and an
   expect(asked.filter((path) => /\/checks?-/.test(path))).toEqual([]);
 
   const { el, code, said } = await open(p, "", TESTS);
-  const check = el.getByRole("button", { name: "Check", exact: true });
+  const check = el.locator(".pg-check");
+  // As Run does, until the engine is there.
+  await expect(check).toHaveAccessibleName(/^Check: downloads Echo, /);
+  await expect(check).toHaveText(/^Check \(.+B\)$/);
   const passed = () => el.evaluate((e) => e.matches(":state(passed)"));
   await act(
     p,

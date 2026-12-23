@@ -8,6 +8,7 @@
  */
 import { freeze } from "../../protocol/freeze.ts";
 import type { Model } from "../facade.ts";
+import type { Translator } from "../i18n.ts";
 import { prefer } from "../preferences.ts";
 import { runOutputs as playgroundRuns } from "../runs.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
@@ -70,6 +71,25 @@ const runsAnything = (s: ControlSnapshot) =>
 
 const hiddenState: ControlState = { label: "", hidden: true };
 
+/**
+ * What a button whose press starts the engine says of the download: its size follows the label until
+ * the engine has loaded, so the button keeps its width through the press, and its full words name
+ * the language. A package with nothing to download (its engine runs on the site's remote) names no
+ * size.
+ */
+export function downloadOf(
+  s: ControlSnapshot,
+  t: Translator,
+  label: string,
+): Pick<ControlState, "detail" | "words"> {
+  if (!s.language?.download || !["idle", ...LOADING].includes(s.state.engine)) return {};
+  const size = t.bytes(s.language.download);
+  return {
+    detail: t("downloadSize", { size }),
+    words: t("downloadWords", { action: label, name: s.language.name, size }),
+  };
+}
+
 export const run: Control = {
   name: "run",
   starts: true,
@@ -96,21 +116,13 @@ export const run: Control = {
           ? asked
           : `Run on ${remote?.host}`;
     const busy = running(s) || loading(s);
-    const state: ControlState = { label, disabled: busy, busy, act: runs ? "run" : "activate" };
-    // The download's size follows the label until the engine has loaded, so the button keeps its
-    // width through the press; its full words name the language.
-    // A package with nothing to download (its engine runs on the site's remote) names no size.
-    if (
-      !own &&
-      s.language &&
-      s.language.download > 0 &&
-      ["idle", "loading", "starting"].includes(s.state.engine)
-    ) {
-      const size = t.bytes(s.language.download);
-      state.detail = t("downloadSize", { size });
-      state.words = t("downloadWords", { action: label, name: s.language.name, size });
-    }
-    return state;
+    return {
+      label,
+      disabled: busy,
+      busy,
+      act: runs ? "run" : "activate",
+      ...(own ? {} : downloadOf(s, t, label)),
+    };
   },
   async press(pg, event, s) {
     if (runsAnything(s)) await runPress(pg, event, s);

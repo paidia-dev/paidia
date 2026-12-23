@@ -32,9 +32,9 @@ export interface Messages {
   activate: string;
   /** Button that runs the code on the site's server, named in the label so that pressing it is the reader's agreement to send the code there: {host} is the server's address. @max 20 */
   runOn: string;
-  /** Follows Run or Activate before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). @max 14 */
+  /** Follows Run, Activate or Check before the download, in a part of its own that a site may hide: {size} is the download ("2.8 MB"). @max 14 */
   downloadSize: string;
-  /** The Run or Activate button's name and tooltip while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB"). */
+  /** The name and tooltip of Run, Activate or Check while a download is due, so that hidden words still say what downloads: {action} is the button's label, {name} the language, {size} the download ("2.8 MB"). */
   downloadWords: string;
   /** What a screen reader hears while the language downloads and starts: {name} is the language. */
   loadingLanguage: string;

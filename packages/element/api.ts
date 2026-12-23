@@ -664,6 +664,11 @@ export const API: ElementApi[] = [
       ),
       m("check-label", "", "Check's label."),
       m(
+        "check-size",
+        "",
+        "What follows Check's label before the first press: the download's size.",
+      ),
+      m(
         "hint",
         "",
         "The Hint button of an exercise with hints (docs/plan.md D172): in the row below the code (`hints-bar`), or where the page names `hint` in `toolbar`.",

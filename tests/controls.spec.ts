@@ -269,6 +269,59 @@ test("a <paidia-control> is as high as its place before it and as its button in 
   await expect(page.locator("#one .pg-control")).toHaveCSS("overflow", "visible");
 });
 
+test("in a row with Check its size takes no room from a label, in any language and at any width", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const narrow = [320, 360, 420, 620, 630];
+  for (const [lang, css, widths] of [
+    ...["en", "ru", "nl", "th", "ar"].map((lang) => [lang, "", narrow] as const),
+    // Larger text needs a wider row: the widths at which the sizes move count in it.
+    ["nl", "body { --pg-font-size-ui: 20px }", [640, 700]],
+  ] as const) {
+    await serveFile(page, `${FULL}/row.css`, "text/css", css);
+    await servePage(
+      page,
+      `${FULL}/row.html`,
+      `<!doctype html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>row</title><link rel="stylesheet" href="/row.css"><link rel="stylesheet" href="/element/static.css"><script type="module" src="/element/define.js"></script></head><body><main><paidia-playground id="p" language="echo" base="/"><pre><code>a</code></pre>${EXERCISE}</paidia-playground></main></body></html>`,
+    );
+    await page.setViewportSize({ width: 900, height: 500 });
+    await openPage(page, `${FULL}/row.html`);
+    await expect(page.locator("#p .pg-check .pg-size")).toBeVisible();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 500 });
+      const row = await page.locator("#p").evaluate(async (el) => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const all = <T extends Element>(of: string) => [
+          ...(el.shadowRoot as ShadowRoot).querySelectorAll<T>(`.pg-toolbar ${of}`),
+        ];
+        // As long as a size gets.
+        for (const size of all(".pg-size")) size.textContent = "(5,5 MB)";
+        const cut = () =>
+          all<HTMLElement>(".pg-label")
+            .filter((label) => label.scrollWidth > label.clientWidth)
+            .map((label) => label.textContent);
+        const [size] = all<HTMLElement>(".pg-check .pg-size") as [HTMLElement];
+        const ink = document.createRange();
+        ink.selectNodeContents(size);
+        const { left, right } = ink.getBoundingClientRect();
+        const labels = all(".pg-label:not(.pg-check *)").map((label) =>
+          label.getBoundingClientRect(),
+        );
+        const now = cut();
+        size.style.display = "none";
+        const without = cut();
+        size.style.display = "";
+        return {
+          shown: right - left > 30,
+          over: labels.some((label) => left < label.right && label.left < right),
+          cut: now.filter((label) => !without.includes(label)),
+        };
+      });
+      expect(row, `${lang} ${css} ${width}`).toEqual({ shown: true, over: false, cut: [] });
+    }
+  }
+});
+
 test.describe("with a coarse pointer", () => {
   test.use({ hasTouch: true });
   for (const token of [28, 60])

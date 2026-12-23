@@ -468,10 +468,11 @@
     display: contents;
   }
   /*
-   * Another toolbar in a column under 18.5rem of content wraps later: the language's name takes what
-   * is left and is cut, and the buttons pad less.
+   * The widths at which a toolbar gives way count in its own text (`em` of the container), so larger
+   * text has the same room for its words. Another toolbar in a column under 21.2em of content wraps
+   * later: the language's name takes what is left and is cut, and the buttons pad less.
    */
-  @container (max-width: 18.5rem) {
+  @container (max-width: 21.2em) {
     .pg-language {
       flex: 1 1 0;
       min-width: 0;
@@ -491,39 +492,79 @@
     overflow-wrap: anywhere;
   }
   /*
-   * In a narrow toolbar Run's size goes below its label, within the button's height, so that the row
-   * keeps its own (WCAG 1.4.10, D185). The label's line is as low as its letters, with room around
-   * them where it is cut.
+   * In a narrow toolbar the size on Run and Check goes below its label, within the button's height, so
+   * that the row keeps its own (WCAG 1.4.10, D185). The label's line is as low as its letters, with
+   * room around them where it is cut. Check's size takes no width there: it is in the middle below
+   * the label, over the button's padding where it is the longer one, and the button is as wide as
+   * without it, so no label is cut for it.
    */
-  @container (max-width: 22rem) {
-    .pg-run > .pg-words {
-      display: grid;
-      justify-items: center;
-      min-width: 0;
-      line-height: 1;
+  @container (max-width: 25.2em) {
+    :is(.pg-run, .pg-check) {
+      > .pg-words {
+        display: grid;
+        justify-items: center;
+        min-width: 0;
+        line-height: 1;
+      }
+      .pg-label {
+        padding-block: 0.25em;
+        margin-block: -0.25em;
+      }
+      .pg-size {
+        max-width: 100%;
+        overflow: hidden;
+        font-size: 0.7em;
+        text-overflow: ellipsis;
+      }
+      &.pg-check .pg-size {
+        display: flex;
+        justify-content: center;
+        inline-size: 0;
+        min-inline-size: 100%;
+        max-inline-size: none;
+        overflow: visible;
+      }
     }
-    .pg-run .pg-label {
-      padding-block: 0.25em;
-      margin-block: -0.25em;
-    }
-    .pg-run .pg-size {
-      max-width: 100%;
-      overflow: hidden;
-      font-size: 0.7em;
-      text-overflow: ellipsis;
+  }
+  /* The same, sooner, in a row with Check: two sizes beside their labels need a wide row. */
+  @container (max-width: 41.2em) {
+    .pg-one-row:has(> .pg-check) > :is(.pg-run, .pg-check) {
+      > .pg-words {
+        display: grid;
+        justify-items: center;
+        min-width: 0;
+        line-height: 1;
+      }
+      .pg-label {
+        padding-block: 0.25em;
+        margin-block: -0.25em;
+      }
+      .pg-size {
+        max-width: 100%;
+        overflow: hidden;
+        font-size: 0.7em;
+        text-overflow: ellipsis;
+      }
+      &.pg-check .pg-size {
+        display: flex;
+        justify-content: center;
+        inline-size: 0;
+        min-inline-size: 100%;
+        max-inline-size: none;
+        overflow: visible;
+      }
     }
   }
   /* WebKit takes `anywhere` for no narrower width in Arabic: the label may be cut to the button's. */
-  .pg-run .pg-label {
+  :is(.pg-run, .pg-check) .pg-label {
     min-width: 0;
   }
   /*
    * One row at every width and in every language (D106): the default toolbar, so that nothing moves
    * the code when Stop comes, and an exercise's row (D172). Where the words have too little room,
-   * these give way in turn: the language's name (it has only what the buttons leave), Run's size,
-   * which goes below the label (above) and beside Stop away, the buttons' padding, and last the
-   * labels, Stop's never. A button's name and tooltip keep the whole
-   * words.
+   * these give way in turn: the language's name (it has only what the buttons leave), the size
+   * on Run and Check, which goes below the label (above) and beside Stop away, the buttons' padding,
+   * and last the labels, Stop's never. A button's name and tooltip keep the whole words.
    */
   .pg-one-row {
     container-type: inline-size;
@@ -553,20 +594,20 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  @container (max-width: 26rem) {
-    .pg-one-row:has(> .pg-stop) > .pg-run .pg-size {
+  @container (max-width: 30em) {
+    .pg-one-row:has(> .pg-stop) > :is(.pg-run, .pg-check) .pg-size {
       display: none;
     }
     .pg-one-row:has(> .pg-stop) > .pg-button {
       --_side: var(--pg-space-2, var(--pgd-space-2));
     }
   }
-  @container (max-width: 22rem) {
+  @container (max-width: 25.2em) {
     .pg-one-row:has(> .pg-stop) > .pg-button {
       --_side: var(--pg-space-1, var(--pgd-space-1));
     }
   }
-  @container (max-width: 20rem) {
+  @container (max-width: 23em) {
     .pg-one-row > .pg-button {
       --_side: var(--pg-space-2, var(--pgd-space-2));
     }
