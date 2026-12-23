@@ -75,6 +75,8 @@ interface Member {
 interface Environment {
   runs: number;
   lost?: SessionLost | undefined;
+  /** What a restart of the engine is due to, if the last run ended at its limit. */
+  late?: SessionLost | undefined;
   /** Whether a run has named it to a worker: only then does the worker hear of its release. */
   sent: boolean;
   readonly members: Map<Cell, Member>;
@@ -101,7 +103,7 @@ const touchAll = (env: Environment): void => {
 /** The environment is new: nothing ran in it. */
 function forget(env: Environment): void {
   env.runs = 0;
-  env.lost = undefined;
+  env.lost = env.late = undefined;
   env.ran = [];
   for (const member of env.members.values()) {
     member.run = undefined;
@@ -215,13 +217,12 @@ export const session = coreFeature<SessionApi>({
       if (!done.final || !env) return;
       const hash = pending.get(done.output);
       pending.delete(done.output);
-      // A limit passed in any cell of the session restarts the worker that holds its environment.
+      // A worker that ends the run at its limit keeps the environment (D186); one that does not is
+      // restarted, before this is told or, past the site's ceiling, a second later.
       if (done.status === "timeout") {
-        if (hash !== undefined || env.runs > 0)
-          lose({
-            cause: "timeout",
-            ...(done.error?.ms === undefined ? {} : { ms: done.error.ms }),
-          });
+        const { ms } = done.error ?? {};
+        env.late = { cause: "timeout", ...(ms === undefined ? {} : { ms }) };
+        if (env.lost) lose(env.late);
         return;
       }
       if (hash === undefined || (done.status !== "ok" && done.status !== "error")) return;
@@ -232,15 +233,16 @@ export const session = coreFeature<SessionApi>({
       touchAll(env);
     });
 
-    // A restart of the engine ends the environment, whatever caused it; a timeout says so after.
+    // The end of the workers ends the environment, whatever caused it.
     const offState = model.subscribe(() => {
+      const { engine } = model.snapshot.state;
       if (
-        model.snapshot.state.engine === "restarting" &&
+        (engine === "restarting" || engine === "failed") &&
         env &&
         !env.lost &&
         (env.runs > 0 || pending.size > 0)
       )
-        lose({ cause: "crash" });
+        lose(env.late ?? { cause: "crash" });
     });
 
     host.onDispose(() => {
@@ -263,6 +265,7 @@ export const session = coreFeature<SessionApi>({
         touchAll(env);
       }
       env.sent = true;
+      env.late = undefined;
       pending.set(output, me.now());
       return given;
     });

@@ -280,6 +280,32 @@ describe("the session feature", () => {
     expect(state(a.model)?.lost).toBeUndefined();
   }, 60000);
 
+  it("keeps the environment when the worker ends a run at its limit, and at the site's ceiling only then (D186)", async () => {
+    const cell = page();
+    const a = cell({ code: "def a", session: "nb" });
+    const b = cell({ code: "use a", session: "nb", runTimeout: 500 });
+    await Promise.all([a.model.ready, b.model.ready]);
+    await said(a.model);
+    a.model.code = "linger";
+    expect((await a.model.run("session")).outputs["session"]?.status).toBe("timeout");
+    expect(state(b.model)).toEqual({ name: "nb", runs: 1, edited: false });
+    expect(await said(b.model)).toBe("session nb: run 2\na: defined");
+    // A run that is stopped later is not ended by that limit.
+    await a.model.run("session");
+    b.model.code = "hang";
+    const stopped = b.model.run("session");
+    await vi.waitFor(() => expect(b.model.output("session").status).toBe("running"));
+    stopped.cancel();
+    await vi.waitFor(() => expect(state(a.model)?.lost).toEqual({ cause: "crash" }), 5000);
+    a.model.code = "def a";
+    await said(a.model);
+    expect((await b.model.run("session")).outputs["session"]?.status).toBe("timeout");
+    await vi.waitFor(
+      () => expect(state(a.model)?.lost).toEqual({ cause: "timeout", ms: 500 }),
+      5000,
+    );
+  }, 60000);
+
   it("ends the environment when a stopped run restarts the worker, and says so (D180)", async () => {
     const cell = page();
     const a = cell({ code: "def a", session: "nb" });

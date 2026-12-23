@@ -42,6 +42,8 @@ function diagnostics(uri) {
 // Sessions (docs/plan.md D98): one environment per name, counting its runs and the words its
 // runs defined (a line "def w"); gone with the worker, or when the host resets or releases it.
 var sessions = new Map();
+// The run that waits to be stopped.
+var lingering;
 // Images (docs/protocol.md §5.3): a line "image words" also shows a picture of 40 by 20 pixels,
 // named by the words, to a host that lists the kind, and prints the words to one that does not.
 var showsPng = false;
@@ -78,6 +80,8 @@ addEventListener("message", function (event) {
     });
     return;
   }
+  if (m.method === "$/cancelRequest" && lingering === m.params.id)
+    send({ jsonrpc: "2.0", id: lingering, error: { code: -32800, message: "stopped" } });
   if (m.id === undefined) return;
   if (m.method === "playground/reset") {
     if (m.params && m.params.session !== undefined) sessions.delete(m.params.session);
@@ -160,6 +164,8 @@ addEventListener("message", function (event) {
       });
       // A document that starts with "hang" never answers: the host's limit restarts the worker.
       if (text.indexOf("hang") === 0) return;
+      // One that starts with "linger" answers once it is stopped.
+      if (text.indexOf("linger") === 0) return void (lingering = m.id);
       var name = m.params.session;
       var env = name === undefined ? undefined : sessions.get(name);
       if (!env) env = { runs: 0, words: new Map() };
