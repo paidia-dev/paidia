@@ -169,6 +169,14 @@ export interface ItemWords {
   imageTooLarge: string;
   /** Above the first 100 rows of a longer table: `{from}`, `{to}` and `{total}` are numbers; English by default. */
   tableRows: string;
+  /** Before each step of a trace: `{n}` is its place, `{total}` how many steps there are; English by default. */
+  traceStep: string;
+  /** After the last step of a trace of a run that has more steps than it holds; English by default. */
+  traceMore: string;
+  /** Under the steps a static copy lists, when it lists the first ones only: `{count}` of `{total}`; English by default. */
+  traceShown: string;
+  /** The name of the steps of a run, on the row that opens their list; English by default. */
+  traceLabel: string;
 }
 
 /** The file of an image of pixels (D168). */
@@ -198,6 +206,9 @@ export interface ItemsHtmlOptions {
  */
 const preText = (html: string): string => (html.startsWith("\n") ? `\n${html}` : html);
 
+/** How many steps of a trace the static copy lists: a page holds the same data as JSON, so it need not hold it twice (D198). */
+const TRACE_STEPS = 100;
+
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
 const SAID = ["error", "error", "warning", "information", "hint"] as const;
 /** The words without the page's: those of the English catalogue. */
@@ -211,6 +222,10 @@ const ENGLISH: ItemWords = {
   errorStream: "Error output:",
   imageTooLarge: "",
   tableRows: "Rows {from}–{to} of {total}",
+  traceStep: "Step {n} of {total}",
+  traceMore: "More steps were not sent.",
+  traceShown: "Showing the first {count} of {total} steps.",
+  traceLabel: "Steps",
 };
 const MAX_DEPTH = 64;
 
@@ -328,6 +343,43 @@ function itemHtml(
       return `<div class="pg-item pg-item-formula">${
         typeof formula === "object" ? formulaHtml(formula, oneLine(alt)) : escapeText(alt)
       }</div>`;
+    }
+    case "application/vnd.playground.trace+json": {
+      // As the pane draws it: the bar's row, the first step, where the steps end. The row is a
+      // `<details>` that holds the steps (the first of them, up to `TRACE_STEPS`), so that they read
+      // with no script and add no height to the page until the reader opens them (D80, D198).
+      const { steps, more } = item.data as KindData<"application/vnd.playground.trace+json">;
+      const place = (i: number) =>
+        escapeText(
+          words.traceStep.replace("{n}", String(i + 1)).replace("{total}", String(steps.length)),
+        );
+      const title = (step: (typeof steps)[number]) =>
+        step.title === undefined
+          ? ""
+          : ` <span class="pg-step-title">${escapeText(step.title)}</span>`;
+      const body = (step: (typeof steps)[number]) =>
+        step.items.map((it) => itemHtml(it as Item, options, undefined, undefined)).join("");
+      const shown = steps.slice(0, TRACE_STEPS);
+      const list = shown
+        .map(
+          (step, i) =>
+            `<li><p class="pg-step-head"><span class="pg-step-place">${place(i)}</span>${title(step)}</p>${body(step)}</li>`,
+        )
+        .join("");
+      const cut =
+        shown.length < steps.length
+          ? `<p class="pg-note-line">${escapeText(
+              words.traceShown
+                .replace("{count}", String(shown.length))
+                .replace("{total}", String(steps.length)),
+            )}</p>`
+          : "";
+      const first = steps[0] as (typeof steps)[number];
+      return (
+        `<div class="pg-item pg-item-trace"><details class="pg-trace-all"><summary>${escapeText(words.traceLabel)}</summary><ol>${list}</ol>${cut}</details>` +
+        `<p class="pg-trace-place"><span class="pg-step-place">${place(0)}</span>${title(first)}</p>${body(first)}` +
+        `${more === undefined ? "" : `<p class="pg-note-line">${escapeText(words.traceMore)}</p>`}</div>`
+      );
     }
     case "application/vnd.playground.file+json": {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;

@@ -16,6 +16,7 @@
  *   PNG, JPEG, WebP   a line with its text alternative (never the image: it has no address)
  *   file              a line with its name (never its content)
  *   formula           its words
+ *   trace             each step as a bold line (its place and title), then its items as blocks (D198)
  *   SVG, HTML, others a line naming the kind (no markup is copied)
  */
 import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
@@ -108,6 +109,20 @@ function one(item: Item): string {
     }
     case "application/mathml+xml":
       return inline((item.data as KindData<"application/mathml+xml">).alt);
+    case "application/vnd.playground.trace+json": {
+      const { steps, more } = item.data as KindData<"application/vnd.playground.trace+json">;
+      return [
+        ...steps.map((step, i) =>
+          [
+            `**Step ${i + 1} of ${steps.length}${step.title === undefined ? "" : `: ${inline(step.title)}`}**`,
+            itemsToMarkdown(step.items as Item[]),
+          ]
+            .filter((block) => block !== "")
+            .join("\n\n"),
+        ),
+        ...(more === undefined ? [] : ["*(More steps were not sent.)*"]),
+      ].join("\n\n");
+    }
     case "application/vnd.playground.file+json": {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;
       return `*(a file: ${inline(fileName(name))})*`;

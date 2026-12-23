@@ -138,6 +138,18 @@ export const MAX_FILE_DATA_LENGTH: number = MAX_IMAGE_DATA_LENGTH;
 /** The longest `mathml` of a formula item (D194), in characters. */
 export const MAX_FORMULA_LENGTH: number = 64 * 1024;
 
+/** The most steps one trace item holds (D198). */
+export const MAX_TRACE_STEPS: number = 1000;
+
+/** The most items one step of a trace holds. */
+export const MAX_STEP_ITEMS: number = 16;
+
+/** The longest title of a step, in UTF-16 code units. */
+export const MAX_STEP_TITLE_LENGTH: number = 100;
+
+/** The longest trace item, as JSON of its steps, in characters: 4 Mi, of the 16 Mi of a message. */
+export const MAX_TRACE_LENGTH: number = 4 * 1024 * 1024;
+
 /** The largest `width` and `height` of an image item: its box in CSS pixels, not the file's own size. */
 export const MAX_IMAGE_BOX_SIDE: number = 65_535;
 
@@ -191,6 +203,73 @@ const raster = (name: string, signature: string) =>
 /** The kind of an item that answers tests: each by its name, whether it passed, and why not. */
 export const VERDICTS_KIND = "application/vnd.playground.verdicts+json";
 
+/** The kind of an item that is the steps of a run (D198). */
+export const TRACE_KIND = "application/vnd.playground.trace+json";
+
+/** An item of a step (D198); written out, so that the type of `KINDS` does not wait for `checkItem`'s. */
+export interface StepItem {
+  kind: string;
+  data: unknown;
+  source?: Range | undefined;
+}
+
+/** The data of a trace item (D198). */
+export interface Trace {
+  steps: { title?: string | undefined; range?: Range | undefined; items: StepItem[] }[];
+  more?: true | undefined;
+}
+
+/** What a step's item has besides its kind, data and source: nothing that names it, changes it or answers it. */
+const STEP_ITEM_REFUSES = ["id", "op", "ref", "actions", "tags"] as const;
+
+/**
+ * An item of a step (D198): a kind, its data and the part of the document it is about, held to every
+ * check the item has alone (`checkItem`). It takes no `id`, `op`, `ref`, `actions` or `tags`, which
+ * belong to an output's items, and is no trace and no file (a file is saved at the reader's press, and a
+ * step's items are not the output's).
+ */
+const stepItem: Schema<StepItem> = refine(
+  object({
+    kind: string({ maxLength: MAX_VENDOR_KIND_LENGTH }),
+    data: unknown(),
+    source: optional(range),
+  }),
+  (it) => {
+    const member = STEP_ITEM_REFUSES.find((name) => Object.hasOwn(it, name));
+    if (member !== undefined)
+      return `a step's item has no ${member}: it is a kind, its data and its source`;
+    if (it.kind === TRACE_KIND) return "a step holds no trace";
+    if (it.kind === "application/vnd.playground.file+json")
+      return "a step holds no file: a file is saved from an output's own items";
+    const found = checkItem(it);
+    return typeof found === "string" ? found : undefined;
+  },
+);
+
+/**
+ * The steps of a run (D198): each has a title, the part of the code it is about, and the items to show
+ * of it. `more` says that the run has steps beyond these, said where the steps end.
+ */
+const trace: Schema<Trace> = refine(
+  object({
+    steps: array(
+      object({
+        title: optional(string({ minLength: 1, maxLength: MAX_STEP_TITLE_LENGTH })),
+        range: optional(range),
+        items: array(stepItem, { maxItems: MAX_STEP_ITEMS }),
+      }),
+      { maxItems: MAX_TRACE_STEPS },
+    ),
+    more: optional(literal(true)),
+  }),
+  ({ steps }) =>
+    steps.length > 0
+      ? JSON.stringify(steps).length > MAX_TRACE_LENGTH
+        ? `the steps are longer than ${MAX_TRACE_LENGTH} characters as JSON: send fewer, with \`more\``
+        : undefined
+      : "a trace has at least one step",
+);
+
 /** Every kind a host may know, and its data's shape. */
 export const KINDS = Object.freeze({
   "text/plain": string(),
@@ -231,6 +310,8 @@ export const KINDS = Object.freeze({
   /** The goals of a proof (D95): hypotheses over a conclusion, each text with its tags (`goals.ts`). */
   [GOALS_KIND]: goals,
   [VERDICTS_KIND]: array(object({ name: string(), ok: boolean(), message: optional(string()) })),
+  /** The steps of a run, each with the items to show of it (D198). */
+  [TRACE_KIND]: trace,
   /**
    * A file the program hands the reader (D194), saved at their press alone. Its name says what it
    * is: a media type beside it could say another thing.

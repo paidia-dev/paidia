@@ -149,6 +149,13 @@ describe("itemsToText (docs/protocol.md §5.3)", () => {
         { kind: "image/png", data: { base64: "iVBORw0KGgo=", alt: "a rising line" } },
         { kind: `${KIND}file+json`, data: { name: "a.csv", base64: "" } },
         { kind: "application/mathml+xml", data: { mathml: "<math/>", alt: "x squared" } },
+        {
+          kind: "application/vnd.playground.trace+json",
+          data: {
+            steps: [{ title: "start", items: [{ kind: "text/plain", data: "a\n" }] }],
+            more: true,
+          },
+        },
       ]),
     ).toBe(
       [
@@ -172,6 +179,9 @@ describe("itemsToText (docs/protocol.md §5.3)", () => {
         "2:3 warning: unused",
         "2:3 error: bad",
         "x squared",
+        "Step 1 of 1: start",
+        "a",
+        "More steps were not sent.",
         "",
       ].join("\n"),
     );

@@ -116,6 +116,10 @@ export {
   MAX_IMAGE_DATA_LENGTH,
   MAX_INPUT_PROMPT_LENGTH,
   MAX_INPUT_TEXT_LENGTH,
+  MAX_STEP_ITEMS,
+  MAX_STEP_TITLE_LENGTH,
+  MAX_TRACE_LENGTH,
+  MAX_TRACE_STEPS,
   type OutputDecl,
   type OutputOption,
   PROTOCOL_VERSION,
@@ -125,6 +129,7 @@ export {
   type Range,
   type ServerCapability,
   type Takes,
+  TRACE_KIND,
   type Tree,
   type Trigger,
 } from "./outputs.ts";

@@ -7,6 +7,9 @@ import {
   MAX_IMAGE_BOX_SIDE,
   MAX_FILE_DATA_LENGTH,
   MAX_IMAGE_DATA_LENGTH,
+  MAX_STEP_ITEMS,
+  MAX_TRACE_LENGTH,
+  MAX_TRACE_STEPS,
   outputDecl,
   produceParams,
 } from "./outputs.ts";
@@ -216,6 +219,78 @@ describe("a file for the reader (D194)", () => {
     );
     for (const name of ["", "x".repeat(256), 3])
       expect(typeof file({ base64: "", name })).toBe("string");
+  });
+});
+
+describe("the steps of a run (D198)", () => {
+  const TRACE = "application/vnd.playground.trace+json";
+  const text = { kind: "text/plain", data: "x = 1" };
+  const trace = (data: object) => checkItem({ kind: TRACE, data });
+  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } };
+
+  it("is steps, each with a title, a range and items of any kind but a trace", () => {
+    expect(
+      typeof trace({
+        steps: [
+          { items: [text] },
+          { title: "i = 2", range, items: [text, { ...text, source: range }] },
+          { items: [] },
+        ],
+        more: true,
+      }),
+    ).toBe("object");
+    expect(trace({ steps: [] })).toBe("data: a trace has at least one step");
+    for (const bad of [{ title: "" }, { range: { start: 1 } }, { items: undefined }, { items: 3 }])
+      expect(typeof trace({ steps: [{ items: [], ...bad }] }), JSON.stringify(bad)).toBe("string");
+    for (const more of [false, 0, 5])
+      expect(typeof trace({ steps: [{ items: [] }], more }), String(more)).toBe("string");
+  });
+
+  it("holds each item to the checks it has alone", () => {
+    const table = {
+      kind: "application/vnd.playground.table+json",
+      data: { columns: "a", rows: [] },
+    };
+    expect(trace({ steps: [{ items: [text] }, { items: [table] }] })).toMatch(
+      /^data\.steps\[1\]\.items\[0\]: data\.columns: expected an array/,
+    );
+    const found = trace({
+      steps: [{ items: [{ kind: "text/x-ansi", data: { stream: "x", text: "" } }] }],
+    });
+    expect(found).toMatch(/stream/);
+    expect(
+      typeof trace({ steps: [{ items: [{ kind: "image/png", data: { base64: "x", alt: "" } }] }] }),
+    ).toBe("string");
+  });
+
+  it("takes of an item the kind, the data and the source alone, and no trace within one", () => {
+    for (const member of ["id", "op", "ref", "actions", "tags"])
+      expect(
+        trace({ steps: [{ items: [{ ...text, [member]: member === "actions" ? [] : "a" }] }] }),
+        member,
+      ).toBe(
+        `data.steps[0].items[0]: a step's item has no ${member}: it is a kind, its data and its source`,
+      );
+    expect(trace({ steps: [{ items: [{ kind: TRACE, data: { steps: [{ items: [] }] } }] }] })).toBe(
+      "data.steps[0].items[0]: a step holds no trace",
+    );
+  });
+
+  it("has at most the limits of its steps, items and bytes, and says which it passed", () => {
+    const step = { items: [] };
+    expect(typeof trace({ steps: Array.from({ length: MAX_TRACE_STEPS }, () => step) })).toBe(
+      "object",
+    );
+    expect(trace({ steps: Array.from({ length: MAX_TRACE_STEPS + 1 }, () => step) })).toBe(
+      `data.steps: more than ${MAX_TRACE_STEPS} items`,
+    );
+    expect(
+      trace({ steps: [{ items: Array.from({ length: MAX_STEP_ITEMS + 1 }, () => text) }] }),
+    ).toBe(`data.steps[0].items: more than ${MAX_STEP_ITEMS} items`);
+    const big = { kind: "text/plain", data: "x".repeat(MAX_TRACE_LENGTH / 2) };
+    expect(trace({ steps: [{ items: [big] }, { items: [big] }] })).toMatch(
+      /longer than 4194304 characters/,
+    );
   });
 });
 

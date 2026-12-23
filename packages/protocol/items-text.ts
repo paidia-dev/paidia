@@ -67,6 +67,17 @@ function printed(item: Item): string {
           ].join(""),
         )
         .join("\n");
+    case "application/vnd.playground.trace+json": {
+      // A line for each step, then its items.
+      const { steps, more } = item.data as KindData<"application/vnd.playground.trace+json">;
+      const title = (t: string | undefined) => (t === undefined ? "" : `: ${t}`);
+      return `${steps
+        .map(
+          (step, i) =>
+            `${line(`Step ${i + 1} of ${steps.length}${title(step.title)}`)}${itemsToText(step.items as Item[])}`,
+        )
+        .join("")}${more === undefined ? "" : line("More steps were not sent.")}`;
+    }
     case "application/vnd.playground.diagnostics+json":
       return (item.data as Diagnostic[])
         .map(

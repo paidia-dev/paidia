@@ -48,6 +48,13 @@ describe("items as Markdown (D65)", () => {
         { kind: "image/webp", data: { base64: "UklGRgAAAABXRUJQ", alt: "" } },
         { kind: `${KIND}file+json`, data: { name: "out/a_b.csv", base64: "" } },
         { kind: "application/mathml+xml", data: { mathml: "<math/>", alt: "x_1 squared" } },
+        {
+          kind: "application/vnd.playground.trace+json",
+          data: {
+            steps: [{ title: "i*2", items: [{ kind: "text/plain", data: "a" }] }, { items: [] }],
+            more: true,
+          },
+        },
       ]),
     ).toBe(
       [
@@ -63,6 +70,7 @@ describe("items as Markdown (D65)", () => {
         "*(an image)*",
         "*(a file: a\\_b.csv)*",
         "x\\_1 squared",
+        "**Step 1 of 2: i\\*2**\n\n```text\na\n```\n\n**Step 2 of 2**\n\n*(More steps were not sent.)*",
       ].join("\n\n"),
     );
   });

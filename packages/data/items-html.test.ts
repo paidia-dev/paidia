@@ -112,6 +112,49 @@ describe("itemsToHtml", () => {
     expect(itemsToHtml([table(100)])).toMatch(/^<table /);
   });
 
+  test("a trace is every step with its items, an image and a formula as their words (D198)", () => {
+    const text = (data: string) => ({ kind: "text/plain", data });
+    const html = itemsToHtml(
+      [
+        {
+          kind: "application/vnd.playground.trace+json",
+          data: {
+            steps: [
+              { title: "i < 2", items: [text("a")] },
+              {
+                items: [
+                  { kind: "application/mathml+xml", data: { mathml: "<math/>", alt: "x squared" } },
+                ],
+              },
+            ],
+            more: true,
+          },
+        },
+      ],
+      { words: { traceStep: "<{n}/{total}>" } },
+    );
+    expect(html).toBe(
+      '<div class="pg-item pg-item-trace"><details class="pg-trace-all"><summary>Steps</summary><ol>' +
+        '<li><p class="pg-step-head"><span class="pg-step-place">&lt;1/2&gt;</span> <span class="pg-step-title">i &lt; 2</span></p><pre class="pg-item pg-item-text">a</pre></li>' +
+        '<li><p class="pg-step-head"><span class="pg-step-place">&lt;2/2&gt;</span></p><div class="pg-item pg-item-formula">x squared</div></li>' +
+        "</ol></details>" +
+        '<p class="pg-trace-place"><span class="pg-step-place">&lt;1/2&gt;</span> <span class="pg-step-title">i &lt; 2</span></p><pre class="pg-item pg-item-text">a</pre>' +
+        '<p class="pg-note-line">More steps were not sent.</p></div>',
+    );
+  });
+
+  test("a long trace lists its first hundred steps and says how many there are (D198)", () => {
+    const steps = Array.from({ length: 101 }, (_, i) => ({
+      items: [{ kind: "text/plain", data: `s${i}` }],
+    }));
+    const html = itemsToHtml([{ kind: "application/vnd.playground.trace+json", data: { steps } }], {
+      words: { traceShown: "<{count}/{total}>" },
+    });
+    expect(html.match(/<li>/g)).toHaveLength(100);
+    expect(html).toContain('<p class="pg-note-line">&lt;100/101&gt;</p></details>');
+    expect(html).not.toContain("s100");
+  });
+
   test("a formula is written from its tree, and one that is refused is its words (D194)", () => {
     const formula = (mathml: string) =>
       itemsToHtml([{ kind: "application/mathml+xml", data: { mathml, alt: 'x < "2"' } }]);
