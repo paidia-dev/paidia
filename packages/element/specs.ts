@@ -183,7 +183,7 @@ const CHECK = {
     refine(unknown(), (v) =>
       object_(v) && ["list", "load", "save", "delete"].every((k) => typeof v[k] === "function")
         ? undefined
-        : `expected one of ${ATTRIBUTES.storage.values.join(", ")}, or a Storage (list, load, save, delete)`,
+        : `expected one of ${ATTRIBUTES.storage.values.join(", ")}, or a ProgramStorage (list, load, save, delete)`,
     ),
   ]),
   // The shape of the files and the notes: the `notes` feature checks each in full and drops what

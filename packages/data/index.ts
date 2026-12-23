@@ -76,7 +76,7 @@ export {
   type SiblingFile,
 } from "./notes.ts";
 export {
-  type ComposedDocument,
+  type ComposedText,
   composeDocument,
   type DocumentParts,
   type DocumentRules,

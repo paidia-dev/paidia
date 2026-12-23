@@ -100,7 +100,7 @@ export interface DocumentRules {
   document?: { terminator?: string | undefined } | undefined;
 }
 
-export interface ComposedDocument {
+export interface ComposedText {
   /** What the package sees: `didOpen`'s text. */
   text: string;
   /** The document's line (from 0) where the reader's code starts: `produce`'s `firstLine`. */
@@ -114,7 +114,7 @@ export interface ComposedDocument {
  * `document.terminator`. A hidden part's last line break is not significant:
  * one is written after each part.
  */
-export function composeDocument(parts: DocumentParts, manifest?: DocumentRules): ComposedDocument {
+export function composeDocument(parts: DocumentParts, manifest?: DocumentRules): ComposedText {
   const terminator = manifest?.document?.terminator;
   const layout = prefixLayout({
     ...(parts.setup ? { setup: parts.setup.replace(/\n$/, "") } : {}),

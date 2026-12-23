@@ -60,7 +60,7 @@ import {
 } from "./requirements.ts";
 import {
   type Disposer,
-  type Handler,
+  type MethodHandler,
   hostFeaturesOf,
   METHODS,
   type Owner,
@@ -97,7 +97,7 @@ export interface HandleOptions {
 /** A handler served before the engine was made. */
 interface Kept {
   readonly row: Method;
-  readonly handler: Handler<never, unknown>;
+  readonly handler: MethodHandler<never, unknown>;
   readonly owner: Owner;
   off?: Disposer;
 }
@@ -234,12 +234,16 @@ export class EngineHandle {
   }
 
   /** `Engine.serve`; before the engine, kept for it, with the peer's checks. */
-  serve<P, R>(row: Method<P, R>, handler: Handler<P, R>, owner: Owner): Disposer {
+  serve<P, R>(row: Method<P, R>, handler: MethodHandler<P, R>, owner: Owner): Disposer {
     if (this.#engine) return this.#engine.serve(row, handler, owner);
     ownRow(METHODS, row as Method, "worker");
     if (this.#kept.some((k) => k.row === row && k.owner === owner))
       throw new TypeError(`${row.name} has a handler already`);
-    const kept: Kept = { row: row as Method, handler: handler as Handler<never, unknown>, owner };
+    const kept: Kept = {
+      row: row as Method,
+      handler: handler as MethodHandler<never, unknown>,
+      owner,
+    };
     this.#kept.push(kept);
     let served = true;
     return () => {

@@ -20,7 +20,7 @@ export {
   type PackageClient,
   type Produced,
   RpcError,
-  type RunOptions,
+  type ProduceOptions,
   type StartFeatures,
   type StartOptions,
   startPackage,

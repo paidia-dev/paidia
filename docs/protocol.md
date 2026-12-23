@@ -562,7 +562,7 @@ params: {
 `codeEnd`; a run's is `ctx.document`, and the text after the code is `ctx.after` too.
 
 `composeDocument(parts, rules)` takes `DocumentParts` (`setup`, `prelude`, `code`) and
-`DocumentRules` (the manifest's `document.terminator`) and gives a `ComposedDocument`: the `text`,
+`DocumentRules` (the manifest's `document.terminator`) and gives a `ComposedText`: the `text`,
 `firstLine` and `codeStart`. `composeChain(parts, rules)` takes `ChainPart`s (`DocumentParts` and
 an `after` text) and gives a `ChainDocument`, which adds `usesEnd` and `usesLines`, where the
 dependencies' documents end, and `codeEnd`, where the cell's code ends and its suffix starts. `documentHash(text)` is the

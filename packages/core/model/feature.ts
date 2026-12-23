@@ -20,7 +20,7 @@
  */
 
 import type { Extension } from "@codemirror/state";
-import type { By, Handler } from "../../kernel/index.ts";
+import type { By, MethodHandler } from "../../kernel/index.ts";
 import type {
   Manifest,
   PageNotification,
@@ -455,7 +455,7 @@ export interface FeatureHost {
      */
     on<P, R>(
       row: WorkerMethod<P, R> & { readonly during?: undefined },
-      handler: NoInfer<Handler<P, R>>,
+      handler: NoInfer<MethodHandler<P, R>>,
     ): Disposer;
     /**
      * Called each time the engine is ready, and again before a run or `activate()` uses it, so

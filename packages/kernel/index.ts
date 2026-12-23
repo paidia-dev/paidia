@@ -75,7 +75,7 @@ export { type CanvasLook, drawCanvas } from "./canvas-host.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
 export {
   type Disposer,
-  type Handler,
+  type MethodHandler,
   type HandlerContext,
   RpcError,
   SUPERSEDED,

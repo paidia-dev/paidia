@@ -95,7 +95,7 @@ describe("the types a public function takes or a callback receives are exported 
     expectTypeOf<Exclude<Options["frames"], undefined>>().toEqualTypeOf<core.FramesOption>();
     expectTypeOf<NonNullable<Options["frameDocument"]>>().toEqualTypeOf<core.FrameDocument>();
     expectTypeOf<Parameters<core.FrameDocument>[0]>().toEqualTypeOf<core.FrameKind>();
-    expectTypeOf<Parameters<core.Handler<1, 2>>[1]>().toEqualTypeOf<core.HandlerContext>();
+    expectTypeOf<Parameters<core.MethodHandler<1, 2>>[1]>().toEqualTypeOf<core.HandlerContext>();
     expectTypeOf<
       NonNullable<Options["editorExtensions"]>
     >().toEqualTypeOf<core.EditorExtensionsSource>();
@@ -122,7 +122,9 @@ describe("the types a public function takes or a callback receives are exported 
     expectTypeOf<Parameters<typeof core.webStorage>[0]>().toEqualTypeOf<
       core.WebStorageOptions | undefined
     >();
-    expectTypeOf<Awaited<ReturnType<core.Storage["save"]>>>().toEqualTypeOf<core.StorageEntry>();
+    expectTypeOf<
+      Awaited<ReturnType<core.ProgramStorage["save"]>>
+    >().toEqualTypeOf<core.StorageEntry>();
     expectTypeOf<Parameters<core.SessionApi["ran"]>[0]>().toEqualTypeOf<core.Cell>();
     expectTypeOf<ReturnType<core.DiffApi["diff"]>>().toEqualTypeOf<core.LineDiff>();
     expectTypeOf<core.Model["snapshot"]>().toEqualTypeOf<core.ModelSnapshot>();

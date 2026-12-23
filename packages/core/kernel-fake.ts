@@ -12,7 +12,7 @@
 import type { Channel } from "../kernel/channel.ts";
 import type { Asking, EngineState } from "../kernel/engine.ts";
 import type { Grammar } from "../kernel/grammar.ts";
-import { type Disposer, type Handler, type Owner, Peer } from "../kernel/peer.ts";
+import { type Disposer, type MethodHandler, type Owner, Peer } from "../kernel/peer.ts";
 import { freeze } from "../protocol/freeze.ts";
 import {
   type Infer,
@@ -77,7 +77,7 @@ function byRows(engine: Told) {
       const { signal = new AbortController().signal, timeoutMs } = options;
       const hand = (its: Method) => (said: unknown) => {
         for (const { row, handler } of options.during ?? [])
-          if (row === its) void (handler as Handler<unknown, unknown>)(said, { signal });
+          if (row === its) void (handler as MethodHandler<unknown, unknown>)(said, { signal });
       };
       return engine[row === METHOD.produce ? "produce" : "action"](
         params,
@@ -114,7 +114,7 @@ function byRows(engine: Told) {
     },
     ...("text" in engine ? {} : { text: (uri: string) => texts.get(uri) }),
     context: (uri: string) => contexts.get(uri),
-    serve: (row: Method, handler: Handler<unknown, unknown>, owner: Owner): Disposer =>
+    serve: (row: Method, handler: MethodHandler<unknown, unknown>, owner: Owner): Disposer =>
       peer().serve(row, handler, owner),
     hostFeatures: (): string[] => peer().hostFeatures(),
     initialize: async (

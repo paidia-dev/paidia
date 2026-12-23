@@ -12,7 +12,7 @@ import {
   hoverText,
   itemsToText,
   type RemoteOptions,
-  type RunOptions,
+  type ProduceOptions,
   RpcError,
   type StartOptions,
   startPackage,
@@ -331,7 +331,7 @@ it("ends a stopped loop, or a check without an end, with its worker on the remot
   const started = await startEngines(engines);
   const pkg = await startPackage(dir, { remote: started.remote });
   try {
-    const run = (code: string, more: RunOptions = {}) =>
+    const run = (code: string, more: ProduceOptions = {}) =>
       pkg.produce(
         { output: "run", textDocument: { uri: pkg.open(code) }, trigger: "run" },
         { timeoutMs: 60_000, ...more },

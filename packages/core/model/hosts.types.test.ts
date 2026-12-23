@@ -109,7 +109,7 @@ describe("a site's augmentation of `@paidia/core`", () => {
     expectTypeOf<core.Deferred>().toEqualTypeOf<Deferred>();
     expectTypeOf<core.Provenance>().toEqualTypeOf<"site" | "reader" | "foreign">();
     expectTypeOf<core.RangeInput>().not.toBeAny();
-    expectTypeOf<core.Handler<string, number>>().not.toBeAny();
+    expectTypeOf<core.MethodHandler<string, number>>().not.toBeAny();
     expectTypeOf<core.CodeRange>().not.toBeAny();
     expectTypeOf<core.PlaygroundEvents>().toEqualTypeOf<PlaygroundEvents>();
   });

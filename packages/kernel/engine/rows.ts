@@ -65,19 +65,20 @@ export interface HandlerContext {
  * Serves a method a worker sends. The parameters passed the row's schema; what it returns passes
  * the row's `result` before it is sent (a notification's is ignored).
  */
-export type Handler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
+export type MethodHandler<P, R> = (params: P, context: HandlerContext) => R | Promise<R>;
 
 /** A handler for the time of one request, made by `serve()`. */
 export interface Serving {
   readonly row: Method;
-  readonly handler: Handler<never, unknown>;
+  readonly handler: MethodHandler<never, unknown>;
 }
 
 /** A handler of a row that names what it is valid `during`, for the options of one call. */
 export const serve = <P, R>(
   row: WorkerMethod<P, R> & { readonly during: readonly string[] },
-  handler: NoInfer<Handler<P, R>>,
-): Serving => Object.freeze({ row: row as Method, handler: handler as Handler<never, unknown> });
+  handler: NoInfer<MethodHandler<P, R>>,
+): Serving =>
+  Object.freeze({ row: row as Method, handler: handler as MethodHandler<never, unknown> });
 
 /** Whose handlers and calls these are: a connection's, with its document, or (no `uri`) the engine's. */
 export interface Owner {

@@ -9,7 +9,7 @@ import { fakeRegistry } from "../kernel-fake.ts";
 import type { Model } from "../facade.ts";
 import { createModel } from "../model/model.ts";
 import type { InputKeys, PlaygroundOptions } from "../model/types.ts";
-import { decodeProgram, encodeProgram, type Program, type Storage } from "../storage.ts";
+import { decodeProgram, encodeProgram, type Program, type ProgramStorage } from "../storage.ts";
 import { storage } from "./stored.ts";
 import { echoLanguage, type TestEngine } from "./node-rig.ts";
 import { splitArgv } from "../argv.ts";
@@ -118,7 +118,7 @@ describe("the input feature", () => {
   }, 30000);
 
   it("ignores a stored program's input without the feature, and sends the page's argv alone, as it is now", async () => {
-    const store: Storage = {
+    const store: ProgramStorage = {
       list: async () => ({ entries: [] }),
       load: async () => ({
         language: "echo",
@@ -169,7 +169,7 @@ describe("the input feature", () => {
 
   it("keeps stdin and the options with a program and never argv; a link is cut to what a run may take", async () => {
     const saved: Program[] = [];
-    const store: Storage = {
+    const store: ProgramStorage = {
       list: async () => ({ entries: [] }),
       load: async () => ({
         language: "echo",

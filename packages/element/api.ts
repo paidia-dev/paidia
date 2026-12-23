@@ -411,7 +411,7 @@ export const API: ElementApi[] = [
       m(
         "storage",
         "StorageOption",
-        "As the attribute (a word it does not take reads `none`), or a `Storage` of the site's own.",
+        "As the attribute (a word it does not take reads `none`), or a `ProgramStorage` of the site's own.",
       ),
       m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
       m(

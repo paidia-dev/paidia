@@ -19,7 +19,7 @@ import { createPlayground, type PlaygroundModel, type PlaygroundOptions } from "
 import { configure } from "../kernel/config.ts";
 import { Timeout } from "../kernel/rpc.ts";
 import { askedBy } from "./runs.ts";
-import type { Program, Storage } from "./storage.ts";
+import type { Program, ProgramStorage } from "./storage.ts";
 import type { EditorAdapter, EditorOptions } from "./editor.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 import { languageFrom } from "./features/node-rig.ts";
@@ -1443,7 +1443,7 @@ function memory(initial: Record<string, string> = {}) {
     ]),
   );
   const saves: string[] = [];
-  const storage: Storage = {
+  const storage: ProgramStorage = {
     list: async () => ({ entries: [] }),
     load: async (key) => map.get(key),
     save: async (key, program) => {

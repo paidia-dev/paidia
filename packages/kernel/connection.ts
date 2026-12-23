@@ -70,7 +70,7 @@ import type { CanvasOver } from "./router.ts";
 import {
   asTimeout,
   type Disposer,
-  type Handler,
+  type MethodHandler,
   type Owner,
   rowOf,
   type Serving,
@@ -354,7 +354,7 @@ export interface Calls {
    *   is set before the first start. For a row valid `during` a request it answers where the
    *   request brought no handler of its own.
    */
-  on<P, R>(row: WorkerMethod<P, R>, handler: NoInfer<Handler<P, R>>): Disposer;
+  on<P, R>(row: WorkerMethod<P, R>, handler: NoInfer<MethodHandler<P, R>>): Disposer;
 }
 
 /**
@@ -885,7 +885,7 @@ function connect(
     l.engine.tell(row, sent);
   };
 
-  const on = <P, R>(row: WorkerMethod<P, R>, handler: Handler<P, R>): Disposer => {
+  const on = <P, R>(row: WorkerMethod<P, R>, handler: MethodHandler<P, R>): Disposer => {
     live();
     handsOver(row as Method);
     const off = l.engine.serve(row, handler, owner);

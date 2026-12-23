@@ -1,6 +1,6 @@
 /**
  * The `storage` feature (docs/plan.md D105, D117): the reader's edits are kept in the page's
- * `localStorage`, `sessionStorage` or IndexedDB, or in a `Storage` the site gives, under the
+ * `localStorage`, `sessionStorage` or IndexedDB, or in a `ProgramStorage` the site gives, under the
  * playground's key: the page's address and `#<id>`, or its `storageKey`. The next visit starts from them. Each save says whose text it is, and a program
  * read from the store is the reader's own only where its entry says so (D115): foreign text the
  * reader edited is saved as foreign and comes back foreign. Edits are written a second after the
@@ -22,7 +22,7 @@ import {
   browserStorage,
   type Program,
   type Provenance,
-  type Storage,
+  type ProgramStorage,
   webStorage,
 } from "../storage.ts";
 
@@ -52,7 +52,7 @@ declare module "../model/feature.ts" {
   }
 }
 
-function storageOf(option: StorageOption | undefined): Storage | undefined {
+function storageOf(option: StorageOption | undefined): ProgramStorage | undefined {
   if (option === undefined || option === "none") return undefined;
   if (storageOff()) return undefined;
   if (typeof option === "object") return option;
@@ -103,7 +103,7 @@ function unread(taken: Taken): boolean {
 
 /** One key of a store. */
 interface Place {
-  readonly store: Storage;
+  readonly store: ProgramStorage;
   readonly key: string;
   /** The store is one of the framework's own (`local`, `session`, `indexeddb`): this reader's alone. */
   readonly ours: boolean;

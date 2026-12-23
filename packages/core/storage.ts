@@ -75,7 +75,7 @@ export interface StorageEntry {
   meta?: Record<string, unknown>;
 }
 
-export interface Storage {
+export interface ProgramStorage {
   list(query?: {
     prefix?: string;
     cursor?: string;
@@ -91,7 +91,7 @@ export interface Storage {
 /** Saving failed because someone saved a newer version first. */
 export class Conflict extends Error {}
 
-export function noStorage(): Storage {
+export function noStorage(): ProgramStorage {
   return {
     list: async () => ({ entries: [] }),
     load: async () => undefined,
@@ -101,7 +101,7 @@ export function noStorage(): Storage {
 }
 
 /** IndexedDB on the page's origin: per reader, per browser. */
-export function browserStorage(name = "paidia"): Storage {
+export function browserStorage(name = "paidia"): ProgramStorage {
   const open = () =>
     new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(name, 1);
@@ -225,7 +225,7 @@ export interface WebStorageOptions {
  * value under `prefix + key`; its version is the time it was saved, which a
  * plain value from before has not.
  */
-export function webStorage(options: WebStorageOptions = {}): Storage {
+export function webStorage(options: WebStorageOptions = {}): ProgramStorage {
   const store = options.store ?? globalThis.localStorage;
   const prefix = options.prefix ?? "paidia:";
   type Saved = Program & { updated?: string };
@@ -328,7 +328,7 @@ export function webStorage(options: WebStorageOptions = {}): Storage {
 export function httpStorage(
   base: string | URL,
   options: { headers?: () => Record<string, string>; fetch?: typeof fetch } = {},
-): Storage {
+): ProgramStorage {
   const root = new URL("programs", new URL(base, globalThis.location?.href));
   const doFetch = options.fetch ?? ((input, init) => fetch(input, init));
   const call = async (url: URL, init: RequestInit = {}) => {

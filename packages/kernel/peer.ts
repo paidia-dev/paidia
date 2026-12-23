@@ -53,7 +53,7 @@ import { deferred } from "../protocol/methods.ts";
 import {
   byName,
   type Disposer,
-  type Handler,
+  type MethodHandler,
   hostFeaturesOf,
   type Owner,
   ownRow,
@@ -67,7 +67,7 @@ import {
 // The peer's words are a module of their own, which the page has before the peer loads (D141).
 export {
   type Disposer,
-  type Handler,
+  type MethodHandler,
   type Owner,
   RpcError,
   serve,
@@ -821,7 +821,7 @@ export class Peer {
   }
 
   /** Serves a worker's method for `owner`, until it is taken back; one handler per row and owner. */
-  serve<P, R>(row: Method<P, R>, handler: Handler<P, R>, owner: Owner): Disposer {
+  serve<P, R>(row: Method<P, R>, handler: MethodHandler<P, R>, owner: Owner): Disposer {
     this.#own(row as Method, "worker");
     if (this.#served.some((s) => s.row === row && s.owner === owner))
       throw new TypeError(`${row.name} has a handler already`);

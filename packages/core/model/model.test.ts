@@ -17,7 +17,7 @@ import { lsp } from "../features/lsp.ts";
 import { storage } from "../features/stored.ts";
 import { Highlighter } from "../highlight.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
-import { noStorage, type Program, type Storage, webStorage } from "../storage.ts";
+import { noStorage, type Program, type ProgramStorage, webStorage } from "../storage.ts";
 import type { Model } from "../facade.ts";
 import { createModel } from "./model.ts";
 import { snapshotOf } from "./outputs.ts";
@@ -557,7 +557,7 @@ describe("a Reset undone (D171)", () => {
   const stored = async () => {
     const entries = new Map<string, Program & { version?: string }>();
     const asked: (() => void)[] = [];
-    const store: Storage = {
+    const store: ProgramStorage = {
       ...noStorage(),
       load: async (key) => entries.get(key),
       save: async (key = "", program) => {
@@ -670,7 +670,7 @@ describe("a Reset undone (D171)", () => {
         const wait = ms === "local" ? 0 : ms(call);
         if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       };
-      const slow: Storage = {
+      const slow: ProgramStorage = {
         ...noStorage(),
         load: async (key) => {
           await answer("load");
@@ -809,7 +809,7 @@ describe("a Reset undone (D171)", () => {
     };
     const calls: { text: string | undefined; answer: () => void }[] = [];
     let held: string | undefined;
-    const store: Storage = {
+    const store: ProgramStorage = {
       ...noStorage(),
       save: async (key = "", program) => {
         const text = program.files[0]?.text;

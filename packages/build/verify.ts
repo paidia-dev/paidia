@@ -162,7 +162,7 @@ export interface ServedPage extends Served {
 }
 
 /** What the checks share: the loaded site. */
-export interface Loaded {
+export interface LoadedSite {
   site: string;
   /** The playgrounds directory. */
   dir: string;
@@ -180,9 +180,9 @@ export interface Loaded {
 }
 
 /** The site's files, before what is sent for them is known. */
-type Files = Omit<Loaded, "documents" | "pages">;
+type Files = Omit<LoadedSite, "documents" | "pages">;
 
-export type Check = (loaded: Loaded) => Promise<Finding[]> | Finding[];
+export type Check = (loaded: LoadedSite) => Promise<Finding[]> | Finding[];
 
 /** Rule and line limits of the hosts that have them (Cloudflare's `_headers`). */
 const LIMITS: Partial<Record<Host, { rules: number; line: number }>> = {
@@ -568,7 +568,7 @@ function listedFrames(
 }
 
 /** Why no frame of the directory is isolated as the host serves it; `undefined` where one is. */
-function noIsolation({ index, host, options }: Loaded): string | undefined {
+function noIsolation({ index, host, options }: LoadedSite): string | undefined {
   if (host === "none") return "this host sends no headers";
   if (index.sandbox?.threads === "off") return "the directory was built with threads off";
   if (index.sandbox?.network !== undefined)
@@ -858,7 +858,7 @@ const pick = (options: VerifyOptions): Omit<RenderOptions, "base"> => ({
  * `sandbox allow-scripts`, as `policies()` writes a header, and the embed page's where the
  * directory holds it. A `headers.json` from elsewhere cannot widen what is expected.
  */
-async function builtRules(loaded: Loaded): Promise<Rule[]> {
+async function builtRules(loaded: LoadedSite): Promise<Rule[]> {
   const { dir, index, base, options } = loaded;
   const frames: FrameHeaders = {};
   for (const { policy, path, isolated } of listedFrames(index)) {
@@ -1362,7 +1362,7 @@ async function* pagesOf({ site, dir, base, prefix, host }: Files) {
 const readPage = (html: string) => ({ ...headPolicies(html), ...codeOf(html) });
 
 /** What is sent, and what was found in reading it. */
-type Reading = Pick<Loaded, "documents" | "pages"> & { findings: Finding[] };
+type Reading = Pick<LoadedSite, "documents" | "pages"> & { findings: Finding[] };
 
 /** The reading of no file, and what is sent where no file says. */
 const NOTHING: readonly FileReading[] = [{ rules: [] }];
@@ -1587,7 +1587,7 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
   try {
     const index = validateIndex(JSON.parse(await readFile(join(dir, "index.json"), "utf8")));
     const data = validateHeadersData(JSON.parse(await readFile(join(dir, "headers.json"), "utf8")));
-    const manifests: Loaded["manifests"] = [];
+    const manifests: LoadedSite["manifests"] = [];
     const problems: Finding[] = [];
     for (const entry of index.packages) {
       const result = validate(
@@ -1603,7 +1603,7 @@ export async function verifySite(siteDir: string, options: VerifyOptions): Promi
     const { documents, pages, findings } =
       origin === undefined ? await servedByFiles(files) : await servedByServer(files, origin);
     findings.unshift(...problems);
-    const loaded: Loaded = { ...files, documents, pages };
+    const loaded: LoadedSite = { ...files, documents, pages };
     for (const check of CHECKS) findings.push(...(await check(loaded)));
     return findings.map(({ message, ...finding }) => ({
       ...finding,

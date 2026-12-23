@@ -59,7 +59,8 @@ import { type Canvas, type CanvasOptions, canvasOf } from "./canvas.ts";
 import { fileItem } from "./file.ts";
 import { printer, type Stream } from "./print.ts";
 
-export interface Document {
+/** The open document, as `TextDocument` of `vscode-languageserver-textdocument` names it. */
+export interface TextDocument {
   uri: string;
   languageId: string;
   version: number;
@@ -126,7 +127,7 @@ export interface ProduceContext {
    * the files beside it. It is the open document, or, where the host sent another text with the run,
    * that one: in a session what the session has not run yet (D98).
    */
-  document: Document;
+  document: TextDocument;
   trigger: Trigger;
   range?: Range;
   /** The tests a page wrote for its exercise (D193), if it has any. */
@@ -253,7 +254,7 @@ export interface ActionContext
 
 /** What `playground/step` asks (D95): move the checked text, which ends at `from`, as `to` says. */
 export interface StepContext {
-  document: Document;
+  document: TextDocument;
   /** Where the host holds the end of the checked text; absent when nothing is checked yet. */
   from?: Position;
   /** One step on or back, or the place of the document to check up to. */
@@ -265,7 +266,7 @@ export interface StepContext {
 
 /** What `playground/inspect` asks (D95): the detail of one tag of an item this worker produced. */
 export interface InspectContext {
-  document: Document;
+  document: TextDocument;
   output: string;
   /** The item's id. */
   item: string;
@@ -284,7 +285,7 @@ export interface Serving {
    * Ranges that touch or overlap are sent as one, and past `MAX_CHECKING_RANGES` the rest as one
    * span with the last: what is still checked is never said to be checked.
    */
-  checking(document: Pick<Document, "uri" | "version">, ranges: Range[]): void;
+  checking(document: Pick<TextDocument, "uri" | "version">, ranges: Range[]): void;
   /**
    * The worker's interrupt word (docs/protocol.md §4.4, D165), for a runtime that can poll one while
    * it computes: the host stores 2 at index 0 when the run named at index 1 is cancelled or out of
@@ -316,9 +317,12 @@ export interface Server {
   /** More LSP server capabilities (hover and completion are set when handled). */
   capabilities?: Record<string, unknown>;
   /** Diagnostics of a document, published after each open and change. */
-  diagnose?(document: Document): Diagnostic[] | Promise<Diagnostic[]>;
-  hover?(document: Document, position: Position): string | null | Promise<string | null>;
-  completion?(document: Document, position: Position): CompletionItem[] | Promise<CompletionItem[]>;
+  diagnose?(document: TextDocument): Diagnostic[] | Promise<Diagnostic[]>;
+  hover?(document: TextDocument, position: Position): string | null | Promise<string | null>;
+  completion?(
+    document: TextDocument,
+    position: Position,
+  ): CompletionItem[] | Promise<CompletionItem[]>;
   /** One function for each output that the manifest declares, by its id. */
   produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
   /**
@@ -346,7 +350,7 @@ export interface Server {
    */
   inspect?(ctx: InspectContext): InspectResult | null | Promise<InspectResult | null>;
   /** `playground/viewRange` (feature `viewRange`, D95): the lines of `document` the reader sees. */
-  viewRange?(document: Document, range: Range): void;
+  viewRange?(document: TextDocument, range: Range): void;
   /** The page no longer shows items holding `refs`, nor holds the `sessions` (D98). */
   release?(refs: string[], sessions: string[]): void;
   /** Forget the session named, or every one when none is (D98). */
@@ -354,7 +358,7 @@ export interface Server {
   /** Any other request, by method, with the open document that its `textDocument` names, if any. */
   requests?: Record<
     string,
-    (params: unknown, signal: AbortSignal, document: Document | undefined) => unknown
+    (params: unknown, signal: AbortSignal, document: TextDocument | undefined) => unknown
   >;
 }
 
@@ -553,7 +557,7 @@ function encode(method: string, message: object): string {
  * `firstLine` of it, and the hidden text after the code is the open document's. A text that ends
  * before that line is refused.
  */
-function documentWith(open: Document, text: string, firstLine: number): Document {
+function documentWith(open: TextDocument, text: string, firstLine: number): TextDocument {
   let codeStart = 0;
   for (let line = 0; line < firstLine; line++) {
     codeStart = text.indexOf("\n", codeStart) + 1;
@@ -582,13 +586,13 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     throw new TypeError(`serve: sideBySide: no function for the output ${none}`);
   const { interrupt } =
     (globalThis as { playground?: { interrupt?: Int32Array } }).playground ?? {};
-  const documents = new Map<string, Document>();
+  const documents = new Map<string, TextDocument>();
   /** What goes with each document (D179), told before the text it is for. */
   const contexts = new Map<string, DocumentContext>();
   /** The document of a text just told. */
   const documentOf = (
-    told: Pick<Document, "uri" | "languageId" | "version" | "text">,
-  ): Document => {
+    told: Pick<TextDocument, "uri" | "languageId" | "version" | "text">,
+  ): TextDocument => {
     const { files, firstLine, codeStart, afterLength } = contexts.get(told.uri) ?? NO_CONTEXT;
     const codeEnd = Math.max(codeStart, told.text.length - afterLength);
     return { ...told, files, firstLine, codeStart, codeEnd };
@@ -598,12 +602,12 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
    * What the worker has begun and not ended: a request, by its id, or a check of a document. Not a
    * run that waits for a line.
    */
-  const begun = new Set<Id | Document>();
+  const begun = new Set<Id | TextDocument>();
   /**
    * Names in the interrupt word the request that computes from here on (D165): `now`, else the only
    * thing begun; 0 where that is no request, or one of several. An interrupt for another is cleared.
    */
-  const computes = (now: Id | Document | undefined = begun.size === 1 ? [...begun][0] : 0) => {
+  const computes = (now: Id | TextDocument | undefined = begun.size === 1 ? [...begun][0] : 0) => {
     if (!interrupt) return;
     const id = typeof now === "number" ? now : 0;
     if (Atomics.load(interrupt, 1) === id) return;
@@ -613,7 +617,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     Atomics.store(interrupt, 1, id);
   };
   /** Does the work of a request or a check, which is named until it first waits. */
-  const begin = async <T>(it: Id | Document, work: () => T): Promise<Awaited<T>> => {
+  const begin = async <T>(it: Id | TextDocument, work: () => T): Promise<Awaited<T>> => {
     begun.add(it);
     computes(it);
     try {
@@ -831,7 +835,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     return canvas;
   };
 
-  const publish = async (document: Document) => {
+  const publish = async (document: TextDocument) => {
     const diagnose = server.diagnose?.bind(server);
     if (!diagnose) return;
     const diagnostics = await begin(document, () => diagnose(document));
@@ -849,7 +853,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   const uriOf = (params: unknown): unknown =>
     (params as { textDocument?: { uri?: unknown } } | undefined)?.textDocument?.uri;
   const openAt = (uri: unknown) => (typeof uri === "string" ? documents.get(uri) : undefined);
-  const doc = (params: unknown): Document => {
+  const doc = (params: unknown): TextDocument => {
     const uri = uriOf(params);
     const document = openAt(uri);
     if (!document) throw new RpcError(ErrorCodes.InvalidParams, `no open document ${String(uri)}`);

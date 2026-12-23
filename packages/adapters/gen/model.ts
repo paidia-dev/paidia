@@ -34,7 +34,7 @@ const TYPES: Record<string, { name: string; from?: string }> = {
   CodeRange: { name: "CodeRange", from: "../../data/snapshot.ts" },
   RunSnapshot: { name: "OutputSnapshot", from: "../../data/snapshot.ts" },
   OutputInfo: { name: "OutputDecl", from: "../../protocol/index.ts" },
-  Change: { name: "TextChange" },
+  Change: { name: "TextChange", from: "../../core/index.ts" },
   Marker: { name: "Marker", from: "../../data/fence.ts" },
   Note: { name: "Note", from: "../../data/notes.ts" },
   SiblingFile: { name: "SiblingFile", from: "../../data/notes.ts" },
@@ -271,10 +271,8 @@ export function allImports(all: ElementModel[]): { imports: Imports; names: stri
       for (const n of names) have.add(n);
       imports.map.set(from, have);
     }
-  // `ExampleItem` and `TextChange` are printed in `elements.ts` itself.
-  const names = [...imports.map.values()]
-    .flatMap((s) => [...s])
-    .concat(["ExampleItem", "TextChange"]);
+  // `ExampleItem` is printed in `elements.ts` itself.
+  const names = [...imports.map.values()].flatMap((s) => [...s]).concat(["ExampleItem"]);
   return { imports, names: [...new Set(names)].sort() };
 }
 

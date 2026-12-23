@@ -16,7 +16,7 @@
  */
 import type { DocumentContext } from "../protocol/outputs.ts";
 import {
-  type ComposedDocument,
+  type ComposedText,
   composeDocument,
   type DocumentParts,
   type DocumentRules,
@@ -31,7 +31,7 @@ export interface ChainPart extends DocumentParts {
 }
 
 /** A chain's document: `composeDocument`'s, with where the dependencies' part ends. */
-export interface ChainDocument extends ComposedDocument {
+export interface ChainDocument extends ComposedText {
   /** The offset where the dependencies' documents end (0 without any). */
   usesEnd: number;
   /** The lines before the cell's own setup: the dependencies' documents and the cells read (D201), terminators included. */
@@ -108,7 +108,7 @@ export function composeChain(parts: readonly ChainPart[], manifest?: DocumentRul
 
 /** What goes with a composed document's text (D179): `files`, and where the reader's code is. */
 export const contextFor = (
-  { text, firstLine, codeStart, codeEnd = text.length }: ComposedDocument & { codeEnd?: number },
+  { text, firstLine, codeStart, codeEnd = text.length }: ComposedText & { codeEnd?: number },
   files: DocumentContext["files"] = [],
 ): DocumentContext => ({ firstLine, codeStart, afterLength: text.length - codeEnd, files });
 

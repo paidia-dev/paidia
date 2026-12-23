@@ -199,6 +199,12 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "s/\\bPlaygroundCoreSnapshot\\b/ModelSnapshot/g; s/\\bCoreSnapshot\\b/ModelSnapshot/g": [
     ["(s: PlaygroundCoreSnapshot, t: CoreSnapshot)", "(s: ModelSnapshot, t: ModelSnapshot)"],
   ],
+  "s/\\btype Document\\b/type TextDocument/; s/: Document\\b/: TextDocument/g": [
+    [
+      'import { type Document, serve } from "@paidia/worker"; const hover = (open: Document) => open.text;',
+      'import { type TextDocument, serve } from "@paidia/worker"; const hover = (open: TextDocument) => open.text;',
+    ],
+  ],
   "s/\\bEditorFeature\\b/EditorAid/g": [["let f: EditorFeature;", "let f: EditorAid;"]],
   "s/\\bcatalog(/packageIndex(/g": [["catalog(base)", "packageIndex(base)"]],
   "s/\\.catalog\\b/.packages/g": [["pg.catalog", "pg.packages"]],

@@ -22,4 +22,4 @@ export { type ImportMap, importMap, inlineScriptHashes } from "./inline-scripts.
 export { buildPages, type PagesOptions, type PagesReport, type PagesStep } from "./pages.ts";
 export { checkSandboxRecord, type SandboxBuild } from "./sandbox-record.ts";
 export { assembleSite, type SiteOptions } from "./site.ts";
-export { type Check, type Loaded, verifySite, type VerifyOptions } from "./verify.ts";
+export { type Check, type LoadedSite, verifySite, type VerifyOptions } from "./verify.ts";

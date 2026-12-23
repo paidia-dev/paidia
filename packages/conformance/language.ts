@@ -96,7 +96,7 @@ export interface StartFeatures {
 }
 
 /** How a run goes. */
-export interface RunOptions {
+export interface ProduceOptions {
   /** Its limit in ms, for each step a worker names (default the output's `timeoutMs`, as a page). */
   timeoutMs?: number;
   /** Cancels the run: it rejects with the signal's reason. */
@@ -149,9 +149,9 @@ export interface PackageClient {
    * `timeout` past the limit (with `output`, `step`, `ms`), as a page's run does; with `RpcError`
    * if the worker refused.
    */
-  produce(params: ProduceParams, options?: RunOptions): Promise<Produced>;
+  produce(params: ProduceParams, options?: ProduceOptions): Promise<Produced>;
   /** Presses a button an item offered (`playground/action`). */
-  action(params: ActionParams, options?: RunOptions): Promise<Produced>;
+  action(params: ActionParams, options?: ProduceOptions): Promise<Produced>;
   /**
    * Any request, as the server's JSON-RPC method (`textDocument/hover`): its answer, unchecked.
    * Rejects with a `PlaygroundError` `timeout` after `timeoutMs` (by default the engine's watchdog
@@ -449,10 +449,10 @@ export async function startPackage(
   let version = 0;
   const run = async (
     output: string,
-    given: RunOptions,
+    given: ProduceOptions,
     call: (
       onItems: (items: Item[]) => void,
-      limits: Pick<RunOptions, "timeoutMs" | "onStep">,
+      limits: Pick<ProduceOptions, "timeoutMs" | "onStep">,
     ) => Promise<ProduceResult>,
   ): Promise<Produced> => {
     const { timeoutMs, onItems, onStep } = own(given);
@@ -537,11 +537,11 @@ export async function startPackage(
       });
     },
     unchecked: (uri: string) => checked.unchecked(uri),
-    produce: (params: ProduceParams, given: RunOptions = {}) =>
+    produce: (params: ProduceParams, given: ProduceOptions = {}) =>
       run(params.output, given, (onItems, limits) =>
         engine.produce(params, onItems, own(given).signal, limits),
       ),
-    action: (params: ActionParams, given: RunOptions = {}) =>
+    action: (params: ActionParams, given: ProduceOptions = {}) =>
       run(params.output, given, (onItems, limits) =>
         engine.action(params, onItems, own(given).signal, limits),
       ),

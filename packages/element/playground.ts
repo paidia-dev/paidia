@@ -26,7 +26,7 @@ import {
 import { foreignTexts } from "../core/foreign-texts.ts";
 import { forwarded, type PlaygroundEvents } from "../core/model/events.ts";
 import type { InputKind } from "../core/model/types.ts";
-import type { Storage as PgStorage } from "../core/storage.ts";
+import type { ProgramStorage as PgStorage } from "../core/storage.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { settings } from "../kernel/index.ts";
 import {

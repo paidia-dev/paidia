@@ -36,7 +36,7 @@ import type { Token } from "../highlight.ts";
 import type { Disposer, FeatureSlices } from "./feature.ts";
 import type { Model } from "../facade.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
-import type { Provenance, Storage } from "../storage.ts";
+import type { Provenance, ProgramStorage } from "../storage.ts";
 import type { Selected } from "../store.ts";
 
 export type {
@@ -62,8 +62,8 @@ export type EditorRung = "none" | "plain" | "basic" | "full";
  */
 export type Live = "shown" | "all" | "none" | readonly string[];
 
-/** Where edits are kept: a name, or a `Storage` of the host's own. */
-export type StorageOption = "none" | "local" | "session" | "indexeddb" | Storage;
+/** Where edits are kept: a name, or a `ProgramStorage` of the site's own. */
+export type StorageOption = "none" | "local" | "session" | "indexeddb" | ProgramStorage;
 
 /** A diagnostic in the reader's terms: the range is a `CodeRange`. */
 export interface Diagnostic extends Omit<ProtocolDiagnostic, "range"> {

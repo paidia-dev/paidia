@@ -90,7 +90,7 @@ export function elementTypes(): string {
   const tags = all.map((e) => `    "${e.tag}": ${e.element};`).join("\n");
   return `${HEADER("the elements' interfaces")}${importLines(imports, (p) => p)}
 
-export type { ${names.filter((n) => n !== "ExampleItem" && n !== "TextChange").join(", ")} };
+export type { ${names.filter((n) => n !== "ExampleItem").join(", ")} };
 
 /** An example in the toolbar's menu. */
 export interface ExampleItem {
@@ -98,9 +98,6 @@ export interface ExampleItem {
   label: string;
   code: string;
 }
-
-/** One change of the code: it replaces \`from\` to \`to\` of the text before the change with \`insert\`. */
-export type TextChange = Parameters<PlaygroundModel["applyChanges"]>[0][number];
 
 ${all.map((e) => `${attributes(e)}\n${eventMap(e)}\n${properties(e)}\n${declaration(e)}`).join("\n")}
 declare global {

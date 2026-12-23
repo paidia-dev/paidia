@@ -81,7 +81,7 @@ import {
 import { heldBack, tellDocument } from "./engine/stuck.ts";
 import {
   type Disposer,
-  type Handler,
+  type MethodHandler,
   type Owner,
   rowOf,
   type Serving,
@@ -544,7 +544,7 @@ export class Engine {
   }
 
   /** Serves a worker's method for `owner`, until it is taken back; it outlives the workers. */
-  serve<P, R>(row: Method<P, R>, handler: Handler<P, R>, owner: Owner): Disposer {
+  serve<P, R>(row: Method<P, R>, handler: MethodHandler<P, R>, owner: Owner): Disposer {
     return this.#m.peer.serve(row, handler, owner);
   }
 

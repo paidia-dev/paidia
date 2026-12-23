@@ -47,6 +47,17 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `EditorFeature`, a word of `disable`, and the list of them in `@paidia/data`, `EDITOR_FEATURES` | `EditorAid`, `EDITOR_AIDS`; a `Feature` is a part of the model, from `playground.feature(name)` | `s/\bEditorFeature\b/EditorAid/g` |
 | `playground.workerFeatures`, what the package's worker named | gone; a feature reads it, `host.package()?.negotiated.worker` | none |
 
+**Types that had a name of the browser's, or one name for two**
+
+| Before | Now | `sed` |
+|---|---|---|
+| `Storage` (`@paidia/core`), where a site keeps programs | `ProgramStorage`; `StorageOption` and `StorageEntry` are as they were | none: the browser's `Storage` is still a name |
+| `Document` (`@paidia/worker`) | `TextDocument`, as LSP's own libraries call it. Without the import, `Document` is the browser's | `s/\btype Document\b/type TextDocument/; s/: Document\b/: TextDocument/g` |
+| `Handler<P, R>` (`@paidia/core`), the answer to a method | `MethodHandler<P, R>`; `Handler` of `@paidia/core/serve` answers a request | none |
+| `ComposedDocument` (`@paidia/core/data`, `@paidia/data`), what `composeDocument` gives | `ComposedText`; `ComposedDocument` of `@paidia/core` is what a feature reads | none |
+| `RunOptions` (`@paidia/core/conformance`), a test's options of `produce` and `action` | `ProduceOptions`; `RunOptions` of `@paidia/core` is the page's `run()` | none |
+| `Loaded` (`@paidia/core/build`), what a check of `verifySite` reads | `LoadedSite`; `Loaded` of `@paidia/core/loader` is what `load()` gives | none |
+
 **The packages**
 
 A catalogue is a language's texts (`Catalogue`), and nothing else.

@@ -9,7 +9,7 @@ import {
   type Range,
 } from "../protocol/index.ts";
 import { type Item, parseAnsi } from "../protocol/public.ts";
-import { type Document, type ProduceContext, RpcError, type Serving, serve } from "./index.ts";
+import { type TextDocument, type ProduceContext, RpcError, type Serving, serve } from "./index.ts";
 
 /** A worker on an in-memory endpoint: what the host sends, and what comes back. */
 function start() {
@@ -609,7 +609,7 @@ describe("a document's context (D179)", () => {
   /** A server with no outputs, as a language server beside a runner is, and one run in a session. */
   function begin() {
     const out: Record<string, unknown>[] = [];
-    const seen: (Document | undefined)[] = [];
+    const seen: (TextDocument | undefined)[] = [];
     const runs: Pick<ProduceContext, "after">[] = [];
     let asked = 0;
     let receive: (text: string) => void = () => {};
