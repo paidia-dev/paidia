@@ -1,0 +1,35 @@
+/*
+ * The session chip (docs/plan.md D98, D140): adopted with its chunk, after `playground.css` and in its
+ * cascade layer. Its place is the base sheet's, which holds it before the chunk arrives. It reads the
+ * tokens `playground.css` sets.
+ */
+@layer paidia {
+  /* In a narrow toolbar the chip's texts are cut before its button, which is cut last. */
+  .pg-session {
+    display: flex;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    overflow: hidden;
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  .pg-session-label,
+  .pg-session-cell,
+  .pg-session-lost {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* A button with words is read as text: the foreground, not the muted colour of the icon buttons. */
+  .pg-session-button {
+    flex: 0 0.01 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--pg-fg, var(--pgd-fg));
+  }
+  .pg-session-button:focus-visible {
+    outline-offset: -2px;
+  }
+}

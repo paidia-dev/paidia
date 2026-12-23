@@ -1,6 +1,6 @@
 /*
  * A tree item (docs/plan.md D39, D140): adopted with its view's chunk, after `playground.css` and
- * in its cascade layer. A part linked or marked is `playground.css`'s, as every item's is.
+ * in its cascade layer. A part linked or marked is `links.css`'s.
  */
 @layer paidia {
   .pg-item-tree {

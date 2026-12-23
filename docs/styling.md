@@ -489,8 +489,9 @@ and yours to change.
 
 The classes in the sheets are the `.pg-*` names the markup carries (`.pg`, `.pg-toolbar`, `.pg-run`,
 `.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them, and a part that loads
-later brings its rules in a sheet of its own, in the same layer: the remote's question, the input
-fields, the line a waiting program asks on, the tree, verdicts and graph items, marks and compare).
+later brings its rules in a sheet of its own, in the same layer: the items but text and frames, the
+parts of them that link to the code, the session chip, the remote's question, the input fields, the
+line a waiting program asks on, marks and compare).
 
 ### Starting from nothing
 

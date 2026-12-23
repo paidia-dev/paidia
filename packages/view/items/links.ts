@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * Parts of an item that link to a range of the document (docs/plan.md D39, D52, D126): hovering
  * or focusing one marks its range in the editor, a click, Enter or Space scrolls it into view.
  * `pg-linked` while the range is linked now (the pointer in the editor, a part hovered in any output),
  * `pg-marked` while the page marks it.
  */
+import { addDefaultSheet } from "../../core/styles.ts";
 import type { Range } from "../../protocol/index.ts";
 import { linkState, paintBand } from "../linker.ts";
+import css from "./links.css?raw";
 import type { ItemCtx } from "./types.ts";
 
 export interface Links {
@@ -23,6 +26,7 @@ export interface Links {
 }
 
 export function createLinks(ctx: ItemCtx): Links {
+  addDefaultSheet(css);
   let linked: { element: Element; range: Range }[] = [];
   return {
     add(element, range, control = element) {

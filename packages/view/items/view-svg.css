@@ -1,0 +1,23 @@
+/*
+ * An SVG item (docs/plan.md D126, D140, D170): adopted with its view's chunk, after `playground.css` and
+ * in its cascade layer.
+ */
+@layer paidia {
+  .pg-item-svg {
+    max-width: 100%;
+  }
+  /* The scheme and the text's colour that its image is drawn with (D170). */
+  .pg-svg-paper {
+    color: var(--pg-fg, var(--pgt-fg, CanvasText));
+    color-scheme: light;
+  }
+  @media print {
+    /* The image with the values of paper. */
+    .pg .pg-item-svg:has(+ .pg-svg-paper) {
+      display: none;
+    }
+    .pg .pg-svg-paper {
+      display: block;
+    }
+  }
+}

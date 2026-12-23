@@ -1,0 +1,13 @@
+/*
+ * Diagnostics (docs/plan.md D39, D140): adopted with their view's chunk, after `playground.css` and in
+ * its cascade layer. One linked or marked is `links.css`'s.
+ */
+@layer paidia {
+  .pg-item-diagnostics {
+    list-style: none;
+    padding: 0;
+  }
+  .pg-item-diagnostics li {
+    padding-block: var(--pg-space-1, var(--pgd-space-1));
+  }
+}

@@ -370,34 +370,6 @@
       padding-inline: var(--pg-space-2, var(--pgd-space-2));
     }
   }
-  /* In a narrow toolbar the chip's texts are cut before its button, which is cut last. */
-  .pg-session {
-    display: flex;
-    align-items: center;
-    gap: var(--pg-space-2, var(--pgd-space-2));
-    overflow: hidden;
-    color: var(--pg-muted, var(--pgd-muted));
-  }
-  .pg-session-label,
-  .pg-session-cell,
-  .pg-session-lost {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  /* A button with words is read as text: the foreground, not the muted colour of the icon buttons. */
-  .pg-session-button {
-    flex: 0 0.01 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--pg-fg, var(--pgd-fg));
-  }
-  .pg-session-button:focus-visible {
-    outline-offset: -2px;
-  }
   /* A button's pieces (D106): a slotted icon, the label and, for Run, the size, in one line. */
   .pg-run,
   .pg-reset,
@@ -894,62 +866,11 @@
   .pg-ok {
     color: var(--pg-ok, var(--pgd-ok));
   }
-  .pg-item-table {
-    display: block;
-    max-width: 100%;
-    overflow-x: auto;
-    border-collapse: collapse;
-  }
-  .pg-item-table tr {
-    border-bottom: var(--pg-border-width, var(--pgd-border-width)) solid
-      var(--pg-border, var(--pgd-border));
-  }
-  .pg-item-table th,
-  .pg-item-table td {
-    border: 0;
-    padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-4, var(--pgd-space-4))
-      var(--pg-space-1, var(--pgd-space-1)) 0;
-    text-align: start;
-  }
-  .pg-item-table th {
-    color: var(--pg-muted, var(--pgd-muted));
-    font-weight: 500;
-  }
-  .pg-item-diagnostics {
-    list-style: none;
-    padding: 0;
-  }
-  .pg-item-diagnostics li {
-    padding-block: var(--pg-space-1, var(--pgd-space-1));
-  }
-  .pg-place {
-    color: var(--pg-muted, var(--pgd-muted));
-  }
-  /* A place in a row that has its severity's colour keeps it: a muted tint of it is too faint. */
-  .pg-item-diagnostics .pg-place {
-    color: inherit;
-  }
+  /* The kernel's frame, which several views draw in: a renderer's, a page's, a canvas's. */
   .pg-render-frame {
     display: block;
     width: 100%;
     border: 0;
-  }
-  .pg-item-svg {
-    max-width: 100%;
-  }
-  /* The scheme and the text's colour that its image is drawn with (D170). */
-  .pg-svg-paper {
-    color: var(--pg-fg, var(--pgt-fg, CanvasText));
-    color-scheme: light;
-  }
-  /* The view sets the box and its proportions, kept when it is narrowed; an image of others stands within it. */
-  .pg-item-image {
-    display: block;
-    max-width: 100%;
-    object-fit: contain;
-  }
-  .pg-item-image[width] {
-    height: auto;
   }
   .pg-actions {
     display: flex;
@@ -1108,58 +1029,7 @@
     font-weight: 700;
   }
 
-  /* Links between an output and the document (docs/plan.md D39). */
-  .pg-map.pg-linked,
-  .pg-tree-leaf.pg-linkable:hover,
-  .pg-tree-leaf.pg-linkable:focus-visible,
-  .pg-tree-leaf.pg-linked,
-  summary.pg-linkable:hover,
-  summary.pg-linkable:focus-visible,
-  summary.pg-linked,
-  .pg-item-diagnostics li.pg-linkable:hover,
-  .pg-item-diagnostics li.pg-linked,
-  tr.pg-linkable:hover,
-  tr.pg-linked {
-    background: var(--pg-linked, var(--pgd-linked));
-    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
-  }
-  .pg-map,
-  .pg-linkable {
-    cursor: pointer;
-  }
-  /* What can be pressed in a line is 24 px from what can in the next (WCAG 2.5.8). */
-  .pg-item-code:has(.pg-map) > code {
-    line-height: max(1lh, 24px);
-  }
-  /* Marks the page keeps (`el.mark`, D52), and items linked through their source. */
-  .pg-map.pg-marked,
-  .pg-tree-leaf.pg-marked,
-  summary.pg-marked,
-  .pg-item-diagnostics li.pg-marked,
-  tr.pg-marked {
-    background: var(--pg-marked, var(--pgd-marked));
-    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
-  }
-  /*
-   * The tint is too faint to tell alone: a line, solid when linked and dashed when marked, as in the
-   * code. A piece of code has it below, for a range is a piece for each colour of its syntax.
-   */
-  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li, tr).pg-marked {
-    outline: 1px dashed var(--pg-accent, var(--pgd-accent));
-  }
-  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li, tr).pg-linked {
-    outline: 1px solid var(--pg-accent, var(--pgd-accent));
-  }
-  /* A table that scrolls cuts what lies outside it. */
-  tr:is(.pg-marked, .pg-linked) {
-    outline-offset: -1px;
-  }
-  .pg-map.pg-marked {
-    text-decoration: underline dashed 2px var(--pg-accent, var(--pgd-accent));
-  }
-  .pg-map.pg-linked {
-    text-decoration: underline solid 2px var(--pg-accent, var(--pgd-accent));
-  }
+  /* Links between an output and the document (docs/plan.md D39); a part of an item is `items/links.css`'s. */
   /*
    * One tint under a text: two would take its contrast. What lies in a tinted piece keeps its line or
    * number; an item's own tint gives way to those of its parts.
@@ -1222,23 +1092,6 @@
     }
     .pg .pg-item {
       overflow-wrap: anywhere;
-    }
-    /* A column would shrink to a letter then: the words of a table with room for them stay whole. */
-    .pg .pg-item-table:not(:has(tr > :nth-child(9))) :is(th, td) {
-      min-width: 6ch;
-    }
-    .pg .pg-item-table:not(:has(tr > :nth-child(6))) :is(th, td) {
-      min-width: 10ch;
-    }
-    /* An SVG's image with the values of paper (`items/view-svg.ts`). */
-    .pg .pg-item-svg:has(+ .pg-svg-paper) {
-      display: none;
-    }
-    .pg .pg-svg-paper {
-      display: block;
-    }
-    .pg .pg-graph .pg-item-graph {
-      max-width: 100%;
     }
   }
 }

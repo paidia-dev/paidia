@@ -1,0 +1,30 @@
+/*
+ * A code item (docs/plan.md D39, D126, D140): adopted with its view's chunk, after `playground.css` and in
+ * its cascade layer. The colours of its syntax are the base sheet's, for `highlight()`'s HTML has them too.
+ */
+@layer paidia {
+  /* A piece that maps to the document. */
+  .pg-map {
+    cursor: pointer;
+  }
+  /* What can be pressed in a line is 24 px from what can in the next (WCAG 2.5.8). */
+  .pg-item-code:has(.pg-map) > code {
+    line-height: max(1lh, 24px);
+  }
+  /*
+   * Linked and marked, as `links.css` tints the other parts. The line is below the text, for a range is
+   * a piece for each colour of its syntax.
+   */
+  .pg-map.pg-linked {
+    background: var(--pg-linked, var(--pgd-linked));
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  }
+  .pg-map.pg-marked {
+    background: var(--pg-marked, var(--pgd-marked));
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+    text-decoration: underline dashed 2px var(--pg-accent, var(--pgd-accent));
+  }
+  .pg-map.pg-linked {
+    text-decoration: underline solid 2px var(--pg-accent, var(--pgd-accent));
+  }
+}

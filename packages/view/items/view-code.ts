@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * Code, highlighted by its language's grammar (docs/protocol.md §5.3, docs/plan.md D112, D126),
  * shown as plain text while the grammar loads. Its `mappings` link ranges of this text with
@@ -8,10 +9,12 @@
  * first code item that has tags.
  */
 import { offsetIn } from "../../core/ranges.ts";
+import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, KindData } from "../../protocol/index.ts";
 import { h, set } from "../dom.ts";
 import { linkState, paintBand } from "../linker.ts";
 import type { ItemViewFactory } from "./types.ts";
+import css from "./view-code.css?raw";
 import type { Tagger } from "./view-tags.ts";
 
 /** The highlighter, a chunk of its own, fetched with the first code item (D112). */
@@ -62,6 +65,7 @@ export function wrapMappings(root: Element, ranges: readonly { from: number; to:
 }
 
 const view: ItemViewFactory = (host, first, ctx) => {
+  addDefaultSheet(css);
   const code = h("code");
   const pre = h("pre", { class: "pg-item pg-item-code", part: "item-code" }, code);
   host.replaceChildren(pre);

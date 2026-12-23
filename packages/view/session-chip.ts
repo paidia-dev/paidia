@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * The session chip (docs/plan.md D98): at the end of the toolbar of a playground that names a
  * `session`, what the session has done ("Session nb · 3 runs"), this playground's own run in it
  * and whether its code changed since, and Reset session. When a timeout, a crash or a Stop ended the
  * environment it says why, with Run all again; a live region says it once. A region (D140,
  * `regions.ts`): a page without `session` downloads none of it. Its place is held from the first
- * paint by the base sheet's rule on the element's `session` attribute, and its look is in the
- * base sheet too, so nothing moves when it arrives. Its buttons press the controls
- * `reset-session` and `rerun-session` with the reader's event.
+ * paint by the base sheet's rule on the element's `session` attribute, so nothing moves when it
+ * arrives with its look (`session-chip.css`). Its buttons press the controls `reset-session` and
+ * `rerun-session` with the reader's event.
  */
 import type { SessionState } from "../core/model/types.ts";
+import { addDefaultSheet } from "../core/styles.ts";
 import { h, setText } from "./dom.ts";
 import type { RegionView } from "./regions.ts";
+import css from "./session-chip.css?raw";
 
 export const view: RegionView<SessionState> = (host, ctx) => {
+  addDefaultSheet(css);
   const chip = h("span", { class: "pg-session", part: "session" });
   const label = h("span", { class: "pg-session-label", part: "session-label" });
   const cell = h("span", { class: "pg-session-cell", part: "session-cell" });

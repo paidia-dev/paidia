@@ -64,4 +64,9 @@
     stroke-dasharray: none;
     stroke-width: 4;
   }
+  @media print {
+    .pg .pg-graph .pg-item-graph {
+      max-width: 100%;
+    }
+  }
 }

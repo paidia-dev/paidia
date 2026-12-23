@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * Diagnostics, each linked to its range of the document (docs/plan.md D39, D126): its place, its
  * severity in the words that the editor's list of problems says (D169, D185), its message, and its
  * code. The first three are one button, beside the code, which may be a link.
  */
 import type { Translator } from "../../core/i18n.ts";
+import { addDefaultSheet } from "../../core/styles.ts";
 import type { Diagnostic } from "../../protocol/index.ts";
 import type { Linker } from "../linker.ts";
 import { h } from "../dom.ts";
 import { createLinks } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
+import css from "./view-diagnostics.css?raw";
 
 const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
 const SAID = ["phraseError", "phraseWarning", "phraseInformation", "phraseHint"] as const;
@@ -37,6 +40,7 @@ function place(at: { line: number; character: number }, linker: Linker | undefin
 }
 
 const view: ItemViewFactory = (host, _first, ctx) => {
+  addDefaultSheet(css);
   const links = createLinks(ctx);
   let shown: unknown;
   let key = "";

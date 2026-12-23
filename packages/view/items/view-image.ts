@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * An image of pixels (docs/protocol.md §5.3, docs/plan.md D168): an `<img>` from a `blob:` URL of
  * the item's own bytes, named by its `alt`. The page fetches nothing for it. Its box is the item's
@@ -8,12 +9,15 @@
  * (`data/images.ts`): a file whose size it cannot read, and one with too many pixels, with a
  * sentence that says so.
  */
+import { addDefaultSheet } from "../../core/styles.ts";
 import { bytesOf } from "../../data/base64.ts";
 import { type ImageSize, isImage, planImages } from "../../data/images.ts";
 import { h, set, setText } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
+import css from "./view-image.css?raw";
 
 const view: ItemViewFactory = (host, _, ctx) => {
+  addDefaultSheet(css);
   const attrs = { class: "pg-item pg-item-image", part: "item-image" };
   const text = h("p", attrs);
   const note = h("p", { class: "pg-note-line", part: "item-image" });

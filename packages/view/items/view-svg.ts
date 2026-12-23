@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * An SVG as an image (docs/protocol.md §5.3, docs/plan.md D126): its scripts never run, and it can
  * reach nothing. Its `var(--pg-…)` and `currentColor` take the page's values where it is
@@ -7,12 +8,15 @@
  * as the page is printed. The sheet shows one of the two. Its own `<title>` names it, else the title
  * of its output (D185).
  */
+import { addDefaultSheet } from "../../core/styles.ts";
 import { svgTitle } from "../../data/svg-title.ts";
 import { themeSvgFor, watchTheme } from "../tokens.ts";
 import { h, set } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
+import css from "./view-svg.css?raw";
 
 const view: ItemViewFactory = (host, _first, ctx) => {
+  addDefaultSheet(css);
   const img = h("img", { class: "pg-item pg-item-svg", part: "item-svg", alt: "" });
   const paper = h("img", { class: "pg-item", part: "item-svg", alt: "" });
   // The values are read beside an image, so the one for paper has a parent of its own, with paper's.

@@ -1,0 +1,36 @@
+/*
+ * A table item (docs/plan.md D126, D140): adopted with its view's chunk, after `playground.css` and in
+ * its cascade layer. A row linked or marked is `links.css`'s.
+ */
+@layer paidia {
+  .pg-item-table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+  .pg-item-table tr {
+    border-bottom: var(--pg-border-width, var(--pgd-border-width)) solid
+      var(--pg-border, var(--pgd-border));
+  }
+  .pg-item-table th,
+  .pg-item-table td {
+    border: 0;
+    padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-4, var(--pgd-space-4))
+      var(--pg-space-1, var(--pgd-space-1)) 0;
+    text-align: start;
+  }
+  .pg-item-table th {
+    color: var(--pg-muted, var(--pgd-muted));
+    font-weight: 500;
+  }
+  @media print {
+    /* A column would shrink to a letter then: the words of a table with room for them stay whole. */
+    .pg .pg-item-table:not(:has(tr > :nth-child(9))) :is(th, td) {
+      min-width: 6ch;
+    }
+    .pg .pg-item-table:not(:has(tr > :nth-child(6))) :is(th, td) {
+      min-width: 10ch;
+    }
+  }
+}

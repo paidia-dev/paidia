@@ -550,7 +550,7 @@
       overflow-x: visible;
     }
   }
-  /* The table as the pane has it (`playground.css`): the pane that takes the copy's place is as tall. */
+  /* The table as the pane has it (`view-table.css`): the pane that takes the copy's place is as tall. */
   .pg-static-output .pg-item-table {
     display: block;
     max-width: 100%;
@@ -586,7 +586,7 @@
     border-inline-start: 2px solid;
     padding-inline-start: var(--pg-space-2, var(--pgd-space-2));
   }
-  /* As the pane's tables on paper (`playground.css`). */
+  /* As the pane's tables on paper (`view-table.css`). */
   @media print {
     .pg-static-output .pg-item-table:not(:has(tr > :nth-child(9))) :is(th, td) {
       min-width: 6ch;

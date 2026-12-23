@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+/// <reference types="vite/client" />
 /**
  * A table item (docs/protocol.md §5.3, docs/plan.md D126). A row with a range links to that part of
  * the document (D188): the whole row to the pointer, its first cell with a text to the keyboard. While
@@ -7,6 +8,7 @@
  * `long-table.ts`, a chunk of its own, which such a table is drawn with and not before, for its row of
  * buttons lies above the table. Where the chunk cannot come, the table has all its rows.
  */
+import { addDefaultSheet } from "../../core/styles.ts";
 import { PAGE_ROWS } from "../../data/long-table.ts";
 import { oneLine } from "../../data/one-line.ts";
 import type { Range } from "../../protocol/index.ts";
@@ -14,12 +16,14 @@ import { h, set } from "../dom.ts";
 import { createLinks } from "./links.ts";
 import type { LongTable, TableData } from "./long-table.ts";
 import type { ItemViewFactory } from "./types.ts";
+import css from "./view-table.css?raw";
 
 const LONG = { load: () => import("./long-table.ts").then((m) => m.longTable) };
 
 const isLong = (data: TableData) => data.rows.length > PAGE_ROWS;
 
 const view: ItemViewFactory = async (host, first, ctx) => {
+  addDefaultSheet(css);
   /** What makes a table long: once one was, `null` where it could not come. */
   let pages: Awaited<ReturnType<typeof LONG.load>> | null | undefined;
   const loadPages = () =>

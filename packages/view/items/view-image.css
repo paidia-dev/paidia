@@ -1,0 +1,15 @@
+/*
+ * An image item (docs/plan.md D168, D140): adopted with its view's chunk, after `playground.css` and in
+ * its cascade layer.
+ */
+@layer paidia {
+  /* The view sets the box and its proportions, kept when it is narrowed; an image of others stands within it. */
+  .pg-item-image {
+    display: block;
+    max-width: 100%;
+    object-fit: contain;
+  }
+  .pg-item-image[width] {
+    height: auto;
+  }
+}

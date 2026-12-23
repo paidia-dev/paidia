@@ -1,0 +1,42 @@
+/*
+ * Parts of an item that link to the document (docs/plan.md D39, D52, D140): adopted with the first view
+ * that links some (`links.ts`), after `playground.css` and in its cascade layer. A piece of code is
+ * `view-code.css`'s; an item linked whole is the base sheet's, which also says which of two tints shows.
+ */
+@layer paidia {
+  .pg-tree-leaf.pg-linkable:hover,
+  .pg-tree-leaf.pg-linkable:focus-visible,
+  .pg-tree-leaf.pg-linked,
+  summary.pg-linkable:hover,
+  summary.pg-linkable:focus-visible,
+  summary.pg-linked,
+  .pg-item-diagnostics li.pg-linkable:hover,
+  .pg-item-diagnostics li.pg-linked,
+  tr.pg-linkable:hover,
+  tr.pg-linked {
+    background: var(--pg-linked, var(--pgd-linked));
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  }
+  .pg-linkable {
+    cursor: pointer;
+  }
+  /* Marks the page keeps (`el.mark`, D52), and items linked through their source. */
+  .pg-tree-leaf.pg-marked,
+  summary.pg-marked,
+  .pg-item-diagnostics li.pg-marked,
+  tr.pg-marked {
+    background: var(--pg-marked, var(--pgd-marked));
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
+  }
+  /* The tint is too faint to tell alone: a line, solid when linked and dashed when marked, as in the code. */
+  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li, tr).pg-marked {
+    outline: 1px dashed var(--pg-accent, var(--pgd-accent));
+  }
+  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li, tr).pg-linked {
+    outline: 1px solid var(--pg-accent, var(--pgd-accent));
+  }
+  /* A table that scrolls cuts what lies outside it. */
+  tr:is(.pg-marked, .pg-linked) {
+    outline-offset: -1px;
+  }
+}

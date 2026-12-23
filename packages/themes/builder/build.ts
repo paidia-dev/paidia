@@ -1,6 +1,7 @@
 /**
  * Builds the theme builder page (docs/plan.md D83) into a directory: `index.html`,
- * `builder.js`, `builder.css` and a copy of `playground.css`, which the preview shows.
+ * `builder.js`, `builder.css` and `playground.css`, the element's default look, which the preview
+ * shows: the base sheet, and after it the sheets of the items drawn there.
  * Everything is a file the page names (`script src`, `link href`): no inline script, no
  * `<style>`, no `style` attribute, so a strict policy loads it.
  *
@@ -12,6 +13,14 @@ import { build } from "vite";
 import { minifyCss } from "../../element/sheets.ts";
 
 const here = import.meta.dirname;
+
+/** The sheets of `packages/view` that the preview shows (`preview` in `builder.ts`). */
+const LOOK = [
+  "playground.css",
+  "items/view-table.css",
+  "items/view-diagnostics.css",
+  "items/view-verdicts.css",
+] as const;
 
 const PAGE = `<!doctype html>
 <html lang="en">
@@ -62,11 +71,13 @@ export async function buildThemeBuilder(out: string): Promise<void> {
       lib: { entry: join(here, "builder.ts"), formats: ["es"], fileName: () => "builder.js" },
     },
   });
-  for (const [from, to] of [
-    [join(here, "builder.css"), "builder.css"],
-    [join(here, "..", "..", "view", "playground.css"), "playground.css"],
-  ] as const)
-    await writeFile(join(out, to), await minifyCss(await readFile(from, "utf8")));
+  for (const [to, ...from] of [
+    ["builder.css", join(here, "builder.css")],
+    ["playground.css", ...LOOK.map((file) => join(here, "..", "..", "view", file))],
+  ] as const) {
+    const sheets = await Promise.all(from.map((file) => readFile(file, "utf8")));
+    await writeFile(join(out, to), await minifyCss(sheets.join("\n")));
+  }
   await writeFile(join(out, "index.html"), PAGE);
 }
 
