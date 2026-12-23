@@ -13,10 +13,11 @@
  * Schemas. `@paidia/protocol`, `/data` and `/worker` are MIT OR Apache-2.0; the data and
  * the worker depend on the protocol alone,
  * the protocol on nothing. `@paidia/remote` is AGPL-3.0-or-later,
- * for operators; no site-facing package depends on it.
+ * for operators; no site-facing package depends on it. It holds a copy of the few permissive
+ * modules it shares with the core (`SHARED`), under `shared/` and their own licence.
  */
-import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import {
   licenses,
   names,
@@ -30,6 +31,31 @@ import {
   versionOf,
   writeLicences,
 } from "./npm-common.ts";
+
+/** What the remote takes from the permissive packages beside it: the table of its command, and the server of `--site`. */
+const SHARED = [
+  "build/cli-table",
+  "headers/index",
+  "sandbox/network/policy",
+  "serve/index",
+] as const;
+
+/** Puts `SHARED` in the remote's `shared/`, and turns the remote's imports of it there. */
+async function addShared() {
+  for (const module of SHARED)
+    for (const file of [`${module}.js`, `${module}.d.ts`]) {
+      const to = join(out as string, "shared", file);
+      await mkdir(dirname(to), { recursive: true });
+      await copyFile(join(tscDir as string, file), to);
+    }
+  for (const name of await readdir(out as string)) {
+    if (!/\.(js|d\.ts)$/.test(name)) continue;
+    const file = join(out as string, name);
+    const before = await readFile(file, "utf8");
+    const after = before.replace(/(["'])\.\.\/(?=(?:build|serve)\/)/g, "$1./shared/");
+    if (after !== before) await writeFile(file, after);
+  }
+}
 
 const [which, tscDir, out] = process.argv.slice(2);
 if (
@@ -46,6 +72,7 @@ const version = versionOf(repo, id);
 
 await rm(out, { recursive: true, force: true });
 await cp(join(tscDir, id), out, { recursive: true });
+if (id === "remote") await addShared();
 await rewriteTree(out);
 
 const common = {
@@ -143,11 +170,20 @@ The supervisor that runs a site's [Paidia](https://github.com/paidia-dev/paidia)
 engines on a server: a WebSocket endpoint, admission, limits, and a jail for each worker
 (bubblewrap, a seccomp filter, cgroups and Landlock; \`jail/seccomp-gen.c\` is the filter's
 source, \`jail/landlock-exec.c\` the Landlock launcher's).
-\`paidia-remote <engines-dir>… --sandbox bubblewrap|unsafe-process\` starts it;
+\`paidia-remote --config <file>\` runs it, and \`paidia-remote --help\` lists the rest;
 \`docs/remote.md\` in the repository says how to run it, and its NixOS module is the supported
 way. For operators only: no package a site installs depends on it.
 
-AGPL-3.0-or-later (\`LICENSE\`): a network service owes its source to its users.
+To try engines beside a built site, on your own machine:
+
+\`\`\`sh
+paidia-remote <engines-dir> --site <dir> --jail unsafe-process
+\`\`\`
+
+Open the address it prints: the key in it is what lets your browser fetch tickets.
+
+AGPL-3.0-or-later (\`LICENSE\`): a network service owes its source to its users. \`shared/\` is
+MIT OR Apache-2.0.
 `,
 }[id];
 await writeFile(join(out, "README.md"), readmes);

@@ -76,8 +76,15 @@ export type ExportTarget = string | { readonly [condition: string]: string };
 export interface PackageRow {
   readonly id: PackageId;
   readonly train: Train;
-  /** The `license` field, and the texts `LICENSES/` holds. */
-  readonly license: { readonly expression: string; readonly texts: readonly string[] };
+  /**
+   * The `license` field, the texts `LICENSES/` holds, and the licence of `shared/`: the modules a
+   * package of another licence takes from the core's.
+   */
+  readonly license: {
+    readonly expression: string;
+    readonly texts: readonly string[];
+    readonly shared?: string;
+  };
   /** The flake's output that builds it (`modules/npm.nix`). */
   readonly output: `npm-${string}`;
   /** Its builder: `npm.ts` (core), `npm-framework.ts` (framework) or `npm-scoped.ts` (scoped). */
@@ -273,7 +280,11 @@ export const PACKAGES: readonly PackageRow[] = [
   {
     id: "remote",
     train: "framework",
-    license: { expression: "AGPL-3.0-or-later", texts: ["AGPL-3.0-or-later"] },
+    license: {
+      expression: "AGPL-3.0-or-later",
+      texts: ["AGPL-3.0-or-later", ...permissive.texts],
+      shared: permissive.expression,
+    },
     output: "npm-remote",
     builder: "scoped",
     holds: "remote",
@@ -434,14 +445,16 @@ const copyright = "2026 The Paidia contributors";
  * Writes the licence texts a package holds, and its `REUSE.toml`: every file
  * is under the package's licence, so a check of `reuse lint` on the unpacked
  * tarball finds what the repository's own `REUSE.toml` says of its sources.
- * `extra` lists files that are another licence (the generated shims, say).
+ * `extra` lists files that are another licence (the generated shims, say); `shared/` is under the
+ * row's `shared`.
  */
 export async function writeLicences(
   dir: string,
   id: PackageId,
   extra: { path: string[]; license: string }[] = [],
 ) {
-  const { expression, texts } = licenses[id];
+  const { expression, texts, shared } = licenses[id];
+  const others = shared ? [{ path: ["shared/**"], license: shared }, ...extra] : extra;
   await mkdir(join(dir, "LICENSES"), { recursive: true });
   for (const text of texts)
     await copyFile(join(root, "LICENSES", `${text}.txt`), join(dir, "LICENSES", `${text}.txt`));
@@ -454,7 +467,7 @@ ${tag} = "${license}"
 `;
   await writeFile(
     join(dir, "REUSE.toml"),
-    `version = 1\n\n${[annotation(["**"], expression, true), ...extra.map((e) => annotation(e.path, e.license, false))].join("\n")}`,
+    `version = 1\n\n${[annotation(["**"], expression, true), ...others.map((e) => annotation(e.path, e.license, false))].join("\n")}`,
   );
 }
 

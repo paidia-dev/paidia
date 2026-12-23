@@ -121,10 +121,16 @@
           (lib.fileset.difference ../packages/remote (
             lib.fileset.unions [
               tests
+              ../packages/remote/docs-gen.ts
               ../packages/remote/fixtures
               ../packages/remote/vm
             ]
           ))
+          # What it shares with the core, copied into its `shared/`.
+          ../packages/build/cli-table.ts
+          (lib.fileset.difference ../packages/headers tests)
+          ../packages/sandbox/network/policy.ts
+          (lib.fileset.difference ../packages/serve tests)
           ../tsconfig.npm-remote.json
         ];
       };

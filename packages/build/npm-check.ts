@@ -678,7 +678,7 @@ if (import.meta.main) {
     if (texts.join() !== [...licenses[id].texts].sort().join()) fail(id, `LICENSES holds ${texts}`);
 
     // The licences of the files, and the store.
-    const allowed = new Set([licenses[id].expression]);
+    const { expression, shared } = licenses[id];
     for (const f of files) {
       if (!isText(f)) continue;
       const text = readFileSync(join(dir, f), "utf8");
@@ -688,7 +688,8 @@ if (import.meta.main) {
           fail(id, `${f}: imports ${name}`);
       if (f.startsWith("LICENSES/") || /^LICENSE(-MIT|-APACHE)?$/.test(f)) continue;
       for (const found of identifiers(text))
-        if (!allowed.has(found)) fail(id, `${f}: licence ${found}`);
+        if (found !== (f.startsWith("shared/") ? shared : expression))
+          fail(id, `${f}: licence ${found}`);
     }
     const reuse = update ? { ok: true, output: "" } : run("reuse", ["lint"], dir);
     if (!reuse.ok) fail(id, `reuse lint:\n${reuse.output}`);
