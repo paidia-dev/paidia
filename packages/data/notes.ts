@@ -9,6 +9,7 @@
  * | `^?` | the hover at the caret, on the line above |
  * | `^\|` | the completions at the caret (five), on the line above |
  * | `^^^` | highlight that many columns of the line above |
+ * | `@note: <text>` | the author's note on the line above (D206); the `@note:` lines that follow are more of it |
  * | `---cut---`, `---cut-before---` | what is above is the setup: compiled, not shown |
  * | `---cut-after---` | what is below is hidden text after the code |
  * | `---cut-start---` ... `---cut-end---` | a hidden span: part of the code, not shown |
@@ -18,6 +19,8 @@
  *
  * A directive line is not part of the code. Notes belong to the last file. Pure: no DOM, no I/O,
  * bounded work on any input (`NOTES_LIMITS`).
+ *
+ * `//!` is no mark of a note: it is a doc comment in Rust and Zig, as `#!` starts a script.
  */
 import { isFilePath, type Range, range } from "../protocol/outputs.ts";
 import {
@@ -29,19 +32,28 @@ import {
   string,
   validate,
 } from "../protocol/schema.ts";
+import type { ShownPart } from "./attributes.ts";
 
 /**
  * What a note a page carries is: a hover, completions or a highlight the code asks for, a `hidden`
- * span of the code, or what the build `expect`s of the diagnostics.
+ * span of the code, what the build `expect`s of the diagnostics, or a `note` its author wrote on a
+ * line (D206).
  */
-export type NoteKind = "hover" | "completion" | "highlight" | "hidden" | "expect";
+export type NoteKind = "hover" | "completion" | "highlight" | "hidden" | "expect" | "note";
 
-/** One note asked for: a place in the code (a line and a UTF-16 column from 0) and, for a highlight, its length. */
+/**
+ * One note asked for: a place in the code (a line and a UTF-16 column from 0) and, for a highlight
+ * and an author's note, its length. An author's note has its text, Markdown, and is on its whole
+ * line, without the blanks around it.
+ */
 export interface NoteRequest {
-  kind: "hover" | "completion" | "highlight";
+  kind: "hover" | "completion" | "highlight" | "note";
   line: number;
   character: number;
   length?: number;
+  text?: string;
+  /** The line is one of this part's, not of the code: the text after it (D197). */
+  part?: ShownPart;
 }
 
 /** A file beside the reader's code. */
@@ -63,7 +75,7 @@ export interface Notation {
   after?: string;
   /** Hidden spans, as offsets in `code`, in order. */
   spans: { from: number; to: number }[];
-  /** The notes, in the order of the code; lines count `code`. */
+  /** The notes, in the order of the code, then those in `after`; lines count `code`, or `after`. */
   notes: NoteRequest[];
   /** `@noErrors`. */
   noErrors: boolean;
@@ -89,17 +101,67 @@ export const NOTES_LIMITS: Readonly<{
   codes: number;
 }> = Object.freeze({ files: 16, notes: 256, spans: 64, codes: 64 });
 
+/** The longest text of a note a page carries. */
+const TEXT_MAX = 20_000;
+
 /** The length of `lines` joined by line feeds. */
 const joinedLength = (lines: readonly string[]) =>
   lines.reduce((n, l) => n + l.length, 0) + Math.max(0, lines.length - 1);
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** A line `@note: <text>` in `comment`; its group is the text. */
+const noteLine = (comment: string) =>
+  new RegExp(`^[ \\t]*${escapeRegex(comment)}[ \\t]*@note:(.*)$`);
+
+/** Adds the text of the `@note:` line at `here` of the source to the note on the last of `lines`. */
+function addNote(notes: NoteRequest[], lines: readonly string[], given: string, here: number) {
+  const line = lines.length - 1;
+  const own = lines[line];
+  if (own === undefined) throw new NotationError("a note with no line above it", here);
+  if (own.trim() === "") throw new NotationError("a note under an empty line", here);
+  // The blank after the colon is not the text's; the others are, as Markdown reads them.
+  const text = given.replace(/^[ \t]/, "").trimEnd();
+  const open = notes.find((n) => n.kind === "note" && n.line === line);
+  if (open) open.text = `${open.text}\n${text}`;
+  else {
+    if (text === "") throw new NotationError("a note with no text", here);
+    if (notes.length >= NOTES_LIMITS.notes)
+      throw new NotationError(`more than ${NOTES_LIMITS.notes} notes`, here);
+    const character = own.length - own.trimStart().length;
+    notes.push({ kind: "note", line, character, length: own.trim().length, text });
+  }
+  if ((open?.text ?? text).length > TEXT_MAX)
+    throw new NotationError(`a note longer than ${TEXT_MAX} characters`, here);
+}
+
+/**
+ * Reads the author's notes (`@note:`, D206) of a text that a page fixes beside the code (D197): the
+ * text without them, and the notes, whose lines count it. `from`: the lines of the source before it.
+ */
+export function takeNotes(
+  text: string,
+  comment: string,
+  from = 0,
+): { text: string; notes: NoteRequest[] } {
+  if (comment === "") throw new NotationError("the language has no line comment", 1);
+  const said = noteLine(comment);
+  const lines: string[] = [];
+  const notes: NoteRequest[] = [];
+  text.split("\n").forEach((line, i) => {
+    const note = said.exec(line);
+    if (note) addNote(notes, lines, note[1] ?? "", from + i + 1);
+    else lines.push(line);
+  });
+  return { text: lines.join("\n"), notes };
+}
+
 /**
  * Reads `text`'s notation. `comment` is the language's line comment. Throws a `NotationError`
  * naming the line of a directive that cannot be followed: a note with no line above it or past
- * its end, a span never closed or closed twice, a path that is not relative, a file named twice,
- * text before the first `@filename`, or more than `NOTES_LIMITS` allows.
+ * its end, one with no text or in the setup, a span never closed or closed twice, a path that is not
+ * relative, a file named twice, text before the first `@filename`, or more than `NOTES_LIMITS`
+ * allows.
  */
 export function parseNotation(text: string, comment: string): Notation {
   if (comment === "") throw new NotationError("the language has no line comment", 1);
@@ -151,6 +213,7 @@ export function parseNotation(text: string, comment: string): Notation {
   const cutEnd = word("---cut-end---");
   const noErrors = word("@noErrors");
   const errors = new RegExp(`^[ \\t]*${c}[ \\t]*@errors:(.*)$`);
+  const said = noteLine(comment);
   const caret = new RegExp(`^([ \\t]*${c}[ \\t]*)(\\^\\?|\\^\\||\\^{3,})[ \\t]*$`);
   // The line number in the source of line `i` of `last.lines`.
   const at = (i: number) => last.from + i + 1;
@@ -164,7 +227,12 @@ export function parseNotation(text: string, comment: string): Notation {
   if (afterStart >= 0 && setupEnd > afterStart)
     throw new NotationError("---cut--- after ---cut-after---", at(setupEnd));
   const setupLines = setupEnd >= 0 ? last.lines.slice(0, setupEnd) : [];
-  const afterLines = afterStart >= 0 ? last.lines.slice(afterStart + 1) : [];
+  const unseen = setupLines.findIndex((line) => said.test(line));
+  if (unseen >= 0) throw new NotationError("a note in code the reader does not see", at(unseen));
+  const after =
+    afterStart >= 0 && afterStart + 1 < last.lines.length
+      ? takeNotes(last.lines.slice(afterStart + 1).join("\n"), comment, at(afterStart))
+      : undefined;
   const body = last.lines.slice(setupEnd + 1, afterStart >= 0 ? afterStart : undefined);
   const bodyFrom = setupEnd + 1;
 
@@ -172,8 +240,6 @@ export function parseNotation(text: string, comment: string): Notation {
   /** Whether each line of `shown` is in a hidden span. */
   const hiddenLine: boolean[] = [];
   const notes: NoteRequest[] = [];
-  /** The line of the source each note came from, for a message. */
-  const noteLines: number[] = [];
   const spans: { from: number; to: number }[] = [];
   let noErr = false;
   let codes: string[] | undefined;
@@ -209,18 +275,22 @@ export function parseNotation(text: string, comment: string): Notation {
       return;
     }
     const marked = caret.exec(line);
-    if (marked) {
+    const note = said.exec(line);
+    if (marked || note) {
       const target = shown.length - 1;
       if (target < 0) throw new NotationError("a note with no line above it", here);
       if (open !== undefined || hiddenLine[target])
         throw new NotationError("a note in a hidden span or under one of its lines", here);
+      if (!marked) {
+        addNote(notes, shown, note?.[1] ?? "", here);
+        return;
+      }
       const kind = marked[2] === "^?" ? "hover" : marked[2] === "^|" ? "completion" : "highlight";
       const character = (marked[1] as string).length;
       if (character > (shown[target] as string).length)
         throw new NotationError("the caret is past the end of the line above it", here);
       if (notes.length >= NOTES_LIMITS.notes)
         throw new NotationError(`more than ${NOTES_LIMITS.notes} notes`, here);
-      noteLines.push(here);
       notes.push({
         kind,
         line: target,
@@ -242,9 +312,9 @@ export function parseNotation(text: string, comment: string): Notation {
     files,
     ...(setupLines.length > 0 ? { setup: setupLines.join("\n") } : {}),
     code: shown.join("\n"),
-    ...(afterLines.length > 0 ? { after: afterLines.join("\n") } : {}),
+    ...(after ? { after: after.text } : {}),
     spans,
-    notes,
+    notes: [...notes, ...(after?.notes ?? []).map((n) => ({ ...n, part: "after" as const }))],
     noErrors: noErr,
     ...(codes ? { errors: codes } : {}),
   };
@@ -254,25 +324,30 @@ export function parseNotation(text: string, comment: string): Notation {
  * One note as a page carries it in `<template data-notes>`: its place (a range in the code,
  * hidden spans included) and, once a build answered it, its text. `hidden` is a span the code
  * hides; `expect` is for the build and is not drawn: with `items`, exactly those error codes
- * (`@errors`), without, any error (`@noErrors`).
+ * (`@errors`), without, any error (`@noErrors`). A `note` is its author's (D206): a numbered button
+ * at the end of the line its range starts on, which opens its text.
  */
 export interface Note {
   kind: NoteKind;
   range: Range;
-  /** A hover's text (Markdown read as plain text). */
+  /** A hover's text (Markdown read as plain text); an author's note, in Markdown. */
   text?: string | undefined;
   /** A completion's labels (five at most), or the codes `@errors` expects. */
   items?: string[] | undefined;
+  /**
+   * An author's note on a line that the page fixes beside the code (D197): its range counts the
+   * lines of this part.
+   */
+  part?: ShownPart | undefined;
 }
 
 const noteSchema: Schema<Note> = object(
   {
-    kind: oneOf(["hover", "completion", "highlight", "hidden", "expect"] as const),
+    kind: oneOf(["hover", "completion", "highlight", "hidden", "expect", "note"] as const),
     range,
-    /** A hover's text (Markdown read as plain text). */
-    text: optional(string({ maxLength: 20_000 })),
-    /** A completion's labels (five at most), or the codes `@errors` expects. */
+    text: optional(string({ maxLength: TEXT_MAX })),
     items: optional(array(string({ maxLength: 256 }), { maxItems: NOTES_LIMITS.codes })),
+    part: optional(oneOf(["prelude", "after"] as const)),
   },
   { strict: true },
 );

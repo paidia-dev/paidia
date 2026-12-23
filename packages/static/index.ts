@@ -30,7 +30,9 @@
  * code is the whole code and the notes' places line up), the setup a cut
  * hides with the input's, and `<template data-after>`, `<template data-file="<path>">` and
  * `<template data-notes>` (the notes' places, `Note`s, answered later by `paidia pages`);
- * a highlight is a word mark.
+ * a highlight is a word mark. An author's note (D206) is its number at the end of its line, an empty
+ * `<span data-pg-label="[1]">`, and its text in an `<ol class="pg-note-list">` below the code, which
+ * the sheet hides on a screen with scripts: the element draws the notes itself.
  */
 import {
   ATTRIBUTES,
@@ -58,7 +60,16 @@ import {
   escapeText,
   type ItemsHtmlOptions,
 } from "../data/items-html.ts";
-import { NotationError, type Notation, type Note, parseNotation } from "../data/notes.ts";
+import { type NoteOrder, notePieces, numbered } from "../data/note-text.ts";
+import {
+  NOTES_LIMITS,
+  NotationError,
+  type Notation,
+  type Note,
+  type NoteRequest,
+  parseNotation,
+  takeNotes,
+} from "../data/notes.ts";
 import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 
@@ -142,7 +153,8 @@ export interface StaticOptions extends ItemsHtmlOptions {
   /**
    * Read the code's notes (D96), written in `comment`, the language's line comment (its manifest's
    * `editor.comments.line`). A directive the notation cannot follow is a `TypeError` naming its
-   * line of the block. Not with the attribute `diff`.
+   * line of the block. A part that is `shown` has its author's notes read too (D206). Not with the
+   * attribute `diff`.
    */
   notes?: { readonly comment: string };
 }
@@ -300,11 +312,35 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   const parts: NonNullable<StaticInput["parts"]> = { ...input.parts };
   if (notation?.setup !== undefined)
     parts.setup = parts.setup === undefined ? notation.setup : `${parts.setup}\n${notation.setup}`;
+  /** The authors' notes of the parts the page shows, taken out of their text (D206). */
+  const partNotes: NoteRequest[] = [];
+  for (const part of SHOWN_PARTS) {
+    const text = parts[part];
+    if (!options.notes || text === undefined || !input.shown?.includes(part)) continue;
+    const taken = reading(`the ${part}`, () => takeNotes(text, options.notes?.comment ?? ""));
+    parts[part] = taken.text;
+    partNotes.push(...taken.notes.map((n) => ({ ...n, part })));
+  }
   if (notation?.after !== undefined) parts.after = notation.after;
   // The parts the page shows (D197): each one that has a text.
   const fixed = new Set<ShownPart>(
     SHOWN_PARTS.filter((part) => input.shown?.includes(part) && (parts[part] ?? "").trim() !== ""),
   );
+  const notes = notation
+    ? [
+        ...partNotes.filter((n) => n.part !== "after" || notation.after === undefined),
+        ...notation.notes,
+      ]
+    : [];
+  if (notes.length > NOTES_LIMITS.notes)
+    throw new TypeError(`renderStatic: notes: more than ${NOTES_LIMITS.notes} notes`);
+  if (notes.some((n) => n.part && !fixed.has(n.part)))
+    throw new TypeError("renderStatic: notes: a note in text after the code that is not shown");
+  /** The authors' notes with their numbers, which run on through the parts and the code. */
+  const said = numbered(notes.filter((n) => n.kind === "note"));
+  /** The numbers at the ends of the lines of a part, or of the code. */
+  const labels = (part?: ShownPart) =>
+    new Map(said.flatMap(({ note, n }) => (note.part === part ? [[note.line + 1, `[${n}]`]] : [])));
   /** A fixed part as the page draws it: the code's own box, before the element's code arrives. */
   const fixedBlock = (part: ShownPart): string => {
     if (!fixed.has(part)) return "";
@@ -313,7 +349,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
     // draws.
     const text = part === "prelude" && options.terminator ? `${own}\n${options.terminator}` : own;
     const tokens = options.highlight?.(input.language, text);
-    return `<pre class="pg-static pg-fixed" data-part="${part}"><code>${codeHtml(`${text}\n`, { tokens })}</code></pre>`;
+    return `<pre class="pg-static pg-fixed" data-part="${part}"><code>${codeHtml(`${text}\n`, { tokens, labels: labels(part) })}</code></pre>`;
   };
   /**
    * The text of each of a role's templates. A blank hint or solution gets none: the static view would
@@ -337,7 +373,7 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
         (f) => `<template data-file="${escapeAttribute(f.name)}">${escapeText(f.text)}</template>`,
       )
       .join("") +
-    (notation ? `<template data-notes>${templateJson(notesOf(notation))}</template>` : "");
+    (notation ? `<template data-notes>${templateJson(notesOf(notation, notes))}</template>` : "");
 
   const snapshots: OutputSnapshot[] = [];
   for (const raw of input.outputs ?? []) {
@@ -357,25 +393,45 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   return (
     `<paidia-playground${attrs}>` +
     fixedBlock("prelude") +
-    `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words, hidden: cutLines })}</code></pre>` +
+    `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words, hidden: cutLines, labels: labels() })}</code></pre>` +
     fixedBlock("after") +
+    noteList(said) +
     templates +
     outputs +
     "</paidia-playground>"
   );
 }
 
+/** What `read` gives; a refusal of the notation names the line of `where`. */
+function reading<T>(where: string, read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof NotationError)
+      throw new TypeError(`renderStatic: notes: line ${error.line} of ${where}: ${error.message}`);
+    throw error;
+  }
+}
+
 /** The notation of a block's code, read in `comment`; a refusal names the line of the block. */
 function readNotation(code: string, comment: string): Notation {
   if (comment === "")
     throw new TypeError("renderStatic: notes need the language's line comment, and it has none");
-  try {
-    return parseNotation(code, comment);
-  } catch (error) {
-    if (error instanceof NotationError)
-      throw new TypeError(`renderStatic: notes: line ${error.line} of the block: ${error.message}`);
-    throw error;
-  }
+  return reading("the block", () => parseNotation(code, comment));
+}
+
+/** The texts of the authors' notes in the order of their numbers, for a page with no script and for paper. */
+function noteList(notes: readonly NoteOrder<NoteRequest>[]): string {
+  if (notes.length === 0) return "";
+  const items = notes.map(({ note }) => {
+    const paragraphs = notePieces(note.text ?? "").map((pieces) =>
+      pieces
+        .map(({ text, code }) => (code ? `<code>${escapeText(text)}</code>` : escapeText(text)))
+        .join(""),
+    );
+    return `<li>${paragraphs.join("<br><br>")}</li>`;
+  });
+  return `<ol class="pg-note-list">${items.join("")}</ol>`;
 }
 
 /** The lines (from 1) of `code` that the spans hide: each line a span covers. */
@@ -418,13 +474,15 @@ function positionIn(code: string, offset: number): { line: number; character: nu
 }
 
 /** The notes as the page carries them: their places, answered later by the build (`paidia pages`). */
-function notesOf(notation: Notation): Note[] {
-  const notes: Note[] = notation.notes.map((note) => ({
+function notesOf(notation: Notation, asked: readonly NoteRequest[]): Note[] {
+  const notes: Note[] = asked.map((note) => ({
     kind: note.kind,
     range: {
       start: { line: note.line, character: note.character },
       end: { line: note.line, character: note.character + (note.length ?? 0) },
     },
+    ...(note.text === undefined ? {} : { text: note.text }),
+    ...(note.part === undefined ? {} : { part: note.part }),
   }));
   for (const span of notation.spans)
     notes.push({

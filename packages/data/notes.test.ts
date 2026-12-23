@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, test } from "vitest";
-import { NOTES_LIMITS, NotationError, parseNotation, readNotes } from "./notes.ts";
+import { notePieces, numbered } from "./note-text.ts";
+import { NOTES_LIMITS, NotationError, parseNotation, readNotes, takeNotes } from "./notes.ts";
 
 /** The source line `parseNotation` names for `text`, 0 if it reads it. */
 function fails(text: string): number {
@@ -122,5 +123,77 @@ describe("readNotes", () => {
     expect(readNotes(JSON.stringify([{ kind: "x", range }]))).toEqual([]);
     expect(readNotes(JSON.stringify([{ kind: "hover", range, html: "<b>" }]))).toEqual([]);
     expect(readNotes("{")).toEqual([]);
+  });
+});
+
+describe("an author's notes (D206)", () => {
+  test("are on the line above, the lines that follow the same note, and are not code", () => {
+    const n = parseNotation(
+      [
+        "  one two  ",
+        "// @note: First, `x`.",
+        "  //   @note:",
+        "//@note:   - indented",
+        "// ^^^",
+        "three",
+        "// @note: On three.",
+        "// @notes: code",
+        "// ---cut-after---",
+        "after",
+        "// @note: Below.",
+      ].join("\n"),
+      "//",
+    );
+    expect(n.code).toBe("  one two  \nthree\n// @notes: code");
+    expect(n.after).toBe("after");
+    expect(n.notes).toEqual([
+      { kind: "note", line: 0, character: 2, length: 7, text: "First, `x`.\n\n  - indented" },
+      { kind: "highlight", line: 0, character: 3, length: 3 },
+      { kind: "note", line: 1, character: 0, length: 5, text: "On three." },
+      { kind: "note", line: 0, character: 0, length: 5, text: "Below.", part: "after" },
+    ]);
+    expect(takeNotes("a\n# @note: One.\nb", "#")).toEqual({
+      text: "a\nb",
+      notes: [{ kind: "note", line: 0, character: 0, length: 1, text: "One." }],
+    });
+  });
+
+  test("that no line can have name their own line", () => {
+    expect(fails("// @note: x")).toBe(1);
+    expect(fails("a\n\n// @note: x")).toBe(3);
+    expect(fails("a\n// @note:  ")).toBe(2);
+    expect(fails("a\n// @note: x\n// ---cut---\nb")).toBe(2);
+    expect(fails("a\n// ---cut-start---\nh\n// @note: x\n// ---cut-end---")).toBe(4);
+    expect(fails("a\n// ---cut-after---\n// @note: x")).toBe(3);
+    expect(fails(`a\n// @note: ${"x".repeat(20_001)}`)).toBe(2);
+    expect(fails("a\n// @note: x\n".repeat(NOTES_LIMITS.notes + 1))).toBe(
+      2 * NOTES_LIMITS.notes + 2,
+    );
+  });
+
+  test("are numbered through the prelude, the code and the text after it", () => {
+    const order = numbered([
+      { line: 4 },
+      { line: 0, part: "after" },
+      { line: 1 },
+      { line: 9, part: "prelude" },
+    ]);
+    expect(order.map(({ note, n }) => [n, note.part, note.line])).toEqual([
+      [1, "prelude", 9],
+      [2, undefined, 1],
+      [3, undefined, 4],
+      [4, "after", 0],
+    ]);
+  });
+
+  test("without a renderer are paragraphs, with what stood between backticks as code", () => {
+    expect(notePieces("a `b` c\n\n \nd ` e\nf")).toEqual([
+      [
+        { text: "a ", code: false },
+        { text: "b", code: true },
+        { text: " c", code: false },
+      ],
+      [{ text: "d ` e\nf", code: false }],
+    ]);
   });
 });

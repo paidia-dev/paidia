@@ -415,6 +415,25 @@ describe("allow and defaults", () => {
     expect(allowed).not.toContain("^?");
   });
 
+  test("a fence's author's notes, and those of its shown part, are at their lines (D206)", async () => {
+    const markdown = [
+      "```echo for=p prelude shown",
+      "given",
+      "// @note: Before.",
+      "```",
+      "",
+      "```echo playground #p notes",
+      "echo 1",
+      "// @note: Prints **1**.",
+      "```",
+    ].join("\n");
+    const [html] = await make({ allow: ["notes"] }, markdown);
+    expect(html).toContain('given<span data-pg-label="[1]"></span>');
+    expect(html).toContain('1<span data-pg-label="[2]"></span>\n</code>');
+    expect(html).toContain("<li>Before.</li><li>Prints **1**.</li></ol>");
+    expect((await make({}, markdown))[0]).toContain("// @note: Prints **1**.");
+  });
+
   test("defaults reach every fence, and a fence overrides only where it may", async () => {
     const defaults = { editor: "basic", live: "none", readonly: true };
     const [one, two] = (await make(

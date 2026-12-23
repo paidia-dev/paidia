@@ -300,6 +300,16 @@
     max-width: 100%;
   }
   @media screen and (scripting: enabled) {
+    /*
+     * An author's notes (D206): the playground opens their texts at the lines, and on `plain` its
+     * buttons lie over the field, so a number takes no room there from the start (D106).
+     */
+    .pg-note-list {
+      display: none;
+    }
+    paidia-playground[editor="plain"] [data-pg-label] {
+      position: absolute;
+    }
     paidia-tabs:not(:state(mounted)) {
       &::before {
         --_ctl: var(--pg-control-height, var(--pgd-control-height));

@@ -259,6 +259,60 @@ describe("notes (D96)", () => {
     );
   });
 
+  test("an author's notes are numbers at the lines and a list below the code (D206)", () => {
+    const html = renderStatic(
+      {
+        language: "echo",
+        code: "one <a>\n// @note: See `x`, not <b>.\ntwo",
+        markers: [{ lines: [1, 1], label: "L" }],
+        parts: { prelude: "p\n// @note: Given.\nq", after: "z\n// @note: Last." },
+        shown: ["prelude", "after"],
+      },
+      { notes },
+    );
+    expect(html).toContain(
+      'data-part="prelude"><code>p<span data-pg-label="[1]"></span>\nq\n</code>',
+    );
+    // After a mark's label.
+    expect(html).toContain(
+      'one &lt;a&gt;<span data-pg-label="L"></span><span data-pg-label="[2]"></span>\n',
+    );
+    expect(html).toContain('data-part="after"><code>z<span data-pg-label="[3]"></span>\n</code>');
+    expect(html).toContain(
+      '</pre><ol class="pg-note-list"><li>Given.</li><li>See <code>x</code>, not &lt;b&gt;.</li><li>Last.</li></ol><template',
+    );
+    // The parts are what a run reads: without the notes.
+    expect(html).toContain("<template data-prelude data-shown>p\nq</template>");
+    expect(html).toContain("<template data-after data-shown>z</template>");
+    const json = /<template data-notes>(.*?)<\/template>/.exec(html)?.[1] ?? "";
+    const line = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
+    expect(JSON.parse(json)).toEqual([
+      { kind: "note", range: line, text: "Given.", part: "prelude" },
+      { kind: "note", range: line, text: "Last.", part: "after" },
+      {
+        kind: "note",
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 7 } },
+        text: "See `x`, not <b>.",
+      },
+    ]);
+  });
+
+  test("an author's note is refused where no reader sees its line, and is code without the option (D206)", () => {
+    const after = { language: "echo", code: "a\n// ---cut-after---\nb\n// @note: x" };
+    expect(() => renderStatic(after, { notes })).toThrow(/a note in text after the code/);
+    expect(renderStatic({ ...after, shown: ["after"] }, { notes })).toContain("<li>x</li>");
+    const parts = { prelude: "// @note: x\np" };
+    const given = { language: "echo", code: "a", parts, shown: ["prelude"] as const };
+    expect(() => renderStatic(given, { notes })).toThrow(
+      /line 1 of the prelude: a note with no line/,
+    );
+    // Without the option, or in a part nobody sees, it is text like any other.
+    expect(renderStatic(given)).toContain("// @note: x\np\n</code>");
+    expect(renderStatic({ language: "echo", code: "a", parts }, { notes })).toContain(
+      "<template data-prelude>// @note: x\np</template>",
+    );
+  });
+
   test("a directive the notation cannot follow, a missing comment and a diff are TypeErrors", () => {
     expect(() =>
       renderStatic({ language: "echo", code: "x\n// ---cut-end---" }, { notes }),
