@@ -10,7 +10,10 @@
  * - `runs`: every playground is run, as a press of Run on the page would, and is held to what the
  *   page says of it (`runs.ts`). The words for that (`BuildWords`) are then taken out of the page.
  *
- * The last two are one pass over a page, so a playground runs once for both.
+ * `outputs` and `runs` are one pass over a page, so a playground runs once for both.
+ * - `states`: the proofs of the playgrounds marked `states` (or all that step, with the option `states`)
+ *   are checked a step at a time, and what their outputs show after each step goes into a file of the
+ *   site (`states.ts`, D199).
  *
  * All of it is one run of the packages' workers, whatever the steps: each package the pages use starts
  * once and does its work in turn, and up to `jobs` packages work side by side (`packages.ts`).
@@ -33,10 +36,10 @@ import { Fences, type MarkdownOptions } from "../markdown/fences.ts";
 import { Annotator, annotatePage } from "./annotate.ts";
 import { convertFences } from "./fence-blocks.ts";
 import { type Hears, Packages } from "./packages.ts";
-import { Precomputer, runPage } from "./precompute.ts";
+import { type PageRunOptions, Precomputer, runPage } from "./precompute.ts";
 
 /** What `buildPages` does, in its order. */
-export const PAGES_STEPS = ["fences", "notes", "outputs", "runs"] as const;
+export const PAGES_STEPS = ["fences", "notes", "outputs", "runs", "states"] as const;
 export type PagesStep = (typeof PAGES_STEPS)[number];
 
 export interface PagesOptions {
@@ -67,6 +70,11 @@ export interface PagesOptions {
    * variant; the others run in this process.
    */
   remote?: RemoteOptions;
+  /**
+   * Write the proof states (D199) of every playground whose package checks in steps; without it, of
+   * those marked `states` in their fence. Either way only in the step `states`.
+   */
+  states?: boolean;
   /** How many packages work at the same time (default: one less than the processor's cores, 1 to 4). */
   jobs?: number;
   /** Where to say what the build does not fail for (default `console.warn`). */
@@ -85,6 +93,8 @@ export interface PagesReport {
   outputs: number;
   /** The playgrounds that ran and were held to what their page says. */
   runs: number;
+  /** The playgrounds that got the states of their proof (D199). */
+  states: number;
   /** The playgrounds that ask not to be run (`untested`). */
   untested: number;
 }
@@ -94,6 +104,9 @@ const WORDS = /\sdata-meta\s*=|\bclass\s*=\s*["'](?:[^"']*\s)?lang(?:uage)?-[^\s
 
 /** Where the images of a site's copies are, from its root (D168). */
 const IMAGES = "paidia-images";
+
+/** Where the files of proof states are, from the site's root (D199). */
+const STATES = "paidia-states";
 
 /** One page: where it is, its text, and what the steps say of it. */
 interface Page {
@@ -123,7 +136,15 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
         `only: ${JSON.stringify(step)} is no step of the pages (${PAGES_STEPS.join(", ")})`,
       );
   const warn = options.warn ?? ((message: string) => console.warn(message));
-  const report: PagesReport = { pages: 0, fences: 0, notes: 0, outputs: 0, runs: 0, untested: 0 };
+  const report: PagesReport = {
+    pages: 0,
+    fences: 0,
+    notes: 0,
+    outputs: 0,
+    runs: 0,
+    states: 0,
+    untested: 0,
+  };
   /** Why playgrounds were left as they are, and which. */
   const left = new Map<string, Set<string>>();
   const hearsOf = (page: Page): Hears => ({
@@ -131,6 +152,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
     fail: (message) => page.problems.push(message),
     leave: (name, why) => left.set(why, (left.get(why) ?? new Set()).add(`${page.file}\0${name}`)),
     ran: () => report.runs++,
+    stated: () => report.states++,
     untested: () => report.untested++,
   });
   /** The pages with a playground, or something to say of one: the others are not looked at again. */
@@ -168,6 +190,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
   const annotator = new Annotator(packages, { timeoutMs, diagnosticsMs });
   const precomputer = new Precomputer(packages, timeoutMs);
   const images = new Map<string, Uint8Array>();
+  const stateFiles = new Map<string, string>();
   const built = async (page: Page): Promise<string> => {
     const hears = hearsOf(page);
     let html = page.fenced;
@@ -183,7 +206,7 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
       );
     const write = only.includes("outputs");
     const check = only.includes("runs");
-    if (write || check) {
+    if (write || check || only.includes("states")) {
       // Relative URLs, as the site's own base is not known here.
       const directory = relative(dirname(page.file), join(site, IMAGES)).split(sep).join("/");
       const imageUrl: ItemsHtmlOptions["imageUrl"] = ({ kind, base64 }) => {
@@ -194,7 +217,20 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
         return `${directory}/${name}`;
       };
       const before = countOutputs(html);
-      html = await runPage(html, precomputer, hears, { write, check, imageUrl });
+      const stateUrl: PageRunOptions["stateUrl"] = (file) => {
+        const text = JSON.stringify(file);
+        const name = `${createHash("sha256").update(text).digest("hex").slice(0, 32)}.json`;
+        stateFiles.set(name, text);
+        return `${relative(dirname(page.file), join(site, STATES)).split(sep).join("/")}/${name}`;
+      };
+      html = await runPage(html, precomputer, hears, {
+        write,
+        check,
+        imageUrl,
+        ...(only.includes("states")
+          ? { states: options.states === true ? "all" : "marked", stateUrl }
+          : {}),
+      });
       report.outputs += countOutputs(html) - before;
     }
     return html;
@@ -219,6 +255,8 @@ export async function buildPages(site: string, options: PagesOptions): Promise<P
       : "";
     throw new Error(`the pages are not built:\n${problems.join("\n")}${words}`);
   }
+  if (stateFiles.size > 0) await mkdir(join(site, STATES), { recursive: true });
+  for (const [name, text] of stateFiles) await writeFile(join(site, STATES, name), text);
   if (images.size > 0) await mkdir(join(site, IMAGES), { recursive: true });
   for (const [name, bytes] of images) await writeFile(join(site, IMAGES, name), bytes);
   for (const [i, { file, html }] of found.entries()) {

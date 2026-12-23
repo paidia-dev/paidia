@@ -212,7 +212,7 @@ describe("the pages of a built site (D195)", () => {
     await expect(buildPages(site, { playgrounds, only: ["runs"] })).rejects.toThrow(
       [
         "the pages are not built:",
-        `${at}playground #7: data-build is \`fails\` or \`untested\`, not "skip"`,
+        `${at}playground #7: data-build holds the words \`fails\`, \`untested\` and \`states\`, not "skip"`,
         `${at}playground "error": line 3 of the code: run ended with an error: no such word`,
         `${at}playground #2: run ended with an error: of two lines`,
         "    a trace",

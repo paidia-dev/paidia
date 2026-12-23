@@ -57,6 +57,25 @@ describe("the playgrounds of a page", () => {
     },
   );
 
+  it.each([
+    ["untested", { untested: true, fails: false, states: false }],
+    ["fails states", { untested: false, fails: true, states: true }],
+    ["  states\n untested ", { untested: true, fails: false, states: true }],
+  ])("take the words of data-build as a list: %j", (word, build) => {
+    const [playground] = playgroundsOf(
+      `<paidia-playground language="x" data-build="${word}">a</paidia-playground>`,
+    );
+    expect(playground?.build).toMatchObject(build);
+    expect(playground?.build.unknown).toBeUndefined();
+  });
+
+  it("report the first word of data-build that is none of them", () => {
+    const [playground] = playgroundsOf(
+      '<paidia-playground language="x" data-build="states skip fails">a</paidia-playground>',
+    );
+    expect(playground?.build).toMatchObject({ states: true, fails: true, unknown: "skip" });
+  });
+
   it("cannot be read with a named character the build does not know in what a run gets", () => {
     const cell = (inner: string, attributes = "") =>
       `<paidia-playground language="x" ${attributes}>${inner}</paidia-playground>`;

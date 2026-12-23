@@ -89,6 +89,7 @@ It goes over every `.html` file under `<site>`, and does in this order:
 | `notes` | Answers the notes in the code of each `<paidia-playground notes>`: hovers, completions, and the errors the code may have ([fences.md](fences.md#notes)). |
 | `outputs` | Runs each `<paidia-playground precompute>` and writes what it showed into the page, where readers see it before anything downloads. The playgrounds of one `session` run in one environment ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page)). Images of pixels go to the site's `paidia-images/`; a page's policy with an `img-src` needs `'self'` in it for them. |
 | `runs` | Runs every playground, as a reader's press of Run would: with its hidden parts, its input, and what it builds on. One that ends with an error, never ends, or does not show what its page says it does is a problem, with the line of its code. An exercise's solution runs too, and must pass its hidden tests. |
+| `states` | For each playground whose fence says `states` (or every one whose package steps, with `--states`), checks the proof a step at a time and writes what its goals show after each step into `paidia-states/` at the site's root, so that the reader's Step starts no engine ([playgrounds.md](playgrounds.md#proof-states)). A proof that does not check fails the command. |
 
 - **What is wrong fails the command**, with a line for each problem that names the page and the
   playground. Every page is read first, and no file is changed.

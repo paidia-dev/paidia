@@ -32,7 +32,9 @@
  *     meta, every fence with `precompute: "all"`, or an element written so) gets its outputs;
  *     `precompute: false` skips the step;
  *   - every playground is run, as a reader's Run would, and one that fails, or does not show what
- *     its fence says, fails the build; `runs: false` skips the step.
+ *     its fence says, fails the build; `runs: false` skips the step;
+ *   - a fence with the word `states` gets the states of its proof, as the step `states` of
+ *     `paidia pages` writes them (D199).
  * - Sandbox (D105): `sandbox: { network, renderers, autorun, markup }` says what the site
  *   expects of the directory, which was built for the same values (`mkPlaygrounds { sandbox }`,
  *   or the flags of `paidia site`); a difference fails the setup, and so does any other key.
@@ -215,6 +217,8 @@ export default function paidia(options: Options) {
           ...(options.notes === true ? ["notes" as const] : []),
           ...(options.precompute === false ? [] : ["outputs" as const]),
           ...(options.runs === false ? [] : ["runs" as const]),
+          // A fence's word `states` (D199) is the page's own asking: nothing runs without it.
+          "states" as const,
         ];
         if (only.length > 0) {
           const done = await buildPages(site, {

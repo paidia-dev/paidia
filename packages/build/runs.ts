@@ -25,6 +25,11 @@ export interface Want {
   check?: boolean;
   /** And the outputs that judge its hidden tests. */
   tests?: boolean;
+  /**
+   * Its proof is checked a step at a time and the outputs that follow the cursor are produced at each
+   * (D199, `states.ts`), instead of a run; `fails`: the proof is meant to fail.
+   */
+  states?: { fails: boolean };
 }
 
 /** How one output of a run ended. */

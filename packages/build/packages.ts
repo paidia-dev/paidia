@@ -51,6 +51,8 @@ export interface Hears {
   ran(name: string): void;
   /** The playground `name` is not run, as its page asks (`untested`). */
   untested(name: string): void;
+  /** The playground `name` got the states of its proof (D199). */
+  stated(name: string): void;
 }
 
 /** What `work` gives for the playground `name`; undefined once `hears` was told why it gives nothing. */
@@ -78,6 +80,7 @@ export function held(hears: Partial<Hears>): Hears & { say(): void } {
     leave: (name, why) => said.push(() => hears.leave?.(name, why)),
     ran: (name) => said.push(() => hears.ran?.(name)),
     untested: (name) => said.push(() => hears.untested?.(name)),
+    stated: (name) => said.push(() => hears.stated?.(name)),
     say: () => {
       for (const one of said.splice(0)) one();
     },

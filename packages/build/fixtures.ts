@@ -119,3 +119,21 @@ export const HOST_READING: {
     { path: "/times/noon", headers: {} },
   ],
 };
+
+/**
+ * The test package that checks in steps (`tests/packages/steps`, D95), assembled in a new
+ * directory: its worker after `server`.
+ */
+export async function stepsPackage(server?: (text: string) => string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "steps-"));
+  await cp(join(import.meta.dirname, "..", "..", "tests", "packages", "steps"), dir, {
+    recursive: true,
+  });
+  const source = JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource;
+  if (server) {
+    const file = join(dir, "worker.js");
+    await writeFile(file, server(await readFile(file, "utf8")));
+  }
+  await assemble(dir, source);
+  return dir;
+}

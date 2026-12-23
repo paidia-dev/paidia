@@ -80,6 +80,8 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "frame/threads/": "the isolated frames (packages/sandbox/threads/build.ts)",
   "_astro/": "Astro's own output",
   "paidia-images/": "the precomputed images of pixels in a built site (packages/build/pages.ts)",
+  "paidia-states/":
+    "what each step of a proof shows, beside a site's pages (packages/build/precompute.ts)",
   "node_modules/solid-js/CHEATSHEET.md": "a file of a dependency",
   "print.html": "mdBook's page of all chapters (docs/sites.md)",
   "layouts/_default/_markup/render-codeblock.html": "Hugo's render hook in a site (docs/sites.md)",

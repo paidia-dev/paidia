@@ -91,7 +91,9 @@ export interface BuildWords {
   untested: boolean;
   /** `data-build="fails"`: its code is meant to fail. */
   fails: boolean;
-  /** Another value of `data-build`, which is a mistake. */
+  /** `data-build="states"`: its proof states are written into the page (D199). */
+  states: boolean;
+  /** Another word of `data-build`, which is a mistake. */
   unknown?: string;
   /** `<template data-expected>`: the text its run shows. */
   expected?: string;
@@ -119,6 +121,9 @@ interface ElementNode extends Span {
 interface Attribute extends Text {
   place: Span;
 }
+
+/** The words of `data-build`, which are for the build alone (D195, D199): separated by white space. */
+const BUILD = ["untested", "fails", "states"];
 
 const ENTITIES: Record<string, string> = {
   amp: "&",
@@ -324,6 +329,8 @@ function playground(host: ElementNode, number: number, tree: number): PagePlaygr
   const stdin = dedented("stdin");
   const argv = attributes.get("argv");
   const word = host.attributes.get("data-build");
+  const words = word ? word.text.split(/\s+/).filter(Boolean) : [];
+  const strange = words.find((w) => !BUILD.includes(w));
   const held = childOf(host, "template", "data-expected");
   const expected = held && heldBy(held, unknown);
   const solution = dedented("solution");
@@ -355,9 +362,10 @@ function playground(host: ElementNode, number: number, tree: number): PagePlaygr
     from: host.from,
     to: host.to,
     build: {
-      untested: word?.text === "untested",
-      fails: word?.text === "fails",
-      ...(word && !["untested", "fails"].includes(word.text) ? { unknown: word.text } : {}),
+      untested: words.includes("untested"),
+      fails: words.includes("fails"),
+      states: words.includes("states"),
+      ...(strange === undefined ? {} : { unknown: strange }),
       ...(expected === undefined ? {} : { expected }),
       ...(solution ? { solution } : {}),
       places: [...(word ? [word.place] : []), ...(held ? [held.outer] : [])],

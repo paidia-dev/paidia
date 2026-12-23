@@ -36,6 +36,7 @@
  */
 import type { PackageClient, Produced } from "../conformance/index.ts";
 import { type ChainDocument, composeChain, contextFor } from "../data/chain.ts";
+import type { StatesFile, StatesSource } from "../data/states.ts";
 import type { ItemsHtmlOptions } from "../data/items-html.ts";
 import { documentHash } from "../data/prefix.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
@@ -67,6 +68,7 @@ import {
   type SessionRuns,
   Sessions,
 } from "./precompute-session.ts";
+import { statesOf, steps, type StatesRun } from "./states.ts";
 import {
   type Ended,
   errorOf,
@@ -89,6 +91,8 @@ export interface Ran {
   trace?: string;
   /** `failed` was said, with what it means for the session. */
   told?: true;
+  /** What `want.states` gave (D199). */
+  states?: StatesRun;
   /** A limit passed: the workers are not to be used again. */
   spent?: true;
 }
@@ -104,6 +108,17 @@ export interface PageRunner {
    * first has a copy of each output instead of its own (D174).
    */
   declared?(language: string): Promise<DeclaredOutputs | undefined>;
+  /**
+   * The states of a proof (D199): its package's workers check the playground's document a step at a
+   * time, and the outputs that follow the cursor are produced at each. `fails`: the proof is meant
+   * to fail. Without it, no states are written.
+   */
+  states?(
+    language: string,
+    parts: ElementParts,
+    uses: readonly Used[],
+    fails: boolean,
+  ): Promise<StatesRun>;
 }
 
 /** What `runPage` does, and how it writes. */
@@ -112,6 +127,13 @@ export interface PageRunOptions extends ItemsHtmlOptions {
   write?: boolean;
   /** Run every playground, and say of each that does not go as its page says. */
   check?: boolean;
+  /**
+   * Write the states of the proofs (D199): `"marked"` of the playgrounds marked `states`, `"all"` of
+   * every one whose package steps. Needs `stateUrl`; none by default.
+   */
+  states?: "marked" | "all";
+  /** Where the file of states goes: its address, relative to the page, once the build keeps the file. */
+  stateUrl?: (file: StatesFile) => string;
 }
 
 /**
@@ -135,7 +157,7 @@ export async function runPage(
   html: string,
   runner: PageRunner,
   hears: Partial<Hears> = {},
-  { write = true, check = false, ...options }: PageRunOptions = {},
+  { write = true, check = false, states, stateUrl, ...options }: PageRunOptions = {},
 ): Promise<string> {
   const page = playgroundsOf(html);
   const chainOf = chainsOf(page);
@@ -147,9 +169,9 @@ export async function runPage(
       continue;
     }
     const writes = write && attributes.has("precompute") && template("outputs") === undefined;
-    if (check && build.unknown !== undefined)
+    if ((check || states !== undefined) && build.unknown !== undefined)
       hears.fail?.(
-        `${name}: data-build is \`fails\` or \`untested\`, not ${JSON.stringify(build.unknown)}`,
+        `${name}: data-build holds the words \`fails\`, \`untested\` and \`states\`, not ${JSON.stringify(build.unknown)}`,
       );
     // A page may leave the code, and the language, to its script.
     const readable = unread === undefined || language === undefined;
@@ -194,6 +216,52 @@ export async function runPage(
     return ran?.outputs;
   });
 
+  /**
+   * The states of the proofs (D199), written as a template that names their file. A playground in a
+   * session, one whose package does not step (said only where its fence asked) and one that has
+   * states already are left as they are.
+   */
+  async function statesPass(): Promise<Map<PagePlayground, string>> {
+    const written = new Map<PagePlayground, string>();
+    const asked = page.filter(
+      (p) => !p.build.untested && states !== undefined && (states === "all" || p.build.states),
+    );
+    if (asked.length === 0) return written;
+    await inOrder(asked, later, async (playground, own) => {
+      const { name, language, parts, build, attributes, unread, template } = playground;
+      if (template("states") !== undefined || parts.code.trim() === "") return;
+      const chain = chainOf(playground);
+      if ("failure" in chain || language === undefined) {
+        if (build.states)
+          own.fail(`${name}: states: ${"failure" in chain ? chain.failure : unread}`);
+        return;
+      }
+      if (attributes.has("session")) {
+        if (build.states) own.fail(`${name}: states: a playground in a session has none`);
+        return;
+      }
+      const ask = runner.states?.bind(runner);
+      if (!ask) return;
+      const ran = await hearing(name, own, () => ask(language, parts, chain.uses, build.fails));
+      if (!ran) return;
+      if (ran.unsupported) {
+        if (build.states)
+          own.fail(`${name}: states: the workers of ${language} do not check in steps`);
+        return;
+      }
+      if (ran.failed !== undefined) own.fail(`${name}: states: ${ran.failed}`);
+      if (!ran.file || !stateUrl) return;
+      const source: StatesSource = {
+        states: 1,
+        src: stateUrl(ran.file),
+        documentHash: ran.file.documentHash,
+      };
+      written.set(playground, `<template data-states>${templateJson(source)}</template>`);
+      own.stated(name);
+    });
+    return written;
+  }
+
   /** Says what of a run did not end, and with `check` what is wrong with it. */
   async function judge(playground: PagePlayground, ran: Ran | undefined, own: Hears) {
     const { name, language, parts, build, attributes } = playground;
@@ -226,11 +294,14 @@ export async function runPage(
   }
 
   const [results] = await Promise.all([alone, inSessions]);
+  const stated = await statesPass();
   later.say();
   const edits: (Span & { text: string })[] = [];
   for (const [i, playground] of page.entries()) {
     const { to, slots, language, attributes, build } = playground;
     if (check) for (const place of build.places) edits.push({ ...place, text: "" });
+    const statesTemplate = stated.get(playground);
+    if (statesTemplate !== undefined) edits.push({ from: to, to, text: statesTemplate });
     const outputs = results[i];
     if (!wants.get(playground)?.write || !outputs || outputs.length === 0) continue;
     const copies = outputCopies(outputs, {
@@ -383,12 +454,17 @@ export class Precomputer implements PageRunner {
     language: string,
     parts: ElementParts,
     uses: readonly Used[],
-    { write = false, check = false, tests = false }: Want,
+    { write = false, check = false, tests = false, states }: Want,
   ): Promise<Ran> {
-    const key = `${language}\0${JSON.stringify([parts, uses, write, check, tests])}`;
+    const key = `${language}\0${JSON.stringify([parts, uses, write, check, tests, states])}`;
     let done = this.#done.get(key);
     if (!done) {
-      done = this.#alone(language, parts, uses, { write, check, tests });
+      done = this.#alone(language, parts, uses, {
+        write,
+        check,
+        tests,
+        ...(states ? { states } : {}),
+      });
       this.#done.set(key, done);
     }
     return done;
@@ -406,6 +482,16 @@ export class Precomputer implements PageRunner {
     hears: Partial<Hears> = {},
   ): Promise<SessionRuns> {
     return this.#sessions.compute(name, cells, hears);
+  }
+
+  /** The states of a playground's proof, as `PageRunner.states` says; run once however often the site has it. */
+  async states(
+    language: string,
+    parts: ElementParts,
+    uses: readonly Used[],
+    fails: boolean,
+  ): Promise<StatesRun> {
+    return (await this.run(language, parts, uses, { states: { fails } })).states ?? {};
   }
 
   /** What the package of `language` declares of its outputs: read, its workers stay as they are. */
@@ -486,6 +572,18 @@ export class Precomputer implements PageRunner {
     };
     const document = composeChain([...uses, parts], manifest);
     const plain = sent(document.firstLine, files);
+    if (want.states && !inSession) {
+      if (!steps(manifest)) return { outputs: [], ended: [], states: { unsupported: true } };
+      const states = await statesOf(
+        pkg,
+        document,
+        this.#timeoutMs,
+        parts,
+        plain,
+        want.states.fails,
+      );
+      return { outputs: [], ended: [], states, ...(states.spent ? { spent: true as const } : {}) };
+    }
     if (!inSession) return outputsOf(pkg, document, this.#timeoutMs, parts, plain, want);
     // What ran in the session is not sent again (D145): the run's text is the rest.
     const { session, left, ran, only, fails } = inSession;
