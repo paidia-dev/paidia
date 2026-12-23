@@ -17,6 +17,7 @@ const NAMES: Record<keyof FeatureApis, true> = {
   argv: true,
   autorun: true,
   cells: true,
+  checks: true,
   degradations: true,
   diff: true,
   examples: true,

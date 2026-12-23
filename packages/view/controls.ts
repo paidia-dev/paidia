@@ -135,10 +135,10 @@ export const standsIn = (name: string, names: readonly string[]): boolean =>
 const KEEPS_FOCUS: ReadonlySet<string> = new Set(["undo", "redo"]);
 
 /**
- * Hint too keeps the focus it has at its last press (D172), and Run during its run (D185), but a
- * press gives them the focus.
+ * Hint too keeps the focus it has at its last press (D172), and Run and Check during their run (D185),
+ * but a press gives them the focus.
  */
-const SAYS_DISABLED: ReadonlySet<string> = new Set([...KEEPS_FOCUS, "run", "hint"]);
+const SAYS_DISABLED: ReadonlySet<string> = new Set([...KEEPS_FOCUS, "run", "check", "hint"]);
 
 /**
  * A Stop that goes with its run gives the focus it has to Run (D185): a toolbar calls this before it
@@ -221,13 +221,12 @@ function drawButton(
   const soft = SAYS_DISABLED.has(name);
   if (KEEPS_FOCUS.has(name))
     button.addEventListener("mousedown", (event) => event.preventDefault());
-  // It keeps the focus after a run: Enter held down is one press, not a run after a run.
-  if (name === "run")
+  if (controlNamed(name)?.starts) {
+    // It keeps the focus after a run: Enter held down is one press, not a run after a run.
     button.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && event.repeat) event.preventDefault();
     });
-  // On the way to a control that starts the workers, the engine's code (D141): nothing else.
-  if (controlNamed(name)?.starts) {
+    // On the way to a control that starts the workers, the engine's code (D141): nothing else.
     button.addEventListener("pointerenter", prepareEngine, { once: true });
     button.addEventListener("focus", prepareEngine, { once: true });
   }

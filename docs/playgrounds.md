@@ -223,9 +223,9 @@ engine or starts a session on your remote ([sandbox.md](sandbox.md#autorun)).
 
 ## Exercises
 
-An exercise adds hidden tests in `<template data-tests>`: the package's `check` output runs
-them after the reader's code and shows a verdict for each. In OCaml (a package of
-`paidia-dev/languages`):
+An exercise adds hidden tests in `<template data-tests>`. The playground then has a Check button beside
+Run: Run runs the reader's program, Check runs the tests after it and shows a verdict for each. In OCaml
+(a package of `paidia-dev/languages`):
 
 ```html
 <paidia-playground id="double" language="ocaml" share storage="local" start="edit">
@@ -237,6 +237,31 @@ them after the reader's code and shows a verdict for each. In OCaml (a package o
   <template data-solution>let double x = x + x</template>
 </paidia-playground>
 ```
+
+**Passed** (D193). Once Check has run, the page knows what came out:
+
+```css
+paidia-playground:state(passed)::part(check) { color: green }
+```
+
+```js
+el.addEventListener("playground-items", ({ detail }) => {
+  if (detail.checks?.ok) next.hidden = false; // detail.checks is { ok, passed, total }
+});
+```
+
+- **Passed** means that every test has its verdict, each is good, and the program ended without an error. A run
+  that gave no verdict has not passed.
+- **An edit takes it back:** `:state(passed)` goes, and `playground.snapshot.checks` is `undefined` until the
+  next Check. Keep what your page needs to remember, such as a list of the exercises done.
+- **It proves nothing to a server.** The tests run in the reader's browser and are in the page's source, and
+  whoever controls the browser can report what they like. For a grade, send the code to your server
+  and run the tests there.
+- A screen reader hears "Tests passed: 2 of 3." The verdicts have a tab of their own.
+- If you set `toolbar`, name `check` in it, or press it from elsewhere with `<paidia-control for="double"
+  name="check">` or `command="--check"`. From a script it is `playground.run("check")`, with the output's id.
+- Check is there if the package says which of its outputs answer tests (`tests`,
+  [protocol.md](protocol.md#51-declarations)). With one that does not, Run produces them all, and nothing is passed.
 
 **Hints and a solution** (D172). Each `<template data-hint>` is one hint, in the order you write them,
 and one `<template data-solution>` is the solution's code. Their common indentation is taken off. In

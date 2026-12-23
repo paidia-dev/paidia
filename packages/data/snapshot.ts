@@ -98,11 +98,26 @@ export interface RunInfo {
   action?: { id: string; item: string };
 }
 
+/** What a page's tests came to (docs/plan.md D193), over every output that answers them. */
+export interface Checks {
+  /** Passed: each output that answers them ended with `ok` and gave verdicts, all of them good. */
+  ok: boolean;
+  /** How many tests passed. */
+  passed: number;
+  /** How many there were. */
+  total: number;
+}
+
 /** The detail of `playground-items`: a snapshot, and the run it belongs to. */
 export interface ItemsDetail extends OutputSnapshot {
   run: RunInfo;
   /** The run's last event for this output. */
   final: boolean;
+  /**
+   * What the page's tests came to (D193): on the last event of an output that answers them, once
+   * each such output has ended.
+   */
+  checks?: Checks;
 }
 
 export interface RunResult {
@@ -110,7 +125,7 @@ export interface RunResult {
   outputs: Record<string, OutputSnapshot>;
 }
 
-/** The snapshot a host stores: without `run`, `final` and `ms`, and nothing else. */
+/** The snapshot a host stores: without `run`, `final`, `ms` and `checks`, and nothing else. */
 export function toStorable(detail: OutputSnapshot | ItemsDetail): OutputSnapshot {
   return {
     snapshot: 1,

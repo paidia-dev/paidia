@@ -24,6 +24,7 @@ import type {
   PlaygroundCoreSnapshot,
   PlaygroundEventMap,
   PlaygroundState,
+  RunProgress,
 } from "./types.ts";
 
 /** A model's observable state: the store, the last state computed, the slices. */
@@ -234,7 +235,7 @@ function outputKeys(me: Parts): Pick<CoreSnapshot, "outputs" | "progress"> {
   const last = me.state.store?.get().outputs;
   const ids = new Set<string>([...me.model.outputs.map((o) => o.id), ...me.outputs.outs.keys()]);
   const outputs: Record<string, OutputSnapshot> = {};
-  const progress: Record<string, { step?: string; since?: number }> = {};
+  const progress: Record<string, RunProgress> = {};
   for (const id of ids) {
     outputs[id] = (me.outputs.moved.has(id) ? undefined : last?.[id]) ?? snapshotOf(me, id);
     if (me.outputs.running.has(id)) progress[id] = me.model.progressOf(id);

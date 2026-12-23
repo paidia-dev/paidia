@@ -408,10 +408,14 @@ export function isLive(me: Parts, snapshot: string | OutputSnapshot | ItemsDetai
 function emit(me: Parts, id: string, final: boolean): void {
   const o = me.outputs.outs.get(id);
   if (!o?.run) return;
+  // What the page's tests came to, as the `checks` feature counts it (D193).
+  const answers = final && me.model.outputs.some((decl) => decl.id === id && decl.tests);
+  const checks = answers ? me.state.store.get().checks : undefined;
   fire(me, "playground-items", {
     ...snapshotOf(me, id),
     run: o.run,
     final,
+    ...(checks ? { checks } : {}),
   } satisfies ItemsDetail);
 }
 

@@ -63,8 +63,8 @@ export interface PlaygroundViewOptions {
    */
   tabs?: "all" | "none" | readonly string[];
   /**
-   * The controls, in order (default `run stop reset`; an exercise's Hint and Solution then have a
-   * row of their own below the code, D172).
+   * The controls, in order (default `run stop reset`, with `check` after `run` where the page has
+   * tests, D193; an exercise's Hint and Solution then have a row of their own below the code, D172).
    */
   toolbar?: readonly string[] | undefined;
   /** The colouring the page's `<pre>` came with, for the code it held: a view with no editor keeps it (D112). */
@@ -101,6 +101,8 @@ export interface PlaygroundView {
 }
 
 const DEFAULT_TOOLBAR = ["run", "stop", "reset"] as const;
+/** On a playground with the page's tests (D193). */
+const TESTS_TOOLBAR = ["run", "check", "stop", "reset"] as const;
 
 /**
  * What reads the names of parts and groups and draws their pane: a chunk of its own, loaded for a
@@ -181,7 +183,8 @@ export function mountPlayground(
       facts,
       disabled: () => options.disabled === true,
       before: (which) => {
-        if (which === "run") showRunTab();
+        if (which === "run") showTabOf(runOutputs());
+        else if (which === "check") showTabOf(pg.outputs.filter((o) => o.tests));
       },
       examples: {
         list: examples,
@@ -314,7 +317,9 @@ export function mountPlayground(
     if (wanted === "none") return [];
     const declared = tabsSlice(pg.snapshot);
     if (!declared) return undefined;
-    const { outputs, groups } = declared;
+    const { groups, tested } = declared;
+    // Without tests the outputs that answer them have nothing to show (D193): named, they have a tab.
+    const outputs = declared.outputs.filter((o) => wanted !== "all" || tested || !o.tests);
     // A name is looked up among what the package declares, and any other is no tab.
     const known = (name: string) => outputs.some((o) => o.id === name);
     if (wanted === "all" ? groups.length === 0 : wanted.every(known))
@@ -327,17 +332,17 @@ export function mountPlayground(
         },
         () => {},
       );
-    return arranged?.tabsFor(declared, wanted);
+    return arranged?.tabsFor({ outputs, groups }, wanted);
   }
   const current = (): Tab | undefined =>
     shown.tabs.find((tab) => tab.id === selected) ?? shown.tabs[0];
   /** The outputs a tab shows. */
   const shownIn = (tab = current()): readonly string[] => tab?.outputs ?? (tab ? [tab.id] : []);
-  const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run"));
+  const runOutputs = () => pg.outputs.filter((o) => o.triggers.includes("run") && !o.tests);
   const loading = () => ["loading", "starting"].includes(pg.state.engine);
   /** The toolbar's names; while the playground fills the window, always the button that leaves it. */
   const toolbarItems = (): readonly string[] => {
-    const names = options.toolbar ?? DEFAULT_TOOLBAR;
+    const names = options.toolbar ?? (pg.tests ? TESTS_TOOLBAR : DEFAULT_TOOLBAR);
     return leave && !names.includes("expand") ? [...names, "expand"] : names;
   };
   function examples(): readonly ExampleEntry[] {
@@ -351,11 +356,22 @@ export function mountPlayground(
     const ids = shownIn();
     return ids.find((id) => s.input[id]) ?? ids[0];
   }
-  /** Shows a tab Run fills: the selected one if Run produces it, else the first. */
-  function showRunTab(): void {
-    const runs = (tab?: Tab) => shownIn(tab).some((id) => runOutputs().some((o) => o.id === id));
-    const first = shown.tabs.find(runs);
-    if (first && !runs()) select(first.id);
+  /** Shows a tab a press fills: the selected one if the press produces it, else the first. */
+  function showTabOf(outputs: readonly { id: string }[]): void {
+    const fills = (tab?: Tab) => shownIn(tab).some((id) => outputs.some((o) => o.id === id));
+    const first = shown.tabs.find(fills);
+    if (first && !fills()) select(first.id);
+  }
+  /**
+   * The outputs the last press ran: Run's, or those that answer the page's tests (D193).
+   */
+  function pressed() {
+    const runs = pg.outputs
+      .filter((o) => o.triggers.includes("run"))
+      .map((o) => ({ ...pg.progressOf(o.id), tests: o.tests === true, output: pg.output(o.id) }));
+    const last = Math.max(...runs.map((o) => o.since ?? 0));
+    const tests = last > 0 && !runs.some((o) => !o.tests && o.since === last);
+    return { tests, outputs: runs.filter((o) => o.tests === tests).map((o) => o.output) };
   }
   function select(id: string): void {
     selected = id;
@@ -408,7 +424,7 @@ export function mountPlayground(
     // Without the percentage, which would be said at every step.
     if (pg.state.engine === "ready" && pg.state.server === "starting")
       return pg.state.progress && name ? tr("loadingLanguage", { name }) : tr("serverStarting");
-    const outputs = runOutputs().map((o) => pg.output(o.id));
+    const { outputs, tests } = pressed();
     const statuses = outputs.map((o) => o.status);
     // A program asks for a line, and the playground draws it (D97).
     if (pg.snapshot.asking?.line) return tr("inputWaiting");
@@ -417,6 +433,13 @@ export function mountPlayground(
     if (outputs.some((o) => o.error?.code === "output-too-long")) return tr("outputTooLong");
     if (outputs.some((o) => o.error?.code === "engine-restarted")) return tr("engineRestarted");
     if (statuses.includes("failed")) return tr("couldNotRun");
+    if (tests && pg.tests) {
+      const { checks } = pg.snapshot;
+      // No answer is known after an edit or a Stop. A program that did not compile has no count to say.
+      if (!checks) return "";
+      if (checks.total > 0 || !statuses.includes("error"))
+        return tr("srTests", { passed: checks.passed, total: checks.total });
+    }
     if (statuses.includes("error")) return tr("srError");
     // Of several outputs the ones done before a Stop are no program that finished.
     if (statuses.includes("ok") && !statuses.includes("cancelled")) return tr("srFinished");

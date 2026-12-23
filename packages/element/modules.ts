@@ -568,6 +568,15 @@ export const MODULES = {
     entry: "core/features/notes.editor.ts",
     reach: "page",
   },
+  checks: {
+    holds:
+      "the `checks` feature (D193): what the page's tests came to, for the snapshot, the event and the state `passed`",
+    by: ["a playground with tests, whose package has an output that answers them"],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/checks.ts",
+    reach: "page",
+  },
   hints: {
     holds:
       "the `hints` feature (D172): an exercise's hints and solution, and what the reader opened of them",
@@ -786,6 +795,16 @@ export const MODULES = {
     loads: "use",
     needs: ["playground"],
     entry: "core/controls/share-link.ts",
+    reach: "page",
+  },
+  "control-check": {
+    holds: "the Check control of an exercise with tests (D193, D130)",
+    by: [
+      'a playground with tests, `check` in a toolbar, `<paidia-control name="check">`, `command="--check"`',
+    ],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/controls/check.ts",
     reach: "page",
   },
   "control-exercise": {

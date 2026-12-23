@@ -271,7 +271,8 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
   `<template data-setup>` (never shown) go before the reader's code.
 - **Cells.** `depends-on="defs helpers"` builds on earlier playgrounds; `session` runs
   playgrounds in one live environment of the worker (D98).
-- **Exercises.** `<template data-tests>` holds hidden tests with a verdict for each;
+- **Exercises.** `<template data-tests>` holds hidden tests with a verdict for each, which Check runs; a page
+  can style and count what is passed (D193);
   `<template data-hint>` and `<template data-solution>` are help the reader opens (D172).
 - **Input.** `inputs` shows fields for standard input, arguments and options; a program that
   reads while it runs asks for each line, unless the input field gave it text.

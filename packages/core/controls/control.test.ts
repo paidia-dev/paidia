@@ -7,6 +7,7 @@ import type * as Reader from "../../kernel/reader.ts";
 import { type Capabilities, NO_CAPABILITIES } from "../queries/capabilities.ts";
 import { CONTROLS, type LazyControl } from "./builtin.ts";
 import { createModel } from "../model/model.ts";
+import { runOutputs } from "../runs.ts";
 import { type Expansion, offerExpansion, pressControl, strokeOf } from "./control.ts";
 import {
   ACKNOWLEDGED_MS,
@@ -53,6 +54,7 @@ vi.mock("../../kernel/reader.ts", async (real) => {
 const t = createTranslator("en");
 /** The built-in controls that load on demand, but Copy and Download, whose own tests load them (D91, D94, D130). */
 const LAZY = [
+  "check",
   "expand",
   "format",
   "hint",
@@ -84,7 +86,7 @@ function snap(
   over: Omit<Partial<ControlSnapshot>, "state"> & {
     state?: Partial<State>;
     /** The package's outputs, a shorthand for `language.outputs`. */
-    declared?: { id: string; triggers: string[] }[];
+    declared?: { id: string; triggers: string[]; tests?: true }[];
   } = {},
 ): ControlSnapshot {
   const { state, declared = [{ id: "run", triggers: ["run"] }], ...rest } = over;
@@ -121,10 +123,12 @@ describe("the built-in definitions", () => {
     expectTypeOf<Control["starts"]>().toEqualTypeOf<true | undefined>();
     const starting = CONTROLS.filter((row) => "starts" in row && row.starts === true);
     expect(starting.map((row) => row.name)).toEqual(["run"]);
+    expect(controlNamed("check")?.starts).toBe(true);
   });
 
   test("one table names every built-in control, none with a dot, and each message key exists", () => {
     expect(CONTROLS.map((row) => row.name)).toEqual([
+      "check",
       "code-actions",
       "copy",
       "download",
@@ -290,6 +294,33 @@ describe("the built-in definitions", () => {
     await control(pg, "hint").press(PRESS);
     await control(pg, "solution").press(PRESS);
     expect(calls).toEqual([["next"], ["showSolution", true]]);
+  });
+
+  test("Check is there where the page has tests that the package answers, and runs only those (D193)", async () => {
+    const declared = [
+      { id: "run", triggers: ["run"] },
+      { id: "check", triggers: ["run"], tests: true as const },
+      { id: "style", triggers: ["run"], tests: true as const },
+    ];
+    const s = snap({ declared, tests: "x is 1" });
+    expect(stateOf("check", s)).toEqual({
+      label: "Check",
+      disabled: false,
+      busy: false,
+      act: "run",
+    });
+    expect(stateOf("check", snap({ declared }))).toMatchObject({ hidden: true });
+    expect(stateOf("check", snap({ tests: "x is 1" }))).toMatchObject({ hidden: true });
+    // Until the package is loaded the button is there, and a press waits.
+    const early = snap({ tests: "x is 1", state: { package: "loading" } });
+    expect(stateOf("check", { ...early, language: undefined }).hidden).toBeUndefined();
+    const running = snap({ declared, tests: "x is 1", state: { running: ["run"] } });
+    expect(stateOf("check", running)).toMatchObject({ disabled: true, busy: true });
+    const { pg, calls } = fakePlayground({ snapshot: s, tests: "x is 1", outputs: declared });
+    await control(pg, "check").press(PRESS);
+    expect(calls).toEqual([["run", ["check", "style"], { by: PRESS }]]);
+    // Run fills the others.
+    expect(runOutputs(declared).map((o) => o.id)).toEqual(["run"]);
   });
 
   test("an output's own Run, which is Refresh where it is computed on demand, and Stop (D191)", () => {

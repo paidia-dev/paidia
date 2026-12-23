@@ -97,6 +97,12 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     load: () => import("./cells.ts").then((m) => m.cells),
   },
   {
+    name: "checks",
+    // The page wrote tests, and an output of the package answers them (D193).
+    when: { manifest: (m, o) => Boolean(o.tests) && m.outputs.some((output) => output.tests) },
+    load: () => import("./checks.ts").then((m) => m.checks),
+  },
+  {
     name: "degradations",
     // This browser runs a fallback variant that lacks a feature of the first's: it says which (D94).
     when: { placement: (p) => p.lacks.length > 0 },

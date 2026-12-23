@@ -72,6 +72,8 @@ export interface Messages {
   step: string;
   /** Button that checks the code up to the cursor. @max 24 */
   stepTo: string;
+  /** Button of an exercise that runs the page's tests on the reader's code: does it solve the exercise? @max 14 */
+  check: string;
   /** Button of an exercise that opens the next hint the page wrote. @max 14 */
   hint: string;
   /** Follows Hint, in a part of its own: {n} is how many hints are left to open, 0 and 1 too, so choose words that fit every number. @max 18 */
@@ -216,12 +218,16 @@ export interface Messages {
   srReset: string;
   /** What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint. */
   srHint: string;
+  /** What a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number. */
+  srTests: string;
 
   // ---- An output
   /** Button that computes an output again. @max 16 */
   refresh: string;
   /** Shown in an output that Run has not filled yet. */
   pressRun: string;
+  /** Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`. */
+  pressCheck: string;
   /** Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. */
   nothingToShow: string;
   /** Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. @max 60 */

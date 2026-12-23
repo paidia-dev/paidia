@@ -349,7 +349,7 @@ export function createPane(options: PaneOptions): Pane {
       triggers.includes("run") &&
       !triggers.includes("change");
     if (showPlaceholder) {
-      setText(placeholder, t("pressRun"));
+      setText(placeholder, t(decl?.tests ? "pressCheck" : "pressRun"));
       if (!placeholder.parentNode) root.insertBefore(placeholder, itemsStart);
     } else placeholder.remove();
     items.set(its);

@@ -182,6 +182,7 @@ export type ControlRow = Control | LazyControl;
 
 /** Every built-in control, one row each, in the order of their names; frozen. */
 export const CONTROLS: readonly ControlRow[] = freeze([
+  { name: "check", load: () => import("./check.ts").then((m) => m.check) },
   { name: "code-actions", load: () => import("./server.ts").then((m) => m.codeActions) },
   { name: "copy", load: () => import("./copy.ts").then((m) => m.copy) },
   { name: "download", load: () => import("./download.ts").then((m) => m.download) },

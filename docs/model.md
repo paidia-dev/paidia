@@ -79,12 +79,13 @@ pg.use(storageFeature);
 ```
 
 The features `@paidia/core` exports, each as `<name>Feature` with its API type (`LspApi`, …): `argv`,
-`autorun`, `cells`, `degradations`, `diff`, `examples`, `follow`, `hints`, `input`, `input-live`
+`autorun`, `cells`, `checks`, `degradations`, `diff`, `examples`, `follow`, `hints`, `input`, `input-live`
 (`inputLiveFeature`), `lsp`, `marks`, `notes`, `preload`, `remote`, `session`, `share`, `steps` and
 `storage`.
 They are all of `FeatureApis`, so `await pg.feature("diff")` and `await pg.feature("session")`
 type-check. A bare model reads an option only once the feature that reads it is in: `notes`,
-`after` and `files` take `notesFeature`, `hints` and `solution` take `hintsFeature`, `followDelay`
+`after` and `files` take `notesFeature`, `hints` and `solution` take `hintsFeature`, what `tests` came to
+(`snapshot.checks`) takes `checksFeature`, `followDelay`
 takes `followFeature`, `preload` takes `preloadFeature`; `features` (the
 site's, by name) is `createPlayground()`'s alone. A bare model's snapshot type has every
 built-in feature's keys as optional (`CoreSnapshot`, the same as `PlaygroundCoreSnapshot`):
@@ -116,6 +117,10 @@ An exercise's hints and solution (D172) are in `snapshot.hints`: the hints that 
 many are left (`left`), and `solution`: its `text`, whether it is open (`shown`) and whether it is the
 code now (`used`). `feature("hints")` opens them: `next()` and `showSolution(shown)`. `useSolution()`
 makes the solution the code, and `undoSolution()` gives back what it replaced while `used`.
+
+What an exercise's tests came to (D193) is `snapshot.checks`, `{ ok, passed, total }`: `undefined` until every
+output that answers tests has run on the code as it is, and again after an edit. `snapshot.states` has `passed`
+while `ok`. `run()` leaves those outputs out; `run("check")`, by its id, is Check.
 
 `reset()` puts the page's text back, and `undoReset()` what it replaced, while
 `snapshot.canUndoReset`: the text with its `provenance`, the reader's input and the stored entry

@@ -10,6 +10,7 @@ import type { Marker } from "../../data/fence.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
 import type { Preload } from "../../data/preload.ts";
 import type {
+  Checks,
   CodeRange,
   Fallback,
   ItemsDetail,
@@ -37,6 +38,7 @@ import type { Provenance, Storage } from "../storage.ts";
 import type { Selection } from "../store.ts";
 
 export type {
+  Checks,
   CodeRange,
   ItemsDetail,
   OutputSnapshot,
@@ -240,6 +242,16 @@ export interface RemoteState {
   retrySeconds?: number;
 }
 
+/** An output's last run, as a status line needs it. */
+export interface RunProgress {
+  /** The step it reports, while it runs. */
+  step?: string;
+  /** When it began (`Date.now()`). */
+  since?: number;
+  /** Who asked for it: `auto` is no press and no call, an output that follows the code. */
+  by?: RunInfo["by"];
+}
+
 /** Where a playground is in its life (docs/plan.md D79). */
 export type Phase = "static" | "mounted" | "active" | "running" | "ended";
 
@@ -282,8 +294,8 @@ export interface ModelSnapshot {
   readonly states: readonly string[];
   /** One entry per declared output, and per output a snapshot was given for. */
   readonly outputs: Readonly<Record<string, OutputSnapshot>>;
-  /** The step a running output reports, and when it began. */
-  readonly progress: Readonly<Record<string, { step?: string; since?: number }>>;
+  /** The step a running output reports, when it began, and who asked for it. */
+  readonly progress: Readonly<Record<string, RunProgress>>;
   /** As of the last change: moving the caret alone does not notify. */
   readonly selection: CodeRange;
   /**
@@ -483,6 +495,15 @@ export interface HintsKeys {
   readonly hints: HintsState | undefined;
 }
 
+/** The key of the `checks` feature (D193). */
+export interface ChecksKeys {
+  /**
+   * What the page's tests came to on the code as it is; `undefined` before they ran, while they
+   * run, once the code or the tests changed, and where a run of them did not end by itself.
+   */
+  readonly checks: Checks | undefined;
+}
+
 /**
  * Everything a view draws, immutable: the same object until something changes
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
@@ -499,6 +520,7 @@ export type PlaygroundSnapshot = ModelSnapshot &
   AskingKeys &
   NotesKeys &
   HintsKeys &
+  ChecksKeys &
   StepsKeys;
 
 /**
@@ -566,7 +588,7 @@ export interface PlaygroundOptions {
   code?: string;
   setup?: string;
   prelude?: string;
-  /** Tests run after the code, for a check output. */
+  /** The tests of an exercise, which the package's output for tests answers (D193). */
   tests?: string;
   /**
    * This playground's name on the page (D191): in its share link (`share`), in the key its edits

@@ -2,13 +2,14 @@
  * The outputs a playground's Run produces (docs/plan.md D56, D157): those with the trigger `run`;
  * where none has it, those with `demand`, so a package whose outputs all answer on demand (a
  * prover's goals) produces them on the reader's press, on foreign text too. A package with
- * neither only checks: its Run activates.
+ * neither only checks: its Run activates. The outputs that answer a page's tests are Check's (D193).
  */
-export function runOutputs<O extends { readonly triggers: readonly string[] }>(
-  outputs: readonly O[],
-): O[] {
-  const runs = outputs.filter((o) => o.triggers.includes("run"));
-  return runs.length > 0 ? runs : outputs.filter((o) => o.triggers.includes("demand"));
+export function runOutputs<
+  O extends { readonly triggers: readonly string[]; readonly tests?: true | undefined },
+>(outputs: readonly O[]): O[] {
+  const others = outputs.filter((o) => !o.tests);
+  const runs = others.filter((o) => o.triggers.includes("run"));
+  return runs.length > 0 ? runs : others.filter((o) => o.triggers.includes("demand"));
 }
 
 /** The call behind a question for the reader. */

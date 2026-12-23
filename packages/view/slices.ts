@@ -68,16 +68,21 @@ export const codeSlice =
     };
   };
 
+/** An output, as the tabs need it. */
+type Tabbed = Titled["outputs"][number] & { readonly tests?: true | undefined };
+
 /**
  * What the package declares that a tab may show (D174): its outputs, their parts and its groups;
  * `undefined` until the package is loaded.
  */
 export const tabsSlice = (
   s: PlaygroundSnapshot,
-): (Titled & Pick<LanguageInfo, "groups">) | undefined =>
+): (Pick<LanguageInfo, "groups"> & { outputs: Tabbed[]; tested: boolean }) | undefined =>
   s.language && {
-    outputs: s.language.outputs.map(({ id, title, parts }) => ({ id, title, parts })),
+    outputs: s.language.outputs.map(({ id, title, parts, tests }) => ({ id, title, parts, tests })),
     groups: s.language.groups,
+    // Without tests the outputs that answer them have nothing to show (D193).
+    tested: s.tests !== undefined,
   };
 
 /**
@@ -93,6 +98,7 @@ export const statusSlice = (s: PlaygroundSnapshot) => ({
   ),
   progress: s.progress,
   waiting: s.asking?.line === true,
+  checks: s.checks,
   canUndoReset: s.canUndoReset,
 });
 

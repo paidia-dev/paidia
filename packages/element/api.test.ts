@@ -142,6 +142,7 @@ describe("the elements' documented API", () => {
     "format",
     "rename",
     "code-actions",
+    "check",
     "hint",
     "solution",
     "copy",

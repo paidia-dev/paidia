@@ -86,6 +86,7 @@ export {
   type CodeRange,
   type Fallback,
   type HiddenPart,
+  type Checks,
   type ItemsDetail,
   type OutputSnapshot,
   type OutputStatus,

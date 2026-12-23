@@ -31,6 +31,7 @@ import type {} from "./features/remote.ts";
 import type {} from "./features/autorun.ts";
 import type {} from "./features/preload.ts";
 import type {} from "./features/degradations.ts";
+import type {} from "./features/checks.ts";
 import type {} from "./features/hints.ts";
 import type {} from "./features/input.ts";
 import type {} from "./features/input-live.ts";
@@ -43,6 +44,7 @@ import type {
   ItemsDetail,
   LanguageInfo,
   Live,
+  RunProgress,
   LoadMode,
   ModelSnapshot,
   PlaygroundCoreSnapshot,
@@ -220,7 +222,7 @@ export interface PlaygroundCore extends EventTarget {
   detach(): void;
   focus(options?: FocusOptions & { at?: "start" | "end" }): void;
   /** The step a running output reports and when it began, for a status line. */
-  progressOf(output: string): { step?: string; since?: number };
+  progressOf(output: string): RunProgress;
   /** Switches the editor's key bindings. */
   setKeymap(keymap: Keymap): void;
   /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`. */
@@ -285,6 +287,7 @@ const EMPTY = {
   input: {},
   files: undefined,
   hints: undefined,
+  checks: undefined,
   session: undefined,
   asking: null,
 };

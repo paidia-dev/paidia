@@ -61,6 +61,8 @@ export function producedFor({ outputs }: Pick<Manifest, "outputs">, want: Want):
     const { triggers, needs, kinds } = output;
     const run = byRun.includes(output);
     const judges = want.tests === true && kinds.includes(VERDICTS);
+    // What answers the page's tests is Check's (D193): the build asks it of a solution alone.
+    if (output.tests && !judges) return [];
     const as = (trigger: Trigger) => [{ output, trigger, run, judges }];
     if (triggers.includes("run")) return as("run");
     if (triggers.includes("change") && (want.write || judges)) return as("change");

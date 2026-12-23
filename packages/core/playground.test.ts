@@ -227,6 +227,45 @@ function rig(options: Partial<PlaygroundOptions> = {}, m: Manifest = manifest())
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
+/** An editor the reader types into: `type()` tells the model, `hold()` keeps it in the editor. */
+async function typist(pg: Playground) {
+  let text = "";
+  let told: EditorOptions | undefined;
+  const editor: Partial<EditorAdapter> = {
+    text: () => text,
+    selection: () => ({ from: text.length, to: text.length }),
+    applyRemote: (changes) => {
+      for (const c of [...changes].reverse())
+        text = text.slice(0, c.from) + c.insert + text.slice(c.to);
+    },
+    setText: (next) => {
+      text = next;
+      told?.onChange?.(text, true);
+    },
+    destroy: () => {
+      text = "";
+    },
+  };
+  await pg.attach({} as HTMLElement, {
+    editor: (given) => {
+      told = given;
+      text = given.doc;
+      return editor as EditorAdapter;
+    },
+  });
+  return {
+    type(insert: string) {
+      const at = text.length;
+      text += insert;
+      told?.onLocalChange?.([{ from: at, to: at, insert }], text, true);
+      told?.onChange?.(text, false);
+    },
+    hold(insert: string) {
+      text += insert;
+    },
+  };
+}
+
 describe("the model: loading", () => {
   it("knows the package, and starts nothing", async () => {
     const { pg, engine } = rig();
@@ -1020,6 +1059,98 @@ describe("the model: stale, live and the table of what runs when", () => {
   });
 });
 
+describe("the model: what an exercise's tests came to (D193)", () => {
+  const VERDICTS = "application/vnd.playground.verdicts+json";
+  const kinds = [VERDICTS];
+  const checked = manifest({
+    outputs: [
+      { id: "run", title: "Output", triggers: ["run"], kinds: ["text/plain"] },
+      { id: "check", title: "Tests", triggers: ["run"], kinds, tests: true },
+      { id: "style", title: "Style", triggers: ["run"], kinds, tests: true },
+    ],
+  } as never);
+  const verdicts = (...ok: boolean[]): Item => ({
+    kind: VERDICTS,
+    data: ok.map((o, i) => ({ name: `t${i}`, ok: o })),
+  });
+
+  it("is passed when every output that answers them says so, until an edit or other tests", async () => {
+    const { pg, engine } = rig({ tests: "x is 1" }, checked);
+    await pg.ready;
+    const answers: Record<string, { status: string; items: Item[] }> = {
+      run: { status: "ok", items: [] },
+      check: { status: "ok", items: [verdicts(true, true), verdicts(true)] },
+      style: { status: "ok", items: [verdicts(true)] },
+    };
+    engine.handler = async (p) => answers[p.output];
+    const told: unknown[] = [];
+    pg.addEventListener("playground-items", (e) => {
+      if (e.detail.final) told.push([e.detail.output, e.detail.checks]);
+    });
+    const passed = () => pg.snapshot.states.includes("passed");
+    // Run leaves the tests alone.
+    await pg.run();
+    expect(engine.produced.map((p) => p.output)).toEqual(["run"]);
+    expect(pg.snapshot.checks).toBeUndefined();
+    await pg.run("check");
+    expect(pg.snapshot.checks).toBeUndefined();
+    await pg.run("style");
+    const all = { ok: true, passed: 4, total: 4 };
+    expect(pg.snapshot.checks).toEqual(all);
+    expect(passed()).toBe(true);
+    expect(told).toEqual([
+      ["run", undefined],
+      ["check", undefined],
+      ["style", all],
+    ]);
+    pg.code = "let x = 2";
+    expect(pg.snapshot.checks).toBeUndefined();
+    expect(passed()).toBe(false);
+    await pg.run("style");
+    for (const [what, status, items, counts] of [
+      ["a test that failed", "ok", [verdicts(true, false)], { passed: 2, total: 3 }],
+      ["one output without a verdict", "ok", [], { passed: 1, total: 1 }],
+      ["a program that ended badly", "error", [verdicts(true, true)], { passed: 3, total: 3 }],
+    ] as const) {
+      answers["check"] = { status, items: [...items] };
+      await pg.run("check");
+      expect(pg.snapshot.checks, what).toEqual({ ok: false, ...counts });
+    }
+    answers["check"] = { status: "ok", items: [verdicts(true)] };
+    await pg.run("check");
+    expect(passed()).toBe(true);
+    // Other tests: what answered the old ones says nothing of them.
+    pg.tests = "x is 2";
+    expect(pg.snapshot.checks).toBeUndefined();
+    expect(pg.state.stale).toEqual(expect.arrayContaining(["check", "style"]));
+  });
+
+  it("is no pass without a verdict, and unknown after a run that did not end by itself", async () => {
+    const { pg, engine } = rig(
+      { tests: "x is 1" },
+      manifest({ outputs: [checked.outputs[0], checked.outputs[1]] } as never),
+    );
+    await pg.ready;
+    engine.handler = async () => ({ status: "ok", items: [] });
+    await pg.run("check");
+    expect(pg.snapshot.checks).toEqual({ ok: false, passed: 0, total: 0 });
+    engine.handler = async () => {
+      throw new Timeout("the run took longer than 1000 ms", "the run", 1000);
+    };
+    await pg.run("check");
+    expect(pg.snapshot.checks).toBeUndefined();
+  });
+
+  it("costs a page nothing whose package answers no tests, or that has none", async () => {
+    const row = FEATURES.find((r) => r.name === "checks");
+    const want = (m: Manifest, options: Partial<PlaygroundOptions>) =>
+      row?.when.manifest?.(m, options as PlaygroundOptions);
+    expect(want(checked, { tests: "t" })).toBe(true);
+    expect(want(checked, {})).toBe(false);
+    expect(want(manifest(), { tests: "t" })).toBe(false);
+  });
+});
+
 describe("the model: code, events and subscription", () => {
   it("reads and writes code silently, and tells the host's changes apart from the reader's", async () => {
     const { pg } = rig();
@@ -1185,41 +1316,6 @@ describe("the model: storage", () => {
     await stored.clearStored();
     expect(map.has("k")).toBe(false);
   });
-
-  /** An editor the reader types into: `type()` tells the model, `hold()` keeps it in the editor. */
-  async function typist(pg: Playground) {
-    let text = "";
-    let told: EditorOptions | undefined;
-    const editor: Partial<EditorAdapter> = {
-      text: () => text,
-      selection: () => ({ from: text.length, to: text.length }),
-      applyRemote: (changes) => {
-        for (const c of [...changes].reverse())
-          text = text.slice(0, c.from) + c.insert + text.slice(c.to);
-      },
-      destroy: () => {
-        text = "";
-      },
-    };
-    await pg.attach({} as HTMLElement, {
-      editor: (given) => {
-        told = given;
-        text = given.doc;
-        return editor as EditorAdapter;
-      },
-    });
-    return {
-      type(insert: string) {
-        const at = text.length;
-        text += insert;
-        told?.onLocalChange?.([{ from: at, to: at, insert }], text, true);
-        told?.onChange?.(text, false);
-      },
-      hold(insert: string) {
-        text += insert;
-      },
-    };
-  }
 
   it("writes what the reader typed when the playground goes, the editor's last text included", async () => {
     const { storage, map } = memory();

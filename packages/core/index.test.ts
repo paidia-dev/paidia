@@ -19,6 +19,7 @@ const CORE_EXPORTS = [
   "browserStorage",
   "catalog",
   "cellsFeature",
+  "checksFeature",
   "configure",
   "createModel",
   "createPlayground",

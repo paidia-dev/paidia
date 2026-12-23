@@ -55,7 +55,12 @@ export interface ControlLanguage {
   readonly download: number;
   /** The package is from outside the site's sources: no Download (D91, D109 row 9). */
   readonly foreign: boolean;
-  readonly outputs: readonly { readonly id: string; readonly triggers: readonly string[] }[];
+  readonly outputs: readonly {
+    readonly id: string;
+    readonly triggers: readonly string[];
+    /** It answers the page's tests: Check's, and not Run's (D193). */
+    readonly tests?: true | undefined;
+  }[];
 }
 
 /**
@@ -81,6 +86,8 @@ export type ControlSnapshot = Pick<
   readonly canUndoReset?: boolean | undefined;
   /** The exercise's hints and solution (D172); none where the page wrote none. */
   readonly hints?: PlaygroundSnapshot["hints"];
+  /** The page's tests of an exercise (D193). */
+  readonly tests?: PlaygroundSnapshot["tests"];
   /** What `disable` turned off: a server control it names is not drawn. */
   readonly disable?: PlaygroundSnapshot["disable"] | undefined;
   readonly language: ControlLanguage | undefined;
@@ -676,6 +683,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     history: pg.snapshot.history,
     editorRung: pg.snapshot.editorRung,
     hints: pg.snapshot.hints,
+    tests: pg.snapshot.tests,
     expanded: expansionOf(pg)?.expanded,
     readOnly: view.readOnly ?? readOnly,
     keymap,

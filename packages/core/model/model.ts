@@ -90,6 +90,7 @@ import { feature, featureOptions, HostsState, heard, installed, loadWanted, use 
 import {
   act,
   clearOutputs,
+  invalidate,
   shown,
   isLive,
   isStale,
@@ -117,6 +118,7 @@ import type {
   EditorRung,
   LanguageInfo,
   Live,
+  RunProgress,
   LoadMode,
   Phase,
   PlaygroundOptions,
@@ -346,7 +348,17 @@ export class Model extends EventTarget {
   }
 
   set tests(value: string | undefined) {
-    this.#m.document.tests = withLineFeeds({ tests: value || undefined }).tests;
+    const { tests } = withLineFeeds({ tests: value || undefined });
+    if (tests === this.#m.document.tests) return;
+    this.#m.document.tests = tests;
+    if (tests === undefined) delete this.#m.options.tests;
+    else this.#m.options.tests = tests;
+    // What answered the old tests says nothing of these (D193).
+    invalidate(
+      this.#m,
+      this.outputs.filter((o) => o.tests).map((o) => o.id),
+    );
+    void loadWanted(this.#m);
     refresh(this.#m);
   }
 
@@ -419,12 +431,13 @@ export class Model extends EventTarget {
     return snapshotOf(this.#m, id);
   }
 
-  /** The step a running output reports, and when it began (for a status line). */
-  progressOf(id: string): { step?: string; since?: number } {
+  /** The output's last run: the step it reports while it runs, when it began and who asked (for a status line). */
+  progressOf(id: string): RunProgress {
     const o = this.#m.outputs.outs.get(id);
     return {
       ...(o?.step === undefined ? {} : { step: o.step }),
       ...(o?.startedAt === undefined ? {} : { since: o.startedAt }),
+      ...(o?.run === undefined ? {} : { by: o.run.by }),
     };
   }
 

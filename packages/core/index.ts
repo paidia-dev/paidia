@@ -81,6 +81,7 @@ export {
   type InlayHint,
   type LanguageInfo,
   type Live,
+  type RunProgress,
   type LoadMode,
   type Phase,
   PlaygroundError,
@@ -128,6 +129,7 @@ export type {
 export { type ArgvApi, argv as argvFeature } from "./features/argv.ts";
 export { type AutorunApi, autorun as autorunFeature } from "./features/autorun.ts";
 export { type CellsApi, cells as cellsFeature } from "./features/cells.ts";
+export { type ChecksApi, checks as checksFeature } from "./features/checks.ts";
 export {
   type DegradationsApi,
   degradations as degradationsFeature,
@@ -153,6 +155,7 @@ export type {
   NotesKeys,
   Band,
   CellsKeys,
+  ChecksKeys,
   CodeAction,
   CodeLocation,
   CompletionItem,

@@ -8,6 +8,19 @@
 | `ctx.step()` threw once the host had cancelled the run | it does nothing then | none: `ctx.signal.throwIfAborted()` before it |
 | under `paidia check` and on a remote a worker had `crypto.subtle` and `crypto.randomUUID`, and no `location` | it has neither, as in Chromium's sandboxed frame, and a `location` (`blob:null/worker`): bring a hash function with the package, and set no `location` of your own | none |
 
+## Check beside Run (D193)
+
+These hold for a package that says which of its outputs answer the page's tests (`tests: true`). One that says nothing
+works as before.
+
+| Before | Now | `sed` |
+|---|---|---|
+| Run, Ctrl+Enter and `run()` produced the verdicts too | they leave them out. Check does it: the button, `command="--check"`, `run("check")` with the output's id | none |
+| the tab of the verdicts was there without tests | it is there where the page has tests, or names it in `tabs` | none |
+| a page read the verdicts out of `playground-items` to know that all are good | `detail.checks`, `snapshot.checks` and `:state(passed)` | none |
+| a toolbar the page writes (`toolbar="run reset"`) had the tests in its Run | name `check` in it: `toolbar="run check reset"` | none |
+| a package's own exercises output, `id: "check"` | add `tests: true`, and an example with `tests` that passes them. `paidia exercises` judges by it with no `--output` | none |
+
 ## One name for each thing (D191)
 
 | Before | Now | `sed` |
