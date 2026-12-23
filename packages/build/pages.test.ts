@@ -131,7 +131,7 @@ describe("the pages of a built site (D195)", () => {
     });
     const lines: string[] = [];
     const io = { out: (t: string) => lines.push(t), err: (t: string) => lines.push(t) };
-    const options = ["--base", "/x/", "--allow", "toolbar", "--tabs", "Version"];
+    const options = ["--base", "/x/", "--allow", "toolbar", "--tab-groups", "Version"];
     const exit = await run(["pages", site, playgrounds, ...options], io);
     const at = `${join(site, "book.html")}: `;
     expect(lines).toEqual([

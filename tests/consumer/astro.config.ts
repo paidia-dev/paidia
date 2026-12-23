@@ -18,7 +18,7 @@ export default defineConfig({
       dir,
       base: "/paidia/",
       inlineScripts: [hydration],
-      tabs: { label: "Version", sync: "version" },
+      tabGroups: { label: "Version", sync: "version" },
     }),
   ],
   // A strict policy, as a meta element with hashes for Astro's own inline

@@ -99,7 +99,7 @@ const elements = (html: string) =>
     ),
   ].map((m) => m[0].trim());
 
-type Given = Pick<MarkdownOptions, "dir" | "base" | "script" | "tabs">;
+type Given = Pick<MarkdownOptions, "dir" | "base" | "script" | "tabGroups">;
 
 async function viaRemark(options: Given, markdown = FIXTURE) {
   const out = await unified()
@@ -330,8 +330,8 @@ describe("tabs (D196)", () => {
 
   test("neighbours with the word become one group, the same in the three pipelines, where the build says so", async () => {
     const dir = await playgroundsDir();
-    const tabs = { label: "A & B", sync: "language" };
-    const html = await three({ dir, base: "/paidia/", tabs }, markdown);
+    const tabGroups = { label: "A & B", sync: "language" };
+    const html = await three({ dir, base: "/paidia/", tabGroups }, markdown);
     const open = '<paidia-tabs label="A &amp; B" sync="language">';
     const code = (name: string) => `echo</span> ${name}`;
     for (const page of html) {
@@ -357,12 +357,14 @@ describe("tabs (D196)", () => {
       expect(page).not.toMatch(/paidia-tabs|data-pg-name| tab[ >=]/);
       expect(elements(page)).toHaveLength(6);
     }
-    for (const [tabs, problem] of [
+    for (const [tabGroups, problem] of [
       ["language", "true or an object"],
-      [{ sync: "" }, "tabs.sync"],
+      [{ sync: "" }, "tabGroups.sync"],
       [{ unstyled: "x" }, "not an option"],
     ] as const)
-      expect(() => remarkPlaygrounds({ dir, base: "/paidia/", tabs } as never)).toThrow(problem);
+      expect(() => remarkPlaygrounds({ dir, base: "/paidia/", tabGroups } as never)).toThrow(
+        problem,
+      );
   });
 });
 

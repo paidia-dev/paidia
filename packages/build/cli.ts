@@ -717,7 +717,7 @@ const PAGES = command({
       description:
         'The options that the fences `fences` reads may give besides the default ones, such as `notes` or `toolbar` (docs/fences.md, "`allow` and `defaults`").',
     },
-    tabs: {
+    "tab-groups": {
       type: "string",
       value: "<label>",
       description:
@@ -758,6 +758,7 @@ const PAGES = command({
     if (!site || !playgrounds)
       throw new UsageError("pages needs a site and a playgrounds directory");
     const timeoutMs = milliseconds("timeout-ms", values["timeout-ms"]);
+    const groups = values["tab-groups"];
     const diagnosticsMs = milliseconds("diagnostics-ms", values["diagnostics-ms"]);
     const { buildPages, PAGES_STEPS } = await import("./pages.ts");
     const only = values.only?.split(",").map((step) => {
@@ -782,7 +783,7 @@ const PAGES = command({
           ...(values.allow === undefined
             ? {}
             : { allow: values.allow.split(",") as AllowableFenceAttribute[] }),
-          ...(values.tabs === undefined ? {} : { tabs: { label: values.tabs, sync: values.tabs } }),
+          ...(groups === undefined ? {} : { tabGroups: { label: groups, sync: groups } }),
         },
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
         ...(diagnosticsMs === undefined ? {} : { diagnosticsMs }),

@@ -25,7 +25,7 @@
  * `untested` are for the build, which runs every playground (D195): they are written as
  * `<template data-expected>` and `data-build`, and `paidia pages` takes them out of the page.
  *
- * Where the site's build says so (`tabs`, D196), neighbouring playgrounds whose fences have the word
+ * Where the site's build says so (`tabGroups`, D196), neighbouring playgrounds whose fences have the word
  * `tab` become one `<paidia-tabs>`. The word is the build's and reaches no element.
  *
  * Text of a fence may be a stranger's: only `FENCE_ATTRIBUTES` (cleaned)
@@ -91,7 +91,7 @@ export interface MarkdownOptions {
    * (`<paidia-tabs>`, docs/plan.md D196): `true`, or what every group of the site is given. Default:
    * the word means nothing.
    */
-  tabs?: boolean | FenceTabs;
+  tabGroups?: boolean | FenceTabs;
 }
 
 /** What each group of a site's fences is given: the attributes of `<paidia-tabs>`. */
@@ -174,19 +174,19 @@ function checkedDefaults(given: unknown): {
 /** What a fence may say of its run in the build (D195, D199); each word reaches the page once. */
 const BUILD_WORDS = ["untested", "fails", "states"] as const;
 
-/** `tabs`, checked: the attributes of each group, or undefined for none. */
+/** `tabGroups`, checked: the attributes of each group, or undefined for none. */
 function checkedTabs(given: unknown): Readonly<Record<string, string>> | undefined {
   if (given === undefined || given === false) return undefined;
   if (given === true) return {};
   if (typeof given !== "object" || given === null || Array.isArray(given))
-    throw new TypeError(`tabs: true or an object, got ${JSON.stringify(given)}`);
+    throw new TypeError(`tabGroups: true or an object, got ${JSON.stringify(given)}`);
   const out: Record<string, string> = {};
   for (const [name, value] of Object.entries(given)) {
     if (value === undefined) continue;
     if (name !== "label" && name !== "sync")
-      throw new TypeError(`tabs: ${JSON.stringify(name)} is not an option (label, sync)`);
+      throw new TypeError(`tabGroups: ${JSON.stringify(name)} is not an option (label, sync)`);
     if (typeof value !== "string" || value === "")
-      throw new TypeError(`tabs.${name}: a text, got ${JSON.stringify(value)}`);
+      throw new TypeError(`tabGroups.${name}: a text, got ${JSON.stringify(value)}`);
     out[name] = value;
   }
   return out;
@@ -391,9 +391,11 @@ export class Document {
       throw new Error(
         `paidia: a ${lang} fence has notes, and its package names no line comment (editor.comments.line) to read them in`,
       );
-    const { tabs } = this.#fences;
+    const { tabGroups } = this.#fences;
     const inGroup =
-      tabs !== undefined && isTab(fence) && (this.#tabs.length > 0 || this.#tabFollows(after()));
+      tabGroups !== undefined &&
+      isTab(fence) &&
+      (this.#tabs.length > 0 || this.#tabFollows(after()));
     // The tab's name where the fence gives none, and what the page says without scripts and on paper.
     if (inGroup && !Object.hasOwn(merged, "label")) more["data-pg-name"] = language.name;
     const html = renderStatic(
@@ -425,7 +427,7 @@ export class Document {
     if (inGroup) {
       this.#tabs.push(html);
       if (this.#tabFollows(after())) return "";
-      const attributes = Object.entries(tabs)
+      const attributes = Object.entries(tabGroups)
         .map(([name, value]) => ` ${name}="${escapeAttr(value)}"`)
         .join("");
       out = `<paidia-tabs${attributes}>\n${this.#tabs.join("\n")}\n</paidia-tabs>`;
@@ -510,13 +512,13 @@ export class Fences {
   readonly allowed: readonly AllowableFenceAttribute[];
   /** The site's options for every fence (`defaults`). */
   readonly defaults: ReturnType<typeof checkedDefaults>;
-  /** The attributes of each group of fences; undefined where the build joins none (`tabs`). */
-  readonly tabs: ReturnType<typeof checkedTabs>;
+  /** The attributes of each group of fences; undefined where the build joins none (`tabGroups`). */
+  readonly tabGroups: ReturnType<typeof checkedTabs>;
 
   constructor(options: MarkdownOptions) {
     this.allowed = checkedAllow(options.allow);
     this.defaults = checkedDefaults(options.defaults);
-    this.tabs = checkedTabs(options.tabs);
+    this.tabGroups = checkedTabs(options.tabGroups);
     this.options = options;
     this.languages = load(options.dir);
     this.base = normaliseBase(options.base);
@@ -570,7 +572,7 @@ export function fencesFor(options: MarkdownOptions): Fences {
     options.script !== false,
     options.allow ?? [],
     options.defaults ?? {},
-    options.tabs ?? false,
+    options.tabGroups ?? false,
   ]);
   let fences = cache.get(key);
   if (!fences) {

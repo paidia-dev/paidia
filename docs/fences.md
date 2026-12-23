@@ -288,13 +288,13 @@ puts "hi"
 ````
 
 The site's build turns the word on, with an option of each plugin and of the Astro integration, or with
-`paidia pages --tabs Language`, which gives the text as both `label` and `sync`:
+`paidia pages --tab-groups Language`, which gives the text as both `label` and `sync`:
 
 ```ts
-.use(remarkPlaygrounds, { dir, base, tabs: { label: "Language", sync: "language" } })
+.use(remarkPlaygrounds, { dir, base, tabGroups: { label: "Language", sync: "language" } })
 ```
 
-| `tabs` | Says |
+| `tabGroups` | Says |
 |---|---|
 | absent, `false` | the word means nothing: each playground stands on its own |
 | `true` | neighbours with the word are one group |

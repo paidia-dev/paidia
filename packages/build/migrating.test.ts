@@ -212,6 +212,9 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "s/paidia pages\\(.*\\) --timeout /paidia pages\\1 --timeout-ms /": [
     ["paidia pages dist play --timeout 9000", "paidia pages dist play --timeout-ms 9000"],
   ],
+  "s/ --tabs / --tab-groups /": [
+    ["paidia pages dist play --tabs Language", "paidia pages dist play --tab-groups Language"],
+  ],
   "s/\\bEditorFeature\\b/EditorAid/g": [["let f: EditorFeature;", "let f: EditorAid;"]],
   "s/\\bcatalog(/packageIndex(/g": [["catalog(base)", "packageIndex(base)"]],
   "s/\\.catalog\\b/.packages/g": [["pg.catalog", "pg.packages"]],

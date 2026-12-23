@@ -73,6 +73,15 @@ as the attribute: Solid, Vue, Svelte and Angular (`runTimeout`, `followDelay`).
 | `createHold(show, { delay, minimum })`, `INDICATOR_DELAY`, `INDICATOR_MINIMUM` of `@paidia/core/controls` | `{ delayMs, minimumMs }`, `INDICATOR_DELAY_MS`, `INDICATOR_MINIMUM_MS` | none |
 | `paidia pages --timeout <ms>` | `--timeout-ms <ms>`, as `--diagnostics-ms` | `s/paidia pages\(.*\) --timeout /paidia pages\1 --timeout-ms /` |
 
+**Groups of playgrounds under a row of tabs**
+
+The attribute `tabs` chooses a playground's outputs, and keeps its name; the word `tab` of a fence too.
+
+| Before | Now | `sed` |
+|---|---|---|
+| the option `tabs` of the Markdown plugins and of the Astro integration | `tabGroups` | none: `defaults: { tabs }` is the attribute, and stays |
+| `paidia pages --tabs <label>` | `--tab-groups <label>` | `s/ --tabs / --tab-groups /` |
+
 **The packages**
 
 A catalogue is a language's texts (`Catalogue`), and nothing else.
