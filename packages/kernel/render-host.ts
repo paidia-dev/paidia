@@ -12,6 +12,7 @@
 import { type FrameTexts, listening } from "../frame/messages.ts";
 import { expectedPolicy, policyMatches } from "../sandbox/frame/policy.ts";
 import { HTML_RENDERER, type Links } from "../frame/render.ts";
+import { SETTLE } from "../frame/settle.ts";
 import { member } from "../protocol/freeze.ts";
 import { range, type Range } from "../protocol/outputs.ts";
 import {
@@ -231,7 +232,8 @@ function renderInFrame(options: {
     iframe.contentWindow?.postMessage({ type: "connect", protocol: 1 }, "*", [channel.port2]);
     port.postMessage({
       type: "render",
-      module: options.module,
+      // The renderer's module, and after it what keeps the height from following the frame's own.
+      module: new Blob([options.module, "\n;", SETTLE], { type: "text/javascript" }),
       data: options.data,
       tokens: tokensOf(options.tokens),
       ...(options.texts ? { texts: options.texts } : {}),

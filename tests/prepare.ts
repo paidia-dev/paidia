@@ -28,7 +28,7 @@
  * - `<out>-network`: a sandbox (D105) that lists the CORS test server's origin
  *   (tests/sites.ts, tests/cors-server.ts), with built-in renderers; `network.html`;
  * - `<out>-renderers`: the packages' own renderers run (D109 row 12), no network;
- *   `renderers.html`, `escape-renderer.html`, `links.html`;
+ *   `renderers.html`, `escape-renderer.html`, `page.html`, `links.html`;
  * - `<out>-autorun`: every `autorun` mark refused (D123); `autorun.html`;
  * - `<out>-markup`: a server's Markdown shown as text (D122); `markup.html`, which the default
  *   directory has too, for the contrast. `tests/markup.spec.ts` serves it on a port of its own.
@@ -73,6 +73,7 @@ const packages: Record<string, string> = {
   roles: join(root, "tests", "packages", "roles"),
   degrade: join(root, "tests", "packages", "degrade"),
   lazy: join(root, "tests", "packages", "lazy"),
+  page: join(root, "tests", "packages", "page"),
   parts: join(root, "tests", "packages", "parts"),
   steps: join(root, "tests", "packages", "steps"),
   "wasm-restart": join(root, "tests", "packages", "wasm-restart"),
@@ -1637,6 +1638,22 @@ await writeFile(
     '<paidia-playground id="p" language="escape-renderer" base="/">',
     "  udp=0 tcp=0",
     "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+
+// A drawn web page (D13), by the framework and by a renderer of the package's own.
+await writeFile(
+  join(renderersOut, "page.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds page test</title>',
+    '<script type="module" src="/element/sandbox.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="p" language="page" base="/">&lt;p>one&lt;/p></paidia-playground>',
     "</main></body>",
     "</html>",
     "",

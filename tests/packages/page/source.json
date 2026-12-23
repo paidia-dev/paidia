@@ -1,0 +1,29 @@
+{
+  "id": "page",
+  "name": "Page",
+  "version": "1.0.0",
+  "description": "Its document is a web page, which its one output is: drawn by the framework, or by a renderer of its own.",
+  "aliases": [],
+  "extensions": [".page"],
+  "grammar": { "scopeName": "source.page", "path": "page.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "runner",
+      "serves": ["outputs"],
+      "variants": [
+        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "plain" }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "page",
+      "title": "Page",
+      "triggers": ["run"],
+      "kinds": ["text/html", "application/vnd.page.own+json"]
+    }
+  ],
+  "renderers": [{ "kind": "application/vnd.page.own+json", "module": "renderers/own.js" }],
+  "examples": [{ "name": "button", "path": "examples/button.page" }],
+  "license": "MIT OR Apache-2.0"
+}

@@ -1211,6 +1211,9 @@ export function render(data: unknown, element: HTMLElement, host: {
 }): void | (() => void);            // optional cleanup
 ```
 
+The frame is as wide as the output and as high as your document, up to 4000 px. A document whose
+height follows the window's (`100vh`) gets 400 px and scrolls.
+
 Prefer a built-in kind where one fits. A tree or a graph from your language looks like
 everyone else's and follows the page's theme with no work from you.
 

@@ -1,0 +1,5 @@
+{
+  "scopeName": "source.page",
+  "name": "Page",
+  "patterns": [{ "name": "keyword.control.page", "match": "^own\\b" }]
+}

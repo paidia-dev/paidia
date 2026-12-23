@@ -97,9 +97,6 @@ let
     ../packages/kernel
     ../packages/frame/world.ts
     ../packages/sandbox
-    # The kernel's browser entry, which the session (core/lsp-session.ts) imports, loads these.
-    ../packages/frame/messages.ts
-    ../packages/frame/render.ts
     ../packages/conformance
     # The module report of `paidia site' and `paidia check' (D124): the table and the size tool.
     ../packages/element/modules.ts
@@ -109,7 +106,10 @@ let
     ../packages/themes/theme.ts
     ../packages/themes/presets.ts
     ../packages/themes/values.ts
-  ];
+  ]
+  # The files of the frame that the kernel's browser entry imports, which the session
+  # (core/lsp-session.ts) loads.
+  ++ importClosure [ ../packages/kernel/index.ts ];
   withoutTests = lib.fileset.fileFilter (
     f: lib.hasSuffix ".test.ts" f.name || f.name == "fixtures"
   ) ../packages;

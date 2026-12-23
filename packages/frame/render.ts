@@ -163,6 +163,9 @@ function hold(frame: Window): void {
       page.postMessage({ type: "listening", protocol: FRAME_PROTOCOL, policy }, "*");
     }
   });
+  // It fills this document's window, whose size the page sets (D149).
+  doc.body.style.margin = "0";
+  Object.assign(nested.style, { display: "block", border: "0", width: "100%", height: "100vh" });
   nested.srcdoc = nestedDocument(doc, policy, code);
 }
 
