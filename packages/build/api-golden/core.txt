@@ -426,8 +426,12 @@ name . CompletionItem.filterText	filterText?: string;
 name . CompletionItem.insertText	insertText: string;
 name . CompletionItem.kind	kind?: number;
 name . CompletionItem.label	label: string;
+name . CompletionItem.places	places?: readonly CompletionPlace[];
 name . CompletionItem.range	range?: CodeRange;
 name . CompletionItem.sortText	sortText?: string;
+name . CompletionPlace	interface CompletionPlace { }
+name . CompletionPlace.choices	choices?: readonly string[];
+name . CompletionPlace.ranges	ranges: readonly { from: number; to: number; }[];
 name . ComposedDocument	interface ComposedDocument { }
 name . ComposedDocument.codeEnd	readonly codeEnd: number;
 name . ComposedDocument.codeStart	readonly codeStart: number;

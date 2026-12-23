@@ -358,6 +358,7 @@ dist/build/titles.js
 dist/build/verify.js
 dist/build/worker-commands.js
 dist/conformance/checks/files.js
+dist/conformance/checks/snippets.js
 dist/conformance/checks/steps.js
 dist/conformance/checks/tests.js
 dist/conformance/checks/together.js
@@ -429,6 +430,7 @@ dist/core/editor/markers.js
 dist/core/editor/own-edits.js
 dist/core/editor/panel.js
 dist/core/editor/phrases.js
+dist/core/editor/places.js
 dist/core/editor/plain.css.js
 dist/core/editor/plain.js
 dist/core/editor/pointer.js
@@ -436,6 +438,7 @@ dist/core/editor/problem-list.js
 dist/core/editor/problems.js
 dist/core/editor/refactor.js
 dist/core/editor/search.js
+dist/core/editor/selection.js
 dist/core/editor/signature.js
 dist/core/editor/stepper-lines.js
 dist/core/editor/stepper.css.js
@@ -507,6 +510,7 @@ dist/core/queries/capabilities.js
 dist/core/queries/edits.js
 dist/core/queries/markup.js
 dist/core/queries/shape.js
+dist/core/queries/snippet.js
 dist/core/ranges.js
 dist/core/runs.js
 dist/core/save.js

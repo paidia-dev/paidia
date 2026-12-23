@@ -222,3 +222,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D204](decisions/D204.md). A site's own labels lie over a shipped translation (2026-12-23)
 - [D205](decisions/D205.md). A language package's titles are in the page's language, and a site may say others (2026-12-23)
 - [D206](decisions/D206.md). An author's notes on single lines: `@note:` (2026-12-23)
+- [D207](decisions/D207.md). A completion puts the cursor where one goes on, and Tab goes through the places (2026-12-23)

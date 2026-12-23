@@ -30,6 +30,8 @@ name . CompletionItem.detail	detail?: string;
 name . CompletionItem.documentation	documentation?: string | { kind: "markdown" | "plaintext"; value: string; };
 name . CompletionItem.filterText	filterText?: string;
 name . CompletionItem.insertText	insertText?: string;
+name . CompletionItem.insertTextFormat	insertTextFormat?: 1 | 2;
+name . CompletionItem.insertTextMode	insertTextMode?: 1 | 2;
 name . CompletionItem.kind	kind?: number;
 name . CompletionItem.label	label: string;
 name . CompletionItem.sortText	sortText?: string;
