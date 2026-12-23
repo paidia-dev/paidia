@@ -343,6 +343,40 @@ small changes. It starts with their first press of Run on this playground, and a
 
 Do not use it for a program that should not run twice, such as one that asks for input.
 
+## An output that is a web page
+
+Some languages make a page of the reader's program (`text/html`). It is drawn in a sandboxed frame of
+its own: its scripts never run, it loads nothing, and its links and forms do nothing, but for a link to a part of
+the page (D202).
+
+- **Your page around the reader's part.** Hidden code does it: the document's beginning in `<template
+  data-setup>` (never shown) or `data-prelude` (folded), its end in `<template data-after>`, which
+  needs the attribute `notes`. An element left open is closed by the browser. Write `<` as `&lt;` in a
+  template: the browser parses its content as markup, and the playground reads only its text.
+
+  ```html
+  <paidia-playground language="html" notes>
+    <template data-setup>&lt;!doctype html>&lt;html lang="en">&lt;title>A card&lt;/title>
+      &lt;style>.card { max-width: 30rem }&lt;/style>&lt;main class="card"></template>
+    <pre><code>&lt;h1>Hello&lt;/h1></code></pre>
+    <template data-after>&lt;/main>&lt;footer>Made on this site&lt;/footer></template>
+  </paidia-playground>
+  ```
+
+- **As the reader types.** With `live` and the output's id the page changes in place: what they did not
+  change stays as it is, with its scroll position and its animations.
+- **Colours.** The page takes the colour scheme of the place it is shown in, light or dark, unless it
+  names one (`color-scheme`). `prefers-color-scheme` in it follows the reader's system in Chromium and Safari, not the
+  site: use `light-dark()`.
+- **Width.** A page with `<meta name="viewport" content="width=device-width">` has a slider for its width, so
+  that the reader sees its media queries work. Without the tag there is none.
+- **Motion.** While something in it moves by itself for more than five seconds, there is a Pause button above it.
+- **Height.** The frame is as high as the page, up to 4000 px. A page that follows the height of its window
+  (`100vh`) gets 400 px and scrolls.
+- **Name.** A screen reader calls the frame by the page's `<title>`, else by the output's title.
+
+The row above the page is the part `page-controls`, the slider in it `page-width` ([styling.md](styling.md)).
+
 ## Outputs apart, marks and comparisons
 
 Outputs can live anywhere on the page, each styled on its own: `tabs="none"` (or a list of

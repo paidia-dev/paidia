@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * An item the page cannot draw itself (`text/html`, or a package's own kind), drawn by its
- * renderer in a sandboxed frame (docs/plan.md D13, D126). The renderer comes from the catalogue,
- * which hands one out only through the registry's gate (`useRendererGate`, fail-closed): this
- * view asks it and never goes around it. A frame is not moved once it is in the page (a move by
- * `insertBefore()` reloads it): the pane keeps the item's node in place or uses `moveBefore()`.
+ * An item the page cannot draw itself (`text/html`, or a package's own kind), drawn by its renderer
+ * in a sandboxed frame (docs/plan.md D13, D126). The renderer comes from the catalogue, which hands
+ * one out only through the registry's gate (`useRendererGate`, fail-closed): this view asks it and
+ * never goes around it. A drawn page has more to it, and stays while its text changes
+ * (`drawn-page.ts`, D202); another item gets a new frame. A frame is not moved once it is in the
+ * page (a move by `insertBefore()` reloads it): the pane keeps the item's node in place or uses
+ * `moveBefore()`.
  */
 import { type Drawing, drawInFrame } from "../../kernel/index.ts";
 import type { Range } from "../../protocol/index.ts";
 import { h, setText } from "../dom.ts";
 import { tokensAt } from "../tokens.ts";
+import { type DrawnPage, drawPage } from "./drawn-page.ts";
 import type { ItemCtx, ItemView, ItemViewFactory } from "./types.ts";
+
+/** The kind of a web page: the framework draws it. */
+const PAGE = "text/html";
 
 /** What is linked and marked now, for the renderer (D53). */
 const same = (a: readonly Range[], b: readonly Range[]) => JSON.stringify(a) === JSON.stringify(b);
@@ -18,7 +24,9 @@ const same = (a: readonly Range[], b: readonly Range[]) => JSON.stringify(a) ===
 const view: ItemViewFactory = (host, _first, ctx): ItemView => {
   const box = h("div", { class: "pg-item pg-item-custom", part: "item-custom" });
   host.replaceChildren(box);
-  let drawing: Drawing | undefined;
+  let drawing: Pick<Drawing, "close" | "links"> | undefined;
+  /** The same, while it is a page. */
+  let page: DrawnPage | undefined;
   let note: HTMLElement | undefined;
   let key: { data: unknown; kind: string; language: string | undefined; words: string } | undefined;
   let links: { linked: Range[]; marked: Range[] } = { linked: [], marked: [] };
@@ -26,7 +34,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
 
   function close(): void {
     drawing?.close();
-    drawing = undefined;
+    drawing = page = undefined;
     note?.remove();
     note = undefined;
   }
@@ -44,34 +52,36 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
     c: ItemCtx,
     mine: object,
   ): Promise<void> {
-    // The renderer's module, if the page has one for this kind (`text/html`'s is built in).
-    // Foreign code's items reach no package's renderer, whatever `renderers` says (D105, D109).
-    const module =
-      item.kind === "text/html"
-        ? ("built-in" as const)
-        : c.foreign
-          ? undefined
-          : await c.catalog
-              .language(c.language ?? "")
-              .then((entry) => c.catalog.renderer(entry, item.kind))
-              .catch(() => undefined);
+    const t = c.translator;
+    // A frame that loaded a second document, or reported another policy, is gone (D105).
+    const onRemoved = () => say(t("couldNotDraw", { message: item.kind }));
+    if (item.kind === PAGE) {
+      drawing = page = drawPage(box, String(item.data), c, onRemoved);
+      drawing.links(links);
+      return;
+    }
+    // The renderer's module, if the page has one for this kind. Foreign code's items reach no
+    // package's renderer, whatever `renderers` says (D105, D109).
+    const module = c.foreign
+      ? undefined
+      : await c.catalog
+          .language(c.language ?? "")
+          .then((entry) => c.catalog.renderer(entry, item.kind))
+          .catch(() => undefined);
     if (destroyed || key !== mine) return;
     if (!module) {
       say(c.translator("needsRenderer", { kind: item.kind }));
       return;
     }
     // The kernel opens the frame once the catalogue gives its document (D88, D111).
-    const t = c.translator;
     drawing = drawInFrame({
       container: box,
       catalog: c.catalog,
-      module,
-      data: item.data,
-      title: t("outputsLabel"),
+      renderer: { module, data: item.data },
+      title: c.title || t("outputsLabel"),
       // The frame's own words are in the view's language; a switch draws it again.
       texts: { couldNotDraw: t("couldNotDraw"), lang: t.lang, dir: t.dir },
-      // A frame that loaded a second document, or reported another policy, is gone (D105).
-      onRemoved: () => say(t("couldNotDraw", { message: item.kind })),
+      onRemoved,
       onAction: (id, args) => ctx.act?.(id, args),
       onLink: (ranges, scroll) => ctx.linker?.show(ranges ?? [], scroll),
       // The page's tokens where the item is shown, read as the frame connects.
@@ -89,13 +99,12 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
         language: ctx.language,
         words: `${t.lang}\0${t.dir}`,
       };
-      if (
-        !key ||
-        key.data !== next.data ||
-        key.kind !== next.kind ||
-        key.language !== next.language ||
-        key.words !== next.words
-      ) {
+      const other =
+        key?.kind !== next.kind || key.language !== next.language || key.words !== next.words;
+      if (page && !other) {
+        if (key?.data !== next.data) page.show(String(next.data));
+        key = next;
+      } else if (other || key?.data !== next.data) {
         close();
         key = next;
         void open(item, ctx, next);

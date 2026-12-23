@@ -251,7 +251,7 @@ test("a button sends its own action's args, though actions share an id", async (
   });
   type El = HTMLElement & { run(o: string): Promise<unknown> };
   await page.evaluate(() => (document.getElementById("a") as El).run("rich"));
-  const buttons = page.locator("#o .pg-action");
+  const buttons = page.locator("#o .pg-actions > .pg-action");
   await expect(buttons).toHaveCount(2);
   await expect(buttons.first()).toBeEnabled();
   await page.evaluate(() => {

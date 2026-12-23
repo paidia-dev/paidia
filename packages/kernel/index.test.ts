@@ -94,8 +94,7 @@ describe("the kernel's browser entry (D111)", () => {
     kernel.drawInFrame({
       container: {} as HTMLElement,
       catalog: { rendererFrameSource: () => Promise.reject(missing) },
-      module: "built-in",
-      data: "",
+      renderer: { module: new Blob(), data: "" },
     });
     await vi.waitFor(() =>
       expect(said).toHaveBeenCalledWith(expect.stringContaining("is not drawn"), missing),

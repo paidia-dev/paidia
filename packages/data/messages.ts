@@ -264,6 +264,12 @@ export interface Messages {
   tableNext: string;
   /** Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). @max 70 */
   fileFromOutside: string;
+  /** Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. @max 24 */
+  pauseMotion: string;
+  /** Name of a slider above such a web page, which makes the page narrower, as on a phone. @max 20 */
+  pageWidth: string;
+  /** Beside that slider, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). @max 12 */
+  pixels: string;
   /** Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. */
   compareNone: string;
   /** Shown in a pane that compares two outputs while one of them has no result yet. */

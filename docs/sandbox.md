@@ -337,9 +337,13 @@ foreign package's renderer never runs, and no package's renderer draws an item o
 framework's views and the built-in `text/html` renderer, and a package's kind shows its text
 alternative. A renderer runs in a frame nested in the renderer frame, and the renderer frame's
 policy refuses every navigation of it: a meta refresh, a `location` a renderer sets and a link the
-reader clicks in `text/html` reach no host, whatever the page's policy, at the default and with
-`renderers` lowered. The built-in renderer also drops `<meta>` and `<base>`, and the page removes a
-renderer frame that loads a second document and shows the item's text alternative.
+reader presses in `text/html` (with any button, or a key) reach no host, whatever the page's policy, at the default and with
+`renderers` lowered. The page removes a renderer frame that loads a second document and shows the
+item's text alternative.
+
+The menu a browser offers on a link ("open in a new tab") is the reader's own choice. The built-in renderer also takes out `<script>`, `<link>`, `<meta>`, `<base>` and the document in an
+`<iframe srcdoc>`. A drawn page brings to the page around it its title as text, a Pause button, a slider
+for its width and, when the reader presses a link to a part of it, a scroll to that part (D202).
 
 ## Autorun
 

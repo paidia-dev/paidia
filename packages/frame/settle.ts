@@ -17,6 +17,8 @@ export const OWN_HEIGHT = 400;
  */
 export const SETTLE = `(() => {
   const root = document.documentElement;
+  // Taken once: a page that names an element adoptedStyleSheets would hide the document's member.
+  const { get, set } = Object.getOwnPropertyDescriptor(Document.prototype, "adoptedStyleSheets");
   const own = new CSSStyleSheet();
   own.replaceSync("@layer{:root{box-sizing:border-box!important;min-height:0!important;max-height:${OWN_HEIGHT}px!important}}");
   let width = innerWidth;
@@ -30,12 +32,12 @@ export const SETTLE = `(() => {
     width = innerWidth;
     height = innerHeight;
     seen = now;
-    if (followed === 2) document.adoptedStyleSheets.push(own);
+    if (followed === 2) get.call(document).push(own);
   };
   new ResizeObserver(look).observe(root);
   addEventListener("resize", look);
   return () => {
     followed = 0;
-    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== own);
+    set.call(document, get.call(document).filter((sheet) => sheet !== own));
   };
 })()`;

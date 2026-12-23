@@ -247,7 +247,13 @@ const itemParts = (): Member[] => [
     "What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`).",
   ),
   m("item-compare", "", "The line diff of a pane that compares two outputs (`compare`)."),
-  m("item-custom", "", "An item the language's renderer draws."),
+  m("item-custom", "", "A web page (`text/html`), or an item the language's renderer draws."),
+  m(
+    "page-controls",
+    "",
+    "The row above a drawn web page (D202): the slider of its width and its Pause button (`action`), each while it has a use.",
+  ),
+  m("page-width", "", "The slider of a drawn web page's width, with its name and the width."),
   m("actions", "", "The row of an item's action buttons."),
   m("action", "", "An item's action button."),
   m("graph-save", "", "A graph's download button."),
@@ -258,7 +264,7 @@ export const API: ElementApi[] = [
     tag: "paidia-playground",
     className: "PaidiaPlayground",
     summary:
-      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
+      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
     attributes: attributesOf(ATTRIBUTES, {
       name: "The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`).",
       language: "The language package: a name from the package index, or an alias.",

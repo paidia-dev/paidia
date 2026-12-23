@@ -9,7 +9,7 @@ The rest of a site author's pages:
 
 | Page | What it holds |
 |---|---|
-| [playgrounds.md](playgrounds.md) | what a playground can do: the static view, `upgrade()`, the editor, hidden code, cells, exercises, inputs, marks, outputs apart, playgrounds in tabs, languages |
+| [playgrounds.md](playgrounds.md) | what a playground can do: the static view, `upgrade()`, the editor, hidden code, cells, exercises, inputs, web pages, marks, outputs apart, playgrounds in tabs, languages |
 | [model.md](model.md) | playgrounds from a script: the model, its features, queries without a view, controls, a site's own item views and features |
 | [frameworks.md](frameworks.md) | the wrappers for React, Preact, Vue, Svelte, Solid and Angular, the Astro integration, the npm packages |
 | [building.md](building.md) | the playgrounds directory: building it with Nix or `paidia site`, its headers, outputs computed at build time |
@@ -294,6 +294,8 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
 - **Run as the reader types.** `live="run"` runs the program again when they pause, after their first press (D193).
 - **Input.** `inputs` shows fields for standard input, arguments and options; a program that
   reads while it runs asks for each line, unless the input field gave it text.
+- **Web pages.** A language whose output is a page shows it in a frame, in the site's colour scheme, and
+  hidden code puts your page around the reader's part (D202).
 - **Marks.** `markers`, `diff` and `bands` mark lines, words and ranges; `<paidia-output
   compare>` shows what changed.
 - **In tabs.** `<paidia-tabs>` shows one of several playgrounds; with `sync` the reader's choice

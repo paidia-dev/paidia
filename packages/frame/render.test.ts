@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeWebRtc, HTML_RENDERER } from "./render.ts";
+import { closeWebRtc } from "./render.ts";
 
 describe("the renderer frame's WebRTC (D105)", () => {
   it("removes every constructor a renderer could build a peer connection from", () => {
@@ -19,11 +19,5 @@ describe("the renderer frame's WebRTC (D105)", () => {
     const frame = {};
     Object.defineProperty(frame, "RTCPeerConnection", { value: class {}, configurable: false });
     expect(() => closeWebRtc(frame as unknown as Window)).not.toThrow();
-  });
-
-  it("drops <link> from HTML output before it is in the document", () => {
-    expect(HTML_RENDERER).toContain('createElement("template")');
-    expect(HTML_RENDERER).toContain('querySelectorAll("link, meta, base")');
-    expect(HTML_RENDERER).not.toContain("element.innerHTML");
   });
 });

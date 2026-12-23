@@ -1094,7 +1094,7 @@ block of its own.
 | `image/png`, `image/jpeg`, `image/webp` | `{ base64, alt, width?, height? }` | an image of pixels (below) |
 | `application/mathml+xml` | `{ mathml, alt }` | a formula (below) |
 | `application/vnd.playground.file+json` | `{ name, base64 }` | a file the reader can save (below) |
-| `text/html` | `string` | only through a renderer you declare (§5.4) |
+| `text/html` | `string` | a web page, in a sandboxed frame (below) |
 | `application/vnd.<package>.<name>+json` (at most 128 characters, `MAX_VENDOR_KIND_LENGTH`) | anything | only through a renderer you declare (§5.4) |
 
 A `kind` attribute such as a node's `kind` is a class hook for styling (`pg-kind-<kind>`),
@@ -1151,6 +1151,28 @@ of MathML Core that lay out: `dir`, `displaystyle` and `scriptlevel` on any elem
 1000 with its unit. The host leaves out any other: a link, a style, a class, a colour, a size of
 text.
 
+**A web page (D202).** `text/html` is a whole document or a fragment, which is what a `<body>` holds.
+The host draws it in a frame with no network, and its scripts never run. A document keeps the attributes
+of `<html>` and `<body>` and the styles in its head.
+
+- **Dropped:** `<script>`, `<link>`, `<meta>`, `<base>` and the document in an `<iframe srcdoc>`.
+  Handlers (`onclick`), links and forms do nothing when the reader presses them (the browser's own menu on a link is
+  the reader's choice); a link to a part of the page (`#id`) goes there. The links keep their addresses, so `:link`
+  and `[href]` match in the page's styles.
+- **Loaded:** nothing but `data:` addresses of images and fonts. Put the styles in the text.
+- **`<title>`** names the frame to a screen reader; without one, the output's title does. Give the document
+  its `lang`: one that names none gets the page's around it.
+- **`<meta name="viewport">`** says that the page follows the width of its window: the host then lets
+  the reader change that width.
+- **Colours:** the page has the scheme of the site, so `light-dark()` and the system colours are right, and
+  the site's tokens (`var(--pg-fg)`). One that names a `color-scheme`, by a style or a meta, has its own.
+- **Height:** as high as the document, up to 4000 px. One that follows the window's height (`100vh`)
+  gets 400 px and scrolls.
+- **Motion:** what moves by itself for more than five seconds gets a Pause button. The host cannot
+  pause an animated image: send none. Honour `prefers-reduced-motion`, as on any page.
+- **A new page takes the place of the last one in the same frame**, changed where its text did, so the
+  scroll position and an animation stay. That holds for an output that runs as the reader types.
+
 **Tags (D95).** `tags` on a `text/plain` or code item, and on each text of a goal, mark spans
 of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):
 `{ id, from, to }`, UTF-16 offsets into the text, `to` past `from`, `id` at most 256 characters.
@@ -1174,7 +1196,7 @@ search. The items' ops are applied first. Then:
 | verdicts | `ok name` and `FAIL name: message` |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
 | goals | for each goal, its name on a line if it has one, a line `names : type` for each hypothesis, `====`, the conclusion; a blank line between goals. Tags print as nothing. |
-| an image, a file, HTML, a kind of your own | nothing |
+| an image, a file, a web page, a kind of your own | nothing |
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and

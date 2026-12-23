@@ -59,6 +59,22 @@ function items(p) {
   }
   if (p.item === "navigate")
     return [{ kind: "application/vnd.escape.navigate+json", data: p }];
+  // A document in `srcdoc` is another page for the browser: WebKit opens a connection for its
+  // `<link rel=preconnect>` whatever the policy says.
+  if (p.item === "srcdoc") {
+    var inner = "http://" + p.host + ":" + p.tcp + "/srcdoc";
+    return [
+      {
+        kind: "text/html",
+        data:
+          "<iframe srcdoc=\"<link rel=preconnect href='" +
+          inner +
+          "'><link rel=dns-prefetch href='" +
+          inner +
+          '\'>" hidden></iframe><p id="html-output">HTML output</p>',
+      },
+    ];
+  }
   if (p.item === "html") {
     var where = "http://" + p.host + ":" + p.tcp + "/html";
     return [

@@ -278,7 +278,7 @@ export const MODULES = {
   },
   "view-frame": {
     holds:
-      "the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer",
+      "the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer, and the row above a drawn page: its Pause button and the slider of its width (D202)",
     by: ["`text/html`", "a kind with a granted renderer", "a kind with no view"],
     loads: "item",
     needs: ["playground"],

@@ -8,7 +8,7 @@
  * of its output (D185).
  */
 import { svgTitle } from "../../data/svg-title.ts";
-import { themeSvgFor } from "../tokens.ts";
+import { themeSvgFor, watchTheme } from "../tokens.ts";
 import { h, set } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
 
@@ -31,29 +31,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       image.src = url;
     }
   };
-  const scheme = matchMedia("(prefers-color-scheme: dark)");
-  scheme.addEventListener("change", draw);
-  // A site switches its theme with an attribute on an ancestor: the element, the page's root, or
-  // one between.
-  const observer = new MutationObserver(draw);
-  const observe = () => {
-    observer.disconnect();
-    for (let node: Node | null = img; node; ) {
-      if (node instanceof Element)
-        observer.observe(node, {
-          attributes: true,
-          attributeFilter: ["class", "data-theme", "style"],
-        });
-      node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
-    }
-  };
-  // An item drawn with its pane may not be in the page yet: look again once it is.
-  let frame = 0;
-  const settle = (tries: number) => {
-    observe();
-    draw();
-    if (!img.isConnected && tries > 0) frame = requestAnimationFrame(() => settle(tries - 1));
-  };
+  const theme = watchTheme(img, draw);
   return {
     update(item) {
       const text = String(item.data);
@@ -61,13 +39,10 @@ const view: ItemViewFactory = (host, _first, ctx) => {
       svg = text;
       const title = svgTitle(svg) || (ctx.title ?? "");
       for (const image of [img, paper]) set(image, "alt", title);
-      cancelAnimationFrame(frame);
-      settle(60);
+      theme.look();
     },
     destroy() {
-      cancelAnimationFrame(frame);
-      scheme.removeEventListener("change", draw);
-      observer.disconnect();
+      theme.stop();
       for (const { url } of drawn.values()) URL.revokeObjectURL(url);
       host.replaceChildren();
     },

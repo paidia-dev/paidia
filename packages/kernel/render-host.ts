@@ -7,12 +7,21 @@
  * loads a second is removed and `onRemoved` says so (D105); the renderer runs in a frame nested
  * in it, whose navigations the frame's policy refuses. The page tells it
  * what is linked and marked now. `drawInFrame` is what a page calls (D111): it finds the
- * frame's document itself and takes the built-in renderer by name.
+ * frame's document itself and takes the built-in renderer by name. That one, of `text/html`, is told
+ * its page again whenever something of it changes, and says what the page needs to know (D202).
  */
 import { type FrameTexts, listening } from "../frame/messages.ts";
 import { expectedPolicy, policyMatches } from "../sandbox/frame/policy.ts";
-import { HTML_RENDERER, type Links } from "../frame/render.ts";
+import {
+  HIGHEST,
+  HTML_RENDERER,
+  MAX_PAGE_TITLE,
+  type PageFacts,
+  type PageState,
+} from "../frame/html-renderer.ts";
+import type { Links } from "../frame/render.ts";
 import { SETTLE } from "../frame/settle.ts";
+import { oneLine } from "../data/one-line.ts";
 import { member } from "../protocol/freeze.ts";
 import { range, type Range } from "../protocol/outputs.ts";
 import {
@@ -31,7 +40,7 @@ import type { CatalogView } from "./catalog.ts";
 import { sink } from "./sink.ts";
 
 const height = object(
-  { type: literal("height"), value: number({ minimum: 0, maximum: 4000 }) },
+  { type: literal("height"), value: number({ minimum: 0, maximum: HIGHEST }) },
   { strict: true },
 );
 const action = object(
@@ -46,9 +55,65 @@ const link = object(
   },
   { strict: true },
 );
+/** What the built-in renderer says of a page it draws, on a port of its own (D202). */
+const pageFacts = object(
+  { title: string({ maxLength: MAX_PAGE_TITLE }), moves: boolean(), adapts: boolean() },
+  { strict: true },
+);
+/** The reader pressed a link to a part of that page. */
+const pageJump = object({ at: number({ minimum: 0, maximum: HIGHEST }) }, { strict: true });
 
 /** The most `link` messages a frame may send in a second; more are dropped. */
 const LINKS_PER_SECOND = 30;
+
+const CHANGES_PER_SECOND = 20;
+const HOT_SECONDS = 5;
+
+/**
+ * What a frame does with the heights its document tells (D202). A document whose height follows its own
+ * height (`calc(600px - 100vh)`) changes it with every frame of the page, for good. A frame whose height
+ * changed over `CHANGES_PER_SECOND` times a second for `HOT_SECONDS` seconds in a row keeps the larger of
+ * what it had and what it is told. A second without many changes, or a gap of two seconds, starts the
+ * count again (an accordion that slides open does not add up), and so does a new width of the frame
+ * (the reader drags it) or `reset()`, which the page calls when the output is drawn anew.
+ * `next` gives the height to set, if any.
+ */
+export function heightGate(): {
+  next(value: number, now: number, width: number): number | undefined;
+  reset(): void;
+} {
+  let since = 0;
+  let changes = 0;
+  let hot = 0;
+  let held = false;
+  let high = -1;
+  let wide = -1;
+  const reset = () => {
+    hot = changes = 0;
+    held = false;
+  };
+  return {
+    reset,
+    next(value, now, width) {
+      if (width !== wide) {
+        wide = width;
+        reset();
+      }
+      if (value === high) return undefined;
+      const gap = now - since;
+      if (gap >= 1000) {
+        hot = gap < 2000 && changes > CHANGES_PER_SECOND ? hot + 1 : 0;
+        since = now;
+        changes = 0;
+      }
+      changes++;
+      if (hot >= HOT_SECONDS) held = true;
+      if (held && value <= high) return undefined;
+      high = value;
+      return value;
+    },
+  };
+}
 
 /**
  * The design tokens a renderer gets: the page's `--pg-*` custom properties, resolved by the view
@@ -92,28 +157,33 @@ function tokensOf(read: Tokens | undefined): Record<string, string> {
  */
 type Tokens = (names: readonly string[]) => Readonly<Record<string, string>>;
 
-/** The built-in renderer of `text/html`, as a module. */
-const htmlRenderer = (): Blob => new Blob([HTML_RENDERER], { type: "text/javascript" });
-
 /** A drawn item: tell its frame what is linked and marked now, or remove it. */
 export interface Drawing {
   close(): void;
   links(links: Links): void;
+  /** Asks for the `page` again and shows it in place of the one shown; a package's renderer has none. */
+  update(): void;
 }
 
-/**
- * Draws one item in a renderer frame appended to `container`, once the catalogue gives the
- * frame's document (served, or inline, D88). `module` is a package's renderer, or
- * `"built-in"`: the renderer of `text/html`.
- */
-export function drawInFrame(options: {
+/** What draws the item: a package's renderer, or the built-in one of `text/html` (D202). */
+type Renderer =
+  | { module: Blob; data: unknown }
+  | {
+      module: "built-in";
+      /** The page now, asked for when the frame connects and at each `update()`. */
+      page: () => Omit<PageState, "tokens">;
+      /** What the drawn page says of itself, whenever that changes. */
+      onPage?: (facts: PageFacts) => void;
+    };
+
+/** What `drawInFrame` and `renderInFrame` both take. */
+interface Common {
   container: HTMLElement;
-  catalog: Pick<CatalogView, "rendererFrameSource">;
-  module: Blob | "built-in";
-  data: unknown;
+  renderer: Renderer;
   onAction?: (id: string, args?: unknown) => void;
   /** The frame links document ranges (null: none), as a hovered part of an output does (D53). */
   onLink?: (ranges: Range[] | null, scroll: boolean) => void;
+  /** The frame's name; a drawn page's own title goes before it. */
   title?: string;
   /** What the frame says itself (D103), in the language of the view that shows it. */
   texts?: FrameTexts;
@@ -121,8 +191,16 @@ export function drawInFrame(options: {
   tokens?: Tokens;
   /** The page removed the frame: it loaded a second document, or reported another policy. */
   onRemoved?: () => void;
-}): Drawing {
-  const { catalog, module, ...rest } = options;
+}
+
+/**
+ * Draws one item in a renderer frame appended to `container`, once the catalogue gives the
+ * frame's document (served, or inline, D88).
+ */
+export function drawInFrame(
+  options: Common & { catalog: Pick<CatalogView, "rendererFrameSource"> },
+): Drawing {
+  const { catalog, ...rest } = options;
   let drawn: Drawing | undefined;
   let closed = false;
   let latest: Links = { linked: [], marked: [] };
@@ -130,11 +208,7 @@ export function drawInFrame(options: {
     const frame = await catalog.rendererFrameSource();
     const fill = await documentOf(frame);
     if (closed) return;
-    drawn = renderInFrame({
-      ...rest,
-      fill,
-      module: module === "built-in" ? htmlRenderer() : module,
-    });
+    drawn = renderInFrame({ ...rest, fill });
     drawn.links(latest);
   };
   ready().catch((error: unknown) => {
@@ -149,6 +223,7 @@ export function drawInFrame(options: {
       latest = { linked: [...links.linked], marked: [...links.marked] };
       drawn?.links(latest);
     },
+    update: () => drawn?.update(),
   };
 }
 
@@ -168,25 +243,20 @@ async function documentOf(
 }
 
 /** Draws one item in a renderer frame appended to `container`, on the frame document given. */
-function renderInFrame(options: {
-  container: HTMLElement;
-  /** Gives the frame its document (`documentOf`). */
-  fill: (iframe: HTMLIFrameElement) => void;
-  module: Blob;
-  data: unknown;
-  onAction?: (id: string, args?: unknown) => void;
-  /** The frame links document ranges (null: none), as a hovered part of an output does (D53). */
-  onLink?: (ranges: Range[] | null, scroll: boolean) => void;
-  title?: string;
-  /** What the frame says itself (D103), in the language of the view that shows it. */
-  texts?: FrameTexts;
-  tokens?: Tokens;
-  onRemoved?: () => void;
-}): Drawing {
+function renderInFrame(
+  options: Common & {
+    /** Gives the frame its document (`documentOf`). */
+    fill: (iframe: HTMLIFrameElement) => void;
+  },
+): Drawing {
+  const { renderer } = options;
+  const title = oneLine(options.title ?? "") || "Output";
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
-  iframe.setAttribute("title", options.title ?? "Output");
+  iframe.setAttribute("title", title);
   iframe.className = "pg-render-frame";
+  // An empty frame is white, on a dark site too: a page is shown once it is drawn.
+  if (renderer.module === "built-in") iframe.style.visibility = "hidden";
   options.fill(iframe);
   // The frame's own document is its one load. The renderer runs one frame deeper and cannot
   // navigate this one, so another load is a navigation nothing of the framework makes: nothing
@@ -196,13 +266,59 @@ function renderInFrame(options: {
     if (++loads < 2) return;
     window.removeEventListener("message", onWindow);
     port?.close();
+    pagePort?.close();
     iframe.remove();
     options.onRemoved?.();
   });
   let port: MessagePort | undefined;
+  /** The built-in renderer's own port, and the page it was last told, as text. */
+  let pagePort: MessagePort | undefined;
+  let told = "";
   let latest: Links = { linked: [], marked: [] };
   let window0 = 0;
   let count = 0;
+  const gate = heightGate();
+  /** The page as it is now, or nothing if that is what the renderer was last told. */
+  const page = (): PageState | undefined => {
+    if (renderer.module !== "built-in") return undefined;
+    const now = { ...renderer.page(), tokens: tokensOf(options.tokens) };
+    const text = JSON.stringify(now);
+    if (text === told) return undefined;
+    told = text;
+    return now;
+  };
+  /** What the frame gets to draw, with what goes with it. */
+  const drawing = () => {
+    const type = "text/javascript";
+    if (renderer.module !== "built-in")
+      return {
+        // After it, what keeps the height from following the frame's own.
+        module: new Blob([renderer.module, "\n;", SETTLE], { type }),
+        data: renderer.data,
+        tokens: tokensOf(options.tokens),
+        transfer: [],
+      };
+    const { port1, port2 } = new MessageChannel();
+    pagePort = port1;
+    port1.onmessage = (e: MessageEvent) => {
+      if (is(pageJump, e.data)) {
+        // Not past the frame: the document says where it is, and it is not the page's to follow.
+        iframe.style.scrollMarginTop = `${-Math.min(e.data.at, iframe.clientHeight)}px`;
+        iframe.scrollIntoView();
+        iframe.style.scrollMarginTop = "";
+      }
+      if (!is(pageFacts, e.data)) return;
+      iframe.setAttribute("title", oneLine(e.data.title) || title);
+      renderer.onPage?.(e.data);
+    };
+    return {
+      module: new Blob([HTML_RENDERER], { type }),
+      data: { port: port2, ...page() },
+      // They are in the page's state, and change with it.
+      tokens: {},
+      transfer: [port2],
+    };
+  };
   const onWindow = (event: MessageEvent) => {
     if (port || event.source !== iframe.contentWindow || !is(listening, event.data)) return;
     // A renderer frame under another policy than its own gets nothing to draw (D105).
@@ -218,8 +334,11 @@ function renderInFrame(options: {
     const channel = new MessageChannel();
     port = channel.port1;
     port.onmessage = (e: MessageEvent) => {
-      if (is(height, e.data)) iframe.style.height = `${e.data.value}px`;
-      else if (is(action, e.data)) options.onAction?.(e.data.id, e.data.args);
+      if (is(height, e.data)) {
+        const next = gate.next(e.data.value, Date.now(), iframe.clientWidth);
+        if (next !== undefined) iframe.style.height = `${next}px`;
+        iframe.style.visibility = "";
+      } else if (is(action, e.data)) options.onAction?.(e.data.id, e.data.args);
       else if (is(link, e.data)) {
         const now = Date.now();
         if (now - window0 >= 1000) {
@@ -230,14 +349,11 @@ function renderInFrame(options: {
       }
     };
     iframe.contentWindow?.postMessage({ type: "connect", protocol: 1 }, "*", [channel.port2]);
-    port.postMessage({
-      type: "render",
-      // The renderer's module, and after it what keeps the height from following the frame's own.
-      module: new Blob([options.module, "\n;", SETTLE], { type: "text/javascript" }),
-      data: options.data,
-      tokens: tokensOf(options.tokens),
-      ...(options.texts ? { texts: options.texts } : {}),
-    });
+    const { transfer, ...given } = drawing();
+    port.postMessage(
+      { type: "render", ...given, ...(options.texts ? { texts: options.texts } : {}) },
+      transfer,
+    );
     port.postMessage({ type: "links", ...latest });
   };
   window.addEventListener("message", onWindow);
@@ -246,7 +362,15 @@ function renderInFrame(options: {
     close: () => {
       window.removeEventListener("message", onWindow);
       port?.close();
+      pagePort?.close();
       iframe.remove();
+    },
+    update: () => {
+      const now = pagePort && page();
+      if (!now) return;
+      pagePort?.postMessage(now);
+      // New content: its height is its own.
+      gate.reset();
     },
     links: (links) => {
       latest = { linked: [...links.linked], marked: [...links.marked] };

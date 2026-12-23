@@ -174,9 +174,12 @@ function draw(frame: Window): void {
   const parent = frame.parent;
   let port: MessagePort | undefined;
   let rendered = false;
+  // Taken before the output is in the document: an `<img name=documentElement>` of its own would
+  // hide the document's member, and the height would never be told.
+  const root = frame.document.documentElement;
 
   const height = () => {
-    const h = Math.ceil(frame.document.documentElement.getBoundingClientRect().height);
+    const h = Math.ceil(root.getBoundingClientRect().height);
     port?.postMessage({ type: "height", value: Math.min(Math.max(h, 16), 4000) });
   };
 
@@ -192,7 +195,6 @@ function draw(frame: Window): void {
     if (rendered || !is(renderMessage, event.data)) return;
     rendered = true;
     const { module, data, tokens, texts } = event.data;
-    const root = frame.document.documentElement;
     for (const [name, value] of Object.entries(tokens))
       if (/^--pg-[a-z0-9-]+$/.test(name)) root.style.setProperty(name, value);
     const element = frame.document.createElement("div");
@@ -232,7 +234,7 @@ function draw(frame: Window): void {
     } finally {
       URL.revokeObjectURL(url);
     }
-    new ResizeObserver(height).observe(frame.document.documentElement);
+    new ResizeObserver(height).observe(root);
     height();
   };
 
@@ -247,20 +249,3 @@ function draw(frame: Window): void {
     "*",
   );
 }
-
-/**
- * The built-in renderer for `text/html`: the HTML set inside the renderer
- * frame, where its scripts never run and it can reach nothing; its `<link>`s, `<meta>`s and
- * `<base>`s are dropped (a `<meta http-equiv=refresh>` would navigate the frame to any host).
- * Handed to the frame as a module's source.
- */
-export const HTML_RENDERER = `export function render(data, element) {
-  // Parsed inertly, in a template: a <link> is removed before it is in the document, where
-  // WebKit would open a connection for rel=preconnect whatever the policy says (D105); a <meta>
-  // (refresh) and a <base> would navigate the frame or redirect what it loads.
-  const template = document.createElement("template");
-  template.innerHTML = typeof data === "string" ? data : "";
-  for (const node of template.content.querySelectorAll("link, meta, base")) node.remove();
-  element.append(template.content);
-}
-`;

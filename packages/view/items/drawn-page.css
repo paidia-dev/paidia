@@ -1,0 +1,60 @@
+/*
+ * The row above a drawn page (docs/plan.md D202): the slider of its width and the Pause button.
+ * Adopted with its view's chunk, after `playground.css` and in its cascade layer.
+ */
+@layer paidia {
+  .pg-page-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-3, var(--pgd-space-3));
+    padding-block-end: var(--pg-space-2, var(--pgd-space-2));
+    white-space: normal;
+    font-family: var(--pg-font, var(--pgd-font));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+  }
+  .pg-page-row[hidden],
+  .pg-page-row > [hidden] {
+    display: none;
+  }
+  .pg-page-width {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  .pg-page-width > input {
+    margin: 0;
+    /* A pointer's target is at least 24 px high. */
+    min-block-size: 1.5rem;
+    accent-color: var(--pg-accent, var(--pgd-accent));
+  }
+  .pg-page-width > span {
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-page-row > .pg-action {
+    font: inherit;
+  }
+  .pg-page-row > .pg-action[aria-pressed="true"] {
+    color: var(--pg-fg, var(--pgd-fg));
+    background: var(--pg-hover, var(--pgd-hover));
+    box-shadow: inset 0 0 0 var(--pg-border-width, var(--pgd-border-width))
+      var(--pg-muted, var(--pgd-muted));
+  }
+  .pg-page-frame {
+    max-width: 100%;
+  }
+  @media (forced-colors: active) {
+    .pg-page-row > .pg-action[aria-pressed="true"] {
+      forced-color-adjust: none;
+      color: SelectedItemText;
+      background: SelectedItem;
+    }
+  }
+  @media print {
+    .pg-page-row {
+      display: none;
+    }
+  }
+}

@@ -150,7 +150,7 @@ the page then asks for the input before Run (for an output that `takes` `stdin`)
 read as one text, protocol §5.3), `text/plain` (a text of its own), `code` (highlighted by a
 grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
 `application/vnd.playground.<name>+json`), `image/svg+xml`, and `image/png`, `image/jpeg` and
-`image/webp`, `application/mathml+xml`, and a file for the reader (below). The host draws them in
+`image/webp`, `application/mathml+xml`, `text/html`, and a file for the reader (below). The host draws them in
 the page's style. Prefer them to a renderer of your own. Say which part of the code a thing is
 about, and the reader finds one from the other: `range` on a tree's or a graph's node, `mappings` on
 code, `ranges` beside a table's `rows` (protocol §5.3).
@@ -179,6 +179,12 @@ would not load.
 `mathml(e, printer="presentation")`, say). `alt` is what a reader who does not see the formula gets,
 and a copy as text: the expression as the language prints it. The host takes MathML Core's elements
 and shows `alt` for a formula that holds another; the kit says which.
+
+**Web pages** (D202, protocol §5.3). Where the program is a page, or writes one, send it as
+`text/html`: the whole document, as it is. It needs no renderer. Scripts in it do not run and nothing is
+loaded, so put styles in the text and images in `data:` addresses. The host does the rest: a `<title>`
+names it, a viewport tag gives the reader a slider for its width, and what moves gets a Pause button.
+For a drawing alone, prefer SVG or an image: those have a text alternative and stand in the page itself.
 
 **Files for the reader** (D194, protocol §5.3). A program that makes something to keep, such as a
 data set, a generated source or a certificate, hands it over as a file: a name, its size and a

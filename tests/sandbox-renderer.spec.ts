@@ -94,7 +94,7 @@ async function probe(
       await expect(
         page.locator("#p iframe.pg-render-frame, #p .pg-item-unknown").first(),
       ).toBeAttached({ timeout: 30_000 });
-    } else if (item === "html" || item === "meta" || item === "link") {
+    } else if (item === "html" || item === "meta" || item === "link" || item === "srcdoc") {
       await expect(frame.locator("#html-output")).toHaveText("HTML output", { timeout: 30_000 });
     } else {
       const result = frame.locator("html[data-done=true] #probe-result");
@@ -151,6 +151,17 @@ for (const [mode, site] of Object.entries(SITES)) {
   }, async ({ page, browserName }) => {
     const seen = await probe(page, site, { item: "html" });
     console.log(`HTML ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
+    expect(seen.udp).toEqual([]);
+    expect(seen.tcp).toEqual([]);
+  });
+
+  // A `<link>` inside the `srcdoc` of an `<iframe>` of the page is out of the drawn document's
+  // reach until the attribute is: the drawn page takes `srcdoc` out (D202).
+  test(`${mode}: a <link> in an iframe's srcdoc of text/html opens no connection`, {
+    tag: "@cross-browser",
+  }, async ({ page, browserName }) => {
+    const seen = await probe(page, site, { item: "srcdoc" });
+    console.log(`SRCDOC ${browserName} ${mode} ${JSON.stringify({ host, ...seen })}`);
     expect(seen.udp).toEqual([]);
     expect(seen.tcp).toEqual([]);
   });

@@ -528,8 +528,16 @@ const harness = {
         drawInFrame({
           container,
           catalog: catalog("/"),
-          module: "built-in",
-          data: "<b>bold</b>",
+          renderer: {
+            module: "built-in",
+            page: () => ({
+              html: "<b>bold</b>",
+              scheme: "light",
+              lang: "en",
+              dir: "ltr",
+              paused: false,
+            }),
+          },
           tokens: (names) => {
             try {
               return read(names);
