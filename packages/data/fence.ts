@@ -73,7 +73,7 @@ export interface Fence {
   /** Every `name=value` that is not a marker (`id`, `title`, `lang`, …): names as written, last one wins. */
   attributes: Record<string, string>;
   markers: Marker[];
-  /** Other bare words, in order, once each: `fails` and `untested` are the build's (D195). */
+  /** Other bare words, in order, once each: `fails`, `untested` and `states` are the build's (D195, D199). */
   flags: string[];
 }
 
