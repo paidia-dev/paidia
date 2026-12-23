@@ -94,7 +94,6 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
           sortText: "s",
           insertText: "never, beside an edit",
           textEdit: { range: R, newText: "map " },
-          commitCharacters: [".", 1, "("],
           additionalTextEdits: [
             { range: R, newText: "import" },
             { range: noRange, newText: "" },
@@ -109,7 +108,6 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
           sortText: 2,
           insertText: 3,
           textEdit: "no",
-          commitCharacters: "no",
           additionalTextEdits: { range: R, newText: "" },
         },
         { label: 1 },
@@ -126,7 +124,6 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
             range: R,
             filterText: "f",
             sortText: "s",
-            commitCharacters: [".", "("],
             additionalTextEdits: [{ range: R, newText: "import" }],
           },
           { label: "all wrong but the label", insertText: "all wrong but the label" },

@@ -52,7 +52,6 @@ export interface CompletionItem {
   filterText?: string;
   /** What the server orders its items by, in place of the label. */
   sortText?: string;
-  commitCharacters?: string[];
   /** What else it changes in the document, such as the import that the name needs. */
   additionalTextEdits?: TextEdit[];
   /** For `completionItem/resolve`: the server's own object. */
@@ -331,7 +330,6 @@ const completionItem = fields(
     documentation: markup,
     filterText: words,
     sortText: words,
-    commitCharacters: some(text),
     additionalTextEdits: some(textEdit),
     insertText: text,
     insertTextFormat: fits(literal(2)),
