@@ -24,7 +24,7 @@ it("is typed against its implementation: a function per row, the spec's names it
     "htmlFor" | "name" | "output" | "unstyled" | "load"
   >();
   type Playground = AttributeHandlers<typeof ATTRIBUTES>;
-  expectTypeOf<Parameters<Playground["runTimeout"]>[0]>().toEqualTypeOf<number | undefined>();
+  expectTypeOf<Parameters<Playground["runTimeoutMs"]>[0]>().toEqualTypeOf<number | undefined>();
   expectTypeOf<Parameters<Playground["dependsOn"]>[0]>().toEqualTypeOf<
     readonly string[] | undefined
   >();
@@ -158,7 +158,7 @@ it("reads a property of an attribute as its row's type, set and absent", async (
   }
   const pg = await shellOf(paidiaPlayground);
   pg.setAttribute("run-timeout", "soon");
-  expect(pg["runTimeout"]).toBeUndefined();
+  expect(pg["runTimeoutMs"]).toBeUndefined();
 });
 
 it("refuses a property's value or a method's argument outside its type, at the call, before and after the chunk", async () => {
@@ -176,8 +176,8 @@ it("refuses a property's value or a method's argument outside its type, at the c
     [paidiaPlayground, "variant", "threads single"],
     [paidiaPlayground, "variant", [1, 0]],
     // A number property takes a number; its attribute takes the text.
-    [paidiaPlayground, "followDelay", "100"],
-    [paidiaPlayground, "runTimeout", Number.NaN],
+    [paidiaPlayground, "followDelayMs", "100"],
+    [paidiaPlayground, "runTimeoutMs", Number.NaN],
     [paidiaOutput, "playground", "nope"],
     [paidiaOutput, "snapshot", { items: [] }],
     [paidiaOutput, "items", [{ kind: 3 }]],

@@ -599,8 +599,8 @@ export interface RunOptions {
   options?: Readonly<Record<string, string>>;
   /** For an output that `needs` a range (default: the editor's selection). */
   range?: RangeInput;
-  /** The limit per step, in ms (default: each output's own). */
-  timeout?: number;
+  /** The limit per step (default: each output's own). */
+  timeoutMs?: number;
   /** Ends the run when aborted, as `cancel()` does (D180). */
   signal?: AbortSignal;
   /**
@@ -792,9 +792,9 @@ export interface PlaygroundOptions {
    */
   solution?: string;
   /** How long the cursor rests before an output that follows it is produced again, in ms (D95): 250 by default, 0 at once. Read by the `follow` feature. */
-  followDelay?: number;
+  followDelayMs?: number;
   /** A ceiling for a whole `run()`, in ms (default none): it can stop one sooner, and never extends an output's own `timeoutMs`. */
-  runTimeout?: number;
+  runTimeoutMs?: number;
   /**
    * Lines and words of the code to mark (D90): `markers`' notation (`{3,5-7} ins={3} del={2}
    * {"A":6-10} "word" /re/`), or markers. Lines count the reader's code from 1. They follow the
@@ -859,7 +859,7 @@ export type PlaygroundUpdate = {
     | "share"
     | "storage"
     | "storageKey"
-    | "runTimeout"
+    | "runTimeoutMs"
     | "readOnly"
     | "editor"
     | "disable"
@@ -879,6 +879,6 @@ export type PlaygroundUpdate = {
     | "files"
     | "hints"
     | "solution"
-    | "followDelay"
+    | "followDelayMs"
     | "session"]?: PlaygroundOptions[K] | undefined;
 };

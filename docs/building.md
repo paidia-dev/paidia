@@ -107,7 +107,7 @@ It goes over every `.html` file under `<site>`, and does in this order:
 - **The time** is mostly the start of each language, then the runs. On a laptop in
   its balanced profile, 200 short playgrounds took 7 seconds in four languages together (Python, OCaml,
   JavaScript and C), 3 seconds in Python alone and 28 seconds in Haskell, whose compiler is slower. A run
-  may take a minute for each of its steps (`--timeout <ms>`).
+  may take a minute for each of its steps (`--timeout-ms <ms>`).
 - A second run changes nothing in the pages: answered notes and computed outputs are kept. It runs the
   playgrounds again, but the words `fails`, `untested` and `expected` are no longer there: run the step
   `runs` on what the generator wrote.
@@ -123,7 +123,7 @@ packages.site = inputs.paidia.lib.mkPages pkgs {
   site = config.packages.generated-site;            # what the generator wrote
   playgrounds = config.packages.playgrounds;
   # engines = inputs.paidia.lib.mkRemoteEngines pkgs [ package… ];   # those only a remote runs
-  # args = [ "--timeout" "120000" ];                                 # further options
+  # args = [ "--timeout-ms" "120000" ];                                 # further options
 };
 ```
 

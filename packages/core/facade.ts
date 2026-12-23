@@ -231,7 +231,7 @@ export interface Model extends EventTarget {
   progressOf(output: string): RunProgress;
   /** Switches the editor's key bindings. */
   setKeymap(keymap: Keymap): void;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`, `locale`. */
+  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeoutMs`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`, `locale`. */
   update(changes: PlaygroundUpdate): void;
   /**
    * Installs `feature` in this playground, once (its `needs` first), and gives its API. A model from

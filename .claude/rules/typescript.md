@@ -46,6 +46,9 @@ A change adds no new case.
   member that is always there, no member for one caller.
 - **Errors at the call:** a wrong argument to a public function throws a `TypeError` there that
   names the argument.
+- **A public name is its own** (D159): no type named like one of the DOM library's, one type per name
+  inside a package, and a number of time ends in `Ms` or `Seconds` (an attribute stays short, and so
+  does a wrapper's prop that is the attribute's name; `packages/build/api-names.test.ts`).
 - **Every attribute is live:** changing it after the element is built has its documented effect.
 - **The toolchain does the tool's work:** the bundler makes the chunks, its minifier minifies,
   a style sheet is a `.css` file.

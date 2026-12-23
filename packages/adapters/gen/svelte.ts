@@ -25,7 +25,6 @@ import { HEADER } from "./element-types.ts";
 import { allImports, type ElementModel, elements, hasCode, oneLine } from "./model.ts";
 
 const lit = (value: string) => JSON.stringify(value);
-const camel = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
 /** The callback prop of an event: `playground-state` is `onstate`, `playground-change` is `onchange`. */
 export const svelteHandler = (event: string): string => `on${event.replace(/^playground-/, "")}`;
@@ -35,8 +34,7 @@ const typeName = (e: ElementModel) => `${e.component}Props`;
 function propsInterface(e: ElementModel): string {
   const lines: string[] = [];
   const doc = (text: string) => `  /** ${oneLine(text)} */`;
-  for (const a of e.attributes)
-    lines.push(doc(a.description), `  ${camel(a.attribute)}?: ${a.type};`);
+  for (const a of e.attributes) lines.push(doc(a.description), `  ${a.camel}?: ${a.type};`);
   if (hasCode(e))
     lines.push(
       doc(
@@ -110,13 +108,11 @@ export default ${e.component};
 /** \`Name.svelte\` */
 export function svelteComponent(e: ElementModel): string {
   const withCode = hasCode(e);
-  const attributes = e.attributes.map((a) =>
-    a.attribute === "for" ? "for: htmlFor" : camel(a.attribute),
-  );
+  const attributes = e.attributes.map((a) => (a.attribute === "for" ? "for: htmlFor" : a.camel));
   const bound = [...attributes];
   const markup: string[] = [];
   for (const a of e.attributes) {
-    const prop = a.attribute === "for" ? "htmlFor" : camel(a.attribute);
+    const prop = a.attribute === "for" ? "htmlFor" : a.camel;
     // A boolean is \`true\` or absent: an empty string would switch a property off.
     const key = /^[a-z]+$/.test(a.attribute) ? a.attribute : lit(a.attribute);
     markup.push(

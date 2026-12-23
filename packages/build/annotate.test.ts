@@ -230,7 +230,7 @@ function whole(uri) {`,
     );
   });
 
-  it("paidia pages takes --engines, --timeout and --diagnostics-ms", async () => {
+  it("paidia pages takes --engines, --timeout-ms and --diagnostics-ms", async () => {
     const annotate = async (at: { dir: string; out: string }, ...options: string[]) => {
       const said: string[] = [];
       const io = { out: (t: string) => said.push(t), err: (t: string) => said.push(t) };
@@ -252,7 +252,7 @@ function whole(uri) {`,
     const silent = await site(["abc\n// ^?"], (text) =>
       text.replace("if (m.id === undefined)", 'if (m.method === "textDocument/hover")'),
     );
-    const late = await annotate(silent, "--timeout", "1500");
+    const late = await annotate(silent, "--timeout-ms", "1500");
     expect(late.said).toMatch(/1500 ms/);
     // An error published after 2 s: within the default of 3 s, past 50 ms.
     const slow = await site(["!bang\n// ^?"], (text) =>
@@ -262,7 +262,7 @@ function whole(uri) {`,
       ),
     );
     expect((await annotate(slow, "--diagnostics-ms", "50")).exit).toBe(0);
-    for (const option of ["--timeout", "--diagnostics-ms"]) {
+    for (const option of ["--timeout-ms", "--diagnostics-ms"]) {
       const wrong = await annotate(slow, option, "1s");
       expect(wrong.exit).toBe(2);
       expect(wrong.said).toContain(`${option} takes milliseconds, 1 to 2147483647, not 1s`);

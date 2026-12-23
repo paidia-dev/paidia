@@ -462,14 +462,14 @@ export const API: ElementApi[] = [
       m("editor", "string", "As the `editor` attribute."),
       m("storageKey", "string", "As the `storage-key` attribute."),
       m(
-        "runTimeout",
+        "runTimeoutMs",
         "number | undefined",
-        "As the `run-timeout` attribute, a ceiling that never extends the package's `timeoutMs`: undefined when absent or not a number above zero.",
+        "As the `run-timeout` attribute, in milliseconds: a ceiling that never extends the package's `timeoutMs`: undefined when absent or not a number above zero.",
       ),
       m(
-        "followDelay",
+        "followDelayMs",
         "number | undefined",
-        "As the `follow-delay` attribute: undefined when absent or not a number; below 0 counts as 0.",
+        "As the `follow-delay` attribute, in milliseconds: undefined when absent or not a number; below 0 counts as 0.",
       ),
       m("unstyled", "boolean", "As the `unstyled` attribute."),
       m("autorun", "boolean", "As the `autorun` attribute."),
@@ -1276,9 +1276,9 @@ part of the API.
 The same description prints the wrappers (\`@paidia/react\`, \`@paidia/preact\`, \`@paidia/vue\`, \`@paidia/svelte\`, \`@paidia/solid\`, \`@paidia/angular\`), the JSX and
 template types of the bare elements (\`@paidia/solid/types\`, \`@paidia/vue/types\`, \`@paidia/svelte/types\`) and the editors'
 data (\`custom-elements.json\`, \`html-custom-data.json\`, \`web-types.json\`). Each wrapper spells a prop as its framework spells the attribute. In the React and Preact wrappers an
-attribute is the camelCase DOM property (\`storageKey\`, \`readOnly\`, \`htmlFor\`, \`className\`); in the Solid, Vue and Svelte
+attribute is the camelCase DOM property (\`storageKey\`, \`readOnly\`, \`htmlFor\`, \`className\`, \`runTimeoutMs\`); in the Solid, Vue and Svelte
 wrappers and in Angular's inputs it is the attribute's own name, camelCased (\`readonly\`, \`storageKey\`, \`for\`,
-\`class\`). In the React, Preact and Solid wrappers the code is \`value\` and
+\`class\`, \`runTimeout\`). In the React, Preact and Solid wrappers the code is \`value\` and
 \`defaultValue\`, \`setup\`, \`prelude\`, \`tests\`, \`stdin\`, \`hints\`, \`solution\`, \`afterCode\`, \`files\`, \`noteList\` and \`examples\` are props set as properties, a slot is a prop
 (\`runIcon\`), and an event \`playground-x\` is the prop \`onX\` (\`playground-change\` is \`onChange(value, detail)\`).
 A Vue event is \`@x\` (\`@change\`, \`v-model\`) and a Svelte one the prop \`onx\` (\`onchange\`, \`bind:value\`; Svelte 5.7 or later). The

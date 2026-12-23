@@ -596,9 +596,9 @@ run (`playground/input`), the time stops, for at most ten minutes in all across 
 requests. It also stops while the worker waits for a lazy file (§3.1), unless the run was cancelled, and
 while a canvas stands still because the page asked it to (§5.2.2). A program that draws on one has no
 end of its own: its limit counts from when it last said that it draws or waits for its next picture
-(`playground/canvasState`). A site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`)
+(`playground/canvasState`). A site's ceiling on the whole run (`runTimeoutMs`, the attribute `run-timeout`)
 stops for none of these. That ceiling can end a run sooner; it never extends `timeoutMs`, which only the
-`timeout` that the page gives one `run()` replaces. A page that stood still past a limit (a long script, a
+`timeoutMs` that the page gives one `run()` replaces. A page that stood still past a limit (a long script, a
 computer that slept) listens for a second before it ends a run: the answer may be waiting for it.
 
 A run's time begins with its turn (docs/plan.md D180). A package's worker serves every playground of

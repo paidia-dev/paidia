@@ -351,7 +351,7 @@ describe("the session feature", () => {
   it("keeps the environment when the worker ends a run at its limit, and at the site's ceiling only then (D186)", async () => {
     const cell = page();
     const a = cell({ code: "def a", session: "nb" });
-    const b = cell({ code: "use a", session: "nb", runTimeout: 500 });
+    const b = cell({ code: "use a", session: "nb", runTimeoutMs: 500 });
     await Promise.all([a.model.ready, b.model.ready]);
     await said(a.model);
     a.model.code = "linger";

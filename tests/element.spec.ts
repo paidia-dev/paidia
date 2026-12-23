@@ -686,13 +686,13 @@ test("a property reads one type before and after the element's code loads (D69)"
   type El = HTMLElement & {
     live: unknown;
     storage: unknown;
-    runTimeout: unknown;
+    runTimeoutMs: unknown;
     ready: Promise<unknown>;
   };
   const read = () =>
     page.evaluate(() => {
       const e = document.getElementById("typed") as El;
-      return { live: e.live, storage: e.storage, runTimeout: e.runTimeout };
+      return { live: e.live, storage: e.storage, runTimeoutMs: e.runTimeoutMs };
     });
   await page.evaluate(() => {
     const e = document.createElement("paidia-playground");
@@ -710,7 +710,7 @@ test("a property reads one type before and after the element's code loads (D69)"
     document.querySelector("main")?.append(e);
   });
   const before = await read();
-  expect(before).toEqual({ live: ["out"], storage: "none", runTimeout: 5000 });
+  expect(before).toEqual({ live: ["out"], storage: "none", runTimeoutMs: 5000 });
   await page.evaluate(() => (document.getElementById("typed") as El).ready);
   expect(await read()).toEqual(before);
 });

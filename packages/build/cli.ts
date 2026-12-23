@@ -740,7 +740,7 @@ const PAGES = command({
       description:
         "How many packages work at the same time (default: one less than the processor's cores, 1 to 4). The playgrounds of one package run one after the other.",
     },
-    timeout: {
+    "timeout-ms": {
       type: "string",
       value: "<ms>",
       description:
@@ -750,14 +750,14 @@ const PAGES = command({
       type: "string",
       value: "<ms>",
       description:
-        "How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout in all; if it is not done by then, the command fails.",
+        "How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout-ms in all; if it is not done by then, the command fails.",
     },
   },
   async run({ positionals, values }, io) {
     const [site, playgrounds] = positionals;
     if (!site || !playgrounds)
       throw new UsageError("pages needs a site and a playgrounds directory");
-    const timeoutMs = milliseconds("timeout", values.timeout);
+    const timeoutMs = milliseconds("timeout-ms", values["timeout-ms"]);
     const diagnosticsMs = milliseconds("diagnostics-ms", values["diagnostics-ms"]);
     const { buildPages, PAGES_STEPS } = await import("./pages.ts");
     const only = values.only?.split(",").map((step) => {

@@ -225,7 +225,7 @@ export class ModelCore extends EventTarget implements Model {
   /**
    * Changes what a page may change on a live playground (`PlaygroundUpdate`): where edits are
    * kept (a new `storageKey` loads that key's program at once), `share`, `start`, `label`,
-   * `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `argv`, `inputs`, `session`
+   * `runTimeoutMs`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `argv`, `inputs`, `session`
    * (the next run names it), `locale` (the titles; the next start tells the worker).
    * `readOnly`, `wrap` and `editor` change the editor in place (D114: the selection, scroll and
    * history stay; a higher rung loads its chunk now, a lower one keeps the text); the editor is made

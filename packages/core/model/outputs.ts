@@ -550,7 +550,7 @@ export function seed(me: Parts, given: OutputSnapshot | readonly OutputSnapshot[
 }
 
 export function run(me: Parts, outputs?: string | readonly string[], given: RunOptions = {}): Run {
-  // The caller's own keys: what `Object.prototype` holds is no `by`, `timeout` or input of a run.
+  // The caller's own keys: what `Object.prototype` holds is no `by`, `timeoutMs` or input of a run.
   const options = own(given);
   // The old flags are gone: say so, rather than run as the site's own call (D115).
   if ((options as { by?: unknown }).by === "reader")
@@ -578,10 +578,10 @@ export function run(me: Parts, outputs?: string | readonly string[], given: RunO
   return runHandle(me.model, run.id, result, () => cancel.abort(stopped()));
 }
 
-/** What ends a whole run that takes longer than the site allows (`runTimeout`), and what takes that away. */
+/** What ends a whole run that takes longer than the site allows (`runTimeoutMs`), and what takes that away. */
 function ceilingOf(me: Parts): { ceiling: AbortController; clear: () => void } {
   const ceiling = new AbortController();
-  const ms = me.options.runTimeout;
+  const ms = me.options.runTimeoutMs;
   if (ms === undefined) return { ceiling, clear: () => {} };
   const timer = setTimeout(
     () =>
@@ -718,7 +718,7 @@ async function produce(
     action?: { id: string; item: string; args?: unknown };
   } = {},
 ): Promise<OutputSnapshot> {
-  // Own keys only: an `action`, `run` or `timeout` on `Object.prototype` is no part of this run.
+  // Own keys only: an `action`, `run` or `timeoutMs` on `Object.prototype` is no part of this run.
   const extra = own(given);
   await me.session.ready.catch((e) => {
     throw asError(e);
@@ -827,7 +827,7 @@ async function produce(
     state.stopped = doc.hash;
     return finish(status, error);
   };
-  const limit = options.timeout ?? undefined;
+  const limit = options.timeoutMs ?? undefined;
   /** What the run draws on, where a feature shows it (D203). */
   let drawing: CanvasServing | undefined;
   const run = async (): Promise<OutputSnapshot> => {

@@ -26,8 +26,6 @@ import { allImports, type ElementModel, elements, hasCode, literal, oneLine } fr
 
 const lit = (value: string) => JSON.stringify(value);
 
-const camel = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
-
 /** The event name a Vue template listens to: `playground-state` is `state`, `playground-change` is `change`. */
 export const vueEvent = (event: string): string => event.replace(/^playground-/, "");
 
@@ -50,8 +48,7 @@ function propsOf(e: ElementModel): string {
   const lines: string[] = [];
   const add = (name: string, doc: string, declaration: string) =>
     lines.push(`    /** ${oneLine(doc)} */`, `    ${name}: ${declaration},`);
-  for (const a of e.attributes)
-    add(camel(a.attribute), a.description, declared(runtimeType(a.type)));
+  for (const a of e.attributes) add(a.camel, a.description, declared(runtimeType(a.type)));
   if (hasCode(e)) {
     add(
       "modelValue",
@@ -85,8 +82,8 @@ function emitsOf(e: ElementModel): string {
 function spec(e: ElementModel): string {
   const wiring = {
     tag: e.tag,
-    attributes: Object.fromEntries(e.attributes.map((a) => [camel(a.attribute), a.attribute])),
-    booleans: e.attributes.filter((a) => a.type === "boolean").map((a) => camel(a.attribute)),
+    attributes: Object.fromEntries(e.attributes.map((a) => [a.camel, a.attribute])),
+    booleans: e.attributes.filter((a) => a.type === "boolean").map((a) => a.camel),
     properties: e.properties.map((p) => p.prop),
     slots: e.slots.map((s) => s.name),
     events: Object.fromEntries(e.events.map((v) => [vueEvent(v.event), v.event])),

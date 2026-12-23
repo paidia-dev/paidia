@@ -78,8 +78,8 @@ same names for the same things: the components, `defineElements`, the elements' 
 `itemView`, `controlView`, `SiteItemViewHandle` (what `itemView` returns, the core's type) and
 `Selectable` (what a model hook takes: any model). Where a name differs, D154 says why. Each spells a prop as its
 framework spells the attribute: React and Preact the DOM property (`readOnly`, `htmlFor`,
-`className`), Solid, Vue and Svelte the attribute's name,
-camelCased (`readonly`, `storageKey`, `for`, `class`), and Angular's inputs the same.
+`className`, `runTimeoutMs`), Solid, Vue and Svelte the attribute's name,
+camelCased (`readonly`, `storageKey`, `for`, `class`, `runTimeout`), and Angular's inputs the same.
 
 ```vue
 <script setup lang="ts">

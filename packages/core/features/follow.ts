@@ -2,7 +2,7 @@
  * The `follow` feature (docs/plan.md D95, D117): an output that declares `follow: "cursor"` and is
  * live is produced again where the cursor rests.
  *
- * - **The cursor.** Once the cursor rests `followDelay` ms (250 by default, 0 at once, live
+ * - **The cursor.** Once the cursor rests `followDelayMs` ms (250 by default, 0 at once, live
  *   through `update()`), each such output is produced again at the selection. Only the CodeMirror
  *   rungs tell where the cursor is (D120): the feature's editor part (`follow.editor.ts`), loaded
  *   once such an output has run, since none is produced again before.
@@ -77,7 +77,7 @@ export function follower(host: FeatureHost): Follower {
     moved() {
       clearTimeout(timer);
       if (held !== undefined) return;
-      const delay = Math.max(0, host.options().followDelay ?? FOLLOW_DELAY);
+      const delay = Math.max(0, host.options().followDelayMs ?? FOLLOW_DELAY);
       timer = setTimeout(() => produce(undefined), delay);
     },
     hold(offset) {

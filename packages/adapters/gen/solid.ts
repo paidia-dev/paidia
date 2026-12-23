@@ -271,18 +271,13 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
 `;
 
 /**
- * Solid 2's JSX spells `readonly` and `for` as the attributes are (and `class`), not as the DOM
- * properties React's do (`readOnly`, `htmlFor`): the props follow it (D127). Every other prop
- * is the attribute in camel case.
+ * Solid 2's JSX spells an attribute as it is (`readonly`, `for`, `class`), not as the DOM property
+ * that React's does (`readOnly`, `htmlFor`): each prop is its attribute's name in camel case (D127).
  */
-export const SOLID_SPELLING = new Set(["readonly", "for"]);
-
 function solidElements(): ElementModel[] {
   return elements().map((e) => ({
     ...e,
-    attributes: e.attributes.map((a) =>
-      SOLID_SPELLING.has(a.attribute) ? { ...a, prop: a.attribute } : a,
-    ),
+    attributes: e.attributes.map((a) => ({ ...a, prop: a.camel })),
   }));
 }
 

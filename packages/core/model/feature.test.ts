@@ -1217,7 +1217,7 @@ describe("a run's request, served by a feature (D145)", () => {
       const done = await run;
       expect(done.outputs["run"]?.status).toBe("timeout");
       // A ceiling on the whole run is a wall: the reader's question does not stop it.
-      model.update({ runTimeout: 3_000 });
+      model.update({ runTimeoutMs: 3_000 });
       const ceiling = model.run("run");
       await vi.advanceTimersByTimeAsync(10_000);
       expect((await ceiling).outputs["run"]?.status).toBe("timeout");

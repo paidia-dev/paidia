@@ -140,7 +140,7 @@ describe("a script's playground (D152)", () => {
         language: "toy",
         features: ["site.counter"],
         stdin: "1 2 3\n",
-        followDelay: 250,
+        followDelayMs: 250,
         notes: [],
         after: "assert (f 1 = 2)",
         files: [{ name: "lib.ml", text: "let f x = x" }],

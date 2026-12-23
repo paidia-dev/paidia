@@ -58,6 +58,21 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `RunOptions` (`@paidia/core/conformance`), a test's options of `produce` and `action` | `ProduceOptions`; `RunOptions` of `@paidia/core` is the page's `run()` | none |
 | `Loaded` (`@paidia/core/build`), what a check of `verifySite` reads | `LoadedSite`; `Loaded` of `@paidia/core/loader` is what `load()` gives | none |
 
+**Milliseconds**
+
+A number of time has its unit in its name wherever a script or a command says it. The attributes keep their
+names (`run-timeout`, `follow-delay`, in milliseconds), and so do the props of the wrappers that spell a prop
+as the attribute: Solid, Vue, Svelte and Angular (`runTimeout`, `followDelay`).
+
+| Before | Now | `sed` |
+|---|---|---|
+| `playground.run(output, { timeout })` | `{ timeoutMs }` | none; the old name is ignored, and TypeScript finds it |
+| the option and property `runTimeout`, and the prop of React and Preact, which is the property | `runTimeoutMs` | `s/\brunTimeout\b/runTimeoutMs/g`, not where it is a prop of another wrapper |
+| the same with `followDelay` | `followDelayMs` | `s/\bfollowDelay\b/followDelayMs/g` |
+| `ready({ timeout })` and `settled(id, { timeout })` of `@paidia/core/testing` | `{ timeoutMs }` | none |
+| `createHold(show, { delay, minimum })`, `INDICATOR_DELAY`, `INDICATOR_MINIMUM` of `@paidia/core/controls` | `{ delayMs, minimumMs }`, `INDICATOR_DELAY_MS`, `INDICATOR_MINIMUM_MS` | none |
+| `paidia pages --timeout <ms>` | `--timeout-ms <ms>`, as `--diagnostics-ms` | `s/paidia pages\(.*\) --timeout /paidia pages\1 --timeout-ms /` |
+
 **The packages**
 
 A catalogue is a language's texts (`Catalogue`), and nothing else.
@@ -676,7 +691,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `METHOD.<row>.limits.<limit>` and a request's `METHOD.<row>.admits` typed as their values (`30000`, `"check"`) | typed `number` and `"none" \| "check"` (a run's row keeps `"run"`); code that needs a value reads it at run time (D159) | none |
 | a kit option `checkPackage` does not know (a misspelt probe), ignored | refused: a `TypeError` naming it; `paidia check` exits 2 (D159) | none: fix the option's name |
 | `pg.follow(output)` (a view keeps an output current) | `pg.showing(output)`; `follow` is the feature for `follow: "cursor"` alone (D159) | none |
-| `el.followDelay = "100"`, `el.runTimeout = "5000"` (a string, written to the attribute) | a number (`el.followDelay = 100`), or the attribute; anything else is a `TypeError`. `follow-delay=""` is absent, no longer 0 (D159) | none |
+| `el.followDelay = "100"`, `el.runTimeout = "5000"` (a string, written to the attribute) | a number (`el.followDelayMs = 100`), or the attribute; anything else is a `TypeError`. `follow-delay=""` is absent, no longer 0 (D159) | none |
 | `.pg-note`, the class of the toolbar's note, in a sheet added with `addStyleSheet` | `.pg-toolbar-note`; `::part(note)` is unchanged, and `pg-note` is a note's box in the code alone (D159) | none: rename the selector |
 | a `headers.json` rule whose pattern holds `:name`, `%` or a `*` before its end, or matches a path another matches, a header name other than letters, digits and `-`, a value other than printable ASCII and tabs, a frame's or embed page's rule elsewhere than the build puts it, with no `Content-Security-Policy` or with `frame-ancestors`, or a `page` other than the build's, read by `paidia headers`, `serve`, `verify` or an integration; `--host nginx` with a value holding `$`, `--host caddy` with `{`, `}` or a backslash before a quote or at the end | refused, naming the rule and the field, or the header and the path: `headers.json` holds what the build writes (D75) | none for a directory the build wrote |
 | `INPUT_TEXT_MAX` of `@paidia/protocol/internal` | `MAX_INPUT_TEXT_LENGTH`, also in `@paidia/protocol` (D163) | `sed -i 's/\bINPUT_TEXT_MAX\b/MAX_INPUT_TEXT_LENGTH/g'` |

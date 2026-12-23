@@ -13,7 +13,7 @@ import type { Channel } from "../kernel/channel.ts";
 import type { Asking, EngineState } from "../kernel/engine.ts";
 import type { Grammar } from "../kernel/grammar.ts";
 import { type Disposer, type MethodHandler, type Owner, Peer } from "../kernel/peer.ts";
-import { freeze } from "../protocol/freeze.ts";
+import { freeze, own } from "../protocol/freeze.ts";
 import {
   type Infer,
   type DocumentContext,
@@ -74,7 +74,7 @@ function byRows(engine: Told) {
       if (row === METHOD.reset) return engine.reset(params);
       if (row !== METHOD.produce && row !== METHOD.action)
         return peer().call(row, params, options).result;
-      const { signal = new AbortController().signal, timeoutMs } = options;
+      const { signal = new AbortController().signal, timeoutMs } = own(options);
       const hand = (its: Method) => (said: unknown) => {
         for (const { row, handler } of options.during ?? [])
           if (row === its) void (handler as MethodHandler<unknown, unknown>)(said, { signal });

@@ -104,7 +104,7 @@ The features `@paidia/core` exports, each as `<name>Feature` with its API type (
 They are all of `FeatureApis`, so `await pg.feature("diff")` and `await pg.feature("session")`
 type-check. A bare model reads an option only once the feature that reads it is in: `notes`,
 `after` and `files` take `notesFeature`, `hints` and `solution` take `hintsFeature`, what `tests` came to
-(`snapshot.checks`) takes `checksFeature`, `followDelay`
+(`snapshot.checks`) takes `checksFeature`, `followDelayMs`
 takes `followFeature`, `preload` takes `preloadFeature`; `features` (the
 site's, by name) is `createPlayground()`'s alone. A bare model's snapshot type has every
 built-in feature's keys as optional (`ModelSnapshot`, beside a playground's `PlaygroundSnapshot`):

@@ -152,6 +152,6 @@ test("an attribute is read by its row's type, and named by its property and opti
   expect(propertyOf("storage-key", ATTRIBUTES["storage-key"])).toBe("storageKey");
   expect(optionOf("readonly", ATTRIBUTES.readonly)).toBe("readOnly");
   expect(propertyOf("for", OUTPUT_ATTRIBUTES.for)).toBe("htmlFor");
-  expectTypeOf<PropertyOf<typeof ATTRIBUTES, "run-timeout">>().toEqualTypeOf<"runTimeout">();
+  expectTypeOf<PropertyOf<typeof ATTRIBUTES, "run-timeout">>().toEqualTypeOf<"runTimeoutMs">();
   expectTypeOf<OptionOf<typeof ATTRIBUTES, "readonly">>().toEqualTypeOf<"readOnly">();
 });

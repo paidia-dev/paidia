@@ -41,8 +41,9 @@ function attributeInput(a: ElementModel["attributes"][number]): {
   binding: string;
 } {
   const alias = a.attribute === "for" ? `, { alias: "for" }` : "";
-  // \`readonly\` is the name \`FormUiControl\` gives the input a signal form's field writes.
-  const field = a.attribute === "readonly" ? "readonly" : a.prop;
+  // An input is its attribute's name in camel case (D127); `readonly` is also the name that
+  // `FormUiControl` gives the input a signal form's field writes. `for` is the alias of `htmlFor`.
+  const field = a.attribute === "for" ? a.prop : a.camel;
   if (a.type === "boolean")
     return {
       field,

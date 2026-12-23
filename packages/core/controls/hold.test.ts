@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createHold, INDICATOR_DELAY, INDICATOR_MINIMUM } from "./hold.ts";
+import { createHold, INDICATOR_DELAY_MS, INDICATOR_MINIMUM_MS } from "./hold.ts";
 import type { Activity } from "./status.ts";
 
 const busy = (text = "Downloading", fraction?: number): Activity => ({
@@ -20,14 +20,14 @@ describe("the indicator's hold", () => {
   const make = () => createHold((a) => seen.push(a.kind));
 
   test("the numbers", () => {
-    expect(INDICATOR_DELAY).toBe(500);
-    expect(INDICATOR_MINIMUM).toBe(600);
+    expect(INDICATOR_DELAY_MS).toBe(500);
+    expect(INDICATOR_MINIMUM_MS).toBe(600);
   });
 
   test("a wait shorter than the delay shows nothing", () => {
     const hold = make();
     hold.set(busy());
-    vi.advanceTimersByTime(INDICATOR_DELAY - 1);
+    vi.advanceTimersByTime(INDICATOR_DELAY_MS - 1);
     hold.set(none);
     vi.advanceTimersByTime(5000);
     expect(seen).toEqual([]);
@@ -36,11 +36,11 @@ describe("the indicator's hold", () => {
   test("a longer wait shows after the delay, and stays the minimum after it ends", () => {
     const hold = make();
     hold.set(busy());
-    vi.advanceTimersByTime(INDICATOR_DELAY);
+    vi.advanceTimersByTime(INDICATOR_DELAY_MS);
     expect(seen).toEqual(["busy"]);
     vi.advanceTimersByTime(100);
     hold.set(none);
-    vi.advanceTimersByTime(INDICATOR_MINIMUM - 100 - 1);
+    vi.advanceTimersByTime(INDICATOR_MINIMUM_MS - 100 - 1);
     expect(seen).toEqual(["busy"]);
     vi.advanceTimersByTime(1);
     expect(seen).toEqual(["busy", "none"]);
@@ -49,7 +49,7 @@ describe("the indicator's hold", () => {
   test("a wait that outlasted the minimum goes at once", () => {
     const hold = make();
     hold.set(busy());
-    vi.advanceTimersByTime(INDICATOR_DELAY + INDICATOR_MINIMUM + 1);
+    vi.advanceTimersByTime(INDICATOR_DELAY_MS + INDICATOR_MINIMUM_MS + 1);
     hold.set(none);
     expect(seen).toEqual(["busy", "none"]);
   });
@@ -58,7 +58,7 @@ describe("the indicator's hold", () => {
     const shown: (number | undefined)[] = [];
     const hold = createHold((a) => shown.push(a.fraction));
     hold.set(busy("a", 0.1));
-    vi.advanceTimersByTime(INDICATOR_DELAY);
+    vi.advanceTimersByTime(INDICATOR_DELAY_MS);
     hold.set(busy("a", 0.5));
     expect(shown).toEqual([0.1, 0.5]);
   });
@@ -69,7 +69,7 @@ describe("the indicator's hold", () => {
     hold.set(busy("one"));
     vi.advanceTimersByTime(200);
     hold.set(busy("two"));
-    vi.advanceTimersByTime(INDICATOR_DELAY);
+    vi.advanceTimersByTime(INDICATOR_DELAY_MS);
     expect(shown).toEqual(["two"]);
   });
 
@@ -82,14 +82,14 @@ describe("the indicator's hold", () => {
     expect(seen).toEqual(["failed"]);
     hold.set(busy());
     expect(seen).toEqual(["failed", "none"]);
-    vi.advanceTimersByTime(INDICATOR_DELAY);
+    vi.advanceTimersByTime(INDICATOR_DELAY_MS);
     expect(seen).toEqual(["failed", "none", "busy"]);
   });
 
   test("a busy period that resumes inside the minimum keeps the indicator", () => {
     const hold = make();
     hold.set(busy());
-    vi.advanceTimersByTime(INDICATOR_DELAY);
+    vi.advanceTimersByTime(INDICATOR_DELAY_MS);
     hold.set(none);
     vi.advanceTimersByTime(100);
     hold.set(busy());

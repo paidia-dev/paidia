@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 /** A stand-in of the feature's host: outputs, which are live, the runs asked, the options. */
-function fakeHost(options: { followDelay?: number } = {}) {
+function fakeHost(options: { followDelayMs?: number } = {}) {
   const disposers: (() => void)[] = [];
   const runs: { output: string; range?: unknown; signal: AbortSignal }[] = [];
   const opts = { ...options };
@@ -137,20 +137,20 @@ describe("the follow feature", () => {
     ]);
   });
 
-  it("waits `followDelay` as the options say now; 0 at once", () => {
-    const fake = fakeHost({ followDelay: 40 });
+  it("waits `followDelayMs` as the options say now; 0 at once", () => {
+    const fake = fakeHost({ followDelayMs: 40 });
     const follow = follower(fake.host);
     follow.moved();
     vi.advanceTimersByTime(40);
     expect(fake.runs).toHaveLength(1);
     // Live: `update()` changed it.
-    fake.opts.followDelay = 600;
+    fake.opts.followDelayMs = 600;
     follow.moved();
     vi.advanceTimersByTime(599);
     expect(fake.runs).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(fake.runs).toHaveLength(2);
-    fake.opts.followDelay = 0;
+    fake.opts.followDelayMs = 0;
     follow.moved();
     vi.advanceTimersByTime(0);
     expect(fake.runs).toHaveLength(3);

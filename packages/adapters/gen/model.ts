@@ -92,10 +92,12 @@ export function importLines(imports: Imports, prefix: (path: string) => string):
 const camel = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 const pascal = (name: string) => camel(name).replace(/^[a-z]/, (c) => c.toUpperCase());
 
-/** An attribute a wrapper renders. */
+/** An attribute a wrapper renders, and the prop's two spellings: a wrapper takes its package's one (D127). */
 export interface AttributeProp {
-  /** The prop's name: the element's property (`storageKey`, `readOnly`, `htmlFor`). */
+  /** The element's property (`storageKey`, `readOnly`, `htmlFor`, `runTimeoutMs`): the prop of React and Preact. */
   prop: string;
+  /** The attribute's name in camel case (`storageKey`, `readonly`, `for`, `runTimeout`): the prop of Solid, Vue and Svelte, and Angular's input. */
+  camel: string;
   attribute: string;
   type: "string" | "boolean" | "number";
   description: string;
@@ -177,9 +179,10 @@ const HANDLER: Record<string, string> = { "playground-change": "onChange" };
 function build(api: ElementApi): ElementModel {
   const spec = SPECS[api.tag as keyof typeof SPECS];
   const imports = newImports();
-  // The prop is the element's property (`readOnly`, `htmlFor`); the type is the row's.
+  // The type is the row's.
   const attributes: AttributeProp[] = api.attributes.map((a: AttributeMember) => ({
     prop: propertyOf(a.name, a.row),
+    camel: camel(a.name),
     attribute: a.name,
     type: a.type,
     description: a.description,

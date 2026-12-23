@@ -205,6 +205,13 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
       'import { type TextDocument, serve } from "@paidia/worker"; const hover = (open: TextDocument) => open.text;',
     ],
   ],
+  "s/\\brunTimeout\\b/runTimeoutMs/g": [
+    ["pg.update({ runTimeout: 5 });", "pg.update({ runTimeoutMs: 5 });"],
+  ],
+  "s/\\bfollowDelay\\b/followDelayMs/g": [["el.followDelay = 100;", "el.followDelayMs = 100;"]],
+  "s/paidia pages\\(.*\\) --timeout /paidia pages\\1 --timeout-ms /": [
+    ["paidia pages dist play --timeout 9000", "paidia pages dist play --timeout-ms 9000"],
+  ],
   "s/\\bEditorFeature\\b/EditorAid/g": [["let f: EditorFeature;", "let f: EditorAid;"]],
   "s/\\bcatalog(/packageIndex(/g": [["catalog(base)", "packageIndex(base)"]],
   "s/\\.catalog\\b/.packages/g": [["pg.catalog", "pg.packages"]],

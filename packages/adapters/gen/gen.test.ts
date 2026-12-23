@@ -58,6 +58,36 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     if (name === "solid") expect(spelt).toEqual(["readonly", "for", "class"]);
   });
 
+  // One rule in a package (D127): React and Preact name the element's property, the other four the
+  // attribute. They differ where the property says more than the attribute, as a time's unit.
+  test.each([
+    ["react", "components.ts", (a: string) => `\\n\\s+(\\w+): "${a}",`],
+    ["preact", "components.ts", (a: string) => `\\n\\s+(\\w+): "${a}",`],
+    ["solid", "components.ts", (a: string) => `\\n\\s+(\\w+): "${a}",`],
+    ["vue", "components.ts", (a: string) => `\\n\\s+(\\w+): "${a}",`],
+    ["svelte", "Playground.svelte", (a: string) => `"${a}": (\\w+)[,\\s]`],
+    ["angular", "components.ts", (a: string) => `"\\[attr\\.${a}\\]": "(\\w+)\\(\\)`],
+  ] as const)("%s: a prop is spelt by its package's one rule", (name, file, prop) => {
+    const wrapper = readFileSync(
+      join(root, "packages", "adapters", name, "generated", file),
+      "utf8",
+    );
+    const dashed = (elements().find((e) => e.tag === "paidia-playground")?.attributes ?? []).filter(
+      (a) => a.attribute.includes("-"),
+    );
+    expect(dashed.map((a) => a.attribute)).toEqual(
+      expect.arrayContaining(["storage-key", "run-timeout"]),
+    );
+    const property = name === "react" || name === "preact";
+    expect(dashed.map((a) => new RegExp(prop(a.attribute)).exec(wrapper)?.[1])).toEqual(
+      dashed.map((a) => (property ? a.prop : a.camel)),
+    );
+    expect(dashed.find((a) => a.attribute === "run-timeout")).toMatchObject({
+      prop: "runTimeoutMs",
+      camel: "runTimeout",
+    });
+  });
+
   test("what the generators do not know throws, with its name", () => {
     const row = { type: "string", live: "view" } as const;
     expect(() => attributeType({ ...row, type: "date" } as never)).toThrow("date");

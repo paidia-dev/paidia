@@ -83,7 +83,7 @@ interface Host extends HTMLElement {
 
 export interface PlaygroundHandle {
   /** Waits until the element has made its model and drawn its editor. */
-  ready(options?: { timeout?: number }): Promise<void>;
+  ready(options?: { timeoutMs?: number }): Promise<void>;
   code(): Promise<string>;
   /** Replaces the code, as a page's script would (`element.code = …`). */
   setCode(code: string): Promise<void>;
@@ -92,7 +92,7 @@ export interface PlaygroundHandle {
   /** An output's current snapshot (`idle` before it ran). */
   output(id: string): Promise<OutputSnapshot>;
   /** Waits until an output has a status other than `idle` and `running`. */
-  settled(id: string, options?: { timeout?: number }): Promise<OutputSnapshot>;
+  settled(id: string, options?: { timeoutMs?: number }): Promise<OutputSnapshot>;
   /** The model's `state`. */
   state(): Promise<PlaygroundState>;
   /**
@@ -133,7 +133,7 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
       },
       [selector, property] as [string, string],
     );
-  const ready = async (options?: { timeout?: number }) => {
+  const ready = async (options?: { timeoutMs?: number }) => {
     await page.waitForFunction(
       (sel: string) => {
         const el = document.querySelector(sel) as Host | null;
@@ -141,10 +141,10 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
         return model?.state.editorReady === true;
       },
       selector,
-      { timeout: options?.timeout ?? DEFAULT_TIMEOUT },
+      { timeout: options?.timeoutMs ?? DEFAULT_TIMEOUT },
     );
   };
-  const settled = async (id: string, options?: { timeout?: number }) => {
+  const settled = async (id: string, options?: { timeoutMs?: number }) => {
     await page.waitForFunction(
       ([sel, output]: [string, string]) => {
         const el = document.querySelector(sel) as Host | null;
@@ -155,7 +155,7 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
         );
       },
       [selector, id] as [string, string],
-      { timeout: options?.timeout ?? DEFAULT_TIMEOUT },
+      { timeout: options?.timeoutMs ?? DEFAULT_TIMEOUT },
     );
     return (await call("output", id)) as OutputSnapshot;
   };

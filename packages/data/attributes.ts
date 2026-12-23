@@ -200,8 +200,8 @@ export const ATTRIBUTES = {
     values: ["none", "local", "session", "indexeddb"],
   },
   "storage-key": { type: "string", live: "update" },
-  "run-timeout": { type: "duration-ms", live: "update" },
-  "follow-delay": { type: "number", live: "update" },
+  "run-timeout": { type: "duration-ms", live: "update", property: "runTimeoutMs" },
+  "follow-delay": { type: "number", live: "update", property: "followDelayMs" },
   unstyled: { type: "boolean", live: "view" },
   load: { type: "string", live: "view", values: LOAD },
 } as const satisfies Readonly<Record<PlaygroundAttribute, AttributeRow>>;

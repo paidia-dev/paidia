@@ -148,7 +148,7 @@ export async function sharePayload(page: Page, language: string, text: string): 
 export async function escapeRows(page: Page, selector: string): Promise<[string, string][]> {
   await expect(page.locator(`${selector} .cm-content`)).toBeVisible();
   await page.locator(`${selector} .pg-run`).click();
-  const snapshot = await playground(page, selector).settled("run", { timeout: 45_000 });
+  const snapshot = await playground(page, selector).settled("run", { timeoutMs: 45_000 });
   const first = snapshot.items?.[0]?.data as { rows: [string, string][] } | undefined;
   return first?.rows ?? [];
 }

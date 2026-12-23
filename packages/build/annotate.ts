@@ -116,7 +116,7 @@ async function diagnosticsOf(
       if (!pkg.unchecked(uri)) return [];
       if (performance.now() >= until)
         throw new PageError(
-          `the package was still checking the code after ${timeoutMs} ms, so its errors are not known (--timeout gives it longer, @noErrors does without them)`,
+          `the package was still checking the code after ${timeoutMs} ms, so its errors are not known (--timeout-ms gives it longer, @noErrors does without them)`,
         );
     }
   }

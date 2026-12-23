@@ -483,7 +483,7 @@ describe("the model: running", () => {
   });
 
   it("keeps the whole run to its ceiling, and says which step", async () => {
-    const { pg, engine } = rig({ runTimeout: 20 });
+    const { pg, engine } = rig({ runTimeoutMs: 20 });
     engine.handler = (_p, _e, signal) =>
       new Promise((_resolve, reject) => {
         signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
@@ -851,7 +851,7 @@ describe("the model: stale, live and the table of what runs when", () => {
   });
 
   it.each([
-    ["the site's ceiling", { runTimeout: 20 }, undefined],
+    ["the site's ceiling", { runTimeoutMs: 20 }, undefined],
     ["its own limit", {}, new Timeout("the run took longer than 1000 ms", "the run", 1000)],
     ["the bound of its output", {}, new PlaygroundError("output-too-long", "too much")],
   ])(
@@ -1223,7 +1223,7 @@ describe("the model: a run output that follows the reader's typing (D193)", () =
   });
 
   it("ends at the site's ceiling, and that text does not run again by itself", async () => {
-    const { pg, engine, by, type } = await typing({ runTimeout: 200 });
+    const { pg, engine, by, type } = await typing({ runTimeoutMs: 200 });
     await pg.run("run", { by: reader });
     engine.handler = (_p, _emit, signal) =>
       new Promise((_resolve, reject) =>
@@ -1879,7 +1879,7 @@ describe("the model under a polluted Object.prototype (D109)", () => {
       return produce(params, onItems, signal);
     };
     await pg.ready;
-    await polluted({ timeout: 1e9 }, () => pg.run("run"));
+    await polluted({ timeoutMs: 1e9 }, () => pg.run("run"));
     expect(limits).toEqual([undefined]);
   });
 

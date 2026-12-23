@@ -35,7 +35,7 @@ export {
   pressControl,
   type ViewFacts,
 } from "./control.ts";
-export { createHold, type Hold, INDICATOR_DELAY, INDICATOR_MINIMUM } from "./hold.ts";
+export { createHold, type Hold, INDICATOR_DELAY_MS, INDICATOR_MINIMUM_MS } from "./hold.ts";
 export { isReaderPress } from "../../kernel/index.ts";
 export {
   type Activity,

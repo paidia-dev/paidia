@@ -57,7 +57,7 @@ interface El extends HTMLElement {
   value: string;
   ready: Promise<Model>;
   playground: Model;
-  run(output: string, options?: { timeout?: number | undefined }): Promise<unknown>;
+  run(output: string, options?: { timeoutMs?: number | undefined }): Promise<unknown>;
 }
 
 /** Each way, with what the run that tried it prints: the code of a refusal, or `done`. */
@@ -95,16 +95,16 @@ async function hostilePage(page: Page): Promise<void> {
 }
 
 /** Runs `code` on the output, and what it printed once it is over. */
-const runOn = (page: Page, code: string, output = "run", timeout?: number) =>
+const runOn = (page: Page, code: string, output = "run", timeoutMs?: number) =>
   page.evaluate(
-    async ([code, output, timeout]) => {
+    async ([code, output, timeoutMs]) => {
       const el = document.getElementById("a") as El;
       el.value = code;
-      await el.run(output, timeout === undefined ? {} : { timeout });
+      await el.run(output, timeoutMs === undefined ? {} : { timeoutMs });
       const { status, items, error } = el.playground.output(output);
       return { status, printed: items.map((i) => i.data).join(), error: error?.message };
     },
-    [code, output, timeout] as const,
+    [code, output, timeoutMs] as const,
   );
 
 test("a worker that breaks the protocol shows nothing on the page, and the next Run works", {

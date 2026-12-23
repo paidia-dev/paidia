@@ -338,8 +338,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       this.#storage ??
       (value === "local" || value === "session" || value === "indexeddb" ? value : undefined),
     storageKey: (value) => value || undefined,
-    runTimeout: (ms) => ms,
-    followDelay: (ms) => ms,
+    runTimeoutMs: (ms) => ms,
+    followDelayMs: (ms) => ms,
     unstyled: () => refreshStyles(),
     // When the chunk loads, which is done once it is here (the shell waits for it, D110).
     load: () => {},

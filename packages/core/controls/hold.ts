@@ -11,9 +11,9 @@ import { type Activity, NO_ACTIVITY } from "./status.ts";
  * limits) and Spectrum shows a pending spinner after one second; the Run
  * button is disabled and `aria-busy` at once, so the ring may wait.
  */
-export const INDICATOR_DELAY = 500;
+export const INDICATOR_DELAY_MS = 500;
 /** How long a shown busy indicator stays at least, in ms: long enough to read as a state, not a blink. */
-export const INDICATOR_MINIMUM = 600;
+export const INDICATOR_MINIMUM_MS = 600;
 
 export interface Hold {
   /** The activity as it is now. */
@@ -23,12 +23,12 @@ export interface Hold {
 }
 
 /**
- * Calls `show` with what the indicator should draw. `delay` and `minimum` are in ms and
- * default to `INDICATOR_DELAY` and `INDICATOR_MINIMUM`.
+ * Calls `show` with what the indicator should draw. `delayMs` and `minimumMs`
+ * default to `INDICATOR_DELAY_MS` and `INDICATOR_MINIMUM_MS`.
  */
 export function createHold(
   show: (activity: Activity) => void,
-  { delay = INDICATOR_DELAY, minimum = INDICATOR_MINIMUM } = {},
+  { delayMs = INDICATOR_DELAY_MS, minimumMs = INDICATOR_MINIMUM_MS } = {},
 ): Hold {
   let shown: Activity = NO_ACTIVITY;
   let shownAt = 0;
@@ -70,7 +70,7 @@ export function createHold(
             enter = undefined;
             if (pending) draw(pending);
             pending = undefined;
-          }, delay);
+          }, delayMs);
         }
       } else {
         clearTimeout(enter);
@@ -80,7 +80,7 @@ export function createHold(
           if (shown.kind !== "none") draw(NO_ACTIVITY);
           return;
         }
-        const wait = minimum - (Date.now() - shownAt);
+        const wait = minimumMs - (Date.now() - shownAt);
         if (wait <= 0) draw(NO_ACTIVITY);
         else
           leave ??= setTimeout(() => {

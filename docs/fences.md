@@ -235,10 +235,10 @@ after the note's line in the static view: `<small class="pg-note">`, empty, its 
 reaches the page as markup. The build fails, naming the page, the playground and the line of the
 code, for an error the notes do not expect (only severity 1; `@errors` is exact, `@noErrors`
 allows any), an `@errors` code not reported, and a note with no answer. A page whose notes all have answers is
-left as it is. `--timeout <ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagnosticsMs` of
+left as it is. `--timeout-ms <ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagnosticsMs` of
 `buildPages`) give a slow server longer ([cli.md](cli.md#paidia-pages)). A package that publishes no diagnostics within `--diagnostics-ms`
 has no error. One that declares `checking` and says it has ranges left to check
-([protocol.md](protocol.md), §5.2.1) is waited for until it has none, at most `--timeout`; the build
+([protocol.md](protocol.md), §5.2.1) is waited for until it has none, at most `--timeout-ms`; the build
 fails if it is still checking then, unless the notes allow any error.
 
 ### Notes in your own words
