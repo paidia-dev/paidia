@@ -47,6 +47,7 @@ const PAGE = [
   "./highlight",
   "./items",
   "./controls",
+  "./shared",
   "./loader",
   "./static",
 ] as const;

@@ -26,6 +26,7 @@ export const EXPORTS = {
   "./highlight": "./dist/element/highlight-build.js",
   "./items": "./dist/element/items-api.js",
   "./controls": "./dist/element/controls.js",
+  "./shared": "./dist/core/shared.js",
   "./loader": "./dist/element/loader.js",
   // The one script of a page with no build holds the hashes of `cdn/`, so it is there (D88).
   "./embed": "./cdn/embed.js",

@@ -3,6 +3,7 @@
 import { EditorView } from "@codemirror/view";
 import { configure, createPlayground } from "@paidia/core";
 import "@paidia/core/element/define";
+import { bindShared } from "@paidia/core/shared";
 
 // Set through `paidia`, read by the elements: the Run button of #remote names the host.
 configure({
@@ -23,6 +24,14 @@ configure({
 
 // A model with no view, on the same kernel as the elements.
 const pg = createPlayground({ language: "echo", code: 'echo "model"' });
+// Its outputs go into a map of the shape that Yjs has (D192).
+const outputs = Object.assign(new Map<string, unknown>(), {
+  doc: { transact: (change: () => void) => change() },
+  observe() {},
+  unobserve() {},
+});
+bindShared(pg, { outputs });
 const done = await pg.run("run");
 const model = document.getElementById("model");
 if (model) model.textContent = done.outputs["run"]?.status ?? "none";
+if (model) model.dataset["shared"] = [...outputs.keys()].join(" ");

@@ -8,7 +8,13 @@ import { EditorState } from "@codemirror/state";
 import { type EditorView, keymap, showPanel } from "@codemirror/view";
 import { yCollab } from "y-codemirror.next";
 import * as Y from "yjs";
-import { configure, createPlayground, type Playground } from "../../packages/core/index.ts";
+import {
+  configure,
+  createPlayground,
+  type Playground,
+  type PlaygroundOptions,
+} from "../../packages/core/index.ts";
+import { bindShared } from "../../packages/core/shared.ts";
 import { mountPlayground } from "../../packages/view/playground.ts";
 
 configure({ base: "/" });
@@ -80,7 +86,27 @@ const extension = [
 const append = (view: EditorView, insert: string) =>
   view.dispatch({ changes: { from: view.state.doc.length, insert } });
 
-const made = new Map<string, { pg: Playground; theirs: Y.Doc | undefined; ran: string[] }>();
+const made = new Map<string, { pg: Playground; theirs: Y.Doc; ran: string[] }>();
+
+/** Draws a playground in `#<id>`; `theirs` is the document that `write()` writes in. */
+async function draw(
+  id: string,
+  theirs: Y.Doc,
+  options: Omit<PlaygroundOptions, "language">,
+): Promise<Playground> {
+  const pg = createPlayground({ language: "echo", ...options });
+  const element = document.createElement("div");
+  element.id = id;
+  document.querySelector("main")?.append(element);
+  const ran: string[] = [];
+  pg.addEventListener("playground-items", (event) => {
+    if (event.detail.final) ran.push(`${event.detail.output}: ${event.detail.code}`);
+  });
+  made.set(id, { pg, theirs, ran });
+  mountPlayground(element, pg, {});
+  await pg.ready;
+  return pg;
+}
 
 function get(id: string) {
   const found = made.get(id);
@@ -92,27 +118,27 @@ const shared = {
   /** A playground `#<id>`: its editor bound to a shared text by `yCollab`, or with a site's own extension. */
   async make(id: string, code: string, how: "yCollab" | "extension") {
     const { ours, theirs } = pair(code);
-    const pg = createPlayground({
-      language: "echo",
+    await draw(id, theirs, {
       code,
       live: "all",
       editorExtensions: how === "yCollab" ? [yCollab(ours.getText("code"), null)] : extension,
     });
-    const element = document.createElement("div");
-    element.id = id;
-    document.querySelector("main")?.append(element);
-    const ran: string[] = [];
-    pg.addEventListener("playground-items", (event) => {
-      if (event.detail.final) ran.push(`${event.detail.output}: ${event.detail.code}`);
-    });
-    made.set(id, { pg, theirs: how === "yCollab" ? theirs : undefined, ran });
-    mountPlayground(element, pg, {});
-    await pg.ready;
+  },
+  /** Two people's playgrounds, `#<ours>` and `#<theirs>`, each bound to its own copy of one document. */
+  async bind(ours: string, theirs: string, code: string) {
+    const docs = pair(code);
+    for (const [id, doc] of [
+      [ours, docs.ours],
+      [theirs, docs.theirs],
+    ] as const) {
+      const pg = await draw(id, doc, { code });
+      bindShared(pg, { code: doc.getText("code"), outputs: doc.getMap("outputs") });
+    }
   },
   /** Somebody else writes `text` at the end. */
   write(id: string, text: string) {
-    const code = get(id).theirs?.getText("code");
-    code?.insert(code.length, text);
+    const code = get(id).theirs.getText("code");
+    code.insert(code.length, text);
   },
   /** Whose the code is, and the code. */
   now: (id: string) => `${get(id).pg.provenance}: ${get(id).pg.code}`,

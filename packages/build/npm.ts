@@ -171,7 +171,8 @@ editor and a site's own extensions); npm installs them.
   directory it builds.
 - \`/element\` (the classes, \`configure\`, \`upgrade()\`) and \`/element/define\` (the elements defined).
 - \`/highlight\`, \`/items\` (items checked and printed, no DOM), \`/controls\` (the toolbar's
-  buttons as data).
+  buttons as data), \`/shared\` (\`bindShared()\`: the code and the outputs in a Yjs document that
+  several people edit).
 - \`/loader\` (\`defineFrom()\`: the elements from a CDN, every file checked by hash) and \`/embed\`
   (the one script for a page with no build); \`/embed-frame\` (\`embedFrame()\`: a playground in a
   frame of the site that serves a built directory, for a page that does not run the elements).

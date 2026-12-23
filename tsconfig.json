@@ -28,6 +28,7 @@
       "@paidia/core/highlight": ["./packages/element/highlight-build.ts"],
       "@paidia/core/items": ["./packages/element/items-api.ts"],
       "@paidia/core/controls": ["./packages/element/controls.ts"],
+      "@paidia/core/shared": ["./packages/core/shared.ts"],
       "@paidia/core/loader": ["./packages/element/loader.ts"],
       "@paidia/core/embed-frame": ["./packages/element/embed-frame.ts"],
       "@paidia/core/headers": ["./packages/headers/index.ts"],

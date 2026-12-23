@@ -171,7 +171,8 @@ Its buttons read the toolbar's logic from `@paidia/core/controls` ([sites.md](si
 (D65). `highlightRanges(language, code)` gives the same as ranges, for a page's
 own editor.
 
-A host that keeps code and outputs in a shared document listens for `playground-change`,
+`bindShared()` binds the code and the outputs to a document of Yjs that several people edit
+([shared.md](shared.md)). A host with a shared document of another kind listens for `playground-change`,
 `playground-items` and `playground-state`, and calls `applyChanges()`, `seed()` and `run()`
 (which, as the Run button, produces every output that runs on Run, D56) or sets `code`
 (D38). The code holds each line break as one `\n`: a text set with `\r\n` or `\r` reads back with

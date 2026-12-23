@@ -39,6 +39,8 @@ test("a bundle of the model, the elements and the site's CodeMirror holds one of
 
   await test.step("the model runs", async () => {
     await expect(page.locator("#model")).toHaveText("ok");
+    // `bindShared()` of the package put its result into the page's map.
+    await expect(page.locator("#model")).toHaveAttribute("data-shared", "run");
   });
 
   await test.step("the elements read what `configure` of `paidia` set", async () => {

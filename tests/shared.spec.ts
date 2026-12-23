@@ -6,6 +6,8 @@
  * says so, or the reader's own key, press, paste or drop in the editor is being handled. Anything
  * else is text from elsewhere, as `applyChanges()` brings it: foreign, and nothing runs it before
  * the reader presses Run. `yCollab`, the CodeMirror binding of Yjs, never says whose an edit is.
+ *
+ * `bindShared()` binds the code and the outputs of a playground to such a document without an extension.
  */
 import { expect, type Page, test } from "@playwright/test";
 import type { Shared } from "./pages/shared.ts";
@@ -117,5 +119,48 @@ test("an edit made on the reader's own key, press or paste in the editor is thei
     await keys("ControlOrMeta+Alt+k")();
     await expect.poll(() => call(page, "now", "b")).toMatch(/^foreign: .* typed later$/);
     expect(await call(page, "run", "b")).toBe("foreign-code");
+  });
+});
+
+test("two people's playgrounds bound to one document have one text, and each other's outputs", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await openPage(page, `${FULL}/shared.html`);
+  await call(page, "bind", "c", "d", 'echo "x"');
+  const [c, d] = [page.locator("#c .cm-content"), page.locator("#d .cm-content")];
+  await expect(d).toHaveText('echo "x"');
+
+  await test.step("what one types the other reads, their cursor where it was", async () => {
+    await d.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await c.click();
+    await page.keyboard.press("ControlOrMeta+Home");
+    await page.keyboard.type("1 ");
+    await expect(d).toHaveText('1 echo "x"');
+    await d.focus();
+    await page.keyboard.type(" 2");
+    await expect(c).toHaveText('1 echo "x" 2');
+  });
+
+  await test.step("undo takes back one's own edits only", async () => {
+    await c.focus();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(c).toHaveText('echo "x" 2');
+    await expect(d).toHaveText('echo "x" 2');
+    // Nothing of theirs is left to undo.
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.type("3 ");
+    await expect(d).toHaveText('3 echo "x" 2');
+  });
+
+  await test.step("a run of one shows for both, and starts no engine for the other", async () => {
+    expect(await call(page, "now", "d")).toBe('foreign: 3 echo "x" 2');
+    expect(await call(page, "run", "d")).toBe("foreign-code");
+    await page.locator("#c .pg-run").click();
+    await expect(page.locator("#c .pg-output")).toContainText('3 echo "x" 2');
+    const engines = await frames(page);
+    await expect(page.locator("#d .pg-output")).toContainText('3 echo "x" 2');
+    expect(await call(page, "ran", "d")).toEqual([]);
+    expect(await frames(page)).toBe(engines);
   });
 });
