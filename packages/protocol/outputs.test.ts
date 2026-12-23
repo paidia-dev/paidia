@@ -12,7 +12,9 @@ import {
   MAX_TRACE_STEPS,
   outputDecl,
   produceParams,
+  TRACE_KIND,
 } from "./outputs.ts";
+import { itemsToText } from "./items-text.ts";
 import { is } from "./schema.ts";
 
 const ok = (v: unknown) => typeof checkItem(v) !== "string";
@@ -100,6 +102,19 @@ describe("items", () => {
       ).toBe(false);
     expect(ok({ kind: "text/rtf", data: "" })).toBe(false);
     expect(ok({ kind: "application/x-evil", data: "" })).toBe(false);
+  });
+
+  it("takes a kind of a later version where the item has a text, which every copy as text shows (D211)", () => {
+    const wave = { kind: "audio/wav", data: { base64: "" }, text: "a beep" };
+    expect(checkItem(wave)).toBe(wave);
+    expect(itemsToText([wave])).toBe("a beep\n");
+    expect(checkItem({ ...wave, text: undefined })).toContain("audio/wav is no kind this version");
+    expect(typeof checkItem({ ...wave, kind: "a beep" })).toBe("string");
+    expect(ok({ kind: TRACE_KIND, data: { steps: [{ items: [wave] }] } })).toBe(true);
+    // A kind with a text form of its own keeps it.
+    const table = { columns: ["A"], rows: [[1]] };
+    const kind = "application/vnd.playground.table+json";
+    expect(itemsToText([{ kind, data: table, text: "one" }])).toBe("A\n1\n");
   });
 
   it("lets a clear carry no data of its kind", () => {
@@ -263,13 +278,13 @@ describe("the steps of a run (D198)", () => {
     ).toBe("string");
   });
 
-  it("takes of an item the kind, the data and the source alone, and no trace within one", () => {
+  it("takes of an item the kind, the data, the text and the source alone, and no trace within one", () => {
     for (const member of ["id", "op", "ref", "actions", "tags"])
       expect(
         trace({ steps: [{ items: [{ ...text, [member]: member === "actions" ? [] : "a" }] }] }),
         member,
       ).toBe(
-        `data.steps[0].items[0]: a step's item has no ${member}: it is a kind, its data and its source`,
+        `data.steps[0].items[0]: a step's item has no ${member}: it is a kind, its data, its text and its source`,
       );
     expect(trace({ steps: [{ items: [{ kind: TRACE, data: { steps: [{ items: [] }] } }] }] })).toBe(
       "data.steps[0].items[0]: a step holds no trace",

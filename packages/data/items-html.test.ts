@@ -263,7 +263,16 @@ describe("itemsToHtml", () => {
     expect(asked).toEqual([]);
   });
 
-  test("kinds that need a renderer frame draw nothing; a graph and goals draw as text", () => {
+  test("kinds that need a renderer frame draw the item's text, or nothing; a graph and goals draw as text", () => {
+    for (const kind of [
+      "text/html",
+      "image/svg+xml",
+      "application/vnd.acme.thing+json",
+      "audio/wav",
+    ])
+      expect(itemsToHtml([{ kind, data: "<b>", text: "a <beep>" }])).toBe(
+        '<pre class="pg-item pg-item-text">a &lt;beep&gt;</pre>',
+      );
     expect(itemsToHtml([{ kind: "text/html", data: "<script>x</script>" }])).toBe("");
     expect(itemsToHtml([{ kind: "image/svg+xml", data: "<svg onload=x />" }])).toBe("");
     expect(itemsToHtml([{ kind: "application/vnd.acme.thing+json", data: {} }])).toBe("");

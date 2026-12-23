@@ -31,7 +31,7 @@ import { CANVAS_KIND, canvasData } from "./canvas-item.ts";
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
 import { freeze, member } from "./freeze.ts";
 import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
-import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, MAX_VENDOR_KIND_LENGTH } from "./kinds.ts";
+import { FRAMEWORK_KIND_PREFIX, MAX_VENDOR_KIND_LENGTH, MEDIA_TYPE, VENDOR_KIND } from "./kinds.ts";
 import {
   array,
   boolean,
@@ -205,6 +205,7 @@ export const TRACE_KIND = "application/vnd.playground.trace+json";
 export interface StepItem {
   kind: string;
   data: unknown;
+  text?: string | undefined;
   source?: Range | undefined;
 }
 
@@ -214,11 +215,11 @@ export interface Trace {
   more?: true | undefined;
 }
 
-/** What a step's item has besides its kind, data and source: nothing that names it, changes it or answers it. */
+/** What a step's item has besides its kind, data, text and source: nothing that names it, changes it or answers it. */
 const STEP_ITEM_REFUSES = ["id", "op", "ref", "actions", "tags"] as const;
 
 /**
- * An item of a step (D198): a kind, its data and the part of the document it is about, held to every
+ * An item of a step (D198): a kind, its data, its text and the part of the document it is about, held to every
  * check the item has alone (`checkItem`). It takes no `id`, `op`, `ref`, `actions` or `tags`, which
  * belong to an output's items, and is no trace and no file (a file is saved at the reader's press, and a
  * step's items are not the output's).
@@ -227,12 +228,13 @@ const stepItem: Schema<StepItem> = refine(
   object({
     kind: string({ maxLength: MAX_VENDOR_KIND_LENGTH }),
     data: unknown(),
+    text: optional(string()),
     source: optional(range),
   }),
   (it) => {
     const member = STEP_ITEM_REFUSES.find((name) => Object.hasOwn(it, name));
     if (member !== undefined)
-      return `a step's item has no ${member}: it is a kind, its data and its source`;
+      return `a step's item has no ${member}: it is a kind, its data, its text and its source`;
     if (it.kind === TRACE_KIND) return "a step holds no trace";
     if (it.kind === "application/vnd.playground.file+json")
       return "a step holds no file: a file is saved from an output's own items";
@@ -487,9 +489,15 @@ export const item = object({
   /** A later item with the same id replaces it (`op`). */
   id: optional(string({ maxLength: 256 })),
   op: optional(oneOf(["append", "replace", "clear"] as const)),
-  kind,
+  /** One of `KINDS`, a vendor's, or, for an item with `text`, a kind that a later version adds. */
+  kind: string({ pattern: MEDIA_TYPE, maxLength: MAX_VENDOR_KIND_LENGTH }),
   /** Fixed by the kind; checked by `checkItem`. */
   data: unknown(),
+  /**
+   * What stands for the item where its kind is not drawn, copied as text or stored as such (D211): on
+   * a page with no renderer for it, in Copy, in a static page, on a host older than the kind.
+   */
+  text: optional(string()),
   /** Server-side state the item stands for; released by `playground/release`. */
   ref: optional(string({ maxLength: 256 })),
   /** Buttons that send `playground/action` for this item (a prover's "apply this rule"). */
@@ -507,6 +515,8 @@ export function checkItem(value: unknown): Item | string {
   if (!item.check(value, "", issues))
     return issues.map((i) => `${i.path}: ${i.message}`).join("; ");
   const it = value as Item;
+  if (it.text === undefined && !is(kind, it.kind))
+    return `kind: ${it.kind} is no kind this version knows, and the item has no text in its place`;
   if (it.op === "clear") return it;
   const schema = (KINDS as Record<string, Schema<unknown>>)[it.kind];
   try {

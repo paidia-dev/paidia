@@ -11,5 +11,8 @@ export const FRAMEWORK_KIND_PREFIX = "application/vnd.playground.";
 /** A vendor's kind, `application/vnd.<vendor>.<name>+json`, of at most `MAX_VENDOR_KIND_LENGTH` characters. */
 export const VENDOR_KIND = /^application\/vnd\.[a-z][a-z0-9-]*\.[a-z][a-z0-9.-]*\+json$/;
 
-/** The longest name of a vendor's kind, in UTF-16 code units. */
+/** A media type, `type/subtype`: what an item's kind is, one that a later version adds too. */
+export const MEDIA_TYPE = /^[a-z]+\/[a-z0-9][a-z0-9.+-]*$/;
+
+/** The longest name of a vendor's kind, and of any item's, in UTF-16 code units. */
 export const MAX_VENDOR_KIND_LENGTH: number = 128;

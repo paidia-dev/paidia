@@ -17,7 +17,7 @@
  *   file              a line with its name (never its content)
  *   formula           its words
  *   trace             each step as a bold line (its place and title), then its items as blocks (D198)
- *   SVG, HTML, others a line naming the kind (no markup is copied)
+ *   SVG, HTML, others the item's `text` as a fenced block, else a line naming the kind (no markup is copied)
  */
 import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
 import { applyItems } from "../protocol/items.ts";
@@ -100,7 +100,7 @@ function one(item: Item): string {
         )
         .join("\n");
     case "image/svg+xml":
-      return "*(an image)*";
+      return item.text ? fenced(item.text, "text") : "*(an image)*";
     case "image/png":
     case "image/jpeg":
     case "image/webp": {
@@ -130,7 +130,7 @@ function one(item: Item): string {
     case "application/vnd.playground.canvas+json":
       return `*(a canvas: ${inline((item.data as KindData<"application/vnd.playground.canvas+json">).alt)})*`;
     default:
-      return `*(an output of kind ${inline(item.kind)})*`;
+      return item.text ? fenced(item.text, "text") : `*(an output of kind ${inline(item.kind)})*`;
   }
 }
 

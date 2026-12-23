@@ -6,7 +6,7 @@
  * Only text and ANSI (as classes), code, tables, diagnostics, verdicts and
  * trees are drawn: kinds whose HTML is made of escaped text and fixed tags.
  * `text/html` and SVG need a renderer frame (D13), so they, and a package's
- * own kinds, draw nothing; a graph and goals draw as the text `itemsToText` gives (a goal's
+ * own kinds, draw the item's `text` (D211), or nothing without one; a graph and goals draw as the text `itemsToText` gives (a goal's
  * tags as nothing). An image of pixels (D168) is an `<img>` of the file the caller wrote for it
  * (`imageUrl`), and its `alt` as text without one: the address is the caller's, never the item's.
  * A file (D194) is its name: the page that draws the item saves it. A formula is MathML written from
@@ -395,8 +395,10 @@ function itemHtml(
       return `<p class="pg-item pg-item-canvas">${escapeText(alt)}</p>`;
     }
     default:
-      // SVG, HTML, or a package's own kind: a renderer frame draws it.
-      return "";
+      // SVG, HTML, a package's own kind or one of a later version: a frame draws it, or nothing.
+      return item.text
+        ? `<pre class="pg-item pg-item-text">${preText(escapeText(item.text))}</pre>`
+        : "";
   }
 }
 

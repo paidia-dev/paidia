@@ -1144,6 +1144,7 @@ pointer's last place.
 interface Item {
   kind: string;            // below
   data: unknown;           // shape fixed by kind
+  text?: string;           // what stands for the item where its kind is not drawn or copied; below
   id?: string;             // a later item with the same id replaces it
   op?: "append" | "replace" | "clear";   // default append; clear removes the item with this id
   ref?: string;            // server-side state this item stands for (§5.2 release)
@@ -1163,6 +1164,13 @@ the document, and a position in the document marks the output. A mapping or node
 for the ranges of its ancestors.
 
 The host validates every item, and treats every string as text, never as markup.
+
+**A text in place of a kind (D211).** Any item may carry `text`: plain text with what the item says. The
+host shows it where it does not draw the kind: a kind of your own with no renderer that may run, HTML and
+SVG in a page that has no script, a copy as text, a page as Markdown. An item of a kind that the host does
+not know, a media type of at most 128 characters that a later version adds, is refused without `text`
+and shown as its `text` with it. Where the host draws the kind, or prints it as text itself (a table), it does
+not show `text`: say in it nothing that the item does not.
 
 **What a program prints is one text** (D177). A `text/x-ansi` item joins the item right before it
 when both have the same `stream` and neither has a member beside `kind`, `data` and
@@ -1216,8 +1224,8 @@ decoration. `width` and `height`, whole CSS pixels from 1 to 65,535 (`MAX_IMAGE_
 the host keeps for the image before it is decoded: send both or neither, in the image's own
 proportions, so that nothing moves. An image drawn at twice the density has half its pixels as its
 box. Prefer SVG for what is drawn from shapes and text (a plot, a diagram): it is sharp at any size
-and follows the page's colours. A host that does not list a kind in `kinds` (§4.1) is sent
-`text/plain` instead.
+and follows the page's colours. Give the item a `text` for a host that does not
+list the kind in `kinds` (§4.1), or send that host `text/plain`.
 
 **Files for the reader (D194).** `base64` is the file, as an image's is: at most 12,582,912
 characters (`MAX_FILE_DATA_LENGTH`), 9 MiB of file. The host shows the name, the size and a button,
@@ -1282,7 +1290,7 @@ stepping, `playground/step` of §5.2.1, which asks the language server to check 
   an item's `source`, and no longer once the code is edited. Where the editor cannot mark (`editor="plain"`, which is a
   text field, and `"none"`), the range is not shown;
 - `items` are at most 16 (`MAX_STEP_ITEMS`) items of any kind but a trace and a file, each with `kind`, `data` and perhaps
-  `source`, and none of `id`, `op`, `ref`, `actions` or `tags`. Each is held to the checks it has alone, a table to its
+  `text` and `source`, and none of `id`, `op`, `ref`, `actions` or `tags`. Each is held to the checks it has alone, a table to its
   limits, a formula to its list: a step with one that breaks them refuses the whole item. A kind of a package's own
   passes as elsewhere.
 
@@ -1318,7 +1326,7 @@ search. The items' ops are applied first. Then:
 | verdicts | `ok name` and `FAIL name: message` |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
 | goals | for each goal, its name on a line if it has one, a line `names : type` for each hypothesis, `====`, the conclusion; a blank line between goals. Tags print as nothing. |
-| an image, a file, a canvas, a web page, a kind of your own | nothing |
+| an image, a file, a canvas, a web page, a kind of your own or one the host does not know | its `text` as a line or lines, or nothing without one |
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
@@ -1517,6 +1525,7 @@ none. Each later addition adds its row.
 | a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |
+| a text for an item | `text?` of an item and of a step's item (§5.3) | none | shows the item as before, and refuses one of a kind it does not know | sends none |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before |
 
 ## 8. The wire to a remote

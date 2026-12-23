@@ -2,7 +2,7 @@
  * The Copy control (docs/plan.md D91, D143): the reader's press puts the code on the clipboard,
  * or, for a control that stands for an output (`<paidia-control name="copy" output="…">`), the
  * output's text, or the text of the part, of the group's outputs or of the names given (D174):
- * `itemsToText`, where an HTML, Markdown, image or site kind gives nothing, but a table as CSV
+ * `itemsToText`, where an HTML, image or site kind gives the item's `text` or nothing, but a table as CSV
  * (`data/csv.ts`, D194), with no terminal control left in it (`clean`). It is disabled while there is
  * no such text. A press that copied says "Copied" (`copied`) for `ACKNOWLEDGED_MS`, in the button and
  * once in the playground's live region. It loads when a toolbar, a `<paidia-control name="copy">` or a `commandfor` button with

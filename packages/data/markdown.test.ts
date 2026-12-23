@@ -80,6 +80,11 @@ describe("items as Markdown (D65)", () => {
     );
   });
 
+  it("copies the text of an item whose kind has no Markdown (D211)", () => {
+    for (const kind of ["image/svg+xml", "text/html", "audio/wav"])
+      expect(itemsToMarkdown([{ kind, data: "<b>", text: "a beep" }])).toBe("```text\na beep\n```");
+  });
+
   it("applies ops first, and fences text that holds backticks with a longer fence", () => {
     expect(
       itemsToMarkdown([

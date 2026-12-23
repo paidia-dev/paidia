@@ -52,6 +52,7 @@ const items = HOSTILE.flatMap((text) => [
   { kind: "application/vnd.playground.file+json", data: { name: text, base64: "" } },
   { kind: "text/html", data: text },
   { kind: "image/svg+xml", data: text },
+  { kind: "audio/wav", data: text, text },
   {
     kind: "application/vnd.playground.trace+json",
     data: {
@@ -290,6 +291,29 @@ test("an image of pixels has its box before it decodes, its name, and its text w
   await show([]);
   await expect(page.getByRole("img")).toHaveCount(0);
   expect(await held()).toBe(0);
+});
+
+test("an item whose kind nothing here draws shows its text, in the pane and in a page without scripts (D211)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const wave = { kind: "audio/wav", data: "", text: `a beep\n${HOSTILE[1]}` };
+  const own = { kind: "application/vnd.acme.sound+json", data: {}, text: "a hum" };
+  await servePage(
+    page,
+    `${FULL}/kinds.html`,
+    `<!doctype html><html lang="en"><head><title>Kinds</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output><div id="static">${itemsToHtml([wave, own])}</div></main></body></html>`,
+  );
+  await openPage(page, `${FULL}/kinds.html`);
+  await expect(page.locator("#static > .pg-item-text")).toHaveText([wave.text, own.text]);
+  await page.evaluate(
+    (items) => {
+      (document.querySelector("paidia-output") as HTMLElement & { items: object[] }).items = items;
+    },
+    [wave, own],
+  );
+  const pane = page.locator("paidia-output");
+  await expect(pane.locator(".pg-item-text")).toHaveText([wave.text, own.text]);
+  await expect(pane.locator(".pg-item-unknown, img")).toHaveCount(0);
 });
 
 test("a long table is in pages and sorts by its heads, by pointer and by key; a short one has neither (D194)", {

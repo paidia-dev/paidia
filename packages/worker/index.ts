@@ -111,10 +111,9 @@ export interface HostInfo {
   /** The features the host named: a worker asks for nothing it did not. */
   features: readonly string[];
   /**
-   * The item kinds the host renders (`initialize`'s `kinds`, docs/protocol.md §4.1): send an item
-   * of another kind only where its output says what the host shows instead (§5.3), and a kind of
-   * the protocol's additions (the goals kind, say) only when the host lists it. None when the
-   * host's list was not valid.
+   * The item kinds the host renders (`initialize`'s `kinds`, docs/protocol.md §4.1). An item of
+   * another kind shows its `text` (§5.3); one without a text, send only when the host lists its kind
+   * or your package has a renderer for it. None when the host's list was not valid.
    */
   kinds: readonly string[];
   /** The language the page shows its interface in (LSP's `initialize.locale`), if it gave one. */

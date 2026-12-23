@@ -183,9 +183,10 @@ would not load.
 - Send a still image. An animated PNG or WebP plays, and the reader cannot stop it.
 - A page draws at most 64 Mi pixels in one image and 128 Mi in one output; the reader gets the `alt`
   of any other. Write a plot at the size it is read at.
-- An older host does not list these kinds: check `ctx.host.kinds`, and send `text/plain` where the
-  kind is missing. An output that names an image kind in its `kinds` names `text/plain` too, and its
-  package needs a host that knows the kind: an older one refuses the manifest.
+- **Give the item a `text`** (D211, protocol §5.3), as any item whose kind is no text: what it says, in
+  plain text. A host that does not know the kind shows it, a copy as text and a page without scripts
+  have it, and so do kinds of your own where no renderer may run. An output that names an image kind in
+  its `kinds` names `text/plain` too, so that an older host still has a kind for it.
 
 **Formulas** (D194, protocol §5.3). A symbolic result reads best as a formula: send MathML as
 `application/mathml+xml` with `{ mathml, alt }`. Many libraries write it (SymPy's

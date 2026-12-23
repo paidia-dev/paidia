@@ -843,6 +843,12 @@
     overflow-wrap: break-word;
     overflow-x: auto;
   }
+  /* The text of an item that nothing here draws (D211), as any other text. */
+  .pg-item-custom > .pg-item-text {
+    margin: 0;
+    font: inherit;
+    white-space: inherit;
+  }
   .pg-item-frame:last-child .pg-item:last-child {
     margin-bottom: 0;
   }

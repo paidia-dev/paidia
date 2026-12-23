@@ -92,8 +92,8 @@ function printed(item: Item): string {
         )
         .join("");
     default:
-      // An image, a file, HTML, or a package's own kind: no text form.
-      return "";
+      // An image, a file, HTML, a package's own kind or one of a later version: its `text`, if any.
+      return item.text ? line(item.text) : "";
   }
 }
 

@@ -9,7 +9,7 @@
  * `moveBefore()`.
  */
 import { type Drawing, drawInFrame } from "../../kernel/index.ts";
-import type { Range } from "../../protocol/index.ts";
+import type { Item, Range } from "../../protocol/index.ts";
 import { h, setText } from "../dom.ts";
 import { tokensAt } from "../tokens.ts";
 import { type DrawnPage, drawPage } from "./drawn-page.ts";
@@ -28,7 +28,15 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
   /** The same, while it is a page. */
   let page: DrawnPage | undefined;
   let note: HTMLElement | undefined;
-  let key: { data: unknown; kind: string; language: string | undefined; words: string } | undefined;
+  let key:
+    | {
+        data: unknown;
+        kind: string;
+        text: string | undefined;
+        language: string | undefined;
+        words: string;
+      }
+    | undefined;
   let links: { linked: Range[]; marked: Range[] } = { linked: [], marked: [] };
   let destroyed = false;
 
@@ -39,22 +47,20 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
     note = undefined;
   }
 
-  /** The item's text alternative: what the page says in place of a frame. */
-  function say(text: string): void {
+  /** In place of a frame: the item's own `text` (D211), or without one what the page says of it. */
+  function say(item: Item, words: string): void {
     note?.remove();
-    note = h("p", { class: "pg-item-unknown" });
-    setText(note, text);
+    note = item.text
+      ? h("pre", { class: "pg-item-text", part: "item-text" })
+      : h("p", { class: "pg-item-unknown" });
+    setText(note, item.text || words);
     box.append(note);
   }
 
-  async function open(
-    item: { kind: string; data: unknown },
-    c: ItemCtx,
-    mine: object,
-  ): Promise<void> {
+  async function open(item: Item, c: ItemCtx, mine: object): Promise<void> {
     const t = c.translator;
     // A frame that loaded a second document, or reported another policy, is gone (D105).
-    const onRemoved = () => say(t("couldNotDraw", { message: item.kind }));
+    const onRemoved = () => say(item, t("couldNotDraw", { message: item.kind }));
     if (item.kind === PAGE) {
       drawing = page = drawPage(box, String(item.data), c, onRemoved);
       drawing.links(links);
@@ -70,7 +76,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
           .catch(() => undefined);
     if (destroyed || key !== mine) return;
     if (!module) {
-      say(c.translator("needsRenderer", { kind: item.kind }));
+      say(item, c.translator("needsRenderer", { kind: item.kind }));
       return;
     }
     // The kernel opens the frame once the catalogue gives its document (D88, D111).
@@ -96,11 +102,15 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
       const next = {
         data: item.data,
         kind: item.kind,
+        text: item.text,
         language: ctx.language,
         words: `${t.lang}\0${t.dir}\0${ctx.title}`,
       };
       const other =
-        key?.kind !== next.kind || key.language !== next.language || key.words !== next.words;
+        key?.kind !== next.kind ||
+        key.text !== next.text ||
+        key.language !== next.language ||
+        key.words !== next.words;
       if (page && !other) {
         if (key?.data !== next.data) page.show(String(next.data));
         key = next;
