@@ -99,6 +99,7 @@
   "pressRun": "Druk Voer uit.",
   "nothingToShow": "Niks om te wys nie.",
   "outdated": "Hierdie afvoer is dalk verouderd.",
+  "finishedIn": "Klaar in {time}",
   "errorStream": "Foutuitvoer:",
   "layingOutGraph": "Lê die grafiek uit…",
   "downloadSvg": "Laai SVG af",

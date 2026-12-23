@@ -99,6 +99,7 @@
   "pressRun": "Preme Exsequere.",
   "nothingToShow": "Nihil ostendendum.",
   "outdated": "Hic exitus fortasse iam non recens est.",
+  "finishedIn": "Perfectum: {time}",
   "errorStream": "Exitus errorum:",
   "layingOutGraph": "Graphum disponitur…",
   "downloadSvg": "SVG deprome",

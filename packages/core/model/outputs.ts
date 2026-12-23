@@ -98,6 +98,8 @@ interface OutState {
   /** The step a worker announced, while running. */
   step?: string;
   startedAt?: number;
+  /** How long the last run that a worker answered took (D191). */
+  ms?: number;
 }
 
 const DEBOUNCE_MS = 500;
@@ -382,6 +384,7 @@ export function snapshotOf(me: Parts, id: string): OutputSnapshot {
     ...(o?.documentHash === undefined ? {} : { documentHash: o.documentHash }),
     ...(o?.foreign ? { foreign: true } : {}),
     ...(o?.error === undefined ? {} : { error: o.error }),
+    ...(o?.ms === undefined || o.status === "running" ? {} : { ms: o.ms }),
   };
 }
 
@@ -673,6 +676,7 @@ async function produce(
   delete state.error;
   delete state.step;
   delete state.stopped;
+  if (fresh) delete state.ms;
   state.startedAt = Date.now();
   state.code = me.model.code;
   state.firstLine = doc.firstLine;
@@ -785,6 +789,10 @@ async function produce(
       why: makeWhy(me, by, admitted),
       signal,
       during,
+      // Of a run, not of an item's action.
+      took: (ms: number) => {
+        if (fresh && !signal.aborted) state.ms = Math.ceil(ms);
+      },
       ...(limit === undefined ? {} : { timeoutMs: limit }),
     };
     const result = extra.action

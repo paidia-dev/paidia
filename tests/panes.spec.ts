@@ -835,6 +835,58 @@ test("a group is one pane with one Run, a named section for each output", {
   expect(await isIn(group, "empty")).toBe(false);
 });
 
+test("where the site asks, the last line of a pane says how long its runs took (D191)", async ({
+  page,
+}) => {
+  const script =
+    'import { configure } from "./element/define.js"; configure({ showRunTime: true });';
+  await serveFile(page, `${FULL}/timed.js`, "text/javascript", script);
+  await servePage(
+    page,
+    `${FULL}/timed.html`,
+    partsPage(
+      "out hello",
+      'tabs="run tree"',
+      '<paidia-output id="group" for="p" output="result"></paidia-output>',
+      '<paidia-output id="part" for="p" output="run.stdout"></paidia-output>',
+      '<script type="module" src="./timed.js"></script>',
+    ),
+  );
+  await openPage(page, `${FULL}/timed.html`);
+  const times = page.locator('[part="run-time"]');
+  const run = page.locator("#p .pg-run");
+  await expect(page.locator("#group")).toContainText("Press Run.");
+  await expect(times).toHaveCount(0);
+  await run.click();
+  // One line for each pane, a group's too, after all its items.
+  const said = /^Finished in [\d.,]+ m?s$/;
+  await expect(times).toHaveText([said, said, said]);
+  for (const time of await times.all())
+    expect(await time.evaluate((e) => e.nextElementSibling)).toBeNull();
+  // The run's own time: the engine's start, which this press waited for, is not in it.
+  const ms = await page.evaluate(() => {
+    type Timed = HTMLElement & { playground: { output(id: string): { ms?: number } } };
+    return (document.querySelector("#p") as Timed).playground.output("run").ms;
+  });
+  expect(ms).toBeGreaterThan(0);
+  expect(ms).toBeLessThan(1000);
+  // An output that waits for a Refresh is not Run's, and a run that failed took no time to speak of.
+  await page.locator("#p").getByRole("tab", { name: "Tree" }).click();
+  await expect(page.locator("#p").locator('[part="run-time"]')).toHaveCount(0);
+  await page.locator("#p .cm-content").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("fail no paper");
+  await run.click();
+  await expect(page.locator("#group")).toContainText("Could not run: no paper");
+  await expect(page.locator("#group").locator('[part="run-time"]')).toHaveText("");
+  // A part the run left empty says that first.
+  await page.locator("#p .cm-content").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("quiet");
+  await run.click();
+  await expect(page.locator("#part .pg-output")).toHaveText(/^Nothing to show\.Finished in /);
+});
+
 test("the page's copy of a group stays until its sections' items can be drawn, or an output runs (D86)", async ({
   page,
 }) => {

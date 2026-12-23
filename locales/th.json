@@ -99,6 +99,7 @@
   "pressRun": "กด “เรียกใช้”",
   "nothingToShow": "ไม่มีอะไรให้แสดง",
   "outdated": "เอาต์พุตนี้อาจไม่เป็นปัจจุบัน",
+  "finishedIn": "เสร็จใน {time}",
   "errorStream": "เอาต์พุตข้อผิดพลาด:",
   "layingOutGraph": "กำลังจัดวางกราฟ…",
   "downloadSvg": "ดาวน์โหลด SVG",

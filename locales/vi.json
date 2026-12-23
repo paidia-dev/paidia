@@ -99,6 +99,7 @@
   "pressRun": "Hãy bấm Chạy.",
   "nothingToShow": "Không có gì để hiển thị.",
   "outdated": "Đầu ra này có thể đã lỗi thời.",
+  "finishedIn": "Hoàn tất trong {time}",
   "errorStream": "Đầu ra lỗi:",
   "layingOutGraph": "Đang bố trí đồ thị…",
   "downloadSvg": "Tải xuống SVG",

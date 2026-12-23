@@ -99,6 +99,7 @@
   "pressRun": "Naciśnij Uruchom.",
   "nothingToShow": "Nie ma nic do pokazania.",
   "outdated": "Ten wynik może być nieaktualny.",
+  "finishedIn": "Czas wykonania: {time}",
   "errorStream": "Wyjście błędów:",
   "layingOutGraph": "Rozmieszczanie grafu…",
   "downloadSvg": "Pobierz SVG",

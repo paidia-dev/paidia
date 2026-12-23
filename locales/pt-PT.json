@@ -99,6 +99,7 @@
   "pressRun": "Prima Executar.",
   "nothingToShow": "Nada para mostrar.",
   "outdated": "Esta saída pode estar desatualizada.",
+  "finishedIn": "Concluído em {time}",
   "errorStream": "Saída de erro:",
   "layingOutGraph": "A calcular a disposição do grafo…",
   "downloadSvg": "Transferir SVG",

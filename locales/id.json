@@ -99,6 +99,7 @@
   "pressRun": "Tekan Jalankan.",
   "nothingToShow": "Tidak ada yang bisa ditampilkan.",
   "outdated": "Output ini mungkin tidak lagi mutakhir.",
+  "finishedIn": "Selesai dalam {time}",
   "errorStream": "Output kesalahan:",
   "layingOutGraph": "Menata graf…",
   "downloadSvg": "Unduh SVG",

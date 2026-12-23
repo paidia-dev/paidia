@@ -309,6 +309,11 @@ names a package declares (D174):
 - What a playground asks its reader (whether to send the code to your remote, a line the program waits
   for) it asks once: in the pane whose Run was pressed, else in its own, else in a `<paidia-output>`
   the reader can see.
+- `configure({ showRunTime: true })` puts a line below what Run produced: "Finished in 38 ms". It is the
+  run's own time, from its turn to the answer of its worker: the engine's download and start, the runs
+  that went before and the time the program waited for a line from the reader are not in it. A pane of
+  several outputs says the sum. It is what one run took on the reader's machine, printing included, and
+  no benchmark. `pg.output("run").ms` has it on every site (D191).
 - Not every package declares parts or groups. `pg.language` lists the names of one that does: each
   output's `parts`, and `groups`. `snapshot` of a pane is the whole output's; `partItems()` of
   `@paidia/core/items` gives a part's items.

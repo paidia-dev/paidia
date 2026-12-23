@@ -99,6 +99,7 @@
   "pressRun": "Натисніть «Запустити».",
   "nothingToShow": "Немає чого показати.",
   "outdated": "Можливо, це виведення застаріло.",
+  "finishedIn": "Готово за {time}",
   "errorStream": "Вивід помилок:",
   "layingOutGraph": "Побудова графа…",
   "downloadSvg": "Завантажити SVG",

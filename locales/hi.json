@@ -99,6 +99,7 @@
   "pressRun": "चलाएँ दबाएँ।",
   "nothingToShow": "दिखाने के लिए कुछ नहीं है।",
   "outdated": "यह आउटपुट अब पुराना हो सकता है।",
+  "finishedIn": "{time} में पूरा हुआ",
   "errorStream": "त्रुटि आउटपुट:",
   "layingOutGraph": "ग्राफ़ व्यवस्थित किया जा रहा है…",
   "downloadSvg": "SVG डाउनलोड करें",

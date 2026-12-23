@@ -99,6 +99,7 @@
   "pressRun": "请按“运行”。",
   "nothingToShow": "没有可显示的内容。",
   "outdated": "此输出可能已过时。",
+  "finishedIn": "用时 {time}",
   "errorStream": "错误输出：",
   "layingOutGraph": "正在计算图的布局…",
   "downloadSvg": "下载 SVG",

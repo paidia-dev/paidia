@@ -99,6 +99,7 @@
   "pressRun": "Нажмите «Запустить».",
   "nothingToShow": "Показывать нечего.",
   "outdated": "Возможно, этот вывод устарел.",
+  "finishedIn": "Готово за {time}",
   "errorStream": "Вывод ошибок:",
   "layingOutGraph": "Построение графа…",
   "downloadSvg": "Скачать SVG",

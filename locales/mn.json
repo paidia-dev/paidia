@@ -99,6 +99,7 @@
   "pressRun": "Ажиллуулах товчийг дарна уу.",
   "nothingToShow": "Харуулах зүйл алга.",
   "outdated": "Энэ гаралт хуучирсан байж магадгүй.",
+  "finishedIn": "{time} хугацаанд дууссан",
   "errorStream": "Алдааны гаралт:",
   "layingOutGraph": "Графыг байрлуулж байна…",
   "downloadSvg": "SVG татах",

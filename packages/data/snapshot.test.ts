@@ -70,9 +70,10 @@ describe("validateSnapshot", () => {
 });
 
 describe("toStorable", () => {
-  it("is the snapshot without the run and the final flag", () => {
+  it("is the snapshot without the run, its time and the final flag", () => {
     const detail: ItemsDetail = {
       ...snapshot(),
+      ms: 12,
       run: { id: "r1", by: "reader", trigger: "run" },
       final: true,
     };

@@ -99,6 +99,7 @@
   "pressRun": "Ýttu á Keyra.",
   "nothingToShow": "Ekkert til að sýna.",
   "outdated": "Þetta úttak gæti verið úrelt.",
+  "finishedIn": "Lokið á {time}",
   "errorStream": "Villuúttak:",
   "layingOutGraph": "Raðar upp grafinu…",
   "downloadSvg": "Sækja SVG",

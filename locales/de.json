@@ -99,6 +99,7 @@
   "pressRun": "Drücken Sie „Ausführen“.",
   "nothingToShow": "Nichts anzuzeigen.",
   "outdated": "Diese Ausgabe ist möglicherweise veraltet.",
+  "finishedIn": "Fertig in {time}",
   "errorStream": "Fehlerausgabe:",
   "layingOutGraph": "Graph wird angeordnet…",
   "downloadSvg": "SVG herunterladen",

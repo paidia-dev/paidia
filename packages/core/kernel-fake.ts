@@ -82,7 +82,11 @@ function byRows(engine: Told) {
         params,
         (items: Item[]) => hand(METHOD.items)({ request: 1, items }),
         options.signal,
-        { timeoutMs, onStep: (step: string) => hand(METHOD.progress)({ request: 1, step }) },
+        {
+          timeoutMs,
+          onStep: (step: string) => hand(METHOD.progress)({ request: 1, step }),
+          took: options.took,
+        },
       );
     },
     tell: (row: Method, params: unknown): void => peer().tell(row, params),

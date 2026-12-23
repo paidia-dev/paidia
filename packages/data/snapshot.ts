@@ -78,6 +78,12 @@ export interface OutputSnapshot {
    */
   foreign?: boolean;
   error?: { code: string; message: string; step?: string; ms?: number };
+  /**
+   * How long the run that gave the items took, in whole ms (D191): from its turn to its worker's
+   * answer, so without the engine's start, the runs before it and the time it waited for the reader.
+   * There once the worker answered; never in a stored snapshot (`toStorable`).
+   */
+  ms?: number;
 }
 
 /** Who started a run. */
@@ -104,7 +110,7 @@ export interface RunResult {
   outputs: Record<string, OutputSnapshot>;
 }
 
-/** The snapshot alone: without `run` and `final`, and nothing else. */
+/** The snapshot a host stores: without `run`, `final` and `ms`, and nothing else. */
 export function toStorable(detail: OutputSnapshot | ItemsDetail): OutputSnapshot {
   return {
     snapshot: 1,

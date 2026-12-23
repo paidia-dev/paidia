@@ -38,7 +38,12 @@
     padding-top: var(--pg-space-1, var(--pgd-space-1));
     min-height: 0;
   }
+  .pg-sections > .pg-took {
+    margin: 0;
+    padding: 0 var(--pg-pad, var(--pgd-pad)) var(--pg-space-3, var(--pgd-space-3));
+  }
   .pg-sections.pg-bare > .pg-dated,
+  .pg-sections.pg-bare > .pg-took,
   .pg-sections.pg-bare > .pg-sections-head > *,
   .pg-sections.pg-bare > .pg-section > .pg-section-title {
     padding-inline: 0;

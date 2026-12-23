@@ -99,6 +99,7 @@
   "pressRun": "«اجرا» را بزنید.",
   "nothingToShow": "چیزی برای نمایش نیست.",
   "outdated": "این خروجی ممکن است به‌روز نباشد.",
+  "finishedIn": "در {time} تمام شد",
   "errorStream": "خروجی خطا:",
   "layingOutGraph": "در حال چیدمان گراف…",
   "downloadSvg": "دانلود SVG",

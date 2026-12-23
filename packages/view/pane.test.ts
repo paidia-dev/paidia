@@ -5,6 +5,8 @@
  */
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Playground } from "../core/facade.ts";
+import { createTranslator } from "../core/i18n.ts";
+import { configure } from "../kernel/index.ts";
 import type { Item } from "../protocol/index.ts";
 import type { ItemEnv } from "./item.ts";
 import { createPane, type Pane, type PaneOptions } from "./pane.ts";
@@ -65,7 +67,13 @@ class FakeNode {
 beforeEach(() => {
   entries.length = 0;
   const make = () => new FakeNode();
-  vi.stubGlobal("document", { createElement: make, createComment: make, createTextNode: make });
+  vi.stubGlobal("document", {
+    createElement: make,
+    createComment: make,
+    createTextNode: make,
+    addEventListener: () => {},
+  });
+  vi.stubGlobal("addEventListener", () => {});
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -77,10 +85,11 @@ function rig() {
   let items: Item[] = [];
   let status = "idle";
   let since = 0;
+  let ms: number | undefined;
   let pane: Pane;
   const pg = {
     shown: () => () => {},
-    output: () => ({ items: [...items], status }),
+    output: () => ({ items: [...items], status, ms }),
     isLive: () => false,
     outputs: [{ id: "run", title: "Output", triggers: ["run"] }],
     state: { stale: [], engine: "ready" },
@@ -89,7 +98,7 @@ function rig() {
   } as unknown as Playground;
   return {
     /** A new pane, as when its tab is selected, with the page's copy: whether that shows, and the pane's words. */
-    open(only: Pick<PaneOptions, "chrome" | "items"> = {}) {
+    open(only: Partial<Pick<PaneOptions, "chrome" | "items" | "timed" | "translator">> = {}) {
       const translator = () => ((key: string) => key) as never;
       pane = createPane({ pg, output: "run", translator, ...only });
       const nodes = (pane.root as unknown as FakeNode).childNodes;
@@ -97,10 +106,12 @@ function rig() {
       slot.dispatch("slotchange");
       return () => ({ copy: !slot.hidden, words: nodes.map((n) => n.textContent).join("") });
     },
-    show(next: Item[], as = "ok") {
+    last: () => (pane.root as unknown as FakeNode).childNodes.at(-1),
+    show(next: Item[], as = "ok", took?: number) {
       if (as === "running" && status !== "running") since = Date.now();
       items = next;
       status = as;
+      ms = took;
       pane.update();
     },
   };
@@ -129,6 +140,30 @@ test("the views of a part's pane count over the items it shows, not the output's
   show(items);
   expect(entries.map((entry) => entry.item)).toEqual([items[1]]);
   expect(entries[0]?.env.items()).toEqual([items[1]]);
+});
+
+test("where the site asks, the last line of a pane says how long the run took, and has its place before (D191)", () => {
+  configure({ showRunTime: true });
+  const translator = () => createTranslator("en");
+  const { open, show, last } = rig();
+  open({ translator });
+  expect(last()?.getAttribute("part")).toBeNull();
+  for (const [ms, said] of [
+    [38, "38 ms"],
+    [1234, "1.2 s"],
+    [59_960, "1 min 0 s"],
+    [65_000, "1 min 5 s"],
+  ] as const) {
+    show([image("a")], "running");
+    expect([last()?.getAttribute("part"), last()?.textContent]).toEqual(["run-time", ""]);
+    show([image("a"), image("b")], "ok", ms);
+    expect(last()?.textContent).toBe(`Finished in ${said}`);
+  }
+  show([], "error", 5);
+  expect(last()?.textContent).toBe("");
+  configure({ showRunTime: false });
+  show([], "ok", 5);
+  expect(last()?.getAttribute("part")).toBeNull();
 });
 
 test("an output that ran shows the page's copy no more: an empty run, another tab, a reset", () => {

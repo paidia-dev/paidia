@@ -99,6 +99,7 @@
   "pressRun": "Druk op Uitvoeren.",
   "nothingToShow": "Niets om te tonen.",
   "outdated": "Deze uitvoer is mogelijk verouderd.",
+  "finishedIn": "Klaar in {time}",
   "errorStream": "Foutuitvoer:",
   "layingOutGraph": "Graaf indelen…",
   "downloadSvg": "SVG downloaden",

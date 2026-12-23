@@ -1105,7 +1105,7 @@ Text and ANSI carry their own line breaks; every other form is whole lines. `val
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
 `toStorable` are in `packages/data` (`@paidia/core/data`, or `@paidia/data` alone). An
 `OutputSnapshot` is one output's items and status (`OutputStatus`), with `foreign: true` where foreign
-code or a foreign package gave the items (a `RunResult` is the run's `RunInfo` and its snapshots by output; a `CodeRange` is a range of the reader's code, or of a `HiddenPart`, `setup` or `prelude`, with offsets
+code or a foreign package gave the items and, in the page of the run alone, `ms`, how long the run took (a `RunResult` is the run's `RunInfo` and its snapshots by output; a `CodeRange` is a range of the reader's code, or of a `HiddenPart`, `setup` or `prelude`, with offsets
 and positions; a `RangeInput` is one with either); `validateSnapshot`
 gives a `SnapshotCheck` and `toStorable` drops what a stored snapshot may not hold. `Fallback` is
 why a package's first variant did not run: the site left it out (`excluded`), a requirement does not hold (`unmet`, with `requires`

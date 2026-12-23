@@ -99,6 +99,7 @@
   "pressRun": "اضغط «تشغيل».",
   "nothingToShow": "لا شيء للعرض.",
   "outdated": "قد يكون هذا المخرج قديمًا.",
+  "finishedIn": "اكتمل خلال {time}",
   "errorStream": "مخرجات الخطأ:",
   "layingOutGraph": "جارٍ ترتيب الرسم البياني…",
   "downloadSvg": "تنزيل SVG",

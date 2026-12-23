@@ -774,6 +774,11 @@ export const API: ElementApi[] = [
         "",
         "What a run that takes over 3 seconds does, in the place of `outdated` (docs/plan.md D188).",
       ),
+      m(
+        "run-time",
+        "",
+        "The line below an output that says how long its run took, where the site asks for it (`configure({ showRunTime: true })`, docs/plan.md D191).",
+      ),
       m("remote", "", "The question whether the code may go to the site's remote, in an output."),
       m("remote-text", "", "Its words, with the host's name."),
       m("remote-send", "", "Its button that agrees and runs."),
@@ -1030,6 +1035,11 @@ export const API: ElementApi[] = [
         "running",
         "",
         "What a run that takes over 3 seconds does, in the place of `outdated` (docs/plan.md D188).",
+      ),
+      m(
+        "run-time",
+        "",
+        "The line below an output that says how long its run took, where the site asks for it (`configure({ showRunTime: true })`, docs/plan.md D191).",
       ),
       m("remote", "", "The question whether the code may go to the site's remote, in an output."),
       m("remote-text", "", "Its words, with the host's name."),

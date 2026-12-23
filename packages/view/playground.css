@@ -632,6 +632,12 @@
   .pg-bare > .pg-dated {
     margin-top: 2px;
   }
+  .pg-took {
+    margin: var(--pg-space-2, var(--pgd-space-2)) 0 0;
+    color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    min-height: 1lh;
+  }
   .pg-status-failed,
   .pg-status-timeout,
   .pg-output .pg-status-failed,

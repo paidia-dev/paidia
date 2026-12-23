@@ -36,6 +36,7 @@ import {
   type PaneOptions,
   type Said,
   startRegions,
+  timeLine,
   viewsWait,
 } from "./pane.ts";
 import type { PaneSubject } from "./pane-toolbar.ts";
@@ -136,7 +137,9 @@ function narrowed(options: Omit<PaneOptions, "output" | "items">, one: Shown): P
     output: one.output,
     name: options.name ?? nameOf(one),
     items: one.items,
+    timed: false,
   });
+  const time = options.timed === false ? undefined : timeLine(options, [one.output]);
   set(its.root, "data-parts", one.parts?.map((part) => part.id).join(" "));
   // Not for a live region to say: it is what is missing, not what came.
   const hint = h("p", { class: "pg-placeholder", part: "placeholder", "aria-live": "off" });
@@ -144,6 +147,7 @@ function narrowed(options: Omit<PaneOptions, "output" | "items">, one: Shown): P
     setText(hint, translator()("nothingToShow"));
     if (!its.empty) hint.remove();
     else if (!hint.parentNode) its.root.append(hint);
+    time?.draw(its.root);
   };
   const update = () => {
     its.update();
@@ -184,6 +188,10 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
     slot,
   );
   const line = paneLine();
+  const time = timeLine(
+    options,
+    shown.map((one) => one.output),
+  );
   const regions = startRegions(root, options);
   /** The lines said once for all: copies, for a section draws its own again. */
   const lines = keyedList<HTMLElement>(
@@ -204,6 +212,7 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
       {
         pg,
         translator,
+        timed: false,
         redrawn: () => draw(),
         ...(chrome && { chrome }),
         ...(owner && { owner }),
@@ -277,6 +286,7 @@ function sectioned(options: ArrangedOptions, shown: readonly Shown[]): Pane {
       // "Press Run" alone needs no title: nothing else is there to tell it from.
       title.hidden = nothing;
     });
+    time.draw(root);
   }
   // The page's copy of a section or of the whole came or went.
   root.addEventListener("slotchange", draw);

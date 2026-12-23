@@ -17,6 +17,9 @@
  * views those items need have loaded: nothing moves. An output that ran in the page shows its copy
  * no more (D168).
  *
+ * Where the site asks (`configure({ showRunTime: true })`, D191), the last line of a pane says how
+ * long the run took.
+ *
  * Every pane says itself what became of its output's run: a failure, a timeout, a stop (D174). The
  * two things that must be on a page once, the consent question and a program's line, are drawn by
  * the pane that `asks` names. A pane of an output's parts, and a section of a pane that shows
@@ -26,6 +29,7 @@ import { failureText, playgroundStatus, runningStatus } from "../core/controls/i
 import type { Translator } from "../core/i18n.ts";
 import type { Playground } from "../core/facade.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
+import { settings } from "../kernel/index.ts";
 import type { Item } from "../protocol/index.ts";
 import { h, keyedList, set, setText } from "./dom.ts";
 import { createItemEntry, type ItemEnv } from "./item.ts";
@@ -48,6 +52,8 @@ export interface PaneOptions {
   name?: string;
   /** The items it shows of the output's (default: all): a part's (D174). */
   items?(all: readonly Item[]): readonly Item[];
+  /** Whether it says how long the run took, where the site asks (default: yes; a section leaves it to its pane). */
+  timed?: boolean;
   /** What the pane shows changed without an update: an item's view is drawn, a run goes on. */
   redrawn?(): void;
 }
@@ -89,6 +95,49 @@ export function paneLine() {
     draw(said: Said | undefined): void {
       set(node, "part", said?.part ?? "outdated");
       setText(node, said?.words ?? "");
+    },
+  };
+}
+
+/** A run's time: "38 ms", "1.2 s", "1 min 5 s". */
+function runTime(ms: number, t: Translator): string {
+  if (ms < 1000) return t.number(ms, { style: "unit", unit: "millisecond" });
+  // The words of `t.duration`, with a tenth.
+  return ms < 59_950 ? t("durationSeconds", { s: Number((ms / 1000).toFixed(1)) }) : t.duration(ms);
+}
+
+/**
+ * The last line of a pane, where the site asks for it (D191): how long the runs of `outputs` took,
+ * together, once each ended well. Only of outputs that wait for Run: one that follows the code runs
+ * at every key. The line comes with the first run, empty, so that its words move nothing (D106).
+ */
+export function timeLine(
+  { pg, translator }: Pick<PaneOptions, "pg" | "translator">,
+  outputs: readonly string[],
+) {
+  // Not for a live region to say: it says already that the run finished.
+  const node = h("p", { class: "pg-took", part: "run-time", "aria-live": "off" });
+  return {
+    draw(root: HTMLElement): void {
+      const timed = pg.outputs.filter(
+        ({ id, triggers }) =>
+          outputs.includes(id) &&
+          triggers.includes("run") &&
+          !triggers.includes("change") &&
+          hasRun(pg, id),
+      );
+      if (!settings().showRunTime || timed.length === 0) {
+        node.remove();
+        return;
+      }
+      const took = timed.flatMap(({ id }) => {
+        const { status, ms } = pg.output(id);
+        return status === "ok" && ms !== undefined ? [ms] : [];
+      });
+      const ms = took.reduce((sum, its) => sum + its, 0);
+      const t = translator();
+      setText(node, took.length < timed.length ? "" : t("finishedIn", { time: runTime(ms, t) }));
+      if (root.lastChild !== node) root.append(node);
     },
   };
 }
@@ -156,6 +205,8 @@ export function createPane(options: PaneOptions): Pane {
   });
   // Items go after this marker; the status, the page's copy and the placeholder before it.
   const itemsStart = document.createComment("");
+  // What follows the items goes after this one.
+  const itemsEnd = document.createComment("");
   /** The snapshot the pane draws. */
   let drawn: OutputSnapshot | undefined;
   /** Of its items, those the pane shows: kept, so what a view counts over them is counted once. */
@@ -183,11 +234,12 @@ export function createPane(options: PaneOptions): Pane {
   };
   const items = keyedList<Item>(
     root,
-    null,
+    itemsEnd,
     (item, index) => item.id ?? `#${index}`,
     (item) => createItemEntry(env, item),
   );
-  root.append(slot, itemsStart);
+  root.append(slot, itemsStart, itemsEnd);
+  const time = options.timed === false ? undefined : timeLine(options, [output]);
 
   // The regions of the pane's start, before everything else in it.
   const regions = startRegions(root, options);
@@ -203,7 +255,7 @@ export function createPane(options: PaneOptions): Pane {
     if (ran.has(output) || (!none && !viewsWait(root))) replaced = true;
     const held = slotted && !none && !replaced;
     slot.hidden = none ? ran.has(output) : !held;
-    for (let node = itemsStart.nextSibling; node; node = node.nextSibling)
+    for (let node = itemsStart.nextSibling; node !== itemsEnd; node = (node as Node).nextSibling)
       set(node as HTMLElement, "hidden", held);
   }
 
@@ -302,6 +354,7 @@ export function createPane(options: PaneOptions): Pane {
     } else placeholder.remove();
     items.set(its);
     showItems();
+    time?.draw(root);
     // What the last run left empty stays so while the next one runs: nothing moves at a press.
     empty = its.length === 0 && (running ? empty : !idle && !message);
   }

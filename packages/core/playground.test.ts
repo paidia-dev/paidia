@@ -87,6 +87,8 @@ class FakeEngine {
       items: [{ kind: "text/plain", data: `${p.output}:${p.trigger}` }],
     });
   activateError: Error | undefined;
+  /** How long a worker says it had each run, in ms (D191). */
+  took = 0;
   readonly #handlers = new Set<(text: string) => void>();
   readonly channel = {
     send: (text: string) => {
@@ -136,9 +138,12 @@ class FakeEngine {
     params: Produced & { textDocument: unknown },
     onItems: (items: Item[]) => void,
     signal?: AbortSignal,
+    { took }: { took?: (ms: number) => void } = {},
   ) {
     this.produced.push(params);
-    return this.handler(params, onItems, signal);
+    const answer = await this.handler(params, onItems, signal);
+    took?.(this.took);
+    return answer;
   }
   async action(params: unknown) {
     this.actions.push(params);
@@ -308,6 +313,24 @@ describe("the model: running", () => {
       { output: "run", final: true, status: "ok", by: "host" },
     ]);
     expect(pg.state.engine).toBe("ready");
+  });
+
+  it("says how long the run of each output took, once its worker answered (D191)", async () => {
+    const { pg, engine } = rig();
+    const told: unknown[] = [];
+    pg.addEventListener("playground-items", (event) => told.push(event.detail.ms));
+    engine.took = 12.3;
+    const { outputs } = await pg.run();
+    expect([outputs["run"]?.ms, outputs["both"]?.ms]).toEqual([13, 13]);
+    expect(told).toEqual([undefined, 13, undefined, 13]);
+    // An item's action is no run of the output.
+    engine.took = 99;
+    await pg.act("run", "x", "go").catch(() => {});
+    expect(pg.output("run").ms).toBe(13);
+    engine.handler = async () => {
+      throw new Error("it stopped");
+    };
+    expect((await pg.run("run")).outputs["run"]).not.toHaveProperty("ms");
   });
 
   it("runs one output by its own trigger, with the reader named", async () => {
