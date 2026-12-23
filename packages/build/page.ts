@@ -61,6 +61,8 @@ export interface PagePlayground {
   id: string | undefined;
   /** Its language, as written; undefined only with `unread`. */
   language: string | undefined;
+  /** The language of the page there: the nearest `lang` that says one, `en` without (D81). */
+  lang: string;
   parts: ElementParts;
   /** Why it cannot be read. */
   unread?: string;
@@ -293,7 +295,7 @@ function languageClass(pre: ElementNode): string | undefined {
 const USED = ["argv", "depends-on", "id", "language", "scope", "session"];
 
 /** One element. */
-function playground(host: ElementNode, number: number, tree: number): PagePlayground {
+function playground(host: ElementNode, number: number, tree: number, lang: string): PagePlayground {
   const attributes = new Map([...host.attributes].map(([name, { text }]) => [name, text]));
   const unknown = USED.flatMap((name) => host.attributes.get(name)?.unknown ?? []);
   const template = (role: string) => {
@@ -347,6 +349,7 @@ function playground(host: ElementNode, number: number, tree: number): PagePlaygr
     name: `playground ${id === undefined ? `#${number}` : `"${id}"`}`,
     id,
     language: language || undefined,
+    lang,
     parts: {
       ...(setup ? { setup } : {}),
       ...(prelude ? { prelude } : {}),
@@ -381,14 +384,16 @@ function playground(host: ElementNode, number: number, tree: number): PagePlaygr
 export function playgroundsOf(html: string): PagePlayground[] {
   const found: PagePlayground[] = [];
   let trees = 0;
-  const visit = (node: ElementNode, tree: number) => {
+  const visit = (node: ElementNode, tree: number, around: string) => {
     for (const child of node.children) {
       if (!isElement(child)) continue;
-      if (child.tag === "paidia-playground") found.push(playground(child, found.length + 1, tree));
-      else visit(child, child.tag === "template" ? ++trees : tree);
+      const lang = child.attributes.get("lang")?.text.trim() || around;
+      if (child.tag === "paidia-playground")
+        found.push(playground(child, found.length + 1, tree, lang));
+      else visit(child, child.tag === "template" ? ++trees : tree, lang);
     }
   };
-  visit(parse(html), 0);
+  visit(parse(html), 0, "en");
   return found;
 }
 

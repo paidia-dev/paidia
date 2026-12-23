@@ -10,6 +10,8 @@
  *   blobs/<sha256>.<ext>         every worker file and part, once, immutable
  *   packages/<id>.<hash>/…       each package without its worker files: manifest,
  *                                grammar, renderers, examples (named by the manifest's hash)
+ *   packages/titles/<id>/<tag>.<hash>.json   a package's titles in a language with the site's own
+ *                                over them (D205, `titles.ts`), only with `titles`
  *   frame/<policy>/<hash>.html   from packages/frame/build.ts
  *   frame/threads/<policy>/…     copies for variants that need threads (D160), if a package has one
  *   element/…                    from packages/element/build.ts
@@ -44,7 +46,7 @@
  */
 import { createHash } from "node:crypto";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { brotliCompress, constants } from "node:zlib";
@@ -61,7 +63,7 @@ import {
 } from "../headers/index.ts";
 import { buildForPackages, buildSwitches, notesOn, recordOf } from "../sandbox/node.ts";
 import { checkSwitches, type SwitchOptions, type SwitchValues } from "../sandbox/rules.ts";
-import { cataloguesFor, localeChain, localeKey, sameLanguage } from "../data/locale-chain.ts";
+import { cataloguesFor, localeKey, sameLanguage } from "../data/locale-chain.ts";
 import { type Catalogue, checkCatalogue, english, isMetaKey } from "../data/messages.ts";
 import type { Texts } from "../data/messages-base.ts";
 import {
@@ -78,6 +80,8 @@ import {
   validateIndex,
   variantsAt,
 } from "../protocol/index.ts";
+import { listedTags } from "./listed-tags.ts";
+import { writeTitles } from "./titles.ts";
 
 /** What a directory is made of, its sandbox apart. */
 export interface DirectoryOptions {
@@ -101,6 +105,13 @@ export interface DirectoryOptions {
    * `false`: no catalogue, for a language's npm package, whose site's directory has them.
    */
   messages?: string | false;
+  /**
+   * A directory of the site's own titles for what the packages declare (D205): `<package>/<tag>.json`,
+   * by the package's id or an alias, in the shape of a package's `l10n` files. They lie over the
+   * package's translations and its manifest, key by key, and `paidia pages` writes them into the
+   * pages too. A file that names what the package does not declare is an error.
+   */
+  titles?: string;
   /**
    * The framed embed's page script (`cdn/embed-page.js` of the framework's npm package, D101):
    * also writes the page, `embed/index.html` and `embed/page.js`, and its header rule. It needs
@@ -321,18 +332,14 @@ export async function writeMessages(
     );
   site.delete("en");
   shipped.delete("en");
-  /** The tag a page looks for (`nb` for `no`), and the file whose mistakes it shows: the site's first. */
-  const tags = new Map<string, { tag: string; file: string }>();
-  for (const [key, { $lang }] of [...site, ...shipped]) {
-    const tag = localeChain($lang).find((t) => localeKey(t) === key);
-    const file = files.get($lang) ?? `${$lang}.json`;
-    if (tag === undefined)
-      throw new Error(`${file}: no page looks for "${$lang}": use a tag such as "de" or "pt-BR"`);
-    if (!tags.has(key)) tags.set(key, { tag, file });
-  }
+  // The site's first: a mistake is in its file.
+  const tags = listedTags([...site.values(), ...shipped.values()].map(({ $lang }) => $lang));
   const listed: [string, { path: string; hash: string }][] = [];
   await mkdir(join(out, "messages"), { recursive: true });
-  for (const { tag: $lang, file } of tags.values()) {
+  for (const { given, tag: $lang } of tags) {
+    const file = files.get(given) ?? `${given}.json`;
+    if ($lang === undefined)
+      throw new Error(`${file}: no page looks for "${given}": use a tag such as "de" or "pt-BR"`);
     const over = cataloguesFor([site, shipped], $lang).filter((c) => sameLanguage(c.$lang, $lang));
     const catalogue = Object.assign({}, ...over.reverse(), { $lang }) as Catalogue;
     const problems = checkCatalogue(catalogue);
@@ -408,6 +415,11 @@ async function addBuilt(
   for (const entry of index.packages) {
     const path = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
     await cp(join(root, path), join(out, path), { recursive: true, dereference: true });
+    // Its titles, where another site's build laid some over the package's (D205).
+    for (const titles of Object.values(entry.l10n ?? {})) {
+      await mkdir(dirname(join(out, titles.path)), { recursive: true });
+      await copyFile(join(root, titles.path), join(out, titles.path));
+    }
     const text = await readFile(join(root, path, "manifest.json"), "utf8");
     const result = validate(manifestSchema, JSON.parse(text));
     if (!result.ok) throw new Error(`${root}/${path}: ${formatIssues(result.issues)}`);
@@ -518,7 +530,10 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
     paidia: 2,
     ...(options.version === undefined ? {} : { version: options.version }),
     blobs: "blobs/",
-    packages: entries,
+    packages:
+      options.titles === undefined
+        ? entries
+        : await writeTitles(out, options.titles, entries, manifests),
     ...(Object.keys(messages).length > 0 ? { messages } : {}),
     frames,
     ...needed.listed,

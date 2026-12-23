@@ -82,10 +82,12 @@ import {
   validateHeadersData,
 } from "../headers/index.ts";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
+import { strayTitles } from "../data/titles.ts";
 import {
   blobName,
   type DirectoryIndex,
   formatIssues,
+  l10nFile,
   type Manifest,
   manifestSchema,
   validate,
@@ -1229,12 +1231,39 @@ const messagesCheck: Check = async ({ dir, index }) => {
   return findings;
 };
 
+/** Each file of titles the index lists (D205) is there, has its hash, and fits its package. */
+const titlesCheck: Check = async ({ dir, index }) => {
+  const findings: Finding[] = [];
+  for (const { id, path, l10n } of index.packages) {
+    if (!l10n) continue;
+    const manifest = JSON.parse(
+      await readFile(join(dir, path, "manifest.json"), "utf8").catch(() => "{}"),
+    ) as Partial<Manifest>;
+    for (const [tag, entry] of Object.entries(l10n)) {
+      const check = `titles of ${id} ${tag}`;
+      const text = await readFile(join(dir, entry.path), "utf8").catch(() => undefined);
+      if (text === undefined) findings.push(fail(check, `${entry.path} is missing`));
+      else if (createHash("sha256").update(text).digest("hex") !== entry.hash)
+        findings.push(fail(check, `${entry.path}: its sha256 is not ${entry.hash}`));
+      else {
+        const titles = validate(l10nFile, JSON.parse(text));
+        const problems = titles.ok
+          ? strayTitles({ outputs: [], ...manifest }, titles.value)
+          : [formatIssues(titles.issues)];
+        findings.push(problems.length > 0 ? fail(check, problems.join("; ")) : ok(check));
+      }
+    }
+  }
+  return findings;
+};
+
 /** The checks, in order. */
 export const CHECKS: readonly Check[] = [
   packagesCheck,
   blobsCheck,
   variantsCheck,
   messagesCheck,
+  titlesCheck,
   framesCheck,
   frameDocumentsCheck,
   frameReleaseCheck,

@@ -77,6 +77,33 @@ describe("outputs computed at build time", () => {
     expect(page).toContain('echo "skip"</paidia-playground>');
   });
 
+  it("says the titles of a copy in the language of the page there, the site's own first (D205)", async () => {
+    const titles = await mkdtemp(join(tmpdir(), "titles-"));
+    await mkdir(join(titles, "parts"));
+    const words = { outputs: { check: { title: "Urteil" }, run: { title: "Ausgabe" } } };
+    await writeFile(join(titles, "parts", "de.json"), JSON.stringify(words));
+    const pkg = await mkdtemp(join(tmpdir(), "parts-"));
+    await cp(join(import.meta.dirname, "..", "..", "tests", "packages", "parts"), pkg, {
+      recursive: true,
+    });
+    await assemble(pkg, JSON.parse(await readFile(join(pkg, "source.json"), "utf8")));
+    const site = await mkdtemp(join(tmpdir(), "site-"));
+    const element = '<paidia-playground language="parts" precompute>out a\nok</paidia-playground>';
+    await writeFile(
+      join(site, "index.html"),
+      `<html lang="de-CH"><body>${element}<section lang="en">${element}</section></body></html>`,
+    );
+    const at = { playgrounds: await echoDirectory({ packages: [pkg], titles }) };
+    await precomputeSite(site, at);
+    const [german, english] = (await readFile(join(site, "index.html"), "utf8")).split("<section");
+    const said = (html = "") =>
+      [...html.matchAll(/class="pg-section-title">([^<]*)</g)].map(([, title]) => title);
+    expect([said(german), said(english)]).toEqual([
+      ["Urteil", "Ausgabe"],
+      ["Verdict", "Output"],
+    ]);
+  }, 60_000);
+
   it("gives an element the elements it depends on, in dependency order, each once (D92)", async () => {
     const seen: string[] = [];
     const problems: string[] = [];

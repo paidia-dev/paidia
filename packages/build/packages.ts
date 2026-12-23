@@ -15,8 +15,11 @@ import {
   type StartOptions,
   startPackage,
 } from "../conformance/index.ts";
+import { filesThatSpeak } from "../data/locale-chain.ts";
+import { titledIn } from "../data/titles.ts";
 import {
   formatIssues,
+  l10nFile,
   type Manifest,
   manifestSchema,
   PlaygroundError,
@@ -107,6 +110,8 @@ export interface Entry {
   id: string;
   aliases: string[];
   path: string;
+  /** The files of titles that `paidia site --titles` made, by language (D205). */
+  l10n?: Record<string, { path: string }>;
 }
 
 /** Whose packages, and how their workers start. */
@@ -201,6 +206,21 @@ export class Packages {
       this.#manifests.set(entry.id, manifest);
     }
     return manifest;
+  }
+
+  /** The manifest with its titles in the language of a page (D205), as the page's elements show them. */
+  async titled(entry: Entry, lang: string): Promise<Manifest> {
+    const manifest = await this.manifest(entry);
+    const from = entry.l10n ? "" : entry.path;
+    const files = filesThatSpeak<{ path: string }>(entry.l10n ?? manifest.l10n ?? {}, lang);
+    // Of the directory's own the first has all that it has for the language, as on a page.
+    const read = files.slice(0, entry.l10n ? 1 : undefined).map(async ({ $lang, path }) => {
+      const file = join(this.#playgrounds, from, path);
+      const titles = validate(l10nFile, JSON.parse(await readFile(file, "utf8")));
+      if (!titles.ok) throw new Error(`${file}: ${formatIssues(titles.issues)}`);
+      return [$lang, titles.value] as const;
+    });
+    return titledIn(manifest, lang, [Object.fromEntries(await Promise.all(read))]);
   }
 
   /** The package's directory with its worker files in place: the package's own, or unpacked from `blobs/`. */

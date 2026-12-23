@@ -5,7 +5,7 @@ import { brotliDecompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { headersAt, renderFor, rulesFor, validateHeadersData } from "../headers/index.ts";
-import type { Manifest } from "../protocol/index.ts";
+import { type Manifest, validateIndex } from "../protocol/index.ts";
 import { assemble } from "./assemble.ts";
 import { echoDirectory, echoPackage, fakeFrames } from "./fixtures.ts";
 import {
@@ -68,6 +68,7 @@ describe("a site's message catalogues", () => {
       "es-MX.json": { run: "Correr" },
       "eo.json": { $lang: "eo", run: "Ruli" },
       "no.json": { run: "Kjør" },
+      "zh-TW.json": { run: "跑" },
       // The source file of a translator's directory: the built-in texts.
       "en.json": { $lang: "en", run: "Run" },
     });
@@ -107,8 +108,13 @@ describe("a site's message catalogues", () => {
     expect(await read("eo")).toEqual({ $lang: "eo", run: "Ruli" });
     // The tag a page in Norwegian asks for.
     expect(await read("nb")).toEqual({ $lang: "nb", run: "Kjør" });
+    // A page in `zh-TW` asks for `zh-Hant-TW`, then `zh-Hant`, which is shipped, before `zh-TW`.
+    expect(await read("zh-Hant-TW")).toMatchObject({
+      run: "跑",
+      stop: (await shipped("zh-Hant"))["stop"],
+    });
     expect(await read("fr")).toEqual(await shipped("fr"));
-    expect(Object.keys(listed)).toHaveLength(27 + 4);
+    expect(Object.keys(listed)).toHaveLength(27 + 5);
     expect(Object.keys(listed)).toEqual(Object.keys(listed).sort());
   });
 
@@ -135,6 +141,99 @@ describe("a site's message catalogues", () => {
     await expect(writeMessages(placeholders.out, placeholders.from)).rejects.toThrow(
       /placeholders/,
     );
+  });
+});
+
+describe("a site's own titles (D205)", () => {
+  /** A directory of titles, by path. */
+  const titlesIn = async (files: Record<string, unknown>) => {
+    const dir = await mkdtemp(join(tmpdir(), "titles-"));
+    for (const [path, titles] of Object.entries(files)) {
+      await mkdir(join(dir, path, ".."), { recursive: true });
+      await writeFile(join(dir, path), JSON.stringify(titles));
+    }
+    return dir;
+  };
+  const run = (title: string) => ({ outputs: { run: { title } } });
+  const readIndex = async (dir: string) =>
+    validateIndex(JSON.parse(await readFile(join(dir, "index.json"), "utf8")));
+
+  it("lie over the package's, in a file for each language that the index lists, also of a directory taken in", async () => {
+    const titles = await titlesIn({
+      "echo/de-AT.json": { outputs: { run: { options: { mode: { title: "Wia" } } } } },
+      "echo/de.json": { ...run("Ergebnis"), examples: { world: "" } },
+      "echo/fr.json": run("Résultat"),
+      "echo/notes.txt": "",
+    });
+    const dir = await echoDirectory({ titles });
+    const listed = async (at: string) =>
+      Object.fromEntries(
+        await Promise.all(
+          Object.entries((await readIndex(at)).packages[0]?.l10n ?? {}).map(
+            async ([tag, { path, hash }]) => {
+              const text = await readFile(join(at, path), "utf8");
+              expect(createHash("sha256").update(text).digest("hex")).toBe(hash);
+              expect(path).toBe(`packages/titles/echo/${tag}.${hash?.slice(0, 12)}.json`);
+              return [tag, JSON.parse(text)] as const;
+            },
+          ),
+        ),
+      );
+    const own = JSON.parse(
+      await readFile(
+        join(import.meta.dirname, "../conformance/fixtures/echo/l10n/de.json"),
+        "utf8",
+      ),
+    );
+    const de = { ...own, outputs: { run: { ...own.outputs.run, title: "Ergebnis" } } };
+    const { mode } = own.outputs.run.options;
+    const at = { ...de.outputs.run, options: { mode: { ...mode, title: "Wia" } } };
+    expect(await listed(dir)).toEqual({
+      de,
+      "de-AT": { ...de, outputs: { run: at } },
+      fr: run("Résultat"),
+    });
+    // The manifest, whose hash names the build, says what it said.
+    const { path, hash } = (await readIndex(dir)).packages[0] ?? {};
+    expect(hash).toBe((await readIndex(await echoDirectory())).packages[0]?.hash);
+    // Another site takes the directory in, and says one thing more.
+    const more = await echoDirectory({
+      packages: [dir],
+      titles: await titlesIn({ "echo/fr.json": { name: "Écho" } }),
+    });
+    expect((await listed(more))["fr"]).toEqual({ name: "Écho", ...run("Résultat") });
+    expect((await listed(more))["de"]).toEqual(de);
+    expect(await listed(await echoDirectory({ packages: [dir] }))).toEqual(await listed(dir));
+
+    const verified = async () =>
+      (await verifySite(dir, { base: "/", host: "none" }))
+        .filter(({ check }) => check.startsWith("titles of"))
+        .map(({ check, ok }) => [check, ok]);
+    expect((await verified()).sort()).toEqual([
+      ["titles of echo de", true],
+      ["titles of echo de-AT", true],
+      ["titles of echo fr", true],
+    ]);
+    const { fr } = (await readIndex(dir)).packages[0]?.l10n ?? {};
+    await writeFile(join(dir, fr?.path ?? ""), "{}");
+    expect(await verified()).toContainEqual(["titles of echo fr", false]);
+    expect(path).toMatch(/^packages\/echo\./);
+  });
+
+  it("are refused for a package, an output or a language that is not there", async () => {
+    const built = async (files: Record<string, unknown>) =>
+      echoDirectory({ titles: await titlesIn(files) });
+    await expect(built({ "ehco/de.json": run("X") })).rejects.toThrow(
+      /ehco: no package of the directory is called "ehco": they are echo/,
+    );
+    await expect(built({ "echo/de.json": { outputs: { rnu: { title: "X" } } } })).rejects.toThrow(
+      /echo\/de\.json: output rnu is not declared/,
+    );
+    await expect(built({ "echo/de.json": { output: {} } })).rejects.toThrow(/de\.json: .*output/);
+    await expect(built({ "echo/de-1996.json": run("X") })).rejects.toThrow(
+      /de-1996\.json: no page looks for "de-1996"/,
+    );
+    await expect(built({ "readme.json": {} })).rejects.toThrow(/no titles/);
   });
 });
 

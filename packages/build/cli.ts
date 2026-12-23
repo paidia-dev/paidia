@@ -1052,6 +1052,12 @@ const SITE = command({
       description:
         "A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole catalogue (D204): they lie over the shipped catalogues, which the directory holds anyway.",
     },
+    titles: {
+      type: "string",
+      value: "<dir>",
+      description:
+        "A directory of the site's own titles for what the packages declare, `<package>/<tag>.json` in the shape of a package's `l10n` files (D205): they lie over the package's translations and its manifest.",
+    },
     "embed-page": {
       type: "boolean",
       description:
@@ -1121,6 +1127,7 @@ const SITE = command({
       ...(values.base === undefined ? {} : { base: values.base as string }),
       ...(values.precompress ? { precompress: true } : {}),
       ...(values.messages === undefined ? {} : { messages: values.messages as string }),
+      ...(values.titles === undefined ? {} : { titles: values.titles as string }),
       ...(values["embed-page"] ? { embedPage: join(cdn, "embed-page.js") } : {}),
       ...sandbox,
       ...(root.version === undefined ? {} : { version: root.version }),

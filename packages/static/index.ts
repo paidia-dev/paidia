@@ -64,6 +64,8 @@ import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 
 export type { ShownPart } from "../data/attributes.ts";
 export { itemsToHtml } from "../data/items-html.ts";
+export { type Declarations, titledIn, type Titles } from "../data/titles.ts";
+export type { L10nFile } from "../protocol/l10n.ts";
 
 /**
  * What `input.attributes` may hold: the attribute table's `content.static` (D139), with `id` and
@@ -126,7 +128,8 @@ export interface StaticOptions extends ItemsHtmlOptions {
   attributes?: Readonly<Record<string, string | boolean>>;
   /**
    * What a language's package declares of its outputs (its manifest), so that the copy of `outputs`
-   * is the one the element shows first: a group's, or a part's that `tabs` names (D174).
+   * is the one the element shows first: a group's, or a part's that `tabs` names (D174). Titles in
+   * the page's language are `titledIn`'s to give (D205).
    */
   declared?: (language: string) => DeclaredOutputs | undefined;
   /**

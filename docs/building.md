@@ -66,7 +66,8 @@ paidia site dist/paidia --base /paidia/ <package>…
 ```
 
 The directory holds every shipped message catalogue. `--precompress` writes the brotli files,
-`--messages <dir>` lays the site's own texts over them ([styling.md](styling.md#your-own-labels)), and
+`--messages <dir>` lays the site's own texts over them ([styling.md](styling.md#your-own-labels)),
+`--titles <dir>` its own titles over the packages' ([styling.md](styling.md#titles-of-tabs-options-and-examples)), and
 `--network`, `--renderers`, `--autorun`, `--markup` and `--threads` build for a sandbox other than the default
 ([sandbox.md](sandbox.md#the-sandbox-setting)). `--modules` prints, for each package, the
 modules of the elements a playground loads and their sizes.

@@ -104,10 +104,11 @@ export interface PageRunner {
   /** Runs the playgrounds that name the session `name` together. */
   session(name: string, cells: readonly SessionCell[], hears: Partial<Hears>): Promise<SessionRuns>;
   /**
-   * What the package of a language declares of its outputs; without it, a group the element shows
-   * first has a copy of each output instead of its own (D174).
+   * What the package of a language declares of its outputs, with its titles in the language `lang` of
+   * the page (D205); without it, a group the element shows first has a copy of each output instead
+   * of its own (D174).
    */
-  declared?(language: string): Promise<DeclaredOutputs | undefined>;
+  declared?(language: string, lang: string): Promise<DeclaredOutputs | undefined>;
   /**
    * The states of a proof (D199): its package's workers check the playground's document a step at a
    * time, and the outputs that follow the cursor are produced at each. `fails`: the proof is meant
@@ -298,7 +299,7 @@ export async function runPage(
   later.say();
   const edits: (Span & { text: string })[] = [];
   for (const [i, playground] of page.entries()) {
-    const { to, slots, language, attributes, build } = playground;
+    const { to, slots, language, lang, attributes, build } = playground;
     if (check) for (const place of build.places) edits.push({ ...place, text: "" });
     const statesTemplate = stated.get(playground);
     if (statesTemplate !== undefined) edits.push({ from: to, to, text: statesTemplate });
@@ -306,7 +307,7 @@ export async function runPage(
     if (!wants.get(playground)?.write || !outputs || outputs.length === 0) continue;
     const copies = outputCopies(outputs, {
       ...options,
-      declared: language === undefined ? undefined : await runner.declared?.(language),
+      declared: language === undefined ? undefined : await runner.declared?.(language, lang),
       tabs: attributes.get("tabs"),
       has: (name) => slots.has(`output-${name}`),
     });
@@ -494,10 +495,10 @@ export class Precomputer implements PageRunner {
     return (await this.run(language, parts, uses, { states: { fails } })).states ?? {};
   }
 
-  /** What the package of `language` declares of its outputs: read, its workers stay as they are. */
-  async declared(language: string): Promise<DeclaredOutputs | undefined> {
+  /** What `PageRunner.declared` says: read, the package's workers stay as they are. */
+  async declared(language: string, lang: string): Promise<DeclaredOutputs | undefined> {
     const entry = await this.#packages.find(language);
-    return entry && (await this.#packages.manifest(entry));
+    return entry && (await this.#packages.titled(entry, lang));
   }
 
   async #alone(
