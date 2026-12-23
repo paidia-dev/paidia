@@ -350,6 +350,19 @@ describe.concurrent("the conformance kit", () => {
     expect(report(await checkPackage(refused, options))).toMatch(
       /FAIL server:js: run on world: .*mathml\+xml is drawn as its words, not as a formula: <maction> is not taken/,
     );
+    const steps = [
+      { items: [{ kind: "text/plain", data: "a" }] },
+      { items: [{ kind: "application/mathml+xml", data: formula }] },
+    ];
+    const inStep = await echo((s) =>
+      s.replace(
+        'kind: "text/plain", data: greeting',
+        `kind: "application/vnd.playground.trace+json", data: ${JSON.stringify({ steps })}`,
+      ),
+    );
+    expect(report(await checkPackage(inStep, options))).toMatch(
+      /FAIL server:js: run on world: .*trace\+json has in step 2, item 1 \(kind application\/mathml\+xml\) an item that is drawn as its words/,
+    );
   });
 
   it("fails a file changed after assembly, and an entry that throws", async () => {

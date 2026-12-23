@@ -65,6 +65,7 @@ import {
   type Item,
   type KindData,
   l10nFile,
+  TRACE_KIND,
   itemsToText,
   type Manifest,
   manifestSchema,
@@ -337,9 +338,16 @@ function scopesOf(node: unknown, found = new Set<string>()): Set<string> {
 /**
  * What a host makes of an item that its author does not expect (docs/protocol.md §5.3), in words: an
  * address beside an image's file, which it ignores; a file's name, which it cleans; a formula it
- * refuses.
+ * refuses; the same in the items of a trace's steps, which it names.
  */
 function itemMistake(item: Item): string | undefined {
+  if (item.kind === TRACE_KIND)
+    for (const [i, step] of (item.data as KindData<typeof TRACE_KIND>).steps.entries())
+      for (const [j, inner] of step.items.entries()) {
+        const mistake = itemMistake(inner as Item);
+        if (mistake)
+          return `has in step ${i + 1}, item ${j + 1} (kind ${inner.kind}) an item that ${mistake}`;
+      }
   if (["image/png", "image/jpeg", "image/webp"].includes(item.kind)) {
     const address = ["src", "url", "href"].find((key) => Object.hasOwn(item.data as object, key));
     if (address) return `has "${address}": a host fetches no image; send the file in "base64"`;
