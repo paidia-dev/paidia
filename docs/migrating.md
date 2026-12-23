@@ -1,5 +1,14 @@
 # Migrating
 
+## Titles in the page's language (D205)
+
+These hold on a page in a language that a package ships translations for (`l10n`), or that `configure({ titles })` names.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `playground.outputs`, `snapshot.language` and the names of `feature("examples")` had the manifest's titles | they have those of the page's language. Compare ids, not titles; an example goes by its place in the list, and `language.examples` has the names | none |
+| `createPlayground()` without a `locale` told the package's worker no language | it tells the page's, as the elements do. `createPlayground({ locale: "en" })` keeps the titles and the worker's messages in English | none |
+
 ## A worker after the end of a run, and under Node.js (D186)
 
 | Before | Now | `sed` |

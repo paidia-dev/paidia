@@ -580,7 +580,8 @@ playgrounds, one below the other under its name (D196). To leave the outputs out
 
 Every word the view says (buttons, status lines, tooltips, what a screen reader hears, the
 editor's own phrases) comes from a catalogue of strings (docs/plan.md D81, D103). English is built
-in. What a program or a compiler prints is not translated; a package's own titles are its manifest's.
+in. What a program or a compiler prints is not translated. The titles of a language's outputs and options
+are the package's: see [Titles of tabs, options and examples](#titles-of-tabs-options-and-examples).
 
 ### Your own labels
 
@@ -616,6 +617,43 @@ built in and not fetched, so its words go through `configure()`.
 The keys are in [the table below](#the-keys). A few texts name a button, such as `pressRun`
 ("Press Run."): change them with it. `registerMessages()` is for the words of a control of your own
 ([below](#words-of-your-own-controls)).
+
+### Titles of tabs, options and examples
+
+The words on the tabs, the panes, the input fields and in the examples menu are not in the catalogue. The
+language's package names them, in its manifest and in a translation for each language it has one for. A page shows
+the ones in its language (docs/plan.md D205).
+
+**To say another title,** give it in the shape of such a translation, by package and language:
+
+```js
+configure({
+  titles: {
+    // the package's id, or one of its other names
+    ocaml: {
+      de: {
+        outputs: { run: { title: "Ergebnis" } },
+        examples: { "Hello, world": "Hallo Welt" },
+      },
+      en: { outputs: { run: { title: "Result" } } },
+    },
+  },
+});
+```
+
+The keys are `name` (of the language), `outputs`, `groups` and `examples`. An output has a `title`, `parts` and
+`options`: `options: { mode: { title: "Modus", values: { fast: "Schnell" } } }`
+([protocol.md](protocol.md#2-the-manifest), `l10n`). The ids are those of the package's `manifest.json`.
+They stay in every language, so `tabs="run"` works on each page.
+
+**Without a script:** `paidia site … --titles <dir>`, with a file `<package>/<tag>.json` for each language, such
+as `{ "outputs": { "run": { "title": "Ergebnis" } } }`. The page fetches no more files for it, and
+`paidia pages` writes these titles into the pages. It does not know those of `configure()`.
+
+- **Which title.** Each is looked up by itself: yours, then the package's translation, then its manifest. Yours for
+  a language reach its regions, as your labels do.
+- **A name that the package does not have** is ignored, and the console names it. With `--titles` it is an error.
+- **A package from outside your sources** keeps its own titles.
 
 ### Languages and catalogues
 

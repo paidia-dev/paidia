@@ -32,6 +32,7 @@ export type {
   Source,
   VariantOption,
 } from "../kernel/index.ts";
+export type { L10nFile } from "../protocol/l10n.ts";
 export { addStyleSheet, setDefaultStyles } from "../core/styles.ts";
 export type {
   PaidiaControlElement,

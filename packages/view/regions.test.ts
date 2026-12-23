@@ -157,7 +157,10 @@ describe("the regions' rows", () => {
 
   it("show the line a program asks for, under any output, unless a listener took the request", () => {
     const asking = { output: "run", run: "r1", prompt: "", focus: false, line: true, timed: false };
-    expect(at(snapshot({ asking }), "lines")["input-line"]).toBe(asking);
+    // It names the output that asks, where the package has another.
+    expect(at(snapshot({ asking }), "lines")["input-line"]).toEqual({ asking, title: "Output" });
+    const language = { outputs: [{ id: "run", title: "Output", triggers: ["run"] }] };
+    expect(at(snapshot({ asking, language }), "run")["input-line"]).toEqual({ asking });
     expect(
       at(snapshot({ asking: { ...asking, line: false } }), "run")["input-line"],
     ).toBeUndefined();

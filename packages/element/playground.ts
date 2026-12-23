@@ -510,7 +510,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const { hints, solution } = this.#help();
     return {
       ...(given as Pick<PlaygroundOptions, "language">),
-      locale: resolveLanguage(host),
       // The model's original, which Reset brings back, is always the page's text; the code the
       // element kept is loaded once the model is made (`#make`).
       code: this.#pageCode(),

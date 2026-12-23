@@ -30,15 +30,21 @@
  * `state.ts` (the snapshot), `document.ts` (code, provenance, composition), `session.ts` (the
  * engine's connection, the language server's document), `outputs.ts` (runs, staleness),
  * `editor-attach.ts` (the editor and its rungs), `tokens.ts` (the highlighter and `tokens()`),
- * `hosts.ts` (features), as functions over one record of the model's state (`parts.ts`), each
- * taking it first, as `me`.
+ * `speech.ts` (the language of the titles), `hosts.ts` (features), as functions over one record of
+ * the model's state (`parts.ts`), each taking it first, as `me`.
  */
 
 import type { PreloadStage } from "../../data/preload.ts";
 import { SESSION_NAME } from "../../data/attributes.ts";
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
 import type { StatesSource } from "../../data/states.ts";
-import { type By, type CatalogView, catalog, checkVariant } from "../../kernel/index.ts";
+import {
+  type By,
+  type CatalogView,
+  catalog,
+  checkVariant,
+  onConfigure,
+} from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { METHOD, type OutputDecl, type Range } from "../../protocol/index.ts";
 import { CELL, type Cell, cellsOf } from "../cells.ts";
@@ -106,6 +112,7 @@ import {
 import type { Parts } from "./parts.ts";
 import { activate, connectEngine, language, preload, SessionState, unnameAll } from "./session.ts";
 import { trackSince } from "./since.ts";
+import { chooseLanguage, speak } from "./speech.ts";
 import {
   type CoreSnapshot,
   publish,
@@ -198,6 +205,15 @@ export class Model extends EventTarget {
     this.addEventListener("playground-input", () => resetStands(me));
     trackSince(this, () => me.document.since);
     me.hosts.disposers.push(onPreference((change) => this.update(change)));
+    chooseLanguage(me);
+    me.hosts.disposers.push(
+      () => me.session.offLanguage?.call(this),
+      // What Run says of the package follows the page's settings until its first start (D160).
+      onConfigure(() => {
+        refresh(me);
+        void speak(me);
+      }),
+    );
     const loadingPackage = connectEngine(me).then(
       () => {},
       (error: unknown) => {
@@ -224,7 +240,7 @@ export class Model extends EventTarget {
    * Changes what a page may change on a live playground (`PlaygroundUpdate`): where edits are
    * kept (a new `storageKey` loads that key's program at once), `share`, `start`, `label`,
    * `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `argv`, `inputs`, `session`
-   * (the next run names it).
+   * (the next run names it), `locale` (the titles; the next start tells the worker).
    * `readOnly`, `wrap` and `editor` change the editor in place (D114: the selection, scroll and
    * history stay; a higher rung loads its chunk now, a lower one keeps the text); the editor is made
    * again for `label` and `disable`.
@@ -249,6 +265,7 @@ export class Model extends EventTarget {
       this.#m.attach.editor?.setReadOnly(readOnly(this.#m));
     if ("wrap" in changes) this.#m.attach.editor?.setWrap?.(changes.wrap === true);
     if ("editor" in changes) rungChanged(this.#m);
+    if ("locale" in changes) chooseLanguage(this.#m);
     void loadWanted(this.#m);
     const host = this.#m.attach.host;
     if (rebuild && this.#m.attach.editor && host) {
@@ -619,11 +636,12 @@ export class Model extends EventTarget {
 
   /**
    * The editor goes into `host`; `defer` only says where, and it loads when first needed. `lines`
-   * are those of the static code the page shows in `host` on `none` (D152), as `Playground.attach`.
+   * are those of the static code the page shows in `host` on `none` (D152), and `page` is where the
+   * playground is in the page (D205), as `Playground.attach`.
    */
   attach(
     host: HTMLElement,
-    options: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines } = {},
+    options: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node } = {},
   ): Promise<void> {
     return attach(this.#m, host, options);
   }

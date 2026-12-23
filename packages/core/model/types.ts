@@ -152,6 +152,10 @@ export interface InlayHint {
   paddingRight?: boolean;
 }
 
+/**
+ * The package as a playground shows it. Its names and titles are in the playground's language
+ * (`locale`) where the package or the site has them (D205); its ids are the package's.
+ */
 export interface LanguageInfo {
   id: string;
   name: string;
@@ -163,6 +167,8 @@ export interface LanguageInfo {
    * may hold what this one does not read.
    */
   groups: readonly OutputGroup[];
+  /** The names of its example programs, in the order `examples()` gives them. */
+  examples: readonly string[];
   /** What the first Run downloads, in bytes: with the language server, once the reader turned to the editor (D178). */
   download: number;
   license: string;
@@ -599,9 +605,11 @@ export interface PlaygroundOptions {
   /** A package id or alias. */
   language: string;
   /**
-   * The language the page shows its interface in, as the view resolved it (D81):
-   * given to the package's worker as LSP's `initialize.locale` (D84), by the
-   * playground that starts the worker. Default none.
+   * The language the page shows its interface in (D81), an IETF tag: the titles of the package's
+   * outputs, options and examples are in it where the package or the site has them (D205), and the
+   * package's worker is told it as LSP's `initialize.locale` (D84), by the playground that starts
+   * the worker. By default the page's language where the playground is shown (`attach()`), before
+   * that at `element`, else `<html lang>`, and it follows a change; without a page none.
    */
   locale?: string;
   code?: string;
@@ -835,6 +843,7 @@ export type PlaygroundUpdate = {
   [K in
     | "start"
     | "label"
+    | "locale"
     | "share"
     | "storage"
     | "storageKey"

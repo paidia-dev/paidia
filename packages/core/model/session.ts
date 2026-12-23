@@ -12,7 +12,6 @@ import {
   type DocumentSync,
   type EngineState,
   isAutorun,
-  onConfigure,
   open,
   type Prepared,
   settings,
@@ -59,6 +58,13 @@ export class SessionState {
   /** The remote the playground names is not one of the site's (`remoteUnknown`): the name and its error, kept while the name is. */
   remoteError: { readonly name: string; readonly error: PlaygroundError } | undefined;
   offEngine: (() => void) | undefined;
+  /** Stops following the page's language (`speech.ts`). */
+  offLanguage: (() => void) | undefined;
+  /** Where in the page the playground is shown, once it is: the page's language there counts. */
+  place: Node | undefined;
+  /** The language the titles were last asked for in, and how often they were asked for again. */
+  spokenIn: string | undefined;
+  spoken = 0;
   ready!: Promise<void>;
   // The language server.
   /** Whether the language server's worker is wanted (D113): once it is, always. */
@@ -112,19 +118,27 @@ export function reachesRemote(
 export const START_STEP_MS = 60_000;
 
 /** A connection to the package's engine for this playground's document and provenance. */
-function openConnection(me: Parts, follows?: Connection): Promise<Connection> {
+async function openConnection(me: Parts, follows?: Connection): Promise<Connection> {
   const o = me.options;
   const id = me.id;
-  return open(o.language, {
+  let { spoken } = me.session;
+  const conn = await open(o.language, {
     ...(o.base === undefined ? {} : { base: o.base }),
     ...(o.scope === undefined ? {} : { scope: o.scope }),
     // A remote the site does not have is the playground's error; its package still loads.
     ...(o.remote === undefined ? {} : { remote: remoteUnknown(me) ? "off" : o.remote }),
     ...(o.variant === undefined ? {} : { variant: o.variant }),
+    locale: o.locale,
     trust: trust(me),
     uri: (manifest) => `playground:///${id}/main${manifest.extensions[0] ?? ""}`,
     ...(follows ? { follows } : {}),
   });
+  // The language or the site's titles changed while it opened.
+  while (spoken !== me.session.spoken && !me.disposed) {
+    ({ spoken } = me.session);
+    await conn.speak(o.locale);
+  }
+  return conn;
 }
 
 /**
@@ -186,13 +200,10 @@ function bind(me: Parts, conn: Connection): void {
   }
   for (const bind of me.hosts.hooks.bind) bind(conn);
   const offState = conn.onState((s) => engineChanged(me, conn, s));
-  // What Run says of the package follows the page's settings until its first start (D160).
-  const offSettings = onConfigure(() => refresh(me));
-  // And what came ahead of that start (D175).
+  // What Run says of the package follows what came ahead of its first start (D175).
   const offDownload = conn.onDownload(() => refresh(me));
   me.session.offEngine = () => {
     offState();
-    offSettings();
     offDownload();
   };
   engineChanged(me, conn, conn.state);
@@ -349,6 +360,7 @@ export function language(me: Parts): LanguageInfo | undefined {
     aliases: manifest.aliases,
     outputs: manifest.outputs,
     groups: manifest.groups ?? [],
+    examples: manifest.examples.map((example) => example.name),
     download: conn.package.downloadOf(roles(me)).bytes,
     license: manifest.license,
     foreign: conn.packageProvenance === "foreign",

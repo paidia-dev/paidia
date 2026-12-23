@@ -27,7 +27,7 @@ function build(
   decl: OutputDecl,
   kinds: readonly string[],
   set: (next: Partial<InputValues>) => void,
-): { nodes: Node[]; update(values: InputValues, t: Translator, cannot: boolean): void } {
+): { nodes: Node[]; update(shown: InputFields, t: Translator): void } {
   const uid = `pg-input-${++nextId}`;
   let values: InputValues | undefined;
 
@@ -61,7 +61,7 @@ function build(
 
   /** One radio group per option, its inputs by value id. */
   const groups = (decl.options ?? []).map((option) => {
-    const legend = h("legend", { class: "pg-field-label" }, option.title);
+    const legend = h("legend", { class: "pg-field-label" });
     const radios = option.values.map((value) => {
       const radio = h("input", {
         type: "radio",
@@ -71,10 +71,12 @@ function build(
           if (radio.checked) set({ options: { ...values?.options, [option.id]: value.id } });
         },
       });
+      const title = document.createTextNode("");
       return {
         radio,
         id: value.id,
-        label: h("label", { class: "pg-segment" }, radio, value.title, " "),
+        title,
+        label: h("label", { class: "pg-segment" }, radio, title, " "),
       };
     });
     const node = h(
@@ -83,7 +85,7 @@ function build(
       legend,
       h("div", undefined, ...radios.map((r) => r.label)),
     );
-    return { option, radios, node };
+    return { option, legend, radios, node };
   });
 
   const nodes = [
@@ -94,7 +96,7 @@ function build(
     ...(kinds.includes("options") ? groups.map((g) => g.node) : []),
   ].filter((n) => n !== undefined);
 
-  function update(v: InputValues, t: Translator, cannot: boolean): void {
+  function update({ decl: now, values: v, cannotPause: cannot }: InputFields, t: Translator): void {
     values = v;
     setText(stdinLabel, t("inputStdin"));
     setText(argvLabel, t("inputArgv"));
@@ -106,7 +108,13 @@ function build(
     if (argv.value !== v.argv) argv.value = v.argv;
     for (const g of groups) {
       const chosen = v.options[g.option.id] ?? g.option.default ?? g.option.values[0]?.id;
-      for (const r of g.radios) r.radio.checked = r.id === chosen;
+      // The titles follow the page's language (D205); the fields stay, with the reader's focus.
+      const option = now.options?.find((o) => o.id === g.option.id);
+      setText(g.legend, option?.title ?? "");
+      for (const r of g.radios) {
+        r.radio.checked = r.id === chosen;
+        setText(r.title, option?.values.find((value) => value.id === r.id)?.title ?? "");
+      }
     }
   }
   return { nodes, update };
@@ -130,23 +138,21 @@ export const view: RegionView<InputFields> = (host, ctx) => {
     },
     () => {},
   );
-  let was:
-    | { id: string; update(values: InputValues, t: Translator, cannot: boolean): void }
-    | undefined;
+  let was: { id: string; update: ReturnType<typeof build>["update"] } | undefined;
   return {
     update(value) {
       if (!value) return;
-      const { decl, values, cannotPause } = value;
+      const { decl, values } = value;
       if (was?.id !== decl.id) {
         const made = build(decl, values.kinds, (next) => input?.set(decl.id, next));
         container.replaceChildren(...made.nodes);
-        set(container, "aria-label", decl.title);
         was = { id: decl.id, update: made.update };
         if (made.nodes.length > 0) {
           if (!container.parentNode) host.append(container);
         } else container.remove();
       }
-      was.update(values, ctx.translator, cannotPause);
+      set(container, "aria-label", decl.title);
+      was.update(value, ctx.translator);
     },
     destroy() {
       container.remove();

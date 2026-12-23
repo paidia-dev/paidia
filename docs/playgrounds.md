@@ -535,7 +535,9 @@ is built in. A playground speaks its own `lang`, else an ancestor's, else `<html
 never the browser's language). A directory that `paidia site` builds holds every shipped catalogue for
 the elements to fetch. To change a label, say only that one: `configure({ messages: { de: { run: "Los" } } })`
 for the page, `el.messages = { run: "Go" }` for one element, `paidia site --messages <dir>` for the
-directory ([styling.md](styling.md#your-own-labels)). `registerLocale(catalogue)` from
+directory ([styling.md](styling.md#your-own-labels)). The titles of tabs, options and examples are the
+language package's, in the page's language where it has them; `configure({ titles })` and `paidia site --titles
+<dir>` say others ([styling.md](styling.md#titles-of-tabs-options-and-examples)). `registerLocale(catalogue)` from
 `@paidia/core/i18n` adds a language. `registerMessages()` adds the words of your own controls and views, in each language you
 have. The catalogue is found by CLDR's rules (`zh-TW` reads `zh-Hant`, `es-MX` reads `es-419`).
 The format, the keys, right-to-left, the files a translator starts from (`locales/`) and how to

@@ -7,7 +7,7 @@ import { PlaygroundError } from "../../protocol/index.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 
-/** One example: its name in the manifest and its code. */
+/** One example: its name, in the playground's language where the package has it (D205), and its code. */
 export interface Example {
   name: string;
   code: string;
@@ -28,9 +28,10 @@ declare module "../model/feature.ts" {
 export const examples = coreFeature({
   name: "examples",
   install: (host: FeatureHost): ExamplesApi => {
-    let fetched: Promise<Example[]> | undefined;
+    /** The examples' code, in the manifest's order. */
+    let fetched: Promise<string[]> | undefined;
     return {
-      list() {
+      async list() {
         fetched ??= host.model.ready.then(async () => {
           const l = host.package();
           if (!l) throw new PlaygroundError("cancelled", "the playground was disposed");
@@ -42,14 +43,17 @@ export const examples = coreFeature({
                 throw new PlaygroundError("network", `${e.path}: HTTP ${response.status}`, {
                   url: url.href,
                 });
-              return { name: e.name, code: await response.text() };
+              return response.text();
             }),
           );
         });
         fetched.catch(() => {
           fetched = undefined;
         });
-        return fetched;
+        const codes = await fetched;
+        // The names as they are now: the page may have changed its language since.
+        const named = host.package()?.manifest.examples ?? [];
+        return codes.map((code, i) => ({ name: named[i]?.name ?? "", code }));
       },
     };
   },

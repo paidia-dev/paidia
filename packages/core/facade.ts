@@ -219,11 +219,12 @@ export interface PlaygroundCore extends EventTarget {
   /**
    * The editor goes into `host` (its shadow root); `defer` only says where, and it loads when first
    * needed. `lines` are those of the static code the page shows in `host` on `none`, of which the
-   * core makes the features' `CodeLines` (D152).
+   * core makes the features' `CodeLines` (D152). `page` is where the playground is in the page, by
+   * default `host`: without a `locale` the package's titles are in the page's language there (D205).
    */
   attach(
     host: HTMLElement,
-    options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines },
+    options?: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node },
   ): Promise<void>;
   detach(): void;
   focus(options?: FocusOptions & { at?: "start" | "end" }): void;
@@ -231,7 +232,7 @@ export interface PlaygroundCore extends EventTarget {
   progressOf(output: string): RunProgress;
   /** Switches the editor's key bindings. */
   setKeymap(keymap: Keymap): void;
-  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`. */
+  /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`, `locale`. */
   update(changes: PlaygroundUpdate): void;
   /** The API of the feature `name`, loading a built-in one first (`lsp`, `marks`, `storage`, …); a site's is the one it installed. */
   feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;

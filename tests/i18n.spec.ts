@@ -2,9 +2,10 @@
  * The elements in other languages (docs/plan.md D81): the page's `lang`, an
  * ancestor's, a catalogue fetched from the built directory (German) and a
  * pseudo right-to-left one, a page that switches language, and an element's own
- * `messages`; a site's own words over a shipped catalogue (D204); whether every
- * toolbar fits in the pseudo-locales and in every shipped catalogue. Under the strict policy: a catalogue is read as data, so
- * nothing breaks it.
+ * `messages`; a site's own words over a shipped catalogue (D204); the titles of a package in the
+ * page's language, wherever one is said (D205); whether every toolbar fits in the pseudo-locales and
+ * in every shipped catalogue. Under the strict policy: a catalogue is read as data, so nothing
+ * breaks it.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,8 +28,12 @@ test("English by default, German from an ancestor's lang, fetched from the direc
 
   await expect(page.locator("#de .pg-run")).toHaveText(/^Ausführen \(\d+\s[kK]?B\)$/);
   await expect(page.locator("#de .pg-reset")).toHaveAccessibleName("Zurücksetzen");
-  // The language's own name is not translated.
-  await expect(page.locator("#de .pg-language")).toHaveText("Echo");
+  // The package's own titles, from its file for the language; an English page asks for none.
+  await expect(page.locator("#de .pg-tab").first()).toHaveText("Ausgabe");
+  await expect(page.locator("#page .pg-tab").first()).toHaveText("Output");
+  expect(asked.filter((path) => path.includes("/l10n/"))).toEqual([
+    expect.stringMatching(/^\/packages\/echo\.[0-9a-f]+\/l10n\/de\.json$/),
+  ]);
   expect(asked).toContain("/messages/de.js");
   expect(asked).not.toContain("/messages/qaa.js");
   expect(violations, violations.join("\n")).toEqual([]);
@@ -52,10 +57,13 @@ test("the element's own lang wins, a switch of <html lang> re-renders, and messa
   });
   await test.step("a page that switches <html lang> re-renders its playgrounds", async () => {
     await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
+    const tab = page.locator("#page .pg-tab").first();
     await page.evaluate(() => document.documentElement.setAttribute("lang", "de"));
     await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Zurücksetzen");
+    await expect(tab).toHaveText("Ausgabe");
     await page.evaluate(() => document.documentElement.setAttribute("lang", "en"));
     await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
+    await expect(tab).toHaveText("Output");
   });
   await test.step("an element's messages override texts for itself", async () => {
     await page.locator("#page").evaluate((el) => {
@@ -158,6 +166,138 @@ test("a site's own words lie over the shipped catalogue, in a region of their la
   // The word of the directory's `--messages`, in the one file the page fetches.
   await expect(own.getByRole("tablist", { name: "Ergebnisse", exact: true })).toBeVisible();
   expect(asked.filter((path) => path.startsWith("/messages/"))).toEqual(["/messages/de-AT.js"]);
+});
+
+/** Every text and every name of the page that a reader sees or hears, but the code and what runs print. */
+const said = () => {
+  const found: string[] = [];
+  const visit = (node: Node): void => {
+    if (node instanceof Text) found.push(node.data);
+    if (node instanceof Element) {
+      if (node.matches("script, style, template, pre, .cm-content, .pg-item")) {
+        // Of an item its frame's title and its picture's words alone.
+        for (const named of node.querySelectorAll("iframe[title], img[alt]"))
+          found.push(named.getAttribute("title") ?? named.getAttribute("alt") ?? "");
+        return;
+      }
+      for (const name of ["aria-label", "aria-description", "title", "alt", "placeholder"])
+        found.push(node.getAttribute(name) ?? "");
+      if (node.shadowRoot) visit(node.shadowRoot);
+    }
+    for (const child of node.childNodes) visit(child);
+  };
+  visit(document.body);
+  return found.map((text) => text.trim()).filter((text) => text !== "");
+};
+
+test("a title is the same wherever it is said: none is the manifest's where the site has another", {
+  tag: "@cross-browser",
+}, async ({ page, request }) => {
+  type Titled = { id: string; title: string };
+  /** What the two packages declare, and each of their titles in marks. */
+  const raw: string[] = [];
+  const mark = (title: string) => {
+    raw.push(title);
+    return `⟦${title}⟧`;
+  };
+  const marked = (list: Titled[] = []) =>
+    Object.fromEntries(list.map((one) => [one.id, mark(one.title)]));
+  const { packages } = await (await request.get(`${FULL}/index.json`)).json();
+  const titles: Record<string, unknown> = {};
+  for (const id of ["echo", "parts"]) {
+    const { path } = packages.find((one: { id: string }) => one.id === id);
+    const manifest = await (await request.get(`${FULL}/${path}manifest.json`)).json();
+    const outputs = manifest.outputs.map(
+      (o: Titled & { parts?: Titled[]; options?: (Titled & { values: Titled[] })[] }) => [
+        o.id,
+        {
+          title: mark(o.title),
+          parts: marked(o.parts),
+          options: Object.fromEntries(
+            (o.options ?? []).map((p) => [
+              p.id,
+              { title: mark(p.title), values: marked(p.values) },
+            ]),
+          ),
+        },
+      ],
+    );
+    const examples = manifest.examples.map((e: { name: string }) => [e.name, mark(e.name)]);
+    titles[id] = {
+      de: {
+        name: mark(manifest.name),
+        outputs: Object.fromEntries(outputs),
+        groups: marked(manifest.groups),
+        examples: Object.fromEntries(examples),
+      },
+    };
+  }
+  await serveFile(
+    page,
+    `${FULL}/own-titles.js`,
+    "text/javascript",
+    `import { configure } from "/element/define.js";\nconfigure({ titles: ${JSON.stringify(titles)} });\n`,
+  );
+  const code = (text: string) => `<pre><code>${text}</code></pre>`;
+  await servePage(
+    page,
+    `${FULL}/own-titles.html`,
+    [
+      '<!doctype html><html lang="de"><head><meta charset="utf-8"><title>-</title>',
+      '<script type="module" src="/own-titles.js"></script></head><body><main>',
+      `<paidia-playground id="echo" language="echo" base="/" tabs="all" inputs toolbar="run check examples copy download">${code("hallo")}`,
+      // An exercise: only one has the tab of the output that answers tests.
+      "<template data-tests>echo one</template></paidia-playground>",
+      `<paidia-playground id="parts" language="parts" base="/" tabs="result lines run.stdout" toolbar="run examples">${code("out a\nfig red")}</paidia-playground>`,
+      '<paidia-output for="parts" output="run" controls></paidia-output>',
+      '<paidia-output for="parts" output="run.figures" controls></paidia-output>',
+      '<paidia-control for="echo" name="copy" output="run"></paidia-control>',
+      "</main></body></html>",
+    ].join("\n"),
+  );
+  await openPage(page, `${FULL}/own-titles.html`);
+  const [echo, parts] = [page.locator("#echo"), page.locator("#parts")];
+  await echo.locator(".pg-run").click();
+  await expect(echo.locator(".pg-output")).toContainText("hallo");
+  await parts.locator(".pg-run").click();
+  await expect(parts.locator(".pg-section-title").first()).toHaveText("⟦Verdict⟧");
+
+  // The words of the shipped German catalogue that are also a title say nothing.
+  const has = (text: string, title: string) => new RegExp(`\\b${title}\\b`).test(text);
+  const german = Object.values(
+    JSON.parse(readFileSync(join(import.meta.dirname, "../locales/de.json"), "utf8")),
+  ).join("\n");
+  const telling = raw.filter((title) => !has(german, title));
+  expect(telling).toEqual(expect.arrayContaining(["Output", "Mode", "Upper case", "Printed"]));
+  const heard = new Set<string>();
+  const past = new Set<string>();
+  const listen = async () => {
+    for (const text of await page.evaluate(said)) {
+      for (const [, title] of text.matchAll(/⟦([^⟧]*)⟧/g)) heard.add(title ?? "");
+      const rest = text.replace(/⟦[^⟧]*⟧/g, "");
+      if (telling.some((title) => has(rest, title))) past.add(text);
+    }
+  };
+  for (const playground of [echo, parts])
+    for (const tab of await playground.locator(".pg-tab").all()) {
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await listen();
+    }
+  expect([...past]).toEqual([]);
+  // What a page never says: the parts that no place names.
+  const quiet = ["Errors", "Problems"];
+  expect(raw.filter((title) => !heard.has(title) && !quiet.includes(title))).toEqual([]);
+
+  // Another language: the package's own again, and the fields keep what the reader chose.
+  const upper = echo.getByRole("radio", { name: "⟦Upper case⟧" });
+  await echo.locator(".pg-tab").first().click();
+  await upper.check();
+  await page.evaluate(() => document.documentElement.setAttribute("lang", "en"));
+  await expect(echo.locator(".pg-tab").first()).toHaveText("Output");
+  await expect(echo.getByRole("radio", { name: "Upper case", exact: true })).toBeChecked();
+  await expect(parts.locator(".pg-tab").first()).toHaveText("Result");
+  expect((await page.evaluate(said)).filter((text) => text.includes("⟦"))).toEqual([]);
 });
 
 /** Whether any text in a toolbar is cut off, or sticks out of it or the page. */

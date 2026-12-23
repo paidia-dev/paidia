@@ -97,7 +97,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
         data: item.data,
         kind: item.kind,
         language: ctx.language,
-        words: `${t.lang}\0${t.dir}`,
+        words: `${t.lang}\0${t.dir}\0${ctx.title}`,
       };
       const other =
         key?.kind !== next.kind || key.language !== next.language || key.words !== next.words;

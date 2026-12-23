@@ -336,7 +336,11 @@ export function mountPlayground(
     return leave && !names.includes("expand") ? [...names, "expand"] : names;
   };
   function examples(): readonly ExampleEntry[] {
-    return options.examples ?? packageExamples;
+    // The package's names follow the language of the playground (D205).
+    const names = pg.language?.examples ?? [];
+    return (
+      options.examples ?? packageExamples.map((e, i) => ({ ...e, label: names[i] ?? e.label }))
+    );
   }
   function replaceCode(example: ExampleEntry): void {
     pg.applyChanges([{ from: 0, to: pg.code.length, insert: example.code }], { as: "reader" });
@@ -773,7 +777,8 @@ export function mountPlayground(
 
   // ---- the editor's host, and what wakes it
 
-  void pg.attach(editor, { defer: true, lines: staticLines });
+  // The package's titles are in the page's language where the view is, as its labels are (D205).
+  void pg.attach(editor, { defer: true, lines: staticLines, page: container });
   const show = () => void pg.attach(editor).catch(() => {});
   let seen: IntersectionObserver | undefined;
   // The editor loads when first seen, focused or typed into.

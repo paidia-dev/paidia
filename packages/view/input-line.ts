@@ -18,11 +18,11 @@
  */
 import type { InputLiveApi } from "../core/features/input-live.ts";
 import type { Asking } from "../core/model/types.ts";
-import type { InputResult, OutputDecl } from "../protocol/index.ts";
+import type { InputResult } from "../protocol/index.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import { h, set, setText } from "./dom.ts";
 import css from "./input-line.css?raw";
-import type { RegionView } from "./regions.ts";
+import type { AskedLine, RegionView } from "./regions.ts";
 
 let nextId = 0;
 
@@ -53,7 +53,7 @@ function focusHere(el: Element): boolean {
   return id !== "" && playgroundOf(active) === id;
 }
 
-export const view: RegionView<Asking> = (host, ctx) => {
+export const view: RegionView<AskedLine> = (host, ctx) => {
   addDefaultSheet(css);
   const uid = `pg-ask-${++nextId}`;
   // The region shows once the feature asks: its API is there before the reader can type.
@@ -65,9 +65,6 @@ export const view: RegionView<Asking> = (host, ctx) => {
     () => {},
   );
   let shown: Asking | undefined;
-  /** The package's outputs, once its entry is read, and the package they are of. */
-  let outputs: readonly OutputDecl[] = [];
-  let outputsOf: string | undefined;
   const send = (answer: InputResult) => {
     if (shown) input?.answer(answer, shown.run);
     line.value = "";
@@ -105,42 +102,28 @@ export const view: RegionView<Asking> = (host, ctx) => {
   const note = h("p", { class: "pg-ask-note", part: "ask-note", role: "status" });
   const group = h("div", { class: "pg-ask", part: "ask", role: "group" }, label, line, end);
   host.append(group);
-  /** The prompt; around it the title of the output that asks, when the package has more than one. */
-  function labelFor(asking: Asking): void {
+  /** The prompt; around it the title of the output that asks, if it has one to tell. */
+  function labelFor({ asking, title }: AskedLine): void {
     const t = ctx.translator;
     setText(prompt, asking.prompt === "" ? t("inputStdin") : asking.prompt);
-    const decl = outputs.length > 1 ? outputs.find((o) => o.id === asking.output) : undefined;
     // The translation places the prompt: a mark no title holds stands for it, and splits the words.
     const mark = "\u0000";
-    const words = decl ? t("inputFrom", { output: decl.title, prompt: mark }) : mark;
+    const words = title === undefined ? mark : t("inputFrom", { output: title, prompt: mark });
     const at = words.indexOf(mark);
     setText(before, at < 0 ? words : words.slice(0, at));
     setText(after, at < 0 ? "" : words.slice(at + mark.length));
   }
-  function readOutputs(): void {
-    const language = ctx.language;
-    if (language === undefined || language === outputsOf) return;
-    outputsOf = language;
-    void ctx.catalog.language(language).then(
-      (entry) => {
-        if (outputsOf !== language) return;
-        outputs = entry.manifest.outputs;
-        if (shown) labelFor(shown);
-      },
-      () => {},
-    );
-  }
   return {
-    update(asking) {
-      if (!asking) {
+    update(asked) {
+      if (!asked) {
         // The request ended: what the reader typed and did not send goes with it.
         shown = undefined;
         line.value = "";
         return;
       }
       const t = ctx.translator;
-      readOutputs();
-      labelFor(asking);
+      const { asking } = asked;
+      labelFor(asked);
       setText(end, t("inputEnd"));
       set(group, "aria-label", t("inputWaiting"));
       if (asking.timed) {

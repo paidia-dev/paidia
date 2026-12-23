@@ -163,7 +163,7 @@ export function fakeLanguage(options: {
     manifest: freeze(structuredClone(options.manifest)),
     base: new URL("https://example.test/pg/toy/"),
     root: new URL("https://example.test/pg/index.json"),
-    index: {},
+    index: { packages: [] },
     grammar: "source.toy",
     grammarSource: () =>
       Promise.resolve({

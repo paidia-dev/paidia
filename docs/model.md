@@ -37,6 +37,11 @@ the newest of each output, and always its final one, so it misses no item.
 `static`, `mounted`, `active`, `running` or `ended`. `createPlayground({ load })` says when
 `attach()` makes the editor: `eager` (default), `visible`, `idle` or `click`.
 
+The titles of outputs, options and examples in `snapshot.language` are in the page's language where the package
+or the site has them ([styling.md](styling.md#titles-of-tabs-options-and-examples)): the `lang` around the host that
+`attach(host)` puts the editor in, or around `page` with `attach(host, { page })`, and it is followed.
+`createPlayground({ locale })` and `pg.update({ locale })` say another. Compare ids, never titles.
+
 ## The variant that runs
 
 A package may come in variants, each needing more of the browser than the next (protocol §3).

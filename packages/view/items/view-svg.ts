@@ -18,6 +18,8 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   // The values are read beside an image, so the one for paper has a parent of its own, with paper's.
   host.replaceChildren(img, h("div", { class: "pg-svg-paper", hidden: true }, paper));
   let svg = "";
+  /** The title it gives itself (D185). */
+  let own = "";
   const drawn = new Map<HTMLImageElement, { text: string; url: string }>();
   /** Draws the images from the SVG with the page's values, when those or the SVG differ from what is drawn. */
   const draw = () => {
@@ -35,11 +37,14 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   return {
     update(item) {
       const text = String(item.data);
-      if (text === svg) return;
-      svg = text;
-      const title = svgTitle(svg) || (ctx.title ?? "");
-      for (const image of [img, paper]) set(image, "alt", title);
-      theme.look();
+      const other = text !== svg;
+      if (other) {
+        svg = text;
+        own = svgTitle(svg);
+      }
+      // The output's title follows the page's language (D205).
+      for (const image of [img, paper]) set(image, "alt", own || (ctx.title ?? ""));
+      if (other) theme.look();
     },
     destroy() {
       theme.stop();

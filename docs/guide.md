@@ -82,12 +82,20 @@ Declare what the language offers: `takes: ["stdin", "argv"]` on an output that r
 (`produce` then carries `stdin` and `argv`), `options` for a choice the reader makes
 (`produce.options`), `follow: "cursor"` for an output that tracks the cursor, `session: true` for an
 output that keeps its environment between runs (below), `project` for the files a reader downloads,
-`l10n` for translated titles. The `initialize` params may name the host's `features` (`input` among
+`l10n` for translated titles (below). The `initialize` params may name the host's `features` (`input` among
 them, below) and carry the page's `locale`; list your own in `features` of your capability once you
 implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`, `ctx.options` (defaults
 filled in), `ctx.files` and `ctx.after` (for a worker that names `files`), `ctx.host.features`,
 `ctx.host.kinds` (send a goals, image, formula or file kind only when it is listed) and
 `ctx.host.locale`. The kit checks each addition you declare.
+
+**Your titles in other languages** (D205, protocol §2). Ship a JSON file for each language and name it in
+the manifest: `"l10n": { "de": { "path": "l10n/de.json" } }`. It holds the titles that a reader sees, by the ids of
+the manifest: `{ "outputs": { "run": { "title": "Ausgabe" } }, "examples": { "world": "Welt" } }`. A page in German, Swiss
+German too, fetches the file as it loads the package and shows its titles on the tabs, the fields and the
+menus. A page in another language fetches nothing. What the file leaves out stays as the manifest has it. A
+site may say other titles than yours. `assemble` writes the hash, and the kit fails a file that names what the
+manifest does not declare.
 
 **Files beside the code** (D179, protocol §4.2). A page may put files beside the reader's code (a header, a
 module, data). If your language can use one, name both features: `files`, so that a run has them, and

@@ -101,8 +101,9 @@ it("listens to configure() once while it lives, also after a move to another eng
   await model.ready;
   expect(heard.size).toBe(1);
   model.loadText("theirs()", { provenance: "foreign" });
-  expect(heard.size).toBe(0);
-  await vi.waitFor(() => expect(heard.size).toBe(1));
+  expect(heard.size).toBe(1);
+  await vi.waitFor(() => expect(model.snapshot.state.package).toBe("loaded"));
+  expect(heard.size).toBe(1);
   model.dispose();
   expect(heard.size).toBe(0);
 });

@@ -47,6 +47,7 @@ export type * from "./generated/elements.ts";
 // The types those name in turn, so that a framework package's declarations name them from here.
 export type { AskDetail, Diagnostic, PlaygroundState } from "../core/index.ts";
 export type { Catalogue } from "../data/messages.ts";
+export type { L10nFile } from "../protocol/l10n.ts";
 export type { CodeRange, ItemsDetail } from "../data/snapshot.ts";
 export type { UpgradeOptions } from "./upgrade.ts";
 

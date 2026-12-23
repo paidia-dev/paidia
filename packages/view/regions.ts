@@ -123,6 +123,12 @@ export interface InputFields {
   readonly cannotPause: boolean;
 }
 
+/** A program's line (D97), and the title of the output that asks, where the package has more than one. */
+export interface AskedLine {
+  readonly asking: Asking;
+  readonly title: string | undefined;
+}
+
 /** The consent question for the site's remote (D93, D125), once a press was held back or a check is offered. */
 export interface RemoteQuestion {
   readonly host: string;
@@ -237,11 +243,17 @@ const remoteNotice: RegionRow<RemoteQuestion> = {
   load: () => import("./remote-notice.ts").then((m) => m.view),
 };
 
-const inputLine: RegionRow<Asking> = {
+const inputLine: RegionRow<AskedLine> = {
   name: "input-line",
   place: "below-output",
   // A running program asks the reader for a line, and no listener of `playground-ask` cancelled it (D97).
-  when: (s, at) => (s.asking?.line && asker.asks(s.asking, at.asks) ? s.asking : undefined),
+  when(s, at) {
+    const { asking } = s;
+    if (!asking?.line || !asker.asks(asking, at.asks)) return undefined;
+    const outputs = s.language?.outputs ?? [];
+    const title = outputs.find((o) => o.id === asking.output)?.title;
+    return { asking, title: outputs.length > 1 ? title : undefined };
+  },
   load: () => import("./input-line.ts").then((m) => m.view),
 };
 

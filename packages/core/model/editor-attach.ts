@@ -25,6 +25,7 @@ import { installed } from "./hosts.ts";
 import { followEdit } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { connect, startsApart, syncHeadless, turn } from "./session.ts";
+import { placeLanguage } from "./speech.ts";
 import { refresh, touched } from "./state.ts";
 import { HIGHLIGHTER, loadHighlight } from "./tokens.ts";
 import type { EditorRung, LoadMode, PlaygroundState, StaticLines } from "./types.ts";
@@ -170,13 +171,14 @@ export function edit(me: Parts, given: { editor?: EditorRung } = {}): void {
 export function attach(
   me: Parts,
   host: HTMLElement,
-  given: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines } = {},
+  given: { defer?: boolean; editor?: EditorFactory; lines?: StaticLines; page?: Node } = {},
 ): Promise<void> {
   const options = own(given);
   if (options.editor) me.attach.adapter = options.editor;
   if (me.attach.host !== host) {
     if (me.attach.editor) me.model.detach();
     me.attach.host = host;
+    placeLanguage(me, host, options.page);
   }
   if (options.lines) {
     me.attach.staticLines?.lines?.destroy();

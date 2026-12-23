@@ -15,6 +15,7 @@ import type { Titled } from "../protocol/index.ts";
 export const toolbarSlice =
   (pg: Playground, facts: () => ViewFacts) => (s: PlaygroundSnapshot) => ({
     name: s.language?.name ?? "",
+    examples: s.language?.examples,
     uses: s.uses,
     fallback: s.state.variant?.fallback,
     controls: controlSnapshot(pg, facts()),
