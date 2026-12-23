@@ -8,6 +8,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { satteriPlaygrounds } from "../astro/satteri.ts";
+import { Fences } from "./fences.ts";
 import { playgroundsPlugin } from "./markdown-it.ts";
 import { rehypePlaygrounds } from "./rehype.ts";
 import { remarkPlaygrounds } from "./remark.ts";
@@ -122,6 +123,18 @@ function viaMarkdownIt(options: { dir: string; base: string; script?: boolean })
 }
 
 describe("the three pipelines", () => {
+  test("a package with no outputs has no tabs, so its static view keeps no place for them (D190)", async () => {
+    const dir = await playgroundsDir();
+    await writeFile(
+      join(dir, "packages", "echo.abc", "manifest.json"),
+      JSON.stringify({ grammar: { path: "g.json" }, outputs: [] }),
+    );
+    const fences = new Fences({ dir, base: "/paidia/", defaults: { tabs: "run" } });
+    const block = { lang: "echo", meta: "playground", value: "x" };
+    expect(fences.document().convert(block)).toContain(' tabs="none"');
+    expect(fences.render({ language: "echo", code: "x" })).toContain(' tabs="none"');
+  });
+
   test("each says which part fences no playground takes, with the document's path (D190)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     onTestFinished(() => warn.mockRestore());

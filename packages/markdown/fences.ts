@@ -164,6 +164,11 @@ export type Languages = Map<
     grammar: string;
     /** The manifest's `editor.comments.line`: what a fence's notes are written in (D96). */
     comment: string | undefined;
+    /**
+     * `tabs="none"` for a package that declares no outputs: the static view then keeps no place for
+     * tabs and a pane, which the mounted playground would take away (D80, D190).
+     */
+    tabs: { tabs?: "none" };
   }
 >;
 
@@ -177,11 +182,13 @@ export function load(dir: string): Languages {
     const manifest = JSON.parse(readFileSync(join(dir, entry.path, "manifest.json"), "utf8")) as {
       grammar: { path: string };
       editor?: { comments?: { line?: string } };
+      outputs?: unknown[];
     };
     const grammar = JSON.parse(
       readFileSync(join(dir, entry.path, manifest.grammar.path), "utf8"),
     ) as Grammar;
-    return { entry, grammar, comment: manifest.editor?.comments?.line };
+    const tabs = manifest.outputs?.length === 0 ? ({ tabs: "none" } as const) : {};
+    return { entry, grammar, comment: manifest.editor?.comments?.line, tabs };
   });
   // Build time, in Node: every grammar is translated, whatever compiled forms its package has (D121).
   const highlighter = new Highlighter(
@@ -189,8 +196,8 @@ export function load(dir: string): Languages {
     { translate: (p) => defaultJavaScriptRegexConstructor(p, { target: "auto" }) },
   );
   const languages: Languages = new Map();
-  for (const { entry, grammar, comment } of entries) {
-    const language = { id: entry.id, highlighter, grammar: grammar.scopeName, comment };
+  for (const { entry, grammar, comment, tabs } of entries) {
+    const language = { id: entry.id, highlighter, grammar: grammar.scopeName, comment, tabs };
     for (const name of [entry.id, ...entry.aliases]) languages.set(name, language);
   }
   return languages;
@@ -264,7 +271,7 @@ export class Document {
     const { allowed, defaults } = this.#fences;
     // The site's defaults first, the fence's cleaned options over them; the fence's only where allowed.
     const given = fenceAttributes(fence, allowed);
-    const merged: Record<string, string> = { ...defaults.attributes, ...given };
+    const merged: Record<string, string> = { ...defaults.attributes, ...given, ...language.tabs };
     const known = new Set<string>(FENCE_ATTRIBUTES);
     const here = Object.fromEntries(Object.entries(merged).filter(([name]) => known.has(name)));
     const more = Object.fromEntries(Object.entries(merged).filter(([name]) => !known.has(name)));
@@ -382,7 +389,11 @@ export class Fences {
     if (!language)
       throw new Error(`paidia: no language "${input.language}" in ${this.options.dir}`);
     return renderStatic(
-      { ...input, language: language.id },
+      {
+        ...input,
+        language: language.id,
+        attributes: { ...input.attributes, ...language.tabs },
+      },
       {
         base: this.base,
         highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),

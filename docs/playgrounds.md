@@ -11,8 +11,9 @@ The code can be a `<pre><code>`, the static view: the text is in the page for a 
 and a browser with scripts off, and `element/static.css` (link it before the script) draws it in
 the box the playground will have, its tokens coloured, with the place of the toolbar, one row of tabs
 and the empty output pane reserved, so mounting the playground moves nothing. `tabs="none"` and
-`chrome="none"` reserve no tabs and no pane; set `tabs="none"` for a package that has no outputs,
-which the sheet cannot know. Tabs that wrap to a second row and the input fields (`inputs`) still
+`chrome="none"` reserve no tabs and no pane. A package that has no outputs needs `tabs="none"`, which
+the sheet cannot know: the Markdown plugins and the Astro integration write it, and you do in HTML of
+your own. Tabs that wrap to a second row and the input fields (`inputs`) still
 appear below the code.
 
 The element reads the `<pre>` and never changes it; it drops the one line feed after the code that a
