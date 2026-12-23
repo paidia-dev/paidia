@@ -519,6 +519,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | the tints of marks, bands and linked code were strong enough to be the only sign | they are 6 or 8 % of a colour, and a bar, a line or a number tells each (D185). A sheet that hides the sign brings the stronger tint back with its token (`--pg-mark`, `--pg-ins`, `--pg-del`, `--pg-band-1`, …) and checks the contrast | none |
 | an output's pane had its padding alone above the items | with items it is 10 px taller, for the line that says the output may be out of date (D185); `::part(outdated) { display: none }` takes line and place away | none |
 | `itemsToHtml` wrote a program's error stream and a problem without a word for what it is | it writes one before each ("Error output:", "Warning:") as a `<span class="pg-sr">`, which `static.css` hides from sight and not from a screen reader (D185). A page without that sheet hides the class itself, or shows the words | none |
+| `::part(outdated) { display: none }` took the line above an output's items away | the line is also there during a run, and says what a run does that takes over 3 seconds as `::part(running)` (D188) | none: hide `::part(outdated)` and `::part(running)` |
 | a long word in an output's text scrolled sideways | it wraps (D185); `::part(item-text), ::part(item-ansi) { overflow-wrap: normal }` brings the scrolling back | none |
 
 ## What a program prints is one item (D177)

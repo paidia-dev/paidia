@@ -10,7 +10,8 @@
  * Showing an output makes it live (`shown`): a `change` or `demand` output is produced once the
  * engine is ready and it is empty or stale. A `run` output shows "Press Run" until Run fills it.
  * Stale items stay until replaced, under words that say so, unless they are replaced by themselves
- * (D185). A failure is words in the pane. The page's own copy of
+ * (D185); a run that goes on for 3 seconds says in the same place what it does (D188). A failure is
+ * words in the pane. The page's own copy of
  * the output (`<div slot="output-<id>">`, what a build writes beside the code, D86) shows in the
  * empty pane, so what a reader saw before the element mounted stays until items replace it, and the
  * views those items need have loaded: nothing moves. An output that ran in the page shows its copy
@@ -21,7 +22,7 @@
  * the pane that `asks` names. A pane of an output's parts, and a section of a pane that shows
  * several outputs, is this pane given the `items` it shows (`arranged.ts`, a chunk of its own).
  */
-import { failureText } from "../core/controls/index.ts";
+import { failureText, playgroundStatus, runningStatus } from "../core/controls/index.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { Playground } from "../core/facade.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
@@ -47,8 +48,8 @@ export interface PaneOptions {
   name?: string;
   /** The items it shows of the output's (default: all): a part's (D174). */
   items?(all: readonly Item[]): readonly Item[];
-  /** An item's view has loaded and is drawn: what the pane shows may have changed. */
-  viewDrawn?(): void;
+  /** What the pane shows changed without an update: an item's view is drawn, a run goes on. */
+  redrawn?(): void;
 }
 
 export interface Pane {
@@ -67,16 +68,28 @@ const ranIn = new WeakMap<Playground, Set<string>>();
 export const hasRun = (pg: Playground, output: string): boolean =>
   ranIn.get(pg)?.has(output) === true;
 
+/** How long a run goes on before its pane says so in words, in ms (docs/plan.md D188). */
+const LONG_RUN = 3000;
+
+/** What a pane's line says: that the items may be out of date, or what a run that goes on does. */
+export interface Said {
+  readonly part: "outdated" | "running";
+  readonly words: string;
+}
+
 /**
- * The line above items that says they may be out of date. It is there while there are items, empty
- * until it has something to say, so that its words move nothing (docs/plan.md D106, D185).
+ * The line above a pane's items. It is there while there are items or a run goes on, empty until it
+ * has something to say, so that its words move nothing (docs/plan.md D106, D185, D188).
  */
-export function datedLine(translator: () => Translator) {
-  // Not for a live region to say: it would talk into the reader's typing.
-  const node = h("p", { class: "pg-dated", part: "outdated", "aria-live": "off" });
+export function paneLine() {
+  // Not for a live region to say: it would talk into the reader's typing, and each second of a run.
+  const node = h("p", { class: "pg-dated", "aria-live": "off" });
   return {
     node,
-    draw: (old: boolean) => setText(node, old ? translator()("outdated") : ""),
+    draw(said: Said | undefined): void {
+      set(node, "part", said?.part ?? "outdated");
+      setText(node, said?.words ?? "");
+    },
   };
 }
 
@@ -113,7 +126,7 @@ export function createPane(options: PaneOptions): Pane {
   const status = h("p", { part: "status" });
   const slot = h("slot", { name: `output-${options.name ?? output}` });
   const degraded = h("p", { class: "pg-note-line", part: "degraded" });
-  const dated = datedLine(options.translator);
+  const line = paneLine();
   const lead = h("span");
   const list = h("ul");
   const lacking = h("div", { class: "pg-note-line", part: "lacks" }, lead, list);
@@ -165,7 +178,7 @@ export function createPane(options: PaneOptions): Pane {
     playground: () => pg,
     viewDrawn: () => {
       showItems();
-      options.viewDrawn?.();
+      options.redrawn?.();
     },
   };
   const items = keyedList<Item>(
@@ -192,6 +205,22 @@ export function createPane(options: PaneOptions): Pane {
     slot.hidden = none ? ran.has(output) : !held;
     for (let node = itemsStart.nextSibling; node; node = node.nextSibling)
       set(node as HTMLElement, "hidden", held);
+  }
+
+  /** Tells the time of a run that goes on. */
+  let clock: ReturnType<typeof setInterval> | undefined;
+  /** The items may be out of date, and no run is about to replace them. */
+  let old = false;
+  /** Draws the line above the items. */
+  function say(): void {
+    const t = options.translator();
+    const { since = Number.POSITIVE_INFINITY } = pg.progressOf(output);
+    const now = Date.now();
+    if (clock && now - since >= LONG_RUN) {
+      // While the engine comes, what it does; the words of the toolbar's indicator (D106).
+      const comes = pg.state.engine === "ready" ? "" : playgroundStatus(pg, t);
+      line.draw({ part: "running", words: comes || runningStatus(pg, output, now, t) });
+    } else line.draw(old ? { part: "outdated", words: t("outdated") } : undefined);
   }
 
   function update(): void {
@@ -243,12 +272,24 @@ export function createPane(options: PaneOptions): Pane {
       lacked.set(words);
       if (!lacking.parentNode) root.insertBefore(lacking, slot);
     } else lacking.remove();
-    if (its.length > 0 || (slotted && !ran.has(output))) {
-      // An output that follows the code is produced again by itself while the engine is there.
-      const follows = triggers.includes("change") && pg.state.engine === "ready";
-      dated.draw(stale && its.length > 0 && !follows);
-      if (!dated.node.parentNode) root.insertBefore(dated.node, slot);
-    } else dated.node.remove();
+    if (running)
+      clock ??= setInterval(() => {
+        say();
+        options.redrawn?.();
+      }, 1000);
+    else {
+      clearInterval(clock);
+      clock = undefined;
+    }
+    // An output that follows the code is produced again by itself while the engine is there.
+    const follows = triggers.includes("change") && pg.state.engine === "ready";
+    old = stale && its.length > 0 && !follows;
+    // A bare pane that the last run left empty has no place for the line: a run would move what follows.
+    const place = running && !(empty && options.chrome === "none");
+    if (its.length > 0 || (slotted && !ran.has(output)) || place) {
+      say();
+      if (!line.node.parentNode) root.insertBefore(line.node, slot);
+    } else line.node.remove();
     const showPlaceholder =
       none &&
       (!slotted || ran.has(output)) &&
@@ -275,6 +316,7 @@ export function createPane(options: PaneOptions): Pane {
     update,
     destroy() {
       destroyed = true;
+      clearInterval(clock);
       release();
       items.destroy();
       regions.destroy();

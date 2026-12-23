@@ -44,10 +44,12 @@ const boxes = (page: Page, id: string) =>
 test("the code's box stays through download, run, output and Reset; the indicator tells", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await slowBlobs(page);
+  await slowBlobs(page, 4000);
   await openPage(page, `${FULL}/indicator.html`);
   const a = page.locator("#a");
   await expect(a.locator(".cm-editor")).toBeVisible();
+  const pane = a.locator(".pg-output");
+  const place = await pane.boundingBox();
   const before = await boxes(page, "a");
   expect(before.code?.height).toBeGreaterThan(20);
   // The indicator's box is there before anything happens, empty and out of the accessibility tree.
@@ -83,8 +85,14 @@ test("the code's box stays through download, run, output and Reset; the indicato
   expect(await boxes(page, "a")).toEqual(before);
   // The live region says it.
   await expect(a.locator('[role="status"]')).toHaveText(/Loading Echo/);
+  // After 3 s the pane says it in words, for the eyes alone, and is no higher (D188).
+  const words = pane.locator('[part~="running"]');
+  await expect(words).toHaveText(/^(Downloading|Starting) Echo…/);
+  await expect(words).toHaveAttribute("aria-live", "off");
+  expect(await pane.boundingBox()).toEqual(place);
 
   await expect(a.locator(".pg-output")).toContainText('echo "indicator"', { timeout: 15000 });
+  await expect(words).toHaveCount(0);
   expect(await boxes(page, "a")).toEqual(before);
   // Once everything is over the indicator leaves after its minimum.
   await expect(indicator).toHaveAttribute("data-state", "none", { timeout: 5000 });

@@ -67,24 +67,29 @@ beforeEach(() => {
   const make = () => new FakeNode();
   vi.stubGlobal("document", { createElement: make, createComment: make, createTextNode: make });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 /** A playground with the output `run`, whose items are a new array at each question, as the model's. */
 function rig() {
   let items: Item[] = [];
   let status = "idle";
+  let since = 0;
   let pane: Pane;
   const pg = {
     shown: () => () => {},
     output: () => ({ items: [...items], status }),
     isLive: () => false,
     outputs: [{ id: "run", title: "Output", triggers: ["run"] }],
-    state: { stale: [] },
+    state: { stale: [], engine: "ready" },
+    progressOf: () => ({ since: status === "running" ? since : undefined }),
     snapshot: { degraded: [], variant: undefined },
   } as unknown as Playground;
   return {
     /** A new pane, as when its tab is selected, with the page's copy: whether that shows, and the pane's words. */
-    open(only: Pick<PaneOptions, "items"> = {}) {
+    open(only: Pick<PaneOptions, "chrome" | "items"> = {}) {
       const translator = () => ((key: string) => key) as never;
       pane = createPane({ pg, output: "run", translator, ...only });
       const nodes = (pane.root as unknown as FakeNode).childNodes;
@@ -93,6 +98,7 @@ function rig() {
       return () => ({ copy: !slot.hidden, words: nodes.map((n) => n.textContent).join("") });
     },
     show(next: Item[], as = "ok") {
+      if (as === "running" && status !== "running") since = Date.now();
       items = next;
       status = as;
       pane.update();
@@ -136,4 +142,20 @@ test("an output that ran shows the page's copy no more: an empty run, another ta
   expect(second()).toEqual({ copy: false, words: "" });
   show([], "idle");
   expect(second()).toEqual({ copy: false, words: "pressRun" });
+});
+
+test("a run that goes on for 3 s says so above its items, in a line that was there (D188)", () => {
+  vi.useFakeTimers();
+  const { open, show } = rig();
+  const seen = open({ chrome: "none" });
+  show([image("a")]);
+  show([image("a")], "running");
+  vi.advanceTimersByTime(2000);
+  expect(seen().words).toBe("srRunning");
+  vi.advanceTimersByTime(1000);
+  expect(seen().words).toBe("progresssrRunning");
+  show([image("a")]);
+  expect(seen().words).toBe("");
+  // No timer is left once the run is over.
+  expect(vi.getTimerCount()).toBe(0);
 });

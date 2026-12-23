@@ -57,7 +57,7 @@ that way, and no test would tell if it stopped. T1 to T50 are [the tests](#the-t
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 | Whether it offers any is the package's. |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 | |
 | 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. | T5, T6, T28, T33, T43 | |
-| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run, "Copied", a hint and a reset are said, and the focus stays. What is said of a growing output depends on the browser ([below](#known-limits)). | T2, T9, T14, T16, T18, T20 | |
+| 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run, "Copied", a hint and a reset are said, and the focus stays. The words of a long run stand in its pane and are not announced. What is said of a growing output depends on the browser ([below](#known-limits)). | T2, T9, T14, T16, T18, T20 | |
 
 **Not on the list**, as a playground has none of it or it is the page's own: 1.2.1 to 1.2.5, 1.3.5,
 1.4.2, 2.4.1, 2.4.2, 2.4.5, 2.5.1, 2.5.4, 2.5.7, 3.1.1, 3.2.3, 3.2.6, 3.3.7 and 3.3.8.
@@ -68,7 +68,8 @@ that way, and no test would tell if it stopped. T1 to T50 are [the tests](#the-t
   differs (measured on Linux's accessibility bus, D177). Chromium tells the whole text again at each
   line, Firefox the new line alone, WebKit nothing. The end of the run is said apart in all three.
 - **An outdated output**, one of a run before the reader's last edit, say, has a line above it that says it
-  may be out of date (T47). A screen reader reads the line there and is not told when it comes.
+  may be out of date (T47). A screen reader reads the line there and is not told when it comes. The same
+  line says what a run does that takes over 3 seconds (T16).
 - **A package's pictures and renderers** are as accessible as their author made them. Look at the
   outputs of the languages you use.
 - **What a compiler or a program prints** does not say its language: the playground cannot know it. On a
