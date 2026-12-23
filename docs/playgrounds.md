@@ -363,6 +363,22 @@ small changes. It starts with their first press of Run on this playground, and a
 
 Do not use it for a program that should not run twice, such as one that asks for input.
 
+## A program that moves
+
+Some languages let a program draw picture after picture on a canvas, and read the keys and the pointer: an
+animation, a sort shown step by step, a small game (D203). It works for your own programs, once you turn it on
+([sandbox.md](sandbox.md#canvas)); without it the reader sees the first picture.
+
+- **It runs until Stop,** another Run or Reset. A program that hangs is ended after the output's time limit, and
+  `run-timeout` ends every run.
+- **It stands still, and its time with it,** while the reader presses "Pause motion" above it, scrolls it out of
+  view, opens another tab, or asks for reduced motion and has not started it. The last picture stays after the run. Of a
+  program that had to be ended, a browser may lose it, so the description then stands under it.
+- **It hears the keyboard and the pointer only while it has the focus,** which a click or Tab gives it. Escape leaves it.
+- **One place shows it,** the first that the reader sees: the program waits until its picture is in view. A
+  second view of the same output, a `<paidia-output>` beside the playground, has the picture's description. Removing
+  the element that shows it from the page stops the run.
+
 ## An output that is a web page
 
 Some languages make a page of the reader's program (`text/html`). It is drawn in a sandboxed frame of
