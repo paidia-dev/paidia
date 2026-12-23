@@ -452,6 +452,26 @@ describe("the session's queries, with a server written for the test", () => {
     ]);
   });
 
+  it("asks for the text of a file of the server's own, by the schemes it names, and of no document of the page (D187)", async () => {
+    const asked: unknown[] = [];
+    const answers: Record<string, Handler> = {
+      "workspace/textDocumentContent": ({ uri }) => {
+        asked.push(uri);
+        return uri === "playground://outside/list" ? { text: "let map = 1" } : { text: 7 };
+      },
+    };
+    const session = await open(answers, "x", {
+      workspace: { textDocumentContent: { schemes: ["playground"] } },
+    });
+    expect(await session.fileText("playground://outside/list")).toBe("let map = 1");
+    expect(await session.fileText("playground://outside/")).toBeNull();
+    expect(asked).toHaveLength(2);
+    for (const uri of ["playground:///t/other.echo", "file:///etc/list", "list"])
+      expect(await session.fileText(uri)).toBeNull();
+    expect(await (await open(answers)).fileText("playground://outside/list")).toBeNull();
+    expect(asked).toHaveLength(2);
+  });
+
   it("answers nothing, not an error, when the server says the document moved on", async () => {
     const session = await open({
       "textDocument/documentHighlight": () => {

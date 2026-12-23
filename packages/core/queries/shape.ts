@@ -403,6 +403,10 @@ const locationList = each(location);
 /** `Location`, `Location[]` or `LocationLink[]` as locations. */
 export const locations = (raw: unknown): Location[] => locationList(listed(raw));
 
+const serverFile = fields({ text });
+/** The text of a file of the server's own (`workspace/textDocumentContent`). */
+export const fileText = (raw: unknown): string | null => serverFile(raw)?.text ?? null;
+
 export const highlights = each(
   fields(
     { range },

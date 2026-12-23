@@ -416,7 +416,7 @@ code action's `edit` and for a completion's `documentation` and `additionalTextE
 `workspace.applyEdit`): `textDocument/hover`, `completion` (and `completionItem/resolve`),
 `signatureHelp`, `definition`, `references`, `documentHighlight`, `foldingRange`, `inlayHint`,
 `semanticTokens/full`, `formatting` and `rangeFormatting`, `prepareRename` and `rename`,
-`codeAction` (and `codeAction/resolve`). Positions are UTF-16. An edit applies only to the
+`codeAction` (and `codeAction/resolve`), `workspace/textDocumentContent` (below). Positions are UTF-16. An edit applies only to the
 reader's document: an edit in the setup or the prelude, in another document, or a file
 operation refuses the whole answer, and a code action that only runs a `command` is not
 offered. A server's edit is the reader's edit in the undo history, but it is not typing (it
@@ -432,6 +432,15 @@ list, and makes edits that come after the reader took it as a second step. Such 
 the name, as LSP does not say which text its place counts from. When an edit reaches hidden code, text
 that changed since or the name itself, the name goes in without any of them. `detail` stays in the
 list: it is not resolved.
+
+**A definition in a library** (D187). Give the place a URI of your own, and offer LSP 3.18's
+`workspace.textDocumentContent: { schemes: [...] }` with its scheme: for a definition there the editor asks
+`workspace/textDocumentContent` with that `uri` and shows the `text` of your answer below the code, read-only,
+with the definition in sight. The URI's path is the name the reader sees:
+`playground://outside/std/list.mod`, with the scheme `playground`, is called `std/list.mod`. A URI that
+starts with `playground:///` is a document's and is not asked for. The answer is a message like any other,
+with its limit (§3.1); an answer that is `null` or an error shows nothing. Without the capability a
+definition outside the code does nothing.
 
 ### 4.2 Documents
 
@@ -1262,6 +1271,7 @@ none. Each later addition adds its row.
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
+| a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |
 
 ## 8. The wire to a remote

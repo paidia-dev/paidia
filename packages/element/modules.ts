@@ -445,6 +445,24 @@ export const MODULES = {
     entry: "core/editor/refactor.ts",
     reach: "page",
   },
+  "editor-pointer": {
+    holds: "the name under the pointer underlined while a click would go to its definition (D187)",
+    by: [
+      "the pointer moved over the code with Ctrl or ⌘ held, in an editor whose server offers `definition`",
+    ],
+    loads: "use",
+    needs: ["editor-lsp"],
+    entry: "core/editor/pointer.ts",
+    reach: "page",
+  },
+  "editor-library": {
+    holds: "a file of the language server's own, such as a library's, read below the code (D187)",
+    by: ["a definition in such a file, gone to, if the server gives its text"],
+    loads: "use",
+    needs: ["editor-lsp"],
+    entry: "core/editor/library.ts",
+    reach: "page",
+  },
   degradations: {
     holds:
       "the `degradations` feature (D94): the features the package's first variant declares that the variant that runs here lacks",

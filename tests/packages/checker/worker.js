@@ -2,8 +2,10 @@
 // line with "TODO" is flagged, and offers a fix. A word of lowercase letters is a name:
 // `let name` writes it, any other use reads it. A line that ends with "{" folds to its "}".
 // The server also formats (trailing spaces go), renames and lists references. A call has two
-// signatures, whatever is called. Written without this repo's libraries.
+// signatures, whatever is called. A name is defined at its `let`; one with none, but for `lost`, in
+// the library, whose text the server gives; that name completes, and brings its import. Written without this repo's libraries.
 var documents = {};
+var LIBRARY = "// A long start.\n".repeat(100) + "let later\n// The end.\n";
 function send(m) {
   postMessage(JSON.stringify(m));
 }
@@ -76,6 +78,9 @@ addEventListener("message", function (event) {
           codeActionProvider: true,
           documentFormattingProvider: true,
           documentRangeFormattingProvider: true,
+          completionProvider: { resolveProvider: true },
+          definitionProvider: true,
+          workspace: { textDocumentContent: { schemes: ["playground"] } },
           signatureHelpProvider: { triggerCharacters: ["("] },
         },
         serverInfo: { name: "checker" },
@@ -111,6 +116,28 @@ addEventListener("message", function (event) {
     changes[uri] = edits;
     return respond(m, target ? { changes: changes } : null);
   }
+  if (m.method === "textDocument/completion") {
+    var typed = lines(uri)[m.params.position.line].slice(0, m.params.position.character);
+    return respond(m, /\blat[a-z]*$/.test(typed) ? [{ label: "later" }] : []);
+  }
+  if (m.method === "completionItem/resolve") {
+    var start = { line: 0, character: 0 };
+    m.params.documentation = "Not now.";
+    m.params.additionalTextEdits = [{ range: { start: start, end: start }, newText: "use std\n" }];
+    return respond(m, m.params);
+  }
+  if (m.method === "textDocument/definition") {
+    var used = nameAt(uri, m.params.position);
+    var written = used && names(uri).filter(function (n) { return n.word === used.word && n.write; })[0];
+    if (written) return respond(m, { uri: uri, range: rangeOf(written) });
+    var line = LIBRARY.split("\n").indexOf("let " + (used && used.word));
+    return respond(
+      m,
+      line < 0 ? [] : [{ uri: "playground://outside/std/list.checker", range: { start: { line: line, character: 4 }, end: { line: line, character: 4 } } }],
+    );
+  }
+  if (m.method === "workspace/textDocumentContent")
+    return respond(m, m.params.uri === "playground://outside/std/list.checker" ? { text: LIBRARY } : null);
   if (m.method === "textDocument/signatureHelp")
     return respond(m, {
       signatures: [

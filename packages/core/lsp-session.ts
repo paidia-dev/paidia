@@ -38,7 +38,7 @@ import {
   PROTOCOL_VERSION,
   type Range,
 } from "../protocol/index.ts";
-import { unknown } from "../protocol/schema.ts";
+import { is, unknown } from "../protocol/schema.ts";
 import { offsetAt } from "../protocol/text.ts";
 import { type Calls, type Disposer, type DocumentSync, RpcError } from "../kernel/index.ts";
 import { diffText } from "./changes.ts";
@@ -153,7 +153,11 @@ function clientCapabilities(): Obj {
         formats: ["relative"],
       },
     },
-    workspace: { applyEdit: true, workspaceEdit: { documentChanges: true } },
+    workspace: {
+      applyEdit: true,
+      workspaceEdit: { documentChanges: true },
+      textDocumentContent: { dynamicRegistration: false },
+    },
     window: { workDoneProgress: false },
     experimental: {
       playground: { version: PROTOCOL_VERSION, kinds: [...PAGE_KINDS] },
@@ -718,6 +722,27 @@ export class LspSession {
         await this.#ask(METHOD.definition, { position: at }, this.capabilities.definition),
       ),
     );
+  }
+
+  /**
+   * Whether the server gives the text of the file at `uri`: one of its own, such as a library's, whose
+   * scheme it names (`workspace.textDocumentContent`), never a document of the page.
+   */
+  givesFile(uri: string): boolean {
+    const content = obj(obj(this.#connection.server["workspace"])?.["textDocumentContent"]);
+    const schemes = content?.["schemes"];
+    const scheme = uri.slice(0, uri.indexOf(":")).toLowerCase();
+    return (
+      Array.isArray(schemes) &&
+      schemes.includes(scheme) &&
+      is(METHOD.textDocumentContent.params, { uri })
+    );
+  }
+
+  /** The text of the server's own file at `uri`; null if it gives none. */
+  async fileText(uri: string): Promise<string | null> {
+    if (this.#closed || this.#connection.closed || !this.givesFile(uri)) return null;
+    return shape.fileText(await this.#answer(METHOD.textDocumentContent, { uri }));
   }
 
   async references(at: Position, includeDeclaration = true): Promise<shape.Location[]> {

@@ -80,7 +80,9 @@ Ctrl/⌘-Shift-Down and Up go to the others (D187). The toolbar names `format`,
 there when the package has no server or the server cannot do it, cannot be pressed until the language
 runs, and refuse in a read-only editor; either way the toolbar keeps its line. A press starts a server
 that waits for the reader. `disable="rename folding"`
-turns requests off. A name taken from the completion list brings the import it needs, where the server
+turns requests off. F12, or a click with Ctrl (⌘ on a Mac) held, goes to the definition of a name; while
+the key is held, a name that has one is underlined under the pointer. If the definition is in a library
+whose text the language gives, its file opens below the code, read-only, and Escape closes it. A name taken from the completion list brings the import it needs, where the server
 says so, and one undo takes both back (D187). When the variant that runs here lacks features the package's first one declares, the
 output says so. [browsers.md](browsers.md) lists what degrades where.
 
@@ -150,7 +152,7 @@ Files that the code uses, such as a header, a module or data, go in children `<t
 data-file="lib/util.h">` of a playground with the attribute `notes`, or in the property `files`
 (`{ name, text }[]`). The reader sees each folded above the code. A run has them if the package's
 workers name `files`, and the editor's checks if they name `documentContext`: then code that uses a file
-is not marked for it, and F12 on a name from a file opens the file (D179).
+is not marked for it, and going to the definition of a name from a file opens the file (D179).
 
 ## Cells that build on earlier cells
 

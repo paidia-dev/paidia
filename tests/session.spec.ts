@@ -3,7 +3,7 @@
  * (docs/plan.md D85, D114): diagnostics, hover, completion, signature help, semantic
  * tokens and inlay hints; and the requests that ask the reader (D94): format, highlights,
  * folding, references, rename and code actions, and the note when a fallback variant lacks
- * a feature.
+ * a feature; a completion's import and the definitions a click or F12 goes to (D187).
  */
 import { expect, type Page, test } from "@playwright/test";
 import { FULL, servePage } from "./sites.ts";
@@ -196,6 +196,64 @@ test("the server's format, highlights, folding, references, rename and code acti
   await r.evaluate((el) => el.setAttribute("readonly", ""));
   for (const name of ["format", "rename", "code-actions"])
     await expect(r.locator(`button[part=${name}]`)).toBeDisabled();
+});
+
+test("a completion brings its import, and a definition is gone to in the code and in a library (D187)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await requestsPage(page);
+  const r = page.locator("#r");
+  const value = () =>
+    page.evaluate(() => (document.getElementById("r") as { value?: string }).value);
+  const code = r.locator(".cm-content").first();
+  await code.click();
+  // The server's underline: the editor's own part of the session is there, which a control does not wait for.
+  await expect(r.locator(".cm-lintRange")).toBeVisible({ timeout: 15000 });
+
+  // The item chosen in the list is asked for: its words show, and its import goes in with the name.
+  await page.keyboard.press("ControlOrMeta+End");
+  // The server has nothing for the first two letters.
+  await page.keyboard.type("\nlat");
+  await expect(r.locator(".cm-completionInfo")).toHaveText("Not now.");
+  await page.waitForTimeout(200); // the list ignores Enter for a moment after it opens
+  await page.keyboard.press("Enter");
+  await expect.poll(value).toMatch(/^use std\nlet foo = 1 .*\nlater$/s);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(value).toMatch(/^let foo = 1 .*\nlat$/s);
+  await page.keyboard.press("ControlOrMeta+Shift+Z"); // with "z" CodeMirror undoes once more
+  await expect.poll(value).toMatch(/^use std\n.*\nlater$/s);
+
+  // A click with the key held goes from the use of a name to where it is written.
+  const use = r.locator(".cm-line", { hasText: /^ {2}foo$/ });
+  const name = await use.evaluate((line) => {
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    const { right, top, height } = range.getBoundingClientRect();
+    return { x: right - 4, y: top + height / 2 };
+  });
+  await page.keyboard.down("ControlOrMeta");
+  await page.mouse.move(name.x - 2, name.y);
+  await page.mouse.move(name.x, name.y);
+  await expect(r.locator(".pg-definition")).toHaveText("foo");
+  await page.mouse.click(name.x, name.y);
+  await expect(r.locator(".cm-activeLine")).toHaveText(/^let foo = 1/);
+  await page.keyboard.up("ControlOrMeta");
+  await expect(r.locator(".pg-definition")).toHaveCount(0);
+
+  // A definition in the library opens its file below the code, at its place, and nobody writes in it.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("F12");
+  const library = r.locator(".pg-library");
+  await expect(library).toContainText("std/list.checker");
+  await expect(library.locator(".cm-activeLine")).toHaveText("let later");
+  await expect(library.locator(".cm-activeLine")).toBeInViewport();
+  await expect(library.locator(".cm-content")).toBeFocused();
+  await page.keyboard.type("x");
+  await expect(library.locator(".cm-activeLine")).toHaveText("let later");
+  await page.keyboard.press("Escape");
+  await expect(library).toHaveCount(0);
+  await expect(code).toBeFocused();
+  expect(await value()).toMatch(/\nlater$/);
 });
 
 test("a control the server cannot answer is not there, and the toolbar keeps its line with every control declared (D94, D106)", async ({

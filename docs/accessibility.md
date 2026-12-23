@@ -17,7 +17,7 @@ is marked *measured* was measured by hand on that day: no test holds it.
 ## The criteria
 
 *Met*: the tests named hold it. *Partly*: the row says what fails. *Not tested*: the code is made
-that way, and no test would tell if it stopped. T1 to T51 are [the tests](#the-tests).
+that way, and no test would tell if it stopped. T1 to T52 are [the tests](#the-tests).
 
 | Criterion | State | How | Tests | The site |
 |---|---|---|---|---|
@@ -34,13 +34,13 @@ that way, and no test would tell if it stopped. T1 to T51 are [the tests](#the-t
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1 in the default look and each preset. | T34, T35, T36 | Keep `--pg-focus` and `--pg-accent` at 3:1. |
 | 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 | |
 | 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the output. The pointer need not move. | T33, T49 | |
-| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists and terms work by key. A part of an output that links to the code marks it on focus, and Enter or Space scrolls to it. A table or a graph wider than its output is a tab stop while it is, and the arrow keys scroll it. | T1, T3, T6, T9, T16, T26, T28, T33, T43 | |
+| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists and terms work by key. A part of an output that links to the code marks it on focus, and Enter or Space scrolls to it. A table or a graph wider than its output is a tab stop while it is, and the arrow keys scroll it. | T1, T3, T6, T9, T16, T26, T28, T33, T43, T52 | |
 | 2.1.2 No Keyboard Trap (A) | met | Tab indents in the editor; Escape, then Tab, leaves it, and its description says so. With Vim's keys it says "Escape twice", as insert mode takes the first. A tooltip that is open under the pointer takes an Escape too, and closes. | T1, T6, T10 | An editor of your own must let the keyboard out too. |
 | 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. | T7, T40 | |
 | 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 | Offer the input before Run (`inputs="stdin"`): that field has no limit. |
 | 2.2.2 Pause, Stop, Hide (A) | met | The output grows and the status icon turns only during a download or a run, and Stop ends a run. The editor's cursor blinks while the editor has the focus. | T30 | Leave Stop in the toolbar, above all with `autorun`. |
 | 2.3.1 Three Flashes or Below Threshold (A) | not tested | The playground draws nothing that flashes. A program can. | | Show no program that flashes. |
-| 2.4.3 Focus Order (A) | met | The list of problems, the search and the full window give the focus back; a server's question takes it when a press raised it; Reset keeps it, and so does Run during a run, when a press does nothing. Stop gives it to Run as the run ends. | T3, T11, T16, T30, T31 | A button of your own in `<paidia-control name="run">` is `disabled` during a run and loses the focus. So does a `<paidia-control name="stop">` that your sheet hides after the run. |
+| 2.4.3 Focus Order (A) | met | The list of problems, the search, a library's file and the full window give the focus back; a server's question takes it when a press raised it; Reset keeps it, and so does Run during a run, when a press does nothing. Stop gives it to Run as the run ends. | T3, T11, T16, T30, T31, T52 | A button of your own in `<paidia-control name="run">` is `disabled` during a run and loses the focus. So does a `<paidia-control name="stop">` that your sheet hides after the run. |
 | 2.4.4 Link Purpose (In Context) (A) | met | A problem's code that is a link names the host it opens. | T23, T24 | Give a cell that others build on a `label`: links to it show that text. |
 | 2.4.6 Headings and Labels (AA) | met | Buttons and fields are named for what they do, and the code's field after its language ("Python code"). | T6, T20 | Put a heading before a playground. Where a page has several, give each a `label`. |
 | 2.4.7 Focus Visible (AA) | met | A ring shows the focus, on the code's box, on each control and on each part of an output that takes it. | T4, T26, T43 | Keep the ring in a sheet of your own (`--pg-focus`). |
@@ -143,3 +143,4 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T49 | `tests/session.spec.ts` | the editor shows diagnostics, hover, completion, signature help, tokens and hints | Chromium |
 | T50 | `tests/narrow.spec.ts` | the code stays in its place at every width in …, with Stop, after a Reset and with an exercise (D106, D172) | three |
 | T51 | `tests/static.spec.ts` | scrolls a wide table and breaks a long word, and cuts neither (D188) | three |
+| T52 | `tests/session.spec.ts` | a completion brings its import, and a definition is gone to in the code and in a library (D187) | three |

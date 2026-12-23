@@ -312,6 +312,11 @@
   outline: 2px solid var(--pg-highlight-write, var(--pgd-highlight-write));
   border-radius: var(--pg-radius-small, var(--pgd-radius-small));
 }
+/* The name under the pointer, whose definition a click with the key held goes to. */
+.cm-editor .pg-definition {
+  text-decoration: underline;
+  cursor: pointer;
+}
 /*
  * One tint under a text: two would take its contrast (WCAG 1.4.3). The outer one stays, and what lies
  * in it keeps its line, its number or its bar. The current line's gives way too; the gutter shows it.
@@ -510,6 +515,20 @@
 .cm-editor .cm-panel :is(input, button):focus-visible {
   outline: 2px solid var(--pg-focus, var(--pgd-focus));
   outline-offset: -2px;
+}
+/* A file of the language server's own, such as a library's (D187). */
+.cm-editor .pg-library > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-inline: 8px 0;
+  overflow-wrap: anywhere;
+}
+.cm-editor .pg-library .cm-editor {
+  max-height: 16em;
+}
+.cm-editor .pg-library .cm-scroller {
+  overflow: auto;
 }
 .cm-editor .cm-panel.cm-search label {
   font-size: inherit;

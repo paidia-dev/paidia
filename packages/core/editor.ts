@@ -349,6 +349,13 @@ interface LineState {
   after: GrammarState;
 }
 
+/** The colours of the code's tokens. */
+export const TOKEN_COLOURS: Extension = /* @__PURE__ */ syntaxHighlighting(
+  /* @__PURE__ */ tagHighlighter(
+    /* @__PURE__ */ Object.entries(TAGS).map(([cls, tag]) => ({ tag, class: cls })),
+  ),
+);
+
 /** A CodeMirror language from a TextMate grammar (docs/plan.md D9). */
 export function textmate(highlighter: Highlighter, language: string): Extension {
   const parser: StreamParser<LineState> = {
@@ -372,12 +379,7 @@ export function textmate(highlighter: Highlighter, language: string): Extension 
     },
     tokenTable: TAGS,
   };
-  return [
-    StreamLanguage.define(parser),
-    syntaxHighlighting(
-      tagHighlighter(Object.entries(TAGS).map(([cls, tag]) => ({ tag, class: cls }))),
-    ),
-  ];
+  return [StreamLanguage.define(parser), TOKEN_COLOURS];
 }
 
 /**

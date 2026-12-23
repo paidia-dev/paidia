@@ -217,7 +217,8 @@ templates import by path.
   forget sessions (above).
 - Any other LSP request (inlay hints, signature help, definition, semantic tokens) goes in
   `requests`, by method, with its capability in `capabilities`: `(params, signal, document)`, the
-  document as the other functions get it.
+  document as the other functions get it. A definition in a library opens in the page if you give the
+  file's text, and a completion may bring the import its name needs (`docs/protocol.md` §4.1.1).
 - A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and
   `firstLine`, sends what the program prints with `print(stream, text)` and any other item with
   `emit(items)`, announces steps with `step(name)`, and sees a cancel on `signal`. It returns a
