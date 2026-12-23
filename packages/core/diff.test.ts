@@ -36,9 +36,9 @@ describe("diffText", () => {
     expect(found.inserted).toBe(4);
   });
 
-  test("the script rebuilds both texts", () => {
+  test("the script rebuilds both texts", async () => {
     const lines = fc.array(fc.constantFrom("a", "b", "c", "d"), { maxLength: 40 });
-    fc.assert(
+    await fc.assert(
       fc.property(lines, lines, (a, b) => {
         const { lines: script } = diffLines(a, b);
         expect(script.filter((l) => l.kind !== "ins").map((l) => l.text)).toEqual(a);

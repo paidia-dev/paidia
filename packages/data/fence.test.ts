@@ -213,8 +213,8 @@ const markerArb: fc.Arbitrary<Marker> = fc.oneof(
 );
 
 describe("properties", () => {
-  test("a parse prints back", () => {
-    fc.assert(
+  test("a parse prints back", async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 400 }), (meta) => {
         const once = parseFence(meta, { regex: true });
         expect(parseFence(printFence(once), { regex: true })).toEqual(once);
@@ -226,8 +226,8 @@ describe("properties", () => {
     );
   });
 
-  test("constructed markers print back", () => {
-    fc.assert(
+  test("constructed markers print back", async () => {
+    await fc.assert(
       fc.property(fc.array(markerArb, { maxLength: 20 }), (markers) => {
         expect(parseFence(printMarkers(markers)).markers).toEqual(markers);
       }),
@@ -247,8 +247,8 @@ describe("properties", () => {
     expect(slash && "text" in slash && (slash.text as RegExp).test("/")).toBe(true);
   });
 
-  test("resolved ranges stay inside the text", () => {
-    fc.assert(
+  test("resolved ranges stay inside the text", async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 300 }), fc.string({ maxLength: 100 }), (text, meta) => {
         const { markers } = parseFence(`{1-3} {2,9000} ${meta}`, { regex: true });
         const lines = textLines(text);
@@ -271,8 +271,8 @@ describe("properties", () => {
     );
   });
 
-  test("a word mark is the word", () => {
-    fc.assert(
+  test("a word mark is the word", async () => {
+    await fc.assert(
       fc.property(
         fc.string({ maxLength: 200 }),
         fc.string({ minLength: 1, maxLength: 4 }),

@@ -43,8 +43,8 @@ describe("parseMessage", () => {
     expect(isResponse(success(3, undefined))).toBe(true);
   });
 
-  it("never throws, whatever arrives", () => {
-    fc.assert(
+  it("never throws, whatever arrives", async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string(),

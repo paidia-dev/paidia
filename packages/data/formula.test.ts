@@ -126,8 +126,8 @@ describe("parseFormula (D194)", () => {
     ]);
   });
 
-  it("answers any text, and in a time that grows with its length alone", () => {
-    fc.assert(
+  it("answers any text, and in a time that grows with its length alone", async () => {
+    await fc.assert(
       fc.property(
         fc.array(
           fc.constantFrom(

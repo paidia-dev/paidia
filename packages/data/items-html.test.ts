@@ -320,8 +320,8 @@ describe("itemsToHtml", () => {
     ).not.toThrow();
   });
 
-  test("whatever the text, no tag of it survives", () => {
-    fc.assert(
+  test("whatever the text, no tag of it survives", async () => {
+    await fc.assert(
       fc.property(fc.string(), (s) => {
         const html = itemsToHtml([
           text(s),
@@ -404,8 +404,8 @@ describe("codeHtml", () => {
     );
   });
 
-  test("the text of the HTML is the code, whatever the marks", () => {
-    fc.assert(
+  test("the text of the HTML is the code, whatever the marks", async () => {
+    await fc.assert(
       fc.property(
         fc.string({ maxLength: 120 }),
         fc.string({ minLength: 1, maxLength: 3 }),

@@ -18,8 +18,8 @@ describe("LSP framing", () => {
     expect(new TextDecoder().decode(encodeFrame("héé"))).toBe("Content-Length: 5\r\n\r\nhéé");
   });
 
-  it("gives back messages however the bytes are cut", () => {
-    fc.assert(
+  it("gives back messages however the bytes are cut", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.string({ unit: "binary" }), { maxLength: 6 }),
         fc.array(fc.integer({ min: 1, max: 9 }), { minLength: 1, maxLength: 20 }),

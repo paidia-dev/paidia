@@ -89,16 +89,18 @@ const rules: Record<string, Rule> = {
     refused: ['import "../core/../core/x.ts";'],
   },
   "no-floating-property": {
-    message: "Await `fc.assert` of an async property",
+    message: "Await `fc.assert`, or return it",
     file: "packages/core/floating-property.test.ts",
     also: ["tests/floating-property.spec.ts"],
     passes: [
-      "fc.assert(fc.property(fc.string(), (s) => s.length >= 0));",
+      "await fc.assert(fc.property(fc.string(), (s) => s.length >= 0));",
       "await fc.assert(fc.asyncProperty(fc.string(), async (s) => s.length >= 0));",
       "const p = () => { return fc.assert(fc.asyncProperty(fc.nat(), async () => true)); };",
       "await fc.assert(fc.asyncProperty(fc.nat(), async () => true), { numRuns: 5 });",
     ],
     refused: [
+      "fc.assert(fc.property(fc.string(), (s) => s.length >= 0));",
+      "fc.assert(held);",
       "fc.assert(fc.asyncProperty(fc.string(), async (s) => s.length >= 0));",
       "fc.assert(fc.asyncProperty(fc.nat(), async () => true), { numRuns: 5 });",
       "void fc.assert(fc.asyncProperty(fc.nat(), async () => true));",

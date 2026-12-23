@@ -107,9 +107,9 @@ describe("schema", () => {
     });
   });
 
-  it("never throws on any JSON value", () => {
+  it("never throws on any JSON value", async () => {
     const schema = object({ a: array(union([string(), point])), b: optional(literal(1)) });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.jsonValue(), (value) => {
         validate(schema, value);
       }),

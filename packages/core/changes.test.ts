@@ -59,8 +59,8 @@ describe("text changes", () => {
     ).not.toThrow();
   });
 
-  it("diff to one change that turns the old text into the new", () => {
-    fc.assert(
+  it("diff to one change that turns the old text into the new", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: "grapheme" }), fc.string({ unit: "grapheme" }), (a, b) => {
         const changes = diffText(a, b);
         expect(applyTextChanges(a, changes)).toBe(b);
@@ -70,7 +70,7 @@ describe("text changes", () => {
     expect(diffText("let x = 1", "let x = 2")).toEqual([{ from: 8, to: 9, insert: "2" }]);
   });
 
-  it("compose two sets into one on the text before both", () => {
+  it("compose two sets into one on the text before both", async () => {
     // A valid set on `text`: sorted cuts, each pair a change.
     const set = (text: string) =>
       fc
@@ -89,7 +89,7 @@ describe("text changes", () => {
             });
           return changes;
         });
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.string({ maxLength: 12 }).chain((text) =>
           set(text).chain((first) => {
