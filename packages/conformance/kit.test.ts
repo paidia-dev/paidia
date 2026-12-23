@@ -365,6 +365,29 @@ describe.concurrent("the conformance kit", () => {
     );
   });
 
+  it("fails a canvas with no words, and one with no image to show in its place (D203)", async () => {
+    const kind = "application/vnd.playground.canvas+json";
+    const drawn = async (alt: string, ...kinds: string[]) => {
+      const dir = await echo((s, source) => {
+        const [run] = source.outputs;
+        run?.kinds.splice(run.kinds.indexOf("image/png"), 1, ...kinds);
+        return s
+          .replace('"image/png"', kinds.map((k) => JSON.stringify(k)).join(", "))
+          .replace(
+            'kind: "text/plain", data: greeting',
+            `kind: "${kind}", data: ${JSON.stringify({ width: 9, height: 9, alt })}`,
+          );
+      });
+      return report(await checkPackage(dir, options));
+    };
+    expect(await drawn("", kind, "image/png")).toMatch(
+      /FAIL server:js: messages: an item: data\.alt: shorter/,
+    );
+    expect(await drawn("A clock", kind)).toMatch(
+      /FAIL server:js: run on world: .*a canvas, and run does not declare image\/png/,
+    );
+  });
+
   it("fails a file changed after assembly, and an entry that throws", async () => {
     const dir = await echo((s) => `throw new Error("no luck");\n${s}`);
     await writeFile(join(dir, "data", "greeting.txt"), "changed");

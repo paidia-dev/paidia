@@ -75,6 +75,7 @@ import {
   METHODS,
   NO_CONTEXT,
   type OutputDecl,
+  CANVAS_KIND,
   PAGE_KINDS,
   type Position,
   type ProduceResult,
@@ -1187,6 +1188,11 @@ async function checkVariant(
         if (mistake) throw new Error(`an item of kind ${item.kind} ${mistake}`);
         if (!output.kinds.includes(item.kind))
           throw new Error(`an item of kind ${item.kind}, which ${output.id} does not declare`);
+        // Nothing draws here, so the words came; in a browser with no canvas for it, an image does.
+        if (item.kind === CANVAS_KIND && !output.kinds.includes("image/png"))
+          throw new Error(
+            `a canvas, and ${output.id} does not declare image/png: what a page shows that gives none`,
+          );
       }
       return { result, items };
     };

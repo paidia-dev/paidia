@@ -378,8 +378,10 @@ describe("startPackage's options", () => {
   it("name a remote as the kit does, and the host features a page serves", () => {
     expectTypeOf<StartOptions["remote"]>().toEqualTypeOf<RemoteOptions | undefined>();
     expectTypeOf<StartOptions>().not.toHaveProperty("engines");
-    // Each host feature of the protocol, and no other.
-    expectTypeOf<keyof NonNullable<StartOptions["features"]>>().toEqualTypeOf<HostFeature>();
+    // Each host feature of the protocol but a canvas, on which nothing draws under Node.js.
+    expectTypeOf<keyof NonNullable<StartOptions["features"]>>().toEqualTypeOf<
+      Exclude<HostFeature, "canvas">
+    >();
     expectTypeOf<NonNullable<StartOptions["features"]>["input"]>().toEqualTypeOf<
       readonly string[] | undefined
     >();

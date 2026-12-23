@@ -194,6 +194,39 @@ loaded, so put styles in the text and images in `data:` addresses. The host does
 names it, a viewport tag gives the reader a slider for its width, and what moves gets a Pause button.
 For a drawing alone, prefer SVG or an image: those have a text alternative and stand in the page itself.
 
+**Moving pictures** (D203, protocol §5.2.2). A program that moves, such as an animation, a sort shown step by step or a
+game, draws on a canvas for as long as it runs. A site turns this on (`sandbox.canvas`); everywhere else
+the reader gets the first picture, as an image. Name `application/vnd.playground.canvas+json`, `image/png`
+and `text/plain` in the output's `kinds`. In TypeScript:
+
+```ts
+const canvas = await ctx.canvas({ width: 400, height: 300, alt: "A pendulum", keys: true });
+if (!canvas) return "ok"; // nothing draws here (Node.js): the words of `alt` were sent
+canvas.listen((event) => { if (event.type === "key" && event.down) push(event.code); });
+await canvas.animate((time) => draw(canvas.context, time)); // `false` from `draw` ends it
+```
+
+Bind it to what your language has: CodeWorld's `animationOf`, `big-bang`, a turtle. What to bind:
+
+- **The next picture.** `animate` calls a function for each. A runtime whose program loops by itself wraps
+  `canvas.frame()` in a blocking call, as `ctx.input`: it gives the time of the next picture, or `null` where
+  no next one comes.
+- **The time** is the one you are given, in milliseconds, never a clock of the runtime's: it stands still while the
+  reader pauses the canvas or does not see it. A picture may be asked for again at the same time.
+- **What to draw with.** `canvas.context` is a 2D context in units; `canvas.surface` is the
+  `OffscreenCanvas` for a library. The whole of a picture is best drawn each time: when the reader's window
+  changes, the canvas keeps the last one, scaled, and forgets its colours and font.
+- **What the reader does.** Ask for `keys` or `pointer` only if the program reads them: the canvas then takes the
+  focus. Tab and Escape never come.
+- **The words.** `alt` says what the canvas shows and must not be empty: take it from the program (its title), and
+  call `canvas.describe(words)` when what matters changes (a score, "sorted").
+- **The colours.** `canvas.scheme` is `light` or `dark`, and may change. Draw a background of your own, or
+  choose lines that can be read on both.
+- **The end.** There is none: the run goes on until the program ends or the reader stops it. A program that
+  draws nothing for the output's `timeoutMs` is ended as one that hangs.
+- **Without a canvas** `canvas.live` is false and the first picture is the only one: a program that draws bit by bit (a turtle) draws
+  all of it at once there.
+
 **Files for the reader** (D194, protocol §5.3). A program that makes something to keep, such as a
 data set, a generated source or a certificate, hands it over as a file: a name, its size and a
 Download button in the output. In TypeScript, `ctx.file("results.csv", text)` sends one where it is

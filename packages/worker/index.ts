@@ -59,6 +59,7 @@ import {
   validate,
 } from "../protocol/index.ts";
 import { deferred } from "../protocol/methods.ts";
+import { type Canvas, type CanvasOptions, canvasOf } from "./canvas.ts";
 import { fileItem } from "./file.ts";
 import { printer, type Stream } from "./print.ts";
 
@@ -81,7 +82,7 @@ export interface Document {
   codeEnd: number;
 }
 
-export type { Position };
+export type { Canvas, CanvasOptions, Position };
 export { type TraceStep, traceItem } from "./trace.ts";
 
 export interface Diagnostic {
@@ -211,6 +212,21 @@ export interface ProduceContext {
    */
   file(name: string, content: string | ArrayBuffer | Uint8Array): boolean;
   /**
+   * A canvas for a program that moves (docs/protocol.md §5.2.2, D203), one for a run:
+   *
+   *   const canvas = await ctx.canvas({ width: 400, height: 300, alt: "A pendulum" });
+   *   await canvas?.animate((time) => draw(canvas.context, time));
+   *
+   * An output that names the kind `application/vnd.playground.canvas+json` in its `kinds` may call it.
+   * The run goes on until the program ends or the reader stops it, and its time limit counts from the
+   * last picture. Where the page gives no canvas (`host.features` has no `canvas`: the site has not turned
+   * it on, the code is from elsewhere, the worker is on a remote), it is one of the worker's own, not
+   * `live`, whose first picture the reader gets as an image. Where nothing can draw (`paidia check`, a page's results computed at
+   * its build), the words of `alt` are sent and it is undefined. A size or an `alt` that does not fit
+   * is a `TypeError`.
+   */
+  canvas(options: CanvasOptions): Promise<Canvas | undefined>;
+  /**
    * A step of the request begins, named as the reader would name it ("the
    * phrase at line 3"): the host's time limit applies to each step, and a
    * timeout names the step (`playground/progress`, D57). Nothing once the run is over.
@@ -248,6 +264,7 @@ export interface ActionContext
     | "options"
     | "session"
     | "input"
+    | "canvas"
   > {
   item: string;
   action: string;
@@ -725,60 +742,92 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   /** The worker's own requests of the host, each waiting for its answer (D97). */
   const asked = new Map<Id, (answer: ResponseMessage) => void>();
   let asks = 0;
+  /** The run `id` waits for something of the page's; and it goes on, unless it ended without waiting for it. */
+  const rests = (id: Id) => {
+    begun.delete(id);
+    computes();
+  };
+  const goes = (id: Id) => {
+    if (running.has(id)) begun.add(id);
+    computes();
+  };
+  /** Asks the host something for a run, which waits for the answer; Stop rejects it. */
+  const ask = <P, R>(row: Method<P, R>, run: Run, params: P): Promise<R> => {
+    const { id: produce, signal, flush } = run;
+    rests(produce);
+    const id = `${row.name.replace("playground/", "")}-${++asks}`;
+    return new Promise<R>((resolve, reject) => {
+      const cancelled = () => {
+        done();
+        reject(new Cancelled());
+      };
+      const done = () => {
+        asked.delete(id);
+        signal.removeEventListener("abort", cancelled);
+      };
+      asked.set(id, ({ result, error }) => {
+        done();
+        goes(produce);
+        const answer = validate(row.result as Schema<R>, result);
+        if (error)
+          reject(
+            error.code === ErrorCodes.RequestCancelled ? new Cancelled() : new Error(error.message),
+          );
+        else if (!answer.ok) reject(new Error(`${row.name}: ${formatIssues(answer.issues)}`));
+        else resolve(answer.value);
+      });
+      signal.addEventListener("abort", cancelled, { once: true });
+      flush();
+      send(request(id, row.name, params));
+    });
+  };
 
   /**
    * `ctx.input` of one produce (D97): the lines of `stdin` where it holds text, else the reader
    * through the host where it named `input`.
    */
-  const inputOf = ({ id: produce, signal, flush }: Run, stdin: string | undefined) => {
+  const inputOf = (run: Run, stdin: string | undefined) => {
     const given = stdin ? stdin.split(/\r?\n/) : undefined;
     if (given?.at(-1) === "") given.pop();
     let waiting = false;
-    return (prompt?: string): Promise<string | null> => {
-      if (signal.aborted) return Promise.reject(new Cancelled());
-      if (given || !host.features.includes("input")) return Promise.resolve(given?.shift() ?? null);
-      if (waiting) return Promise.reject(new Error("input: one request at a time"));
+    return async (prompt?: string): Promise<string | null> => {
+      if (run.signal.aborted) throw new Cancelled();
+      if (given || !host.features.includes("input")) return given?.shift() ?? null;
+      if (waiting) throw new Error("input: one request at a time");
       waiting = true;
-      begun.delete(produce);
-      computes();
-      const id = `input-${++asks}`;
-      return new Promise<string | null>((resolve, reject) => {
-        const cancelled = () => {
-          done();
-          reject(new Cancelled());
-        };
-        const done = () => {
-          waiting = false;
-          asked.delete(id);
-          signal.removeEventListener("abort", cancelled);
-        };
-        asked.set(id, ({ result, error }) => {
-          done();
-          // It goes on with its line, unless it ended without waiting for it.
-          if (running.has(produce)) begun.add(produce);
-          computes();
-          const answer = validate(METHOD.input.result, result);
-          if (error)
-            reject(
-              error.code === ErrorCodes.RequestCancelled
-                ? new Cancelled()
-                : new Error(error.message),
-            );
-          else if (!answer.ok)
-            reject(new Error(`${METHOD.input.name}: ${formatIssues(answer.issues)}`));
-          else resolve("text" in answer.value ? answer.value.text : null);
+      try {
+        const answer = await ask(METHOD.input, run, {
+          request: run.id,
+          // The end of a longer prompt: what the program printed last, next to where it asks.
+          ...(prompt === undefined ? {} : { prompt: prompt.slice(-MAX_INPUT_PROMPT_LENGTH) }),
         });
-        signal.addEventListener("abort", cancelled, { once: true });
-        flush();
-        send(
-          request(id, METHOD.input.name, {
-            request: produce,
-            // The end of a longer prompt: what the program printed last, next to where it asks.
-            ...(prompt === undefined ? {} : { prompt: prompt.slice(-MAX_INPUT_PROMPT_LENGTH) }),
-          }),
-        );
-      });
+        return "text" in answer ? answer.text : null;
+      } finally {
+        waiting = false;
+      }
     };
+  };
+
+  /** The canvas of each run that goes on (D203), by its request. */
+  const canvases = new Map<Id, ReturnType<typeof canvasOf>>();
+  const canvasFor = (run: Run) => {
+    const { id, signal, emit } = run;
+    const { canvas: take } =
+      (globalThis as { playground?: { canvas?(id: Id): Promise<OffscreenCanvas> } }).playground ??
+      {};
+    const given = take && host.features.includes("canvas");
+    const canvas = canvasOf({
+      signal,
+      ask: given ? (params) => ask(METHOD.canvas, run, { ...params, request: id }) : undefined,
+      take: () => (take as NonNullable<typeof take>)(id),
+      say: (state) => send(notification(METHOD.canvasState.name, { request: id, ...state })),
+      emit,
+      kinds: host.kinds,
+      rests: () => rests(id),
+      computes: () => goes(id),
+    });
+    canvases.set(id, canvas);
+    return canvas;
   };
 
   const publish = async (document: Document) => {
@@ -872,6 +921,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     const open = doc(p);
     const own = p.context?.find((c) => c.role === "document");
     const after = p.context?.find((c) => c.role === "after");
+    const canvas = canvasFor(ctx);
     const given: ProduceContext = {
       document: own ? sessionDocument(open, own.text, p.firstLine) : open,
       trigger: p.trigger,
@@ -894,8 +944,18 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       step,
       signal,
       input: inputOf(ctx, p.stdin),
+      canvas: canvas.canvas,
     };
-    return settle(await compute(p.output, ctx, () => run(given)));
+    const work = async () => {
+      const produced = await run(given);
+      await canvas.done();
+      return produced;
+    };
+    try {
+      return settle(await compute(p.output, ctx, work));
+    } finally {
+      canvases.delete(ctx.id);
+    }
   });
   if (action)
     on(METHOD.action, true, async (p, ctx) => {
@@ -968,6 +1028,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     contexts.set(textDocument.uri, context);
   });
   on(METHOD.cancelRequest, true, ({ id }) => running.get(id)?.abort());
+  on(METHOD.canvasEvents, true, (p) => canvases.get(p.request)?.hear(p.events));
   on(METHOD.release, true, ({ refs, sessions }) => server.release?.(refs, sessions ?? []));
   on(METHOD.exit, false, () => (globalThis as { close?: () => void }).close?.());
 
