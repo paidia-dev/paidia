@@ -50,6 +50,7 @@ import {
   tabsSlice,
   toolbarSlice,
 } from "./slices.ts";
+import { tabRow } from "./tab-row.ts";
 import { type Disposer, watch } from "./watch.ts";
 
 export type { ExampleEntry };
@@ -246,7 +247,6 @@ export function mountPlayground(
   // The place of the line above it that says an output may be out of date (D185).
   const copyLine = h("p", { class: "pg-dated" });
   const copyPane = h("div", { class: "pg-output" }, copyLine, copySlot);
-  const tablist = h("div", { class: "pg-tabs", role: "tablist", part: "tabs" });
   /** A tab, by its name: an output's, a part's or a group's (D174). */
   interface Tab {
     id: string;
@@ -254,32 +254,14 @@ export function mountPlayground(
     /** The outputs of one that is no output's own. */
     outputs?: readonly string[];
   }
-  const tabs = keyedList<Tab>(
-    tablist,
-    null,
-    (tab) => tab.id,
-    (first): Entry<Tab> => {
-      const button = h("button", {
-        type: "button",
-        role: "tab",
-        id: tabId(first.id),
-        class: "pg-tab",
-        part: "tab",
-        "aria-controls": panelId,
-        onclick: () => select(first.id),
-        onkeydown: (event: KeyboardEvent) => moveTab(event, first.id),
-      });
-      return {
-        node: button,
-        update(tab) {
-          setText(button, tab.title);
-          const on = current()?.id === tab.id;
-          set(button, "aria-selected", on ? "true" : "false");
-          set(button, "tabindex", on ? 0 : -1);
-        },
-      };
-    },
-  );
+  const tabs = tabRow<Tab>({
+    key: (tab) => tab.id,
+    title: (tab) => tab.title,
+    tabId,
+    panelId: () => panelId,
+    selected: () => current()?.id,
+    select,
+  });
 
   /** How often a question came here from a `<paidia-output>` or went to one: what the regions watch. */
   let moves = 0;
@@ -502,22 +484,6 @@ export function mountPlayground(
     hinted = n;
   }
 
-  /** Arrow keys, Home and End move between the tabs, as the tabs pattern asks. */
-  function moveTab(event: KeyboardEvent, from: string): void {
-    const ids = shown.tabs.map((o) => o.id);
-    const at = ids.indexOf(from);
-    const to = {
-      ArrowRight: ids[(at + 1) % ids.length],
-      ArrowLeft: ids[(at - 1 + ids.length) % ids.length],
-      Home: ids[0],
-      End: ids[ids.length - 1],
-    }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    select(to);
-    tablist.querySelector<HTMLElement>(`[id="${tabId(to)}"]`)?.focus();
-  }
-
   // ---- the parts: each draws its slice
 
   /** The toolbar: the package's name, the cells it uses, the controls, the fallback note. */
@@ -667,7 +633,7 @@ export function mountPlayground(
     const list = known ?? [];
     shown.tabs = list;
     tabs.set(list);
-    set(tablist, "aria-label", t()("outputsLabel"));
+    set(tabs.node, "aria-label", t()("outputsLabel"));
     // While the package loads, the tabs and the pane keep the place the static view gave them
     // (D80), the page's copy of an output in it.
     const copy =
@@ -727,7 +693,7 @@ export function mountPlayground(
     const below: (Node | undefined)[] = shown.held
       ? [copyTabs, copyPane]
       : shown.tabs.length > 0
-        ? [tablist, ...(pane?.view.nodes ?? [])]
+        ? [tabs.node, ...(pane?.view.nodes ?? [])]
         : [];
     const nodes = [
       sr,
@@ -883,7 +849,6 @@ export function mountPlayground(
       if (clock) clearInterval(clock);
       indicator.destroy();
       controls.destroy();
-      tabs.destroy();
       regions.destroy();
       dropPane();
       messages.destroy();
