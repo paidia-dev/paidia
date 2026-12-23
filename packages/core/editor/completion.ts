@@ -9,6 +9,7 @@
  * and the name goes in without them. Where the reader goes on in the name's text is `places.ts` (D207).
  */
 import {
+  closeCompletion,
   type Completion,
   type CompletionContext,
   type CompletionResult,
@@ -16,8 +17,8 @@ import {
   pickedCompletion,
   startCompletion,
 } from "@codemirror/autocomplete";
-import { EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
-import { type EditorView, ViewPlugin } from "@codemirror/view";
+import { EditorState, type Extension, Prec, type TransactionSpec } from "@codemirror/state";
+import { EditorView, ViewPlugin } from "@codemirror/view";
 import type { Position, Range } from "../../protocol/index.ts";
 import { checkChanges, type TextChange } from "../changes.ts";
 import { justTyped } from "../editor.ts";
@@ -221,6 +222,20 @@ const late = ViewPlugin.define((view) => {
   return { destroy: () => clearTimeout(timer) };
 });
 
+/**
+ * CodeMirror's Escape closes a list that has nothing to show, or is not here yet, too: the reader saw nothing
+ * happen, and their next Tab indented. Closed here, before the keys, it leaves Escape to the editor (D61).
+ */
+const unseen = Prec.highest(
+  EditorView.domEventHandlers({
+    keydown: (event, view) => {
+      if (event.key === "Escape" && !view.dom.querySelector(".cm-tooltip-autocomplete"))
+        closeCompletion(view);
+      return false;
+    },
+  }),
+);
+
 const source = sessionCompletion();
 
 /**
@@ -230,4 +245,5 @@ const source = sessionCompletion();
 export const completionExtension: Extension = [
   EditorState.languageData.of(() => [{ autocomplete: source }]),
   late,
+  unseen,
 ];
