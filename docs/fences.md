@@ -31,7 +31,7 @@ closes skips to the next white space. Nothing throws.
 | `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's first text with `inputs`, and otherwise the standard input each run sends (D152). |
 | `hint`, `solution` | The same for an exercise's help ("Hints and a solution", below): each `hint` is one of its hints. |
 | `expected` | The same for the text its run must show, which the build checks ("Words for the build", below). |
-| `fails`, `untested` | With `playground`: the code is meant to fail, or is not to be run by the build ("Words for the build", below). |
+| `fails`, `untested`, `states` | With `playground`: the code is meant to fail, is not to be run by the build, or has the states of its proof written into the page ("Words for the build", below). |
 | `name=value` | An attribute. The value is bare (`id=area`) or quoted (`title="A & B"`; `\"` and `\\` escape). |
 | `{3}`, `{5-7}`, `{1,3-5}` | Marked lines, counted from 1 in the reader's code. A reversed range is turned round; a range that names line 0 is dropped. |
 | `ins={3}`, `del={2}`, `mark={4}` | The same, typed. `mark` is the default. |
@@ -149,13 +149,18 @@ print(round(3.14159 * 4, 2))
 - **`untested`:** the build does not run it, so it computes no outputs for it either, also with
   `precompute`. For a program that waits for a line of input, never ends, or needs what only a
   browser has.
+- **`states`:** for a language that steps through its code (a proof assistant), the build writes the goals
+  after each sentence into the page's site, and the reader's Step needs no engine
+  ([playgrounds.md](playgrounds.md#proof-states)). It goes with the others: `fails states`.
 - **`expected`** goes before the playground and holds the text that its run shows, as Copy of the output
   gives it: of the first output in its `tabs` that Run produces, else of the package's first one. White
   space at the end of a line and empty lines at the end do not count. Before an exercise with a solution
   it is the solution's text.
-- **They only make the build stricter, and reach no reader.** In the page they are `data-build="fails"`,
-  `data-build="untested"` and `<template data-expected>`, which you can write in HTML too. The step
-  `runs` takes them out; without it they stay in the page's source, where nothing reads them.
+- **They reach no reader.** In the page they are the words of `data-build` (`data-build="fails"`,
+  `data-build="fails states"`: white space separates them, and another word fails the build) and
+  `<template data-expected>`, which you can write in HTML too. The step `runs` takes them out; without it they stay in
+  the page's source, where nothing reads them. `fails` and `untested` make the build stricter; `states` makes
+  its page bigger by one small template.
 
 ## Notes
 

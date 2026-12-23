@@ -264,6 +264,16 @@ describe("a diff fence", () => {
   });
 });
 
+describe("the words for the build (D195, D199)", () => {
+  test("are written as one data-build, in the order of the list, once each", async () => {
+    const dir = await playgroundsDir();
+    const markdown = "```echo playground states fails states\necho a\n```\n";
+    const [remark, rehype, markdownIt] = await three({ dir, base: "/" }, markdown);
+    for (const page of [remark, rehype, markdownIt])
+      expect(elements(page)[0]).toContain(' data-build="fails states"');
+  });
+});
+
 describe("tabs (D196)", () => {
   const fence = (meta: string, code: string, language = "echo") =>
     ["```" + `${language} ${meta}`, code, "```", ""].join("\n");
