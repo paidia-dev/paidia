@@ -146,7 +146,7 @@ addEventListener("message", function receive(event) {
     return send({ jsonrpc: "2.0", id: m.id, result: { data: data } });
   }
   if (m.method === "textDocument/completion")
-    return send({ jsonrpc: "2.0", id: m.id, result: [{ label: "echo" }, { label: "shout" }, { label: "echo-back" }] });
+    return send({ jsonrpc: "2.0", id: m.id, result: [{ label: "echo", insertText: 'echo "$1"', insertTextFormat: 2 }, { label: "shout" }, { label: "echo-back" }] });
   if (m.method === "textDocument/signatureHelp")
     return send({ jsonrpc: "2.0", id: m.id, result: { signatures: [{ label: "echo(text)", parameters: [{ label: "text" }] }], activeSignature: 0, activeParameter: 0 } });
   if (m.method === "textDocument/definition") {

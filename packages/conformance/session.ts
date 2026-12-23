@@ -13,6 +13,7 @@ import { isDeepStrictEqual } from "node:util";
 import { type Channel, linkOver } from "../kernel/node.ts";
 import { type LspSession, LspConnection, type SessionDiagnostics } from "../core/lsp-session.ts";
 import { type Manifest, workerFeatures } from "../protocol/index.ts";
+import { snippetFinding } from "./checks/snippets.ts";
 import type { KitOptions } from "./kit.ts";
 
 type Note = (check: string, ok: boolean, message?: string) => void;
@@ -135,6 +136,8 @@ export async function checkSession(
       const { text, line, character, label: wanted } = options.completion;
       await run("completion", async () => {
         const { items } = await open("completion", text).completion({ line, character });
+        const found = snippetFinding(items);
+        if (found) note(at("snippets"), found.ok, found.message);
         return items.some((i) => i.label === wanted)
           ? undefined
           : `${wanted} not among ${items.length} items`;

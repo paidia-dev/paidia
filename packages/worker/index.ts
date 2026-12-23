@@ -102,6 +102,13 @@ export interface CompletionItem {
   filterText?: string;
   sortText?: string;
   insertText?: string;
+  /**
+   * 2: the text is a snippet (docs/protocol.md §4.1.1). `f($1, ${2:x})` puts in `f(, x)` with the cursor
+   * between the brackets, and Tab goes on to `x`. A `$`, `}` or `\` that is text has a `\` before it.
+   */
+  insertTextFormat?: 1 | 2;
+  /** 1: the further lines go in as they are. By default the editor indents them as the first one's. */
+  insertTextMode?: 1 | 2;
   textEdit?: { range: Range; newText: string };
   additionalTextEdits?: { range: Range; newText: string }[];
   deprecated?: boolean;

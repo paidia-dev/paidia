@@ -320,7 +320,9 @@ templates import by path.
 - Any other LSP request (inlay hints, signature help, definition, semantic tokens) goes in
   `requests`, by method, with its capability in `capabilities`: `(params, signal, document)`, the
   document as the other functions get it. A definition in a library opens in the page if you give the
-  file's text, and a completion may bring the import its name needs (`docs/protocol.md` §4.1.1).
+  file's text. A completion may bring the import its name needs, and put the cursor where the reader goes on: a
+  function as `` { label: "print", insertText: "print($1)", insertTextFormat: 2 } ``
+  (`docs/protocol.md` §4.1.1).
 - A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and `firstLine`,
   sends what the program prints with `print(stream, text)`, a file with `file(name, content)` and
   any other item with `emit(items)`, announces steps with `step(name)`, and sees a cancel on
@@ -521,7 +523,7 @@ and its statuses (`server:js#1: as server:js`).
 | `diagnostic` | `text` | the server reports at least one diagnostic: the first list it publishes, or, for a variant that declares `checking` (the kit names it), the last one once a `playground/checking` says nothing is left to check |
 | `invalid` | `text` | every `change` output answers it with `error` and items. Usually the same text as `diagnostic.text`: a document the package cannot parse. |
 | `hover` | `text`, `line`, `character`, `contains` | the hover's **plain text** (fences removed) contains `contains` |
-| `completion` | `text`, `line`, `character`, `label` | the completion list has an item `label` |
+| `completion` | `text`, `line`, `character`, `label` | the completion list has an item `label`, and no snippet in it has a place that never closes. `${1:x}` in an item that is plain text is a warning |
 | `inlayHints` | `text`, `range?`, `contains` | a hint's label contains `contains` |
 | `signatureHelp` | `text`, `line`, `character`, `contains` | a signature's label contains `contains` |
 | `definition` | `text`, `line`, `character`, `target?` | the server gives a place, starting at `target` (`{ line, character? }`) if given |

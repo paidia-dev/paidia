@@ -253,7 +253,14 @@ serve({
     const names = program instanceof ParseError ? [] : program.definitions.map((d) => d.name);
     return [
       ...names.map((label) => ({ label, kind: 6, detail: "definition" })),
-      { label: "λ", kind: 14, detail: "abstraction" },
+      // A snippet: the variable is selected, and Tab goes on to the body.
+      {
+        label: "λ",
+        kind: 14,
+        detail: "abstraction",
+        insertText: `λ\${1:x}. $0`,
+        insertTextFormat: 2,
+      },
     ];
   },
 

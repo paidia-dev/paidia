@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
+import * as shape from "../core/queries/shape.ts";
 import type { Infer } from "../protocol/schema.ts";
+import { snippetFinding } from "./checks/snippets.ts";
 import {
   checkPackage,
   hoverText,
@@ -121,6 +123,24 @@ describe.concurrent("the conformance kit", () => {
     const findings = await checkPackage(dir, options);
     expect(report(findings)).not.toContain("FAIL");
     expect(findings.map((f) => f.check)).toContain("server:js: session diagnostics");
+  });
+
+  it("reports a completion's place that never closes, and doubts one in plain text (D207)", async () => {
+    const items = `{ label: "shout" }, { label: "a", insertText: "a(\${1:b", insertTextFormat: 2 }`;
+    const dir = await echo((s) => s.replace('{ label: "shout" }', items));
+    expect(await checkPackage(dir, { completion: options.completion })).toContainEqual({
+      check: "server:js: session snippets",
+      ok: false,
+      message: `the snippet of "a" never closes its "\${1:"`,
+    });
+    const found = (insertText: string) =>
+      snippetFinding(shape.completion([{ label: "a", insertText }]).items);
+    expect(found(`a(\${1:b})`)).toMatchObject({
+      ok: true,
+      message: expect.stringMatching(/^warning: "a" puts in "\$\{1:b\}" as it is written/),
+    });
+    // A shell's own.
+    expect(found(`a \${x:-y} $1`)).toBeUndefined();
   });
 
   it("fails a package that names other features to the session than to the kit's client", async () => {

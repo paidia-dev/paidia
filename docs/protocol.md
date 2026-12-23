@@ -431,13 +431,14 @@ so the playground that starts it decides. What a program prints is not translate
 
 ### 4.1.1 What the editor asks of a language server
 
-The editor and the model ask only what the server's `initialize` result offers, in LSP's own
-terms, and announce what they can take (`prepareSupport` for rename, `resolveSupport` for a
-code action's `edit` and for a completion's `documentation` and `additionalTextEdits`,
-`workspace.applyEdit`): `textDocument/hover`, `completion` (and `completionItem/resolve`),
-`signatureHelp`, `definition`, `references`, `documentHighlight`, `foldingRange`, `inlayHint`,
-`semanticTokens/full`, `formatting` and `rangeFormatting`, `prepareRename` and `rename`,
-`codeAction` (and `codeAction/resolve`), `workspace/textDocumentContent` (below). Positions are UTF-16. An edit applies only to the
+The editor and the model ask only what the server's `initialize` result offers, in LSP's own terms,
+and announce what they can take (`prepareSupport` for rename, `resolveSupport` for a code action's
+`edit` and for a completion's `documentation` and `additionalTextEdits`, `workspace.applyEdit`,
+`snippetSupport`, `insertTextModeSupport`): `textDocument/hover`, `completion` (and
+`completionItem/resolve`), `signatureHelp`, `definition`, `references`, `documentHighlight`,
+`foldingRange`, `inlayHint`, `semanticTokens/full`, `formatting` and `rangeFormatting`,
+`prepareRename` and `rename`, `codeAction` (and `codeAction/resolve`),
+`workspace/textDocumentContent` (below). Positions are UTF-16. An edit applies only to the
 reader's document: an edit in the setup or the prelude, in another document, or a file
 operation refuses the whole answer, and a code action that only runs a `command` is not
 offered. A server's edit is the reader's edit in the undo history, but it is not typing (it
@@ -453,6 +454,18 @@ list, and makes edits that come after the reader took it as a second step. Such 
 the name, as LSP does not say which text its place counts from. When an edit reaches hidden code, text
 that changed since or the name itself, the name goes in without any of them. `detail` stays in the
 list: it is not resolved.
+
+**Where the reader goes on** (D207). An item with `insertTextFormat: 2` is a snippet, in LSP's grammar:
+`print(${1:text}, $2)` puts in `print(text, )` with `text` selected, Tab goes on between the comma and the
+bracket, then behind the call. Without `$0` the cursor ends at the end of the text. A number that comes
+twice (`<$1></$1>`) is typed once. `${1|fast,slow|}` opens a list of its texts. A `$`, `}` or `\` that is
+text has a `\` before it. No variable is set: one that LSP defines is its default or empty, any other is a
+place with its name. A transform inserts nothing. A snippet with more than 100 places, or whose repeated
+texts add more than 10,000 characters, goes in as its text. If the text before the first place ends with one
+of your `signatureHelpProvider.triggerCharacters`, the editor asks for the signature, and again at each
+place. The further lines of any item are indented as the line it goes into, a tab at their start as one step
+of the manifest's `editor.indentUnit`; `insertTextMode: 1` leaves them as you wrote them. `commitCharacters`
+and an item's `command` are not read.
 
 **A definition in a library** (D187). Give the place a URI of your own, and offer LSP 3.18's
 `workspace.textDocumentContent: { schemes: [...] }` with its scheme: for a definition there the editor asks

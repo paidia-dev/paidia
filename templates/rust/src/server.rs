@@ -267,7 +267,14 @@ impl Server {
             .iter()
             .map(|d| json!({ "label": d.name, "kind": 6, "detail": "definition" }))
             .collect();
-        items.push(json!({ "label": "λ", "kind": 14, "detail": "abstraction" }));
+        // A snippet: the variable is selected, and Tab goes on to the body.
+        items.push(json!({
+            "label": "λ",
+            "kind": 14,
+            "detail": "abstraction",
+            "insertText": "λ${1:x}. $0",
+            "insertTextFormat": 2,
+        }));
         Ok(Value::Array(items))
     }
 
