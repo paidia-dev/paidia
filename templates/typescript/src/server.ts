@@ -7,7 +7,7 @@
  * `@paidia/protocol` (npm packages) in place of these paths.
  */
 import type { Item, Range } from "../../../packages/protocol/index.ts";
-import { serve } from "../../../packages/worker/index.ts";
+import { serve, traceItem } from "../../../packages/worker/index.ts";
 import {
   deBruijn,
   expand,
@@ -163,6 +163,16 @@ serve({
       ],
     },
     {
+      id: "trace",
+      title: "Reduction",
+      triggers: ["demand"],
+      kinds: [
+        "application/vnd.playground.trace+json",
+        "text/plain",
+        "application/vnd.playground.diagnostics+json",
+      ],
+    },
+    {
       id: "debruijn",
       title: "De Bruijn",
       triggers: ["change"],
@@ -279,6 +289,25 @@ serve({
         status: "ok",
         items: [{ kind: "text/plain", data: `… (${SHOWN_STEPS} steps shown)\n` }],
       };
+    },
+
+    // The same reduction as `steps`, as one item: a slider goes through the terms, and the code's
+    // term is marked while each is shown (docs/protocol.md §5.3, "A trace").
+    trace({ document }) {
+      const program = parsed(document.text);
+      if (program instanceof ParseError) return failure(document.text, program);
+      let t = expand(program);
+      if (!t || !program.main) return "ok";
+      const range = rangeOf(document.text, program.main.span);
+      const steps = [{ title: "the term", range, items: [code(show(t))] }];
+      // The item holds `LIMIT` steps; that the reduction goes on after them is said.
+      for (let i = 0; steps.length < LIMIT; i++) {
+        const next = step(t);
+        if (!next) return { status: "ok", items: [traceItem(steps)] };
+        t = next;
+        steps.push({ title: `reduction ${i + 1}`, range, items: [code(show(t))] });
+      }
+      return { status: "ok", items: [traceItem(steps, Boolean(step(t)))] };
     },
 
     debruijn({ document }) {

@@ -82,6 +82,7 @@ export interface Document {
 }
 
 export type { Position };
+export { type TraceStep, traceItem } from "./trace.ts";
 
 export interface Diagnostic {
   range: Range;

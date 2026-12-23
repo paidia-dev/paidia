@@ -38,6 +38,16 @@
       ]
     },
     {
+      "id": "trace",
+      "title": "Reduction",
+      "triggers": ["demand"],
+      "kinds": [
+        "application/vnd.playground.trace+json",
+        "text/plain",
+        "application/vnd.playground.diagnostics+json"
+      ]
+    },
+    {
       "id": "debruijn",
       "title": "De Bruijn",
       "triggers": ["change"],
