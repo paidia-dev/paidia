@@ -86,11 +86,6 @@ import {
   rungChanged,
 } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import type {
-  PlaygroundEventDetailListener,
-  PlaygroundEventForwarder,
-  PlaygroundEventListener,
-} from "./events.ts";
 import type { LoadableFeature } from "../features/table.ts";
 import type { Disposer, Feature, FeatureApis } from "./feature.ts";
 import { feature, featureOptions, HostsState, heard, installed, loadWanted, use } from "./hosts.ts";
@@ -98,7 +93,7 @@ import {
   act,
   clearOutputs,
   invalidate,
-  shown,
+  showing,
   isLive,
   isStale,
   OutputsState,
@@ -433,8 +428,8 @@ export class ModelCore extends EventTarget implements Model {
     queueMicrotask(() => produceDue(this.#m));
   }
 
-  shown(output: string): () => void {
-    return shown(this.#m, output);
+  showing(output: string): () => void {
+    return showing(this.#m, output);
   }
 
   output(id: string): OutputSnapshot {
@@ -682,15 +677,10 @@ export class ModelCore extends EventTarget implements Model {
 
   /**
    * Hears every event the playground dispatches, the framework's (`playground-…`) and a site's
-   * feature's (a name with a dot): the element forwards them with it. Returning `false` cancels a
-   * cancelable one for the feature that dispatched it.
+   * feature's (a name with a dot): the element forwards them with it. `event.preventDefault()`
+   * cancels a cancelable one for the feature that dispatched it.
    */
-  onEvent(listener: PlaygroundEventListener): Disposer;
-  onEvent(listener: PlaygroundEventDetailListener): Disposer;
-  onEvent(listener: PlaygroundEventForwarder): Disposer;
-  onEvent(
-    listener: PlaygroundEventListener | PlaygroundEventDetailListener | PlaygroundEventForwarder,
-  ): Disposer {
+  onEvent(listener: (event: CustomEvent) => void): Disposer {
     const listeners = this.#m.hosts.listeners;
     listeners.add(listener);
     return () => void listeners.delete(listener);
@@ -699,7 +689,7 @@ export class ModelCore extends EventTarget implements Model {
   /** Also hands an event the model made (`fire`, a feature's `emit`) to `onEvent`'s listeners, after the DOM's. */
   override dispatchEvent(event: Event): boolean {
     super.dispatchEvent(event);
-    if (!heard(this.#m, event)) event.preventDefault();
+    heard(this.#m, event);
     return !event.defaultPrevented;
   }
 

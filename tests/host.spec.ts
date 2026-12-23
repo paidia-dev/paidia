@@ -110,7 +110,7 @@ test("two elements stay in step through change events, without echo or a moved c
   const changes = await events(page, "a", "playground-change");
   expect(changes.at(-1)?.detail).toEqual({
     changes: [{ from: 0, to: 0, insert: "X" }],
-    value: 'X  echo "a"\nline two',
+    code: 'X  echo "a"\nline two',
     by: "reader",
   });
   // A remote change fires nothing.

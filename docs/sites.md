@@ -915,7 +915,7 @@ property and listen to an event can use them. Load the script (above) in the pag
 | Leptos | 0.8.23, 2026-12-06 | `view! { <paidia-playground language="python" attr:name="code"> … }`; the event: `ev::Custom::new("playground-change")` with `.on(…)` |
 | Dioxus | 0.7.10, 2026-12-06 | `rsx! { paidia-playground { language: "python" } }`; listen with a `web_sys` `EventListener` on the element (`onmounted`), the event is not one of Dioxus's own |
 | Yew | 0.23.0, 2026-12-06 | `html! { <paidia-playground language="python" /> }`; listen with `gloo::events::EventListener` on a `NodeRef` |
-| Blazor | .NET 11.0 (10.0 LTS), 2026-12-06 | `<paidia-playground language="python" />` in a component; the event: `blazor.registerCustomEventType('playground-change', { createEventArgs: e => ({ value: e.detail.value }) })` in a JavaScript initializer, an `[EventHandler("onplayground-change", typeof(PlaygroundChangeArgs))]` class named `EventHandlers`, and `@onplayground-change="…"` on the element. The event bubbles, which Blazor needs |
+| Blazor | .NET 11.0 (10.0 LTS), 2026-12-06 | `<paidia-playground language="python" />` in a component; the event: `blazor.registerCustomEventType('playground-change', { createEventArgs: e => ({ value: e.detail.code }) })` in a JavaScript initializer, an `[EventHandler("onplayground-change", typeof(PlaygroundChangeArgs))]` class named `EventHandlers`, and `@onplayground-change="…"` on the element. The event bubbles, which Blazor needs |
 | Elm | 0.19, 2026-12-06 | `Html.node "paidia-playground" [ Html.Attributes.attribute "language" "python" ] []`; the event: `Html.Events.on "playground-change" decoder` |
 
 Blazor, Leptos and Yew re-render from their own tree: write the code as the element's text once

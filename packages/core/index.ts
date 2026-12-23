@@ -66,11 +66,6 @@ export type { Deferred } from "../protocol/index.ts";
 // The protocol package's own root: the rows as published (D159), not the layer's literal table.
 export { METHOD, type Published } from "../protocol/public.ts";
 export type {
-  PlaygroundEventArgs,
-  PlaygroundEventDetailListener,
-  PlaygroundEventForwarder,
-  PlaygroundEventInit,
-  PlaygroundEventListener,
   PlaygroundEventMap,
   PlaygroundEvents,
 } from "./model/events.ts";

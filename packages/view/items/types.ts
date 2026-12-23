@@ -21,8 +21,8 @@ export interface ItemCtx {
    * framework's views and the built-in `text/html` renderer only, never a package's renderer.
    */
   readonly foreign: boolean;
-  /** The words of the view's language now. */
-  readonly translator: Translator;
+  /** The translator now (the language can change): read it at each draw, as a control's view does. */
+  translator(): Translator;
   /** What the item's parts link to in the document; none where the items belong to no playground. */
   readonly linker: Linker | undefined;
   /**

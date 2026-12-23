@@ -88,15 +88,12 @@ declare module "@paidia/core" {
 }
 
 describe("a site's augmentation of `@paidia/core`", () => {
-  it("reaches emit, onEvent, addEventListener, feature() and a map built on the entry's", () => {
+  it("reaches emit, addEventListener, feature() and a map built on the entry's", () => {
     const site = async (host: FeatureHost, pg: PlaygroundModel) => {
       expectTypeOf(host.emit("acme.counted", { n: 1 })).toBeBoolean();
       // @ts-expect-error the detail is the declared one.
       host.emit("acme.counted", { n: "1" });
       expectTypeOf(await pg.feature("acme.count")).toEqualTypeOf<{ count(): number }>();
-      pg.onEvent((name, detail) => {
-        if (name === "acme.counted") expectTypeOf(detail).toEqualTypeOf<{ n: number }>();
-      });
       pg.addEventListener("acme.counted", (event) =>
         expectTypeOf(event.detail).toEqualTypeOf<{ n: number }>(),
       );
@@ -225,29 +222,12 @@ describe("what a view and the element read of a playground", () => {
       expectTypeOf(pg.select((s) => s.states).get()).toEqualTypeOf<readonly string[]>();
       expectTypeOf(pg.snapshot.states).toEqualTypeOf<readonly string[]>();
       expectTypeOf(pg.subscribe).toEqualTypeOf<(listener: () => void) => () => void>();
-      // One listener, every event, the detail narrowed by a test of the name.
-      const off = model.onEvent((name, detail, init) => {
-        expectTypeOf(init).toEqualTypeOf<core.PlaygroundEventInit>();
-        if (name === "playground-items")
-          expectTypeOf(detail).toEqualTypeOf<PlaygroundEvents["playground-items"]>();
-        if (name === "playground-input") expectTypeOf(detail).toEqualTypeOf<{ output: string }>();
-        return true;
-      });
-      expectTypeOf(off).toEqualTypeOf<Disposer>();
-      // As few of the three as it needs, and a block that returns nothing.
-      pg.onEvent((name) => void name);
-      pg.onEvent((name, detail) => {
-        if (name === "playground-change") expectTypeOf(detail.code).toBeString();
-      });
-      // The element's forwarder, written for any event by its name's type.
+      // One listener, every event, for a wrapper that passes them on.
       const forward = (host: HTMLElement) =>
-        model.onEvent((name, detail, init) =>
-          host.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, ...init })),
-        );
+        model.onEvent(({ type, detail, cancelable }) => {
+          host.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, cancelable }));
+        });
       expectTypeOf(forward).returns.toEqualTypeOf<Disposer>();
-      const log = <K extends keyof PlaygroundEvents>(name: K, detail: PlaygroundEvents[K]) =>
-        console.log(name, detail);
-      pg.onEvent(log);
     };
     expectTypeOf(read).toBeFunction();
     expectTypeOf<keyof PlaygroundEvents>().toEqualTypeOf<

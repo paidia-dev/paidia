@@ -190,7 +190,7 @@ export function tagger(
                 );
               },
             },
-            ctx.translator("goToDefinition"),
+            ctx.translator()("goToDefinition"),
           )
         : null;
     detail.replaceChildren(body, ...(go ? [go] : []));
@@ -279,8 +279,8 @@ export function tagger(
   /** The language the group was named in. */
   let named: string | undefined;
   const name = () => {
-    named = ctx.translator.lang;
-    area.setAttribute("aria-label", ctx.translator("tagged"));
+    named = ctx.translator().lang;
+    area.setAttribute("aria-label", ctx.translator()("tagged"));
   };
 
   return {
@@ -301,7 +301,7 @@ export function tagger(
       }
     },
     translated() {
-      if (named === undefined || named === ctx.translator.lang) return;
+      if (named === undefined || named === ctx.translator().lang) return;
       hide();
       name();
     },

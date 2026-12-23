@@ -49,7 +49,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
   host.replaceChildren(table);
   const observer = new ResizeObserver(() => {
     const scrolls = table.scrollWidth > table.clientWidth;
-    const t = ctx.translator;
+    const t = ctx.translator();
     set(table, "tabindex", scrolls && 0);
     const name = oneLine(t.list((shown?.columns ?? []).filter(Boolean)));
     set(table, "aria-label", scrolls && (name || t("outputsLabel")));
@@ -86,7 +86,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
     );
     if (pages && isLong(data)) {
       long ??= pages(table, draw);
-      long.update(data, ctx.translator);
+      long.update(data, ctx.translator());
       table.before(long.bar);
       return;
     }
@@ -104,7 +104,7 @@ const view: ItemViewFactory = async (host, first, ctx) => {
         return;
       }
       if (data !== shown) return;
-      long?.update(data, ctx.translator);
+      long?.update(data, ctx.translator());
       if (linked === !!ctx.linker) return links.refresh();
       linked = !!ctx.linker;
       draw(drawn);

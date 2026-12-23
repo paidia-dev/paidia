@@ -195,7 +195,7 @@ function useHost(
         const detail = (event as CustomEvent).detail;
         if (type === "playground-change") {
           // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
-          if (detail?.by === "reader") handler(detail.value, detail);
+          if (detail?.by === "reader") handler(detail.code, detail);
         } else handler(detail, event);
       };
       el.addEventListener(type, listener);

@@ -276,9 +276,9 @@ export const session = coreFeature<SessionApi>({
     // one, so the chip counts the session's runs before this playground's first.
     const offMove = core.onMove(leave, join);
 
-    const offItems = model.onEvent((name, detail) => {
-      if (name !== "playground-items") return;
-      const done = detail as ItemsDetail;
+    const offItems = model.onEvent((event) => {
+      if (event.type !== "playground-items") return;
+      const done = event.detail as ItemsDetail;
       if (!done.final || !env) return;
       const hash = pending.get(done.output);
       pending.delete(done.output);

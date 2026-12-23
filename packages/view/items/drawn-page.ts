@@ -33,7 +33,7 @@ export function drawPage(
   ctx: ItemCtx,
   onRemoved: () => void,
 ): DrawnPage {
-  const t = ctx.translator;
+  const t = ctx.translator();
   const pane = box.closest(".pg-output") ?? box;
   let shown = html;
   /** The page follows the width of its window: without that a width of the reader's is none of its. */

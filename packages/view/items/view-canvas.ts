@@ -78,18 +78,18 @@ function show(box: HTMLElement, taken: TakenCanvas, alt: () => string, ctx: Item
     if (closed) return;
     close();
     const note = h("p", { class: "pg-item-unknown" });
-    setText(note, ctx.translator("couldNotDraw", { message: alt() }));
+    setText(note, ctx.translator()("couldNotDraw", { message: alt() }));
     box.replaceChildren(note);
   }
 
-  const t = ctx.translator;
+  const t = ctx.translator();
   drawCanvas({
     container,
     packages: ctx.packages,
     asked,
     look: () => ({
       alt: alt(),
-      hint: reads ? ctx.translator("canvasKeys") : "",
+      hint: reads ? ctx.translator()("canvasKeys") : "",
       scheme: schemeAt(box),
       ground: groundAt(box),
       held: row.paused || !inView || document.hidden,
@@ -131,7 +131,7 @@ function show(box: HTMLElement, taken: TakenCanvas, alt: () => string, ctx: Item
   return {
     update() {
       if (closed) return;
-      const tr = ctx.translator;
+      const tr = ctx.translator();
       row.say(tr);
       setText(hint, reads ? tr("canvasKeys") : "");
       if (alt() !== said) {

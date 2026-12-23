@@ -330,9 +330,9 @@ describe("a feature on the model core", () => {
     let host!: FeatureHost;
     model.use(third("acme.e", (given) => (host = given)));
     const heard: unknown[] = [];
-    const off = model.onEvent((name, detail, init) => {
-      heard.push([name, detail, init.cancelable]);
-      return (name as string) !== "acme.graded";
+    const off = model.onEvent((event) => {
+      heard.push([event.type, event.detail, event.cancelable]);
+      if (event.type === "acme.graded") event.preventDefault();
     });
     const emit = host.emit as (name: string, detail: unknown, init?: object) => boolean;
     expect(emit("acme.graded", { score: 1 }, { cancelable: true })).toBe(false);
@@ -353,7 +353,7 @@ describe("a feature on the model core", () => {
     let host!: FeatureHost;
     model.use(third("acme.d", (given) => (host = given)));
     const heard: string[] = [];
-    model.onEvent((name) => void heard.push(name));
+    model.onEvent((event) => void heard.push(event.type));
     const dom: string[] = [];
     model.addEventListener("playground-change", () => void dom.push("dom"));
     const forged = new CustomEvent("playground-change", {
@@ -399,8 +399,8 @@ describe("a feature on the model core", () => {
       ),
     );
     const heard: unknown[] = [];
-    model.onEvent((name, detail) => {
-      if (name === "playground-change") heard.push(detail);
+    model.onEvent((event) => {
+      if (event.type === "playground-change") heard.push(event.detail);
     });
     model.applyChanges([{ from: 0, to: 0, insert: "x" }], { provenance: "reader" });
     expect(refused).toEqual([true, true, true]);

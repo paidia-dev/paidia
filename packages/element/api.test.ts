@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, expectTypeOf, test } from "vitest";
 import { EDITOR_PART_NAMES } from "../core/editor.ts";
 import type { PlaygroundEventMap } from "../core/model/events.ts";
-import type { TextChange } from "../core/changes.ts";
 import type { PlaygroundModel } from "../core/facade.ts";
 import { CONTROLS } from "../core/controls/builtin.ts";
 import { OUTPUT_STATUSES } from "../data/snapshot.ts";
@@ -61,7 +60,7 @@ describe("the elements' documented API", () => {
       PlaygroundEventMap["playground-input"]
     >();
     // The change is the form control's: its detail names `value` (D118).
-    expectTypeOf<PaidiaPlaygroundEventMap["playground-change"]["detail"]>().toHaveProperty("value");
+    expectTypeOf<PaidiaPlaygroundEventMap["playground-change"]["detail"]>().toHaveProperty("code");
   });
 
   test("both entries give the elements' interfaces as types, which name the tags", () => {
@@ -89,19 +88,12 @@ describe("the elements' documented API", () => {
   });
 
   test("each printed event's detail is the model's (PlaygroundEvents), and the element's own", () => {
-    type Model = Omit<PlaygroundEventMap, "playground-change">;
+    type Model = PlaygroundEventMap;
     type Details<M> = { [K in keyof M]: M[K] extends CustomEvent<infer D> ? D : never };
     type Mine = Details<Pick<PaidiaPlaygroundEventMap, keyof Model>>;
     expectTypeOf<{ [K in keyof Model]: Same<Mine[K], Details<Model>[K]> }>().toEqualTypeOf<
       AllTrue<Model>
     >();
-    // The change of the form control carries `value` (D118).
-    expectTypeOf<
-      Same<
-        PaidiaPlaygroundEventMap["playground-change"]["detail"],
-        { changes: TextChange[]; value: string; by: "site" | "reader" | "foreign" }
-      >
-    >().toEqualTypeOf<true>();
     // A view hears its model, or `null`, never an element.
     expectTypeOf<
       Same<

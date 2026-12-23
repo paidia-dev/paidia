@@ -68,9 +68,7 @@ export function siteCtx(ctx: ItemCtx): SiteItemCtx {
     get language() {
       return ctx.language;
     },
-    get translator() {
-      return ctx.translator;
-    },
+    translator: () => ctx.translator(),
     get linker() {
       return ctx.linker;
     },

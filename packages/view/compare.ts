@@ -78,7 +78,7 @@ export function createCompare(options: CompareOptions): Pane {
   const base = against === "pinned" ? shown : against;
   const [cutNow, cutBase] = [cutter(shown), cutter(base)];
   const releases = [output, ...(against === "pinned" ? [] : [base.output])].map((id) =>
-    pg.shown(id),
+    pg.showing(id),
   );
   let destroyed = false;
   /** What the drawn diff was made from: the two snapshots, by identity. */

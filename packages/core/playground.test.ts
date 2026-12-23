@@ -387,7 +387,7 @@ describe("the model: running", () => {
     engine.set({ kind: "restarting", reason: "a check did not end" });
     expect(pg.state.stuck).toBe(true);
     engine.set({ kind: "ready", variant: 0 });
-    pg.shown("lines");
+    pg.showing("lines");
     await vi.waitFor(() => expect(engine.produced.map((p) => p.output)).toEqual(["run", "lines"]));
     expect(engine.anew).toEqual([true, false]);
     pg.dispose();
@@ -834,7 +834,7 @@ describe("the model: stale, live and the table of what runs when", () => {
     vi.useFakeTimers();
     const { pg, engine } = rig();
     await vi.advanceTimersByTimeAsync(0);
-    pg.shown("lines");
+    pg.showing("lines");
     await pg.activate();
     await vi.advanceTimersByTimeAsync(0);
     expect(engine.produced.map((p) => `${p.output}:${p.trigger}`)).toEqual(["lines:change"]);
@@ -871,20 +871,20 @@ describe("the model: stale, live and the table of what runs when", () => {
       await pg.run("lines");
       // The restart took what the run came from, a session's memory say: the output is due.
       host.outputs.invalidate(["lines"]);
-      pg.shown("lines");
+      pg.showing("lines");
       await settle();
       expect(engine.produced).toHaveLength(1);
       // A text that was changed and put back is the same one.
       pg.code = "let x = 2";
       pg.code = "let x = 1";
-      pg.shown("lines");
+      pg.showing("lines");
       await settle();
       expect(engine.produced).toHaveLength(1);
       // A run of that text that ends by itself lifts the mark.
       engine.handler = async () => ({ status: "ok", items: [] });
       await pg.run("lines");
       host.outputs.invalidate(["lines"]);
-      pg.shown("lines");
+      pg.showing("lines");
       await settle();
       expect(engine.produced).toHaveLength(3);
     },
@@ -1138,7 +1138,7 @@ describe("the model: a run output that follows the reader's typing (D193)", () =
       outputs: [{ id: "run", title: "Output", triggers: ["run"], session: true, kinds: [] }],
     } as never);
     const { pg, by, type } = await typing(options, m);
-    pg.shown("run");
+    pg.showing("run");
     await pg.run("run", { by: reader });
     type("1");
     await wait(5000);
@@ -2213,7 +2213,7 @@ describe("the model: a Run", () => {
 
   it("produces each output once, though the engine gets ready meanwhile and a page shows them (D174)", async () => {
     const { pg, engine } = rig();
-    pg.shown("tree");
+    pg.showing("tree");
     await pg.run(["run", "tree"], { by: reader });
     await settle();
     expect(engine.produced.map((p) => p.output)).toEqual(["run", "tree"]);
@@ -2228,7 +2228,7 @@ describe("the model: a Run", () => {
     pg.stop("lines");
     await settle();
     expect(engine.produced.map((p) => p.output)).toEqual(["lines", "run"]);
-    pg.shown("tree");
+    pg.showing("tree");
     await settle();
     expect(engine.produced.map((p) => p.output)).toEqual(["lines", "run", "tree"]);
     pg.stop();
@@ -2238,7 +2238,7 @@ describe("the model: a Run", () => {
   it("Stop on a group ends all it shows: what the run has not come to does not start (D174)", async () => {
     const groups = [{ id: "all", title: "All", shows: ["run", "lines", "tree"] }];
     const { pg, engine } = rig({}, manifest({ groups }));
-    for (const id of ["run", "lines", "tree"]) pg.shown(id);
+    for (const id of ["run", "lines", "tree"]) pg.showing(id);
     engine.handler = hangs;
     const on = (name: string) => control(pg, name, () => ({ output: "all" }));
     await vi.waitFor(() => expect(on("run").state(createTranslator("en")).hidden).toBeUndefined());

@@ -509,7 +509,7 @@ export const API: ElementApi[] = [
     events: [
       m(
         "playground-change",
-        '{ changes: Change[]; value: string; by: "site" | "reader" | "foreign" }',
+        '{ changes: readonly Change[]; code: string; by: "site" | "reader" | "foreign" }',
         "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`.",
       ),
       m(
@@ -1433,7 +1433,7 @@ site and Paidia one copy of \`@codemirror/state\` and \`@codemirror/view\`; a fa
 editor without them.
 
 **Words:** \`registerMessages\` of \`@paidia/core/i18n\` takes the texts of your controls, features and views,
-by language; their \`t\` and \`ctx.translator\` say them in the page's language
+by language; their \`t\`, and \`ctx.translator()\` and \`context.translator()\` of a view, say them in the page's language
 ([styling.md](styling.md#strings-and-languages)).
 
 **Markdown:** which fence options content may use, and the defaults for all, are the plugins'

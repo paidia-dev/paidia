@@ -41,7 +41,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
   return {
     update(item) {
       file = item.data as FileData;
-      const t = ctx.translator;
+      const t = ctx.translator();
       const named = fileName(file.name);
       setText(name, named);
       setText(size, t.bytes(sizeOf(file.base64)));

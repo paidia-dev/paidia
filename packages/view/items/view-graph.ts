@@ -97,7 +97,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     space = entry.contentRect.width;
     resize();
   });
-  const named = () => ctx.translator("graphLabel", { count: layout?.nodes.length ?? 0 });
+  const named = () => ctx.translator()("graphLabel", { count: layout?.nodes.length ?? 0 });
   /** Wider than its place it scrolls, and takes the focus so that the arrow keys scroll it. */
   const resize = () => {
     const wide = !!layout && layout.width * 0.75 > space;
@@ -173,7 +173,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
 
   return {
     update(item) {
-      const t = ctx.translator;
+      const t = ctx.translator();
       setText(loading, t("layingOutGraph"));
       setText(save, t("downloadSvg"));
       if (layout) set(box, "aria-label", named());

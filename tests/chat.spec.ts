@@ -244,7 +244,7 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
       }),
     );
     el.addEventListener("playground-change", (e) =>
-      events.push((e as CustomEvent<{ value: string }>).detail.value),
+      events.push((e as CustomEvent<{ code: string }>).detail.code),
     );
     document.querySelector("main")?.append(el);
     // Typed before the editor is there: held until it is.

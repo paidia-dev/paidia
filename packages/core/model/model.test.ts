@@ -1066,9 +1066,8 @@ describe("an exercise's hints and solution (D172)", () => {
       const api = model.use(hints);
       const used = () => model.snapshot.hints?.solution?.used;
       const told: string[] = [];
-      model.onEvent((name, detail) => {
-        if (name === "playground-change")
-          told.push(`${(detail as { by: string }).by}: ${(detail as { code: string }).code}`);
+      model.addEventListener("playground-change", ({ detail: { by, code } }) => {
+        told.push(`${by}: ${code}`);
       });
       expect(api.undoSolution()).toBe(false);
       await model.attach({} as HTMLElement, { editor: page.make });

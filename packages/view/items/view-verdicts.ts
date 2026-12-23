@@ -15,7 +15,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   host.replaceChildren(list);
   return {
     update(item) {
-      const t = ctx.translator;
+      const t = ctx.translator();
       const key = `${t.lang}\0${t("passed")}\0${t("failed")}\0${t("expected")}\0${t("got")}`;
       if (item.data === shown && key === words) return;
       shown = item.data;

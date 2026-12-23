@@ -87,7 +87,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   };
   const words = () => {
     const step = steps()[at];
-    return `${ctx.translator("traceStep", { n: at + 1, total: steps().length })}${step?.title === undefined ? "" : ` ${step.title}`}`;
+    return `${ctx.translator()("traceStep", { n: at + 1, total: steps().length })}${step?.title === undefined ? "" : ` ${step.title}`}`;
   };
 
   /** The tallest the step's items have been, kept as a floor. */
@@ -123,7 +123,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   }
 
   function draw(): void {
-    const t = ctx.translator;
+    const t = ctx.translator();
     const step = steps()[at];
     set(slider, "max", Math.max(0, steps().length - 1));
     if (slider.value !== String(at)) slider.value = String(at);

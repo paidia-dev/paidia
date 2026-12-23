@@ -179,6 +179,10 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "sed -i 's/registry={/packages={/g'": [
     ["<ItemView registry={r} />", "<ItemView packages={r} />"],
   ],
+  "s/\\bpg\\.shown(/pg.showing(/g": [['pg.shown("run")', 'pg.showing("run")']],
+  "s/\\bctx\\.translator\\b/ctx.translator()/g": [
+    ['ctx.translator("run")', 'ctx.translator()("run")'],
+  ],
   "s/\\bstate\\.progress\\b/state.download/g": [["pg.state.progress", "pg.state.download"]],
   "s/\\bstate\\.variant?*\\.runtime\\b/state.runtime/g; s/\\bstate\\.variant?*\\.fallback\\b/state.fallback/g":
     [

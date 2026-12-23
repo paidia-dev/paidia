@@ -45,35 +45,3 @@ export interface PlaygroundEvents {
 export type PlaygroundEventMap = {
   [K in keyof PlaygroundEvents]: CustomEvent<PlaygroundEvents[K]>;
 };
-
-/** What a listener of `model.onEvent` is told beside the name and the detail. */
-export interface PlaygroundEventInit {
-  readonly cancelable: boolean;
-}
-
-/** Each event as a listener's arguments: its name, its detail, then `Tail`. */
-export type PlaygroundEventArgs<Tail extends unknown[]> = {
-  [K in keyof PlaygroundEvents]: [name: K, detail: PlaygroundEvents[K], ...tail: Tail];
-}[keyof PlaygroundEvents];
-
-/**
- * Hears every event the playground dispatches (`model.onEvent`): its name, detail and whether
- * it may be cancelled; a test of the name narrows the detail. Returning `false` cancels it for
- * the one that dispatched it.
- */
-export type PlaygroundEventListener = (
-  ...event: PlaygroundEventArgs<[init: PlaygroundEventInit]>
-) => unknown;
-
-/** The same listener of the name and the detail alone. */
-export type PlaygroundEventDetailListener = (...event: PlaygroundEventArgs<[]>) => unknown;
-
-/**
- * The same listener written for any event by its name's type (a forwarder), or one of the name
- * alone, or of nothing.
- */
-export type PlaygroundEventForwarder = <K extends keyof PlaygroundEvents>(
-  name: K,
-  detail: PlaygroundEvents[K],
-  init: PlaygroundEventInit,
-) => unknown;

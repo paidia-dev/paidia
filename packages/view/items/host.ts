@@ -55,9 +55,7 @@ export async function mountItemView(
     get foreign() {
       return env.foreign();
     },
-    get translator() {
-      return env.translator();
-    },
+    translator: () => env.translator(),
     get linker() {
       return outer() ? linker : undefined;
     },

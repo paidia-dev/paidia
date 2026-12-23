@@ -156,21 +156,16 @@ function rungOf(value: string | undefined): EditorRung {
 
 /**
  * A model's event on the host, as `model.onEvent` heard it (D137): its name, its detail and
- * whether it may be cancelled, bubbling and composed. Gives `false` when a listener of the page
- * cancelled it, which cancels it for the feature that emitted it. A name that is neither the
+ * whether it may be cancelled, bubbling and composed. A listener of the page that cancels it
+ * cancels it for the feature that emitted it. A name that is neither the
  * framework's (`playground-…`) nor a site feature's (with a dot) is never dispatched: no platform
  * event (`click`, `submit`, `command`) comes from a model.
  */
-export function forward(
-  host: EventTarget,
-  name: string,
-  detail: unknown,
-  init: { readonly cancelable: boolean },
-): boolean {
-  if (!forwarded(name)) return true;
-  return host.dispatchEvent(
-    new CustomEvent(name, { detail, bubbles: true, composed: true, cancelable: init.cancelable }),
-  );
+export function forward(host: EventTarget, event: CustomEvent): void {
+  const { type, detail, cancelable } = event;
+  if (!forwarded(type)) return;
+  const own = new CustomEvent(type, { detail, bubbles: true, composed: true, cancelable });
+  if (!host.dispatchEvent(own)) event.preventDefault();
 }
 
 /**
@@ -580,11 +575,10 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#reported = [];
     // Every event the model makes, the framework's and a site feature's, reaches the page
     // from the element (D137). The change of the code is the form control's first (D118).
-    const offEvents = model.onEvent((name, detail, init) =>
-      name === "playground-change"
-        ? this.#changed(detail)
-        : forward(this.#host, name, detail, init),
-    );
+    const offEvents = model.onEvent((event) => {
+      if (event.type === "playground-change") this.#changed(event.detail);
+      else forward(this.#host, event);
+    });
     const offState = model.subscribe(() => this.#sync(model));
     this.#offModel = () => {
       offEvents();
@@ -603,7 +597,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
 
   /**
    * The code changed here (`playground-change`): the form has the text before the page hears of
-   * it, as `{ changes, value, by }` (D118), and `input` follows the reader's edit.
+   * it, as `{ changes, code, by }`, and `input` follows the reader's edit.
    */
   #changed({ changes, code, by }: PlaygroundEvents["playground-change"]): void {
     this.#reported.push(code);
@@ -612,7 +606,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     // The page gets its own copy: the model's detail is frozen (D137).
     fire(this.#host, "playground-change", {
       changes: changes.map((c) => ({ ...c })),
-      value: code,
+      code,
       by,
     });
     if (by === "reader") {

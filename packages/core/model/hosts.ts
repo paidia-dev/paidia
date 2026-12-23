@@ -33,13 +33,7 @@ import {
 } from "./document.ts";
 import { editorPartsChanged, linesPartsChanged, linesReady } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
-import {
-  forwarded,
-  type PlaygroundEventDetailListener,
-  type PlaygroundEventForwarder,
-  type PlaygroundEventListener,
-  type PlaygroundEvents,
-} from "./events.ts";
+import { forwarded, type PlaygroundEvents } from "./events.ts";
 import type {
   EditorPart,
   Feature,
@@ -109,9 +103,7 @@ export class HostsState {
   /** The states the features declare (`host.state`), by name. */
   readonly states = new Map<string, () => boolean>();
   /** Who hears every event the model dispatches (`model.onEvent`). */
-  readonly listeners = new Set<
-    PlaygroundEventListener | PlaygroundEventDetailListener | PlaygroundEventForwarder
-  >();
+  readonly listeners = new Set<(event: CustomEvent) => void>();
   /** The rows the features serve (`host.engine.on`): one handler per row. */
   readonly served = new Set<Method>();
   /** The requests the features answer during a run (`host.run.serve`), each row's handler. */
@@ -285,27 +277,17 @@ export function dispatch(me: Parts, event: CustomEvent): boolean {
   return me.model.dispatchEvent(event);
 }
 
-/** Hands an event the model made to `onEvent`'s listeners; false when one cancelled it. */
-export function heard(me: Parts, event: Event): boolean {
-  if (!made.delete(event)) return true;
-  if (me.hosts.listeners.size === 0 || !(event instanceof CustomEvent) || !forwarded(event.type))
-    return true;
-  let kept = true;
-  const init = { cancelable: event.cancelable };
+/** Hands an event the model made to `onEvent`'s listeners. */
+export function heard(me: Parts, event: Event): void {
+  if (!made.delete(event) || !(event instanceof CustomEvent) || !forwarded(event.type)) return;
   for (const listener of [...me.hosts.listeners]) {
     try {
-      const given = (listener as (name: string, detail: unknown, init: object) => unknown)(
-        event.type,
-        event.detail,
-        init,
-      );
-      if (given === false) kept = false;
+      listener(event);
     } catch (error) {
       // As a DOM listener's: reported, and the others still hear the event.
       globalThis.reportError?.(error);
     }
   }
-  return kept;
 }
 
 /** A feature's part of the document changed: what follows the document follows it. */

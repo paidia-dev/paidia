@@ -15,11 +15,6 @@ import type { TextChange } from "./changes.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
 import { FEATURES, siteRows } from "./features/table.ts";
-import type {
-  PlaygroundEventDetailListener,
-  PlaygroundEventForwarder,
-  PlaygroundEventListener,
-} from "./model/events.ts";
 import type { Disposer, Feature, FeatureApis } from "./model/feature.ts";
 import { FACADE, type Facade, ModelCore } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
@@ -256,15 +251,18 @@ export interface Model extends EventTarget {
   readonly editor: EditorAdapter | undefined;
   /** The API of the feature `name`, loading a built-in one first (`lsp`, `marks`, `storage`, …); a site's is the one it installed. */
   feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
-  /** Hears every event the playground dispatches, its features' too; `false` cancels a cancelable one. */
-  onEvent(listener: PlaygroundEventListener): Disposer;
-  onEvent(listener: PlaygroundEventDetailListener): Disposer;
-  onEvent(listener: PlaygroundEventForwarder): Disposer;
+  /**
+   * Hears every event the playground dispatches, also a feature's whose name you do not know: for an
+   * element or a wrapper of your own that passes them on. `event.preventDefault()` cancels a
+   * cancelable one for the feature that dispatched it. For one event you know, `addEventListener()`,
+   * which types its detail.
+   */
+  onEvent(listener: (event: CustomEvent) => void): Disposer;
   /**
    * A view shows this output: it stays current while live (`live="shown"`). Returns the release.
    * Not the `follow` feature, which produces an output where the cursor is (D159).
    */
-  shown(output: string): () => void;
+  showing(output: string): () => void;
   /**
    * `listener` is called with nothing after a change, once per microtask at
    * most. The function is the same for the model's life.

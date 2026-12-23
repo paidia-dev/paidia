@@ -3,6 +3,8 @@ import { defineControl } from "../core/controls/index.ts";
 import { commandControl, forward } from "./playground.ts";
 
 describe("a model's event on the element", () => {
+  const event = (name: string, detail: unknown, cancelable = false) =>
+    new CustomEvent(name, { detail, cancelable });
   const heard = (target: EventTarget, name: string) => {
     const events: CustomEvent[] = [];
     target.addEventListener(name, (event) => events.push(event as CustomEvent));
@@ -13,8 +15,10 @@ describe("a model's event on the element", () => {
     const host = new EventTarget();
     const framework = heard(host, "playground-input");
     const site = heard(host, "acme.graded");
-    expect(forward(host, "playground-input", { output: "run" }, { cancelable: false })).toBe(true);
-    expect(forward(host, "acme.graded", { score: 3 }, { cancelable: true })).toBe(true);
+    forward(host, event("playground-input", { output: "run" }));
+    const graded = event("acme.graded", { score: 3 }, true);
+    forward(host, graded);
+    expect(graded.defaultPrevented).toBe(false);
     expect(framework.map((e) => [e.detail, e.bubbles, e.composed, e.cancelable])).toEqual([
       [{ output: "run" }, true, true, false],
     ]);
@@ -24,14 +28,16 @@ describe("a model's event on the element", () => {
   it("is cancelled for the feature when the page cancels it", () => {
     const host = new EventTarget();
     host.addEventListener("acme.submit", (event) => event.preventDefault());
-    expect(forward(host, "acme.submit", null, { cancelable: true })).toBe(false);
+    const submit = event("acme.submit", null, true);
+    forward(host, submit);
+    expect(submit.defaultPrevented).toBe(true);
   });
 
   it("is never a platform event, whatever the model dispatched", () => {
     const host = new EventTarget();
     const names = ["click", "command", "submit", "input", "change"];
     const lists = names.map((name) => heard(host, name));
-    for (const name of names) expect(forward(host, name, {}, { cancelable: true })).toBe(true);
+    for (const name of names) forward(host, event(name, {}, true));
     expect(lists.flat()).toEqual([]);
   });
 });

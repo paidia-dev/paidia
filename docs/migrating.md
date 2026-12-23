@@ -14,6 +14,16 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `by: "remote"` of a feature's `host.document.onCode()`; `by: "host"` of `playground-change` for text that an editor extension brought from elsewhere | `by: "foreign"` for both | none |
 | `applyChanges(changes, { as: "reader" })` | `applyChanges(changes, { provenance: "reader" })`; without it the text is foreign, as before (`as: "host"` said that) | `s/{ as: "reader" }/{ provenance: "reader" }/g` |
 
+**Events, listeners and views**
+
+| Before | Now | `sed` |
+|---|---|---|
+| `detail.value` of the element's `playground-change` | `detail.code`, as on the model: `{ changes, code, by }`. `input` and `change`, a form field's own, are as before, and so is the text a wrapper's `onChange(value, detail)` gets first | none: `event.detail.value` to `event.detail.code` in those listeners |
+| `playground.onEvent((name, detail, init) => …)`, where `false` cancelled | `playground.onEvent((event) => …)`: a `CustomEvent`, with `type`, `detail`, `cancelable` and `preventDefault()` | none |
+| the types `PlaygroundEventArgs`, `PlaygroundEventInit`, `PlaygroundEventListener`, `PlaygroundEventDetailListener` and `PlaygroundEventForwarder` | gone; `PlaygroundEventMap` types an event by its name, for `addEventListener()` | none |
+| `playground.shown(output)`, said by a view that shows an output | `playground.showing(output)` | `s/\bpg\.shown(/pg.showing(/g` |
+| `ctx.translator` of an item view | `ctx.translator()`, as in a control's view: read it at each draw, since the language can change | `s/\bctx\.translator\b/ctx.translator()/g` |
+
 **The model's state**
 
 | Before | Now | `sed` |
@@ -561,7 +571,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | a `configure({ sandbox })` after the first engine started was `sandbox-frozen` whatever it changed | a call may still make a switch stricter (a shorter `network` list, fewer `renderers`, `consent: "ask"`), and only a wider or changed one is `sandbox-frozen`; build the directory with the same stricter value, else the next engine is a `sandbox-mismatch` (D119) | none |
 | a package's grammar was translated on every page | `assemble` also writes `<name>.compiled.json` (manifest `grammar.compiled`: the grammar with its patterns translated, which a page reads in place of the grammar file) where it gives the same tokens; `lib.mkLanguage` does it when given `nodeModules = inputs.paidia.packages.${system}.node-modules`; a package without it is translated as before (D121) | add `nodeModules` |
 | `highlighterOf(entry)` from `paidia/highlight`, used as a value | returns a promise: the grammar is fetched when it is first asked for, not when the package index makes the entry; `entry.grammar` is the grammar's scope name (D121) | `(await highlighterOf(entry))` |
-| the element's `code` property, `detail.code` of its `playground-change` (D118) | `value` (and `defaultValue`, the page's own text); the detail is `{ changes, value, by }`. The wrappers kept their `code` prop until D127 gave them `value` (above) | `sed -i 's/\.code\b/.value/g'` on the element's properties; `[code]` becomes `[value]` |
+| the element's `code` property (D118) | `value` (and `defaultValue`, the page's own text); the detail of `playground-change` keeps `code`: `{ changes, code, by }`. The wrappers kept their `code` prop until D127 gave them `value` (above) | `sed -i 's/\.code\b/.value/g'` on the element's properties; `[code]` becomes `[value]` |
 | `sandbox.consent` defaulted to `"ask"` (D109, D118) | `"notice"`: the Run the framework draws reads "Run on *host*" and its press sends; your own button and `run()` still ask | set `consent: "ask"` to keep the question on every press |
 | the playground's toolbar and panes drawn by Solid; `paidia/solid`'s `<Playground>` inside the element (D118) | plain DOM in `packages/view`, all of it, rich views included (D126); `<Playground>` of `paidia/solid` is now the generated wrapper (D127) | none |
 | `packages/solid/playground.css` | `packages/view/playground.css`, adopted by the element; no npm export of it | none |
@@ -649,7 +659,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `new RpcError({ code, message, data })` of `@paidia/core/conformance` | `new RpcError(code, message, data)`, as `@paidia/worker`'s, which now carries `data` too and sends it from `serve()` (D159) | none |
 | `METHOD.<row>.limits.<limit>` and a request's `METHOD.<row>.admits` typed as their values (`30000`, `"check"`) | typed `number` and `"none" \| "check"` (a run's row keeps `"run"`); code that needs a value reads it at run time (D159) | none |
 | a kit option `checkPackage` does not know (a misspelt probe), ignored | refused: a `TypeError` naming it; `paidia check` exits 2 (D159) | none: fix the option's name |
-| `pg.follow(output)` (a view keeps an output current) | `pg.shown(output)`; `follow` is the feature for `follow: "cursor"` alone (D159) | none |
+| `pg.follow(output)` (a view keeps an output current) | `pg.showing(output)`; `follow` is the feature for `follow: "cursor"` alone (D159) | none |
 | `el.followDelay = "100"`, `el.runTimeout = "5000"` (a string, written to the attribute) | a number (`el.followDelay = 100`), or the attribute; anything else is a `TypeError`. `follow-delay=""` is absent, no longer 0 (D159) | none |
 | `.pg-note`, the class of the toolbar's note, in a sheet added with `addStyleSheet` | `.pg-toolbar-note`; `::part(note)` is unchanged, and `pg-note` is a note's box in the code alone (D159) | none: rename the selector |
 | a `headers.json` rule whose pattern holds `:name`, `%` or a `*` before its end, or matches a path another matches, a header name other than letters, digits and `-`, a value other than printable ASCII and tabs, a frame's or embed page's rule elsewhere than the build puts it, with no `Content-Security-Policy` or with `frame-ancestors`, or a `page` other than the build's, read by `paidia headers`, `serve`, `verify` or an integration; `--host nginx` with a value holding `$`, `--host caddy` with `{`, `}` or a backslash before a quote or at the end | refused, naming the rule and the field, or the header and the path: `headers.json` holds what the build writes (D75) | none for a directory the build wrote |

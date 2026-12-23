@@ -58,7 +58,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
   }
 
   async function open(item: Item, c: ItemCtx, mine: object): Promise<void> {
-    const t = c.translator;
+    const t = c.translator();
     // A frame that loaded a second document, or reported another policy, is gone (D105).
     const onRemoved = () => say(item, t("couldNotDraw", { message: item.kind }));
     if (item.kind === PAGE) {
@@ -76,7 +76,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
           .catch(() => undefined);
     if (destroyed || key !== mine) return;
     if (!module) {
-      say(item, c.translator("needsRenderer", { kind: item.kind }));
+      say(item, c.translator()("needsRenderer", { kind: item.kind }));
       return;
     }
     // The kernel opens the frame once the package index gives its document (D88, D111).
@@ -98,7 +98,7 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
 
   return {
     update(item) {
-      const t = ctx.translator;
+      const t = ctx.translator();
       const next = {
         data: item.data,
         kind: item.kind,

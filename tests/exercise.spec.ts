@@ -70,7 +70,7 @@ const listen = (p: Page) =>
   act(
     p,
     `(window.told = [],
-      el.addEventListener("playground-change", (e) => window.told.push(e.detail.by + ":" + e.detail.value)),
+      el.addEventListener("playground-change", (e) => window.told.push(e.detail.by + ":" + e.detail.code)),
       el.addEventListener("input", () => window.told.push("input")),
       undefined)`,
   );

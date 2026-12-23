@@ -179,9 +179,9 @@ ${replay}
         const detail = event.detail;
         // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
         if (detail?.by !== "reader") return;
-        applied = detail.value;
-        value = detail.value;
-        ${handler}?.(detail.value, detail);
+        applied = detail.code;
+        value = detail.code;
+        ${handler}?.(detail.code, detail);
       },`
         : `      ${lit(v.event)}: (event) => ${handler}?.(event.detail, event),`;
     })

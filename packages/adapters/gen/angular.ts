@@ -111,8 +111,8 @@ function classOf(e: ElementModel): string {
     const detail = (event as CustomEvent<${v.detail}>).detail;
     // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
     if (detail.by !== "reader") return;
-    this.applied = detail.value;
-    this.value.set(detail.value);
+    this.applied = detail.code;
+    this.value.set(detail.code);
     this.edited.emit(detail);
   }`);
     } else {

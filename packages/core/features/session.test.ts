@@ -408,11 +408,11 @@ describe("the session feature", () => {
     await vi.waitFor(() => expect(state(model)?.lost).toEqual({ cause: "crash" }), 5000);
     await vi.waitFor(() => expect(model.snapshot.state.engine).toBe("ready"), 5000);
     expect(model.snapshot.state.stale).toEqual(["session"]);
-    model.shown("session")();
+    model.showing("session")();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(auto).not.toContain("hang");
     model.code = "use a";
-    model.shown("session");
+    model.showing("session");
     await vi.waitFor(() => expect(auto).toContain("use a"), 5000);
   }, 60000);
 });

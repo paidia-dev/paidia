@@ -69,7 +69,7 @@ const view: ItemViewFactory = (host, _, ctx) => {
         release();
         img.removeAttribute("src");
         if (plan?.size) {
-          setText(note, ctx.translator("imageTooLarge"));
+          setText(note, ctx.translator()("imageTooLarge"));
           describe(note);
         } else describe();
         return;

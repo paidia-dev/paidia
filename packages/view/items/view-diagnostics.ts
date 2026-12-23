@@ -48,7 +48,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   host.replaceChildren(list);
   return {
     update(item) {
-      const t = ctx.translator;
+      const t = ctx.translator();
       const lines = (item.data as Diagnostic[]).map((d) => place(d.range.start, ctx.linker, t));
       const now = `${!!ctx.linker}\0${ctx.foreign}\0${t.lang}\0${lines.join()}`;
       if (item.data !== shown || now !== key) {

@@ -170,7 +170,7 @@ export function createPane(options: PaneOptions): Pane {
   const { pg, output } = options;
   const ran = ranIn.get(pg) ?? new Set<string>();
   ranIn.set(pg, ran);
-  const release = pg.shown(output);
+  const release = pg.showing(output);
   const linker: Linker = linkerFor(pg, () => pg.output(output).firstLine);
   let destroyed = false;
 

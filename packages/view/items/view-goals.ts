@@ -50,7 +50,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
   return {
     update(item) {
       current = item;
-      const t = ctx.translator;
+      const t = ctx.translator();
       const tagged = taggable(ctx, item);
       const key = `${t.lang}\0${t("noGoals")}\0${t("goalN", { n: 0, total: 0 })}\0${tagged}`;
       if (item.data === shown && key === drawnWith) return;

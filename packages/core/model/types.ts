@@ -833,7 +833,7 @@ export interface StaticLines {
 }
 
 export type { VariantOption } from "../../kernel/index.ts";
-export type { PlaygroundEventListener, PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
+export type { PlaygroundEventMap, PlaygroundEvents } from "./events.ts";
 
 /**
  * One fixed part, drawn beside the code (D197): its text without the last line break and its

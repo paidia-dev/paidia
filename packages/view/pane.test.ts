@@ -88,7 +88,7 @@ function rig() {
   let ms: number | undefined;
   let pane: Pane;
   const pg = {
-    shown: () => () => {},
+    showing: () => () => {},
     output: () => ({ items: [...items], status, ms }),
     isLive: () => false,
     outputs: [{ id: "run", title: "Output", triggers: ["run"] }],

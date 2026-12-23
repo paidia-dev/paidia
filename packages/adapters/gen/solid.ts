@@ -190,8 +190,8 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
         if (type === "playground-change") {
           // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
           if (detail?.by === "reader") {
-            given["value"] = detail.value;
-            handler(detail.value, detail);
+            given["value"] = detail.code;
+            handler(detail.code, detail);
           }
         } else handler(detail, event);
       };

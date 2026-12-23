@@ -156,7 +156,7 @@ function start(): void {
   addEventListener("message", receive);
   // The reader's edits, as the element's `input`; the parent's own `setCode` is not told back.
   element.addEventListener("playground-change", ({ detail }) => {
-    if (detail.by === "reader") tell("input", { value: detail.value });
+    if (detail.by === "reader") tell("input", { value: detail.code });
   });
   element.addEventListener("playground-items", ({ detail }) => {
     if (detail.final) tell("output", { output: detail.output, status: detail.status });
