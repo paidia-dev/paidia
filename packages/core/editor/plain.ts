@@ -316,6 +316,23 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     options.onChange?.(full, !local);
   };
 
+  /**
+   * What an `input` changed of `before`. A diff alone cannot tell which of two equal letters is the new
+   * one, and what follows the code (a hidden span, a note's line) would move by its guess: the caret is
+   * after what was put in, or where text was taken out.
+   */
+  const madeOf = (before: string): TextChange[] => {
+    const now = field.value;
+    const guess = diffText(before, now);
+    const [c] = guess;
+    const caret = field.selectionEnd;
+    const from = c ? caret - c.insert.length : -1;
+    if (!c || from < 0) return guess;
+    const made = { from, to: from + c.to - c.from, insert: now.slice(from, caret) };
+    const fits = before.slice(0, from) + made.insert + before.slice(made.to) === now;
+    return fits ? [made] : guess;
+  };
+
   field.addEventListener("input", (event) => {
     const before = last;
     if (field.value === before) return;
@@ -325,10 +342,10 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
     const was = full;
     if (!shownAt) {
       full = field.value;
-      changed(was, typed, true, undefined, history);
+      changed(was, typed, true, madeOf(before), history);
       return;
     }
-    const changes = diffText(before, field.value).flatMap(toCodeChanges);
+    const changes = madeOf(before).flatMap(toCodeChanges);
     full = applyTextChanges(full, changes);
     if (hidden?.map(changes)) {
       // The edit reached hidden lines (it took a line break beside them): they are in the field
