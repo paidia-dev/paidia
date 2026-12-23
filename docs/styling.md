@@ -720,6 +720,7 @@ The keys:
 | `edit` | `Edit` | Button that makes read-only code editable, for a site that offers it. |
 | `examples` | `Examples` | Name of the menu of example programs, and its first entry. |
 | `vimKeys` | `Vim keys` | Checkbox: use Vim's key bindings in the editor. |
+| `wrapLines` | `Wrap lines` | Button that turns the wrapping of long lines in the editor on and off; it looks pressed while it is on. |
 | `pin` | `Pin` | Toggle button that holds an output's current result to compare later results with. |
 | `format` | `Format` | Button that formats the code with the language server. |
 | `rename` | `Rename` | Button that renames the name at the cursor. |
@@ -727,13 +728,17 @@ The keys:
 | `stepBack` | `Step back` | Button that moves the checked code back by one step, for a language that checks a proof or program in steps. |
 | `step` | `Step` | Button that checks one more step of the code (a sentence, a tactic). |
 | `stepTo` | `Step to cursor` | Button that checks the code up to the cursor. |
+| `check` | `Check` | Button of an exercise that runs the page's tests on the reader's code: does it solve the exercise? |
 | `hint` | `Hint` | Button of an exercise that opens the next hint the page wrote. |
 | `hintsLeft` | `({n} left)` | Follows Hint, in a part of its own: {n} is how many hints are left to open, 0 and 1 too, so choose words that fit every number. |
 | `solution` | `Solution` | Toggle button of an exercise that opens and closes the solution the page wrote. |
 | `copy` | `Copy` | Button that copies the code to the clipboard, for a site that offers it. |
 | `copyOutput` | `Copy output` | Button that copies an output's text to the clipboard, for a site that offers it. |
 | `copied` | `Copied` | What a copy button says for about two seconds after it copied, and a screen reader hears. |
-| `download` | `Download` | Button that saves the program as a ZIP file with the files of its project. |
+| `share` | `Share` | Button that gives the reader a link to the page with their code in it, for a site that offers it. |
+| `linkCopied` | `Link copied` | What that button says for about two seconds after it put the link on the clipboard, and a screen reader hears. |
+| `linkTooLong` | `Link too long` | What that button says instead when the link would be too long to send: nothing was copied. |
+| `download` | `Download` | Button that saves a file: the program and the files of its project as a ZIP file, or what the program made. |
 | `expand` | `Expand` | Button that makes the playground fill the browser's window. |
 | `expandLeave` | `Leave full window` | The same button while the playground fills the window: it puts it back in its place in the page. |
 | `inputStdin` | `Input` | Label of the text field that holds what the program reads from its standard input. |
@@ -794,10 +799,13 @@ The keys:
 | `srFinished` | `Finished.` | What a screen reader hears when a run ended well. |
 | `srReset` | `The code was reset. This can be undone.` | What a screen reader hears after Reset put the original code back: the Undo reset button, now in Reset's place, brings the reader's code back. |
 | `srHint` | `Hint {n}: {text}` | What a screen reader hears when the reader opens a hint of an exercise: {n} is its place in the list, {text} the hint. |
+| `srTests` | `Tests passed: {passed} of {total}.` | What a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number. |
 | `refresh` | `Refresh` | Button that computes an output again. |
 | `pressRun` | `Press Run.` | Shown in an output that Run has not filled yet. |
+| `pressCheck` | `Press Check.` | Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`. |
 | `nothingToShow` | `Nothing to show.` | Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. |
 | `outdated` | `This output may be out of date.` | Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. |
+| `finishedIn` | `Finished in {time}` | Below what a program printed: how long its run took, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". |
 | `errorStream` | `Error output:` | Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. |
 | `layingOutGraph` | `Laying out the graph…` | Shown while a graph is laid out. |
 | `downloadSvg` | `Download SVG` | Button that saves a graph as an image file. |
@@ -809,6 +817,10 @@ The keys:
 | `needsRenderer` | `This output needs a renderer the page does not have ({kind}).` | An output of a kind the page cannot draw: {kind} is the kind (a MIME type). |
 | `couldNotDraw` | `This output could not be drawn: {message}` | Shown in an output's frame when its renderer failed: {message} is the renderer's error. |
 | `imageTooLarge` | `Image not shown: too many pixels.` | Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels. |
+| `tableRows` | `Rows {from}–{to} of {total}` | Beside a long table, of which some rows are shown: {from} and {to} are the first and the last of them, {total} how many the table has. Numbers. |
+| `tablePrevious` | `Previous rows` | Button that shows the rows of a long table before those shown now. |
+| `tableNext` | `Next rows` | Button that shows the rows of a long table after those shown now. |
+| `fileFromOutside` | `A program from outside this site made this file.` | Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). |
 | `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. |
 | `compareWaiting` | `Nothing to compare yet: run both outputs, or pin a result and run again.` | Shown in a pane that compares two outputs while one of them has no result yet. |
 | `comparePinned` | `Pinned` | The name of the result a reader pinned, in the pane that compares an output with it. |

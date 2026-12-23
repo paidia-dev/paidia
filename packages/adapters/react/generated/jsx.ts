@@ -3,7 +3,7 @@
 // Do not edit: `node packages/adapters/gen/write.ts --write`.
 
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaItemsElement, PaidiaItemsAttributes } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaTabsElement, PaidiaTabsAttributes } from "@paidia/core/element";
 
 type Tag<E extends HTMLElement, A> = DetailedHTMLProps<HTMLAttributes<E>, E> & A;
 
@@ -13,7 +13,7 @@ declare module "react" {
       "paidia-playground": Tag<PaidiaPlaygroundElement, PaidiaPlaygroundAttributes>;
       "paidia-control": Tag<PaidiaControlElement, PaidiaControlAttributes>;
       "paidia-output": Tag<PaidiaOutputElement, PaidiaOutputAttributes>;
-      "paidia-items": Tag<PaidiaItemsElement, PaidiaItemsAttributes>;
+      "paidia-tabs": Tag<PaidiaTabsElement, PaidiaTabsAttributes>;
     }
   }
 }

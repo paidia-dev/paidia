@@ -276,6 +276,59 @@
               ]
             }
           }
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "character": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "character"
+                    ]
+                  },
+                  "end": {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "character": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "character"
+                    ]
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ]
+              },
+              {
+                "const": null
+              }
+            ]
+          }
         }
       },
       "required": [
@@ -506,6 +559,43 @@
         ]
       }
     },
+    "application/vnd.playground.file+json": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "base64": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+          "maxLength": 12582912
+        }
+      },
+      "required": [
+        "name",
+        "base64"
+      ]
+    },
+    "application/mathml+xml": {
+      "type": "object",
+      "properties": {
+        "mathml": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        },
+        "alt": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "mathml",
+        "alt"
+      ]
+    },
     "image/svg+xml": {
       "type": "string"
     },
@@ -604,6 +694,8 @@
     "application/vnd.playground.diagnostics+json",
     "application/vnd.playground.goals+json",
     "application/vnd.playground.verdicts+json",
+    "application/vnd.playground.file+json",
+    "application/mathml+xml",
     "image/svg+xml",
     "image/png",
     "image/jpeg",

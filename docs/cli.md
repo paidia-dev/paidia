@@ -3,8 +3,8 @@
 <!-- Printed from the rows of packages/build/cli.ts by `node packages/adapters/gen/write.ts --write`: change them there. -->
 
 `paidia` is the command of the npm package `@paidia/core` (and of the dev shell): it checks a
-language package, builds and checks a playgrounds directory, prints the headers it needs, and runs
-a remote's engines.
+language package, builds and checks a playgrounds directory, prints the headers it needs, finishes
+the pages of a site that uses it, and runs a remote's engines.
 
 `paidia --version` prints the version. `paidia --help` lists the commands, `paidia remote --help` and `paidia worker --help` a group's, and `paidia <command> --help` says what one does and takes.
 
@@ -13,14 +13,13 @@ An unknown option, or a command line the command cannot take, prints the command
 
 | Command | Does |
 |---|---|
-| [`paidia annotate`](#paidia-annotate) | Answers the notes of each `<paidia-playground notes>` of a built site, from its package's workers. |
 | [`paidia check`](#paidia-check) | Checks a built language package with the conformance kit. |
 | [`paidia compose`](#paidia-compose) | Prints the document a host sends the package for some code. |
 | [`paidia engines`](#paidia-engines) | Writes a package as an engine: what a remote serves. |
 | [`paidia exercises`](#paidia-exercises) | Checks a site's cells and exercises on a built package. |
 | [`paidia frames`](#paidia-frames) | Copies the frame documents, for a page that serves them itself. |
 | [`paidia headers`](#paidia-headers) | Prints the headers a playgrounds directory needs, or what a page adds to its policy. |
-| [`paidia precompute`](#paidia-precompute) | Fills each `<paidia-playground precompute>` of a built site with its outputs. |
+| [`paidia pages`](#paidia-pages) | Finishes the playgrounds of a built site's pages: makes them of the fences a generator left, answers their notes, computes their outputs, and runs each one, so that a broken one fails the build. |
 | [`paidia remote status`](#paidia-remote-status) | Asks a running remote whether it takes new sessions, and how many run. |
 | [`paidia remote drain`](#paidia-remote-drain) | Turns a running remote's maintenance on: new sessions are refused with 4503, the ones that run finish. |
 | [`paidia remote resume`](#paidia-remote-resume) | Turns a running remote's maintenance off. |
@@ -31,24 +30,6 @@ An unknown option, or a command line the command cannot take, prints the command
 | [`paidia worker exec`](#paidia-worker-exec) | Runs the reader's code as native programs, on a remote. |
 | [`paidia worker lsp`](#paidia-worker-lsp) | Runs a native language server behind the wire, on a remote. |
 | [`paidia worker world`](#paidia-worker-world) | Runs a package's browser worker under Node, on stdin and stdout. |
-
-## paidia annotate
-
-```sh
-paidia annotate <site-dir> <playgrounds-dir> [options]
-```
-
-Answers the notes of each `<paidia-playground notes>` of a built site, from its package's workers.
-
-Run it before `precompute`. It fails, naming the page, the playground and the line, for an error the notes do not expect, a note with no answer, or files beside the code with a package whose workers do not name `files` (docs/fences.md, "Notes"). A package whose workers do not start is said on standard error, and its notes stay as they are. A playground whose notes are answered stays as it is: for a site with packages only a remote runs, run it again with --engines or --remote.
-
-| Option | Does |
-|---|---|
-| `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
-| `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
-| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
-| `--timeout <ms>` | How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000). |
-| `--diagnostics-ms <ms>` | How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout in all; if it is not done by then, the command fails. |
 
 ## paidia check
 
@@ -125,7 +106,7 @@ exits 1.
 
 | Option | Does |
 |---|---|
-| `--output <id>` | The output that answers an exercise's tests (default `check`). |
+| `--output <id>` | The output that answers an exercise's tests (default: those that declare `tests`, else `check`). |
 | `--mode tests\|gaps` | `tests` (default): the template fails the tests and the solution passes them; `gaps`: both run clean, with no tests file. |
 | `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
 | `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
@@ -193,22 +174,35 @@ scripts that use a sink add their policies by hand; an inline frame cannot run u
 | `--importmap <url>` | The page's import map for the core package at &lt;url> on a CDN, and its hash. |
 | `--from <dir>` | With --importmap: the `cdn/` directory whose table of mapped chunks names the map's key (default: this npm package's). |
 
-## paidia precompute
+## paidia pages
 
 ```sh
-paidia precompute <site-dir> <playgrounds-dir> [options]
+paidia pages <site-dir> <playgrounds-dir> [options]
 ```
 
-Fills each `<paidia-playground precompute>` of a built site with its outputs.
+Finishes the playgrounds of a built site's pages: makes them of the fences a generator left, answers their notes, computes their outputs, and runs each one, so that a broken one fails the build.
 
-A package whose workers do not start, or an output that fails or takes too long, is said on standard error, and the playground or the output is left out. The playgrounds of one `session` on a page run in one environment, in the page's order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them: for a site with packages only a remote runs, run it again with --engines or --remote.
+Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:
+
+- `fences`: a code block whose fence said `playground` becomes one, and the part fences before it (`setup`, `tests`, `hint`, `solution` and the others) go into it, if the generator kept the fence's words: mdBook does, Hugo with a render hook (docs/sites.md, "Docs generators"). A site whose generator has a Markdown plugin has no such blocks.
+- `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (docs/fences.md, "Notes"). An error the notes do not expect, a note with no answer, and files beside the code with a package whose workers do not name `files` fail the command.
+- `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page's order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them.
+- `runs`: every playground is run, as a press of Run would, and one that ends with an error fails the command, with its line. `fails`, `untested` and an `expected` fence say otherwise (docs/fences.md, "Words for the build").
+
+Each package's workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.
 
 | Option | Does |
 |---|---|
-| `--remote <url>` | Run every worker through the remote at &lt;url> (`ws://…`, docs/remote.md) instead of in this process. |
+| `--only <step>,…` | Do only these steps, of `fences`, `notes`, `outputs` and `runs`. |
+| `--base <url>` | Where the site serves the playgrounds directory, for the playgrounds that `fences` makes (default `/paidia/`). |
+| `--allow <name>,…` | The options that the fences `fences` reads may give besides the default ones, such as `notes` or `toolbar` (docs/fences.md, "`allow` and `defaults`"). |
+| `--tabs <label>` | Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each. &lt;label> says what the reader chooses, such as `Language`, and a choice holds in every group of the site that has the tab (docs/fences.md, "Tabs"). |
+| `--remote <url>` | Run the packages that the remote at &lt;url> holds (`ws://…`, docs/remote.md) through it, such as those with no browser variant, and the others in this process. |
 | `--secret-file <file>` | With --remote: the remote's ticket secret, in hex, from which a ticket is signed for each connection. |
-| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include. |
+| `--engines <dir>` | Start a remote on loopback over the engines directory &lt;dir> (`paidia engines`), and run the packages it holds through it, the others in this process. Needs packages/remote, which @paidia/core does not include. |
+| `--jobs <n>` | How many packages work at the same time (default: one less than the processor's cores, 1 to 4). The playgrounds of one package run one after the other. |
 | `--timeout <ms>` | How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000). |
+| `--diagnostics-ms <ms>` | How long to wait for a package's diagnostics once its notes are answered, in milliseconds (default 3000). A package that publishes none by then has no error. One that says it is still checking the code is waited for until it is done, at most --timeout in all; if it is not done by then, the command fails. |
 
 ## paidia remote status
 

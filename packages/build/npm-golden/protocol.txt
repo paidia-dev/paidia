@@ -46,3 +46,4 @@ schemas/progress.v1.json
 schemas/remote.v1.json
 steps.js
 text.js
+unknown-keys.js

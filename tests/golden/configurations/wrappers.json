@@ -2,6 +2,7 @@
   "react": {
     "parse": [
       "/assets/ansi-*.js",
+      "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -14,7 +15,6 @@
       "/assets/hash-*.js",
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
-      "/assets/item-*.js",
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/messages-base-*.js",
@@ -29,7 +29,7 @@
       "/assets/react-client.js",
       "/assets/rolldown-runtime-*.js",
       "/assets/snapshot-*.js",
-      "/assets/status-*.js",
+      "/assets/tab-row-*.js",
       "/assets/text-*.js",
       "/assets/w3c-keyname-*.js",
       "/paidia/index.json",
@@ -56,6 +56,7 @@
   "preact": {
     "parse": [
       "/assets/ansi-*.js",
+      "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -68,7 +69,6 @@
       "/assets/hash-*.js",
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
-      "/assets/item-*.js",
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/messages-base-*.js",
@@ -83,7 +83,7 @@
       "/assets/press-*.js",
       "/assets/rolldown-runtime-*.js",
       "/assets/snapshot-*.js",
-      "/assets/status-*.js",
+      "/assets/tab-row-*.js",
       "/assets/text-*.js",
       "/assets/w3c-keyname-*.js",
       "/paidia/index.json",
@@ -110,6 +110,7 @@
   "vue": {
     "parse": [
       "/assets/ansi-*.js",
+      "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -122,7 +123,6 @@
       "/assets/hash-*.js",
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
-      "/assets/item-*.js",
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/messages-base-*.js",
@@ -135,7 +135,7 @@
       "/assets/preload-helper-*.js",
       "/assets/press-*.js",
       "/assets/snapshot-*.js",
-      "/assets/status-*.js",
+      "/assets/tab-row-*.js",
       "/assets/text-*.js",
       "/assets/vue-client.js",
       "/assets/w3c-keyname-*.js",
@@ -163,6 +163,7 @@
   "svelte": {
     "parse": [
       "/assets/ansi-*.js",
+      "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -175,7 +176,6 @@
       "/assets/hash-*.js",
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
-      "/assets/item-*.js",
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/messages-base-*.js",
@@ -188,8 +188,8 @@
       "/assets/preload-helper-*.js",
       "/assets/press-*.js",
       "/assets/snapshot-*.js",
-      "/assets/status-*.js",
       "/assets/svelte-client.js",
+      "/assets/tab-row-*.js",
       "/assets/text-*.js",
       "/assets/w3c-keyname-*.js",
       "/paidia/index.json",
@@ -216,6 +216,7 @@
   "solid": {
     "parse": [
       "/assets/ansi-*.js",
+      "/assets/bind-*.js",
       "/assets/bound-*.js",
       "/assets/catalog-*.js",
       "/assets/common-*.js",
@@ -228,7 +229,6 @@
       "/assets/hash-*.js",
       "/assets/highlight-*.js",
       "/assets/indicator-*.js",
-      "/assets/item-*.js",
       "/assets/items-*.js",
       "/assets/keys-*.js",
       "/assets/messages-base-*.js",
@@ -242,7 +242,7 @@
       "/assets/press-*.js",
       "/assets/snapshot-*.js",
       "/assets/solid-client.js",
-      "/assets/status-*.js",
+      "/assets/tab-row-*.js",
       "/assets/text-*.js",
       "/assets/w3c-keyname-*.js",
       "/paidia/index.json",

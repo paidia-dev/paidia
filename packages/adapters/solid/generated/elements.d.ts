@@ -3,7 +3,7 @@
 // Do not edit: `node packages/adapters/gen/write.ts --write`.
 
 import type { JSX } from "@solidjs/web";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaItemsElement, PaidiaItemsAttributes } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundAttributes, PaidiaControlElement, PaidiaControlAttributes, PaidiaOutputElement, PaidiaOutputAttributes, PaidiaTabsElement, PaidiaTabsAttributes } from "@paidia/core/element";
 
 declare module "@solidjs/web" {
   namespace JSX {
@@ -11,7 +11,7 @@ declare module "@solidjs/web" {
       "paidia-playground": JSX.HTMLAttributes<PaidiaPlaygroundElement> & PaidiaPlaygroundAttributes;
       "paidia-control": JSX.HTMLAttributes<PaidiaControlElement> & PaidiaControlAttributes;
       "paidia-output": JSX.HTMLAttributes<PaidiaOutputElement> & PaidiaOutputAttributes;
-      "paidia-items": JSX.HTMLAttributes<PaidiaItemsElement> & PaidiaItemsAttributes;
+      "paidia-tabs": JSX.HTMLAttributes<PaidiaTabsElement> & PaidiaTabsAttributes;
     }
   }
 }

@@ -20,6 +20,7 @@
       "/headless/manifest-*.js",
       "/headless/outputs-*.js",
       "/headless/placement-*.js",
+      "/headless/preferences-*.js",
       "/headless/reader-*.js",
       "/headless/runs-*.js",
       "/headless/schema-*.js",

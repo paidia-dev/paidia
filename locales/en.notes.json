@@ -107,6 +107,12 @@
     "placeholders": [],
     "flags": "max-length:18"
   },
+  "wrapLines": {
+    "note": "Button that turns the wrapping of long lines in the editor on and off; it looks pressed while it is on.",
+    "max": 18,
+    "placeholders": [],
+    "flags": "max-length:18"
+  },
   "pin": {
     "note": "Toggle button that holds an output's current result to compare later results with.",
     "max": 14,
@@ -149,6 +155,12 @@
     "placeholders": [],
     "flags": "max-length:24"
   },
+  "check": {
+    "note": "Button of an exercise that runs the page's tests on the reader's code: does it solve the exercise?",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
   "hint": {
     "note": "Button of an exercise that opens the next hint the page wrote.",
     "max": 14,
@@ -185,8 +197,26 @@
     "placeholders": [],
     "flags": "max-length:14"
   },
+  "share": {
+    "note": "Button that gives the reader a link to the page with their code in it, for a site that offers it.",
+    "max": 14,
+    "placeholders": [],
+    "flags": "max-length:14"
+  },
+  "linkCopied": {
+    "note": "What that button says for about two seconds after it put the link on the clipboard, and a screen reader hears.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "linkTooLong": {
+    "note": "What that button says instead when the link would be too long to send: nothing was copied.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
   "download": {
-    "note": "Button that saves the program as a ZIP file with the files of its project.",
+    "note": "Button that saves a file: the program and the files of its project as a ZIP file, or what the program made.",
     "max": 16,
     "placeholders": [],
     "flags": "max-length:16"
@@ -551,6 +581,12 @@
     "placeholders": ["n", "text"],
     "flags": "max-length:40, placeholders:\"{n}\":\"{text}\""
   },
+  "srTests": {
+    "note": "What a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number.",
+    "max": 70,
+    "placeholders": ["passed", "total"],
+    "flags": "max-length:70, placeholders:\"{passed}\":\"{total}\""
+  },
   "refresh": {
     "note": "Button that computes an output again.",
     "max": 16,
@@ -559,6 +595,12 @@
   },
   "pressRun": {
     "note": "Shown in an output that Run has not filled yet.",
+    "max": 40,
+    "placeholders": [],
+    "flags": "max-length:40"
+  },
+  "pressCheck": {
+    "note": "Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`.",
     "max": 40,
     "placeholders": [],
     "flags": "max-length:40"
@@ -574,6 +616,12 @@
     "max": 60,
     "placeholders": [],
     "flags": "max-length:60"
+  },
+  "finishedIn": {
+    "note": "Below what a program printed: how long its run took, on a site that shows it. `{time}` is a duration, such as \"38 ms\", \"1.2 s\" or \"1 min 5 s\".",
+    "max": 60,
+    "placeholders": ["time"],
+    "flags": "max-length:60, placeholders:\"{time}\""
   },
   "errorStream": {
     "note": "Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it.",
@@ -637,6 +685,30 @@
   },
   "imageTooLarge": {
     "note": "Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels.",
+    "max": 70,
+    "placeholders": [],
+    "flags": "max-length:70"
+  },
+  "tableRows": {
+    "note": "Beside a long table, of which some rows are shown: {from} and {to} are the first and the last of them, {total} how many the table has. Numbers.",
+    "max": 40,
+    "placeholders": ["from", "to", "total"],
+    "flags": "max-length:40, placeholders:\"{from}\":\"{to}\":\"{total}\""
+  },
+  "tablePrevious": {
+    "note": "Button that shows the rows of a long table before those shown now.",
+    "max": 20,
+    "placeholders": [],
+    "flags": "max-length:20"
+  },
+  "tableNext": {
+    "note": "Button that shows the rows of a long table after those shown now.",
+    "max": 20,
+    "placeholders": [],
+    "flags": "max-length:20"
+  },
+  "fileFromOutside": {
+    "note": "Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say).",
     "max": 70,
     "placeholders": [],
     "flags": "max-length:70"

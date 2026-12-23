@@ -3,13 +3,13 @@
 // Do not edit: `node packages/adapters/gen/write.ts --write`.
 
 import type { DefineComponent } from "vue";
-import type { PaidiaPlaygroundAttributes, PaidiaPlaygroundProperties, PaidiaControlAttributes, PaidiaControlProperties, PaidiaOutputAttributes, PaidiaOutputProperties, PaidiaItemsAttributes, PaidiaItemsProperties, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundAttributes, PaidiaPlaygroundProperties, PaidiaControlAttributes, PaidiaControlProperties, PaidiaOutputAttributes, PaidiaOutputProperties, PaidiaTabsAttributes, PaidiaTabsProperties, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
 
 declare module "vue" {
   interface GlobalComponents {
     "paidia-playground": DefineComponent<PaidiaPlaygroundAttributes & PaidiaPlaygroundProperties & { onPlaygroundChange?: (event: CustomEvent<{ changes: TextChange[]; value: string; by: "reader" | "host" }>) => void } & { onPlaygroundState?: (event: CustomEvent<PlaygroundState>) => void } & { onPlaygroundItems?: (event: CustomEvent<ItemsDetail>) => void } & { onPlaygroundDiagnostics?: (event: CustomEvent<{ diagnostics: Diagnostic[] }>) => void } & { onPlaygroundLink?: (event: CustomEvent<{ ranges: CodeRange[] | null; origin: "hover" | "mark" }>) => void } & { onPlaygroundAsk?: (event: CustomEvent<AskDetail>) => void }>;
     "paidia-control": DefineComponent<PaidiaControlAttributes & PaidiaControlProperties & { onPlaygroundBind?: (event: CustomEvent<{ playground: PlaygroundModel | null }>) => void }>;
     "paidia-output": DefineComponent<PaidiaOutputAttributes & PaidiaOutputProperties & { onPlaygroundBind?: (event: CustomEvent<{ playground: PlaygroundModel | null }>) => void } & { onPlaygroundRender?: (event: CustomEvent<{ width: number; height: number }>) => void }>;
-    "paidia-items": DefineComponent<PaidiaItemsAttributes & PaidiaItemsProperties & { onPlaygroundBind?: (event: CustomEvent<{ playground: PlaygroundModel | null }>) => void } & { onPlaygroundRender?: (event: CustomEvent<{ width: number; height: number }>) => void }>;
+    "paidia-tabs": DefineComponent<PaidiaTabsAttributes & PaidiaTabsProperties>;
   }
 }

@@ -16,6 +16,7 @@
     "near": [
       "/element/core.controls.hold-*.js",
       "/element/editor-*.js",
+      "/element/element.bind-*.js",
       "/element/element.common-*.js",
       "/element/follow-*.js",
       "/element/highlight-*.js",

@@ -41,6 +41,8 @@
                                   "application/vnd.playground.diagnostics+json",
                                   "application/vnd.playground.goals+json",
                                   "application/vnd.playground.verdicts+json",
+                                  "application/vnd.playground.file+json",
+                                  "application/mathml+xml",
                                   "image/svg+xml",
                                   "image/png",
                                   "image/jpeg",
@@ -1789,6 +1791,29 @@
         "result"
       ]
     },
+    "workspace/textDocumentContent": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "uri": {
+              "type": "string",
+              "pattern": "^(?!playground:\\/\\/\\/)[A-Za-z][A-Za-z0-9+.-]*:",
+              "maxLength": 2048
+            }
+          },
+          "required": [
+            "uri"
+          ]
+        },
+        "result": {}
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
     "textDocument/prepareRename": {
       "type": "object",
       "properties": {
@@ -2225,6 +2250,7 @@
     "codeAction/resolve",
     "textDocument/formatting",
     "textDocument/rangeFormatting",
+    "workspace/textDocumentContent",
     "textDocument/prepareRename",
     "textDocument/rename",
     "textDocument/publishDiagnostics",

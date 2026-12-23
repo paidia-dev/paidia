@@ -1,10 +1,10 @@
 {
   "core": {
-    "packed": 2194432,
-    "unpacked": 7713792
+    "packed": 2318336,
+    "unpacked": 8102912
   },
   "react": {
-    "packed": 29696,
+    "packed": 30720,
     "unpacked": 95232
   },
   "preact": {
@@ -12,36 +12,36 @@
     "unpacked": 95232
   },
   "vue": {
-    "packed": 38912,
+    "packed": 39936,
     "unpacked": 163840
   },
   "svelte": {
-    "packed": 29696,
+    "packed": 30720,
     "unpacked": 101376
   },
   "solid": {
-    "packed": 29696,
+    "packed": 30720,
     "unpacked": 95232
   },
   "angular": {
-    "packed": 41984,
-    "unpacked": 172032
+    "packed": 43008,
+    "unpacked": 168960
   },
   "astro": {
-    "packed": 10240,
-    "unpacked": 38912
+    "packed": 11264,
+    "unpacked": 39936
   },
   "protocol": {
-    "packed": 108544,
-    "unpacked": 510976
+    "packed": 112640,
+    "unpacked": 525312
   },
   "worker": {
-    "packed": 21504,
-    "unpacked": 68608
+    "packed": 23552,
+    "unpacked": 72704
   },
   "data": {
-    "packed": 66560,
-    "unpacked": 218112
+    "packed": 75776,
+    "unpacked": 242688
   },
   "remote": {
     "packed": 73728,

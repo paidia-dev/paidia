@@ -5,7 +5,7 @@
 import { createComponent, createEffect, createRoot, createSignal, getOwner, onSettled, runWithOwner } from "solid-js";
 import { Dynamic, insert, type JSX } from "@solidjs/web";
 import { adopt } from "../portals.ts";
-import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
+import type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaTabsElement, PaidiaTabsEventMap, AskDetail, CodeRange, Diagnostic, ExampleItem, Item, ItemsDetail, Live, Marker, MessageOverrides, Note, OutputSnapshot, PlaygroundEventMap, PlaygroundModel, PlaygroundSnapshot, PlaygroundState, RunOptions, RunResult, SiblingFile, StorageOption, TextChange } from "@paidia/core/element";
 
 /** The props every element takes. `style` is left out: the page's policy refuses a `style` attribute. */
 export interface HostProps {
@@ -236,19 +236,19 @@ export interface PlaygroundProps extends HostProps {
   preload?: string;
   /** `none` is the editor alone, with no toolbar, tabs or outputs. */
   chrome?: string;
-  /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. */
+  /** Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence's word `wrap` and a block's `data-pg-wrap` set it too. What the reader chose with the control `wrap` stands over it (D191). */
   wrap?: boolean;
   /** The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174). */
   tabs?: string;
-  /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. */
+  /** Which outputs follow the code: `shown` (default), `all`, `none`, or ids. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing (docs/plan.md D193). Foreign code never does. */
   live?: string;
-  /** The toolbar's items, from the built-in controls' names (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `redo`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`, with a row of `hint` and `solution` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the language runs, so the toolbar never changes its line (a press starts a server that waits for the reader to turn to the editor), and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. `expand` fills the window with the playground, over the page, and leaves it again (D173); while it does the toolbar has the button, named here or not. */
+  /** The toolbar's items, from the built-in controls' names (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) and the names of the site's controls (`defineControl`, `acme.submit`), separated by spaces (default `run stop reset`, with `check` after `run` where the page has tests that the package answers (D193), and with a row of `hint` and `solution` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its `view` is drawn only by `<paidia-control>`. Any other name is left out, with one console warning. `format`, `rename` and `code-actions` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the language runs, so the toolbar never changes its line (a press starts a server that waits for the reader to turn to the editor), and refuse in a read-only editor. `step-back`, `step` and `step-to` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. `expand` fills the window with the playground, over the page, and leaves it again (D173); while it does the toolbar has the button, named here or not. */
   toolbar?: string;
   /** The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history. */
   readonly?: boolean;
   /** How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114). */
   editor?: string;
-  /** `vim` for Vim's key bindings; otherwise the default. */
+  /** `vim` for Vim's key bindings; otherwise the default. What the reader chose with the control `keymap` stands over it (D191). */
   keymap?: string;
   /** `edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run. */
   start?: string;
@@ -262,15 +262,15 @@ export interface PlaygroundProps extends HostProps {
   dependsOn?: string;
   /** Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`. */
   disable?: string;
-  /** The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. */
+  /** The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says "Session nb · 3 runs", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. The editor also knows what the earlier playgrounds of the session on the page define, run or not (D201). Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: ["session"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart. */
   session?: string;
-  /** The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia annotate`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files (Run for a package whose workers name `files`, the language server for one whose workers name `documentContext`, D179). An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. */
+  /** The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia pages`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line's end) and hide the code's hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader's edits and are drawn only for the page's own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files (Run for a package whose workers name `files`, the language server for one whose workers name `documentContext`, D179). An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site's build allows it (`allow: ["notes"]`), `upgrade()` never. */
   notes?: boolean;
-  /** A name under which `#<name>=…` in the address pre-fills this playground. */
-  share?: string;
+  /** A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature("share")` makes such a link. A page with more than one gives each an `id`. */
+  share?: boolean;
   /** Where edits are kept: `none` (default), `local`, `session`, `indexeddb`. */
   storage?: string;
-  /** The key edits are kept under; by default the page and the share name. */
+  /** The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, then `#<id>` where the element has an `id`. */
   storageKey?: string;
   /** A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. It counts from the press of Run, also while the run waits for another playground's. */
   runTimeout?: number;
@@ -286,8 +286,6 @@ export interface PlaygroundProps extends HostProps {
   bands?: boolean;
   /** The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
   diff?: boolean;
-  /** The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden. A change makes a new playground with the code as it is: the outputs, the fields' values and the editor's history go with the old one. */
-  attach?: boolean;
   /** Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md). */
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
@@ -300,7 +298,7 @@ export interface PlaygroundProps extends HostProps {
   setup?: string | undefined;
   /** Code shown before the program. */
   prelude?: string | undefined;
-  /** Checks run with the program. */
+  /** The tests of an exercise, in the form the package documents: Check runs them on the reader's code (docs/plan.md D193). The reader can read them. Other tests make the last result stale. */
   tests?: string | undefined;
   /** The input text, as `<template data-stdin>` gives it (D152): with `inputs` the input field's first text, otherwise the standard input each run sends. Set, it wins over the template. */
   stdin?: string | undefined;
@@ -312,7 +310,7 @@ export interface PlaygroundProps extends HostProps {
   afterCode?: string | undefined;
   /** The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`, and the language server has them with the code where it names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. */
   files?: readonly SiblingFile[] | undefined;
-  /** The notes a build answered (`paidia annotate`), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. */
+  /** The notes a build answered (`paidia pages`), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. */
   noteList?: readonly Note[] | undefined;
   /** The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. */
   examples?: readonly ExampleItem[];
@@ -350,14 +348,10 @@ export interface PlaygroundProps extends HostProps {
   editIcon?: JSX.Element;
   /** Slot `edit-label`. Replaces Edit's label. */
   editLabel?: JSX.Element;
-  /** Slot `activate-icon`. An icon before Activate's label. */
-  activateIcon?: JSX.Element;
-  /** Slot `activate-label`. Replaces Activate's label. */
-  activateLabel?: JSX.Element;
-  /** Slot `diff-icon`. An icon before Pin's label. */
-  diffIcon?: JSX.Element;
-  /** Slot `diff-label`. Replaces Pin's label. */
-  diffLabel?: JSX.Element;
+  /** Slot `pin-icon`. An icon before Pin's label. */
+  pinIcon?: JSX.Element;
+  /** Slot `pin-label`. Replaces Pin's label. */
+  pinLabel?: JSX.Element;
   /** Slot `format-icon`. An icon before Format's label. */
   formatIcon?: JSX.Element;
   /** Slot `format-label`. Replaces Format's label. */
@@ -370,6 +364,10 @@ export interface PlaygroundProps extends HostProps {
   codeActionsIcon?: JSX.Element;
   /** Slot `code-actions-label`. Replaces Code actions' label. */
   codeActionsLabel?: JSX.Element;
+  /** Slot `check-icon`. An icon before Check's label. */
+  checkIcon?: JSX.Element;
+  /** Slot `check-label`. Replaces Check's label. */
+  checkLabel?: JSX.Element;
   /** Slot `hint-icon`. An icon before Hint's label. */
   hintIcon?: JSX.Element;
   /** Slot `hint-label`. Replaces Hint's label. */
@@ -382,6 +380,10 @@ export interface PlaygroundProps extends HostProps {
   copyIcon?: JSX.Element;
   /** Slot `copy-label`. Replaces Copy's label. */
   copyLabel?: JSX.Element;
+  /** Slot `share-icon`. An icon before Share's label. */
+  shareIcon?: JSX.Element;
+  /** Slot `share-label`. Replaces Share's label. */
+  shareLabel?: JSX.Element;
   /** Slot `download-icon`. An icon before Download's label. */
   downloadIcon?: JSX.Element;
   /** Slot `download-label`. Replaces Download's label. */
@@ -402,11 +404,15 @@ export interface PlaygroundProps extends HostProps {
   stepToIcon?: JSX.Element;
   /** Slot `step-to-label`. Replaces Step to cursor's label. */
   stepToLabel?: JSX.Element;
+  /** Slot `wrap-icon`. An icon before Wrap lines' label. */
+  wrapIcon?: JSX.Element;
+  /** Slot `wrap-label`. Replaces Wrap lines' label. */
+  wrapLabel?: JSX.Element;
   /** The code changed: the new text, then the event's detail. Called for every change but the wrapper's own writes (`value`). */
   onChange?: (value: string, detail: { changes: TextChange[]; value: string; by: "reader" | "host" }) => void;
   /** The engine, server or editor changed state. */
   onState?: (detail: PlaygroundState, event: CustomEvent<PlaygroundState>) => void;
-  /** An output's items changed. */
+  /** An output's items changed. The last one of a Check says in `checks` what the page's tests came to (docs/plan.md D193): the reader's browser says it, so it proves nothing to a server. */
   onItems?: (detail: ItemsDetail, event: CustomEvent<ItemsDetail>) => void;
   /** The diagnostics changed. */
   onDiagnostics?: (detail: { diagnostics: Diagnostic[] }, event: CustomEvent<{ diagnostics: Diagnostic[] }>) => void;
@@ -456,11 +462,10 @@ const playgroundSpec = {
     markers: "markers",
     bands: "bands",
     diff: "diff",
-    attach: "attach",
     unstyled: "unstyled",
     load: "load",
   },
-  booleans: ["wrap", "readonly", "notes", "precompute", "autorun", "bands", "diff", "attach", "unstyled"],
+  booleans: ["wrap", "readonly", "notes", "share", "precompute", "autorun", "bands", "diff", "unstyled"],
   properties: ["setup", "prelude", "tests", "stdin", "hints", "solution", "afterCode", "files", "noteList", "examples", "messages", "editorExtensions"],
   slots: {
     toolbarSlot: "toolbar",
@@ -478,22 +483,24 @@ const playgroundSpec = {
     redoLabel: "redo-label",
     editIcon: "edit-icon",
     editLabel: "edit-label",
-    activateIcon: "activate-icon",
-    activateLabel: "activate-label",
-    diffIcon: "diff-icon",
-    diffLabel: "diff-label",
+    pinIcon: "pin-icon",
+    pinLabel: "pin-label",
     formatIcon: "format-icon",
     formatLabel: "format-label",
     renameIcon: "rename-icon",
     renameLabel: "rename-label",
     codeActionsIcon: "code-actions-icon",
     codeActionsLabel: "code-actions-label",
+    checkIcon: "check-icon",
+    checkLabel: "check-label",
     hintIcon: "hint-icon",
     hintLabel: "hint-label",
     solutionIcon: "solution-icon",
     solutionLabel: "solution-label",
     copyIcon: "copy-icon",
     copyLabel: "copy-label",
+    shareIcon: "share-icon",
+    shareLabel: "share-label",
     downloadIcon: "download-icon",
     downloadLabel: "download-label",
     expandIcon: "expand-icon",
@@ -504,6 +511,8 @@ const playgroundSpec = {
     stepLabel: "step-label",
     stepToIcon: "step-to-icon",
     stepToLabel: "step-to-label",
+    wrapIcon: "wrap-icon",
+    wrapLabel: "wrap-label",
   },
   events: {
     onChange: "playground-change",
@@ -516,7 +525,7 @@ const playgroundSpec = {
   value: true,
 } satisfies Spec<PlaygroundProps>;
 
-/** <paidia-playground>. An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
+/** <paidia-playground>. An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show. */
 export function Playground(props: PlaygroundProps): JSX.Element {
   return host(playgroundSpec, props);
 }
@@ -524,9 +533,9 @@ export function Playground(props: PlaygroundProps): JSX.Element {
 export interface PlaygroundControlProps extends HostProps {
   /** The id of the `paidia-playground` to control. */
   for?: string;
-  /** The control: a built-in's name (`activate`, `code-actions`, `copy`, `diff`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `redo`, `refresh`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`) or one the site defined with `defineControl`. */
+  /** The control: a built-in's name (`check`, `code-actions`, `copy`, `download`, `edit`, `examples`, `expand`, `format`, `hint`, `keymap`, `pin`, `redo`, `rename`, `rerun-session`, `reset`, `reset-session`, `run`, `share`, `solution`, `step`, `step-back`, `step-to`, `stop`, `undo`, `undo-reset`, `wrap`) or one the site defined with `defineControl`. */
   name?: string;
-  /** The output a control such as Run, Refresh or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run and Refresh then produce each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. */
+  /** The output a control such as Run or Copy is for, or several and their parts, named as on `<paidia-output>`; every output by default. Run then produces each of those outputs once, and Pin holds them whole. Copy then copies the text of what is named (its items' text form, plain text only), and is disabled while it has none. */
   output?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
@@ -544,7 +553,7 @@ export interface PlaygroundControlProps extends HostProps {
   onBind?: (detail: { playground: PlaygroundModel | null }, event: CustomEvent<{ playground: PlaygroundModel | null }>) => void;
   /** The element, once rendered. */
   ref?: (element: PaidiaControlElement) => void;
-  /** The static view: a `<pre><code>`. Replaces the one `value` renders. */
+  /** The element's content. */
   children?: JSX.Element;
 }
 
@@ -569,7 +578,7 @@ const playgroundControlSpec = {
   value: false,
 } satisfies Spec<PlaygroundControlProps>;
 
-/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Stop, Reset, Undo reset, Undo, Redo, Activate, Edit, Examples, Keymap, Refresh, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
+/** <paidia-control>. One control of a `paidia-playground`, anywhere on the page: Run, Check, Stop, Reset, Undo reset, Undo, Redo, Edit, Examples, Keymap, Format, Rename, Code actions, Copy, Download, Expand, Step back, Step or Step to cursor, or one a site defined (docs/plan.md D116, D118). It finds the playground by `for` (an id in the same tree) or by the playground it is in. With a `<button>` (or any element) inside, it wraps it: the site's element is the control and the element only keeps its `disabled`, `aria-busy` and `aria-pressed` and sends the press; empty, it draws the framework's own button in its shadow root. An empty one reserves the button's box before its code arrives. */
 export function PlaygroundControl(props: PlaygroundControlProps): JSX.Element {
   return host(playgroundControlSpec, props);
 }
@@ -579,7 +588,7 @@ export interface PlaygroundOutputProps extends HostProps {
   for?: string;
   /** What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174). */
   output?: string;
-  /** Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `diff` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
+  /** Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `pin` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90). */
   compare?: string;
   /** How `compare` draws the diff: `unified` (default) or `split`, side by side. */
   layout?: string;
@@ -587,6 +596,10 @@ export interface PlaygroundOutputProps extends HostProps {
   controls?: boolean;
   /** `full` or `none`. */
   chrome?: string;
+  /** For `items` the page gives, which name no package: the language whose renderers draw them. */
+  language?: string;
+  /** For `items` or a `snapshot` with no playground: where the packages are served from. */
+  base?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
   /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
@@ -595,14 +608,14 @@ export interface PlaygroundOutputProps extends HostProps {
   playground?: PlaygroundModel | Element | null | undefined;
   /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
   messages?: MessageOverrides | undefined;
+  /** What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead; its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`. */
+  snapshot?: OutputSnapshot | ItemsDetail | null | undefined;
+  /** The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before; their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`. */
+  items?: Item[] | null | undefined;
   /** Slot `run-icon`. An icon or any content before Run's label. */
   runIcon?: JSX.Element;
-  /** Slot `run-label`. Replaces Run's label; its name stays the words. */
+  /** Slot `run-label`. Replaces Run's label, and Refresh's; its name stays the words. */
   runLabel?: JSX.Element;
-  /** Slot `refresh-icon`. An icon before Refresh's label. */
-  refreshIcon?: JSX.Element;
-  /** Slot `refresh-label`. Replaces Refresh's label. */
-  refreshLabel?: JSX.Element;
   /** Slot `stop-icon`. An icon before Stop's label. */
   stopIcon?: JSX.Element;
   /** Slot `stop-label`. Replaces Stop's label. */
@@ -613,7 +626,7 @@ export interface PlaygroundOutputProps extends HostProps {
   onRender?: (detail: { width: number; height: number }, event: CustomEvent<{ width: number; height: number }>) => void;
   /** The element, once rendered. */
   ref?: (element: PaidiaOutputElement) => void;
-  /** The static view: a `<pre><code>`. Replaces the one `value` renders. */
+  /** The element's content. */
   children?: JSX.Element;
 }
 
@@ -626,16 +639,16 @@ const playgroundOutputSpec = {
     layout: "layout",
     controls: "controls",
     chrome: "chrome",
+    language: "language",
+    base: "base",
     unstyled: "unstyled",
     load: "load",
   },
   booleans: ["controls", "unstyled"],
-  properties: ["playground", "messages"],
+  properties: ["playground", "messages", "snapshot", "items"],
   slots: {
     runIcon: "run-icon",
     runLabel: "run-label",
-    refreshIcon: "refresh-icon",
-    refreshLabel: "refresh-label",
     stopIcon: "stop-icon",
     stopLabel: "stop-label",
   },
@@ -646,71 +659,41 @@ const playgroundOutputSpec = {
   value: false,
 } satisfies Spec<PlaygroundOutputProps>;
 
-/** <paidia-output>. Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. */
+/** <paidia-output>. Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. Given `items` or a `snapshot`, it draws those instead, with no playground at all if there is none. */
 export function PlaygroundOutput(props: PlaygroundOutputProps): JSX.Element {
   return host(playgroundOutputSpec, props);
 }
 
-export interface PlaygroundItemsProps extends HostProps {
-  /** The id of the `paidia-playground` to show. */
-  for?: string;
-  /** With a playground, the output to show; without it, the element draws only the `snapshot` or `items` it is given, and their actions act on the snapshot's output. */
-  output?: string;
-  /** `full` or `none`. */
-  chrome?: string;
-  /** Items offer no actions. */
-  readonly?: boolean;
-  /** The language whose renderers draw the items, with no playground. */
-  language?: string;
-  /** Where the packages are served from. */
-  base?: string;
+export interface PlaygroundTabsProps extends HostProps {
+  /** The name of the row of tabs, for screen readers: say what the reader chooses, such as `Language`. */
+  label?: string;
+  /** A name: what the reader chooses in one group is chosen in every group of this name that has such a tab, on this page and, kept in the browser's `localStorage`, on the site's other pages. Two tabs are the same choice if their playgrounds' `label`s are equal, or without one their `language`s. */
+  sync?: string;
   /** Leaves out the default look; what function needs stays. */
   unstyled?: boolean;
-  /** When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once. */
-  load?: string;
-  /** The model shown: undefined until bound. Set it to a model or a `<paidia-playground>` to show that one; `null` or `undefined` lets `for` decide. */
-  playground?: PlaygroundModel | Element | null | undefined;
-  /** Texts for this element only, over the page's catalogues: a partial `Messages` (`{ run: "Go" }`). The language is the element's own `lang`, else an ancestor's across shadow roots, else `<html lang>`, else English (docs/styling.md, strings). */
-  messages?: MessageOverrides | undefined;
-  /** What to draw: a snapshot (a `playground-items` detail, a stored one). Checked when set: one that does not fit is a `TypeError`. */
-  snapshot?: OutputSnapshot | ItemsDetail | null | undefined;
-  /** What to draw, as bare items. Checked when set: an item that does not fit is a `TypeError`. */
-  items?: Item[] | null | undefined;
-  /** It found, or lost, its model. */
-  onBind?: (detail: { playground: PlaygroundModel | null }, event: CustomEvent<{ playground: PlaygroundModel | null }>) => void;
-  /** Its content's size changed. */
-  onRender?: (detail: { width: number; height: number }, event: CustomEvent<{ width: number; height: number }>) => void;
   /** The element, once rendered. */
-  ref?: (element: PaidiaItemsElement) => void;
-  /** The static view: a `<pre><code>`. Replaces the one `value` renders. */
+  ref?: (element: PaidiaTabsElement) => void;
+  /** The element's content. */
   children?: JSX.Element;
 }
 
-const playgroundItemsSpec = {
-  tag: "paidia-items",
+const playgroundTabsSpec = {
+  tag: "paidia-tabs",
   attributes: {
-    for: "for",
-    output: "output",
-    chrome: "chrome",
-    readonly: "readonly",
-    language: "language",
-    base: "base",
+    label: "label",
+    sync: "sync",
     unstyled: "unstyled",
-    load: "load",
   },
-  booleans: ["readonly", "unstyled"],
-  properties: ["playground", "messages", "snapshot", "items"],
+  booleans: ["unstyled"],
+  properties: [],
   slots: {},
-  events: {
-    onBind: "playground-bind",
-    onRender: "playground-render",
-  },
+  events: {},
   value: false,
-} satisfies Spec<PlaygroundItemsProps>;
+} satisfies Spec<PlaygroundTabsProps>;
 
-/** <paidia-items>. Draws output items: of a `paidia-playground` (by `for`), or the ones it is given in `items` or `snapshot`, with no model at all. */
-export function PlaygroundItems(props: PlaygroundItemsProps): JSX.Element {
-  return host(playgroundItemsSpec, props);
+/** <paidia-tabs>. A group of whole `paidia-playground`s of which one shows at a time, under a row of tabs: the same example in several languages, or in several versions (docs/plan.md D196). Each child element is a tab, named by its playground's `label`, else by its language. Each playground keeps its own code, engine and outputs; one that has not been shown loads nothing. */
+export function PlaygroundTabs(props: PlaygroundTabsProps): JSX.Element {
+  return host(playgroundTabsSpec, props);
 }
 
-export type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaItemsElement, PaidiaItemsEventMap };
+export type { PaidiaPlaygroundElement, PaidiaPlaygroundEventMap, PaidiaControlElement, PaidiaControlEventMap, PaidiaOutputElement, PaidiaOutputEventMap, PaidiaTabsElement, PaidiaTabsEventMap };

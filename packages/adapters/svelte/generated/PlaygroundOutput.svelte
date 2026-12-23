@@ -14,14 +14,16 @@
     layout,
     controls,
     chrome,
+    language,
+    base,
     unstyled,
     load,
     playground,
     messages,
+    snapshot,
+    items,
     runIcon,
     runLabel,
-    refreshIcon,
-    refreshLabel,
     stopIcon,
     stopLabel,
     onbind,
@@ -31,9 +33,9 @@
     ...rest
   }: PlaygroundOutputProps = $props();
 
-  const attrs = $derived({ for: htmlFor, output, compare, layout, controls: controls ? true : undefined, chrome, unstyled: unstyled ? true : undefined, load });
+  const attrs = $derived({ for: htmlFor, output, compare, layout, controls: controls ? true : undefined, chrome, language, base, unstyled: unstyled ? true : undefined, load });
   const slotted = $derived(
-    Object.entries({ "run-icon": runIcon, "run-label": runLabel, "refresh-icon": refreshIcon, "refresh-label": refreshLabel, "stop-icon": stopIcon, "stop-label": stopLabel }).filter(
+    Object.entries({ "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel }).filter(
       (entry): entry is [string, Snippet] => entry[1] !== undefined,
     ),
   );
@@ -62,7 +64,7 @@
   // Properties that are not text, written only when they differ.
   const given: Record<string, unknown> = {};
   $effect(() => {
-    if (element) assign(element, given, { playground, messages });
+    if (element) assign(element, given, { playground, messages, snapshot, items });
   });
 </script>
 

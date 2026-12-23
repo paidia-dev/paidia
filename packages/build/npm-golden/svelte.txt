@@ -6,8 +6,8 @@ README.md
 REUSE.toml
 dist/generated/Playground.svelte
 dist/generated/PlaygroundControl.svelte
-dist/generated/PlaygroundItems.svelte
 dist/generated/PlaygroundOutput.svelte
+dist/generated/PlaygroundTabs.svelte
 dist/host.js
 dist/index.js
 dist/portals.js

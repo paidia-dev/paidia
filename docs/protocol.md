@@ -358,6 +358,7 @@ connection's own. A method that needs a feature is sent only once the side named
 | `codeAction/resolve` | host | request | `lsp` | none |
 | `textDocument/formatting` | host | request | `lsp` | none |
 | `textDocument/rangeFormatting` | host | request | `lsp` | none |
+| `workspace/textDocumentContent` | host | request | `lsp` | none |
 | `textDocument/prepareRename` | host | request | `lsp` | none |
 | `textDocument/rename` | host | request | `lsp` | none |
 | `textDocument/publishDiagnostics` | worker | notification | `lsp` | none |

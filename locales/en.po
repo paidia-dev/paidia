@@ -101,6 +101,11 @@ msgstr "Examples"
 msgid "vimKeys"
 msgstr "Vim keys"
 
+#. Button that turns the wrapping of long lines in the editor on and off; it looks pressed while it is on.
+#, max-length:18
+msgid "wrapLines"
+msgstr "Wrap lines"
+
 #. Toggle button that holds an output's current result to compare later results with.
 #, max-length:14
 msgid "pin"
@@ -136,6 +141,11 @@ msgstr "Step"
 msgid "stepTo"
 msgstr "Step to cursor"
 
+#. Button of an exercise that runs the page's tests on the reader's code: does it solve the exercise?
+#, max-length:14
+msgid "check"
+msgstr "Check"
+
 #. Button of an exercise that opens the next hint the page wrote.
 #, max-length:14
 msgid "hint"
@@ -166,7 +176,22 @@ msgstr "Copy output"
 msgid "copied"
 msgstr "Copied"
 
-#. Button that saves the program as a ZIP file with the files of its project.
+#. Button that gives the reader a link to the page with their code in it, for a site that offers it.
+#, max-length:14
+msgid "share"
+msgstr "Share"
+
+#. What that button says for about two seconds after it put the link on the clipboard, and a screen reader hears.
+#, max-length:24
+msgid "linkCopied"
+msgstr "Link copied"
+
+#. What that button says instead when the link would be too long to send: nothing was copied.
+#, max-length:24
+msgid "linkTooLong"
+msgstr "Link too long"
+
+#. Button that saves a file: the program and the files of its project as a ZIP file, or what the program made.
 #, max-length:16
 msgid "download"
 msgstr "Download"
@@ -471,6 +496,11 @@ msgstr "The code was reset. This can be undone."
 msgid "srHint"
 msgstr "Hint {n}: {text}"
 
+#. What a screen reader hears when an exercise's tests ran: {passed} of them passed, {total} is how many there are. Each may be any number, 0 and 1 too, so choose words that fit every number.
+#, max-length:70, placeholders:"{passed}":"{total}", python-brace-format
+msgid "srTests"
+msgstr "Tests passed: {passed} of {total}."
+
 #. Button that computes an output again.
 #, max-length:16
 msgid "refresh"
@@ -481,6 +511,11 @@ msgstr "Refresh"
 msgid "pressRun"
 msgstr "Press Run."
 
+#. Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`.
+#, max-length:40
+msgid "pressCheck"
+msgstr "Press Check."
+
 #. Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure.
 #, max-length:40
 msgid "nothingToShow"
@@ -490,6 +525,11 @@ msgstr "Nothing to show."
 #, max-length:60
 msgid "outdated"
 msgstr "This output may be out of date."
+
+#. Below what a program printed: how long its run took, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s".
+#, max-length:60, placeholders:"{time}", python-brace-format
+msgid "finishedIn"
+msgstr "Finished in {time}"
 
 #. Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it.
 #, max-length:30
@@ -542,6 +582,26 @@ msgstr "This output could not be drawn: {message}"
 #, max-length:70
 msgid "imageTooLarge"
 msgstr "Image not shown: too many pixels."
+
+#. Beside a long table, of which some rows are shown: {from} and {to} are the first and the last of them, {total} how many the table has. Numbers.
+#, max-length:40, placeholders:"{from}":"{to}":"{total}", python-brace-format
+msgid "tableRows"
+msgstr "Rows {from}–{to} of {total}"
+
+#. Button that shows the rows of a long table before those shown now.
+#, max-length:20
+msgid "tablePrevious"
+msgstr "Previous rows"
+
+#. Button that shows the rows of a long table after those shown now.
+#, max-length:20
+msgid "tableNext"
+msgstr "Next rows"
+
+#. Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say).
+#, max-length:70
+msgid "fileFromOutside"
+msgstr "A program from outside this site made this file."
 
 #. Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same.
 #, max-length:40

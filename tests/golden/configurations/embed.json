@@ -8,6 +8,7 @@
       "/paidia/cdn/mapped/core.controls.hold-*.js",
       "/paidia/cdn/mapped/define.js",
       "/paidia/cdn/mapped/editor-*.js",
+      "/paidia/cdn/mapped/element.bind-*.js",
       "/paidia/cdn/mapped/element.common-*.js",
       "/paidia/cdn/mapped/element.shells-*.js",
       "/paidia/cdn/mapped/follow-*.js",

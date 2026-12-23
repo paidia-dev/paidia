@@ -41,7 +41,6 @@
     markers,
     bands,
     diff,
-    attach,
     unstyled,
     load,
     value = $bindable(),
@@ -73,22 +72,24 @@
     redoLabel,
     editIcon,
     editLabel,
-    activateIcon,
-    activateLabel,
-    diffIcon,
-    diffLabel,
+    pinIcon,
+    pinLabel,
     formatIcon,
     formatLabel,
     renameIcon,
     renameLabel,
     codeActionsIcon,
     codeActionsLabel,
+    checkIcon,
+    checkLabel,
     hintIcon,
     hintLabel,
     solutionIcon,
     solutionLabel,
     copyIcon,
     copyLabel,
+    shareIcon,
+    shareLabel,
     downloadIcon,
     downloadLabel,
     expandIcon,
@@ -99,6 +100,8 @@
     stepLabel,
     stepToIcon,
     stepToLabel,
+    wrapIcon,
+    wrapLabel,
     onchange,
     onstate,
     onitems,
@@ -115,9 +118,9 @@
   const firstLanguage = untrack(() => language);
   // What the element has been given: the first value is already its text.
   let applied: string | undefined = first;
-  const attrs = $derived({ name, language, base, scope, remote, variant, preload, chrome, wrap: wrap ? true : undefined, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, argv, inputs, "depends-on": dependsOn, disable, session, notes: notes ? true : undefined, share, storage, "storage-key": storageKey, "run-timeout": runTimeout, "follow-delay": followDelay, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, markers, bands: bands ? true : undefined, diff: diff ? true : undefined, attach: attach ? true : undefined, unstyled: unstyled ? true : undefined, load });
+  const attrs = $derived({ name, language, base, scope, remote, variant, preload, chrome, wrap: wrap ? true : undefined, tabs, live, toolbar, readonly: readonly ? true : undefined, editor, keymap, start, label, argv, inputs, "depends-on": dependsOn, disable, session, notes: notes ? true : undefined, share: share ? true : undefined, storage, "storage-key": storageKey, "run-timeout": runTimeout, "follow-delay": followDelay, precompute: precompute ? true : undefined, autorun: autorun ? true : undefined, markers, bands: bands ? true : undefined, diff: diff ? true : undefined, unstyled: unstyled ? true : undefined, load });
   const slotted = $derived(
-    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "undo-reset-icon": undoResetIcon, "undo-reset-label": undoResetLabel, "undo-icon": undoIcon, "undo-label": undoLabel, "redo-icon": redoIcon, "redo-label": redoLabel, "edit-icon": editIcon, "edit-label": editLabel, "activate-icon": activateIcon, "activate-label": activateLabel, "diff-icon": diffIcon, "diff-label": diffLabel, "format-icon": formatIcon, "format-label": formatLabel, "rename-icon": renameIcon, "rename-label": renameLabel, "code-actions-icon": codeActionsIcon, "code-actions-label": codeActionsLabel, "hint-icon": hintIcon, "hint-label": hintLabel, "solution-icon": solutionIcon, "solution-label": solutionLabel, "copy-icon": copyIcon, "copy-label": copyLabel, "download-icon": downloadIcon, "download-label": downloadLabel, "expand-icon": expandIcon, "expand-label": expandLabel, "step-back-icon": stepBackIcon, "step-back-label": stepBackLabel, "step-icon": stepIcon, "step-label": stepLabel, "step-to-icon": stepToIcon, "step-to-label": stepToLabel }).filter(
+    Object.entries({ toolbar: toolbarSlot, "run-icon": runIcon, "run-label": runLabel, "stop-icon": stopIcon, "stop-label": stopLabel, "reset-icon": resetIcon, "reset-label": resetLabel, "undo-reset-icon": undoResetIcon, "undo-reset-label": undoResetLabel, "undo-icon": undoIcon, "undo-label": undoLabel, "redo-icon": redoIcon, "redo-label": redoLabel, "edit-icon": editIcon, "edit-label": editLabel, "pin-icon": pinIcon, "pin-label": pinLabel, "format-icon": formatIcon, "format-label": formatLabel, "rename-icon": renameIcon, "rename-label": renameLabel, "code-actions-icon": codeActionsIcon, "code-actions-label": codeActionsLabel, "check-icon": checkIcon, "check-label": checkLabel, "hint-icon": hintIcon, "hint-label": hintLabel, "solution-icon": solutionIcon, "solution-label": solutionLabel, "copy-icon": copyIcon, "copy-label": copyLabel, "share-icon": shareIcon, "share-label": shareLabel, "download-icon": downloadIcon, "download-label": downloadLabel, "expand-icon": expandIcon, "expand-label": expandLabel, "step-back-icon": stepBackIcon, "step-back-label": stepBackLabel, "step-icon": stepIcon, "step-label": stepLabel, "step-to-icon": stepToIcon, "step-to-label": stepToLabel, "wrap-icon": wrapIcon, "wrap-label": wrapLabel }).filter(
       (entry): entry is [string, Snippet] => entry[1] !== undefined,
     ),
   );
