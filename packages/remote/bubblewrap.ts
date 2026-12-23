@@ -12,7 +12,7 @@
  *   tmpfs mounts, `/work` and `/tmp`, whose pages count against the memory
  *   limit. Nothing of the host's `/etc`, home, sockets or other store paths.
  * - Limits: the cgroup (memory, no swap, processes, one CPU), `prlimit` for
- *   file size and open files, and the tmpfs sizes. A jail that hits the
+ *   file size and open files, and the tmpfs sizes (`/work` is `diskMiB`). A jail that hits the
  *   memory or process limit is ended and says so (`JailExit.limit`).
  * - seccomp: a filter file made by `./jail/seccomp-gen.c`.
  * - Landlock: the launcher (`./jail/landlock-exec.c`, D156), required like the
@@ -44,11 +44,9 @@ export interface BubblewrapOptions {
   /**
    * The Landlock launcher (`./jail/landlock-exec.c`, built static so that it needs nothing in a
    * jail). On a kernel without Landlock, jails run with namespaces, seccomp and cgroups alone,
-   * and `prepare` says so once through `warn`.
+   * and `prepare` says so.
    */
   landlock: string;
-  /** Where the start's one notice goes (default `console.warn`). */
-  warn?: (message: string) => void;
   /** Programs, by name or path: found on PATH when not absolute. */
   bwrap?: string;
   prlimit?: string;
@@ -58,15 +56,14 @@ export interface BubblewrapOptions {
    * delegated, divided on first use (`prepareCgroupRoot`).
    */
   cgroupRoot?: string;
-  /** `/work` and `/tmp`, in MiB (default 64 and 16). */
-  workMiB?: number;
-  tmpMiB?: number;
-  /** The largest file a jail may write, in MiB (default 64), and its open files (256). */
-  fileMiB?: number;
-  openFiles?: number;
-  /** How often a jail's cgroup is read for a limit (default 500 ms). */
-  pollMs?: number;
 }
+
+/** The size of a jail's `/tmp`. */
+const TMP_MIB = 16;
+/** The files a process of a jail may hold open. */
+const OPEN_FILES = 256;
+/** How often a jail's cgroup is read for a limit it met. */
+const POLL_MS = 500;
 
 /** What a jail mounts read-only from the host: its closure and the build's directory. */
 const mounted = (spec: JailSpec): string[] => [...new Set([...spec.closure, spec.engine])];
@@ -79,7 +76,7 @@ const mounted = (spec: JailSpec): string[] => [...new Set([...spec.closure, spec
  */
 export function bubblewrapArgs(
   spec: JailSpec,
-  options: Pick<BubblewrapOptions, "workMiB" | "tmpMiB">,
+  limits: Pick<JailLimits, "diskMiB">,
   seccompFd: number,
   launcher?: string,
 ): string[] {
@@ -107,11 +104,11 @@ export function bubblewrapArgs(
     "--dev",
     "/dev",
     "--size",
-    String((options.workMiB ?? 64) * MiB),
+    String(limits.diskMiB * MiB),
     "--tmpfs",
     "/work",
     "--size",
-    String((options.tmpMiB ?? 16) * MiB),
+    String(TMP_MIB * MiB),
     "--tmpfs",
     "/tmp",
     // After the tmpfs mounts, so that a build kept under /tmp is not hidden by them.
@@ -160,8 +157,10 @@ export function jailCommand(spec: JailSpec, seccompFd: number, launcher?: string
  * the kernel's ABI, and says once, through `warn`, when a jail runs without it. Throws when the
  * launcher does not run or fails (a host's own filter refusing Landlock's calls, say).
  */
-async function landlockLauncher(options: BubblewrapOptions): Promise<string | undefined> {
-  const warn = options.warn ?? ((message: string) => console.warn(message));
+async function landlockLauncher(
+  options: BubblewrapOptions,
+  warn: (message: string) => void,
+): Promise<string | undefined> {
   let out: string;
   try {
     ({ stdout: out } = await promisify(execFile)(options.landlock, ["--abi"], { timeout: 5000 }));
@@ -190,17 +189,18 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
     return root;
   };
   let launcher: Promise<string | undefined> | undefined;
-  const prepare = () => {
-    launcher ??= landlockLauncher(options);
+  const prepare = (warn: (message: string) => void) => {
+    launcher ??= landlockLauncher(options, warn);
     return launcher;
   };
   return {
     name: "bubblewrap",
-    async prepare() {
-      await prepare();
+    async prepare(warn) {
+      await prepare(warn);
     },
     async spawn(spec: JailSpec, limits: JailLimits): Promise<Jail> {
-      const landlock = await prepare();
+      // The remote has prepared it; without one, the notice goes to the console.
+      const landlock = await prepare((message) => console.warn(message));
       const id = randomBytes(8).toString("hex");
       const cgroup = await JailCgroup.create(await cgroupRoot(), id, {
         memoryBytes: limits.memoryMiB * MiB,
@@ -216,7 +216,7 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
       try {
         try {
           const argsPath = join(scratch, "args");
-          await writeFile(argsPath, `${bubblewrapArgs(spec, options, 3, landlock).join("\0")}\0`);
+          await writeFile(argsPath, `${bubblewrapArgs(spec, limits, 3, landlock).join("\0")}\0`);
           argsFd = openSync(argsPath, "r");
           seccompFd = openSync(options.seccomp, "r");
           // The shell puts itself in the cgroup, then becomes prlimit, then bubblewrap:
@@ -228,8 +228,8 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
               'echo $$ > "$0/cgroup.procs" && exec "$@"',
               cgroup.dir,
               prlimit,
-              `--fsize=${(options.fileMiB ?? 64) * MiB}`,
-              `--nofile=${options.openFiles ?? 256}`,
+              `--fsize=${limits.diskMiB * MiB}`,
+              `--nofile=${OPEN_FILES}`,
               "--core=0",
               "--",
               bwrap,
@@ -276,7 +276,7 @@ export function bubblewrap(options: BubblewrapOptions): Sandbox {
         else if ((await cgroup.count("memory.events", "oom_kill")) > 0) hit = "memory";
         if (hit !== undefined) await cgroup.kill();
       };
-      const watch = setInterval(() => void check().catch(() => {}), options.pollMs ?? 500);
+      const watch = setInterval(() => void check().catch(() => {}), POLL_MS);
       watch.unref();
 
       const exited = closed.then(async ([code, signal]): Promise<JailExit> => {

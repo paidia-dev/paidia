@@ -260,7 +260,7 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
         const welcome = before as Exclude<typeof before, { queued: number }>;
         phase = "open";
         clearTimeout(timer);
-        upLimit = welcome.limits.up;
+        upLimit = welcome.limits.upBytes;
         settle.resolve();
         options.onWelcome?.(welcome);
       };

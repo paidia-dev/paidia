@@ -43,19 +43,19 @@ files the remote starts (D99).
 
 ### A site with engines on a remote
 
-Build a package, write its engines directory and serve both from the repository (the engine
-server is AGPL-3.0-or-later, the npm package `@paidia/remote`, and not in `@paidia/core`; `unsafe-process` contains
-nothing, so it listens on loopback only; `--sandbox bubblewrap` is the jail, for a machine set up
-as [docs/remote.md](docs/remote.md) says):
+Build a package, write its engines directory and serve it beside a built site (a directory with an
+`index.html`). `unsafe-process` holds nothing, so it listens on loopback only; the jail is for a
+machine set up as [docs/remote.md](docs/remote.md) says. The remote is AGPL-3.0-or-later, the npm
+package `@paidia/remote`, and not in `@paidia/core`:
 
 ```bash
 paidia engines <package-dir> engines                    # a built language package
-paidia serve result --engines engines --sandbox unsafe-process --listen 127.0.0.1:8080
+node packages/remote/cli.ts engines --site <site> --jail unsafe-process
 ```
 
-It serves the directory with its headers, answers the wire and `GET /info` on the same port, and
-prints a ticket secret once (`secret <hex>`). Without the directory it is the engine server
-alone.
+It prints the site's address with a key: open it. The remote answers there at `/remote/`, and
+`/remote/ticket` gives a page its ticket in the browser that brought the key. Without `--site` it
+is the remote alone.
 
 ## A change
 

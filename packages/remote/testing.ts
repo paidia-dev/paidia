@@ -4,12 +4,15 @@
  * loopback port with the `unsafeProcess` sandbox and a secret made at start
  * (docs/plan.md D71). Never for a public listener.
  */
-import { type Listening, type ListenOptions, listen } from "./listen.ts";
+import type { Constants } from "./limits.ts";
+import { type Listening, type ListenOptions, listenWith } from "./listen.ts";
 import { unsafeProcess } from "./sandbox.ts";
 
 export interface EngineServerOptions extends Partial<Omit<ListenOptions, "engines">> {
   /** Directories of `<id>.<build>/` (./engines.ts). */
   engines: string[];
+  /** Some of the numbers that are no settings, for a test that cannot wait for them. */
+  constants?: Partial<Constants>;
 }
 
 export interface EngineServer {
@@ -27,20 +30,18 @@ export interface EngineServer {
 }
 
 export async function startEngineServer(options: EngineServerOptions): Promise<EngineServer> {
-  const { engines, ...rest } = options;
-  const listening: Listening = await listen({
-    origins: [],
-    sandbox: unsafeProcess(),
-    ...rest,
-    engines,
-  });
+  const { engines, constants = {}, ...rest } = options;
+  const listening: Listening = await listenWith(
+    { origins: [], sandbox: unsafeProcess(), ...rest, engines },
+    { constants },
+  );
   const secret = listening.secret;
   if (!secret) throw new Error("an engine server needs a ticket secret");
   return {
     url: listening.url,
     secret,
     ticket: listening.ticket,
-    sessions: () => listening.remote.sessions(),
+    sessions: () => listening.remote.status().sessions,
     setMaintenance: (on) => listening.remote.setMaintenance(on),
     close: listening.close,
   };

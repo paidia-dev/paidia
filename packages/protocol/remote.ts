@@ -127,16 +127,17 @@ export const welcomeSchema = object(
     limits: object(
       {
         /** The largest frame the page may send, in bytes. */
-        up: number({ integer: true, minimum: 1 }),
+        upBytes: number({ integer: true, minimum: 1 }),
         /** The largest frame the remote sends, in bytes. */
-        down: number({ integer: true, minimum: 1 }),
-        idleMs: number({ integer: true, minimum: 0 }),
-        sessionMs: number({ integer: true, minimum: 0 }),
-        resumeMs: number({ integer: true, minimum: 0 }),
+        downBytes: number({ integer: true, minimum: 1 }),
+        /** How long the session may last, and how long with no frame either way. */
+        wallSeconds: number({ integer: true, minimum: 1 }),
+        idleSeconds: number({ integer: true, minimum: 1 }),
+        /** How long a closed session may be resumed (for `resume`); 0 for not at all. */
+        resumeSeconds: number({ integer: true, minimum: 0 }),
         /**
-         * What applies to the jail (version 2): the memory and the CPU seconds
-         * after the page's request, the floors and the caps; the wall clock and
-         * the idle time are `sessionMs` and `idleMs`.
+         * What else applies to the jail (version 2), in the words the page asks in
+         * (`pageLimitsSchema`): after its request, the floors and the caps.
          */
         memoryMiB: optional(number({ integer: true, minimum: 1 })),
         cpuSeconds: optional(number({ integer: true, minimum: 1 })),
@@ -207,7 +208,7 @@ export const CloseCodes = {
   clientLimit: 4429,
   /** The process could not start, or exited. */
   processEnded: 4500,
-  /** The queue is full, the wait passed `queueMs`, or the remote is in maintenance. */
+  /** The queue is full, the wait was too long, or the remote is in maintenance. */
   full: 4503,
   /** A limit ended the jail. */
   limit: 4507,
@@ -273,12 +274,17 @@ export const limitsSchema = object({
   wallSeconds: optional(number({ integer: true, minimum: 1 })),
   idleSeconds: optional(number({ integer: true, minimum: 1 })),
   /** A jail with more than half a CPU busy this long and no frame sent is ended. */
-  busyMs: optional(number({ integer: true, minimum: 1000 })),
+  busySeconds: optional(number({ integer: true, minimum: 1 })),
   /**
    * The processes and threads the worker needs. A remote whose cap is lower refuses the session
    * (4507 `processes`): fewer would fail inside the jail.
    */
   pids: optional(number({ integer: true, ...JAIL_PIDS })),
+  /**
+   * The size of the worker's directory (`PAIDIA_WORK`), and the largest file in it. What is
+   * written there counts as memory.
+   */
+  diskMiB: optional(number({ integer: true, minimum: 1 })),
 });
 export type LimitsDecl = Infer<typeof limitsSchema>;
 

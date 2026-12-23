@@ -4,23 +4,27 @@ import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { control, listenControl } from "./control.ts";
+import { ask, control, listenControl } from "./control.ts";
 import type { Remote } from "./server.ts";
 
 /** The part of a remote the socket uses. */
 function fake(): Remote {
   let maintenance = false;
+  let sessions = 2;
   return {
-    sessions: () => 2,
-    maintenance: () => maintenance,
+    status: () => ({ maintenance, sessions }),
     setMaintenance: (on: boolean) => {
       maintenance = on;
+    },
+    drain: async () => {
+      sessions = 0;
+      return false;
     },
   } as unknown as Remote;
 }
 
 /** What a client sends, byte for byte, and what comes back. */
-function ask(path: string, text: string): Promise<string> {
+function raw(path: string, text: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const connection = createConnection(path);
     let received = "";
@@ -35,43 +39,47 @@ function ask(path: string, text: string): Promise<string> {
 }
 
 describe("the control commands", () => {
-  it("drain turns maintenance on, resume off, status only reads", () => {
+  it("turn maintenance on and off, end the sessions, and say the state after it", async () => {
     const remote = fake();
-    const answer = (command: string) => control(remote, JSON.stringify({ command }));
-    expect(answer("status")).toEqual({ ok: true, maintenance: false, sessions: 2 });
-    expect(answer("drain")).toEqual({ ok: true, maintenance: true, sessions: 2 });
-    expect(answer("status")).toEqual({ ok: true, maintenance: true, sessions: 2 });
-    expect(answer("resume")).toEqual({ ok: true, maintenance: false, sessions: 2 });
+    const answer = (request: object) => control(remote, JSON.stringify(request));
+    const state = (maintenance: boolean, sessions: number) => ({
+      ok: true,
+      status: { maintenance, sessions },
+    });
+    expect(await answer({ command: "maintenance", on: true })).toEqual(state(true, 2));
+    expect(await answer({ command: "status" })).toEqual(state(true, 2));
+    expect(await answer({ command: "maintenance", on: false })).toEqual(state(false, 2));
+    expect(await answer({ command: "end" })).toEqual(state(false, 0));
   });
 
-  it("refuses what is not a command, changing nothing", () => {
+  it("refuse what is not a command, changing nothing", async () => {
     const remote = fake();
-    expect(control(remote, "not json")).toMatchObject({ ok: false });
-    expect(control(remote, "{}")).toMatchObject({ ok: false });
-    expect(control(remote, '{"command":"stop"}')).toMatchObject({ ok: false });
-    expect(control(remote, "null")).toMatchObject({ ok: false });
-    expect(remote.maintenance()).toBe(false);
+    for (const line of [
+      "not json",
+      "{}",
+      "null",
+      '{"command":"stop"}',
+      '{"command":"maintenance"}',
+    ])
+      expect(await control(remote, line), line).toMatchObject({ ok: false });
+    expect(remote.status()).toMatchObject({ maintenance: false, sessions: 2 });
   });
 });
 
 describe("the control socket", () => {
   it("is made with mode 0600, answers a line with a line, and is removed at close", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "remote-control-"));
-    const path = join(dir, "control.sock");
-    const remote = fake();
-    const socket = await listenControl(path, remote);
+    const path = join(await mkdtemp(join(tmpdir(), "remote-control-")), "control.sock");
+    const socket = await listenControl(path, fake());
     expect((await stat(path)).mode & 0o777).toBe(0o600);
-    expect(JSON.parse(await ask(path, '{"command":"drain"}\n'))).toEqual({
-      ok: true,
+    expect(await ask(path, { command: "maintenance", on: true })).toMatchObject({
       maintenance: true,
-      sessions: 2,
     });
-    expect(remote.maintenance()).toBe(true);
-    expect(JSON.parse(await ask(path, '{"command":"nope"}\n'))).toMatchObject({ ok: false });
+    await expect(ask(path, { command: "nope" } as never)).rejects.toThrow(/command is status/);
     // A long request with no end of line is refused, not buffered without end.
-    expect(JSON.parse(await ask(path, "x".repeat(2000)))).toMatchObject({ ok: false });
+    expect(JSON.parse(await raw(path, "x".repeat(2000)))).toMatchObject({ ok: false });
     await socket.close();
     await expect(stat(path)).rejects.toThrow();
+    await expect(ask(path, { command: "status" })).rejects.toThrow(/no remote listens there/);
   });
 
   it("takes over the socket a crashed predecessor left, and never removes another kind of file", async () => {

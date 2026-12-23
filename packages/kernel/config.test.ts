@@ -608,8 +608,8 @@ describe("configure({ remotes }) (D93)", () => {
     [{ run: { url: "wss://run.example.org/", roles: ["lps"] } }, /roles \["lps"\] must be a list/],
     [{ run: { url: "wss://run.example.org/", limits: { memoryMiB: 4 } } }, /limits.memoryMiB is 4/],
     [
-      { run: { url: "wss://run.example.org/", limits: { busyMs: 9000 } } },
-      /limits.busyMs is not a limit/,
+      { run: { url: "wss://run.example.org/", limits: { busySeconds: 9 } } },
+      /limits.busySeconds is not a limit/,
     ],
     [{ Run: { url: "wss://run.example.org/" } }, /a remote's name is lowercase/],
     [{ off: { url: "wss://run.example.org/" } }, /not "off"/],

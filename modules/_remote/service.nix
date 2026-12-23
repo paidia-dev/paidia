@@ -2,6 +2,11 @@
 # service (docs/plan.md D71, docs/remote.md). A function of the flake (`self`),
 # imported by modules/remote.nix as `nixosModules.default`.
 #
+# Each instance is whole: `instances.<name>` is the unit `paidia-remote-<name>`, with its own
+# engines, origins, address and secret. Its `settings` are the program's settings file as it is
+# (docs/remote.md, "Settings"), so no option here repeats one: the build writes the file and runs
+# `paidia-remote --check-config` on it, and a misspelt key fails the build.
+#
 # The unit is hardened, but not with everything systemd offers. The jail needs
 # what these options take away, so the module does NOT set (checks.remote-vm
 # starts a jail first, so a change that breaks bubblewrap fails the check):
@@ -22,9 +27,9 @@
 # `IPAddressAllow=` the proxy's address only, which covers the supervisor and
 # the jails' cgroups, a second line behind the jail's empty network namespace.
 #
-# The control socket (`paidia remote status | drain | resume`) is a Unix socket
-# in the unit's runtime directory, /run/<unit name>/control.sock, mode 0600 in a
-# 0700 directory the service's user owns (D93).
+# The control socket (`paidia-remote status | maintenance | drain`) is a Unix socket in the unit's
+# runtime directory, /run/paidia-remote/<name>/control.sock, mode 0600 in a 0700 directory the
+# service's user owns (D93). The package is on the operator's path, and finds it there.
 #
 # `Delegate=memory pids cpu` with `DelegateSubgroup=supervisor` gives the
 # supervisor the unit's cgroup to divide, with the three controllers its jails
@@ -42,131 +47,80 @@
 let
   cfg = config.services.paidia-remote;
   inherit (lib) mkOption types;
+  json = pkgs.formats.json { };
+  names = lib.attrNames cfg.instances;
 
-  # The limits file's fields and bounds, as packages/remote/limits.ts reads them: the remote
-  # refuses an unknown key or a number out of its range at start, so the option refuses them
-  # when the system is evaluated. A field left `null` keeps the remote's default.
-  limit =
-    type:
-    mkOption {
-      type = types.nullOr type;
-      default = null;
-    };
-  count = limit types.ints.unsigned;
-  positive = limit types.ints.positive;
-  timer = limit (types.ints.between 0 2147483647);
-  seconds = minimum: limit (types.ints.between minimum 2147483);
-  jail = mkOption {
-    type = types.submodule {
-      options = {
-        memoryMiB = limit (types.ints.between 1 8589934592);
-        cpuSeconds = seconds 1;
-        wallSeconds = seconds 0;
-        idleSeconds = seconds 0;
-        busyMs = timer;
-        pids = limit (types.ints.between 8 4194304);
-      };
-    };
-    default = { };
-  };
-  limitsOptions = {
-    jails = positive;
-    perClient = positive;
-    perMinute = positive;
-    queueMax = count;
-    queueMs = timer;
-    preauthPerAddress = positive;
-    preauthTotal = positive;
-    up = positive;
-    down = positive;
-    helloMs = timer;
-    idleMs = timer;
-    sessionMs = timer;
-    pingMs = limit (types.ints.between 1000 2147483647);
-    framesPerSecond = positive;
-    backlogBytes = count;
-    outputPerSecond = count;
-    outputSeconds = positive;
-    outputBurstBytes = count;
-    monitorMs = limit (types.ints.between 10 250);
-    caps = jail;
-    defaults = jail;
-    floors = jail;
-    maintenanceRetrySeconds = limit (types.ints.between 0 999999);
-  };
-  # What is set: no null, and no jail group left empty.
-  limits = lib.filterAttrs (_: value: value != { }) (
-    lib.filterAttrsRecursive (_: value: value != null) cfg.limits
-  );
-  limitsFile = pkgs.writeText "paidia-remote-limits.json" (builtins.toJSON limits);
+  unitOf = name: "paidia-remote-${name}";
+
   # Every jail at its cap of processes and threads, and the supervisor's own (`SUPERVISOR_TASKS`
-  # and `caps.pids` of packages/remote/server.ts): what `TasksMax=` must hold, so that a jail meets
-  # its own limit first. Known when `limits.jails` is set; else the remote starts no more jails
-  # than `TasksMax=` holds.
-  tasksOf = jails: jails * (if cfg.limits.caps.pids == null then 128 else cfg.limits.caps.pids) + 64;
-  unit = name: extraArgs: {
-    description = "Paidia remote: engines in jails";
+  # and the default of `caps.pids` in packages/remote/limits.ts): what `TasksMax=` must hold, so
+  # that a jail meets its own limit first. Known when `limits.jails` is set; else the remote starts
+  # no more jails than `TasksMax=` holds.
+  tasksOf = limits: if limits ? jails then limits.jails * (limits.caps.pids or 128) + 64 else 0;
+
+  # The settings file, checked by the program that reads it.
+  fileOf =
+    name: instance:
+    let
+      credential = file: "/run/credentials/${unitOf name}.service/${file}";
+      file = json.generate "${unitOf name}.json" (
+        instance.settings
+        // {
+          controlSocket = "/run/paidia-remote/${name}/control.sock";
+        }
+        // lib.optionalAttrs (instance.ticketSecretFile != null) {
+          ticketSecretFile = credential "ticket-secret";
+        }
+        // lib.optionalAttrs (instance.previousTicketSecretFile != null) {
+          previousTicketSecretFile = credential "previous-ticket-secret";
+        }
+      );
+    in
+    if pkgs.stdenv.buildPlatform.canExecute pkgs.stdenv.hostPlatform then
+      pkgs.runCommand "${unitOf name}.json" { } ''
+        ${lib.getExe cfg.package} --config ${file} --check-config
+        cp ${file} $out
+      ''
+    else
+      file;
+
+  unit = name: instance: {
+    description = "Paidia remote ${name}: engines in jails";
     wantedBy = [ "multi-user.target" ];
     after = [ "network.target" ];
     serviceConfig = {
-      ExecStart = lib.escapeShellArgs (
-        [
-          "${cfg.package}/bin/paidia-remote"
-        ]
-        ++ map toString cfg.engines
-        ++ [
-          "--sandbox"
-          "bubblewrap"
-          "--listen"
-          cfg.listen
-          "--public-url"
-          cfg.publicUrl
-        ]
-        ++ lib.concatMap (o: [
-          "--origin"
-          o
-        ]) cfg.origins
-        ++ lib.concatMap (p: [
-          "--trusted-proxy"
-          p
-        ]) cfg.trustedProxies
-        ++ lib.concatMap (m: [
-          "--mount"
-          m
-        ]) cfg.mounts
-        ++ lib.optionals (limits != { }) [
-          "--limits-file"
-          "${limitsFile}"
-        ]
-        ++ lib.optionals (cfg.ticketSecretFile != null) [
-          "--ticket-secret-file"
-          "%d/ticket-secret"
-        ]
-        ++ [
-          "--control"
-          "/run/${name}/control.sock"
-        ]
-        ++ lib.optional cfg.maintenance "--maintenance"
-        ++ extraArgs
-      );
-      LoadCredential = lib.optional (
-        cfg.ticketSecretFile != null
-      ) "ticket-secret:${cfg.ticketSecretFile}";
+      ExecStart = lib.escapeShellArgs [
+        (lib.getExe cfg.package)
+        "--config"
+        "${fileOf name instance}"
+      ];
+      LoadCredential =
+        lib.optional (
+          instance.ticketSecretFile != null
+        ) "ticket-secret:${toString instance.ticketSecretFile}"
+        ++ lib.optional (
+          instance.previousTicketSecretFile != null
+        ) "previous-ticket-secret:${toString instance.previousTicketSecretFile}";
       Restart = "on-failure";
-      # SIGTERM drains: no new sessions, 4512 to the rest after a few seconds.
-      TimeoutStopSec = 30;
+      # SIGTERM drains: no new sessions, 4512 to the rest after `stopSeconds`. The ten above are
+      # for the program to close those and stop.
+      TimeoutStopSec = (instance.settings.stopSeconds or 5) + 10;
 
       DynamicUser = true;
       # The control socket's directory: the service's user owns it, nobody else enters.
-      RuntimeDirectory = name;
+      RuntimeDirectory = "paidia-remote/${name}";
       RuntimeDirectoryMode = "0700";
       Delegate = "memory pids cpu";
       DelegateSubgroup = "supervisor";
-      MemoryMax = cfg.memoryMax;
+      MemoryMax = instance.memoryMax;
       MemoryHigh = "infinity";
       MemorySwapMax = 0;
-      CPUWeight = cfg.cpuWeight;
-      TasksMax = cfg.tasksMax;
+      CPUWeight = instance.cpuWeight;
+      TasksMax =
+        if instance.tasksMax == null then
+          lib.max 8192 (tasksOf (instance.settings.limits or { }))
+        else
+          instance.tasksMax;
       LimitNOFILE = 65536;
 
       # Hardening that bubblewrap tolerates; the list above says what it does not.
@@ -189,14 +143,125 @@ let
         "AF_NETLINK"
       ];
       IPAddressDeny = "any";
-      IPAddressAllow = cfg.allowFrom;
+      IPAddressAllow = instance.allowFrom;
+    };
+  };
+
+  instance = {
+    options = {
+      settings = mkOption {
+        type = types.submodule {
+          freeformType = json.type;
+          options = {
+            listen = mkOption {
+              type = types.str;
+              default = "127.0.0.1:8081";
+              description = "Where this instance listens: an IP address or `localhost`, and the port. Behind a proxy on this machine, loopback.";
+            };
+            trustedProxies = mkOption {
+              type = types.listOf types.str;
+              default = [
+                "127.0.0.1/32"
+                "::1/128"
+              ];
+              description = "CIDR ranges whose `X-Forwarded-For` is believed: the proxies in front.";
+            };
+          };
+        };
+        example = lib.literalExpression ''
+          {
+            engines = [ engines ];
+            origins = [ "https://example.org" ];
+            publicUrl = "wss://example.org/remote/";
+            limits.sessionsPerClient = 4;
+          }
+        '';
+        description = ''
+          The remote's settings file: every key docs/remote.md lists, under the same name. The build
+          checks it with `paidia-remote --check-config`, so an unknown key, a number out of its
+          range or tickets without `publicUrl` fail there. Two keys are the module's to write:
+          `controlSocket`, and the secrets' files, which are the options beside this one.
+        '';
+      };
+
+      ticketSecretFile = mkOption {
+        type = types.nullOr types.externalPath;
+        default = null;
+        description = ''
+          A file holding the ticket secret: hex, at least 32 bytes (`openssl rand -hex 32`). With it, a
+          reader needs a ticket the site's backend signs. Without it, say `settings.tickets = "off"`:
+          every page of the listed origins may then start an engine. Loaded as a credential: the
+          unit's user never sees the path.
+        '';
+      };
+
+      previousTicketSecretFile = mkOption {
+        type = types.nullOr types.externalPath;
+        default = null;
+        description = "The secret before it, whose tickets stay good while the site's backend moves to the new one.";
+      };
+
+      memoryMax = mkOption {
+        type = types.str;
+        default = "${toString (75 / lib.max 1 (lib.length names))}%";
+        defaultText = lib.literalMD "75 % of the machine's memory, divided by the number of instances";
+        description = "`MemoryMax=` of the unit: what its jails together may use. Admission is sized against it.";
+      };
+
+      cpuWeight = mkOption {
+        type = types.int;
+        default = 50;
+        description = "`CPUWeight=` of the unit, against the machine's other services (default 100).";
+      };
+
+      tasksMax = mkOption {
+        type = types.nullOr types.ints.positive;
+        default = null;
+        description = ''
+          `TasksMax=` of the unit: every jail's processes and threads together, and the supervisor's
+          64. `null` is 8192, or more where `limits.jails` times `limits.caps.pids` needs it. A
+          number below what they need fails the evaluation; without `limits.jails` the remote starts
+          no more jails than it holds.
+        '';
+      };
+
+      allowFrom = mkOption {
+        type = types.listOf types.str;
+        default = [ "localhost" ];
+        description = ''
+          `IPAddressAllow=`: the addresses the unit may talk to, everything else being denied.
+          The proxy's address, as a peer of the listener.
+        '';
+      };
+
+      nginx = mkOption {
+        type = types.nullOr (
+          types.submodule {
+            options = {
+              virtualHost = mkOption {
+                type = types.str;
+                description = "A `services.nginx.virtualHosts` name.";
+              };
+              path = mkOption {
+                type = types.str;
+                default = "/remote/";
+                description = "The location that proxies to the remote, with a trailing slash.";
+              };
+            };
+          }
+        );
+        default = null;
+        description = ''
+          Adds the proxy location to a virtual host: WebSocket upgrades, no `Cookie`,
+          and `X-Forwarded-For` set to the client's address. Without it, add the same
+          rules to your proxy (docs/hosts.md).
+        '';
+      };
     };
   };
 in
 {
   options.services.paidia-remote = {
-    enable = lib.mkEnableOption "the Paidia remote: engines of a site, run in jails";
-
     package = mkOption {
       type = types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.remote;
@@ -204,228 +269,91 @@ in
       description = "The remote (AGPL-3.0-or-later): `bin/paidia-remote`.";
     };
 
-    engines = mkOption {
-      type = types.listOf types.path;
-      description = ''
-        Directories of `<id>.<build>/` (`lib.mkRemoteEngines`, `paidia engines`).
-        Several may be given, so that the old build stays while a site switches.
-      '';
-    };
-
-    mounts = mkOption {
-      type = types.nonEmptyListOf (types.strMatching "/.*");
-      default = [ "/nix/store" ];
-      example = [ "/nix/store" ];
-      description = ''
-        The host paths a jail may mount read-only from: an engine whose closure entry resolves
-        anywhere else is refused at start. Each is an absolute path written plainly and no
-        symlink, or the start fails naming it. A jail mounts only its own closure from them.
-      '';
-    };
-
-    origins = mkOption {
-      type = types.listOf types.str;
-      example = [ "https://example.org" ];
-      description = "The origins whose pages may open a connection: exact matches, never `*`.";
-    };
-
-    listen = mkOption {
-      type = types.str;
-      default = "127.0.0.1:8081";
-      description = "Where the remote listens, `host:port`. Behind a proxy on this machine, loopback.";
-    };
-
-    publicUrl = mkOption {
-      type = types.str;
-      example = "wss://example.org/remote/";
-      description = "The URL readers reach the remote at: a ticket's audience.";
-    };
-
-    trustedProxies = mkOption {
-      type = types.listOf types.str;
-      default = [
-        "127.0.0.1/32"
-        "::1/128"
-      ];
-      description = "CIDR ranges whose `X-Forwarded-For` is believed: the proxies in front.";
-    };
-
-    allowFrom = mkOption {
-      type = types.listOf types.str;
-      default = [ "localhost" ];
-      description = ''
-        `IPAddressAllow=`: the addresses the unit may talk to, everything else being denied.
-        The proxy's address, as a peer of the listener.
-      '';
-    };
-
-    ticketSecretFile = mkOption {
-      type = types.nullOr types.path;
-      default = null;
-      description = ''
-        A file holding the ticket secret: hex, at least 32 bytes (`openssl rand -hex 32`); the start fails otherwise. With it, a hello
-        needs a ticket the site's backend signs; without, the remote is open to every
-        page whose origin is listed. Loaded as a credential: the unit's user never sees the path.
-      '';
-    };
-
-    limits = mkOption {
-      type = types.submodule { options = limitsOptions; };
-      default = { };
-      example = {
-        defaults.memoryMiB = 1024;
-        caps.memoryMiB = 2048;
-        floors.memoryMiB = 64;
-        perClient = 4;
-      };
-      description = ''
-        The remote's limits, written as its `--limits-file` (docs/remote.md); fields not
-        given keep their defaults. `caps` is the most a jail may get, `floors` the least (a
-        page may lower its limits down to them, never below; a floor above its cap fails the
-        start). An unknown field, or a number out of its range, fails the evaluation.
-      '';
-    };
-
-    maintenance = mkOption {
-      type = types.bool;
-      default = false;
-      description = ''
-        Start refusing new sessions (4503 `maintenance`); sessions that run finish. Setting
-        it takes a restart; `paidia remote drain` and `resume` switch it at run time through
-        the control socket, /run/paidia-remote/control.sock.
-      '';
-    };
-
-    memoryMax = mkOption {
-      type = types.str;
-      default = "75%";
-      description = "`MemoryMax=` of the unit: what the jails together may use. Admission is sized against it.";
-    };
-
-    cpuWeight = mkOption {
-      type = types.int;
-      default = 50;
-      description = "`CPUWeight=` of the unit, against the machine's other services (default 100).";
-    };
-
-    tasksMax = mkOption {
-      type = types.str;
-      default =
-        if cfg.limits.jails == null then "8192" else toString (lib.max 8192 (tasksOf cfg.limits.jails));
-      defaultText = lib.literalMD "8192, or more when `limits.jails` times `limits.caps.pids` (128 by default) and the supervisor's 64 need it";
-      description = ''
-        `TasksMax=` of the unit: every jail's processes and threads together, and the
-        supervisor's. With `limits.jails` set, a number below what they need fails the evaluation;
-        unset, the remote starts no more jails than it holds.
-      '';
-    };
-
-    extraInstances = mkOption {
-      type = types.attrsOf (
-        types.submodule {
-          options = {
-            listen = mkOption {
-              type = types.str;
-              description = "Where this instance listens, `host:port`.";
-            };
-            publicUrl = mkOption {
-              type = types.str;
-              description = "The URL readers reach this instance at.";
-            };
-            extraArgs = mkOption {
-              type = types.listOf types.str;
-              default = [ ];
-              description = "More arguments for `paidia-remote`; a repeated flag overrides.";
-            };
-          };
-        }
-      );
+    instances = mkOption {
+      type = types.attrsOf (types.submodule instance);
       default = { };
       description = ''
-        More instances of the same service (`paidia-remote-<name>`) with their own
-        address: a second site on one machine, or a test of the unit's fence.
-      '';
-    };
-
-    nginx = mkOption {
-      type = types.nullOr (
-        types.submodule {
-          options = {
-            virtualHost = mkOption {
-              type = types.str;
-              description = "A `services.nginx.virtualHosts` name.";
-            };
-            path = mkOption {
-              type = types.str;
-              default = "/remote/";
-              description = "The location that proxies to the remote, with a trailing slash.";
-            };
-          };
-        }
-      );
-      default = null;
-      description = ''
-        Adds the proxy location to a virtual host: WebSocket upgrades, no `Cookie`,
-        and `X-Forwarded-For` set to the client's address. Without it, add the same
-        rules to your proxy (docs/hosts.md).
+        The remotes of this machine, one a site: each is the unit `paidia-remote-<name>`, and shares
+        nothing with another. One is enough for a site; call it `main`.
       '';
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.instances != { }) {
     assertions = [
       {
-        assertion = cfg.ticketSecretFile == null || lib.hasPrefix "/" (toString cfg.ticketSecretFile);
-        message = "services.paidia-remote.ticketSecretFile must be an absolute path, not a store path.";
+        assertion = lib.allUnique (lib.mapAttrsToList (_: i: i.settings.listen) cfg.instances);
+        message = "services.paidia-remote.instances: two of them listen on one address; give each a `settings.listen` of its own.";
       }
-      {
-        assertion = !(builtins.elem "*" cfg.origins);
-        message = "services.paidia-remote.origins: list each origin; \"*\" is refused.";
-      }
-      {
-        assertion =
-          cfg.limits.jails == null
-          || builtins.match "[0-9]+" cfg.tasksMax == null
-          || lib.toInt cfg.tasksMax >= tasksOf cfg.limits.jails;
-        message = "services.paidia-remote.tasksMax (${cfg.tasksMax}) is below what limits.jails jails at limits.caps.pids and the supervisor need (${
-          toString (if cfg.limits.jails == null then 0 else tasksOf cfg.limits.jails)
-        }).";
-      }
-    ];
+    ]
+    ++ lib.concatLists (
+      lib.mapAttrsToList (
+        name:
+        { settings, ... }@instance:
+        let
+          at = "services.paidia-remote.instances.${name}";
+          tasks = tasksOf (settings.limits or { });
+        in
+        [
+          {
+            assertion = !(settings ? ticketSecretFile || settings ? previousTicketSecretFile);
+            message = "${at}.settings: the secrets' files are options beside `settings` (${at}.ticketSecretFile), which give them to the unit's user.";
+          }
+          {
+            assertion = !(settings ? controlSocket);
+            message = "${at}.settings.controlSocket: the module sets it.";
+          }
+          {
+            assertion = (settings.jail or "bubblewrap") == "bubblewrap";
+            message = "${at}.settings.jail: a service runs its engines under bubblewrap alone.";
+          }
+          {
+            assertion = settings ? origins;
+            message = "${at}.settings.origins: name the origins of the pages that may connect, as `[ \"https://example.org\" ]`; `[ ]` serves no page.";
+          }
+          {
+            assertion = instance.nginx == null || instance.ticketSecretFile == null || settings ? publicUrl;
+            message = "${at}.settings.publicUrl: tickets need the URL the pages connect to through nginx (`wss://example.org${instance.nginx.path}`).";
+          }
+          {
+            assertion = instance.tasksMax == null || instance.tasksMax >= tasks;
+            message = "${at}.tasksMax (${toString instance.tasksMax}) is below what limits.jails jails at limits.caps.pids and the supervisor need (${toString tasks}).";
+          }
+        ]
+      ) cfg.instances
+    );
 
-    systemd.services = {
-      paidia-remote = unit "paidia-remote" [ ];
-    }
-    // lib.mapAttrs' (
-      name: instance:
-      lib.nameValuePair "paidia-remote-${name}" (
-        unit "paidia-remote-${name}" (
-          [
-            "--listen"
-            instance.listen
-            "--public-url"
-            instance.publicUrl
-          ]
-          ++ instance.extraArgs
-        )
-      )
-    ) cfg.extraInstances;
+    # The operator's command: `paidia-remote status`, `maintenance`, `drain`.
+    environment.systemPackages = [ cfg.package ];
+    # What each instance runs with, to look at; its unit names the file in the store.
+    environment.etc = lib.mapAttrs' (
+      name: instance: lib.nameValuePair "paidia-remote/${name}.json" { source = fileOf name instance; }
+    ) cfg.instances;
 
-    services.nginx.virtualHosts = lib.mkIf (cfg.nginx != null) {
-      ${cfg.nginx.virtualHost}.locations.${cfg.nginx.path} = {
-        proxyPass = "http://${cfg.listen}/";
-        proxyWebsockets = true;
-        extraConfig = ''
-          # The remote reads no cookie, and the page's are not its business.
-          proxy_set_header Cookie "";
-          # The client's address, as the proxy saw it: never one the client sent.
-          proxy_set_header X-Forwarded-For $remote_addr;
-          proxy_buffering off;
-          # The remote pings every 25 s; a quiet jail still has a live socket.
-          proxy_read_timeout 120s;
-          proxy_send_timeout 120s;
-        '';
-      };
-    };
+    systemd.services = lib.mapAttrs' (
+      name: instance: lib.nameValuePair (unitOf name) (unit name instance)
+    ) cfg.instances;
+
+    services.nginx.virtualHosts = lib.mkMerge (
+      lib.mapAttrsToList (
+        _: instance:
+        lib.mkIf (instance.nginx != null) {
+          ${instance.nginx.virtualHost}.locations.${instance.nginx.path} = {
+            proxyPass = "http://${instance.settings.listen}/";
+            proxyWebsockets = true;
+            extraConfig = ''
+              # The remote reads no cookie, and the page's are not its business.
+              proxy_set_header Cookie "";
+              # The client's address, as the proxy saw it: never one the client sent.
+              proxy_set_header X-Forwarded-For $remote_addr;
+              proxy_buffering off;
+              # The remote pings every 25 s; a quiet jail still has a live socket.
+              proxy_read_timeout 120s;
+              proxy_send_timeout 120s;
+            '';
+          };
+        }
+      ) cfg.instances
+    );
   };
 }

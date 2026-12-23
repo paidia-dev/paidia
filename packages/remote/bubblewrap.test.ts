@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The jail on a host that has what it needs: bubblewrap, user namespaces and
-// a delegated cgroup. Run them with
-//   PAIDIA_SECCOMP=<file> PAIDIA_LANDLOCK=<launcher> systemd-run --user --scope -p Delegate=yes \
-//     --setenv=PAIDIA_SECCOMP --setenv=PAIDIA_LANDLOCK vitest run packages/remote/bubblewrap.test.ts
-// (both required, as for the remote). Elsewhere they are skipped; `checks.remote-vm` runs the same jail, and the
-// escape list, on a NixOS machine in every `check`.
+// The jail on a host that has what it needs: bubblewrap, user namespaces and a delegated cgroup that
+// holds no other process. In the dev shell, with `bwrap` on the path:
+//   systemd-run --user --pipe --wait -d -p Delegate=yes -p DelegateSubgroup=supervisor \
+//     -E PATH -E PAIDIA_SECCOMP=<file> -E PAIDIA_LANDLOCK=<launcher> \
+//     vitest run packages/remote/bubblewrap.test.ts
+// (the filter and the launcher are `packages.remote-seccomp` and `remote-landlock`). Elsewhere they are
+// skipped; `checks.remote-vm` runs the same jail, and the escape list, on a NixOS machine in every
+// `check`.
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -23,7 +25,7 @@ import { describe, expect, it, vi } from "vitest";
 import { encodeFrame, FrameDecoder } from "../protocol/index.ts";
 import { bubblewrap, bubblewrapArgs, jailCommand } from "./bubblewrap.ts";
 import { tasksBudget } from "./cgroup.ts";
-import { sandboxFromFlags } from "./sandboxes.ts";
+import { listenOptions } from "./configure.ts";
 import type { Jail, JailLimits } from "./sandbox.ts";
 
 const seccomp = process.env["PAIDIA_SECCOMP"];
@@ -33,7 +35,8 @@ const limits: JailLimits = {
   cpuSeconds: 60,
   wallSeconds: 60,
   idleSeconds: 60,
-  busyMs: 60_000,
+  busySeconds: 60,
+  diskMiB: 64,
   pids: 128,
 };
 
@@ -46,7 +49,7 @@ describe("bubblewrapArgs", () => {
         closure: ["/s/node", "/s/lib"],
         engine: "/s/e",
       },
-      {},
+      limits,
       3,
     );
     expect(args).toContain("--unshare-all");
@@ -61,7 +64,7 @@ describe("bubblewrapArgs", () => {
 
   it("refuses an argument with a NUL: it would end one option and start another", () => {
     const spec = { command: ["x"], env: {}, closure: [], engine: "/e" };
-    const args = (over: object) => () => bubblewrapArgs({ ...spec, ...over }, {}, 3);
+    const args = (over: object) => () => bubblewrapArgs({ ...spec, ...over }, limits, 3);
     expect(args({ env: { A: "1\0--share-net" } })).toThrow(/NUL/);
     expect(args({ closure: ["/s/a\0/\0/host"] })).toThrow(/NUL/);
     expect(args({})).not.toThrow();
@@ -70,7 +73,7 @@ describe("bubblewrapArgs", () => {
   it("never lets a worker's environment replace the work directory", () => {
     const args = bubblewrapArgs(
       { command: ["x"], env: { PAIDIA_WORK: "/evil" }, closure: [], engine: "/e" },
-      {},
+      limits,
       3,
     );
     expect(args.join(" ")).toContain("--setenv PAIDIA_WORK /work");
@@ -111,7 +114,7 @@ describe("Landlock", () => {
       "a.js",
     ]);
     // The launcher is mounted and loads the filter; bubblewrap does not.
-    const args = bubblewrapArgs(spec, {}, 3, "/l/landlock-exec");
+    const args = bubblewrapArgs(spec, limits, 3, "/l/landlock-exec");
     expect(args.join(" ")).toContain("--ro-bind /l/landlock-exec /l/landlock-exec");
     expect(args).not.toContain("--seccomp");
   });
@@ -120,9 +123,9 @@ describe("Landlock", () => {
     const saved = process.env["PAIDIA_LANDLOCK"];
     delete process.env["PAIDIA_LANDLOCK"];
     try {
-      expect(() => sandboxFromFlags({ sandbox: "bubblewrap", seccomp: "/f" })).toThrow(
-        "--sandbox bubblewrap needs the Landlock launcher: --landlock <file> (or PAIDIA_LANDLOCK)",
-      );
+      await expect(
+        listenOptions({ engines: ["e"], tickets: "off", seccomp: "/f" }),
+      ).rejects.toThrow("jail bubblewrap needs the Landlock launcher: landlock, --landlock <file>");
     } finally {
       if (saved !== undefined) process.env["PAIDIA_LANDLOCK"] = saved;
     }
@@ -135,9 +138,9 @@ describe("Landlock", () => {
     };
     const notices = async (landlock: string) => {
       const warn = vi.fn();
-      const box = bubblewrap({ seccomp: "/f", landlock, warn });
-      await box.prepare?.();
-      await box.prepare?.();
+      const box = bubblewrap({ seccomp: "/f", landlock });
+      await box.prepare?.(warn);
+      await box.prepare?.(warn);
       return warn.mock.calls.map(([message]) => message as string);
     };
     expect(await notices(launcher("none", "echo 0"))).toEqual([
@@ -175,7 +178,6 @@ describe("the jail's cgroup", () => {
     const box = bubblewrap({
       seccomp: program("filter", ""),
       landlock: program("landlock", "echo 0"),
-      warn: () => {},
       cgroupRoot: root,
       // The shell that starts a jail is given its cgroup (`sh -c <script> <cgroup> …`): this one
       // keeps the limit it finds there, and starts nothing.
@@ -231,7 +233,6 @@ describe.skipIf(!seccomp || !landlock || !existsSync("/sys/fs/cgroup"))("the jai
   const sandbox = bubblewrap({
     seccomp: seccomp as string,
     landlock: landlock as string,
-    pollMs: 100,
   });
   // The kernel's Landlock ABI, as the launcher reads it (0: none).
   const abi = landlock ? Number(execFileSync(landlock, ["--abi"], { encoding: "utf8" })) : 0;
@@ -313,6 +314,27 @@ describe.skipIf(!seccomp || !landlock || !existsSync("/sys/fs/cgroup"))("the jai
     );
     expect((await jail.exited).limit).toBe("processes");
     expect(cgroups()).toEqual([]);
+  });
+
+  it("gives a jail the disk it is told, in one file too, and no more", async () => {
+    const written = async (diskMiB: number) => {
+      const jail = await start(
+        `
+        const fs = require("fs");
+        const file = fs.openSync("/work/big", "w");
+        let mib = 0;
+        try { for (; mib < 150; mib++) fs.writeSync(file, Buffer.alloc(1 << 20)); } catch {}
+        process.stdout.write("Content-Length: " + String(mib).length + "\\r\\n\\r\\n" + mib);
+        setInterval(() => {}, 1000);
+      `,
+        { diskMiB, memoryMiB: 512 },
+      );
+      const mib = Number(await ask(jail, "{}"));
+      await jail.kill();
+      return mib;
+    };
+    expect(await written(200)).toBe(150);
+    expect(await written(64)).toBeLessThanOrEqual(64);
   });
 
   it("ends a jail killed the moment it was spawned", async () => {

@@ -107,6 +107,15 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "s/--secret-file\\b/--ticket-secret-file/g": [
     ["paidia check dir --secret-file f", "paidia check dir --ticket-secret-file f"],
   ],
+  "sed -i -E 's/\\bpaidia remote status\\b/paidia-remote status/g; s/\\bpaidia remote drain\\b/paidia-remote maintenance on/g; s/\\bpaidia remote resume\\b/paidia-remote maintenance off/g'":
+    [
+      ["paidia remote status", "paidia-remote status"],
+      ["paidia remote drain", "paidia-remote maintenance on"],
+      ["paidia remote resume", "paidia-remote maintenance off"],
+    ],
+  "s/--sandbox (bubblewrap|unsafe-process)/--jail \\1/g; s/--control([ =])/--control-socket\\1/g": [
+    ["--sandbox unsafe-process --control /run/s", "--jail unsafe-process --control-socket /run/s"],
+  ],
   "s/\\bPLAYGROUND_WORK\\b/PAIDIA_WORK/g": [["cd $PLAYGROUND_WORK", "cd $PAIDIA_WORK"]],
   "s/el\\.state\\b/el.playground?.state/g": [["el.state === 1", "el.playground?.state === 1"]],
   "s/el\\.outputs\\b/el.playground?.outputs/g": [["el.outputs", "el.playground?.outputs"]],

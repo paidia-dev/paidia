@@ -2,44 +2,45 @@
 /**
  * The control socket (docs/plan.md D93): a Unix socket in the service's runtime
  * directory, mode 0600, so that only the service's own user (and root) reaches
- * it. `paidia remote status | drain | resume` talk to it. One request is one
- * line of JSON, `{"command":"status"|"drain"|"resume"}`; the answer is one line,
- * the remote's state, `{"ok":true,"maintenance":boolean,"sessions":number}` or
- * `{"ok":false,"error":"..."}`, and the connection closes.
+ * it. Both ends are here: `listenControl` in the remote, `ask` in `paidia-remote
+ * status | maintenance | drain` (./commands.ts), which are one program of one version.
  *
- * `drain` turns maintenance on: new sessions are refused with 4503
- * `maintenance`, the sessions that run finish. `resume` turns it off. Neither
- * ends a session; stopping the service does (`Remote.drain`).
+ * One request is one line of JSON, the answer is one line, and the connection closes:
+ * `{"command":"status"}`; `{"command":"maintenance","on":true}`, which refuses new sessions with
+ * 4503 `maintenance` while those that run finish, or takes them again; `{"command":"end"}`, which
+ * ends the sessions that are left with 4512. The answer is `{"ok":true,"status":…}`
+ * (`RemoteStatus`), after the command, or `{"ok":false,"error":"…"}`.
  */
 import { chmod, lstat, unlink } from "node:fs/promises";
-import { createServer, type Server } from "node:net";
-import type { Remote } from "./server.ts";
+import { createConnection, createServer, type Server } from "node:net";
+import type { Remote, RemoteStatus } from "./server.ts";
 
-/** The commands the socket knows. */
-export const CONTROL_COMMANDS = ["status", "drain", "resume"] as const;
-export type ControlCommand = (typeof CONTROL_COMMANDS)[number];
+/** What the socket is asked. */
+export type ControlRequest =
+  | { command: "status" }
+  | { command: "maintenance"; on: boolean }
+  | { command: "end" };
 
 /** What the socket answers. */
-export type ControlAnswer =
-  | { ok: true; maintenance: boolean; sessions: number }
-  | { ok: false; error: string };
+export type ControlAnswer = { ok: true; status: RemoteStatus } | { ok: false; error: string };
 
 /** A request longer than this is not one of ours. */
 const MAX_REQUEST = 1024;
 
-/** Answers one command against a remote: the socket's logic, without the socket. */
-export function control(remote: Remote, line: string): ControlAnswer {
-  let command: unknown;
+/** Answers one request against a remote: the socket's logic, without the socket. */
+export async function control(remote: Remote, line: string): Promise<ControlAnswer> {
+  let request: { command?: unknown; on?: unknown } | null;
   try {
-    command = (JSON.parse(line) as { command?: unknown } | null)?.command;
+    request = JSON.parse(line) as typeof request;
   } catch {
     return { ok: false, error: "a request is one line of JSON" };
   }
-  if (!CONTROL_COMMANDS.includes(command as ControlCommand))
-    return { ok: false, error: `command is one of ${CONTROL_COMMANDS.join(", ")}` };
-  if (command === "drain") remote.setMaintenance(true);
-  else if (command === "resume") remote.setMaintenance(false);
-  return { ok: true, maintenance: remote.maintenance(), sessions: remote.sessions() };
+  if (request?.command === "maintenance" && typeof request.on === "boolean")
+    remote.setMaintenance(request.on);
+  else if (request?.command === "end") await remote.drain({ waitSeconds: 0 });
+  else if (request?.command !== "status")
+    return { ok: false, error: "command is status, maintenance (with on) or end" };
+  return { ok: true, status: remote.status() };
 }
 
 export interface Control {
@@ -70,9 +71,11 @@ export async function listenControl(path: string, remote: Remote): Promise<Contr
       if (end < 0 && buffered.length <= MAX_REQUEST) return;
       const line = end < 0 ? "" : buffered.slice(0, end);
       buffered = "";
-      const answer: ControlAnswer =
-        end < 0 ? { ok: false, error: "a request is one line" } : control(remote, line);
-      connection.end(`${JSON.stringify(answer)}\n`);
+      const answer: Promise<ControlAnswer> =
+        end < 0
+          ? Promise.resolve({ ok: false, error: "a request is one line" })
+          : control(remote, line);
+      void answer.then((said) => connection.end(`${JSON.stringify(said)}\n`));
     });
   });
   // A socket is made with the process's umask: closed to everyone but its owner from the start.
@@ -93,4 +96,46 @@ export async function listenControl(path: string, remote: Remote): Promise<Contr
       await unlink(path).catch(() => {});
     },
   };
+}
+
+/** Sends one request; what the remote does after it, or an error that says what the socket said. */
+export function ask(
+  socket: string,
+  request: ControlRequest,
+  timeoutMs = 5000,
+): Promise<RemoteStatus> {
+  return new Promise((resolve, reject) => {
+    const connection = createConnection(socket);
+    let received = "";
+    connection.setEncoding("utf8");
+    connection.setTimeout(timeoutMs, () => {
+      connection.destroy();
+      reject(new Error(`${socket}: no answer within ${timeoutMs / 1000} s`));
+    });
+    connection.on("error", (error: NodeJS.ErrnoException) =>
+      reject(
+        new Error(
+          error.code === "ENOENT" || error.code === "ECONNREFUSED"
+            ? `${socket}: no remote listens there`
+            : error.code === "EACCES"
+              ? `${socket}: not allowed: the socket is for the service's own user and root (run0 paidia-remote …)`
+              : `${socket}: ${error.message}`,
+        ),
+      ),
+    );
+    connection.on("connect", () => connection.write(`${JSON.stringify(request)}\n`));
+    connection.on("data", (chunk: string) => {
+      received += chunk;
+    });
+    connection.on("end", () => {
+      let answer: ControlAnswer;
+      try {
+        answer = JSON.parse(received) as ControlAnswer;
+      } catch {
+        return reject(new Error(`${socket}: not a remote's answer`));
+      }
+      if (answer?.ok === true) resolve(answer.status);
+      else reject(new Error(`${socket}: ${String(answer?.error ?? "refused")}`));
+    });
+  });
 }

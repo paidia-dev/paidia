@@ -17,6 +17,16 @@ export function isLoopbackAddress(address: string): boolean {
   return isIP(a) === 4 ? a.startsWith("127.") : a === "::1";
 }
 
+const EVERY = new BlockList();
+EVERY.addAddress("0.0.0.0", "ipv4");
+EVERY.addAddress("::", "ipv6");
+
+/** A listen host that is every address of the machine: `0.0.0.0`, `::`, however it is written. */
+export function isEveryAddress(host: string): boolean {
+  const family = isIP(host);
+  return family !== 0 && EVERY.check(host, family === 4 ? "ipv4" : "ipv6");
+}
+
 /** A `Host` header (or a listen host) that names this machine's loopback. */
 export function isLoopbackHost(host: string | undefined): boolean {
   if (host === undefined) return false;
@@ -24,15 +34,27 @@ export function isLoopbackHost(host: string | undefined): boolean {
   return name === "localhost" || (isIP(name) !== 0 && isLoopbackAddress(name));
 }
 
-/** Parses `10.0.0.0/8`, `fd00::/8` or a single address. */
+/** What is wrong with a list of proxies' ranges, one line each: from the text alone. */
+export function proxyFaults(ranges: readonly string[]): string[] {
+  return ranges.flatMap((range) => {
+    const [, address = "", bits] = /^([^/]*)(?:\/(\d{1,3}))?$/.exec(range) ?? [];
+    const family = isIP(address);
+    return family !== 0 && (bits === undefined || Number(bits) <= (family === 4 ? 32 : 128))
+      ? []
+      : [
+          `trustedProxies: ${JSON.stringify(range)} is not an address or a range of them (\`127.0.0.1\`, \`10.0.0.0/8\`, \`fd00::/8\`)`,
+        ];
+  });
+}
+
+/** The proxies' ranges as a list to ask: `10.0.0.0/8`, `fd00::/8` or a single address. */
 export function trustedList(ranges: readonly string[]): BlockList {
+  const [fault] = proxyFaults(ranges);
+  if (fault !== undefined) throw new Error(fault);
   const list = new BlockList();
   for (const range of ranges) {
     const [address, bits] = range.split("/") as [string, string | undefined];
-    const family = isIP(address);
-    if (family === 0)
-      throw new Error(`trustedProxies: ${JSON.stringify(range)} is not an address range`);
-    const type = family === 4 ? "ipv4" : "ipv6";
+    const type = isIP(address) === 4 ? "ipv4" : "ipv6";
     if (bits === undefined) list.addAddress(address, type);
     else list.addSubnet(address, Number(bits), type);
   }

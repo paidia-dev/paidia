@@ -2,7 +2,7 @@
 # (docs/plan.md D71, docs/remote.md; `requiredSystemFeatures` has `kvm`, so a
 # builder without it fails loudly instead of skipping).
 #
-# Two machines. `server` runs `services.paidia-remote` behind nginx, with
+# Two machines. `server` runs `services.paidia-remote.instances.main` behind nginx, with
 # the unit exactly as the module writes it, over a directory of engines: the
 # echo fixture hosted (`lib.mkRemoteEngines`), and the hostile
 # package, whose one worker tries to get out. `client` is a reader's machine:
@@ -32,7 +32,7 @@
 # limits file with an unknown key, a negative number or a string, and more jails at their cap of
 # processes than its unit's `TasksMax=` holds; a list narrowed to exactly the engines' closures starts.
 #
-# A second unit, `paidia-remote-nofilter`, is the same remote whose seccomp
+# A second instance, `paidia-remote-nofilter`, is the same remote whose seccomp
 # filter does not stop sockets, and whose launcher is a stand-in that answers
 # Landlock ABI 0, so its jails run without Landlock (and it says so once). The
 # network probes run against it too: they show the empty network namespace and
@@ -101,7 +101,7 @@
               --env '${builtins.toJSON { SYSCALL_PROBE = "${syscallProbe}/bin/syscall-probe"; }}' \
               --limits '${
                 builtins.toJSON {
-                  busyMs = 5000;
+                  busySeconds = 5;
                   # Above the remote's default cap, under the unit's (`caps.pids` below).
                   pids = 200;
                 }
@@ -154,7 +154,7 @@
                 ]
               }' \
               --env '${builtins.toJSON { SYSCALL_PROBE = "${syscallProbe}/bin/syscall-probe"; }}' \
-              --limits '{"busyMs": 5000}' \
+              --limits '{"busySeconds": 5}' \
               --closure ${nativeClosure}/store-paths
           '';
 
@@ -267,33 +267,42 @@
                 virtualHosts.server = { };
               };
 
-              services.paidia-remote = {
-                enable = true;
-                inherit engines;
-                origins = [ "https://example.org" ];
-                publicUrl = "ws://server/remote/";
-                ticketSecretFile = "/etc/paidia-ticket-secret";
-                nginx.virtualHost = "server";
-                limits = {
-                  jails = 4;
-                  perClient = 32;
-                  perMinute = 1000;
-                  defaults.memoryMiB = 1024;
-                  floors.memoryMiB = 64;
-                  caps.pids = 256;
+              services.paidia-remote.instances = {
+                main = {
+                  settings = {
+                    inherit engines;
+                    origins = [ "https://example.org" ];
+                    publicUrl = "ws://server/remote/";
+                    source = "https://example.org/source";
+                    limits = {
+                      jails = 4;
+                      sessionsPerClient = 32;
+                      startsPerMinute = 1000;
+                      defaults.memoryMiB = 1024;
+                      floors.memoryMiB = 64;
+                      caps.pids = 256;
+                    };
+                  };
+                  ticketSecretFile = "/etc/paidia-ticket-secret";
+                  nginx.virtualHost = "server";
                 };
-              };
 
-              # The same remote, with a filter that leaves sockets alone, on its own port.
-              services.paidia-remote.extraInstances.nofilter = {
-                listen = "127.0.0.1:8082";
-                publicUrl = "ws://127.0.0.1:8082/";
-                extraArgs = [
-                  "--seccomp"
-                  "${noSocketFilter}"
-                  "--landlock"
-                  "${noLandlock}"
-                ];
+                # The same remote, with a filter that leaves sockets alone, on its own port.
+                nofilter = {
+                  settings = {
+                    engines = [ attackEngine ];
+                    origins = [ ];
+                    listen = "127.0.0.1:8082";
+                    publicUrl = "ws://127.0.0.1:8082/";
+                    seccomp = "${noSocketFilter}";
+                    landlock = "${noLandlock}";
+                    limits = {
+                      startsPerMinute = 1000;
+                      caps.pids = 256;
+                    };
+                  };
+                  ticketSecretFile = "/etc/paidia-ticket-secret";
+                };
               };
             };
 

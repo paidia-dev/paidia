@@ -117,7 +117,7 @@ class Session {
     });
   }
 
-  async hello(worker: string, token?: string, limits?: object): Promise<void> {
+  async hello(worker: string, ticket?: string, limits?: object): Promise<void> {
     // The connection may be open already: the caller's `await ticket()` ran meanwhile, and
     // an "open" that came then is gone (the hello never went out, the server closed with
     // `late-hello`, and the command ended with Node's exit 13). One that closes before it
@@ -140,7 +140,7 @@ class Session {
         package: pkg,
         build,
         worker,
-        ...(token ? { token } : {}),
+        ...(ticket ? { ticket } : {}),
         ...(limits ? { limits } : {}),
       }),
     );

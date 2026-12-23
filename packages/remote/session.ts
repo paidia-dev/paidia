@@ -16,9 +16,11 @@ import {
   closeReason,
   encodeFrame,
   FrameDecoder,
+  type Hello,
   helloSchema,
   REMOTE_PROTOCOL_2,
   remoteVersion,
+  type TicketResult,
   type Welcome,
   validate,
   verifyRemoteTicket,
@@ -26,8 +28,10 @@ import {
 import { type Admission, type Entry, QueueTimeout } from "./admission.ts";
 import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
 import type { Engine } from "./engines.ts";
+import type { Constants, RemoteLimits } from "./limits.ts";
+import { type Log, type RefusedEvent, type Refusals, seconds } from "./log.ts";
 import type { Jail, JailExit, JailLimits, Limit, Sandbox } from "./sandbox.ts";
-import type { RemoteLimits, RemoteOptions } from "./server.ts";
+import type { Tickets } from "./server.ts";
 
 const MiB = 1024 * 1024;
 const BACKPRESSURE_POLL_MS = 20;
@@ -44,16 +48,21 @@ export interface SessionHandle {
 
 /** What a session reads of the remote that holds it: its settings, and the state it shares. */
 export interface SessionContext {
-  options: RemoteOptions;
+  origins: readonly string[];
+  logStderr: boolean;
+  log: Log;
+  refusals: Refusals;
   limits: RemoteLimits;
+  constants: Constants;
   sandbox: Sandbox;
-  tickets: RemoteOptions["tickets"];
+  /** Undefined where anyone may start an engine. */
+  tickets: Tickets | undefined;
   engines: ReadonlyMap<string, Engine>;
   trusted: BlockList | undefined;
   source: string | undefined;
   admission: Admission;
-  /** The ticket's audience, read when a hello comes. */
-  audience: () => string;
+  /** The remote's own URL, which a ticket must name, read when a hello comes. */
+  publicUrl: () => string;
   /** The sessions open now: each adds itself and removes itself when it ends. */
   open: Set<SessionHandle>;
   /** Whether new sessions are refused, read when a connection comes. */
@@ -65,15 +74,16 @@ export type SessionClass = new (ws: WebSocket, request: IncomingMessage) => Sess
 
 /** The class of one session, over the remote that holds it (`new Session(ws, request)`). */
 export function sessionClass(remote: SessionContext): SessionClass {
-  const { options, limits, sandbox, tickets, engines, trusted, source, admission, audience, open } =
-    remote;
+  const { limits, constants, sandbox, tickets, engines, trusted, source, admission, open } = remote;
 
   /** One connection, from its handshake to its close. */
   class Session {
     readonly ws: WebSocket;
     /** The wire's version the handshake settled (D93). */
     readonly version: 1 | 2;
-    readonly started = Date.now();
+    /** When it was taken in, and when its jail was started. */
+    #taken = Date.now();
+    #began: number | undefined;
     #state: "hello" | "queued" | "starting" | "open" | "closed" = "hello";
     #jail: Jail | undefined;
     #engine: Engine | undefined;
@@ -81,8 +91,8 @@ export function sessionClass(remote: SessionContext): SessionClass {
     #entry: Entry | undefined;
     #timers: ReturnType<typeof setTimeout>[] = [];
     #idle: ReturnType<typeof setTimeout> | undefined;
-    /** How long a session may go without a frame: the remote's, then the welcome's. */
-    #idleMs = limits.idleMs;
+    /** How long it may go without a frame, as the welcome said. */
+    #idleMs = 0;
     #pinger: ReturnType<typeof setInterval> | undefined;
     #poll: ReturnType<typeof setInterval> | undefined;
     #monitor: ReturnType<typeof setInterval> | undefined;
@@ -90,10 +100,16 @@ export function sessionClass(remote: SessionContext): SessionClass {
     #outWindow = { start: 0, bytes: 0, over: 0 };
     #missed = 0;
     #firstMessage = false;
+    #framesUp = 0;
     #bytesUp = 0;
     #bytesDown = 0;
     #window: { start: number; count: number } = { start: 0, count: 0 };
     #stderr = "";
+    #stderrBytes = 0;
+    /** Whether it was turned away: then its end has a line of its own already. */
+    #refused = false;
+    /** Whether the worker ended by itself, not by the page or the remote. */
+    #ownEnd = false;
     #closeCode = 1006;
     #closeReason = "";
     #releasePreauth: (() => void) | undefined;
@@ -110,30 +126,30 @@ export function sessionClass(remote: SessionContext): SessionClass {
       });
 
       if (remote.maintenance()) {
-        this.#close(CloseCodes.full, "maintenance", limits.maintenanceRetrySeconds);
+        this.#refuse(CloseCodes.full, "maintenance", limits.maintenanceRetrySeconds);
         return;
       }
       const peer = request.socket.remoteAddress ?? "unknown";
       if (sandbox.unsafe && !isLoopbackAddress(peer)) {
-        this.#close(CloseCodes.badOrigin, "origin");
+        this.#refuse(CloseCodes.badOrigin, "origin");
         return;
       }
       const address = clientAddress(peer, headerOf(request, "x-forwarded-for"), trusted);
       this.#client = clientKey(address);
       this.#releasePreauth = admission.preauth(this.#client);
       if (!this.#releasePreauth) {
-        this.#close(CloseCodes.clientLimit, "busy-sockets", 5);
+        this.#refuse(CloseCodes.clientLimit, "busy-sockets", 5);
         return;
       }
       const origin = headerOf(request, "origin");
-      if (origin !== undefined && !options.origins.includes(origin)) {
-        this.#close(CloseCodes.badOrigin, "origin");
+      if (origin !== undefined && !remote.origins.includes(origin)) {
+        this.#refuse(CloseCodes.badOrigin, "origin", undefined, { origin: origin.slice(0, 256) });
         return;
       }
       this.#timers.push(
         setTimeout(() => {
-          if (this.#state === "hello") this.#close(CloseCodes.badHello, "late-hello");
-        }, limits.helloMs),
+          if (this.#state === "hello") this.#refuse(CloseCodes.badHello, "late-hello");
+        }, constants.helloMs),
       );
     }
 
@@ -155,6 +171,21 @@ export function sessionClass(remote: SessionContext): SessionClass {
       void this.#end();
     }
 
+    /** Turns the connection away, before it was given a place: a line of its own, and a count. */
+    #refuse(
+      code: number,
+      word: CloseWord,
+      retrySeconds?: number,
+      details: Pick<RefusedEvent, "origin" | "ticket"> &
+        Partial<Pick<Hello, "package" | "build" | "worker">> = {},
+    ): undefined {
+      if (this.#isClosed()) return;
+      this.#refused = true;
+      const line = remote.refusals.add(word);
+      if (line) remote.log({ event: "refused", code, reason: word, ...details, ...line });
+      this.#close(code, word, retrySeconds);
+    }
+
     #send(text: string): boolean {
       if (this.ws.readyState !== this.ws.OPEN) return false;
       this.ws.send(text);
@@ -163,7 +194,7 @@ export function sessionClass(remote: SessionContext): SessionClass {
 
     #onMessage(data: RawData, isBinary: boolean): undefined {
       if (this.#isClosed()) return;
-      if (isBinary) return this.#close(CloseCodes.unsupported, "protocol");
+      if (isBinary) return this.#wrong(CloseCodes.unsupported);
       const text = Array.isArray(data)
         ? Buffer.concat(data).toString("utf8")
         : Buffer.from(data as Buffer).toString("utf8");
@@ -172,19 +203,25 @@ export function sessionClass(remote: SessionContext): SessionClass {
           // A failure of the hello's own work ends this session, never the process.
           this.#close(CloseCodes.processEnded, "start");
         });
-      if (this.#state !== "open" || !this.#jail)
-        return this.#close(CloseCodes.badHello, "protocol");
+      if (this.#state !== "open" || !this.#jail) return this.#wrong(CloseCodes.badHello);
       // Frames a second.
       const now = Date.now();
       if (now - this.#window.start >= 1000) this.#window = { start: now, count: 0 };
-      if (++this.#window.count > limits.framesPerSecond)
+      if (++this.#window.count > constants.framesPerSecond)
         return this.#close(CloseCodes.clientLimit, "rate", 5);
       this.#touch();
       const frame = encodeFrame(text);
+      this.#framesUp++;
       this.#bytesUp += frame.byteLength;
       if (this.#jail.stdin.writableLength > 4 * MiB)
         return this.#close(CloseCodes.clientLimit, "rate", 5);
       this.#jail.stdin.write(frame);
+    }
+
+    /** A frame that the protocol does not have here. */
+    #wrong(code: number): undefined {
+      if (this.#state === "open" || this.#entry) return this.#close(code, "protocol");
+      this.#refuse(code, "protocol");
     }
 
     async #onHello(text: string): Promise<void> {
@@ -195,27 +232,31 @@ export function sessionClass(remote: SessionContext): SessionClass {
       try {
         parsed = JSON.parse(text);
       } catch {
-        return this.#close(CloseCodes.badHello, "bad-hello");
+        return this.#refuse(CloseCodes.badHello, "bad-hello");
       }
       const hello = validate(helloSchema, parsed);
       if (!hello.ok) {
-        return this.#close(CloseCodes.badHello, "bad-hello");
+        return this.#refuse(CloseCodes.badHello, "bad-hello");
       }
       const { ticket, package: id, build, worker } = hello.value;
       // The hello speaks the version the handshake settled; lowered limits are version 2's.
       if (hello.value.paidia !== this.version || (this.version === 1 && hello.value.limits))
-        return this.#close(CloseCodes.badHello, "bad-hello");
+        return this.#refuse(CloseCodes.badHello, "bad-hello");
+      const asks = { package: id, build, worker };
       let subject: string | undefined;
-      if (tickets && (ticket !== undefined || tickets.required)) {
-        if (ticket === undefined) return this.#close(CloseCodes.badTicket, "ticket");
-        const verdict = await verifyRemoteTicket(tickets.secret, ticket, { audience: audience() });
-        if (!verdict.ok) return this.#close(CloseCodes.badTicket, "ticket");
+      if (tickets && (ticket !== undefined || tickets.required !== false)) {
+        const verdict = await this.#verify(tickets, ticket);
+        if (!verdict.ok)
+          return this.#refuse(CloseCodes.badTicket, "ticket", undefined, {
+            ticket: verdict.reason,
+            ...asks,
+          });
         subject = verdict.claims.sub;
       }
       const engine = engines.get(`${id}.${build}`);
-      if (!engine) return this.#close(CloseCodes.notFound, "unknown-build");
+      if (!engine) return this.#refuse(CloseCodes.notFound, "unknown-build", undefined, asks);
       const spec = engine.spec.workers[worker];
-      if (!spec) return this.#close(CloseCodes.notFound, "unknown-worker");
+      if (!spec) return this.#refuse(CloseCodes.notFound, "unknown-worker", undefined, asks);
       this.#engine = engine;
       this.#worker = worker;
 
@@ -224,7 +265,7 @@ export function sessionClass(remote: SessionContext): SessionClass {
       const asked = spec.limits ?? {};
       // An engine that needs more processes than the operator allows would fail in its jail.
       if (asked.pids !== undefined && asked.pids > limits.caps.pids)
-        return this.#limit("processes");
+        return this.#refuse(CloseCodes.limit, "processes", undefined, asks);
       const page: Partial<JailLimits> = hello.value.limits ?? {};
       const ask = <K extends keyof JailLimits>(key: K, requested: number | undefined) =>
         applyLimit({
@@ -238,8 +279,9 @@ export function sessionClass(remote: SessionContext): SessionClass {
         cpuSeconds: ask("cpuSeconds", asked.cpuSeconds),
         wallSeconds: ask("wallSeconds", asked.wallSeconds),
         idleSeconds: ask("idleSeconds", asked.idleSeconds),
-        busyMs: ask("busyMs", asked.busyMs),
+        busySeconds: ask("busySeconds", asked.busySeconds),
         pids: ask("pids", asked.pids),
+        diskMiB: ask("diskMiB", asked.diskMiB),
       };
 
       const entry = admission.enter(
@@ -247,12 +289,14 @@ export function sessionClass(remote: SessionContext): SessionClass {
         jailLimits.memoryMiB,
       );
       if ("refused" in entry)
-        return this.#close(
+        return this.#refuse(
           entry.refused === "queue-full" ? CloseCodes.full : CloseCodes.clientLimit,
           entry.refused,
           entry.retrySeconds,
+          asks,
         );
       this.#entry = entry;
+      this.#taken = Date.now();
       if (this.#state !== "starting") return entry.release();
       if (entry.place() > 0) {
         this.#state = "queued";
@@ -266,11 +310,12 @@ export function sessionClass(remote: SessionContext): SessionClass {
         await entry.ready;
       } catch (error) {
         if (error instanceof QueueTimeout && !this.#isClosed())
-          this.#close(CloseCodes.full, "queue-timeout", 10);
+          this.#refuse(CloseCodes.full, "queue-timeout", 10, asks);
         return;
       }
       if (this.#isClosed()) return;
       this.#state = "starting";
+      this.#began = Date.now();
 
       let jail: Jail;
       try {
@@ -296,11 +341,11 @@ export function sessionClass(remote: SessionContext): SessionClass {
         resumed: false,
         received: 0,
         limits: {
-          up: limits.up,
-          down: limits.down,
-          idleMs: Math.min(limits.idleMs, jailLimits.idleSeconds * 1000),
-          sessionMs: Math.min(limits.sessionMs, jailLimits.wallSeconds * 1000),
-          resumeMs: 0,
+          upBytes: constants.upBytes,
+          downBytes: constants.downBytes,
+          wallSeconds: jailLimits.wallSeconds,
+          idleSeconds: jailLimits.idleSeconds,
+          resumeSeconds: 0,
           // What applies to the jail: version 2 says it, unless the sandbox enforces none of it.
           ...(this.version >= REMOTE_PROTOCOL_2 && !sandbox.unsafe
             ? { memoryMiB: jailLimits.memoryMiB, cpuSeconds: jailLimits.cpuSeconds }
@@ -311,13 +356,26 @@ export function sessionClass(remote: SessionContext): SessionClass {
       };
       this.#state = "open";
       this.#send(JSON.stringify(welcome));
-      this.#idleMs = welcome.limits.idleMs;
+      this.#idleMs = jailLimits.idleSeconds * 1000;
       this.#touch();
-      this.#timers.push(setTimeout(() => this.#limit("time"), welcome.limits.sessionMs));
+      this.#timers.push(setTimeout(() => this.#limit("time"), jailLimits.wallSeconds * 1000));
+    }
+
+    /** Checks a hello's ticket: signed with the secret, or with the one before it. */
+    async #verify(
+      { secret, previousSecret }: Tickets,
+      ticket: string | undefined,
+    ): Promise<TicketResult | { ok: false; reason: "missing" }> {
+      if (ticket === undefined) return { ok: false, reason: "missing" };
+      const audience = remote.publicUrl();
+      const verdict = await verifyRemoteTicket(secret, ticket, { audience });
+      return verdict.ok || verdict.reason !== "signature" || previousSecret === undefined
+        ? verdict
+        : verifyRemoteTicket(previousSecret, ticket, { audience });
     }
 
     #attach(jail: Jail): void {
-      const decoder = new FrameDecoder(limits.down);
+      const decoder = new FrameDecoder(constants.downBytes);
       jail.stdout.on("data", (chunk: Uint8Array) => {
         let messages: string[];
         try {
@@ -335,11 +393,11 @@ export function sessionClass(remote: SessionContext): SessionClass {
           this.#touch();
           this.#send(message);
         }
-        if (this.ws.bufferedAmount > limits.backlogBytes && !this.#poll) {
+        if (this.ws.bufferedAmount > constants.backlogBytes && !this.#poll) {
           // The pipe fills and the program blocks until the page has read.
           jail.stdout.pause();
           this.#poll = setInterval(() => {
-            if (this.ws.bufferedAmount <= limits.backlogBytes / 2 || this.#isClosed()) {
+            if (this.ws.bufferedAmount <= constants.backlogBytes / 2 || this.#isClosed()) {
               clearInterval(this.#poll);
               this.#poll = undefined;
               jail.stdout.resume();
@@ -348,6 +406,7 @@ export function sessionClass(remote: SessionContext): SessionClass {
         }
       });
       jail.stderr.on("data", (chunk: Uint8Array) => {
+        this.#stderrBytes += chunk.byteLength;
         if (this.#stderr.length < STDERR_CAP)
           this.#stderr = (this.#stderr + Buffer.from(chunk).toString("utf8")).slice(0, STDERR_CAP);
       });
@@ -357,28 +416,28 @@ export function sessionClass(remote: SessionContext): SessionClass {
         if (this.#missed >= 2) return void this.ws.terminate();
         this.#missed++;
         this.ws.ping();
-      }, limits.pingMs);
+      }, constants.pingMs);
       void jail.exited.then((exit) => this.#onExit(exit));
     }
 
-    /** True once output has run over `outputPerSecond` for `outputSeconds` in a row. */
+    /** True once output has run over `outputPerSecondBytes` for `outputSeconds` in a row. */
     #tooMuchOutput(size: number): boolean {
       const now = Date.now();
       const w = this.#outWindow;
       if (now - w.start >= 1000) {
-        w.over = now - w.start < 2000 && w.bytes > limits.outputPerSecond ? w.over + 1 : 0;
+        w.over = now - w.start < 2000 && w.bytes > constants.outputPerSecondBytes ? w.over + 1 : 0;
         w.start = now;
         w.bytes = 0;
       }
       w.bytes += size;
-      if (w.bytes > limits.outputBurstBytes) return true;
-      return w.over >= limits.outputSeconds - 1 && w.bytes > limits.outputPerSecond;
+      if (w.bytes > constants.outputBurstBytes) return true;
+      return w.over >= constants.outputSeconds - 1 && w.bytes > constants.outputPerSecondBytes;
     }
 
     /**
-     * The CPU budget, and the busy limit: over half a CPU for `busyMs` with no frame sent. Where
+     * The CPU budget, and the busy limit: over half a CPU for `busySeconds` with no frame sent. Where
      * jails share too few CPUs a loop gets less than half of one, but a task of it runs or waits
-     * for one at every tick: that is busy too, and ends once it used `busyMs` of CPU time, so what
+     * for one at every tick: that is busy too, and ends once it used `busySeconds` of CPU time, so what
      * finishes on a quiet host is not cut on a crowded one.
      */
     #watch(jail: Jail, jailLimits: JailLimits): void {
@@ -401,7 +460,7 @@ export function sessionClass(remote: SessionContext): SessionClass {
           if (!busy || this.#lastFrame > previous.at) since = undefined;
           else since = { ...(since ?? previous), most: most && since?.most !== false };
           previous = { at: now, cpuMs };
-          const { busyMs } = jailLimits;
+          const busyMs = jailLimits.busySeconds * 1000;
           if (since && now - since.at >= busyMs && (since.most || cpuMs - since.cpuMs >= busyMs))
             this.#limit("time");
         } catch {
@@ -409,11 +468,12 @@ export function sessionClass(remote: SessionContext): SessionClass {
         } finally {
           reading = false;
         }
-      }, limits.monitorMs);
+      }, constants.monitorMs);
     }
 
     #onExit(exit: JailExit): undefined {
       if (this.#isClosed()) return;
+      this.#ownEnd = true;
       if (exit.limit) return this.#limit(exit.limit);
       if (!this.#firstMessage && exit.code === EXIT_NO_RUNTIME)
         return this.#close(CloseCodes.notFound, "no-runtime");
@@ -459,20 +519,31 @@ export function sessionClass(remote: SessionContext): SessionClass {
         await jail.kill().catch(() => {});
       }
       open.delete(this);
-      if (this.#engine && options.log)
-        options.log({
-          package: this.#engine.id,
-          build: this.#engine.build,
-          worker: this.#worker,
-          ms: Date.now() - this.started,
-          cpuMs: usage.cpuMs,
-          peakMemoryBytes: usage.memoryBytes,
-          bytesUp: this.#bytesUp,
-          bytesDown: this.#bytesDown,
-          code: this.#closeCode,
-          reason: this.#closeReason,
-          stderr: this.#stderr,
-        });
+      if (this.#engine && this.#entry && !this.#refused) this.#log(usage);
+    }
+
+    #log(usage: { cpuMs: number; memoryBytes: number }): void {
+      const engine = this.#engine as Engine;
+      const now = Date.now();
+      const began = this.#began ?? now;
+      // Before its first message a worker has read `initialize` at most, which holds no reader's text.
+      const early = !this.#firstMessage && this.#framesUp <= 1 && this.#ownEnd;
+      remote.log({
+        event: "session",
+        package: engine.id,
+        build: engine.build,
+        worker: this.#worker,
+        waitSeconds: seconds(began - this.#taken),
+        wallSeconds: seconds(now - began),
+        cpuSeconds: seconds(usage.cpuMs),
+        memoryMiB: Math.ceil(usage.memoryBytes / MiB),
+        upBytes: this.#bytesUp,
+        downBytes: this.#bytesDown,
+        code: this.#closeCode,
+        reason: this.#closeReason,
+        stderrBytes: this.#stderrBytes,
+        ...(this.#stderrBytes > 0 && (remote.logStderr || early) ? { stderr: this.#stderr } : {}),
+      });
     }
 
     /** Closes the socket for a deploy or a shutdown. */

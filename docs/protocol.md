@@ -1551,9 +1551,9 @@ closing ends it. Text frames only, no compression.
    `paidia` is not the handshake's version, or with `limits` on version 1, is 4400 `bad-hello`.
 2. **`queued`**, zero or more times while the remote has no room: `{ paidia, queued: n }`, where
    `n` is the worker's place in the line, 1 for the next one in; sent again as it changes.
-3. **`welcome`**, once: `{ paidia, session, resumed, received, limits: { up, down,
-   idleMs, sessionMs, resumeMs, memoryMiB?, cpuSeconds? }, features, source? }`. `up` and `down` are the largest frame
-   each way, in bytes; `features` lists what the remote adds within version 1 (a side sends only
+3. **`welcome`**, once: `{ paidia, session, resumed, received, limits: { upBytes, downBytes,
+   wallSeconds, idleSeconds, resumeSeconds, memoryMiB?, cpuSeconds? }, features, source? }`.
+   `upBytes` and `downBytes` are the largest frame each way; `features` lists what the remote adds within version 1 (a side sends only
    what the other announced); `source` says where the remote's source is (an AGPL service owes
    it to its users).
 4. After the welcome, **every text frame either way is one JSON-RPC message** (§4, §5), as to a
@@ -1566,7 +1566,7 @@ between the hello and the welcome is a protocol error (4400 `protocol`).
 |---|---|---|
 | 1000 | the client ended the worker | |
 | 1001, 4001 | the page went away, or is hidden | |
-| 4002 | the page ended the worker: the remote sent a binary frame, spoke out of turn or chose a protocol the page did not offer, or a message of the page's was over the welcome's `up` limit | |
+| 4002 | the page ended the worker: the remote sent a binary frame, spoke out of turn or chose a protocol the page did not offer, or a message of the page's was over the welcome's `upBytes` | |
 | 1003, 1009 | a binary frame; a frame over the size | |
 | 4400 | a bad or late hello, a message out of turn | `bad-hello`, `late-hello`, `protocol` |
 | 4401 | the ticket is missing, expired or wrong | `ticket` |
@@ -1586,10 +1586,10 @@ handshake's status, and a wrong origin is the commonest setup error. A client th
 
 The remote pings every 25 s and closes a socket that missed two pongs; by default a session ends
 after 10 minutes with no frame either way (4507 `idle`), after 30 minutes in all, and after 60 s
-of more than half a CPU with no frame sent (`busyMs`; both 4507 `time`). Limits an engine asks
+of more than half a CPU with no frame sent (`busySeconds`; both 4507 `time`). Limits an engine asks
 for in `remote.json` are held to the operator's caps, except `pids`: a need above the cap is
-refused (4507 `processes`). A remote closes a worker that writes a frame over `down`, that breaks
-the framing, or that writes too much (4507 `output`). Disk and open-file limits end no session:
+refused (4507 `processes`). A remote closes a worker that writes a frame over `downBytes`, that breaks
+the framing, or that writes too much (4507 `output`). The limits of the disk and of open files end no session:
 a write or an open past them fails inside the jail, and the session goes on (`docs/remote.md`,
 "Limits").
 
@@ -1608,7 +1608,7 @@ files, as a site serves them, and `remote.json`:
   it. A client's `Hello.build` must equal it, or the remote closes 4404.
 - **A worker's `command`** is an argv; `{engine}` in an argument stands for the build's
   directory. `closure` lists the store paths a sandbox binds read-only, each `/nix/store/<hash>-<name>`; an `env` name matches `[A-Za-z_][A-Za-z0-9_]*`, and no argument or value holds a NUL. `limits` (`memoryMiB`,
-  `cpuSeconds`, `wallSeconds`, `idleSeconds`, `busyMs`, `pids`) is what the worker asks for;
+  `cpuSeconds`, `wallSeconds`, `idleSeconds`, `busySeconds`, `pids`, `diskMiB`) is what the worker asks for;
   `pids`, 8 to 2^22, is the processes and threads it needs, and a remote whose cap is lower closes
   4507 `processes` before a jail starts.
 - **`workers[].remote.build`** in the manifest is the sha256 of the worker's own entry in this
@@ -1630,7 +1630,8 @@ an opaque subject the remote's limits count by) and the mac HMAC-SHA-256 over
 `v1.<base64url claims>` with the site's secret. One algorithm and no `alg` field: there is
 nothing for a forger to choose. The remote compares the mac in constant time and checks `aud`
 and `exp`. The ticket goes in the hello, never in a URL, and never in a close reason.
-`signRemoteTicket` and `verifyRemoteTicket` in `packages/protocol/remote.ts` do both.
+`docs/remote.md` ("Tickets") has a signer in Node and in Python, and a ticket to check another
+against; `signRemoteTicket` and `verifyRemoteTicket` of `@paidia/protocol` do both.
 
 ### 8.4 Version 2: lowered limits and maintenance (D93)
 
@@ -1645,10 +1646,9 @@ and a remote that knows only `.1` answers `.1`, whose frames are exactly as befo
   cap changes nothing; one below the floor is raised to it. The operator's configuration
   fails at start when a floor is above its cap.
 - **`welcome.limits`** says what applies: `memoryMiB` and `cpuSeconds` of the jail (version 2
-  only), and, as before, `sessionMs` (the wall clock) and `idleMs`. A page reads them and
+  only), and, as before, `wallSeconds` and `idleSeconds`. A page reads them and
   shows what a run may use.
-- **Maintenance.** While the remote is in maintenance (`maintenance = true` in the NixOS module
-  or `--maintenance` at start, or `paidia remote drain` at run time), a new connection is
+- **Maintenance.** While the remote is in maintenance (`docs/remote.md`), a new connection is
   closed 4503 `maintenance; retry=<seconds>` and
   `GET info` says `maintenance: true`; sessions that run finish. A page tells the reader and,
   where a browser variant fits, uses it. This is not a deploy's end: `4512 draining` closes the
@@ -1663,14 +1663,6 @@ worker's behaviour with every worker through the remote, after two refusals ever
 owes: a hello that is not one (4400) and a build it does not hold (4404). `--engines <dir>`
 starts a remote of its own on loopback over an engines directory and does the same.
 
-`paidia serve [<dir>] --engines <dir> --sandbox bubblewrap|unsafe-process [--origin <origin>]…
-[--listen <host:port>] [--ticket-secret-file <file>] [--seccomp <file>] [--landlock <file>] [--mount <path>]…
-[--bwrap <path>] [--cgroup <dir>]
-[--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--control <socket>]
-[--maintenance]` runs a remote over engines directories on one
-port: the upgrade and `GET /info` are the remote's, every other request is the built directory's
-(none without `<dir>`). `bubblewrap` is the jail (`docs/remote.md`); `unsafe-process` contains
-nothing, so a `--listen` beyond loopback is refused for it alone. The remote's code (`packages/remote`) is
-AGPL-3.0-or-later and not in `@paidia/core`: `--engines` works from this
-repository. With the npm packages, `paidia-remote` of `@paidia/remote` is the same remote, and
-`paidia check --remote <url>` checks a package against it.
+The remote is a program of its own, `paidia-remote` of `@paidia/remote` (AGPL-3.0-or-later, and not
+in `@paidia/core`; `docs/remote.md`): `--engines` starts it with the jail that holds nothing,
+`unsafe-process`, which listens on loopback alone.

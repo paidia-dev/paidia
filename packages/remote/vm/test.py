@@ -5,9 +5,9 @@ import json
 URL = "ws://server/remote/"
 CLIENT = "remote-vm-client"
 SECRET = "--ticket-secret-file /etc/paidia-ticket-secret"
-UNIT_CGROUP = "/sys/fs/cgroup/system.slice/paidia-remote.service"
+UNIT_CGROUP = "/sys/fs/cgroup/system.slice/paidia-remote-main.service"
 PLAYGROUNDS = "@kit@"
-CONTROL = "/run/paidia-remote/control.sock"
+CONTROL = "/run/paidia-remote/main/control.sock"
 REMOTE = "@remote@"
 LANDLOCK = "@landlock@"
 SECCOMP = "@seccomp@"
@@ -31,7 +31,7 @@ def nothing_left(label):
 
 
 start_all()
-server.wait_for_unit("paidia-remote.service")
+server.wait_for_unit("paidia-remote-main.service")
 server.wait_for_unit("paidia-remote-nofilter.service")
 server.wait_for_open_port(8081)
 server.wait_for_open_port(8082)
@@ -47,7 +47,7 @@ with subtest("a jail starts first: the unit's hardening leaves bubblewrap workin
     smoke = results(client, f"{CLIENT} smoke {URL} echo {builds['echo']} server {SECRET}")
     assert smoke[0]["ok"], smoke
     # None of the options the module lists as "do not add" is in the unit.
-    unit = server.succeed("systemctl cat paidia-remote.service")
+    unit = server.succeed("systemctl cat paidia-remote-main.service")
     for option in [
         "ProtectKernelTunables",
         "ProtectProc",
@@ -63,11 +63,10 @@ with subtest("a jail starts first: the unit's hardening leaves bubblewrap workin
     for option in ["CapabilityBoundingSet=", "IPAddressDeny=any", "DynamicUser=true", "DelegateSubgroup=supervisor"]:
         assert option in unit, f"the unit lacks {option}"
 
-with subtest("the start refuses a wrong mount list or limits file, or jails its unit cannot hold; a narrowed list starts"):
-    start = f"{REMOTE} {ENGINES} --sandbox bubblewrap --listen 127.0.0.1:0 --origin https://example.org"
+with subtest("the start refuses a wrong mount list or limits, or jails its unit cannot hold; a narrowed list starts"):
+    start = f"{REMOTE} {ENGINES} --tickets off --listen 127.0.0.1:0 --origin https://example.org"
     server.succeed("ln -sfn / /run/planted")
-    for name, text in [("unknown", '{"perCleint": 4}'), ("negative", '{"jails": -1}'), ("string", '{"caps": {"memoryMiB": "512"}}')]:
-        server.succeed(f"printf '%s' '{text}' > /tmp/limits-{name}.json")
+    server.succeed("""printf '%s' '{"limits": {"perCleint": 4}}' > /tmp/misspelt.json""")
     closures = sorted({
         path
         for directory in ENGINES.split()
@@ -80,22 +79,20 @@ with subtest("the start refuses a wrong mount list or limits file, or jails its 
         ("--mount /nix/store/", 'mounts: "/nix/store/" is not an absolute path written plainly'),
         ("--mount /", 'mounts: "/" is the whole file system'),
         ("--mount @outside@", "is outside the mount list"),
-        ("--limits-file /tmp/limits-unknown.json", "/tmp/limits-unknown.json: perCleint: unexpected key"),
-        ("--limits-file /tmp/limits-negative.json", "/tmp/limits-negative.json: jails:"),
-        ("--limits-file /tmp/limits-string.json", "/tmp/limits-string.json: caps.memoryMiB:"),
+        ("--config /tmp/misspelt.json", "/tmp/misspelt.json: limits.perCleint: unexpected key"),
     ]:
         status, out = server.execute(f"{start} {args} 2>&1")
         print(f"{args}: exit {status}: {out.strip()}")
-        assert status == 1 and says in out and "listening" not in out, (args, status, out)
+        assert status == 1 and says in out and '"event":"start"' not in out, (args, status, out)
     # Under a unit whose TasksMax= is below 8 jails at the cap of 128 and the supervisor's 64.
-    server.succeed("""printf '%s' '{"jails": 8}' > /tmp/limits-tasks.json""")
-    status, out = server.execute(f"systemd-run --wait --pipe --quiet -p TasksMax=500 {start} --limits-file /tmp/limits-tasks.json 2>&1")
+    server.succeed("""printf '%s' '{"limits": {"jails": 8}}' > /tmp/tasks.json""")
+    status, out = server.execute(f"systemd-run --wait --pipe --quiet -p TasksMax=500 {start} --config /tmp/tasks.json 2>&1")
     print(f"TasksMax=500: exit {status}: {out.strip()}")
-    assert status != 0 and "are more than the service's pids.max (500)" in out and "listening" not in out, (status, out)
+    assert status != 0 and "are more than the service's pids.max (500)" in out and '"event":"start"' not in out, (status, out)
     narrowed = " ".join(f"--mount {path}" for path in closures)
     server.succeed(f"systemd-run --unit=narrowed --property=StandardOutput=file:/tmp/narrowed.log --property=StandardError=file:/tmp/narrowed.log {start} {narrowed}")
     try:
-        server.wait_until_succeeds("grep -q '^listening ' /tmp/narrowed.log", timeout=120)
+        server.wait_until_succeeds("grep -q '\"event\":\"start\"' /tmp/narrowed.log", timeout=120)
     finally:
         print(f"a list narrowed to {len(closures)} closure entries: {server.succeed('cat /tmp/narrowed.log; systemctl status narrowed || true')}")
     server.succeed("systemctl stop narrowed")
@@ -120,11 +117,11 @@ with subtest("a hello without a ticket is refused (4401)"):
 server.succeed("systemd-run --unit=listeners @node@ @abstractScript@")
 server.wait_for_open_port(9999)
 host = server.succeed("ip -4 -o addr show dev eth1 | sed -E 's/.* inet ([0-9.]+).*/\\1/'").strip()
-pid = server.succeed("systemctl show -p MainPID --value paidia-remote.service").strip()
+pid = server.succeed("systemctl show -p MainPID --value paidia-remote-main.service").strip()
 closure_size = int(server.succeed("wc -l < @closure@").strip()) + 2
 common = (
     f"--host {host} --port 8081 --outside @outside@ --pid {pid} --abstract jail-test-abstract "
-    f"--closure-size {closure_size} --secrets /etc/paidia-ticket-secret,/run/credentials/paidia-remote.service/ticket-secret"
+    f"--closure-size {closure_size} --secrets /etc/paidia-ticket-secret,/run/credentials/paidia-remote-main.service/ticket-secret"
 )
 
 with subtest("every escape is refused"):
@@ -172,7 +169,7 @@ with subtest("Landlock on this kernel: the remote said nothing at start, and the
     print(f"Landlock ABI {abi}")
     # Linux 6.15 brought ABI 7; the machine runs nixpkgs' default kernel, 6.18.
     assert abi >= 7, abi
-    journal = server.succeed("journalctl -u paidia-remote.service")
+    journal = server.succeed("journalctl -u paidia-remote-main.service")
     assert "Landlock is off" not in journal, journal
     # The second unit's stand-in launcher answers ABI 0: the remote says so once and runs without.
     journal = server.succeed("journalctl -u paidia-remote-nofilter.service")
@@ -264,8 +261,8 @@ with subtest("a crashed supervisor leaves nothing"):
     client.execute(f"({CLIENT} hold {URL} attack {builds['attack']} --jails 3 --seconds 120 {SECRET} > /tmp/hold.log 2>&1 &)")
     client.wait_until_succeeds("grep -q holding /tmp/hold.log")
     server.succeed("pgrep -x bwrap")
-    server.succeed("systemctl kill --kill-whom=main --signal=SIGKILL paidia-remote.service")
-    server.wait_until_succeeds("systemctl is-active paidia-remote.service")
+    server.succeed("systemctl kill --kill-whom=main --signal=SIGKILL paidia-remote-main.service")
+    server.wait_until_succeeds("systemctl is-active paidia-remote-main.service")
     server.wait_for_open_port(8081)
     nothing_left("after the supervisor was killed")
     # And it starts a jail again.
@@ -281,23 +278,53 @@ with subtest("a page lowers its limits (wire .2), never raises them, and never g
     # The unit gives a jail 1024 MiB by default, caps at 4096 and floors at 64 (modules/dev/remote-vm.nix).
     assert applied({})["memoryMiB"] == 1024
     lowered = applied({"memoryMiB": 128, "wallSeconds": 20})
-    assert lowered["memoryMiB"] == 128 and lowered["sessionMs"] == 20000, lowered
+    assert lowered["memoryMiB"] == 128 and lowered["wallSeconds"] == 20, lowered
     assert applied({"memoryMiB": 8192})["memoryMiB"] == 1024, "a page raised a limit"
     assert applied({"memoryMiB": 16})["memoryMiB"] == 64, "a page went below the floor"
 
-with subtest("maintenance: a drain refuses new sessions (4503) and a resume takes them again"):
-    status = server.succeed(f"{PLAYGROUNDS} remote status --socket {CONTROL}")
-    assert "serving" in status, status
-    assert json.loads(client.succeed("curl -sf http://server/remote/info")).get("maintenance") is None
-    server.succeed(f"{PLAYGROUNDS} remote drain --socket {CONTROL}")
-    assert "maintenance" in server.succeed(f"{PLAYGROUNDS} remote status --socket {CONTROL}")
+with subtest("the operator's commands, as docs/remote.md writes them"):
+    # Two instances run here, so the command asks which.
+    status, out = server.execute("paidia-remote status 2>&1")
+    assert status == 1 and "/run/paidia-remote/nofilter/control.sock" in out, (status, out)
+    main = f"--socket {CONTROL}"
+
+    def state():
+        return json.loads(server.succeed(f"paidia-remote status --json {main}"))
+
+    before = state()
+    print(before)
+    assert not before["maintenance"] and before["running"] == 0 and before["limits"]["jails"] == 4, before
+    # The supervisor was killed above: it counts since its start.
+    assert before["refused"] == {}, before
+    info = json.loads(client.succeed("curl -sf http://server/remote/info"))
+    assert info.get("maintenance") is None and info["source"] == "https://example.org/source", info
+    server.succeed(f"paidia-remote maintenance on {main}")
     client.wait_until_succeeds("curl -sf http://server/remote/info | grep -q '\"maintenance\":true'")
     refused = results(client, f"{CLIENT} origin {URL} echo {builds['echo']} server {SECRET}")
     assert refused[0]["closed"] == {"code": 4503, "reason": "maintenance; retry=30"}, refused
+    assert state()["refused"] == {"maintenance": 1}, state()
     # The socket is the service user's alone.
     mode = server.succeed(f"stat -c %a {CONTROL}").strip()
     assert mode == "600", mode
-    server.succeed(f"{PLAYGROUNDS} remote resume --socket {CONTROL}")
-    server.wait_until_succeeds(f"{PLAYGROUNDS} remote status --socket {CONTROL} | grep -q serving")
+    server.succeed(f"paidia-remote maintenance off {main}")
     again = results(client, f"{CLIENT} smoke {URL} echo {builds['echo']} server {SECRET}")
     assert again[0]["ok"], again
+
+with subtest("a drain waits for the sessions: 1 when the time is up, 0 when none is left"):
+    client.execute(f"({CLIENT} hold {URL} attack {builds['attack']} --jails 2 --seconds 120 {SECRET} > /tmp/drain.log 2>&1 &)")
+    client.wait_until_succeeds("grep -q holding /tmp/drain.log")
+    assert state()["running"] == 2
+    status, out = server.execute(f"paidia-remote drain --wait-seconds 2 {main}")
+    assert status == 1 and "ended 2 sessions" in out, (status, out)
+    assert server.succeed(f"paidia-remote drain {main}").strip() == "no session is left"
+    nothing_left("after a drain")
+
+with subtest("the log: every line is an event with its time, from the start to the stop"):
+    server.succeed("systemctl stop paidia-remote-main.service")
+    lines = server.succeed("journalctl -u paidia-remote-main.service -t paidia-remote -o cat").splitlines()
+    events = [json.loads(line) for line in lines]
+    assert all(line.keys() >= {"event", "time"} for line in events), events
+    seen = {line["event"] for line in events}
+    assert {"start", "refused", "session", "stop"} <= seen, seen
+    # What the hostile engine printed is not kept.
+    assert not [line for line in events if "stderr" in line and line["code"] != 4500], events

@@ -5,21 +5,37 @@
  * sandbox that contains nothing (`unsafe`) it listens on loopback only and
  * makes its own ticket secret, so that only a holder of the secret may start
  * a worker. Requests the remote does not answer go to `fallback`, so that
- * a built directory can be served beside the engines (`paidia serve
- * --engines`, docs/plan.md D71).
+ * a site can be served beside the engines (`paidia-remote --site`, ./site.ts): its pages get
+ * tickets of that secret, in a browser that brought the key the command printed.
  */
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { signRemoteTicket } from "../protocol/index.ts";
-import { isLoopbackHost } from "./address.ts";
+import { isLoopbackAddress } from "./address.ts";
 import { type Control, listenControl } from "./control.ts";
-import { type Remote, type RemoteOptions, requestPath, serveEngines } from "./server.ts";
+import type { Constants } from "./limits.ts";
+import { logTo, seconds } from "./log.ts";
+import {
+  type Remote,
+  type RemoteOptions,
+  requestPath,
+  serveWith,
+  type Tickets,
+  VERSION,
+} from "./server.ts";
+import { TICKETS_UNSAID } from "./settings.ts";
+import { SITE_REMOTE_PATH, type Site, siteHandler } from "./site.ts";
 
-export interface ListenOptions extends Omit<RemoteOptions, "audience"> {
+export interface ListenOptions extends Omit<RemoteOptions, "publicUrl" | "tickets"> {
+  /**
+   * Who may start an engine (`RemoteOptions.tickets`). Left out only with a jail that holds
+   * nothing (`unsafeProcess`), which then makes a secret of its own: `Listening.secret`.
+   */
+  tickets?: Tickets | "off";
   /**
    * The URL readers reach this remote at (`wss://run.example.org/`), when a
-   * proxy stands in front: a ticket's audience. Default: the listen address.
+   * proxy stands in front: what a ticket's `aud` must equal. Default: the listen address.
    */
   publicUrl?: string;
   /** The address to listen on (default `127.0.0.1`). */
@@ -27,17 +43,17 @@ export interface ListenOptions extends Omit<RemoteOptions, "audience"> {
   /** The port (default 0: one the system picks). */
   port?: number;
   /**
-   * The path of the control socket (`paidia remote status | drain | resume`,
-   * ./control.ts): a Unix socket made with mode 0600. Default: none.
+   * The path of the control socket (`paidia-remote status`, ./control.ts): a Unix socket made
+   * with mode 0600. Default: none.
    */
-  control?: string;
+  controlSocket?: string;
   /** Answers every HTTP request that is not the remote's own (default: 404). */
   fallback?: (request: IncomingMessage, response: ServerResponse) => void;
 }
 
 export interface Listening {
   remote: Remote;
-  /** `ws://127.0.0.1:<port>/`: the remote's own URL, and a ticket's audience. */
+  /** Where it listens: `ws://127.0.0.1:<port>/`. */
   url: string;
   /** The ticket secret: given, or made at start for an unsafe sandbox. */
   secret: Uint8Array | undefined;
@@ -46,16 +62,42 @@ export interface Listening {
   close(): Promise<void>;
 }
 
-export async function listen(options: ListenOptions): Promise<Listening> {
+/** A remote on a port of its own. */
+export const listen = (options: ListenOptions): Promise<Listening> => listenWith(options, {});
+
+/** What only this package's own command and tests ask for. */
+export interface Inner {
+  /** Some of the constants with another number: for the tests. */
+  constants?: Partial<Constants>;
+  /** A built site to serve beside the remote (./site.ts); the remote is then under `/remote/`. */
+  site?: Site;
+}
+
+/** `listen`, with what the command and the tests ask for besides. */
+export async function listenWith(
+  options: ListenOptions,
+  { constants = {}, site }: Inner,
+): Promise<Listening> {
+  const began = Date.now();
   const host = options.host ?? "127.0.0.1";
-  const { sandbox, fallback, publicUrl, control: controlPath, ...remoteOptions } = options;
-  if (sandbox.unsafe && !isLoopbackHost(host))
+  const { sandbox, publicUrl, controlSocket: controlPath, ...remoteOptions } = options;
+  const path = site === undefined ? (options.path ?? "/") : SITE_REMOTE_PATH;
+  const loopback = host === "localhost" || isLoopbackAddress(host);
+  if (sandbox.unsafe && !loopback)
     throw new Error(
-      `the ${sandbox.name} sandbox listens on loopback only, not on ${host}: it contains nothing`,
+      `the ${sandbox.name} jail listens on loopback only, not on ${host}: it contains nothing`,
     );
-  const tickets =
+  if (site !== undefined && !loopback)
+    throw new Error(
+      `a site is served on loopback only, not on ${host}: it is for this machine's own browser`,
+    );
+  const tickets: Tickets | "off" | undefined =
     options.tickets ??
-    (sandbox.unsafe ? { secret: new Uint8Array(randomBytes(32)), required: true } : undefined);
+    (sandbox.unsafe || site !== undefined
+      ? { secret: new Uint8Array(randomBytes(32)) }
+      : undefined);
+  if (tickets === undefined) throw new Error(TICKETS_UNSAID);
+  const signing = tickets === "off" ? undefined : tickets;
   const server = createServer();
   server.headersTimeout = 10_000;
   await new Promise<void>((resolve, reject) => {
@@ -63,15 +105,34 @@ export async function listen(options: ListenOptions): Promise<Listening> {
     server.listen(options.port ?? 0, host, resolve);
   });
   const { port } = server.address() as AddressInfo;
-  const url = `ws://${host.includes(":") ? `[${host}]` : host}:${port}${options.path ?? "/"}`;
-  let remote: Remote;
-  try {
-    remote = await serveEngines({
-      ...remoteOptions,
-      sandbox,
-      ...(tickets ? { tickets } : {}),
+  const own = `${host.includes(":") ? `[${host}]` : host}:${port}`;
+  const url = `ws://${own}${path}`;
+  const ticket: Listening["ticket"] = async ({ subject, ttlSeconds = 60 } = {}) => {
+    if (!signing) throw new Error("this remote has no ticket secret");
+    return signRemoteTicket(signing.secret, {
+      ttlSeconds,
       audience: publicUrl ?? url,
+      ...(subject === undefined ? {} : { subject }),
     });
+  };
+  let remote: Remote;
+  let fallback = options.fallback;
+  try {
+    if (site !== undefined) fallback = await siteHandler(site, port, signing && (() => ticket()));
+    remote = await serveWith(
+      {
+        ...remoteOptions,
+        path,
+        origins: [
+          ...options.origins,
+          ...(site === undefined ? [] : [`http://${own}`, `http://localhost:${port}`]),
+        ],
+        sandbox,
+        tickets,
+        publicUrl: publicUrl ?? url,
+      },
+      constants,
+    );
   } catch (error) {
     await new Promise((closed) => server.close(closed));
     throw error;
@@ -121,23 +182,31 @@ export async function listen(options: ListenOptions): Promise<Listening> {
     if (socket.writable) socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
     else socket.destroy();
   });
+  const log = logTo(options.log);
+  const { limits, maintenance } = remote.status();
+  log({
+    event: "start",
+    version: VERSION,
+    listen: url,
+    publicUrl: publicUrl ?? url,
+    jail: sandbox.name,
+    tickets: signing === undefined ? "off" : signing.required === false ? "optional" : "required",
+    maintenance,
+    engines: remote.engines(),
+    jails: limits.jails,
+    totalMemoryMiB: limits.totalMemoryMiB,
+  });
   return {
     remote,
     url,
-    secret: tickets?.secret,
-    ticket: async (ticketOptions = {}) => {
-      if (!tickets) throw new Error("this remote has no ticket secret");
-      return signRemoteTicket(tickets.secret, {
-        ttlSeconds: ticketOptions.ttlSeconds ?? 60,
-        audience: publicUrl ?? url,
-        ...(ticketOptions.subject === undefined ? {} : { subject: ticketOptions.subject }),
-      });
-    },
+    secret: signing?.secret,
+    ticket,
     close: async () => {
       await controlSocket?.close();
       await remote.close();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      log({ event: "stop", wallSeconds: seconds(Date.now() - began) });
     },
   };
 }

@@ -11,7 +11,7 @@ the page's own text without asking) is in `docs/sandbox.md`, "Running on a remot
 page may ask for. A page with marked playgrounds starts a session for each reader who scrolls to
 one: size the limits for it. The page needs the remote's address in its `connect-src`
 (`docs/hosts.md`, "A remote behind the proxy") and a `ticket` function that returns a fresh
-ticket from the site's own server for each worker.
+ticket from the site's own server for each worker ([Tickets](#tickets)).
 
 ## What you are taking on
 
@@ -30,6 +30,48 @@ So:
   release.
 - Do not start it on a host that runs other people's workloads without a VM between.
 - gVisor, which puts a second kernel between a jail and yours, is planned (D71, S5) and not built.
+
+## Try it on your machine
+
+One command serves a built site and its engines, and gives the site's pages their tickets.
+`paidia` is the command of `@paidia/core`, `paidia-remote` that of `@paidia/remote`:
+
+```sh
+paidia engines my-language engines        # a built language package, written as an engine
+paidia-remote engines --site dist --jail unsafe-process
+```
+
+It prints `site http://127.0.0.1:8081/remote/enter?key=…`: open that. The key gives your browser a
+cookie and leads on to the site. The remote answers at `/remote/`, and `GET /remote/ticket` returns
+a ticket, as your backend will later, but only to a browser with that cookie: reaching the port is
+not enough, since every account and program of the machine can. A browser sends a cookie to every
+port of the machine, so open no page of somebody else's from another port in it meanwhile. In the
+site's script:
+
+```js
+const base = `${location.host}/remote/`;
+configure({
+  remotes: {
+    run: {
+      url: location.protocol === "https:" ? `wss://${base}` : `ws://${base}`,
+      ticket: () => fetch("/remote/ticket").then((response) => response.text()),
+    },
+  },
+});
+```
+
+`--jail unsafe-process` holds nothing: an engine is a plain process with your rights. So it
+listens on loopback only and takes no proxy: a connection with `X-Forwarded-For` or `Forwarded`,
+or with a `Host` that is not this machine, is refused (403), and so is such a request for the
+site's files or a ticket. Only `/remote/info` answers it too: the version, the engines and where
+the source is. It wants a ticket of everyone, and prints the secret that signs them for a program
+that starts it (`listening <url>`, then `secret <hex>`); with `--stop-on-stdin-close` it ends when
+that program does. Its welcome states no `memoryMiB` or `cpuSeconds`, as nothing enforces them.
+With the jail (below), leave the option out.
+
+Ctrl-C stops it once the sessions have finished, or after `stopSeconds`; a second Ctrl-C ends
+them at once. Its engines end with it, unless it is killed with a signal it cannot answer
+(`kill -9`): then one that is busy runs on, with your rights.
 
 ## Requirements
 
@@ -58,15 +100,17 @@ So:
       modules = [
         paidia.nixosModules.default
         ({ pkgs, ... }: {
-          services.paidia-remote = {
-            enable = true;
-            engines = [
-              (paidia.lib.mkRemoteEngines pkgs [
-                my-language.packages.${pkgs.stdenv.hostPlatform.system}.default
-              ])
-            ];
-            origins = [ "https://example.org" ];
-            publicUrl = "wss://example.org/remote/";
+          services.paidia-remote.instances.main = {
+            settings = {
+              engines = [
+                (paidia.lib.mkRemoteEngines pkgs [
+                  my-language.packages.${pkgs.stdenv.hostPlatform.system}.default
+                ])
+              ];
+              origins = [ "https://example.org" ];
+              publicUrl = "wss://example.org/remote/";
+              limits.sessionsPerClient = 4;
+            };
             ticketSecretFile = "/var/lib/secrets/paidia-ticket";   # openssl rand -hex 32
             nginx.virtualHost = "example.org";
           };
@@ -77,57 +121,246 @@ So:
 }
 ```
 
+**`settings` is the remote's settings file** ([Settings](#settings)), key for key. The build checks
+it with the program itself, so a misspelt key, a number out of its range or tickets without
+`publicUrl` fail there and not on the machine. `origins` must be said: `[ ]` serves no page. The
+module's `trustedProxies` are this machine's own addresses, for the proxy in front. The file is at
+`/etc/paidia-remote/<name>.json` to look at. The secrets' files are
+options beside `settings` (`ticketSecretFile`, `previousTicketSecretFile`), because systemd hands
+them to the unit's user; the control socket is the module's.
+
 `engines` takes directories of `<id>.<build>/` from anywhere. `mkRemoteEngines` writes one
 from built packages: a hosted worker runs the package's own browser build under Node, a native
 one (`remote` of `lib.mkLanguage`, below) its own command. A package built otherwise writes its
 own with `paidia engines` and lists its closure (`--closure`). Several directories may be
 listed, so the old build stays while a site switches.
 
-The module runs the service as a `DynamicUser` with no capabilities, a read-only system and a
-private `/tmp`, `IPAddressDeny=any` (only `allowFrom` is reachable), `Delegate=` with
-`DelegateSubgroup=supervisor`, and `MemoryMax`, `TasksMax` and `CPUWeight` for the jails
-together (`memoryMax`, `tasksMax`, `cpuWeight`). `tasksMax` is 8192, or what `limits.jails` jails
-at `limits.caps.pids` and the supervisor's 64 need when that is more; a lower one set with
-`limits.jails` fails the evaluation. It leaves out the hardening that bubblewrap
-cannot live with (`modules/_remote/service.nix` lists it); do not add it, and expect
-`checks.remote-vm` to fail when you do. `nginx.virtualHost` adds the proxy location below.
+**An instance is whole.** Each `instances.<name>` is a unit of its own, `paidia-remote-<name>`, with
+its own engines, origins, secret and limits; a second site on the machine is a second instance on
+another `settings.listen`. The options beside `settings` are the unit's:
 
-Options: `listen` (default `127.0.0.1:8081`), `trustedProxies` (CIDRs whose `X-Forwarded-For`
-is believed; loopback by default), `limits` (below), `mounts` (where a jail may mount its closure
-from, below), `maintenance` (start refusing new sessions), `extraInstances` (more instances of the
-service on other addresses).
+| Option | Default | What it is |
+|---|---|---|
+| `memoryMax` | 75 % of the machine, divided by the number of instances | `MemoryMax=`, for all its jails together |
+| `tasksMax` | 8192, or what `limits.jails` jails at `limits.caps.pids` and the supervisor's 64 need | `TasksMax=`; one that is too small for `limits.jails` fails the evaluation |
+| `cpuWeight` | 50 | `CPUWeight=`, against the machine's other services (100) |
+| `allowFrom` | `localhost` | `IPAddressAllow=`: the proxy's address; everything else is denied |
+| `nginx.virtualHost`, `nginx.path` | none, `/remote/` | adds the proxy location below |
+
+The module runs the service as a `DynamicUser` with no capabilities, a read-only system, a
+private `/tmp`, `IPAddressDeny=any`, and `Delegate=` with `DelegateSubgroup=supervisor`. It leaves
+out the hardening that bubblewrap cannot live with (`modules/_remote/service.nix` lists it); do not
+add it, and expect `checks.remote-vm` to fail when you do. `paidia-remote` is on the machine's path.
 
 ## Without NixOS
 
-`paidia serve` (the framework's CLI) is the built site and the remote on one port;
-`paidia-remote` (`packages.remote`) is the remote alone. Both are the same program:
+`paidia-remote` is `packages.remote` of the flake, or the npm package `@paidia/remote`:
 
 ```sh
-paidia-remote engines/ --sandbox bubblewrap --seccomp seccomp.bpf \
-  --listen 127.0.0.1:8081 --origin https://example.org \
-  --public-url wss://example.org/remote/ --ticket-secret-file ticket-secret \
-  --trusted-proxy 127.0.0.1/32
+paidia-remote --config remote.json --check-config   # says what is wrong, and ends
+paidia-remote --config remote.json
 ```
 
-It needs `bwrap` (bubblewrap 0.13 or later) and the seccomp filter (`packages.remote-seccomp`,
-built from `packages/remote/jail/seccomp-gen.c` with libseccomp), and the Landlock launcher
-(`--landlock <file>` or `PAIDIA_LANDLOCK`; `packages.remote-landlock`, or
-`cc -O2 -static packages/remote/jail/landlock-exec.c -o landlock-exec`); without either it does not
-start. On a kernel without Landlock it says so once at start and the jails run without it. Run it as an unprivileged
-user whose cgroup it may divide: under systemd, a unit with `Delegate=memory pids cpu`,
-`DelegateSubgroup=supervisor`, and no hardening that blocks namespaces (the list in
-`modules/_remote/service.nix`). The command works out which cgroup is its own, moves itself
-into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; before its first jail it
-removes any `jail-*` left by a crashed predecessor.
+```json
+{
+  "engines": ["/srv/engines"],
+  "origins": ["https://example.org"],
+  "publicUrl": "wss://example.org/remote/",
+  "ticketSecretFile": "/etc/paidia/ticket-secret",
+  "trustedProxies": ["127.0.0.1/32"],
+  "controlSocket": "/run/paidia-remote/main/control.sock",
+  "limits": { "sessionsPerClient": 4 }
+}
+```
 
-`--sandbox unsafe-process` runs a plain process: it contains nothing, so it listens on
-loopback only and is for developing against the wire. It takes no proxy: a request with
-`X-Forwarded-For` or `Forwarded` is refused (403), and `--trusted-proxy` stops the start, because
-a proxy on the same machine would make every client look like loopback. Its welcome states no
-`memoryMiB` or `cpuSeconds`, as nothing enforces them.
+It needs `bwrap` (bubblewrap 0.13 or later), the seccomp filter (`packages.remote-seccomp`,
+built from `packages/remote/jail/seccomp-gen.c` with libseccomp), and the Landlock launcher
+(`packages.remote-landlock`, or `cc -O2 -static packages/remote/jail/landlock-exec.c -o
+landlock-exec`); `packages.remote` brings the three, and without one it does not start. Run it as an
+unprivileged user whose cgroup it may divide: under systemd, a unit with `Delegate=memory pids cpu`,
+`DelegateSubgroup=supervisor`, `TimeoutStopSec=` above `stopSeconds`, and no hardening that blocks
+namespaces (the list in `modules/_remote/service.nix`). The command works out which cgroup is its
+own, moves itself into a `supervisor` leaf, and makes `jail-<id>` siblings for the jails; before its
+first jail it removes any `jail-*` left by a crashed predecessor.
 
 No check runs a remote outside NixOS: `checks.remote-vm` (below) starts the NixOS module. The
 commands and the unit above follow what the module sets, untested on other distributions.
+
+## Settings
+
+The settings are one JSON object, in the file that `--config` names. Most have an option of the
+command too: an option wins over the file, and an option given several times replaces the file's
+list. A key that is not in the table, or a value of the wrong kind, stops the start before a socket
+opens, naming the file and the key (`remote.json: limits.perCleint: unexpected key`).
+
+<!-- settings:begin (printed by packages/remote/docs-gen.ts from packages/remote/settings.ts) -->
+
+| Setting | Option | Default | What it is |
+|---|---|---|---|
+| `engines` | the command's words | none: at least one is needed | The directories of engines (`paidia engines`), each holding `<id>.<build>/`. |
+| `origins` | `--origin`, repeated | none: every page is refused | The origins of the pages that may connect, to the character (`https://example.org`). |
+| `listen` | `--listen` | `127.0.0.1:8081` | Where to listen: an IP address or `localhost`, and a port. Port 0 is one the system picks. |
+| `publicUrl` | `--public-url` | the address it listens on | The URL the pages connect to (`wss://example.org/remote/`). A ticket's `aud` must equal it to the character, so tickets need it behind a proxy (`trustedProxies`) and where it listens on every address (`0.0.0.0`). |
+| `tickets` | `--tickets` | `required` with `ticketSecretFile`; without it the start fails | `required`: only a reader with a ticket starts an engine. `optional`: one without a ticket may too. `off`: anyone may; an open remote is something you write down. |
+| `ticketSecretFile` | `--ticket-secret-file` | none | The file with the secret that signs the tickets: at least 32 bytes as hex, one newline at most after them. |
+| `previousTicketSecretFile` | `--previous-ticket-secret-file` | none | A second secret whose tickets are good too, while a site moves from it to the new one. |
+| `trustedProxies` | `--trusted-proxy`, repeated | none | The addresses of the proxies in front, as ranges (`127.0.0.1/32`): their `X-Forwarded-For` says who the reader is. |
+| `mounts` | `--mount`, repeated | `/nix/store` | The host's directories an engine's closure may come from, read-only in its jail. Absolute, and no symlink. |
+| `source` | `--source` | this repository | Where the source of this remote is, which it tells its users. Set it if you changed the program (section 13 of the AGPL). |
+| `controlSocket` | `--control-socket` | none | The Unix socket (mode 0600) that `status`, `maintenance` and `drain` of this command talk to. |
+| `maintenance` | `--maintenance` | `false` | Start in maintenance: new sessions are refused, with the time to try again. |
+| `stopSeconds` | `--stop-seconds` | `5` | How long the sessions may finish after SIGTERM before they are ended. A second signal ends them at once. |
+| `logStderr` | `--log-stderr` | `false` | Keep in the log what each engine writes to stderr, up to 4 KiB a session. It can quote a reader's program. |
+| `jail` | `--jail` | `bubblewrap` | What holds an engine. `unsafe-process` holds nothing: a plain process with your rights, for trying an engine on your own machine. It listens on loopback only, and prints a ticket secret of its own. |
+| `seccomp` | `--seccomp` | `$PAIDIA_SECCOMP` | The jail's seccomp filter. The Nix package brings it. |
+| `landlock` | `--landlock` | `$PAIDIA_LANDLOCK` | The jail's Landlock launcher. The Nix package brings it. |
+| `bwrap` | `--bwrap` | `$PAIDIA_BWRAP`, else `bwrap` on the path | The bubblewrap program. |
+| `cgroup` | `--cgroup` | the one the service was given (`Delegate=yes`) | The cgroup that holds the jails. |
+| `limits` |  | below | How much one reader, one jail and the whole machine may use. |
+
+<!-- settings:end -->
+
+## Tickets
+
+A ticket is what lets one reader start engines: your backend signs it, the page passes it on, the
+remote checks it. Without tickets anyone may use the machine, since a script can send any `Origin`;
+that is `tickets: "off"`, and you write it down or the remote does not start.
+
+**The secret** is a file with at least 32 bytes as hex (`openssl rand -hex 32`), one newline at
+most after them; anything else stops the start, naming the file and quoting none of it. The remote
+and your backend hold the same file.
+
+**A ticket** is `v1.<claims>.<mac>`, both parts base64url without padding. In Node:
+
+```js
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+const key = Buffer.from(readFileSync(process.env.TICKET_SECRET_FILE, "utf8").trim(), "hex");
+
+export function ticketFor(reader) {
+  const claims = { exp: Math.floor(Date.now() / 1000) + 60, aud: process.env.REMOTE_URL, sub: reader };
+  const body = `v1.${Buffer.from(JSON.stringify(claims)).toString("base64url")}`;
+  return `${body}.${createHmac("sha256", key).update(body).digest("base64url")}`;
+}
+```
+
+In Python:
+
+```python
+import base64, hashlib, hmac, json, os, time
+
+key = bytes.fromhex(open(os.environ["TICKET_SECRET_FILE"]).read().strip())
+base64url = lambda data: base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+def ticket_for(reader):
+    claims = {"exp": int(time.time()) + 60, "aud": os.environ["REMOTE_URL"], "sub": reader}
+    body = "v1." + base64url(json.dumps(claims).encode())
+    return body + "." + base64url(hmac.new(key, body.encode(), hashlib.sha256).digest())
+```
+
+In TypeScript, `signRemoteTicket` of `@paidia/protocol` does the same.
+
+- **The key is the bytes** that the hex stands for, not its text.
+- **`aud`** is the remote's `publicUrl` to the character, the slash at the end included. One
+  remote's ticket opens no other.
+- **`exp`** is in Unix seconds, at most 300 ahead. A ticket is for starting: one minute is plenty,
+  and a session outlives it.
+- **`sub`** is any word that is the same for one reader and different for another: a hash of their
+  account, say. Always give one. The limits count by it (`sessionsPerClient`, `startsPerMinute`);
+  without it they count by address, and a school or an office behind one address shares 8 sessions
+  and 30 starts a minute.
+
+To check an implementation in another language: the secret
+`000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` and the claims
+`{"exp":1767225600,"aud":"wss://example.org/remote/","sub":"reader-1"}`, exactly these bytes, give
+
+```text
+v1.eyJleHAiOjE3NjcyMjU2MDAsImF1ZCI6IndzczovL2V4YW1wbGUub3JnL3JlbW90ZS8iLCJzdWIiOiJyZWFkZXItMSJ9.7rbnW6haypdJMrUvkFkO2Ik_54yoi3KF3VPx2kvoc78
+```
+
+Serve it to your own pages only, never cached: to a reader whom your backend knows by its own
+session, with `Cache-Control: no-store` and `Cross-Origin-Resource-Policy: same-origin`, and with no
+CORS header, so that no other site's page reads one. The page asks for a new one for each worker it
+starts.
+
+**To change the secret** without turning anyone away:
+
+1. Keep the old file, and make the new one beside it.
+2. Give the remote both: `ticketSecretFile` is the new, `previousTicketSecretFile` the old.
+   Restart it. Tickets of both are good.
+3. Give your backend the new one.
+4. Five minutes later no old ticket is alive: take `previousTicketSecretFile` out and restart.
+
+If the old secret leaked, leave it out in step 2: who still has an old ticket is refused once.
+
+## Limits
+
+`limits` in the settings file. Each is a whole number with its unit in its name.
+
+<!-- limits:begin (printed by packages/remote/docs-gen.ts from packages/remote/limits.ts) -->
+
+| Limit | Default | What it is |
+|---|---|---|
+| `jails` | twice the CPUs, or fewer where the memory or the tasks of the service hold fewer | How many jails run at once. |
+| `totalMemoryMiB` | `jails` times `defaults.memoryMiB` | The memory that the running jails may be promised together. A jail that asks for more than all of it runs alone. |
+| `sessionsPerClient` | 8 | How many sessions one reader has, running and waiting. A reader is a ticket's `sub`, else an address (an IPv6 /64). |
+| `startsPerMinute` | 30 | How many sessions one reader starts in a minute. |
+| `queuePlaces` | 16 | How many sessions wait for a jail when all are taken. 0: none waits. |
+| `queueSeconds` | 20 | How long one of them waits before it is refused. |
+| `maintenanceRetrySeconds` | 30 | When a page that is refused in maintenance is told to try again. |
+
+<!-- limits:end -->
+
+One jail has these, each under three keys: `defaults` is what an engine gets that asks for nothing,
+`caps` the most one may ask for (in its `remote.json`), `floors` the least a page may lower it to.
+
+<!-- jail-limits:begin (printed by packages/remote/docs-gen.ts from packages/remote/limits.ts) -->
+
+| Limit | `defaults` | `caps` | What it is |
+|---|---|---|---|
+| `memoryMiB` | 512 | 4096 | The memory of the jail, with what it writes to `/work` and `/tmp`; no swap. |
+| `cpuSeconds` | 300 | 3600 | The CPU time of the session, on one CPU. |
+| `wallSeconds` | 1800 | 7200 | How long the session lasts. |
+| `idleSeconds` | 600 | 3600 | How long it lasts with no message either way. |
+| `busySeconds` | 60 | 600 | How long it may use more than half a CPU and send nothing. Where the machine is short of CPUs: how much CPU time, while it always wants more. |
+| `pids` | 128 | 128 | The processes and threads. An engine that states a need above the cap is refused, not cut. |
+| `diskMiB` | 64 | 1024 | The size of `/work`, and of the largest file. What is written there counts as memory. |
+
+<!-- jail-limits:end -->
+
+```json
+{ "limits": { "caps": { "memoryMiB": 2048 }, "floors": { "memoryMiB": 64, "cpuSeconds": 2 } } }
+```
+
+A jail that crosses a limit is ended from outside, and the page is told which: close code 4507 with
+the word `memory`, `cpu`, `processes`, `time` (`wallSeconds` and `busySeconds`), `idle` or `output`.
+Two end nothing, and the write or the open fails inside the jail: the disk, and 256 open files. An
+engine that needs more processes than `caps.pids` is refused before a jail starts (4507
+`processes`), since fewer would fail inside it, and the start warns of each such engine.
+
+**What is fixed.** A page sends messages of at most 1 MiB, 100 a second, and gets ones of at most
+4 MiB. Output over 1 MiB a second for 5 seconds, or over 32 MiB in one, ends the session
+(`output`). `/tmp` in a jail is 16 MiB. A hello comes within 5 seconds of the connection, and an
+address has 8 connections with none, all addresses together 256.
+
+**What a page may ask for.** A page (`configure({ remotes: { run: { limits } } })`, keys
+`memoryMiB`, `cpuSeconds`, `wallSeconds`, `idleSeconds`) may lower a jail's limit, never raise one,
+and never below the floor: each is `max(floor, min(page, engine, cap))`. The welcome says what
+applies. A floor above its cap stops the start, naming both.
+
+**What runs at once.** `jails` is by default the lesser of twice the CPUs and the memory over
+`defaults.memoryMiB`, never more than the service's `MemoryMax=` allows or its `TasksMax=` holds at
+`caps.pids` each. The running jails may be promised `totalMemoryMiB` together: a jail that asks for
+two defaults takes two places, and a session that would not fit waits in line, in order. If you set
+`jails`, `defaults.memoryMiB` or `totalMemoryMiB` higher than `MemoryMax=` holds, the unit's limit
+and not the jail's ends a process, with no word for the page. A `jails` whose tasks are more than
+`TasksMax=` stops the start, naming both.
+
+**One role on the remote.** A page may place only some roles of a package here (`roles: ["lsp"]`,
+`docs/sandbox.md`): the remote sees one hello per worker, as always. A worker for the language
+server connects when the reader agrees to send their code there for checking, which can be before
+they run anything.
 
 ## Native engines
 
@@ -147,7 +380,7 @@ Nothing changes for the operator but what the closure holds, and what to expect 
 - **Size the limits for the toolchain.** A compiler or a prover needs memory and CPU a hosted worker does not:
   an entry's `limits` ask for what it needs (the operator's caps still win), `startMs` gives a cold
   start its own patience.
-- **Native code is why the jail matters.** Never run an engine without it: `--sandbox
+- **Native code is why the jail matters.** Never run an engine without it: `--jail
   unsafe-process` stays loopback-only, behind a ticket secret and a `Host` check, for tests.
 
 ## The proxy
@@ -158,7 +391,7 @@ one, and `X-Forwarded-For`. A proxy must:
 - upgrade WebSockets (`Upgrade` and `Connection`), with `HTTP/1.1` upstream;
 - **drop `Cookie`**: the remote reads none, and the site's must not reach it;
 - set `X-Forwarded-For` to the client's address as the proxy saw it, never one the client sent
-  (a remote believes it only from `--trusted-proxy`);
+  (a remote believes it only from `trustedProxies`);
 - not buffer, and keep a read timeout above the remote's 25 s ping.
 
 The rules for nginx and Caddy are in `docs/hosts.md`. The module's `nginx.virtualHost` writes
@@ -177,8 +410,7 @@ One per connection, made for the session and gone with it. bubblewrap makes:
   sockets or other store paths is there;
 - no capabilities, `no_new_privs`, a session of its own, and `--die-with-parent`.
 
-**The mount list** is yours: `mounts` of the module, `--mount <path>` (repeated) of
-`paidia-remote`, `mounts` of `serveEngines()`. It names the host paths a jail may mount read-only
+**The mount list** is yours: `mounts`. It names the host paths a jail may mount read-only
 from, `/nix/store` by default. An engine whose closure entry resolves anywhere else is refused at
 start, naming the entry, so a list narrowed to the toolchains you vetted refuses every other
 engine. Each entry is an absolute path written plainly (no `.`, `..`, doubled or trailing `/`),
@@ -196,7 +428,7 @@ kernel lacks; it also refuses TCP (ABI 4) and UDP (ABI 10), and signals and abst
 outside the jail (ABI 6). Landlock holds where the mounts would not: the jail cannot write its own `/proc`
 files (`/proc/self/comm`, `/proc/self/attr`), list its root and store directory, or signal its
 first process, and should a bug undo a mount, the ruleset still names the same paths. On a kernel
-without Landlock (the call fails with `ENOSYS` or `EOPNOTSUPP`) the remote says so once at start
+without Landlock (the call fails with `ENOSYS` or `EOPNOTSUPP`) the remote logs one `warning` at start
 (`Landlock is off: this kernel has none; …`) and everything else in this section holds as written.
 A host that refuses Landlock's calls some other way (a systemd unit with
 `SystemCallFilter=~@sandbox`, say) stops the start: the launcher prints the error.
@@ -209,102 +441,114 @@ family except `AF_UNIX`. bubblewrap loads it last; with Landlock, the launcher l
 filter right after its ruleset, so the worker's command starts under both. Then a cgroup per jail
 that the supervisor owns (the jail cannot write it).
 
-## Limits
+## The log
 
-An engine may ask for less than the operator's caps (`remote.json`); what it does not ask
-gets the defaults. Its `pids` is what it needs: a need above `caps.pids` refuses the session
-(4507 `processes`) before a jail starts, since fewer would fail inside it, and the start says so
-once for each such engine. All are enforced from outside the jail. A jail that crosses one, other
-than disk and open files, is ended, and the page is told which: close code 4507 with the word
-`memory`, `cpu`, `processes`, `output`, `time` or `idle` (`busyMs` and the wall clock are both
-`time`). Disk and open files end nothing: a write or an open past them fails inside the jail,
-and the session goes on.
+One JSON object a line, on stderr (the journal, under systemd). Each has `event` and `time`:
 
-| Limit | Default | Cap | How |
-|---|---|---|---|
-| memory | 512 MiB | 4 GiB | `memory.max`, no swap, `memory.oom.group`; includes `/work` and `/tmp` |
-| CPU | 300 s | 3600 s | the cgroup's usage, read every `monitorMs` (250 ms); one CPU at a time (`cpu.max`) |
-| `busyMs` | 60 s | 600 s | the jail uses over half a CPU that long and sends no frame; on a host short of CPUs, it runs or waits for one all that time and has used `busyMs` of CPU time |
-| processes | 128 | 128 | `pids.max`, threads included; bubblewrap's monitor and init count |
-| disk | `/work` 64 MiB, `/tmp` 16 MiB, one file 64 MiB | | tmpfs sizes, `RLIMIT_FSIZE` |
-| open files | 256 | | `RLIMIT_NOFILE` |
-| output | 1 MiB/s for 5 s, or 32 MiB in one second | | counted at the supervisor |
-| wall clock | 30 min | 2 h | per session |
-| idle | 10 min | 1 h | no frame either way; also `idleMs` of the remote, if shorter |
-
-### What a page may ask for
-
-A page may also place only some roles of a package on this remote (`roles: ["lsp"]` in the
-page's `configure({ remotes })`, `docs/sandbox.md`): the remote sees one hello per worker, as
-always, so nothing on this side changes. A worker for the language server connects when the reader
-agrees to send their code there for checking, which can be before they run anything.
-
-A page (wire `paidia-remote.2`; in `configure({ remotes: { run: { limits } } })`, keys `memoryMiB`, `cpuSeconds`, `wallSeconds`, `idleSeconds`) may lower a jail's memory, CPU seconds, wall clock and idle
-time, never raise one, and never below the operator's floor. Each limit is
-`max(floor, min(page, engine, cap))`: the page's request, what the engine asks for (else the
-default), the cap above, the floor below. `limits.floors` is the least a jail gets, whatever
-anyone asks:
-
-```nix
-services.paidia-remote.limits = {
-  caps.memoryMiB = 2048;
-  floors = { memoryMiB = 64; cpuSeconds = 2; wallSeconds = 10; };
-};
+```json
+{"event":"start","time":"2026-12-23T09:00:00.000Z","version":"1.0.0","listen":"ws://127.0.0.1:8081/","publicUrl":"wss://example.org/remote/","jail":"bubblewrap","tickets":"required","maintenance":false,"engines":["echo.5f0c…"],"jails":8,"totalMemoryMiB":4096}
+{"event":"refused","time":"…","code":4401,"reason":"ticket","ticket":"expired","package":"echo","build":"5f0c…","worker":"server"}
+{"event":"session","time":"…","package":"echo","build":"5f0c…","worker":"server","waitSeconds":0,"wallSeconds":41.2,"cpuSeconds":0.9,"memoryMiB":58,"upBytes":912,"downBytes":20480,"code":1000,"reason":"","stderrBytes":0}
 ```
 
-A floor above its cap fails the start, naming it, and so does a floor of `wallSeconds` or
-`idleSeconds` above the remote's `sessionMs` or `idleMs`, which end a session first. The
-welcome tells the page what applies
-(`memoryMiB`, `cpuSeconds`, `sessionMs`, `idleMs`). A page on wire `.1` asks for nothing and
-gets what the engine does.
+| `event` | When | What it holds |
+|---|---|---|
+| `start` | the remote listens | its version, addresses, jail, `tickets`, engines and size |
+| `refused` | a connection got no place | the close `code` and `reason` the page was told; for a wrong origin the `origin`; for a ticket what was wrong with it (`missing`, `malformed`, `signature`, `expired`, `audience`). At most 20 lines a minute for each reason: `unlogged` counts the others |
+| `session` | a session ended, also one that never got its jail | the engine, how long it waited and ran, what it used, and how it ended |
+| `warning` | something to look into | `message`: an engine whose every session is refused, or that asks for a limit this remote does not know; a kernel without Landlock |
+| `stop` | the remote ended | `wallSeconds`, how long it ran |
 
-Admission is one decision per hello: `jails` at once (default the lesser of twice the CPU
-count and the memory over 512 MiB, never more than `MemoryMax` allows, and no more than
-`TasksMax` holds at `caps.pids` each beside the supervisor's 64), and the memory the
-running jails apply for (their `memoryMiB`, after the engine's request, the page's and the caps)
-at most `jails` times `defaults.memoryMiB`: a jail that asks for two defaults takes two places,
-and a hello that would not fit waits in the queue, in order. A jail above the whole budget runs
-alone. If you set `jails` or `defaults.memoryMiB` higher than `MemoryMax` holds, the sum can
-exceed it, and then the unit's limit, not the jail's, ends a process. A `jails` whose jails at
-`caps.pids` and the supervisor's 64 tasks are more than `TasksMax` stops the start, naming both:
-the unit's limit would fail a jail's process with no word for the page. `perClient` 8 and
-`perMinute` 30 per address, a queue of 16 that waits at most 20 s (the page is told its place),
-and sockets before their hello capped per address and in all. Set any of them in `limits`
-(NixOS) or `--limits-file`: the fields of `RemoteLimits` in `packages/remote/server.ts`, with
-`caps`, `defaults` and `floors` as partial objects. Each is a whole number. The least of
-`jails`, `perClient`, `perMinute`, `preauthPerAddress`, `preauthTotal`, `up`, `down`,
-`framesPerSecond`, `outputSeconds` and a jail's `memoryMiB` and `cpuSeconds` is 1, of `pingMs`
-1000, of `monitorMs` 10, of a jail's `pids` 8; the rest (`queueMax`, `queueMs`, `helloMs`,
-`idleMs`, `sessionMs`, `backlogBytes`, `outputPerSecond`, `outputBurstBytes`,
-`maintenanceRetrySeconds` and a jail's `wallSeconds`, `idleSeconds` and `busyMs`) take 0. The
-most: a timer holds up to 2^31 - 1 ms, a jail's `cpuSeconds`, `wallSeconds` and `idleSeconds` up
-to 2147483, `monitorMs` 250, `memoryMiB` 2^33, `pids` 2^22 (what a cgroup's `pids.max` takes).
-The reasons are in `packages/remote/limits.ts`.
-A key the remote does not know, or a number out of its range, stops the start before a socket
-opens, naming the file and the key (`limits.json: perCleint: unexpected key`); a file that is
-not JSON is named and not quoted. The NixOS option refuses the same when the system is
-evaluated.
+A later release may add an event or a field, and changes none of these: let a program that reads
+the log pass over what it does not know.
 
-## Maintenance
+No line holds an address, a ticket or a message of the page. Of what a page wrote, a line holds
+the names its hello asked for (`package`, `build`, `worker`), the `origin` that was refused, and the
+`reason` it closed with, up to 64 characters; Paidia's page gives none. A character that a terminal
+could read as a command is written as its escape (`\u009b`).
 
-To take a remote out of service without cutting readers off, turn maintenance on: new
-sessions are refused with close 4503 `maintenance; retry=30` (`maintenanceRetrySeconds` in
-`limits`) and `GET /info` says `"maintenance": true`, while the sessions that run finish. The
-page tells its reader and, where the package has a browser variant, uses it.
+What an engine writes to stderr can quote the reader's program, so the log keeps only how many bytes
+there were, except of a worker that ended by itself before it answered anything (`reason: "start"`),
+after one message at most. Paidia's page sends `initialize` first, which holds nothing of the
+reader; another client decides what its first message holds. `logStderr` keeps the rest, up to
+4 KiB a session: for looking into an engine, not for every day.
 
-- At run time, `paidia remote drain` (on), `resume` (off) and `status` talk to the **control
-  socket**, a Unix socket in the service's runtime directory (`/run/paidia-remote/control.sock`
-  under the module; `--socket <path>` or `PAIDIA_REMOTE_SOCKET` names another). It is made with
-  mode 0600 in a directory only the service's user may enter, so only that user (and root) can
-  use it. It answers one line of JSON per request, `{"command":"status"|"drain"|"resume"}`;
-  nothing else is reachable through it.
-- At start, `maintenance = true` in the module (a restart), or `--maintenance`.
-- The socket's path is `--control <socket>` of `paidia-remote` and of `paidia serve --engines`;
-  without it there is no control socket.
+## Watching and stopping
 
-Draining a machine for a deploy is `paidia remote drain`, waiting until `status` shows no
-sessions, then stopping the service. Stopping does what the unit's `TimeoutStopSec` allows:
-SIGTERM turns maintenance on, waits a few seconds and closes the sessions left with 4512.
+`paidia-remote` also talks to a remote that runs, over its **control socket** (`controlSocket`):
+
+```sh
+run0 paidia-remote status                 # serving: 3 running, 0 waiting; 1536 of 4096 MiB promised
+run0 paidia-remote status --json          # the same and more, for a program
+run0 paidia-remote maintenance on         # new sessions are refused, those that run finish
+run0 paidia-remote drain --wait-seconds 600 && run0 systemctl stop paidia-remote-main
+```
+
+The socket is a Unix socket with mode 0600: only the service's user and root may use it. Under the
+module it is `/run/paidia-remote/<name>/control.sock`, and the command finds it if one instance
+runs; `--socket <path>` or `PAIDIA_REMOTE_SOCKET` names another.
+
+- **Maintenance** turns new sessions away with 4503 `maintenance` and the time to try again
+  (`limits.maintenanceRetrySeconds`). The page tells its reader and, where the package has a browser
+  variant, uses it. `GET /info` says `"maintenance": true`; it still answers 200, so a health check
+  on it does not take the machine out while sessions finish.
+- **Before a deploy**, `drain` turns maintenance on and waits: exit 0 when the last session has
+  ended, 1 when the time was up and it ended the rest (4512 `draining`).
+- **SIGTERM** does the same with `stopSeconds`, 5 by default, and so do SIGINT and SIGHUP. A second
+  signal ends the sessions at once. The module keeps `TimeoutStopSec=` ten seconds above
+  `stopSeconds`.
+
+<!-- commands:begin (printed by packages/remote/docs-gen.ts from packages/remote/commands.ts) -->
+
+### `paidia-remote status`
+
+```text
+usage: paidia-remote status [options]
+```
+
+Says what a running remote does.
+
+`--json` prints one object: `version`, `started`, `maintenance`, `sessions` (the connections open),
+`running` and `waiting`, `promisedMemoryMiB`, `limits` (those in force) and `refused`, the refusals
+since the start by the word the page was told. A later release may add a key.
+
+| Option | What it does |
+|---|---|
+| `--json` | Print it as JSON, for a program. |
+| `--socket <path>` | The remote's control socket (`controlSocket`). Default: `$PAIDIA_REMOTE_SOCKET`, else the one instance in `/run/paidia-remote`. |
+
+### `paidia-remote maintenance`
+
+```text
+usage: paidia-remote maintenance on|off [options]
+```
+
+Turns maintenance on or off: new sessions are refused, those that run finish.
+
+A page is told to try again after `limits.maintenanceRetrySeconds`, and uses the browser where the
+language runs there too. It ends no session: `drain` does.
+
+| Option | What it does |
+|---|---|
+| `--socket <path>` | The remote's control socket (`controlSocket`). Default: `$PAIDIA_REMOTE_SOCKET`, else the one instance in `/run/paidia-remote`. |
+
+### `paidia-remote drain`
+
+```text
+usage: paidia-remote drain [options]
+```
+
+Turns maintenance on and waits until the last session has ended: before a deploy.
+
+Exits 0 once no session is left. When `--wait-seconds` are over it ends the rest (4512
+`draining`), and exits 1. The remote stays in maintenance: stop it, or `maintenance off`.
+
+| Option | What it does |
+|---|---|
+| `--wait-seconds <seconds>` | How long the sessions may finish. Default: as long as they take. |
+| `--socket <path>` | The remote's control socket (`controlSocket`). Default: `$PAIDIA_REMOTE_SOCKET`, else the one instance in `/run/paidia-remote`. |
+
+<!-- commands:end -->
 
 ## What a jail cannot do, and what tests it
 
@@ -323,11 +567,11 @@ and `/proc` still work. The launcher run on the machine itself refuses a host fi
 rules and, under the jail's filter, reports Landlock's refused call instead of "no Landlock"; the
 second instance, with sockets let through and a launcher that answers ABI 0, says once that
 Landlock is off and still keeps the network out. The start refuses a mount list entry that is a planted symlink to `/`, a list that
-lacks an engine's closure, and a limits file with an unknown key, a negative number or a string. It also ends each limit (memory, a fork bomb, output, busy), checks
+lacks an engine's closure, and a settings file with an unknown key. It also ends each limit (memory, a fork bomb, output, busy), checks
 that two sessions share nothing, that the queue admits in order, that nothing outlives a
 session, and that killing the supervisor leaves no process and no cgroup. It also checks that a
-page lowers its limits and cannot raise them or go below the floor, and that a drain refuses a
-new session (4503) while `resume` takes sessions again. A second instance
+page lowers its limits and cannot raise them or go below the floor, and runs the operator's commands: `maintenance`
+refuses a new session and takes them again, `drain` waits, and every line of the log is an event. A second instance
 with a filter that allows sockets shows that the empty namespace and `IPAddressDeny=` hold
 without it.
 
@@ -344,20 +588,9 @@ package's own checks decide that it runs hosted (`paidia check <dir> --engines`,
 
 ## Running it well
 
-- **Logs** are one line per session: package, build, worker, time, CPU, peak memory, bytes each way,
-  how it ended (the close code and reason: a word of the list, or the page's own reason cut to 64
-  characters when the page closed first) and what the process wrote to stderr (up to 4 KiB, which
-  can quote a reader's program, so treat the log as holding reader text). Never an address, a
-  ticket, a session id or a message of the page. `GET /info` says what the remote serves.
-- **Updates.** `paidia remote drain` first (above); `systemctl stop` then drains: no new
-  sessions, then 4512 to the rest after a few seconds. A new build of an engine is a new directory; list both while pages that name the old
-  build exist.
-- **The ticket secret** signs what the site's backend hands a page. The file holds hex, at least
-  32 bytes (`openssl rand -hex 32`), and one newline at most; anything else (base64, a `0x`
-  prefix, a short key) stops the start, naming the file and quoting none of it, and the remote
-  refuses a secret under 16 bytes however it is given. Rotate it by changing the
-  file and restarting; a ticket's `aud` is `publicUrl`, so one remote's tickets do not open another.
-- **Without tickets** any page whose origin is listed may use the remote, so anyone can, by
-  sending that `Origin` from a script. Require tickets when the machine's CPU is worth taking.
-- **Watch** the machine's memory, `pids.events` of the unit, and the kernel's security
-  announcements.
+- **Updates.** `drain`, then stop and start. A new build of an engine is a new directory; list both
+  while pages that name the old build exist.
+- **The source.** The remote is AGPL-3.0-or-later. `GET /info` and the welcome tell its users where
+  its source is: this repository, unless you changed the program and set `source`.
+- **Watch** `status --json` (`running`, `waiting`, `refused`), the machine's memory, `pids.events` of
+  the unit, and the kernel's security announcements.

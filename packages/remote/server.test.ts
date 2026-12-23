@@ -23,7 +23,7 @@ import {
 import { checkMounts, loadEngines } from "./engines.ts";
 import { listen } from "./listen.ts";
 import { unsafeProcess } from "./sandbox.ts";
-import { serveEngines } from "./server.ts";
+import { serveEngines, type Tickets } from "./server.ts";
 import { type EngineServer, startEngineServer } from "./testing.ts";
 
 const echoFixture = join(import.meta.dirname, "..", "conformance", "fixtures", "echo");
@@ -48,7 +48,11 @@ const workers: Record<string, RemoteWorker> = {
   // Asks for two default jails' memory.
   heavy: { ...script("setInterval(() => {}, 1000)"), limits: { memoryMiB: 1024 } },
   // States the processes and threads it needs: more than the default cap.
-  threaded: { ...script("setInterval(() => {}, 1000)"), limits: { pids: 512 } },
+  // `busyMs` was a limit once: a key the remote does not know.
+  threaded: {
+    ...script("setInterval(() => {}, 1000)"),
+    limits: { pids: 512, busyMs: 130_000 } as { pids: number },
+  },
   // Writes a frame that breaks the framing.
   garbage: script('process.stdout.write("x".repeat(2000)); setInterval(() => {}, 1000)'),
   // Writes a message over the remote's cap.
@@ -93,11 +97,17 @@ beforeAll(async () => {
     source.workers = declared;
   });
   nativeBuild = (await writeEngine(dir, engines, { hosted, native })).build;
-  // The worker `threaded` needs more processes than the default cap: the start says so.
+  // The worker `threaded` needs more processes than the default cap, and asks for a limit that is none: the start says so.
   const notices: string[] = [];
-  server = await startEngineServer({ engines: [engines], warn: (m) => notices.push(m) });
+  server = await startEngineServer({
+    engines: [engines],
+    log: (event) => {
+      if (event.event === "warning") notices.push(event.message);
+    },
+  });
   expect(notices).toEqual([
     `engine native.${nativeBuild}: worker threaded needs 512 processes, above limits.caps.pids (128): its sessions are refused (4507 processes)`,
+    `engine native.${nativeBuild}: worker threaded asks for limits.busyMs, which this remote does not know: it has no effect`,
   ]);
 }, 60_000);
 
@@ -252,7 +262,13 @@ describe("a worker through the remote", () => {
       paidia: 1,
       resumed: false,
       received: 0,
-      limits: { up: 1048576, down: 4194304, resumeMs: 0 },
+      limits: {
+        upBytes: 1048576,
+        downBytes: 4194304,
+        wallSeconds: 1800,
+        idleSeconds: 600,
+        resumeSeconds: 0,
+      },
       features: [],
       source: "https://github.com/paidia-dev/paidia",
     });
@@ -295,6 +311,21 @@ describe("a worker through the remote", () => {
     expect(await client.closed).toEqual({ code: 4404, reason: "no-runtime" });
   });
 
+  it("gives a session as long as its engine's limits say, also past the defaults", async () => {
+    const long = await startEngineServer({
+      engines: [engines],
+      limits: { defaults: { wallSeconds: 7200, idleSeconds: 3600 } },
+    });
+    const client = new Client(long.url);
+    await client.opened();
+    client.send(await helloFor({ worker: "silent", ticket: await long.ticket() }, false));
+    expect(JSON.parse(await client.frame(0)).limits).toMatchObject({
+      wallSeconds: 7200,
+      idleSeconds: 3600,
+    });
+    await long.close();
+  });
+
   it("closes 4500 start for a process that exits before a first message", async () => {
     const client = await start("crash");
     expect(await client.closed).toEqual({ code: 4500, reason: "start" });
@@ -303,7 +334,7 @@ describe("a worker through the remote", () => {
   it("closes 4507 output for a worker that breaks the framing or sends a frame over the cap", async () => {
     const garbage = await start("garbage");
     expect(await garbage.closed).toEqual({ code: 4507, reason: "output" });
-    const loud = await startEngineServer({ engines: [engines], limits: { down: 500 } });
+    const loud = await startEngineServer({ engines: [engines], constants: { downBytes: 500 } });
     const client = new Client(loud.url);
     await client.opened();
     client.send(await helloFor({ worker: "loud", ticket: await loud.ticket() }, false));
@@ -341,7 +372,7 @@ describe("refusals", () => {
     await binary.opened();
     binary.send(Buffer.from([1, 2, 3]), true);
     expect(await binary.closed).toMatchObject({ code: 1003 });
-    const slow = await startEngineServer({ engines: [engines], limits: { helloMs: 100 } });
+    const slow = await startEngineServer({ engines: [engines], constants: { helloMs: 100 } });
     const late = new Client(slow.url);
     expect(await late.closed).toEqual({ code: 4400, reason: "late-hello" });
     await slow.close();
@@ -358,6 +389,30 @@ describe("refusals", () => {
       client.send(await helloFor(over));
       expect(await client.closed).toEqual({ code: 4404, reason: word });
     }
+  });
+
+  it("no ticket of the secret in use or the one before it; one of a third: 4401", async () => {
+    const [secret, previousSecret, third] = [1, 2, 3].map((n) => new Uint8Array(32).fill(n));
+    const moving = await startEngineServer({
+      engines: [engines],
+      tickets: { secret, previousSecret } as Tickets,
+    });
+    const close = async (by: Uint8Array | undefined) => {
+      const client = new Client(moving.url);
+      await client.opened();
+      const audience = moving.url;
+      const ticket = await signRemoteTicket(by as Uint8Array, { ttlSeconds: 60, audience });
+      client.send(await helloFor({ worker: "silent", ticket }, false));
+      const first = await Promise.race([client.frame(0), client.closed]);
+      client.ws.close();
+      return typeof first === "string" ? "welcome" : first.code;
+    };
+    expect([await close(secret), await close(previousSecret), await close(third)]).toEqual([
+      "welcome",
+      "welcome",
+      4401,
+    ]);
+    await moving.close();
   });
 
   it("a ticket that is missing, wrong, for another remote, or expired: 4401, never echoed", async () => {
@@ -514,7 +569,7 @@ describe("limits", () => {
   it("refuses with 4503 when the queue is full or the wait is over", async () => {
     const small = await startEngineServer({
       engines: [engines],
-      limits: { jails: 1, queueMax: 1, queueMs: 200 },
+      limits: { jails: 1, queuePlaces: 1, queueSeconds: 1 },
     });
     const hello = async () =>
       JSON.stringify({
@@ -545,7 +600,7 @@ describe("limits", () => {
   });
 
   it("refuses with 4429 beyond a client's caps", async () => {
-    const small = await startEngineServer({ engines: [engines], limits: { perClient: 1 } });
+    const small = await startEngineServer({ engines: [engines], limits: { sessionsPerClient: 1 } });
     const hello = async () =>
       JSON.stringify({
         paidia: 1,
@@ -566,14 +621,11 @@ describe("limits", () => {
     await small.close();
   });
 
-  it.each([
-    ["the remote's idleMs", { idleMs: 150 }],
-    [
-      "the jail's idleSeconds, shorter than idleMs",
-      { idleMs: 60_000, defaults: { idleSeconds: 1 } },
-    ],
-  ])("ends an idle session with 4507 idle, at %s", async (_, limits) => {
-    const small = await startEngineServer({ engines: [engines], limits });
+  it("ends an idle session with 4507 idle, after the jail's idleSeconds", async () => {
+    const small = await startEngineServer({
+      engines: [engines],
+      limits: { defaults: { idleSeconds: 1 } },
+    });
     const client = new Client(small.url);
     await client.opened();
     client.send(
@@ -590,13 +642,13 @@ describe("limits", () => {
   });
 
   it("leaves no idle clock behind when the worker writes after the close", async () => {
-    const idleMs = 54_321;
+    const idleSeconds = 543;
     const inner = unsafeProcess();
     const set = vi.spyOn(globalThis, "setTimeout");
     const cleared = vi.spyOn(globalThis, "clearTimeout");
     const small = await startEngineServer({
       engines: [engines],
-      limits: { idleMs },
+      limits: { defaults: { idleSeconds } },
       sandbox: {
         ...inner,
         spawn: async (spec, limits) => {
@@ -615,7 +667,7 @@ describe("limits", () => {
     await client.frame(0);
     client.ws.close(1000);
     await vi.waitFor(() => expect(small.sessions()).toBe(0));
-    const clocks = set.mock.results.filter((_, i) => set.mock.calls[i]?.[1] === idleMs);
+    const clocks = set.mock.results.filter((_, i) => set.mock.calls[i]?.[1] === idleSeconds * 1000);
     expect(clocks.length).toBeGreaterThan(0);
     for (const { value } of clocks) expect(cleared).toHaveBeenCalledWith(value);
     vi.restoreAllMocks();
@@ -623,7 +675,10 @@ describe("limits", () => {
   });
 
   it("ends a frame flood with 4429 rate", async () => {
-    const small = await startEngineServer({ engines: [engines], limits: { framesPerSecond: 5 } });
+    const small = await startEngineServer({
+      engines: [engines],
+      constants: { framesPerSecond: 5 },
+    });
     const client = new Client(small.url);
     await client.opened();
     client.send(
@@ -642,7 +697,7 @@ describe("limits", () => {
   });
 
   it("closes a frame over the size with 1009", async () => {
-    const small = await startEngineServer({ engines: [engines], limits: { up: 1024 } });
+    const small = await startEngineServer({ engines: [engines], constants: { upBytes: 1024 } });
     const client = new Client(small.url);
     await client.opened();
     client.send(
@@ -704,7 +759,7 @@ describe("the sandbox that contains nothing", () => {
 
   it("is refused without a ticket secret", async () => {
     await expect(
-      serveEngines({ engines: [engines], origins: [], sandbox: unsafeProcess() }),
+      serveEngines({ engines: [engines], origins: [], sandbox: unsafeProcess(), tickets: "off" }),
     ).rejects.toThrow(/ticket secret/);
     await expect(
       serveEngines({
@@ -712,7 +767,7 @@ describe("the sandbox that contains nothing", () => {
         origins: [],
         sandbox: unsafeProcess(),
         tickets: { secret: new Uint8Array(32), required: false },
-        audience: "ws://127.0.0.1/",
+        publicUrl: "ws://127.0.0.1/",
       }),
     ).rejects.toThrow(/ticket secret/);
   });
@@ -728,19 +783,35 @@ describe("the sandbox that contains nothing", () => {
 describe("setup", () => {
   it("refuses a ticket secret under 16 bytes", async () => {
     const tickets = { secret: new Uint8Array(2), required: true };
-    const audience = "ws://127.0.0.1/";
+    const publicUrl = "ws://127.0.0.1/";
     await expect(
       serveEngines({
         engines: [engines],
         origins: [],
         sandbox: unsafeProcess(),
         tickets,
-        audience,
+        publicUrl,
       }),
     ).rejects.toThrow(/16 bytes/);
     await expect(
       listen({ engines: [engines], origins: [], sandbox: unsafeProcess(), tickets }),
     ).rejects.toThrow(/16 bytes/);
+  });
+
+  it.each([
+    ["required", /tickets is "off" or/],
+    [{}, /tickets\.secret is a Uint8Array/],
+    [{ secret: "0123456789abcdef0123456789abcdef" }, /tickets\.secret is a Uint8Array/],
+  ])("refuses tickets that hold no key, %j, and says which part", async (tickets, why) => {
+    await expect(
+      serveEngines({
+        engines: [engines],
+        origins: [],
+        sandbox: unsafeProcess(),
+        tickets: tickets as unknown as Tickets,
+        publicUrl: "ws://127.0.0.1/",
+      }),
+    ).rejects.toThrow(why);
   });
 
   it("stops when the sandbox cannot be prepared", async () => {
@@ -755,7 +826,7 @@ describe("setup", () => {
         origins: [],
         sandbox,
         tickets,
-        audience: "ws://127.0.0.1/",
+        publicUrl: "ws://127.0.0.1/",
       }),
     ).rejects.toThrow(/the Landlock launcher did not run/);
   });
@@ -763,9 +834,9 @@ describe("setup", () => {
   it('refuses an origin of "*" and one that is not an origin', async () => {
     const sandbox = unsafeProcess();
     const tickets = { secret: new Uint8Array(32), required: true };
-    const audience = "ws://127.0.0.1/";
+    const publicUrl = "ws://127.0.0.1/";
     await expect(
-      serveEngines({ engines: [engines], origins: ["*"], sandbox, tickets, audience }),
+      serveEngines({ engines: [engines], origins: ["*"], sandbox, tickets, publicUrl }),
     ).rejects.toThrow(/refused/);
     await expect(
       serveEngines({
@@ -773,7 +844,7 @@ describe("setup", () => {
         origins: ["https://example.org/"],
         sandbox,
         tickets,
-        audience,
+        publicUrl,
       }),
     ).rejects.toThrow(/not an origin/);
   });
@@ -914,10 +985,10 @@ describe("the limits the supervisor enforces from outside", () => {
   /** A remote whose sandbox reports the CPU time `cpu(ms since start)` gives, and `runnable`. */
   async function limited(cpu: (ms: number) => number, limits: object, runnable = false) {
     const base = unsafeProcess();
-    const remote = await listen({
+    const remote = await startEngineServer({
       engines: [engines],
-      origins: [],
-      limits: { monitorMs: 40, ...limits },
+      limits,
+      constants: { monitorMs: 40 },
       sandbox: {
         ...base,
         spawn: async (spec, jailLimits) => {
@@ -937,21 +1008,21 @@ describe("the limits the supervisor enforces from outside", () => {
     return { remote, client };
   }
 
-  it("ends a jail that burns a CPU for busyMs without a frame (4507 time)", async () => {
-    const { remote, client } = await limited((ms) => ms, { defaults: { busyMs: 300 } });
+  it("ends a jail that burns a CPU for busySeconds without a frame (4507 time)", async () => {
+    const { remote, client } = await limited((ms) => ms, { defaults: { busySeconds: 1 } });
     expect(await client.closed).toEqual({ code: 4507, reason: "time" });
     await remote.close();
   }, 15_000);
 
-  it("ends a jail that always asks for a CPU and gets a quarter of one, once it used busyMs of CPU time (4507 time)", async () => {
+  it("ends a jail that always asks for a CPU and gets a quarter of one, once it used busySeconds of CPU time (4507 time)", async () => {
     let used = 0;
     const quarter = (ms: number) => {
       used = ms / 4;
       return used;
     };
-    const { remote, client } = await limited(quarter, { defaults: { busyMs: 300 } }, true);
+    const { remote, client } = await limited(quarter, { defaults: { busySeconds: 1 } }, true);
     expect(await client.closed).toEqual({ code: 4507, reason: "time" });
-    expect(used).toBeGreaterThanOrEqual(300);
+    expect(used).toBeGreaterThanOrEqual(1000);
     await remote.close();
   }, 15_000);
 
@@ -961,9 +1032,11 @@ describe("the limits the supervisor enforces from outside", () => {
   ])(
     "leaves alone a jail that %s",
     async (_, share) => {
-      const { remote, client } = await limited((ms) => share * ms, { defaults: { busyMs: 200 } });
+      const { remote, client } = await limited((ms) => share * ms, {
+        defaults: { busySeconds: 1 },
+      });
       await client.frame(0);
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, 1500));
       expect(client.ws.readyState).toBe(client.ws.OPEN);
       client.ws.close();
       await client.closed;
@@ -979,11 +1052,9 @@ describe("the limits the supervisor enforces from outside", () => {
   }, 15_000);
 
   it("ends a session whose output stays over the rate (4507 output)", async () => {
-    const remote = await listen({
+    const remote = await startEngineServer({
       engines: [engines],
-      origins: [],
-      limits: { outputPerSecond: 1000, outputSeconds: 2 },
-      sandbox: unsafeProcess(),
+      constants: { outputPerSecondBytes: 1000, outputSeconds: 2 },
     });
     const client = new Client(remote.url);
     await client.opened();
@@ -1058,7 +1129,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
     await plain.opened();
     plain.send(await hello2(server));
     const welcome = await welcomeOf(plain);
-    expect(welcome.limits).toHaveProperty("idleMs");
+    expect(welcome.limits).toHaveProperty("idleSeconds");
     expect(welcome.limits).not.toHaveProperty("memoryMiB");
     expect(welcome.limits).not.toHaveProperty("cpuSeconds");
     plain.ws.close();
@@ -1089,7 +1160,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
     low.send(await hello2(remote, { limits: { memoryMiB: 64, cpuSeconds: 3, wallSeconds: 20 } }));
     const welcome = await welcomeOf(low);
     expect(welcome.paidia).toBe(2);
-    expect(welcome.limits).toMatchObject({ memoryMiB: 64, cpuSeconds: 3, sessionMs: 20_000 });
+    expect(welcome.limits).toMatchObject({ memoryMiB: 64, cpuSeconds: 3, wallSeconds: 20 });
     expect(seen[0]).toMatchObject({ memoryMiB: 64, cpuSeconds: 3, wallSeconds: 20 });
     low.ws.close();
     await low.closed;
@@ -1098,7 +1169,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
     await high.opened();
     high.send(await hello2(remote, { limits: { memoryMiB: 4096, wallSeconds: 100_000 } }));
     const raised = await welcomeOf(high);
-    expect(raised.limits).toMatchObject({ memoryMiB: 256, sessionMs: 100_000 });
+    expect(raised.limits).toMatchObject({ memoryMiB: 256, wallSeconds: 100 });
     expect(seen[1]).toMatchObject({ memoryMiB: 256, wallSeconds: 100 });
     high.ws.close();
     await high.closed;
@@ -1114,8 +1185,13 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
     await low.opened();
     low.send(await hello2(remote, { limits: { memoryMiB: 16, wallSeconds: 1 } }));
     const welcome = await welcomeOf(low);
-    expect(welcome.limits).toMatchObject({ memoryMiB: 128, sessionMs: 30_000 });
-    expect(seen[0]).toMatchObject({ memoryMiB: 128, wallSeconds: 30, cpuSeconds: 300 });
+    expect(welcome.limits).toMatchObject({ memoryMiB: 128, wallSeconds: 30 });
+    expect(seen[0]).toMatchObject({
+      memoryMiB: 128,
+      wallSeconds: 30,
+      cpuSeconds: 300,
+      diskMiB: 64,
+    });
     low.ws.close();
     await low.closed;
     const old = new Client(remote.url, { protocols: ["paidia-remote.1"] });
@@ -1171,7 +1247,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
         sandbox: unsafeProcess(),
         limits: { floors: { cpus: 1 } as never },
       }),
-    ).rejects.toThrow("limits: floors.cpus: unexpected key");
+    ).rejects.toThrow("limits.floors.cpus: unexpected key");
   });
 
   it("in maintenance refuses a new hello with 4503 and a retry time, and lets running sessions finish", async () => {

@@ -31,7 +31,13 @@ it("takes the remote's welcome by its own keys, whatever Object.prototype holds"
     session: "s",
     resumed: false,
     received: 0,
-    limits: { up: 1000, down: 4000, idleMs: 600000, sessionMs: 1800000, resumeMs: 0 },
+    limits: {
+      upBytes: 1000,
+      downBytes: 4000,
+      idleSeconds: 600,
+      wallSeconds: 1800,
+      resumeSeconds: 0,
+    },
     features: [],
   };
   Object.assign(Object.prototype, { queued: 1 });

@@ -39,7 +39,8 @@ const limits: JailLimits = {
   cpuSeconds: 60,
   wallSeconds: 60,
   idleSeconds: 60,
-  busyMs: 60_000,
+  busySeconds: 60,
+  diskMiB: 64,
   pids: 8,
 };
 
@@ -58,7 +59,6 @@ const fake = (body: (dir: string) => string) => {
   const box = bubblewrap({
     seccomp: program("filter", ""),
     landlock: program("landlock", "echo 0"),
-    warn: () => {},
     cgroupRoot: root,
     sh: program("sh", body(dir)),
   });

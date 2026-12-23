@@ -28,26 +28,38 @@ export interface Engine {
 }
 
 /** Where the store is (written in parts: the npm check looks for a store path in any file); a test gives a directory of its own. */
-const STORE = join(sep, "nix", "store");
+export const STORE = join(sep, "nix", "store");
 const STORE_NAME = /^[0-9a-z]{32}-[A-Za-z0-9+._?=-]+$/;
 
 /**
+ * What is wrong with the jail's mount list as it is written, one line each: an entry is an absolute
+ * path written plainly (no `.`, `..`, empty part or trailing `/`), holds no NUL and is not `/`, and
+ * the list has one at least.
+ */
+export function mountFaults(mounts: readonly string[]): string[] {
+  if (mounts.length === 0) return ["mounts: the list is empty, so no jail could mount its closure"];
+  return mounts.flatMap((entry) => {
+    const name = `mounts: ${JSON.stringify(entry)}`;
+    if (entry.includes("\0")) return [`${name} holds a NUL`];
+    if (entry === sep) return [`${name} is the whole file system`];
+    if (!isAbsolute(entry) || normalize(entry) !== entry || entry.endsWith(sep))
+      return [`${name} is not an absolute path written plainly`];
+    return [];
+  });
+}
+
+/**
  * The jail's mount list as the operator gives it (`mounts` of `serveEngines`, `--mount`): the
- * host paths a jail may mount read-only from. Each entry is an absolute path written plainly (no
- * `.`, `..`, empty part or trailing `/`), holds no NUL, is not `/`, and is itself on disk:
- * `realpath` gives it back, so no part of it is a symlink. Entries are only compared with the
- * closures' resolved paths, never mounted: the refusal names the real directory, so the list
- * means what it says. Returns the entries; throws naming the first that is wrong.
+ * host paths a jail may mount read-only from. Each entry is written as `mountFaults` asks and is
+ * itself on disk: `realpath` gives it back, so no part of it is a symlink. Entries are only
+ * compared with the closures' resolved paths, never mounted: the refusal names the real directory,
+ * so the list means what it says. Returns the entries; throws naming the first that is wrong.
  */
 export async function checkMounts(mounts: readonly string[]): Promise<string[]> {
-  if (mounts.length === 0)
-    throw new Error("mounts: the list is empty, so no jail could mount its closure");
+  const [fault] = mountFaults(mounts);
+  if (fault !== undefined) throw new Error(fault);
   for (const entry of mounts) {
     const name = `mounts: ${JSON.stringify(entry)}`;
-    if (entry.includes("\0")) throw new Error(`${name} holds a NUL`);
-    if (entry === sep) throw new Error(`${name} is the whole file system`);
-    if (!isAbsolute(entry) || normalize(entry) !== entry || entry.endsWith(sep))
-      throw new Error(`${name} is not an absolute path written plainly`);
     const real = await realpath(entry).catch(() => undefined);
     if (real === undefined) throw new Error(`${name} does not exist`);
     if (real !== entry)

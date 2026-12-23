@@ -3,29 +3,29 @@
  * Admission: who may hold a socket and a jail (docs/plan.md D71).
  *
  * - Pre-auth sockets (handshake done, no hello yet) are capped per address
- *   and in all, and each lives at most `helloMs`: a wrong Origin gets its
+ *   and in all, and each lives at most `helloMs` (`CONSTANTS`, ./limits.ts): a wrong Origin gets its
  *   close after the handshake, so this bounds a hostile page's probing.
  * - A hello is one decision. A client's queued and running hellos count
  *   against its cap, and its hellos in a minute against its rate, so a script
  *   cannot park sockets in the queue.
- * - Jails are limited in all, and, when a memory budget is given, by the memory
- *   each applies for (its `memoryMiB`): a hello that would take the running
- *   jails over either waits in a bounded queue, first in, first out, until
- *   `queueMs` passes.
+ * - Jails are limited in all, and by the memory each applies for (its `memoryMiB`):
+ *   a hello that would take the running jails over either waits in a bounded queue,
+ *   first in, first out, until `queueSeconds` pass.
  */
+import type { Constants } from "./limits.ts";
 
 export interface AdmissionLimits {
   /** Jails running at once. */
   jails: number;
+  /** The memory they may be promised together. */
+  totalMemoryMiB: number;
   /** A client's queued and running hellos. */
-  perClient: number;
+  sessionsPerClient: number;
   /** A client's hellos in a minute. */
-  perMinute: number;
-  /** Hellos that may wait. */
-  queueMax: number;
-  queueMs: number;
-  preauthPerAddress: number;
-  preauthTotal: number;
+  startsPerMinute: number;
+  /** Hellos that may wait, and how long each. */
+  queuePlaces: number;
+  queueSeconds: number;
 }
 
 export type Refusal =
@@ -48,7 +48,7 @@ export class QueueTimeout extends Error {}
 const MINUTE = 60_000;
 
 interface Waiter {
-  /** The memory this hello's jail takes, in MiB (0 without a budget). */
+  /** The memory this hello's jail is promised, in MiB. */
   memoryMiB: number;
   admit: () => void;
   fail: (error: Error) => void;
@@ -58,29 +58,36 @@ interface Waiter {
 export class Admission {
   readonly limits: AdmissionLimits;
   #running = 0;
-  #usedMiB = 0;
-  /** What the running jails' memory may sum to, in MiB; undefined: only their count is limited. */
-  readonly #budgetMiB: number | undefined;
+  #promisedMiB = 0;
+  readonly #greetings: Pick<Constants, "greetings" | "greetingsPerAddress">;
   readonly #queue: Waiter[] = [];
   readonly #clients = new Map<string, { active: number; hellos: number[] }>();
   readonly #preauth = new Map<string, number>();
   #preauthTotal = 0;
 
-  constructor(limits: AdmissionLimits, budgetMiB?: number) {
+  constructor(
+    limits: AdmissionLimits,
+    greetings: Pick<Constants, "greetings" | "greetingsPerAddress">,
+  ) {
     this.limits = limits;
-    this.#budgetMiB = budgetMiB;
+    this.#greetings = greetings;
   }
 
   /** Whether a jail of `memoryMiB` may start beside the running ones. */
   #fits(memoryMiB: number): boolean {
     return (
       this.#running < this.limits.jails &&
-      (this.#budgetMiB === undefined || this.#usedMiB + memoryMiB <= this.#budgetMiB)
+      this.#promisedMiB + memoryMiB <= this.limits.totalMemoryMiB
     );
   }
 
   get running(): number {
     return this.#running;
+  }
+
+  /** The memory the running jails are promised, in MiB. */
+  get promisedMiB(): number {
+    return this.#promisedMiB;
   }
 
   get waiting(): number {
@@ -90,7 +97,10 @@ export class Admission {
   /** A slot for a socket before its hello; undefined when the address or the server is full. */
   preauth(address: string): (() => void) | undefined {
     const mine = this.#preauth.get(address) ?? 0;
-    if (mine >= this.limits.preauthPerAddress || this.#preauthTotal >= this.limits.preauthTotal)
+    if (
+      mine >= this.#greetings.greetingsPerAddress ||
+      this.#preauthTotal >= this.#greetings.greetings
+    )
       return undefined;
     this.#preauth.set(address, mine + 1);
     this.#preauthTotal++;
@@ -110,7 +120,7 @@ export class Admission {
    * against the budget, at most the whole budget (a jail larger than it runs alone).
    */
   enter(client: string, memoryMiB = 0): Entry | Refusal {
-    const weight = Math.min(memoryMiB, this.#budgetMiB ?? 0);
+    const weight = Math.min(memoryMiB, this.limits.totalMemoryMiB);
     const now = Date.now();
     // Addresses are kept in memory for the rate windows only.
     if (this.#clients.size > 1024)
@@ -120,13 +130,14 @@ export class Admission {
     state.hellos = state.hellos.filter((t) => now - t < MINUTE);
     this.#clients.set(client, state);
     const oldest = state.hellos[0];
-    if (state.hellos.length >= this.limits.perMinute && oldest !== undefined) {
+    if (state.hellos.length >= this.limits.startsPerMinute && oldest !== undefined) {
       this.#forgetIdle(client);
       return { refused: "rate", retrySeconds: (oldest + MINUTE - now) / 1000 };
     }
     state.hellos.push(now);
-    if (state.active >= this.limits.perClient) return { refused: "client-limit", retrySeconds: 10 };
-    if (!this.#fits(weight) && this.#queue.length >= this.limits.queueMax)
+    if (state.active >= this.limits.sessionsPerClient)
+      return { refused: "client-limit", retrySeconds: 10 };
+    if (!this.#fits(weight) && this.#queue.length >= this.limits.queuePlaces)
       return { refused: "queue-full", retrySeconds: 10 };
     state.active++;
 
@@ -139,7 +150,7 @@ export class Admission {
         clearTimeout(timer);
         status = "running";
         this.#running++;
-        this.#usedMiB += weight;
+        this.#promisedMiB += weight;
         resolve();
       };
       waiter.fail = reject;
@@ -151,7 +162,7 @@ export class Admission {
       if (status === "done") return;
       if (status === "running") {
         this.#running--;
-        this.#usedMiB -= weight;
+        this.#promisedMiB -= weight;
       } else {
         const at = this.#queue.indexOf(waiter);
         if (at >= 0) this.#queue.splice(at, 1);
@@ -171,9 +182,9 @@ export class Admission {
         const at = this.#queue.indexOf(waiter);
         if (at < 0) return;
         this.#queue.splice(at, 1);
-        waiter.fail(new QueueTimeout("the wait passed queueMs"));
+        waiter.fail(new QueueTimeout("the wait passed queueSeconds"));
         for (const w of this.#queue.slice(at)) w.changed();
-      }, this.limits.queueMs);
+      }, this.limits.queueSeconds * 1000);
     }
     return {
       place,

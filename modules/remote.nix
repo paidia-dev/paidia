@@ -37,6 +37,11 @@ let
   remoteSource = source [
     ../packages/protocol
     ../packages/remote
+    # The table of its command, and the server of `--site`.
+    ../packages/build/cli-table.ts
+    ../packages/headers
+    ../packages/sandbox/network/policy.ts
+    ../packages/serve
   ];
   worldSource = source [
     ../packages/protocol

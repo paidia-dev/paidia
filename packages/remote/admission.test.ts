@@ -4,14 +4,16 @@ import { Admission, type AdmissionLimits, type Entry, QueueTimeout } from "./adm
 
 const limits = (over: Partial<AdmissionLimits> = {}): AdmissionLimits => ({
   jails: 2,
-  perClient: 3,
-  perMinute: 5,
-  queueMax: 2,
-  queueMs: 1000,
-  preauthPerAddress: 2,
-  preauthTotal: 3,
+  totalMemoryMiB: 1024,
+  sessionsPerClient: 3,
+  startsPerMinute: 5,
+  queuePlaces: 2,
+  queueSeconds: 1,
   ...over,
 });
+
+const admission = (over: Partial<AdmissionLimits> = {}) =>
+  new Admission(limits(over), { greetings: 3, greetingsPerAddress: 2 });
 
 const entry = (a: Admission, client: string): Entry => {
   const e = a.enter(client);
@@ -24,7 +26,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("pre-auth sockets", () => {
   it("are capped per address and in all, and a release frees the slot", () => {
-    const a = new Admission(limits());
+    const a = admission();
     const one = a.preauth("1.1.1.1");
     expect(a.preauth("1.1.1.1")).toBeDefined();
     expect(a.preauth("1.1.1.1")).toBeUndefined();
@@ -38,7 +40,7 @@ describe("pre-auth sockets", () => {
 
 describe("the memory budget", () => {
   it("counts each jail's applied memory: a jail of two defaults takes two slots, first in first out", async () => {
-    const a = new Admission(limits({ jails: 4, queueMax: 4 }), 1024);
+    const a = admission({ jails: 4, queuePlaces: 4 });
     const take = (client: string, memoryMiB: number) => {
       const e = a.enter(client, memoryMiB);
       if ("refused" in e) throw new Error(`refused: ${e.refused}`);
@@ -64,7 +66,7 @@ describe("the memory budget", () => {
 
 describe("hellos", () => {
   it("run up to the jail limit, then wait in order with their places", async () => {
-    const a = new Admission(limits());
+    const a = admission();
     const first = entry(a, "a");
     const second = entry(a, "b");
     await first.ready;
@@ -83,14 +85,14 @@ describe("hellos", () => {
   });
 
   it("are refused when the queue is full", () => {
-    const a = new Admission(limits({ jails: 1, queueMax: 1 }));
+    const a = admission({ jails: 1, queuePlaces: 1 });
     entry(a, "a");
     entry(a, "b");
     expect(a.enter("c")).toMatchObject({ refused: "queue-full" });
   });
 
-  it("fail with a timeout after queueMs and leave the queue", async () => {
-    const a = new Admission(limits({ jails: 1 }));
+  it("fail with a timeout after queueSeconds and leave the queue", async () => {
+    const a = admission({ jails: 1 });
     entry(a, "a");
     const waiting = entry(a, "b");
     const outcome = waiting.ready.catch((e: unknown) => e);
@@ -100,7 +102,7 @@ describe("hellos", () => {
   });
 
   it("count a client's queued hellos against its cap, so sockets cannot be parked", () => {
-    const a = new Admission(limits({ jails: 1, perClient: 2, queueMax: 10 }));
+    const a = admission({ jails: 1, sessionsPerClient: 2, queuePlaces: 10 });
     entry(a, "a");
     entry(a, "a");
     expect(a.enter("a")).toMatchObject({ refused: "client-limit" });
@@ -108,7 +110,7 @@ describe("hellos", () => {
   });
 
   it("are limited in a minute per client, with a retry time, and the window slides", () => {
-    const a = new Admission(limits({ jails: 100, perClient: 100, perMinute: 2 }));
+    const a = admission({ jails: 100, sessionsPerClient: 100, startsPerMinute: 2 });
     entry(a, "a").release();
     entry(a, "a").release();
     const refused = a.enter("a");
@@ -119,7 +121,7 @@ describe("hellos", () => {
   });
 
   it("free a slot once, however often released", async () => {
-    const a = new Admission(limits({ jails: 1 }));
+    const a = admission({ jails: 1 });
     const first = entry(a, "a");
     const second = entry(a, "b");
     first.release();

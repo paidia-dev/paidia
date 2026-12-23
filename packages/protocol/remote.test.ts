@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   applyLimit,
@@ -60,7 +62,7 @@ describe("wire version 2", () => {
     expect(is(helloSchema, hello)).toBe(true);
     expect(is(helloSchema, { ...hello, limits: { memoryMiB: 64, wallSeconds: 5 } })).toBe(true);
     expect(is(helloSchema, { ...hello, limits: { memoryMiB: 4 } })).toBe(false);
-    expect(is(helloSchema, { ...hello, limits: { busyMs: 5000 } })).toBe(false);
+    expect(is(helloSchema, { ...hello, limits: { busySeconds: 5 } })).toBe(false);
     expect(is(helloSchema, { ...hello, limits: { cpuSeconds: 0 } })).toBe(false);
   });
 
@@ -71,11 +73,11 @@ describe("wire version 2", () => {
       resumed: false,
       received: 0,
       limits: {
-        up: 1,
-        down: 1,
-        idleMs: 0,
-        sessionMs: 0,
-        resumeMs: 0,
+        upBytes: 1,
+        downBytes: 1,
+        idleSeconds: 1,
+        wallSeconds: 1,
+        resumeSeconds: 0,
         memoryMiB: 64,
         cpuSeconds: 5,
       },
@@ -115,7 +117,7 @@ describe("the frames before the worker's", () => {
     session: "s",
     resumed: false,
     received: 0,
-    limits: { up: 1, down: 1, idleMs: 0, sessionMs: 0, resumeMs: 0 },
+    limits: { upBytes: 1, downBytes: 1, idleSeconds: 1, wallSeconds: 1, resumeSeconds: 0 },
     features: [],
   };
 
@@ -126,7 +128,7 @@ describe("the frames before the worker's", () => {
     expect(is(beforeSchema, { paidia: 1, queued: 0 })).toBe(false);
     expect(is(beforeSchema, { paidia: 1, queued: 1, extra: 1 })).toBe(false);
     expect(is(beforeSchema, { ...welcome, extra: 1 })).toBe(false);
-    expect(is(beforeSchema, { ...welcome, limits: { up: 1 } })).toBe(false);
+    expect(is(beforeSchema, { ...welcome, limits: { upBytes: 1 } })).toBe(false);
   });
 
   it("are read from their text, and text that is none of them is nothing", () => {
@@ -162,6 +164,21 @@ describe("close reasons", () => {
 
 describe("tickets", () => {
   const now = Date.UTC(2026, 11, 4, 12, 0, 0);
+
+  it("is these bytes for these claims: the vector of docs/remote.md, for another implementation", async () => {
+    const key = Uint8Array.from({ length: 32 }, (_, i) => i);
+    const ticket = await signRemoteTicket(key, {
+      ttlSeconds: 60,
+      audience: "wss://example.org/remote/",
+      subject: "reader-1",
+      now: (1767225600 - 60) * 1000,
+    });
+    expect(ticket).toBe(
+      "v1.eyJleHAiOjE3NjcyMjU2MDAsImF1ZCI6IndzczovL2V4YW1wbGUub3JnL3JlbW90ZS8iLCJzdWIiOiJyZWFkZXItMSJ9.7rbnW6haypdJMrUvkFkO2Ik_54yoi3KF3VPx2kvoc78",
+    );
+    const document = await readFile(join(import.meta.dirname, "../../docs/remote.md"), "utf8");
+    expect(document).toContain(`\n${ticket}\n`);
+  });
 
   it("verify with the secret, the audience and a short life", async () => {
     const ticket = await signRemoteTicket(secret, {

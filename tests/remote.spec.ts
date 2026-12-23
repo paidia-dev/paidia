@@ -6,10 +6,11 @@
  * (and the engines of two test packages: `roles`, and `degrade`, whose program asks for a line).
  * Served by the host with no headers: the frame must be contained there too (D6).
  */
+import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { writeEngine } from "../packages/build/engines.ts";
 import { type EngineServer, startEngineServer } from "../packages/remote/testing.ts";
@@ -715,4 +716,61 @@ test("autorun on a remote gives a program that asks for a line the end of input;
   // The program prints, then asks again: a key that comes before it asks waits for it.
   await page.keyboard.press("Control+d");
   await expect(line.locator(".pg-output")).toContainText("end of input");
+});
+
+test("one command serves a built site with its engines, and gives its pages a ticket", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // A site as a build leaves it: its pages, and the playgrounds directory below them.
+  const site = await mkdtemp(join(tmpdir(), "e2e-site-"));
+  const directory = process.env["E2E_DIR"] ?? join(root, ".cache", "e2e");
+  await symlink(resolve(directory), join(site, "play"));
+  await writeFile(
+    join(site, "index.html"),
+    [
+      "<!doctype html>",
+      '<html lang="en"><head><meta charset="utf-8"><title>a site</title>',
+      '<script type="module">',
+      'import { configure } from "/play/element/define.js";',
+      'const url = "ws://" + location.host + "/remote/";',
+      'const ticket = () => fetch("/remote/ticket").then((r) => r.text());',
+      'configure({ remotes: { run: { url, ticket, prefer: "remote" } } });',
+      "</script></head><body><main>",
+      '<paidia-playground language="echo" base="/play/" remote="run">echo "a"</paidia-playground>',
+      "</main></body></html>",
+    ].join("\n"),
+  );
+  const program = join(root, "packages", "remote", "cli.ts");
+  const args = [engines, "--site", site, "--jail", "unsafe-process", "--listen", "127.0.0.1:0"];
+  // Its stdin is a pipe that closes with this process: the remote ends then, whatever ended the test.
+  const remote = spawn(process.execPath, [program, ...args, "--stop-on-stdin-close"], {
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  try {
+    const url = await new Promise<string>((resolve, reject) => {
+      let said = "";
+      for (const stream of [remote.stdout, remote.stderr])
+        stream.on("data", (chunk) => {
+          said += chunk;
+          const [, at] = /^site (\S+)$/m.exec(said) ?? [];
+          if (at) resolve(at);
+        });
+      remote.once("close", () => reject(new Error(said)));
+    });
+    const sockets: string[] = [];
+    page.on("websocket", (ws) => sockets.push(ws.url()));
+    // The printed address brings the key and leads on to the site: without it, no ticket.
+    const home = new URL("/", url).href;
+    expect((await page.request.get(`${home}remote/ticket`)).status()).toBe(403);
+    await openPage(page, url);
+    await expect(page).toHaveURL(home);
+    // Only the press of a Run that names the host sends (D93): one that comes sooner is asked.
+    await expect(page.locator(".pg-run")).toContainText(`Run on ${new URL(home).host}`);
+    await page.locator(".pg-run").click();
+    await expect(page.locator(".pg-output")).toHaveAttribute("data-status", "ok");
+    expect(sockets).toEqual([`${home.replace("http:", "ws:")}remote/`]);
+  } finally {
+    remote.kill();
+    await rm(site, { recursive: true, force: true });
+  }
 });

@@ -6,8 +6,17 @@
  */
 export type { AdmissionLimits } from "./admission.ts";
 export { type BubblewrapOptions, bubblewrap } from "./bubblewrap.ts";
-export type { LimitSettings } from "./limits.ts";
+export { listenOptions, readSecretFile } from "./configure.ts";
+export type { LimitSettings, RemoteLimits } from "./limits.ts";
 export { type Listening, type ListenOptions, listen } from "./listen.ts";
+export type {
+  LogEvent,
+  RefusedEvent,
+  SessionEvent,
+  StartEvent,
+  StopEvent,
+  WarningEvent,
+} from "./log.ts";
 export {
   type Jail,
   type JailExit,
@@ -17,13 +26,13 @@ export {
   type Sandbox,
   unsafeProcess,
 } from "./sandbox.ts";
-export { readLimits, readSecretFile } from "./sandboxes.ts";
 export {
-  type LogEvent,
   type Remote,
-  type RemoteLimits,
   type RemoteOptions,
+  type RemoteStatus,
   SOURCE,
   serveEngines,
+  type Tickets,
   VERSION,
 } from "./server.ts";
+export { readSettingsFile, type Settings } from "./settings.ts";
