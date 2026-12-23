@@ -947,7 +947,7 @@ test("a part compares with the same part of the pinned result; a group is shown,
       '<paidia-output id="out" for="p" output="run.stdout" compare="pinned"></paidia-output>',
       '<paidia-output id="err" for="p" output="run.stderr" compare="pinned"></paidia-output>',
       '<paidia-output id="group" for="p" output="result" compare="pinned"></paidia-output>',
-      '<paidia-control id="pin" for="p" name="diff" output="run.stderr"></paidia-control>',
+      '<paidia-control id="pin" for="p" name="pin" output="run.stderr"></paidia-control>',
     ),
   );
   await page.goto(`${FULL}/compare-test.html`);

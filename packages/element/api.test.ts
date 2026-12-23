@@ -146,7 +146,7 @@ describe("the elements' documented API", () => {
     "activate",
     "refresh",
     "edit",
-    "diff",
+    "pin",
     "format",
     "rename",
     "code-actions",

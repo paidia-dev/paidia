@@ -53,10 +53,10 @@ vi.mock("../../kernel/reader.ts", async (real) => {
 const t = createTranslator("en");
 /** The built-in controls that load on demand, but Copy and Download, whose own tests load them (D91, D94, D130). */
 const LAZY = [
-  "diff",
   "expand",
   "format",
   "hint",
+  "pin",
   "rename",
   "code-actions",
   "reset-session",
@@ -127,7 +127,6 @@ describe("the built-in definitions", () => {
       "activate",
       "code-actions",
       "copy",
-      "diff",
       "download",
       "edit",
       "examples",
@@ -135,6 +134,7 @@ describe("the built-in definitions", () => {
       "format",
       "hint",
       "keymap",
+      "pin",
       "redo",
       "refresh",
       "rename",
@@ -375,11 +375,11 @@ describe("the built-in definitions", () => {
   });
 
   test("Pin stands for an output, is pressed while it is pinned, and presses toggle it", async () => {
-    expect(stateOf("diff", snap({ declared: [] })).hidden).toBe(true);
-    expect(stateOf("diff", snap({ output: "run" }))).toEqual({ label: "Pin", pressed: false });
-    expect(stateOf("diff", snap({ output: "run", pinned: ["run"] })).pressed).toBe(true);
+    expect(stateOf("pin", snap({ declared: [] })).hidden).toBe(true);
+    expect(stateOf("pin", snap({ output: "run" }))).toEqual({ label: "Pin", pressed: false });
+    expect(stateOf("pin", snap({ output: "run", pinned: ["run"] })).pressed).toBe(true);
     const { pg, calls } = fakePlayground();
-    await control(pg, "diff", () => ({ output: "run" })).press();
+    await control(pg, "pin", () => ({ output: "run" })).press();
     expect(calls).toEqual([["pin", "run", true]]);
   });
 
@@ -404,7 +404,7 @@ describe("the built-in definitions", () => {
     // Every output of the group, the one produced on demand too.
     await run("all").press(PRESS);
     await control(pg, "stop", () => ({ output: "run.stderr" })).press(PRESS);
-    await control(pg, "diff", () => ({ output: "run.stderr" })).press(PRESS);
+    await control(pg, "pin", () => ({ output: "run.stderr" })).press(PRESS);
     expect(calls).toEqual([
       ["run", ["run"], { by: PRESS }],
       ["run", ["check", "run", "tree"], { by: PRESS }],

@@ -166,7 +166,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const pages: Record<string, string> = {
     "/tt-marks.html": pageOf("marks", [
-      '<paidia-playground id="mk" language="links" base="/" bands toolbar="run diff" markers="{1} ins={3} &quot;beta&quot;"><pre><code>alpha\nbeta\ngamma</code></pre></paidia-playground>',
+      '<paidia-playground id="mk" language="links" base="/" bands toolbar="run pin" markers="{1} ins={3} &quot;beta&quot;"><pre><code>alpha\nbeta\ngamma</code></pre></paidia-playground>',
       '<paidia-output id="cmp" for="mk" output="run" compare="pinned"></paidia-output>',
       '<paidia-playground id="df" language="links" base="/" diff><pre><code> alpha\n-beta\n+BETAX\n gamma</code></pre></paidia-playground>',
     ]),

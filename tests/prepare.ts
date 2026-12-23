@@ -1619,7 +1619,7 @@ await writeFile(
     '<link rel="stylesheet" href="/element/static.css">',
     '<script type="module" src="/element/sandbox.js"></script></head>',
     "<body><main>",
-    '<paidia-playground id="mk" language="links" base="/" bands toolbar="run diff" markers="{1} ins={3} &quot;beta&quot;">',
+    '<paidia-playground id="mk" language="links" base="/" bands toolbar="run pin" markers="{1} ins={3} &quot;beta&quot;">',
     '  <pre class="pg-static"><code><mark class="pg-line-mark">alpha',
     "</mark>beta",
     '<ins class="pg-line-ins">gamma</ins></code></pre>',

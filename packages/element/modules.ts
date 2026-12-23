@@ -805,7 +805,7 @@ export const MODULES = {
   },
   "control-pin": {
     holds: "the Pin control (D90, D130): the result an output has now, to compare later ones with",
-    by: ['`diff` in a toolbar, `<paidia-control name="diff">`'],
+    by: ['`pin` in a toolbar, `<paidia-control name="pin">`'],
     loads: "use",
     needs: ["playground"],
     entry: "core/controls/pin.ts",

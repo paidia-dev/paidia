@@ -1,6 +1,6 @@
 /**
  * The `diff` feature (docs/plan.md D90, D117): a line diff of two outputs and the output a
- * reader pinned to compare against. A pane with `compare`, the `diff` control and `diff()` load
+ * reader pinned to compare against. A pane with `compare`, the Pin control and `diff()` load
  * it with their first use; a page that compares nothing never downloads it, nor the line diff.
  */
 import { itemsToText } from "../../protocol/items-text.ts";

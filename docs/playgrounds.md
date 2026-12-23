@@ -311,7 +311,7 @@ Marks ([fences.md](fences.md)): `markers="{2} ins={3} &quot;word&quot;"` marks l
 the static view alike (not with `editor="plain"`), and they follow the text as it is edited; a `diff` fence runs its after
 text; `bands` colours the source ranges an output links to, the same number in the gutter and in
 the output. `<paidia-output compare="pinned">` shows what changed against the pinned result
-(the `diff` feature's `pin()`, or the Pin control), `compare="<output id>"` against another output; a
+(`feature("diff")`'s `pin()`, or the control `pin`), `compare="<output id>"` against another output; a
 part compares with a part, and several outputs are not compared. `layout="split"`
 sets the sides apart. Pages that use none of these load none of this code (D90).
 

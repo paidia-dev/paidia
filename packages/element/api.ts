@@ -146,7 +146,6 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   "code-actions":
     "Lists the language server's code actions at the cursor. On a foreign document, only on a press that names `activate`, as `--step`.",
   copy: 'Copies the code to the clipboard; the playground\'s live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s.',
-  diff: "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
   download: "Saves the program as a ZIP file: the code and the project's files.",
   edit: 'Makes the code editable; with `editor="none"`, loads the editor then.',
   examples: "Does nothing: the examples menu is a choice, not a press.",
@@ -156,6 +155,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
     "Formats the code with the language server (D94). On a foreign document, only on a press that names `activate`, as `--step`.",
   hint: "Opens the next hint of the exercise (D172); nothing where none is left or the page wrote none.",
   keymap: "Turns the Vim keys on or off.",
+  pin: "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
   redo: "Takes the step again that `--undo` took back.",
   refresh:
     "Runs again. Only `--run` and `--activate` name the reader's act: another command admits no foreign document unless the button pressed carries `data-pg-act`.",
@@ -796,8 +796,8 @@ export const API: ElementApi[] = [
       m("edit-label", "", "Replaces Edit's label."),
       m("activate-icon", "", "An icon before Activate's label."),
       m("activate-label", "", "Replaces Activate's label."),
-      m("diff-icon", "", "An icon before Pin's label."),
-      m("diff-label", "", "Replaces Pin's label."),
+      m("pin-icon", "", "An icon before Pin's label."),
+      m("pin-label", "", "Replaces Pin's label."),
       m("format-icon", "", "An icon before Format's label."),
       m("format-label", "", "Replaces Format's label."),
       m("rename-icon", "", "An icon before Rename's label."),
@@ -904,8 +904,8 @@ export const API: ElementApi[] = [
       m("activate-label", "", "Activate's label."),
       m("refresh", "", "The Refresh button."),
       m("refresh-label", "", "Refresh's label."),
-      m("diff", "", "The Pin button: holds an output's result to compare later ones with."),
-      m("diff-label", "", "Pin's label."),
+      m("pin", "", "The Pin button: holds an output's result to compare later ones with."),
+      m("pin-label", "", "Pin's label."),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
     ],
@@ -929,7 +929,7 @@ export const API: ElementApi[] = [
       output:
         "What to show, by the ids the package declares: an output (`run`), a part of one (`run.figures`), a group, or several of these separated by spaces. Parts of one output are one pane, in the order of the run; several outputs are a section each, with its title. The program runs once, however many panes show its parts. Without the attribute, what the playground's first tab shows by default, once its package has said which outputs it has (docs/plan.md D174).",
       compare:
-        "Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `diff` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90).",
+        "Compares the output, or parts of one, with another instead of showing it: an output's id, a part, or `pinned`, the result a reader pinned from this output (the `pin` control). Several outputs are shown without comparing, with one console warning. A line diff of what the items say as text, `+` and `-` lines with the `ins` and `del` tokens (docs/plan.md D90).",
       layout: "How `compare` draws the diff: `unified` (default) or `split`, side by side.",
       controls: "A run button and the status.",
       chrome: "`full` or `none`.",

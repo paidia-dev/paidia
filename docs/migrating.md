@@ -8,6 +8,12 @@
 | `ctx.step()` threw once the host had cancelled the run | it does nothing then | none: `ctx.signal.throwIfAborted()` before it |
 | under `paidia check` and on a remote a worker had `crypto.subtle` and `crypto.randomUUID`, and no `location` | it has neither, as in Chromium's sandboxed frame, and a `location` (`blob:null/worker`): bring a hash function with the package, and set no `location` of your own | none |
 
+## One name for each thing (D191)
+
+| Before | Now | `sed` |
+|---|---|---|
+| the control `diff`: `toolbar="run diff"`, `<paidia-control name="diff">`, `command="--diff"`, `::part(diff)`, `slot="diff-label"` | `pin` in each. The attribute `diff` and `feature("diff")` keep their name | none |
+
 ## The language server comes with the editor (D178)
 
 | Before | Now | `sed` |

@@ -110,8 +110,8 @@ async function requestsPage(page: Page, attributes = ""): Promise<void> {
       '<html lang="en"><head><meta charset="utf-8"><title>requests</title>',
       '<link rel="stylesheet" href="/element/static.css">',
       '<script type="module" src="/element/define.js"></script></head><body><main>',
-      `<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="diff copy download format rename code-actions" ${attributes}><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>`,
-      '<paidia-playground id="e" language="echo" base="/" scope="e" start="focus" toolbar="run diff copy download format rename code-actions"><pre><code>echo "x"</code></pre></paidia-playground>',
+      `<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" toolbar="pin copy download format rename code-actions" ${attributes}><pre><code>let foo = 1   \nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>`,
+      '<paidia-playground id="e" language="echo" base="/" scope="e" start="focus" toolbar="run pin copy download format rename code-actions"><pre><code>echo "x"</code></pre></paidia-playground>',
       "</main></body></html>",
     ].join("\n"),
   );
