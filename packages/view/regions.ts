@@ -74,8 +74,8 @@ export interface ViewContext {
   /** The words of the view's language now. */
   readonly translator: Translator;
   /**
-   * Presses a control of `@paidia/core/controls` (`run`, `activate`) with the reader's event, which is
-   * the press's `by` (D115).
+   * Presses a control of `@paidia/core/controls` (`run`), or starts the workers (`activate`), with the
+   * reader's event, which is the press's `by` (D115).
    */
   press(control: string, event: Event): void;
   /** Draws a control that is loaded, as the toolbar draws its own; none in an output's pane. */
@@ -281,6 +281,8 @@ export function regionContext(
       // The question's Send does what the press that was held back was for (D174).
       const again = control === "run" ? askedBy.get(pg)?.again : undefined;
       if (again) void again(event).catch(() => {});
+      // An act and no control (D191): the question of a remote that only checks the code.
+      else if (control === "activate") void pg.activate({ by: event }).catch(() => {});
       else void pressControl(pg, control, event);
     },
     draw,
