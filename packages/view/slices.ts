@@ -5,21 +5,62 @@
  * only when its slice changed, so typing redraws neither the toolbar, the tabs nor the output.
  * No DOM: the picks are tested on their own (`watch.test.ts`).
  */
-import { controlSnapshot, type ViewFacts } from "../core/controls/index.ts";
+import { type ControlSnapshot, controlSnapshot, type ViewFacts } from "../core/controls/index.ts";
 import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
 import type { FixedPart, LanguageInfo } from "../core/model/types.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Titled } from "../protocol/index.ts";
 
-/** The toolbar: the package's name, the cells it uses, the fallback note, and what its controls read. */
+/**
+ * What the built-in controls read of a control's snapshot, which is the model's whole: typing changes
+ * other keys of it. A test holds the list to what they read.
+ */
+export const CONTROL_READS = [
+  "state",
+  "outputs",
+  "progress",
+  "usesError",
+  "language",
+  "pinned",
+  "steps",
+  "capabilities",
+  "disable",
+  "session",
+  "share",
+  "canUndoReset",
+  "history",
+  "editorRung",
+  "hints",
+  "tests",
+  "readOnly",
+  "keymap",
+  "wrap",
+  "examples",
+  "output",
+  "shown",
+  "title",
+  "acknowledged",
+  "notice",
+  "expanded",
+] as const satisfies readonly (keyof ControlSnapshot)[];
+
+/**
+ * The toolbar: the package's name, the cells it uses, the fallback note, what its built-in controls
+ * read, and what the site's say now (`site`), which may read any key.
+ */
 export const toolbarSlice =
-  (pg: PlaygroundModel, facts: () => ViewFacts) => (s: PlaygroundSnapshot) => ({
-    name: s.language?.name ?? "",
-    examples: s.language?.examples,
-    uses: s.uses,
-    fallback: s.state.fallback,
-    controls: controlSnapshot(pg, facts()),
-  });
+  (pg: PlaygroundModel, facts: () => ViewFacts, site: () => readonly unknown[] = () => []) =>
+  (s: PlaygroundSnapshot) => {
+    const read = controlSnapshot(pg, facts());
+    return {
+      name: s.language?.name ?? "",
+      examples: s.language?.examples,
+      uses: s.uses,
+      fallback: s.state.fallback,
+      controls: CONTROL_READS.map((key) => read[key]),
+      site: site(),
+    };
+  };
 
 /** What the code's part draws before the editor is there. */
 export interface CodeSlice {

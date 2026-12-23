@@ -8,8 +8,18 @@ import type { Item, Manifest } from "../protocol/index.ts";
 import type { EditorAdapter, EditorOptions } from "../core/editor.ts";
 import { createPlayground, type PlaygroundModel } from "../core/facade.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
+import { CONTROLS } from "../core/controls/builtin.ts";
+import { control, controlSnapshot, defineControl, loadControl } from "../core/controls/index.ts";
+import { createTranslator } from "../core/i18n.ts";
 import { createRegions, type ViewContext } from "./regions.ts";
-import { codeSlice, paneSlice, statusSlice, tabsSlice, toolbarSlice } from "./slices.ts";
+import {
+  CONTROL_READS,
+  codeSlice,
+  paneSlice,
+  statusSlice,
+  tabsSlice,
+  toolbarSlice,
+} from "./slices.ts";
 import { watch } from "./watch.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -203,6 +213,40 @@ describe("the view's parts", () => {
     expect(view.drawn.status).toBeGreaterThan(0);
     expect(view.drawn.pane).toBeGreaterThan(0);
     view.off();
+  });
+
+  it("the toolbar follows each key that a built-in control reads, and what a site's control says", async () => {
+    const pg = rig();
+    await pg.run();
+    const read = new Set<string>();
+    const snapshot = new Proxy(controlSnapshot(pg), {
+      get(from, key) {
+        read.add(String(key));
+        return Reflect.get(from, key);
+      },
+    });
+    for (const { name } of CONTROLS)
+      (await loadControl(name))?.state(snapshot, createTranslator("en"));
+    expect([...read].filter((key) => !(CONTROL_READS as readonly string[]).includes(key))).toEqual(
+      [],
+    );
+
+    const points = pg.use({ name: "acme.other", install: (host) => host.slice({ n: 0 }) });
+    defineControl({
+      name: "acme.points",
+      state: ({ ext }) => ({ label: `${ext?.["acme.other"]?.n}` }),
+    });
+    let drawn = 0;
+    const site = () => [control(pg, "acme.points").state(createTranslator("en"))];
+    const off = watch(
+      pg,
+      toolbarSlice(pg, () => ({}), site),
+      () => drawn++,
+    );
+    points.set({ n: 1 });
+    await settle();
+    expect(drawn).toBe(2);
+    off();
   });
 
   it("before the editor, a change of the code redraws the code alone", async () => {

@@ -22,7 +22,7 @@ import {
   unknown,
 } from "../../protocol/schema.ts";
 import { isMessageKey, type MessageKey, type RegisteredKey, type Translator } from "../i18n.ts";
-import type { PlaygroundModel, Model, PlaygroundSnapshot } from "../facade.ts";
+import type { Model, ModelSnapshot, PlaygroundModel } from "../facade.ts";
 import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
 import { shownBy } from "./names.ts";
 
@@ -49,54 +49,18 @@ export interface ControlState {
   act?: "run" | "activate";
 }
 
-/** The package a control draws from: its name, what Run downloads and the outputs it declares. */
-export interface ControlLanguage {
-  readonly name: string;
-  readonly download: number;
-  /** The package is from outside the site's sources: no Download (D91, D109 row 9). */
-  readonly foreign: boolean;
-  readonly outputs: readonly {
-    readonly id: string;
-    readonly triggers: readonly string[];
-    /** It answers the page's tests: Check's, and not Run's (D193). */
-    readonly tests?: true | undefined;
-  }[];
-}
-
 /**
- * What a control's `state` and `press` read: the model's snapshot (D117: the package, the
- * read-only flag, the keymap and the example count are keys of it), and the one output a
- * control acts on, which only the view that draws it knows (a `<paidia-output>`'s Run and
- * Stop); else the playground's own. All plain data, so a test builds one by hand.
+ * What a control's `state` and `press` read: the model's whole snapshot (D117), a feature's keys
+ * and a site's (`ext`) included, and over it what only the view that draws the control knows. All
+ * plain data: a test builds the keys its control reads and casts them (`as unknown as
+ * ControlSnapshot`, since TypeScript refuses a plain `as` where most keys are missing).
+ * `pinned` and `steps` are shorter here than in the model.
  */
-export type ControlSnapshot = Pick<
-  PlaygroundSnapshot,
-  "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
-> & {
-  /** Long lines of the code wrap (`wrap`, D191). */
-  readonly wrap?: boolean | undefined;
-  /** The editor's undo history, and how much editor there is: what Undo and Redo are drawn by (D171). */
-  readonly history?: PlaygroundSnapshot["history"];
-  readonly editorRung?: PlaygroundSnapshot["editorRung"] | undefined;
-  /** What the language server answers; none on a model without the `lsp` feature. */
-  readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined;
-  /** A link may carry the code (`share`, D191). */
-  readonly share?: boolean | undefined;
-  /** There is a Reset to take back (D171). */
-  readonly canUndoReset?: boolean | undefined;
-  /** The exercise's hints and solution (D172); none where the page wrote none. */
-  readonly hints?: PlaygroundSnapshot["hints"];
-  /** The page's tests of an exercise (D193). */
-  readonly tests?: PlaygroundSnapshot["tests"];
-  /** What `disable` turned off: a server control it names is not drawn. */
-  readonly disable?: PlaygroundSnapshot["disable"] | undefined;
-  readonly language: ControlLanguage | undefined;
+export type ControlSnapshot = Omit<ModelSnapshot, "pinned"> & {
   /** The outputs a reader pinned (D90). */
   readonly pinned?: readonly string[] | undefined;
   /** The package steps, as its manifest says (`LanguageInfo.steps`, D95); unknown while it loads. */
   readonly steps?: boolean | undefined;
-  /** The session the playground is in, and why its environment ended (D98). */
-  readonly session?: PlaygroundSnapshot["session"];
   /** The name it stands for: an output's id, a part's (`run.figures`) or a group's, or several (D174). */
   readonly output?: string | undefined;
   /** What that name shows, where it is not an output's id: nothing until the package's names are read. */
@@ -638,49 +602,19 @@ function onExpansion(pg: Model, listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The snapshot a control reads: the model's, with what the view adds. */
+/** The snapshot a control reads: the model's, with what the view adds over it. */
 export function controlSnapshot(pg: Model, view: ViewFacts = {}): ControlSnapshot {
-  const {
-    state,
-    outputs,
-    progress,
-    usesError,
-    language,
-    readOnly,
-    keymap,
-    examples,
-    capabilities,
-    disable,
-  } = pg.snapshot;
+  const { snapshot } = pg;
+  const { language, readOnly, examples } = snapshot;
   // A name that is no output's is read by a chunk (D174): the controls draw again once it is in.
   const shown = shownBy(pg, language, view.output, () => tell(saidOf(pg).listeners));
   return {
-    state,
-    outputs,
-    progress,
-    usesError,
-    capabilities,
-    disable,
-    language: language && {
-      name: language.name,
-      download: language.download,
-      foreign: language.foreign,
-      outputs: language.outputs,
-    },
+    ...snapshot,
     // A feature's keys are there once it is in: a model from `createModel()` has no `pinned`.
-    pinned: Object.keys(pg.snapshot.pinned ?? {}),
+    pinned: Object.keys(snapshot.pinned ?? {}),
     steps: language?.steps,
-    session: pg.snapshot.session,
-    share: pg.snapshot.share,
-    canUndoReset: pg.snapshot.canUndoReset,
-    history: pg.snapshot.history,
-    editorRung: pg.snapshot.editorRung,
-    hints: pg.snapshot.hints,
-    tests: pg.snapshot.tests,
     expanded: expansionOf(pg)?.expanded,
     readOnly: view.readOnly ?? readOnly,
-    keymap,
-    wrap: pg.snapshot.wrap,
     examples: view.examples ?? examples,
     ...(view.output === undefined ? {} : { output: view.output }),
     ...(shown && { shown }),

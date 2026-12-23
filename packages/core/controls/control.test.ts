@@ -98,7 +98,12 @@ function snap(
     keymap: undefined,
     examples: 0,
     capabilities: NO_CAPABILITIES,
-    language: { name: "Echo", download: 840_000, foreign: false, outputs: declared },
+    language: {
+      name: "Echo",
+      download: 840_000,
+      foreign: false,
+      outputs: declared,
+    } as unknown as ControlSnapshot["language"],
     state: {
       package: "loaded",
       editorReady: true,
@@ -109,7 +114,7 @@ function snap(
       ...state,
     },
     ...rest,
-  };
+  } as ControlSnapshot;
 }
 const stateOf = (name: string, s: ControlSnapshot) => {
   const definition = controlNamed(name);

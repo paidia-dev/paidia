@@ -10,7 +10,6 @@ import type { EditorAdapter } from "../editor.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
 import type { By, ConfigureOptions, open, VariantOption } from "../../kernel/index.ts";
 import type { Arranged, OutputGroup } from "../../protocol/index.ts";
-import type { ControlLanguage } from "../controls/control.ts";
 import type {
   HintsState,
   LanguageInfo,
@@ -99,7 +98,7 @@ describe("a package's groups (D174)", () => {
   it("are read with its outputs and their parts, by a page and by a control", () => {
     expectTypeOf<LanguageInfo["groups"]>().toEqualTypeOf<readonly OutputGroup[]>();
     expectTypeOf<LanguageInfo>().toExtend<Arranged>();
-    expectTypeOf<ControlLanguage>().toExtend<Arranged>();
+    expectTypeOf<NonNullable<ControlSnapshot["language"]>>().toExtend<Arranged>();
   });
 });
 
@@ -110,7 +109,7 @@ describe("a Reset that can be undone (D171)", () => {
     expectTypeOf<PlaygroundModel["undoReset"]>().toEqualTypeOf<Model["undoReset"]>();
     expectTypeOf<Model["snapshot"]["canUndoReset"]>().toEqualTypeOf<boolean>();
     expectTypeOf<PlaygroundSnapshot["canUndoReset"]>().toEqualTypeOf<boolean>();
-    expectTypeOf<ControlSnapshot["canUndoReset"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<ControlSnapshot["canUndoReset"]>().toEqualTypeOf<boolean>();
   });
 
   it("is apart from the editor's own steps, which an editor may have", () => {

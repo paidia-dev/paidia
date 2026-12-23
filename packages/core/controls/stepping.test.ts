@@ -13,26 +13,27 @@ import { step, stepBack, stepTo } from "./stepping.ts";
 
 const t = Object.assign((key: string) => `<${key}>`, { lang: "en" }) as never;
 
-const snap = (state: Partial<ControlSnapshot["state"]> = {}, steps = true): ControlSnapshot => ({
-  outputs: {},
-  progress: {},
-  usesError: undefined,
-  readOnly: false,
-  keymap: undefined,
-  examples: 0,
-  capabilities: NO_CAPABILITIES,
-  steps,
-  language: { name: "Steps", download: 0, foreign: false, outputs: [] },
-  state: {
-    package: "loaded",
-    editorReady: true,
-    engine: "idle",
-    server: "none",
-    running: [],
-    stale: [],
-    ...state,
-  },
-});
+const snap = (state: Partial<ControlSnapshot["state"]> = {}, steps = true) =>
+  ({
+    outputs: {},
+    progress: {},
+    usesError: undefined,
+    readOnly: false,
+    keymap: undefined,
+    examples: 0,
+    capabilities: NO_CAPABILITIES,
+    steps,
+    language: { name: "Steps", download: 0, foreign: false, outputs: [] },
+    state: {
+      package: "loaded",
+      editorReady: true,
+      engine: "idle",
+      server: "none",
+      running: [],
+      stale: [],
+      ...state,
+    },
+  }) as unknown as ControlSnapshot;
 
 /** A playground whose `steps` feature records each step; none when `stepping` is false. */
 function playground(stepping = true) {

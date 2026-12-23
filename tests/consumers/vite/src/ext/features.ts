@@ -11,6 +11,23 @@ import {
   type FeatureHost,
   type SessionApi,
 } from "@paidia/core";
+import type { Control } from "@paidia/core/controls";
+
+declare module "@paidia/core" {
+  interface FeatureSlices {
+    "acme.points": { points: number };
+  }
+}
+
+/** A site's control reads its own feature's keys, and what the page's tests came to. */
+export const submit: Control = {
+  name: "acme.submit",
+  state: ({ ext, checks }) => {
+    const points: number = ext?.["acme.points"]?.points ?? 0;
+    const passed: boolean = checks?.ok === true;
+    return { label: `Submit for ${points}`, disabled: !passed };
+  },
+};
 
 /** Every feature of the core's table: a name missing here or added there fails to compile. */
 const NAMES: Record<keyof FeatureApis, true> = {

@@ -15,7 +15,6 @@ export {
   acknowledgement,
   type BoundControl,
   type Control,
-  type ControlLanguage,
   type ControlViewContext,
   type ControlViewHandle,
   type ControlSnapshot,

@@ -33,7 +33,7 @@ const running = (s: ControlSnapshot) =>
   named(s)?.some((id) => s.state.running.includes(id)) ?? s.state.running.length > 0;
 
 /** The declarations of the outputs named that have the trigger. */
-const triggered = (s: ControlSnapshot, trigger: string) =>
+const triggered = (s: ControlSnapshot, trigger: "run" | "change" | "demand") =>
   (s.language?.outputs ?? []).filter(
     (o) => o.triggers.includes(trigger) && named(s)?.includes(o.id),
   );

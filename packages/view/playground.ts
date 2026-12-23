@@ -19,7 +19,9 @@
 import {
   acknowledgement,
   type Activity,
+  control as boundControl,
   controlNamed,
+  isBuiltIn,
   loadControl,
   onAcknowledgement,
   playgroundActivity,
@@ -339,6 +341,16 @@ export function mountPlayground(
     const names = options.toolbar ?? (pg.tests ? TESTS_TOOLBAR : DEFAULT_TOOLBAR);
     return leave && !names.includes("expand") ? [...names, "expand"] : names;
   };
+  /**
+   * What the site's controls among them say now: the toolbar draws again when one says something
+   * else. None where no toolbar is drawn.
+   */
+  const siteStates = () =>
+    bare()
+      ? []
+      : toolbarItems()
+          .filter((name) => !isBuiltIn(name) && controlNamed(name))
+          .map((name) => boundControl(pg, name, facts).state(t()));
   function examples(): readonly ExampleEntry[] {
     // The package's names follow the language of the playground (D205).
     const names = pg.language?.examples ?? [];
@@ -850,7 +862,7 @@ export function mountPlayground(
   offerExpansion(pg, expansion);
   // In this order: the tabs decide which output the regions and the status speak of.
   const parts = {
-    toolbar: part(toolbarSlice(pg, facts), drawToolbar),
+    toolbar: part(toolbarSlice(pg, facts, siteStates), drawToolbar),
     code: part(
       codeSlice(pg, () => options.coloured),
       drawCode,

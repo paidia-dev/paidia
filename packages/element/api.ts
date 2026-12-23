@@ -1395,6 +1395,40 @@ Props are updated in place; the component unmounts with the view. A host no wrap
 element) gets a root of its own, and no contexts; Angular has none to give and draws the
 built-in view.
 
+A control's view in React; the others differ only in how a component is written. The button follows
+the page's tests and the page's language, since \`version\` changes with the playground:
+
+\`\`\`jsx
+import { defineControl } from "@paidia/core/controls";
+import { registerMessages } from "@paidia/core/i18n";
+import { controlView } from "@paidia/react";
+
+const words = registerMessages("acme", { submit: "Submit" }, { tag: "de", texts: { submit: "Abgeben" } });
+
+function Submit({ control, context }) {
+  const { label, disabled } = control.state(context.translator());
+  return (
+    <button type="button" disabled={disabled} onClick={(event) => control.press(event.nativeEvent)}>
+      {label}
+    </button>
+  );
+}
+
+defineControl({
+  name: "acme.submit",
+  state: ({ checks }, t) => ({ label: t(words.key("submit")), disabled: checks?.ok !== true }),
+  press: async (pg) => {
+    await fetch("/submit", { method: "POST", body: pg.code });
+  },
+  view: controlView(Submit),
+});
+\`\`\`
+
+\`state\` gets the playground's whole snapshot, your features' keys among them
+(\`snapshot.ext?.["acme.points"]\`), and over it what only the view knows, such as the \`output\` it
+stands for. \`<paidia-control name="acme.submit">\` draws the view; in \`toolbar="run acme.submit"\` the control is a
+button of the toolbar, with the same label, state and press.
+
 **A feature** adds behaviour to the playgrounds that ask for it, by id (with a dot):
 
 \`\`\`ts
