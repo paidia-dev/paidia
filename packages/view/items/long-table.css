@@ -9,13 +9,10 @@
     align-items: center;
     gap: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-2, var(--pgd-space-2));
     margin-bottom: var(--pg-space-1, var(--pgd-space-1));
-    min-height: var(--pg-control-height, var(--pgd-control-height));
+    min-height: var(--_ctl);
     color: var(--pg-muted, var(--pgd-muted));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     font-variant-numeric: tabular-nums;
-    @media (pointer: coarse) {
-      min-height: 44px;
-    }
   }
   .pg-table-bar > [role="status"] {
     margin-inline-end: auto;
@@ -23,7 +20,7 @@
   /* A head that sorts keeps the box of one that does not, with room for its sign. */
   .pg-table-sort {
     display: inline-block;
-    min-height: 0;
+    min-height: var(--_touch);
     padding: 0;
     margin: calc(-1 * var(--pg-border-width, var(--pgd-border-width)));
     border-color: transparent;
@@ -31,9 +28,6 @@
     color: inherit;
     text-align: inherit;
     white-space: inherit;
-    @media (pointer: coarse) {
-      min-height: 44px;
-    }
     & > [aria-hidden] {
       display: inline-block;
       visibility: hidden;

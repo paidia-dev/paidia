@@ -3,7 +3,7 @@
  * toolbar's, an exercise's, the fields, the line a program waits on, the question about a remote, the
  * files, the items' and a `<paidia-control>`'s. A button has the class and the part of all of them and
  * its own; a control is as high as the token says and as a finger needs, and has a border that forced
- * colours paint.
+ * colours paint. What a page puts into a `<paidia-control>` stays as the page has it.
  */
 import { expect, type Page, test } from "@playwright/test";
 import { FULL, openPage, serveFile, servePage } from "./sites.ts";
@@ -19,7 +19,7 @@ b</code></pre>${EXERCISE}</paidia-playground>
 <paidia-playground id="far" language="echo" base="/" remote="far"><pre><code>a</code></pre></paidia-playground>
 <paidia-output id="pane" for="all" output="run" controls></paidia-output>
 <paidia-output id="items"></paidia-output>
-<paidia-control id="one" for="all" name="copy"></paidia-control>`;
+<p id="line">Take it: <paidia-control id="one" for="all" name="copy"></paidia-control></p>`;
 
 const SITE = `import { configure } from "/element/define.js";
 configure({ remotes: { far: { url: "wss://far.example/", ticket: async () => "t", prefer: "remote" } }, sandbox: { consent: "ask" } });`;
@@ -28,12 +28,16 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/element/static.css"><link rel="stylesheet" href="/controls-site.css">
 <script type="module" src="/controls-site.js"></script></head><body><main>${BODY}</main></body></html>`;
 
-/** Opens the page, and every kind of control on it. */
-async function open(page: Page, css = ""): Promise<void> {
-  await page.addInitScript(() => {
+/** The program of `asks` waits for a line in every browser: what it asks of one is there. */
+const pauses = (page: Page) =>
+  page.addInitScript(() => {
     if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
       Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
   });
+
+/** Opens the page, and every kind of control on it. */
+async function open(page: Page, css = ""): Promise<void> {
+  await pauses(page);
   await serveFile(page, `${FULL}/controls-site.js`, "text/javascript", SITE);
   await serveFile(page, `${FULL}/controls-site.css`, "text/css", css);
   await servePage(page, `${FULL}/controls.html`, PAGE);
@@ -72,7 +76,7 @@ async function open(page: Page, css = ""): Promise<void> {
 /** Each control drawn outside the editor, by its place: a checkbox and a radio with their words. */
 const controls = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll("main > *")].flatMap((el) =>
+    [...document.querySelectorAll("main *")].flatMap((el) =>
       [...(el.shadowRoot?.querySelectorAll("button, input, select, textarea") ?? [])]
         .filter((c) => c.checkVisibility() && !c.closest(".cm-editor"))
         .map((c) => {
@@ -116,4 +120,184 @@ test.describe("in forced colours", () => {
     const drawn = (await controls(page)).filter((c) => !/checkbox|radio|slider|range/.test(c.name));
     expect(drawn.filter((c) => c.border === 0).map((c) => c.name)).toEqual([]);
   });
+});
+
+/** The height of a playground's Run and Reset, at every frame: each pair once. */
+const watchHeights = (page: Page) =>
+  page.addInitScript(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const look = () => {
+      const height = (name: string) =>
+        document.querySelector("#p")?.shadowRoot?.querySelector(name)?.getBoundingClientRect()
+          .height;
+      const pair = [height(".pg-run"), height(".pg-reset")];
+      if (pair[0]) seen.add(pair.map((h) => Math.round(h ?? 0)).join(" "));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+
+test("with the text at 200 % Run is as high as Reset before, during and after a run, on any width", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await pauses(page);
+  await watchHeights(page);
+  await serveFile(page, `${FULL}/large.css`, "text/css", "html { font-size: 200% }");
+  await servePage(
+    page,
+    `${FULL}/large.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>large</title><link rel="stylesheet" href="/large.css"><link rel="stylesheet" href="/element/static.css"><script type="module" src="/element/define.js"></script></head><body><main><paidia-playground id="p" language="degrade" base="/"><pre><code>Name?</code></pre></paidia-playground></main></body></html>`,
+  );
+  for (const width of [320, 900]) {
+    await page.setViewportSize({ width, height: 640 });
+    await openPage(page, `${FULL}/large.html`);
+    const run = page.locator("#p .pg-run");
+    await expect(run.locator(".pg-size")).toBeVisible();
+    await run.click();
+    await expect(page.locator("#p .pg-ask")).toBeVisible();
+    await page.locator("#p .pg-stop").click();
+    await expect(page.locator("#p .pg-stop")).toHaveCount(0);
+    const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
+    expect(seen, `${width}`).toHaveLength(1);
+    const [high, reset] = (seen[0] as string).split(" ").map(Number) as [number, number];
+    expect(high).toBe(reset);
+    // A line of the label, 42 px, is in it.
+    expect(high).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("a page's own button in a <paidia-control>, and what a control's own view draws there, is as large as beside it", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The text's size, the box and the place on the line of each, at every frame from the first paint on.
+  await page.addInitScript(() => {
+    const sizes = new Set<string>();
+    Object.assign(window, { sizes });
+    const look = () => {
+      const line = document.querySelector("#beside")?.getBoundingClientRect().top ?? 0;
+      for (const button of document.querySelectorAll("#line button")) {
+        const { width, height, top } = button.getBoundingClientRect();
+        const box = [width, height, top - line].map((n) => n.toFixed(1)).join(" ");
+        sizes.add(`${getComputedStyle(button).fontSize} ${box}`);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // As most resets have it: a button has the text of what it is in.
+  await serveFile(page, `${FULL}/own.css`, "text/css", "button { font: inherit }");
+  await serveFile(
+    page,
+    `${FULL}/own-site.js`,
+    "text/javascript",
+    `import { defineControl } from "/element/controls.js";
+defineControl({
+  name: "acme.mine",
+  state: () => ({ label: "Mine" }),
+  view(host) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Mine";
+    host.append(button);
+    return { update() {}, destroy: () => button.remove() };
+  },
+});`,
+  );
+  await servePage(
+    page,
+    `${FULL}/own.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>own</title><link rel="stylesheet" href="/own.css"><link rel="stylesheet" href="/element/static.css"><script type="module" src="/own-site.js"></script><script type="module" src="/element/define.js"></script></head><body><main><paidia-playground id="p" language="echo" base="/" toolbar="run"><pre><code>a</code></pre></paidia-playground><p id="line"><paidia-control id="wraps" for="p" name="run"><button type="button">Mine</button></paidia-control> <paidia-control id="views" for="p" name="acme.mine"></paidia-control> <button type="button" id="beside">Mine</button></p></main></body></html>`,
+  );
+  await openPage(page, `${FULL}/own.html`);
+  await expect(page.locator("#views button")).toBeVisible();
+  // Both controls are bound, and drawn once more.
+  await page.waitForFunction(() => document.querySelector("#wraps")?.shadowRoot?.firstElementChild);
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  const beside = await page.locator("#beside").evaluate((button) => {
+    const { width, height } = button.getBoundingClientRect();
+    return `${getComputedStyle(button).fontSize} ${width.toFixed(1)} ${height.toFixed(1)} 0.0`;
+  });
+  expect(
+    await page.evaluate(() => [...(window as unknown as { sizes: Set<string> }).sizes]),
+  ).toEqual([beside]);
+});
+
+test("a <paidia-control> is as high as its place before it and as its button in a toolbar, with a mouse too", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  // The height of the element and of its line, at every frame from the first paint on.
+  await page.addInitScript(() => {
+    const places = new Set<string>();
+    Object.assign(window, { places });
+    const look = () => {
+      const height = (id: string) => document.getElementById(id)?.getBoundingClientRect().height;
+      if (height("one")) places.add(`${height("one")?.toFixed(1)} ${height("line")?.toFixed(1)}`);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await servePage(
+    page,
+    `${FULL}/place.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>place</title><link rel="stylesheet" href="/place.css"><link rel="stylesheet" href="/element/static.css"><script type="module" src="/element/define.js"></script></head><body><main><paidia-playground id="p" language="echo" base="/" toolbar="run copy"><pre><code>a</code></pre></paidia-playground><p id="line">Take it: <paidia-control id="one" for="p" name="copy"></paidia-control></p></main></body></html>`,
+  );
+  for (const [css, high] of [
+    ["", 28],
+    ["body { --pg-font-size-ui: 20px }", 36],
+    ["html { font-size: 200% }", 49.6],
+    // A line higher than the token, and a line of larger text around the control.
+    ["body { line-height: 2.2 }", 32.8],
+    ["body { --pg-font-size-ui: 20px } p { font-size: 2em }", 36],
+  ] as const) {
+    await serveFile(page, `${FULL}/place.css`, "text/css", css);
+    await openPage(page, `${FULL}/place.html`);
+    await expect(page.locator("#one .pg-copy")).toBeVisible();
+    const seen = await page.evaluate(() => [
+      ...(window as unknown as { places: Set<string> }).places,
+    ]);
+    expect(seen, css).toHaveLength(1);
+    const height = (button: string) =>
+      page.locator(button).evaluate((b) => b.getBoundingClientRect().height.toFixed(1));
+    expect(seen[0]?.split(" ")[0], css).toBe(high.toFixed(1));
+    expect(await height("#one .pg-copy"), css).toBe(high.toFixed(1));
+    expect(await height("#p .pg-copy"), css).toBe(high.toFixed(1));
+  }
+  // The button's focus ring is outside it: the control clips nothing.
+  await expect(page.locator("#one .pg-control")).toHaveCSS("overflow", "visible");
+});
+
+test.describe("with a coarse pointer", () => {
+  test.use({ hasTouch: true });
+  for (const token of [28, 60])
+    test(`with --pg-control-height at ${token}px every control is ${Math.max(44, token)}px high, and its place before it`, {
+      tag: "@cross-browser",
+    }, async ({ page, browserName }) => {
+      test.skip(browserName === "firefox", "Playwright's Firefox does not emulate touch");
+      const least = Math.max(44, token);
+      // The height of the empty element and of its line, from the first paint on.
+      await page.addInitScript(() => {
+        const places = new Set<string>();
+        Object.assign(window, { places });
+        const look = () => {
+          for (const id of ["one", "line"]) {
+            const height = document.getElementById(id)?.getBoundingClientRect().height;
+            if (height) places.add(`${id} ${Math.round(height)}`);
+          }
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await open(page, `body { --pg-control-height: ${token}px }`);
+      const drawn = await controls(page);
+      expect(drawn.length).toBeGreaterThan(30);
+      expect(drawn.filter((c) => c.height < 44).map((c) => `${c.name}: ${c.height}`)).toEqual([]);
+      const run = await page.locator("#all .pg-run").boundingBox();
+      expect(run?.height).toBe(least);
+      expect(
+        await page.evaluate(() => [...(window as unknown as { places: Set<string> }).places]),
+      ).toEqual([`one ${least}`, `line ${least}`]);
+    });
 });

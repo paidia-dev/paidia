@@ -238,6 +238,22 @@
 
   /* The frame: one hairline, one radius, no shadow. Transparent: the page shows through. */
   .pg {
+    /*
+     * A control's least height, which every control, and every place kept for one, reads (`static.css`
+     * has the same): the token's, what a finger needs, and what the text needs, a line of it or Run's
+     * label over its size (below), in the border.
+     */
+    --_touch: 0px;
+    --_ctl: max(
+      var(--_touch),
+      var(--pg-control-height, var(--pgd-control-height)),
+      max(1lh, 1.7em) +
+      2 *
+      var(--pg-border-width, var(--pgd-border-width))
+    );
+    @media (pointer: coarse) {
+      --_touch: 44px;
+    }
     display: block;
     box-sizing: border-box;
     min-width: 0;
@@ -259,12 +275,23 @@
   .pg-item-body {
     display: contents;
   }
-  /* A control drawn on its own (<paidia-control>): the tokens, none of the frame. */
+  /*
+   * A control on its own (<paidia-control>): the tokens, none of the frame. What the page put inside,
+   * and what a control's own view draws, is slotted here and keeps the size it has on the page.
+   */
   .pg.pg-control {
     display: inline-block;
-    overflow: visible;
     border: none;
     border-radius: 0;
+  }
+  /*
+   * Around the control that the view draws here, the text is the interface's, as in a toolbar: it is as
+   * high there and here, and as the place `static.css` keeps. No line of text is around it, which
+   * would be higher than it. On paper it goes with the rest (below).
+   */
+  .pg.pg-control:where(:has(> :not(slot))) {
+    display: flex;
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   .pg :focus-visible {
     outline: 2px solid var(--pg-focus, var(--pgd-focus));
@@ -287,13 +314,7 @@
   /* A toolbar keeps a control's line while its controls load: nothing below it moves (D106, D140). */
   .pg-toolbar,
   .pg-pane-toolbar {
-    min-block-size: var(--pg-control-height, var(--pgd-control-height));
-  }
-  @media (pointer: coarse) {
-    .pg-toolbar,
-    .pg-pane-toolbar {
-      min-block-size: 44px;
-    }
+    min-block-size: var(--_ctl);
   }
   .pg-language,
   .pg-pane-title {
@@ -341,7 +362,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--pg-space-1, var(--pgd-space-1));
-    min-height: var(--pg-control-height, var(--pgd-control-height));
+    min-height: var(--_ctl);
     padding: 0 calc(var(--_side) - var(--pg-border-width, var(--pgd-border-width)));
     border: var(--pg-border-width, var(--pgd-border-width)) solid var(--_rim, transparent);
     border-radius: var(--pg-radius-control, var(--pgd-radius-control));
@@ -408,7 +429,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--pg-space-2, var(--pgd-space-2));
-    min-height: var(--pg-control-height, var(--pgd-control-height));
+    min-height: var(--_ctl);
     padding-inline: var(--pg-space-2, var(--pgd-space-2));
     border-radius: var(--pg-radius-control, var(--pgd-radius-control));
     cursor: pointer;
@@ -430,7 +451,7 @@
   /* A field the reader types in. */
   .pg-field-text {
     box-sizing: border-box;
-    min-height: var(--pg-control-height, var(--pgd-control-height));
+    min-height: var(--_ctl);
     padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-2, var(--pgd-space-2));
     border: var(--pg-border-width, var(--pgd-border-width)) solid var(--pg-muted, var(--pgd-muted));
     border-radius: var(--pg-radius-control, var(--pgd-radius-control));
@@ -610,9 +631,7 @@
   }
   @media (pointer: coarse) {
     .pg-button,
-    .pg-choice,
-    .pg-field-text {
-      min-height: 44px;
+    .pg-choice {
       min-width: 44px;
     }
   }
@@ -783,16 +802,11 @@
   .pg-region[data-region="files"][data-held],
   .pg-files-names {
     box-sizing: content-box;
-    block-size: var(--pg-control-height, var(--pgd-control-height));
+    block-size: var(--_ctl);
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     overflow: auto hidden;
     border-bottom: var(--pg-border-width, var(--pgd-border-width)) solid
       var(--pg-border, var(--pgd-border));
-  }
-  @media (pointer: coarse) {
-    .pg-region[data-region="files"][data-held],
-    .pg-files-names {
-      block-size: 44px;
-    }
   }
   /*
    * An exercise's Hint and Solution (D172): a row of their own below the code, as tall as the
@@ -801,16 +815,11 @@
   .pg-region[data-region="hints"][data-held],
   .pg-hints-bar {
     box-sizing: content-box;
-    min-block-size: var(--pg-control-height, var(--pgd-control-height));
+    min-block-size: var(--_ctl);
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     padding-block: var(--pg-space-2, var(--pgd-space-2));
     border-top: var(--pg-border-width, var(--pgd-border-width)) solid
       var(--pg-border, var(--pgd-border));
-  }
-  @media (pointer: coarse) {
-    .pg-region[data-region="hints"][data-held],
-    .pg-hints-bar {
-      min-block-size: 44px;
-    }
   }
 
   /* Tabs: text, the selected one underlined over the hairline below. */
@@ -858,19 +867,21 @@
   }
   /* With a toolbar of its own, the empty pane keeps its height below it: "Press Run" moves nothing (D106). */
   .pg-output:has(> .pg-pane-toolbar) {
-    --_ctl: var(--pg-control-height, var(--pgd-control-height));
+    /* `--_ctl` in the toolbar's text, which is smaller than the pane's. */
     min-height: calc(
       2 *
       var(--pg-space-2, var(--pgd-space-2)) +
-      var(--_ctl) +
+      max(
+        var(--_touch),
+        var(--pg-control-height, var(--pgd-control-height)),
+        1.7 *
+        var(--pg-font-size-ui, var(--pgd-font-size-ui)) +
+        2 *
+        var(--pg-border-width, var(--pgd-border-width))
+      ) +
       var(--pg-border-width, var(--pgd-border-width)) +
       var(--pg-space-6, var(--pgd-space-6))
     );
-  }
-  @media (pointer: coarse) {
-    .pg-output:has(> .pg-pane-toolbar) {
-      --_ctl: 44px;
-    }
   }
   .pg-output.pg-bare {
     padding: 0;
@@ -1134,6 +1145,13 @@
   min-width: 0;
   max-width: 100%;
   overflow: clip;
+}
+/*
+ * A control on its own (`<paidia-control>`) clips nothing: the focus ring is outside its button, and
+ * a box that clips stands on the line by its lower edge in WebKit, above a button beside it.
+ */
+.pg-control {
+  overflow: visible;
 }
 .pg-static,
 .pg-item:where(:not(.pg-item-graph)) {

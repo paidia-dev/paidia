@@ -10,7 +10,6 @@
     align-items: center;
     gap: var(--pg-gap, var(--pgd-gap));
     padding-inline: var(--pg-pad, var(--pgd-pad));
-    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   .pg-hints-open {
     padding: var(--pg-space-2, var(--pgd-space-2)) var(--pg-pad, var(--pgd-pad));
@@ -36,7 +35,7 @@
   }
   /* Taller than the window it is scrolled to its top: the row of its button stays in view. */
   .pg-solution-shown {
-    scroll-margin-top: calc(44px + 2 * var(--pg-space-2, var(--pgd-space-2)));
+    scroll-margin-top: calc(var(--_ctl) + 2 * var(--pg-space-2, var(--pgd-space-2)));
   }
   .pg-hint-list:not(:empty) + .pg-solution-shown {
     margin-top: var(--pg-space-2, var(--pgd-space-2));

@@ -10,7 +10,6 @@
     align-items: stretch;
     gap: var(--pg-space-3, var(--pgd-space-3));
     padding-inline: var(--pg-pad, var(--pgd-pad));
-    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     white-space: nowrap;
     scrollbar-width: thin;
   }

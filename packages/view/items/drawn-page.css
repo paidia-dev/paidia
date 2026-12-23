@@ -31,7 +31,7 @@
   .pg-page-width > input {
     margin: 0;
     /* A pointer's target is at least 24 px high. */
-    min-block-size: 1.5rem;
+    min-block-size: max(1.5rem, var(--_touch));
     accent-color: var(--pg-accent, var(--pgd-accent));
   }
   .pg-page-width > span {

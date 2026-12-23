@@ -11,6 +11,12 @@
  * the colours are the light ones, a look that takes the page's text colour is black on white, and no
  * place is kept for what is not printed (`not print`).
  */
+/* The size of the interface's text, as a length: the same for the code and an output, whose text has another. */
+@property --_pg-ui {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 14px;
+}
 @layer paidia.static {
   paidia-playground,
   paidia-control,
@@ -96,6 +102,24 @@
     --pgd-token-changed: var(--pgt-token-changed, var(--pg-orange, var(--pgd-orange)));
     /* tokens:end */
   }
+  /* A control's least height, as `.pg` of `playground.css` has it: the places kept here read it. */
+  paidia-playground,
+  paidia-control,
+  paidia-tabs {
+    --_pg-ui: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    --_touch: 0px;
+    --_ctl: max(
+      var(--_touch),
+      var(--pg-control-height, var(--pgd-control-height)),
+      1.7 *
+      var(--_pg-ui) +
+      2 *
+      var(--pg-border-width, var(--pgd-border-width))
+    );
+    @media (pointer: coarse) {
+      --_touch: 44px;
+    }
+  }
   paidia-playground {
     display: block;
     min-width: 0;
@@ -132,7 +156,6 @@
     }
   }
   paidia-playground:not(:state(mounted)) {
-    --_ctl: var(--pg-control-height, var(--pgd-control-height));
     --_s3: var(--pg-space-3, var(--pgd-space-3));
     --_px: var(--pg-pad, var(--pgd-pad));
     --_py: var(--pg-editor-padding-block, var(--pgd-editor-padding-block));
@@ -155,17 +178,6 @@
       color-scheme: light;
     }
   }
-  @media (pointer: coarse) {
-    paidia-playground:not(:state(mounted)) {
-      --_ctl: 44px;
-      --_bar: calc(
-        2 *
-        var(--pg-space-2, var(--pgd-space-2)) +
-        var(--_ctl) +
-        var(--pg-border-width, var(--pgd-border-width))
-      );
-    }
-  }
   /* The frame and the toolbar's place. */
   paidia-playground:not(:state(mounted)):not([chrome="none"]) {
     box-sizing: border-box;
@@ -181,6 +193,7 @@
     height: var(--_bar);
     border-bottom: var(--_line);
     box-sizing: border-box;
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
   paidia-playground:not(:state(mounted)) > pre > code {
     font: inherit;
@@ -312,7 +325,6 @@
     }
     paidia-tabs:not(:state(mounted)) {
       &::before {
-        --_ctl: var(--pg-control-height, var(--pgd-control-height));
         content: "";
         display: block;
         height: max(var(--_ctl), 1lh + 2px);
@@ -320,9 +332,6 @@
         font-family: var(--pg-font, var(--pgd-font));
         font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
         line-height: var(--pg-line-height, var(--pgd-line-height));
-        @media (pointer: coarse) {
-          --_ctl: 44px;
-        }
       }
       &:not(:has(:target)) > :not(script) ~ :not(script),
       &:has(:target) > :not(:target, :has(:target)) {
@@ -633,13 +642,10 @@
      the steps, then the place and the first step. The list is of no height while it is closed. */
   .pg-static-output .pg-item-trace > details > summary {
     cursor: pointer;
-    line-height: var(--pg-control-height, var(--pgd-control-height));
+    line-height: var(--_ctl);
     color: var(--pg-muted, var(--pgd-muted));
     font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
-    @media (pointer: coarse) {
-      line-height: 44px;
-    }
   }
   /* The last item of the step has no space below it, as in the pane, where it is the last of its frame. */
   .pg-static-output .pg-item-trace > .pg-item:is(:last-child, :has(+ .pg-note-line)) {
@@ -672,22 +678,16 @@
     display: flex;
     align-items: center;
     margin: 0 0 var(--pg-space-1, var(--pgd-space-1));
-    min-height: var(--pg-control-height, var(--pgd-control-height));
+    min-height: var(--_ctl);
     color: var(--pg-muted, var(--pgd-muted));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
-    @media (pointer: coarse) {
-      min-height: 44px;
-    }
   }
   .pg-static-output .pg-item-file {
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    min-height: var(--pg-control-height, var(--pgd-control-height));
+    min-height: var(--_ctl);
     overflow-wrap: anywhere;
-    @media (pointer: coarse) {
-      min-height: 44px;
-    }
   }
   .pg-static-output .pg-note-line {
     margin: 0;
@@ -718,9 +718,17 @@
   }
   /* An empty control keeps the box of the button it will draw (D118): a site's own `<button>` inside needs none. */
   paidia-control:not(:state(mounted)):empty {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     box-sizing: border-box;
-    min-width: calc(2.5 * var(--pg-control-height, var(--pgd-control-height)));
-    min-height: var(--pg-control-height, var(--pgd-control-height));
+    min-width: calc(2.5 * var(--_ctl));
+    min-height: var(--_ctl);
+    /* On the line it stands in, where the button's words will be: a line of its text, in its border. */
+    &::before {
+      content: "\200b";
+      padding-block: var(--pg-border-width, var(--pgd-border-width));
+      font-family: var(--pg-font, var(--pgd-font));
+      font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    }
   }
 }

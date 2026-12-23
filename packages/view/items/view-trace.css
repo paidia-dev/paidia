@@ -12,10 +12,7 @@
     display: flex;
     align-items: center;
     gap: var(--pg-space-2, var(--pgd-space-2));
-    min-height: var(--pg-control-height, var(--pgd-control-height));
-    @media (pointer: coarse) {
-      min-height: 44px;
-    }
+    min-height: var(--_ctl);
   }
   .pg-trace-slider {
     flex: 1 1 8em;
@@ -23,9 +20,7 @@
     margin: 0;
     accent-color: var(--pg-accent, var(--pgd-accent));
     cursor: pointer;
-    @media (pointer: coarse) {
-      min-height: 44px;
-    }
+    min-height: var(--_touch);
   }
   .pg-trace-place {
     margin: var(--pg-space-1, var(--pgd-space-1)) 0;

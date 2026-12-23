@@ -15,6 +15,7 @@ its part.
 | `.pg-wrap` on code whose long lines wrap | `.pg-wraps`; `.pg-wrap` is the button | none |
 | `.pg-segment`, a choice of the input fields | `.pg-choice`, also the Vim keys checkbox | none: rename the selector |
 | the buttons of a remote's question, the one that ends a program's input and the input fields had the browser's look | they have the look of the others; `::part(remote-send)` and the rest restyle them | none |
+| the button that an empty `<paidia-control>` draws had the size of the page's text | the interface's, `--pg-font-size-ui`, as in a toolbar; `paidia-control { --pg-font-size-ui: 1em }` keeps the page's | none |
 
 ## One word for each thing in the page's API (D159)
 

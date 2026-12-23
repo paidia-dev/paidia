@@ -239,7 +239,7 @@ export const TOKENS: Token[] = [
   {
     name: "control-height",
     light: "28px",
-    doc: "Height of a button (44px with a coarse pointer).",
+    doc: "Least height of a button and a field: a larger text makes it higher, and a coarse pointer at least 44px.",
   },
   // The status indicator beside Run (D106).
   { name: "indicator-size", light: "16px", doc: "Size of the status indicator beside Run." },

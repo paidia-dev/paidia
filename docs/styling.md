@@ -542,7 +542,7 @@ language, so the code stays where it is when Stop comes: where the words have to
 language's name is cut, then Run drops its size, and last the buttons' labels are cut (a button's name
 and tooltip keep the whole). A toolbar you set, or add controls to in the slot `toolbar`, wraps instead,
 as the tabs do. Long code and wide outputs scroll inside their own box, never the page,
-controls are 44px with a coarse pointer, and code is at least 16px there. The default look has
+controls are at least 44px high with a coarse pointer, and code is at least 16px there. The default look has
 no rule that depends on the viewport's width: its media queries are `(pointer: coarse)`, reduced
 motion, forced colours and print, and its one container query for a size is the toolbar's own. A
 playground sits in a column of any width, so if you add a rule that depends on width, query the
