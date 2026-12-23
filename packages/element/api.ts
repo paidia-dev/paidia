@@ -202,6 +202,15 @@ const MESSAGES_DOC =
 const LOAD_DOC =
   "When the element loads its code (docs/plan.md D110): `visible` (the default) when it comes within one viewport of the visible area, `idle` when the browser is idle, `click` on the first pointer, focus or key in it, `eager` at once. Until then the page's own markup shows. A method, setting a property it owns, or an element that needs it (a view of it, a cell built on it) loads it at once.";
 
+/** The part that every button has beside its own (docs/plan.md D222); `but` says which have it not. */
+const buttonPart = (but = ""): Member =>
+  m(
+    "button",
+    "",
+    `Every button the element draws, beside the part of its own (\`button run\`): \`::part(button)\` speaks of all of them, \`::part(run)\` of one.${but}`,
+  );
+const BUTTON_PART = buttonPart();
+
 /** The parts of a pane that shows several outputs (docs/plan.md D174). */
 const sectionParts = (): Member[] => [
   m("sections", "", "Several outputs in one pane, one below the other: a group, a list of names."),
@@ -223,6 +232,7 @@ const itemParts = (): Member[] => [
     "",
     "The row above a table of more than 100 rows: which are shown, and the buttons to the others (`action`).",
   ),
+  m("table-sort", "", "A head of such a table: the button that sorts by its column."),
   m("item-diagnostics", "", "A list of diagnostics."),
   m("item-verdicts", "", "A list of verdicts."),
   m("item-graph", "", "A graph, drawn as SVG."),
@@ -594,6 +604,9 @@ export const API: ElementApi[] = [
       m("indicator-track", "", "The indicator's ring behind the arc."),
       m("indicator-arc", "", "The indicator's arc: the fraction downloaded, or a turning quarter."),
       m("indicator-cross", "", "The indicator's mark for a failure."),
+      buttonPart(
+        " Not the editor's own, between and around the lines of the code (`prelude-toggle`): their look is the editor's.",
+      ),
       m("run", "", "The Run button."),
       m("run-label", "", "Run's label (`Run`, or `Activate`)."),
       m("run-size", "", "What follows Run's label before the first press: the download's size."),
@@ -968,6 +981,7 @@ export const API: ElementApi[] = [
     ],
     parts: [
       m("root", "", "The outer container."),
+      BUTTON_PART,
       m("run", "", 'The button, for `name="run"`; the part is the control\'s name.'),
       m("run-label", "", "The button's label; the part is the control's name and `-label`."),
       m("run-size", "", "What follows Run's label before the first press: the download's size."),
@@ -1086,6 +1100,7 @@ export const API: ElementApi[] = [
       m("indicator-track", "", "The indicator's ring behind the arc."),
       m("indicator-arc", "", "The indicator's arc."),
       m("indicator-cross", "", "The indicator's mark for a failure."),
+      BUTTON_PART,
       m(
         "run",
         "",
@@ -1163,6 +1178,7 @@ export const API: ElementApi[] = [
     parts: [
       m("root", "", "The container of the row of tabs."),
       m("tabs", "", "The row of tabs."),
+      BUTTON_PART,
       m("tab", "", "One tab."),
     ],
     slots: [],

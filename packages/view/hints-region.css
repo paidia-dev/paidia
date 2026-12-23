@@ -35,10 +35,10 @@
     overflow-wrap: anywhere;
   }
   /* Taller than the window it is scrolled to its top: the row of its button stays in view. */
-  .pg-solution {
+  .pg-solution-shown {
     scroll-margin-top: calc(44px + 2 * var(--pg-space-2, var(--pgd-space-2)));
   }
-  .pg-hint-list:not(:empty) + .pg-solution {
+  .pg-hint-list:not(:empty) + .pg-solution-shown {
     margin-top: var(--pg-space-2, var(--pgd-space-2));
   }
   /* Code reads left to right in every language; it wraps, so nothing scrolls sideways. */
@@ -60,7 +60,7 @@
   /* On paper, what the reader opened: a button does nothing there. */
   @media print {
     .pg-hints-bar,
-    .pg-solution .pg-action {
+    .pg-solution-shown .pg-button {
       display: none;
     }
     .pg-hints-bar + .pg-hints-open {

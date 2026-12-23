@@ -20,20 +20,17 @@
   .pg-table-bar > [role="status"] {
     margin-inline-end: auto;
   }
-  .pg-action[aria-disabled="true"] {
-    color: var(--pg-muted, var(--pgd-muted));
-    cursor: default;
-  }
   /* A head that sorts keeps the box of one that does not, with room for its sign. */
   .pg-table-sort {
-    box-sizing: border-box;
+    display: inline-block;
+    min-height: 0;
     padding: 0;
-    border: 0;
-    background: none;
+    margin: calc(-1 * var(--pg-border-width, var(--pgd-border-width)));
+    border-color: transparent;
+    border-radius: var(--pg-radius-small, var(--pgd-radius-small));
     color: inherit;
-    font: inherit;
     text-align: inherit;
-    cursor: pointer;
+    white-space: inherit;
     @media (pointer: coarse) {
       min-height: 44px;
     }
@@ -44,7 +41,7 @@
       font-size: 0.7em;
     }
     &:hover {
-      color: var(--pg-fg, var(--pgd-fg));
+      background: none;
     }
   }
   [aria-sort] > .pg-table-sort {

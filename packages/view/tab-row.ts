@@ -5,7 +5,7 @@
  * its ends; Home and End go to the first and the last. The tab that takes the focus is selected at
  * once: what it shows needs no waiting for.
  */
-import { h, keyedList, set, setText } from "./dom.ts";
+import { buttonNames, h, keyedList, set, setText } from "./dom.ts";
 
 export interface TabRowOptions<T> {
   /** What tells a tab from the others of its row. */
@@ -58,8 +58,7 @@ export function tabRow<T>(options: TabRowOptions<T>): TabRow<T> {
       type: "button",
       role: "tab",
       id: options.tabId(key),
-      class: "pg-tab",
-      part: "tab",
+      ...buttonNames("tab"),
       "aria-controls": options.panelId(key),
       onclick: () => options.select(key),
       onkeydown: (event: KeyboardEvent) => move(event, key),

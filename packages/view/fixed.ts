@@ -43,7 +43,7 @@ export function fixedBlock(which: "prelude" | "after"): FixedBlock {
       set(node, "aria-label", words(LABEL[which]));
       // Code that scrolls is reached with the keyboard, as the code beside it is.
       set(node, "tabindex", flags.wrap ? undefined : 0);
-      node.classList.toggle("pg-wrap", flags.wrap);
+      node.classList.toggle("pg-wraps", flags.wrap);
       node.classList.toggle("pg-numbered", flags.numbered);
       node.classList.toggle("pg-edited", flags.edited);
       if (drawn === part) return;

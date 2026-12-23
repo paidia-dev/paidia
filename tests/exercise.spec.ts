@@ -257,12 +257,12 @@ test("a pressed control looks pressed, and paper has what is open without a butt
   page: p,
 }) => {
   const { hint, solution, region, items, diff } = await open(p);
-  const ring = () => solution.evaluate((e) => getComputedStyle(e).boxShadow);
-  expect(await ring()).toBe("none");
+  const ring = () => solution.evaluate((e) => getComputedStyle(e).borderTopColor);
+  const none = await ring();
   await hint.click();
   await solution.click();
   await expect(diff).toBeVisible();
-  expect(await ring()).not.toBe("none");
+  await expect.poll(ring).not.toBe(none);
   await p.emulateMedia({ media: "print" });
   await expect(region.getByRole("button")).toHaveCount(0);
   await expect(items).toBeVisible();

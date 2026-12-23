@@ -27,4 +27,10 @@
     margin: 0;
     flex: 1 1 16em;
   }
+  /* The host is read whole before it is agreed to: a long one breaks. */
+  .pg-remote-send {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

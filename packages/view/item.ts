@@ -12,7 +12,7 @@ import { openEscapeAt, parseAnsi, type Run, sgrAt } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { PackageIndex } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
-import { blocksIn, type Entry, h, frame as nextFrame, set, setText } from "./dom.ts";
+import { blocksIn, buttonNames, type Entry, h, frame as nextFrame, set, setText } from "./dom.ts";
 import { siteViews } from "./site-views.ts";
 import { type Linker, linkState, paintBand } from "./linker.ts";
 import type { ItemView } from "./items/types.ts";
@@ -331,8 +331,7 @@ export function createItemEntry(env: ItemEnv, first: Item): Entry<Item> {
                 "button",
                 {
                   type: "button",
-                  class: "pg-action",
-                  part: "action",
+                  ...buttonNames("action"),
                   "data-pg-act": "run",
                   disabled: !live,
                   onclick: (event: Event) =>

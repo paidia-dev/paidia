@@ -328,25 +328,119 @@
   :host([session]) .pg-toolbar:has(.pg-session)::after {
     display: none;
   }
-  .pg-run,
-  .pg-reset,
-  .pg-stop,
-  .pg-examples,
-  .pg-keymap,
-  .pg-tab,
-  .pg-action,
-  .pg-graph-save,
-  .pg-session-button {
+  /*
+   * A button, wherever the view draws one: quiet, with its pieces (D106: a slotted icon, the label and,
+   * for Run, the size) in one line. Its border is always there, as forced colours paint it. Among what
+   * a package or a question says (`--_rim`, `--_ink`, below) the border shows and the words are the
+   * text's colour. A rule of one button (`pg-run`) sets only what is its own.
+   */
+  .pg-button {
+    --_side: var(--pg-space-3, var(--pgd-space-3));
     box-sizing: border-box;
-    font: inherit;
-    color: var(--pg-muted, var(--pgd-muted));
-    background: none;
-    border: 0;
-    border-radius: var(--pg-radius-control, var(--pgd-radius-control));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pg-space-1, var(--pgd-space-1));
     min-height: var(--pg-control-height, var(--pgd-control-height));
-    padding: 0 var(--pg-space-3, var(--pgd-space-3));
+    padding: 0 calc(var(--_side) - var(--pg-border-width, var(--pgd-border-width)));
+    border: var(--pg-border-width, var(--pgd-border-width)) solid var(--_rim, transparent);
+    border-radius: var(--pg-radius-control, var(--pgd-radius-control));
+    color: var(--_ink, var(--pg-muted, var(--pgd-muted)));
+    background: none;
+    font: inherit;
     white-space: nowrap;
     cursor: pointer;
+  }
+  .pg-button[hidden] {
+    display: none;
+  }
+  .pg-output,
+  .pg-ask,
+  .pg-remote,
+  .pg-solution-shown {
+    --_rim: var(--pg-border, var(--pgd-border));
+    --_ink: var(--pg-fg, var(--pgd-fg));
+  }
+  .pg-pane-toolbar {
+    --_rim: initial;
+    --_ink: initial;
+  }
+  .pg-button:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    color: var(--pg-fg, var(--pgd-fg));
+    background: var(--pg-hover, var(--pgd-hover));
+  }
+  /* A toggle that is on (Solution, Pin, a site's own): the hover's look, with a ring. */
+  .pg-button[aria-pressed="true"] {
+    border-color: var(--pg-muted, var(--pgd-muted));
+    color: var(--pg-fg, var(--pgd-fg));
+    background: var(--pg-hover, var(--pgd-hover));
+  }
+  @media (forced-colors: active) {
+    .pg-button:is([aria-pressed="true"], [aria-selected="true"]) {
+      forced-color-adjust: none;
+      border-color: SelectedItem;
+      color: SelectedItemText;
+      background: SelectedItem;
+    }
+  }
+  /* The one primary action, and the answer that lets it run. */
+  .pg-run,
+  .pg-remote-send {
+    border-color: transparent;
+    color: var(--pg-accent-fg, var(--pgd-accent-fg));
+    background: var(--pg-accent, var(--pgd-accent));
+    font-weight: 500;
+  }
+  :is(.pg-run, .pg-remote-send):hover:where(:not(:disabled, [aria-disabled="true"])) {
+    color: var(--pg-accent-fg, var(--pgd-accent-fg));
+    background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
+  }
+  .pg-button:is(:disabled, [aria-disabled="true"]) {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .pg-run:is(:disabled, [aria-disabled="true"]) {
+    cursor: progress;
+  }
+  /* A checkbox or a radio with its words. */
+  .pg-choice {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    min-height: var(--pg-control-height, var(--pgd-control-height));
+    padding-inline: var(--pg-space-2, var(--pgd-space-2));
+    border-radius: var(--pg-radius-control, var(--pgd-radius-control));
+    cursor: pointer;
+  }
+  .pg-choice:hover {
+    background: var(--pg-hover, var(--pgd-hover));
+  }
+  .pg-choice > input {
+    margin: 0;
+    accent-color: var(--pg-accent, var(--pgd-accent));
+  }
+  .pg-keymap {
+    color: var(--pg-muted, var(--pgd-muted));
+    white-space: nowrap;
+  }
+  .pg-keymap:hover {
+    color: var(--pg-fg, var(--pgd-fg));
+  }
+  /* A field the reader types in. */
+  .pg-field-text {
+    box-sizing: border-box;
+    min-height: var(--pg-control-height, var(--pgd-control-height));
+    padding: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-2, var(--pgd-space-2));
+    border: var(--pg-border-width, var(--pgd-border-width)) solid var(--pg-muted, var(--pgd-muted));
+    border-radius: var(--pg-radius-control, var(--pgd-radius-control));
+    color: var(--pg-fg, var(--pgd-fg));
+    background: none;
+    font: inherit;
+    /* Smaller text makes iOS zoom in on the field. */
+    @media (pointer: coarse) {
+      font-size: max(16px, 1em);
+    }
   }
   /* A button's label and size are pieces of the button's own line. */
   .pg-words {
@@ -364,37 +458,9 @@
       white-space: nowrap;
       text-overflow: ellipsis;
     }
-    .pg-run,
-    .pg-reset,
-    .pg-stop {
-      padding-inline: var(--pg-space-2, var(--pgd-space-2));
+    .pg-button {
+      --_side: var(--pg-space-2, var(--pgd-space-2));
     }
-  }
-  /* A button's pieces (D106): a slotted icon, the label and, for Run, the size, in one line. */
-  .pg-run,
-  .pg-reset,
-  .pg-stop {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--pg-space-1, var(--pgd-space-1));
-  }
-  .pg-run {
-    color: var(--pg-accent-fg, var(--pgd-accent-fg));
-    background: var(--pg-accent, var(--pgd-accent));
-    font-weight: 500;
-  }
-  .pg-run:disabled,
-  .pg-run[aria-disabled="true"] {
-    opacity: 0.55;
-    cursor: progress;
-  }
-  .pg-reset[aria-disabled="true"] {
-    opacity: 0.55;
-    cursor: default;
-  }
-  .pg-run:hover:not(:disabled, [aria-disabled="true"]) {
-    background: color-mix(in oklab, var(--pg-accent, var(--pgd-accent)) 86%, currentColor);
   }
   /* Where the toolbar may wrap, a label wider than the column breaks: Run may name the site's remote,
      whose host is read whole (D106). */
@@ -450,7 +516,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .pg-one-row > button {
+  .pg-one-row > .pg-button {
     min-width: 0;
   }
   .pg-one-row > .pg-stop {
@@ -470,31 +536,22 @@
     .pg-one-row:has(> .pg-stop) > .pg-run .pg-size {
       display: none;
     }
-    .pg-one-row:has(> .pg-stop) > button {
-      padding-inline: var(--pg-space-2, var(--pgd-space-2));
+    .pg-one-row:has(> .pg-stop) > .pg-button {
+      --_side: var(--pg-space-2, var(--pgd-space-2));
     }
   }
   @container (max-width: 22rem) {
-    .pg-one-row:has(> .pg-stop) > button {
-      padding-inline: var(--pg-space-1, var(--pgd-space-1));
+    .pg-one-row:has(> .pg-stop) > .pg-button {
+      --_side: var(--pg-space-1, var(--pgd-space-1));
     }
   }
   @container (max-width: 20rem) {
-    .pg-one-row > button {
-      padding-inline: var(--pg-space-2, var(--pgd-space-2));
+    .pg-one-row > .pg-button {
+      --_side: var(--pg-space-2, var(--pgd-space-2));
     }
   }
   .pg-examples {
     padding-inline: var(--pg-space-2, var(--pgd-space-2));
-  }
-  .pg-keymap {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--pg-space-2, var(--pgd-space-2));
-    padding-inline: var(--pg-space-2, var(--pgd-space-2));
-  }
-  .pg-keymap input {
-    accent-color: var(--pg-accent, var(--pgd-accent));
   }
   .pg-toolbar-note {
     color: var(--pg-muted, var(--pgd-muted));
@@ -544,28 +601,17 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .pg-run,
-    .pg-reset,
-    .pg-stop,
-    .pg-examples,
-    .pg-keymap,
-    .pg-tab,
-    .pg-action,
-    .pg-graph-save {
+    .pg-button,
+    .pg-choice {
       transition:
         background-color 120ms ease-out,
         color 120ms ease-out;
     }
   }
   @media (pointer: coarse) {
-    .pg-run,
-    .pg-reset,
-    .pg-stop,
-    .pg-examples,
-    .pg-keymap,
-    .pg-tab,
-    .pg-action,
-    .pg-graph-save {
+    .pg-button,
+    .pg-choice,
+    .pg-field-text {
       min-height: 44px;
       min-width: 44px;
     }
@@ -649,7 +695,7 @@
    * Long lines wrap only where the editor that follows does: `none` and `plain`, and CodeMirror
    * (`basic`, `full`) with `wrap`, else it scrolls them. So its arrival moves nothing (D106).
    */
-  .pg .pg-static.pg-wrap {
+  .pg .pg-static.pg-wraps {
     white-space: pre-wrap;
   }
   /* As large as the editor that follows makes it with a coarse pointer, and with CodeMirror's tabs. */
@@ -658,7 +704,7 @@
       font-size: max(16px, var(--pg-font-size-code, var(--pgd-font-size-code)));
     }
   }
-  .pg .pg-static:is(.pg-numbered, :not(.pg-wrap)) {
+  .pg .pg-static:is(.pg-numbered, :not(.pg-wraps)) {
     tab-size: 4;
   }
   /*
@@ -781,16 +827,19 @@
   }
   .pg-tab {
     padding: 0;
+    border-width: 0 0 2px;
     border-radius: 0;
-    border-bottom: 2px solid transparent;
     margin-bottom: calc(-1 * var(--pg-border-width, var(--pgd-border-width)));
   }
   .pg-tab:hover {
-    color: var(--pg-fg, var(--pgd-fg));
+    background: none;
   }
   .pg-tab[aria-selected="true"] {
     color: var(--pg-fg, var(--pgd-fg));
     border-bottom-color: currentColor;
+    @media (forced-colors: active) {
+      color: SelectedItemText;
+    }
   }
   @media (pointer: coarse) {
     .pg-tab {
@@ -883,38 +932,6 @@
     flex-wrap: wrap;
     gap: var(--pg-space-2, var(--pgd-space-2));
     margin-bottom: var(--pg-space-3, var(--pgd-space-3));
-  }
-  .pg-action {
-    color: var(--pg-fg, var(--pgd-fg));
-    border: var(--pg-border-width, var(--pgd-border-width)) solid
-      var(--pg-border, var(--pgd-border));
-  }
-  .pg-action:disabled {
-    color: var(--pg-muted, var(--pgd-muted));
-    cursor: default;
-  }
-  .pg-reset:hover,
-  .pg-reset[aria-pressed="true"],
-  .pg-stop:hover,
-  .pg-examples:hover,
-  .pg-keymap:hover,
-  .pg-action:hover:not(:disabled),
-  .pg-graph-save:hover,
-  .pg-session-button:hover {
-    color: var(--pg-fg, var(--pgd-fg));
-    background: var(--pg-hover, var(--pgd-hover));
-  }
-  /* A toggle that is on (Solution, Pin, a site's own): the hover's look, with a ring. */
-  .pg-reset[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 var(--pg-border-width, var(--pgd-border-width))
-      var(--pg-muted, var(--pgd-muted));
-  }
-  @media (forced-colors: active) {
-    .pg-reset[aria-pressed="true"] {
-      forced-color-adjust: none;
-      color: SelectedItemText;
-      background: SelectedItem;
-    }
   }
 
   /* ANSI colours (protocol/ansi.ts): the 16 terminal colours, as tokens. */
@@ -1069,7 +1086,7 @@
     .pg.pg-control,
     .pg .pg-toolbar,
     .pg .pg-pane-toolbar,
-    .pg button:not(.pg-file-name),
+    .pg button:not(.pg-file),
     .pg .pg-actions,
     .pg .pg-placeholder,
     .pg .pg-region[data-held],

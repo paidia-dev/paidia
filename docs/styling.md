@@ -250,8 +250,12 @@ element's shadow root:
 paidia-playground::part(toolbar) {
   border-bottom: 0;
 }
-paidia-playground::part(run) {
+/* Every button; then Run alone. */
+paidia-playground::part(button) {
   border-radius: 999px;
+}
+paidia-playground::part(run) {
+  letter-spacing: 0.02em;
 }
 /* The root container: lay the playground out as you like. */
 paidia-playground::part(root) {
@@ -265,6 +269,10 @@ A page's `::part()` rule beats the defaults and anything added inside the shadow
 [elements.md](elements.md) lists every part, element by element, under "Parts", and so does the
 Custom Elements Manifest (`cssParts`, with `cssProperties` for the tokens). The rules behind the names:
 
+- **Every button has the part `button`** beside its own: `::part(button)` speaks of all that the element
+  draws outside the code, `::part(run)` of one. In a sheet of your own (`addStyleSheet`, below) the classes
+  say the same, `.pg-button` and `.pg-run`. The editor's own buttons, between and around the lines, have
+  neither: the one that opens the hidden code is `::part(prelude-toggle)`.
 - **A control's part is its name in `toolbar`:** `run`, `copy`, `acme.submit` (`::part(acme\.submit)`). It
   is the same whether the toolbar draws it, the row of an exercise, or a `<paidia-control>`.
 - **A button's pieces are its part and an ending:** `run-label` for the words, `run-size` for what
@@ -346,7 +354,7 @@ them.
 **Buttons have pieces and slots.** Each button (`run`, `stop`, `reset`) has a `<name>-label`
 part for its words and, for Run before the first press, `run-size` for "(2.8 MB)". Fill a slot from the element's light DOM to add content: `run-icon`, `stop-icon`,
 `reset-icon` come before the label; `run-label`, `stop-label`, `reset-label` replace it. While a
-Reset can be undone Reset's button is Undo reset's: its part is `reset undo-reset`, and its slots are
+Reset can be undone Reset's button is Undo reset's: its part is `button reset undo-reset`, and its slots are
 `undo-reset-icon` (else `reset-icon` stays; two of one size move nothing) and `undo-reset-label` (else
 "Undo"). A site that replaces the text `undo` (`messages`) replaces `undoReset` too, as a button's name
 has to hold the words it shows. `toolbar` adds your own controls at the end. A button's accessible name
@@ -453,7 +461,8 @@ added, after the default look, so at equal specificity yours wins. Nothing needs
 element, so a page policy without `'unsafe-inline'` is unaffected.
 
 **The default look is in a cascade layer**, `paidia`. A rule you add outside a layer
-beats every default whatever its specificity: `.pg-run { background: black }` is enough. Two
+beats every default whatever its specificity: `.pg-run { background: black }` is enough. Every button
+has the class `pg-button` and one of its own: `.pg-button` is a rule for all of them. Two
 things sit outside the layer: CodeMirror's own base theme, and the editor rules that must beat
 it. To override those, write CodeMirror's own selector (`.cm-editor .cm-gutters`, not
 `.cm-gutters`); a later sheet wins a tie. Tokens and `::part()` need none of this.
@@ -482,8 +491,8 @@ rule weighs one class, so an element selector loses to it, and your own class ru
 comes after `playground.css`. Everything else about the code, its wrapping included, is layered
 and yours to change.
 
-The classes in the sheets are the `.pg-*` names the markup carries (`.pg`, `.pg-toolbar`, `.pg-run`,
-`.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them, and a part that loads
+The classes in the sheets are the `.pg-*` names the markup carries (`.pg`, `.pg-toolbar`, `.pg-button`,
+`.pg-run`, `.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them, and a part that loads
 later brings its rules in a sheet of its own, in the same layer: the items but text and frames, the
 parts of them that link to the code, the session chip, the remote's question, the input fields, the
 line a waiting program asks on, marks and compare). The classes may change in a minor release; the parts
@@ -1064,10 +1073,11 @@ addStyleSheet(`
         border-radius: 14px; overflow: clip; }
   .pg-toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; }
   .pg-language { margin-inline-end: auto; letter-spacing: .04em; }
-  .pg-run { font: inherit; border: 0; border-radius: 999px; padding: 4px 14px;
-            background: #f2c94c; color: #1c1b22; }
+  .pg-button { font: inherit; color: inherit; background: none; border: 1px solid transparent;
+               border-radius: 999px; padding: 4px 14px; }
+  .pg-run { background: #f2c94c; color: #1c1b22; }
   .pg-tabs { display: flex; gap: 14px; padding: 0 14px; }
-  .pg-tab { font: inherit; background: none; border: 0; color: inherit; opacity: .6; }
+  .pg-tab { padding: 0; opacity: .6; }
   .pg-tab[aria-selected="true"] { opacity: 1; text-decoration: underline; }
   .pg-output { padding: 12px 14px; font-family: ui-monospace, monospace; }
   .pg-t-keyword { color: #c792ea; }

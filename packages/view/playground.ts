@@ -40,7 +40,7 @@ import {
   passFocus,
   standsIn,
 } from "./controls.ts";
-import { type Entry, h, keyedList, set, setText } from "./dom.ts";
+import { buttonNames, type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { fixedBlock } from "./fixed.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
@@ -249,7 +249,7 @@ export function mountPlayground(
   const copyTabs = h(
     "div",
     { class: "pg-tabs", "aria-hidden": "true" },
-    h("button", { type: "button", class: "pg-tab", tabindex: -1, disabled: true }, " "),
+    h("button", { type: "button", ...buttonNames("tab"), tabindex: -1, disabled: true }, " "),
   );
   const copySlot = h("slot");
   // The place of the line above it that says an output may be out of date (D185).
@@ -603,7 +603,7 @@ export function mountPlayground(
         : undefined,
     );
     staticCode.classList.toggle("pg-reserve", slice.reserve);
-    staticCode.classList.toggle("pg-wrap", slice.wrap);
+    staticCode.classList.toggle("pg-wraps", slice.wrap);
     staticCode.classList.toggle("pg-numbered", slice.numbered);
     staticCode.classList.toggle("pg-edited", slice.edited);
     const { code, tokens } = slice;

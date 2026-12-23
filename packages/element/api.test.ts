@@ -167,6 +167,7 @@ describe("the elements' documented API", () => {
       const text = readFileSync(join(root, file), "utf8");
       for (const [, names] of text.matchAll(/part(?:=|: )"([^"]+)"/g))
         for (const name of (names as string).split(/\s+/)) used.add(name);
+      for (const [, name] of text.matchAll(/buttonNames\("([^"]+)"\)/g)) used.add(name as string);
       // A `<Control part="x">` is the part `x` and its `x-label`; with `size`, `x-size`.
       for (const [tag] of text.matchAll(/<(?:Bound)?Control\b[\s\S]*?\/>/g)) {
         const name = /\bpart="([^"]+)"/.exec(tag)?.[1];
@@ -176,6 +177,7 @@ describe("the elements' documented API", () => {
           used.add(`${name}-size`);
       }
     }
+    used.add("button");
     // The view's buttons: Run has a size (its download), and Hint (how many are left).
     for (const name of BUTTONS) {
       used.add(name);
@@ -186,6 +188,17 @@ describe("the elements' documented API", () => {
     const documented = new Set(API.flatMap((e) => e.parts.map((p) => p.name)));
     expect(sorted([...documented])).toEqual(sorted([...used]));
     for (const e of API) expect(e.parts.map((p) => p.name)).toContain("root");
+  });
+
+  test("every button of the view has its two classes and its two parts from `buttonNames`", () => {
+    const own = viewFiles().flatMap((file) =>
+      readFileSync(join(root, file), "utf8")
+        .split(/\bh\(\s*"button"/)
+        .slice(1)
+        .map((button) => ({ file, named: button.slice(0, 200).includes("buttonNames(") })),
+    );
+    expect(own.length).toBeGreaterThan(10);
+    expect(own.filter((b) => !b.named)).toEqual([]);
   });
 
   test("the commands table is each built-in control's command but the menu's, then a site's", () => {

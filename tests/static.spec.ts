@@ -1033,7 +1033,7 @@ test("on paper a plain field, files, marks, tables and images are what a reader 
     await expect(text).toHaveCSS("-webkit-text-fill-color", "rgb(0, 0, 0)");
   }
   // A file keeps its name, though it is a button; its text shows only where it was open.
-  await expect(files.locator(".pg-file-name:visible")).toHaveText(["a.echo", "b.echo"]);
+  await expect(files.locator(".pg-file:visible")).toHaveText(["a.echo", "b.echo"]);
   await expect(files.locator(".pg-file-text:visible")).toHaveText(["in a"]);
   await expect(files.locator(".pg-run")).toBeHidden();
   // The mark of the line that has the cursor.

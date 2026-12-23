@@ -687,7 +687,7 @@ test.describe("a control that acts on the page (D153)", () => {
     await a.locator(".cm-content").click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type(" shared");
-    const share = a.locator('[part="share"]');
+    const share = a.locator('[part~="share"]');
     await expect(share).toHaveAccessibleName("Share");
     const width = (await share.boundingBox())?.width;
     // A script's press gives nothing.

@@ -4,6 +4,7 @@
  */
 @layer paidia {
   .pg-input {
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
     display: flex;
     flex-wrap: wrap;
     gap: var(--pg-space-2, var(--pgd-space-2));
@@ -16,9 +17,7 @@
     border: 0;
   }
   .pg-field-text {
-    box-sizing: border-box;
     width: 100%;
-    font: inherit;
   }
   .pg-field-text::placeholder {
     color: var(--pg-muted, var(--pgd-muted));

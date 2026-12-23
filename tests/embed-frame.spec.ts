@@ -303,7 +303,7 @@ test("Copy, in a toolbar that names it, copies from the frame @cross-browser", a
   if (browserName === "chromium") await context.grantPermissions(["clipboard-write"]);
   const frame = await framed(page, { toolbar: "run copy" });
   await ready(page);
-  await frame.locator("paidia-playground [part=copy]").click();
+  await frame.locator("paidia-playground [part~=copy]").click();
   await expect(frame.locator('paidia-playground .pg-sr[role="status"]')).toHaveText("Copied");
   // The page alone may write to the clipboard: the frame the program runs in may not.
   await frame.locator("paidia-playground .pg-run").click();

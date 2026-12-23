@@ -235,7 +235,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     await expect(r.locator(".cm-editor")).toBeVisible();
     await r.locator(".cm-content").click();
     for (const name of ["format", "rename", "code-actions"])
-      await expect(r.locator(`button[part=${name}]`)).toBeEnabled({ timeout: 15000 });
+      await expect(r.locator(`button[part~=${name}]`)).toBeEnabled({ timeout: 15000 });
     // The server's keys reach the editor with its marks, after it is ready (chunks of their own).
     await expect(r.locator(".cm-lintRange-warning")).toHaveCount(1);
     await page.keyboard.press("ControlOrMeta+Home");
@@ -252,7 +252,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
     await page.keyboard.press("Control+.");
     await expect(r.locator(".pg-list li")).toHaveText(["Replace TODO with DONE"]);
     await page.keyboard.press("Enter");
-    await r.locator("button[part='format']").click();
+    await r.locator("button[part~='format']").click();
   });
 
   await test.step("the goals view and a tag's Markdown detail (D95)", async () => {

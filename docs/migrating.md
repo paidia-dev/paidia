@@ -1,5 +1,21 @@
 # Migrating
 
+## Buttons (D222)
+
+These hold for a sheet added with `addStyleSheet`, a `::part()` rule, and a test that finds a button by its class or
+its part.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `.pg-reset` was every control's button but Run's and Stop's | `.pg-button` is every button, and `.pg-reset` is Reset's alone; each has its control's name as a class: `.pg-copy`, `.pg-undo` | none: `.pg-button` for all, the control's own class for one |
+| `[part="run"]`, a selector for the whole attribute | the attribute is `button run`: `[part~="run"]`. `::part(run)` is unchanged | none |
+| `.pg-session-button` | `.pg-session-reset`, `.pg-session-rerun` | none |
+| `.pg-file-name`, a file's button above the code | `.pg-file` | none: rename the selector |
+| `.pg-solution`, the solution as it is shown below the code | `.pg-solution-shown`; `.pg-solution` is the button | none |
+| `.pg-wrap` on code whose long lines wrap | `.pg-wraps`; `.pg-wrap` is the button | none |
+| `.pg-segment`, a choice of the input fields | `.pg-choice`, also the Vim keys checkbox | none: rename the selector |
+| the buttons of a remote's question, the one that ends a program's input and the input fields had the browser's look | they have the look of the others; `::part(remote-send)` and the rest restyle them | none |
+
 ## One word for each thing in the page's API (D159)
 
 A value or a name means one thing wherever it stands. No old name stays as an alias.

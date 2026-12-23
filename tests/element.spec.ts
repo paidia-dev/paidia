@@ -1090,7 +1090,7 @@ test("<paidia-control> draws or wraps a control, names its states, and an empty 
   expect(
     await page
       .locator("#drawn")
-      .evaluate((e) => e.shadowRoot?.querySelector('[part="run"]') !== null),
+      .evaluate((e) => e.shadowRoot?.querySelector('[part~="run"]') !== null),
   ).toBe(true);
   // A site's own button stays the control: pressed, it runs, and it is marked while running.
   await page.locator("#mine").click();
@@ -1245,8 +1245,8 @@ test.describe("disable", () => {
     await expect(r.locator(".cm-editor")).toBeVisible();
     await r.locator(".cm-content").click();
     for (const name of ["format", "code-actions"])
-      await expect(r.locator(`button[part=${name}]`)).toBeEnabled({ timeout: 15000 });
-    await expect(r.locator("button[part=rename]")).toHaveCount(0);
+      await expect(r.locator(`button[part~=${name}]`)).toBeEnabled({ timeout: 15000 });
+    await expect(r.locator("button[part~=rename]")).toHaveCount(0);
     // The server's mark comes with its keys: from here on a key it left out is one it does not have.
     await expect(r.locator(".cm-lintRange-warning")).toHaveCount(1);
     await page.keyboard.press("ControlOrMeta+Home");

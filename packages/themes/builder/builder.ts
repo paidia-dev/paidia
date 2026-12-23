@@ -184,7 +184,7 @@ function fill() {
   const span = (cls: string, text: string) => el("span", cls, text);
   const pg = preview;
   const toolbar = el("div", "pg-toolbar");
-  const run = el("button", "pg-run", "Run");
+  const run = el("button", "pg-button pg-run", "Run");
   run.setAttribute("type", "button");
   toolbar.append(el("span", "pg-language", "lambda"), run);
   const code = el("pre", "pg-code pg-static");

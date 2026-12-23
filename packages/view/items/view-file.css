@@ -20,7 +20,7 @@
     font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }
-  .pg-item-file > .pg-action {
+  .pg-item-file > .pg-button {
     font-family: var(--pg-font, var(--pgd-font));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
   }

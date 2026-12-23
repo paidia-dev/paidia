@@ -76,7 +76,7 @@ function build(
         radio,
         id: value.id,
         title,
-        label: h("label", { class: "pg-segment" }, radio, title, " "),
+        label: h("label", { class: "pg-choice" }, radio, title, " "),
       };
     });
     const node = h(

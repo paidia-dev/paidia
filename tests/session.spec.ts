@@ -129,7 +129,7 @@ test("the server's format, highlights, folding, references, rename and code acti
   await r.locator(".cm-content").click();
   // The controls wait for the server, then open.
   for (const name of ["format", "rename", "code-actions"])
-    await expect(r.locator(`button[part=${name}]`)).toBeEnabled({ timeout: 15000 });
+    await expect(r.locator(`button[part~=${name}]`)).toBeEnabled({ timeout: 15000 });
 
   // Highlights: with the cursor on `foo` in `let foo`, the write and the read are marked.
   await page.keyboard.press("ControlOrMeta+Home");
@@ -189,13 +189,13 @@ test("the server's format, highlights, folding, references, rename and code acti
   await page.keyboard.press("Escape");
 
   // Format, by its control: the trailing spaces go. The control is the reader's press, a server's edit, not typing.
-  await r.locator("button[part='format']").click();
+  await r.locator("button[part~='format']").click();
   await expect.poll(value).toMatch(/^let bar = 1\n/);
 
   // Read-only: the controls refuse.
   await r.evaluate((el) => el.setAttribute("readonly", ""));
   for (const name of ["format", "rename", "code-actions"])
-    await expect(r.locator(`button[part=${name}]`)).toBeDisabled();
+    await expect(r.locator(`button[part~=${name}]`)).toBeDisabled();
 });
 
 test("a completion brings its import, and a definition is gone to in the code and in a library (D187)", {
@@ -278,11 +278,13 @@ test("a control the server cannot answer is not there, and the toolbar keeps its
   // The servers start when the reader first focuses the code (`start="focus"`).
   await e.locator(".cm-content").click();
   await page.locator("#r .cm-content").click();
-  await expect(page.locator("#r").locator("button[part='format']")).toBeEnabled({ timeout: 15000 });
+  await expect(page.locator("#r").locator("button[part~='format']")).toBeEnabled({
+    timeout: 15000,
+  });
   // The echo package's server offers none of them: the buttons are gone once it has answered, Run stays.
   await expect(e.locator(".pg-run")).toBeVisible();
   for (const name of ["format", "rename", "code-actions"])
-    await expect(e.locator(`button[part=${name}]`)).toHaveCount(0, { timeout: 15000 });
+    await expect(e.locator(`button[part~=${name}]`)).toHaveCount(0, { timeout: 15000 });
   const bars = await page.evaluate(
     () => (window as unknown as { __bars: Record<string, number[]> }).__bars,
   );

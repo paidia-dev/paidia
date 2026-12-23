@@ -81,7 +81,7 @@ test("a third party's control, feature, item view and words work on a strict pag
     await html.evaluate((el) => el.setAttribute("lang", "de"));
     await expect(button).toHaveText("Rufen");
     await expect(run).toContainText("Ausführen");
-    await expect(marked.locator(".pg-toolbar [part=reset]")).toHaveAccessibleName("Neu");
+    await expect(marked.locator(".pg-toolbar [part~=reset]")).toHaveAccessibleName("Neu");
     // The registered catalogue, from the bundle: the directory's copy is not fetched.
     expect(fetched).toEqual([]);
     await html.evaluate((el) => el.setAttribute("lang", "en"));

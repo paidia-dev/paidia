@@ -10,6 +10,7 @@
  *   already in order, with `moveBefore()` where the browser has it (it keeps focus and a frame's
  *   document) and `insertBefore()` elsewhere.
  * - `blocksIn()` cuts a long text into blocks of whole lines, and `frame()` waits for the next frame.
+ * - `buttonNames()` gives a button its class and its part.
  * - `turning()` makes a button one that its press turns into the way back (D171).
  * - `drawnIn()`, `inside()` and `isOver()` read the tree as it is drawn, through slots and shadow
  *   roots: what an element is in, and whether an event is in something shown over it.
@@ -66,6 +67,15 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   fill(element, attrs, children);
   return element;
 }
+
+/**
+ * What every button the framework draws is called by: `pg-button` and a class of its own, `button` and
+ * a part of its own. A sheet then speaks of all of them, or of one.
+ */
+export const buttonNames = (name: string): { class: string; part: string } => ({
+  class: `pg-button pg-${name}`,
+  part: `button ${name}`,
+});
 
 /** An SVG element. */
 export function s<K extends keyof SVGElementTagNameMap>(

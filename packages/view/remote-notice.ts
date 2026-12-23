@@ -19,7 +19,7 @@
  */
 import type { RemoteApi } from "../core/features/remote.ts";
 import { addDefaultSheet } from "../core/styles.ts";
-import { h, setText } from "./dom.ts";
+import { buttonNames, h, setText } from "./dom.ts";
 import type { RegionView, RemoteQuestion, ViewContext } from "./regions.ts";
 import css from "./remote-notice.css?raw";
 
@@ -38,21 +38,19 @@ const CHECK = {
 } as const;
 
 /** The question's elements, drawn while it is asked. */
-function draw(ctx: ViewContext, cancel: () => void, named: Promise<RemoteApi>) {
+function draw(ctx: ViewContext, cancel: () => void, remote: Promise<RemoteApi>) {
   const text = h("p", { class: "pg-remote-text", part: "remote-text" });
   let check = false;
   const send = h("button", {
     type: "button",
-    class: "pg-remote-send",
-    part: "remote-send",
+    ...buttonNames("remote-send"),
     // A remote that holds no run role asks to check the code, not to run it (D125): the press
     // connects the language server and Run stays Run.
     onclick: (event: Event) => ctx.press(check ? "activate" : "run", event),
   });
   const no = h("button", {
     type: "button",
-    class: "pg-remote-cancel",
-    part: "remote-cancel",
+    ...buttonNames("remote-cancel"),
     onclick: cancel,
   });
   // The words and Send, without Cancel: only a press of Send passes through what names the host.
@@ -76,7 +74,7 @@ function draw(ctx: ViewContext, cancel: () => void, named: Promise<RemoteApi>) {
   // The question names the host in its text: only a press of Send agrees (D115, D158).
   let gone = false;
   let unname: (() => void) | undefined;
-  void named.then(
+  void remote.then(
     (api) => {
       if (!gone) unname = api.nameRemoteHost(ask, { question: true });
     },
@@ -117,7 +115,7 @@ const answers = new WeakMap<object, Answers>();
 
 export const view: RegionView<RemoteQuestion> = (host, ctx) => {
   addDefaultSheet(css);
-  const named = ctx.feature("remote");
+  const remote = ctx.feature("remote");
   const given = answers.get(ctx.key) ?? { dismissed: 0, notNow: false, seen: 0 };
   answers.set(ctx.key, given);
   let last: RemoteQuestion | undefined;
@@ -141,7 +139,7 @@ export const view: RegionView<RemoteQuestion> = (host, ctx) => {
         return;
       }
       if (!drawn) {
-        drawn = draw(ctx, cancel, named);
+        drawn = draw(ctx, cancel, remote);
         host.append(drawn.node);
       }
       drawn.update(question);

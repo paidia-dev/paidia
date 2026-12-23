@@ -15,21 +15,22 @@
   .pg-session-label,
   .pg-session-cell,
   .pg-session-lost {
-    flex: 0 1 auto;
+    flex: 0 1000 auto;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
   /* A button with words is read as text: the foreground, not the muted colour of the icon buttons. */
-  .pg-session-button {
-    flex: 0 0.01 auto;
+  .pg-session > .pg-button {
+    display: inline-block;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     color: var(--pg-fg, var(--pgd-fg));
   }
-  .pg-session-button:focus-visible {
+  .pg-session > .pg-button:focus-visible {
     outline-offset: -2px;
   }
 }

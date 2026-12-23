@@ -377,7 +377,7 @@ for (const lang of shipped)
     const main = page.locator("#fit");
     const steps = page.locator("#fit-steps");
     const server = page.locator("#fit-server");
-    await expect(main.locator("[part=reset]")).toHaveAccessibleName(text("reset"));
+    await expect(main.locator("[part~=reset]")).toHaveAccessibleName(text("reset"));
     await main.locator(".pg-run").click();
     await expect(main.locator(".pg-output")).toContainText("fit");
     for (const key of ["stepBack", "step", "stepTo"])

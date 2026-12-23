@@ -14,29 +14,26 @@
     white-space: nowrap;
     scrollbar-width: thin;
   }
-  .pg-file-name {
+  .pg-file {
     flex: none;
-    box-sizing: border-box;
+    min-height: 0;
     padding: 0;
-    border: 0;
-    border-bottom: 2px solid transparent;
+    border-width: 0 0 2px;
     border-radius: 0;
-    background: none;
-    color: var(--pg-muted, var(--pgd-muted));
     font-family: var(--pg-font-mono, var(--pgd-font-mono));
-    font-size: inherit;
-    cursor: pointer;
     direction: ltr;
     unicode-bidi: isolate;
   }
-  .pg-file-name:hover,
-  .pg-file-name[aria-expanded="true"] {
+  .pg-file:hover {
+    background: none;
+  }
+  .pg-file[aria-expanded="true"] {
     color: var(--pg-fg, var(--pgd-fg));
   }
-  .pg-file-name[aria-expanded="true"] {
+  .pg-file[aria-expanded="true"] {
     border-bottom-color: currentColor;
   }
-  .pg-file-name:focus-visible {
+  .pg-file:focus-visible {
     outline-offset: -2px;
   }
   /* A file's text: read only, wrapped as the code on these rungs is, so nothing scrolls sideways. */
@@ -60,7 +57,7 @@
     display: none;
   }
   @media (forced-colors: active) {
-    .pg-file-name[aria-expanded="true"] {
+    .pg-file[aria-expanded="true"] {
       border-bottom-color: Highlight;
     }
   }

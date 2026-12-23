@@ -746,7 +746,7 @@ export function diagnosticsIn(state: EditorState): Diagnostic[] {
  * the editor keeps for them (`editor.css`), so that both break each line at the same place.
  */
 const wrapExtension = (wrap: boolean): Extension =>
-  wrap ? [EditorView.lineWrapping, EditorView.editorAttributes.of({ class: "pg-wrap" })] : [];
+  wrap ? [EditorView.lineWrapping, EditorView.editorAttributes.of({ class: "pg-wraps" })] : [];
 
 /**
  * Escape closes what the pointer showed over the code, wherever the focus is, and does nothing else

@@ -7,7 +7,7 @@
  */
 import type { Translator } from "../../core/i18n.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
-import { h, set, setText } from "../dom.ts";
+import { buttonNames, h, set, setText } from "../dom.ts";
 import css from "./drawn-page.css?raw";
 
 const choices = new WeakMap<Element, boolean>();
@@ -32,8 +32,7 @@ export function motionRow(box: HTMLElement, onPause: () => void, start = false):
   let moving = false;
   const pause = h("button", {
     type: "button",
-    class: "pg-action",
-    part: "action",
+    ...buttonNames("action"),
     hidden: true,
     "aria-pressed": String(paused),
     onclick: () => {

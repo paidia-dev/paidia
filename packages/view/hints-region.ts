@@ -15,7 +15,7 @@
 import { type DiffLine, diffText } from "../core/diff.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import type { DrawnControl } from "./controls.ts";
-import { h, keyedList, set, setText, turning } from "./dom.ts";
+import { buttonNames, h, keyedList, set, setText, turning } from "./dom.ts";
 import css from "./hints-region.css?raw";
 import { diffLine, useMarksSheet } from "./marks-sheet.ts";
 import { holdPress } from "./press.ts";
@@ -90,8 +90,7 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
     "button",
     {
       type: "button",
-      class: "pg-action",
-      part: "use-solution",
+      ...buttonNames("use-solution"),
       onclick: (event: MouseEvent) => {
         if (!turns.takes(event)) return;
         // As it is drawn: the press is what the reader read.
@@ -107,7 +106,7 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
   let used = false;
   const press = holdPress(use, () => turns.turn(used));
   const turns = turning(use, useText, undoText, press);
-  const solution = h("div", { class: "pg-solution" }, lines, same, use);
+  const solution = h("div", { class: "pg-solution-shown" }, lines, same, use);
   const open = h("div", { class: "pg-hints-open" }, list);
   const group = h("div", { class: "pg-hints", part: "hints", role: "group" });
   host.append(group);

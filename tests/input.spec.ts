@@ -188,8 +188,8 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
   const boxesOf = (nodes: Locator) => () =>
     nodes.evaluateAll((all) => all.map((n) => n.getBoundingClientRect().toJSON()));
   await test.step("Copy puts the code on the clipboard, says Copied for 2 s and moves nothing", async () => {
-    const copy = own.locator("[part=copy]");
-    const boxes = boxesOf(own.locator("[part=run], [part=copy], [part=download], .pg-language"));
+    const copy = own.locator("[part~=copy]");
+    const boxes = boxesOf(own.locator("[part~=run], [part~=copy], [part~=download], .pg-language"));
     const before = await boxes();
     if (browserName === "chromium") {
       await page.evaluate(() => navigator.clipboard.writeText("old"));
@@ -219,7 +219,7 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     const downloaded = (download: { suggestedFilename(): string }) =>
       downloads.push(download.suggestedFilename());
     page.on("download", downloaded);
-    const copy = own.locator("[part=copy]");
+    const copy = own.locator("[part~=copy]");
     await expect(live).toHaveText("", { timeout: 4000 });
     await expect(shown(copy)).toHaveText("Copy");
     if (browserName === "chromium") await page.evaluate(() => navigator.clipboard.writeText("old"));
@@ -271,8 +271,8 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
 
   await test.step("under the pseudo-locale en-XA, 40 % longer, Copied moves nothing either", async () => {
     const xa = page.locator("#xa");
-    const copy = xa.locator("[part=copy]");
-    const boxes = boxesOf(xa.locator("[part=run], [part=copy], .pg-language"));
+    const copy = xa.locator("[part~=copy]");
+    const boxes = boxesOf(xa.locator("[part~=run], [part~=copy], .pg-language"));
     const resting = await shown(copy).textContent();
     const before = await boxes();
     await copy.click();

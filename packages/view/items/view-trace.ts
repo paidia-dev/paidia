@@ -11,7 +11,7 @@
  */
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, KindData, Range } from "../../protocol/index.ts";
-import { type Entry, h, set, setText } from "../dom.ts";
+import { buttonNames, type Entry, h, set, setText } from "../dom.ts";
 import type { Linker } from "../linker.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-trace.css?raw";
@@ -44,8 +44,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   const button = (step: -1 | 1) =>
     h("button", {
       type: "button",
-      class: "pg-action",
-      part: "action",
+      ...buttonNames("action"),
       onclick: () => {
         go(at + step);
         settle(true);

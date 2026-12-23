@@ -22,7 +22,7 @@ import type { InputLiveApi } from "../core/features/input-live.ts";
 import type { Asking } from "../core/model/types.ts";
 import type { InputResult } from "../protocol/index.ts";
 import { addDefaultSheet } from "../core/styles.ts";
-import { h, set, setText } from "./dom.ts";
+import { buttonNames, h, set, setText } from "./dom.ts";
 import css from "./input-line.css?raw";
 import type { AskedLine, RegionView } from "./regions.ts";
 
@@ -86,7 +86,7 @@ export const view: RegionView<AskedLine> = (host, ctx) => {
   const label = h("label", { class: "pg-ask-label", for: `${uid}-line` }, before, prompt, after);
   const line = h("input", {
     id: `${uid}-line`,
-    class: "pg-ask-line",
+    class: "pg-field-text pg-ask-line",
     part: "ask-line",
     type: "text",
     maxlength: LINE_MAX,
@@ -105,8 +105,7 @@ export const view: RegionView<AskedLine> = (host, ctx) => {
   });
   const end = h("button", {
     type: "button",
-    class: "pg-ask-end",
-    part: "ask-end",
+    ...buttonNames("ask-end"),
     onclick: () => send({ eof: true }),
   });
   const note = h("p", { class: "pg-ask-note", part: "ask-note", role: "status" });

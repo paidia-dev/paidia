@@ -15,7 +15,7 @@ import { addDefaultSheet } from "../../core/styles.ts";
 import { PAGE_ROWS } from "../../data/long-table.ts";
 import { NUMERAL } from "../../data/numeral.ts";
 import type { KindData } from "../../protocol/index.ts";
-import { h, set, setText } from "../dom.ts";
+import { buttonNames, h, set, setText } from "../dom.ts";
 import css from "./long-table.css?raw";
 
 /** Beside the head sorted by: up, and by the sheet turned round for a column sorted down. */
@@ -79,8 +79,7 @@ export function longTable(
   const turn = (step: -1 | 1) =>
     h("button", {
       type: "button",
-      class: "pg-action",
-      part: "action",
+      ...buttonNames("action"),
       onclick: () => {
         if (!data?.rows[(page + step) * PAGE_ROWS]) return;
         page += step;
@@ -132,7 +131,7 @@ export function longTable(
       const words = [...head.childNodes];
       const button = h("button", {
         type: "button",
-        class: "pg-table-sort",
+        ...buttonNames("table-sort"),
         onclick: () => sort(column),
       });
       button.append(...words, h("span", { "aria-hidden": "true" }, SIGN));

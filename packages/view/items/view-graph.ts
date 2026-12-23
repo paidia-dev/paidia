@@ -20,7 +20,7 @@ import {
 import type { KindData } from "../../protocol/index.ts";
 import { saveFile } from "../../core/save.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
-import { h, s, set, setText } from "../dom.ts";
+import { buttonNames, h, s, set, setText } from "../dom.ts";
 import { createLinks } from "./links.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-graph.css?raw";
@@ -89,7 +89,7 @@ const view: ItemViewFactory = (host, _first, ctx) => {
   let space = Number.POSITIVE_INFINITY;
   let destroyed = false;
   const loading = h("p", { class: "pg-item pg-item-graph" });
-  const save = h("button", { type: "button", class: "pg-graph-save", part: "graph-save" });
+  const save = h("button", { type: "button", ...buttonNames("graph-save") });
   const box = h("div", { class: "pg-item pg-graph", part: "item-graph" });
   host.replaceChildren(loading);
   const observer = new ResizeObserver(([entry]) => {

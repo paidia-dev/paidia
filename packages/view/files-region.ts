@@ -10,7 +10,7 @@
  */
 import { addDefaultSheet } from "../core/styles.ts";
 import type { SiblingFile } from "../data/notes.ts";
-import { type Entry, h, keyedList, set, setText } from "./dom.ts";
+import { buttonNames, type Entry, h, keyedList, set, setText } from "./dom.ts";
 import css from "./files-region.css?raw";
 import type { RegionView } from "./regions.ts";
 
@@ -54,8 +54,7 @@ export const view: RegionView<readonly File[]> = (host, ctx) => {
     (first): Entry<File> => {
       const button = h("button", {
         type: "button",
-        class: "pg-file-name",
-        part: "file",
+        ...buttonNames("file"),
         id: `${uid}-${++count}`,
         "aria-controls": panelId,
         "aria-expanded": "false",

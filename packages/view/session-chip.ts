@@ -12,7 +12,7 @@
  */
 import type { SessionState } from "../core/model/types.ts";
 import { addDefaultSheet } from "../core/styles.ts";
-import { h, setText } from "./dom.ts";
+import { buttonNames, h, setText } from "./dom.ts";
 import type { RegionView } from "./regions.ts";
 import css from "./session-chip.css?raw";
 
@@ -25,14 +25,12 @@ export const view: RegionView<SessionState> = (host, ctx) => {
   const said = h("span", { class: "pg-sr", role: "status" });
   const reset = h("button", {
     type: "button",
-    class: "pg-session-button",
-    part: "session-reset",
+    ...buttonNames("session-reset"),
     onclick: (event: Event) => ctx.press("reset-session", event),
   });
   const rerun = h("button", {
     type: "button",
-    class: "pg-session-button",
-    part: "session-rerun",
+    ...buttonNames("session-rerun"),
     "data-pg-act": "run",
     onclick: (event: Event) => ctx.press("rerun-session", event),
   });

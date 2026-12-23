@@ -36,14 +36,12 @@
     fill: var(--pg-muted, var(--pgd-muted));
   }
   .pg-graph-save {
-    display: block;
+    --_side: var(--pg-space-2, var(--pgd-space-2));
+    display: flex;
+    width: fit-content;
     margin-inline-start: auto;
     margin-bottom: var(--pg-space-2, var(--pgd-space-2));
     font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
-    border: var(--pg-border-width, var(--pgd-border-width)) solid
-      var(--pg-border, var(--pgd-border));
-    min-height: var(--pg-space-5, var(--pgd-space-5));
-    padding-inline: var(--pg-space-2, var(--pgd-space-2));
   }
   .pg-graph-node.pg-linked rect,
   .pg-graph-node.pg-linkable:hover rect {

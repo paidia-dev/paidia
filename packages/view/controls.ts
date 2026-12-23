@@ -27,7 +27,7 @@ import {
 import type { PlaygroundModel } from "../core/facade.ts";
 import type { MessageKey, Translator } from "../core/i18n.ts";
 import { prepareEngine } from "../kernel/index.ts";
-import { h, set, setText, turning } from "./dom.ts";
+import { buttonNames, h, set, setText, turning } from "./dom.ts";
 import { shortcutOf } from "./keys.ts";
 import { holdPress } from "./press.ts";
 
@@ -86,14 +86,6 @@ export interface DrawnControl {
   update(): void;
   destroy(): void;
 }
-
-/** The class a control's button carries: the look it shares with the built-in buttons. */
-const CLASS: Record<string, string> = {
-  run: "pg-run",
-  stop: "pg-stop",
-  reset: "pg-reset",
-  edit: "pg-reset pg-edit",
-};
 
 /** The engine's states before it is ready, through which Run keeps its width (D106). */
 const COMING: ReadonlySet<string> = new Set(["idle", "loading", "starting"]);
@@ -196,8 +188,8 @@ function drawButton(
     "button",
     {
       type: "button",
-      class: CLASS[name] ?? "pg-reset",
-      part,
+      class: buttonNames(name).class,
+      part: buttonNames(part).part,
       // The key presses the playground's own control, not one for some of its outputs.
       "aria-keyshortcuts": env.facts().output === undefined ? shortcutOf(name) : undefined,
       onclick: (event: MouseEvent) => {
@@ -232,7 +224,7 @@ function drawButton(
   }
   // The framework-drawn Run names the site's remote while the reader has not agreed: a press of
   // it is that agreement (D115, D118). The kernel registers nothing without a remote.
-  const named = name === "run" ? nameRemoteHost(env.pg, button) : undefined;
+  const unname = name === "run" ? nameRemoteHost(env.pg, button) : undefined;
   let hidden = true;
   const state = {
     update() {
@@ -251,7 +243,7 @@ function drawButton(
         if (turns.turn(other.applies(env.pg))) {
           if (turns.turned) void loadControl(other.name);
           set(icon, "name", `${turns.turned ? other.name : part}-icon`);
-          set(button, "part", turns.turned ? `${part} ${other.name}` : part);
+          set(button, "part", buttonNames(turns.turned ? `${part} ${other.name}` : part).part);
         }
         if (turns.turned) s = { label: otherText.data, words: t(other.words) };
       }
@@ -292,7 +284,7 @@ function drawButton(
     },
     update: state.update,
     destroy() {
-      named?.();
+      unname?.();
       offSaid();
     },
   };
@@ -304,7 +296,7 @@ function drawKeymap(bound: BoundControl, env: ControlEnv): DrawnControl {
     onchange: (event: Event) => void bound.press(event),
   });
   const text = document.createTextNode("");
-  const node = h("label", { class: "pg-keymap", part: "keymap" }, input, " ", text);
+  const node = h("label", { class: "pg-choice pg-keymap", part: "keymap" }, input, " ", text);
   return {
     node,
     hidden: false,
@@ -325,7 +317,7 @@ function drawExamples(bound: BoundControl, env: ControlEnv): DrawnControl {
   const select = h(
     "select",
     {
-      class: "pg-examples",
+      class: "pg-button pg-examples",
       part: "examples",
       onchange: () => {
         const chosen = env.examples?.list().find((e) => e.id === select.value);

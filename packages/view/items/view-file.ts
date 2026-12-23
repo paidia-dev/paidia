@@ -11,7 +11,7 @@ import { saveFile } from "../../core/save.ts";
 import { bytesOf } from "../../data/base64.ts";
 import { fileName } from "../../data/file-name.ts";
 import type { KindData } from "../../protocol/index.ts";
-import { h, set, setText } from "../dom.ts";
+import { buttonNames, h, set, setText } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
 import css from "./view-file.css?raw";
 
@@ -28,8 +28,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
   const size = h("span", { class: "pg-file-size" });
   const save = h("button", {
     type: "button",
-    class: "pg-action",
-    part: "action",
+    ...buttonNames("action"),
     onclick: (event: MouseEvent) => {
       // A press the page's rule refuses, or a browser that holds no more: the reader still has the button.
       void saveFile(event, () => ({ name: file.name, data: bytesOf(file.base64) })).catch(() => {});

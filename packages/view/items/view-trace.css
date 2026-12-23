@@ -27,10 +27,6 @@
       min-height: 44px;
     }
   }
-  .pg-item-trace .pg-action[aria-disabled="true"] {
-    color: var(--pg-muted, var(--pgd-muted));
-    cursor: default;
-  }
   .pg-trace-place {
     margin: var(--pg-space-1, var(--pgd-space-1)) 0;
     font-family: var(--pg-font, var(--pgd-font));

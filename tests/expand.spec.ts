@@ -82,7 +82,7 @@ test("fills the window and goes back: the run, the frames, the focus and the pag
   });
   await open(page);
   const p = page.locator("#p");
-  const button = p.locator("button[part=expand]");
+  const button = p.locator("button[part~=expand]");
   await expect(button).toHaveText("Expand");
   await expect(page.locator("#far button")).toHaveText("Expand");
 
@@ -223,10 +223,10 @@ test("a control elsewhere on the page expands it, and gets the focus back", {
   const p = page.locator("#p");
   const far = page.locator("#far button");
   await expect(far).toHaveText("Expand");
-  await expect(p.locator("button[part=expand]")).toHaveCount(0);
+  await expect(p.locator("button[part~=expand]")).toHaveCount(0);
   await far.focus();
   await page.keyboard.press("Enter");
-  const leave = p.locator("button[part=expand]");
+  const leave = p.locator("button[part~=expand]");
   await expect(leave).toHaveText("Leave full window");
   await expect(leave).toBeFocused();
   // Vim's keys take every Escape in the editor; outside it one leaves.
@@ -306,7 +306,7 @@ test("what stops it from being drawn gives the page back", { tag: "@cross-browse
 }) => {
   await open(page, 'toolbar="run expand" editor="plain"');
   const p = page.locator("#p");
-  const button = p.locator("button[part=expand]");
+  const button = p.locator("button[part~=expand]");
   const back = async () => {
     await expect(page.locator("[inert]")).toHaveCount(0);
     expect((await look(page)).expanded).toBe(false);

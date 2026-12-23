@@ -19,7 +19,7 @@
 import { htmlSink } from "../../kernel/index.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import type { Item, Tag } from "../../protocol/index.ts";
-import { h, isOver } from "../dom.ts";
+import { buttonNames, h, isOver } from "../dom.ts";
 import type { ItemCtx, ItemViewFactory } from "./types.ts";
 import css from "./view-tags.css?raw";
 
@@ -175,8 +175,7 @@ export function tagger(
             "button",
             {
               type: "button",
-              class: "pg-action",
-              part: "action",
+              ...buttonNames("action"),
               onclick: () => {
                 const line = linker.lineOffset?.() ?? 0;
                 linker.show(

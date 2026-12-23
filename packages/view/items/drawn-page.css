@@ -37,24 +37,8 @@
   .pg-page-width > span {
     font-variant-numeric: tabular-nums;
   }
-  .pg-page-row > .pg-action {
-    font: inherit;
-  }
-  .pg-page-row > .pg-action[aria-pressed="true"] {
-    color: var(--pg-fg, var(--pgd-fg));
-    background: var(--pg-hover, var(--pgd-hover));
-    box-shadow: inset 0 0 0 var(--pg-border-width, var(--pgd-border-width))
-      var(--pg-muted, var(--pgd-muted));
-  }
   .pg-page-frame {
     max-width: 100%;
-  }
-  @media (forced-colors: active) {
-    .pg-page-row > .pg-action[aria-pressed="true"] {
-      forced-color-adjust: none;
-      color: SelectedItemText;
-      background: SelectedItem;
-    }
   }
   @media print {
     .pg-page-row {
