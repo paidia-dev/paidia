@@ -53,6 +53,7 @@
   "outputsLabel": "Ausgaben",
   "filesLabel": "Dateien neben dem Code",
   "useSolution": "Lösung übernehmen",
+  "solutionUsed": "Die Lösung hat den Code ersetzt. Das lässt sich rückgängig machen.",
   "hintsLabel": "Tipps und Lösung",
   "exampleN": "Beispiel {n}",
   "packageNotLoaded": "Das Paket konnte nicht geladen werden.",

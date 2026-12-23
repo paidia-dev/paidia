@@ -53,6 +53,7 @@
   "outputsLabel": "เอาต์พุต",
   "filesLabel": "ไฟล์ข้างโค้ด",
   "useSolution": "ใช้เฉลย",
+  "solutionUsed": "แทนที่โค้ดด้วยเฉลยแล้ว เลิกทำได้",
   "hintsLabel": "คำใบ้และเฉลย",
   "exampleN": "ตัวอย่างที่ {n}",
   "packageNotLoaded": "โหลดแพ็กเกจไม่สำเร็จ",

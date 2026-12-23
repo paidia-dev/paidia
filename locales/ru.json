@@ -53,6 +53,7 @@
   "outputsLabel": "Вкладки вывода",
   "filesLabel": "Файлы рядом с кодом",
   "useSolution": "Использовать решение",
+  "solutionUsed": "Код заменён решением. Это можно отменить.",
   "hintsLabel": "Подсказки и решение",
   "exampleN": "Пример {n}",
   "packageNotLoaded": "Пакет не загрузился.",

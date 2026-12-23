@@ -321,6 +321,26 @@
     margin-inline-end: auto;
     color: var(--pg-muted, var(--pgd-muted));
   }
+  /*
+   * The language's name in its own direction, cut at its end. With no room for four letters of it, it
+   * wraps below its box, which shows one line: gone from the screen, and still read out.
+   */
+  .pg-toolbar > .pg-language {
+    display: flex;
+    flex-wrap: wrap;
+    block-size: 1lh;
+    &::before {
+      content: "";
+      block-size: 1lh;
+    }
+    > bdi {
+      flex: 1 1 4ch;
+      min-width: 0;
+      max-width: max-content;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
   /* "Uses" shares the toolbar's line with the language: one line, a long list cut, never wrapped (D92). */
   .pg-language:has(+ .pg-uses) {
     margin-inline-end: 0;

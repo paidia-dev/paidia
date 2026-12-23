@@ -53,6 +53,7 @@
   "outputsLabel": "Output",
   "filesLabel": "Berkas di samping kode",
   "useSolution": "Gunakan solusi",
+  "solutionUsed": "Solusi telah menggantikan kode. Ini bisa diurungkan.",
   "hintsLabel": "Petunjuk dan solusi",
   "exampleN": "Contoh {n}",
   "packageNotLoaded": "Paket tidak dapat dimuat.",

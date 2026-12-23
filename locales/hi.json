@@ -53,6 +53,7 @@
   "outputsLabel": "आउटपुट",
   "filesLabel": "कोड के साथ वाली फ़ाइलें",
   "useSolution": "हल का उपयोग करें",
+  "solutionUsed": "कोड की जगह हल आ गया। इसे पूर्ववत किया जा सकता है।",
   "hintsLabel": "संकेत और हल",
   "exampleN": "उदाहरण {n}",
   "packageNotLoaded": "पैकेज लोड नहीं हुआ।",

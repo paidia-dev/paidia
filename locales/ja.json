@@ -53,6 +53,7 @@
   "outputsLabel": "出力",
   "filesLabel": "コードと一緒に使うファイル",
   "useSolution": "解答を使う",
+  "solutionUsed": "コードを解答に置き換えました。元に戻せます。",
   "hintsLabel": "ヒントと解答",
   "exampleN": "サンプル {n}",
   "packageNotLoaded": "パッケージを読み込めませんでした。",

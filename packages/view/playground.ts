@@ -159,7 +159,8 @@ export function mountPlayground(
   const root = h("div", { class: "pg", part: "root" }, sr);
 
   // The toolbar.
-  const language = h("span", { class: "pg-language", part: "language" });
+  const name = h("bdi");
+  const language = h("span", { class: "pg-language", part: "language" }, name);
   const uses = h("span", { class: "pg-uses", part: "uses" });
   const indicator = createIndicator((activity) => options.onIndicator?.(activity));
   const toolbarSlot = h("slot", { name: "toolbar" });
@@ -388,7 +389,8 @@ export function mountPlayground(
     const runs = pg.outputs
       .filter((o) => o.triggers.includes("run"))
       .map((o) => ({ ...pg.progressOf(o.id), tests: o.tests === true, output: pg.output(o.id) }))
-      .filter((o) => o.by !== "auto");
+      // Nor is what a build computed a run of this page.
+      .filter((o) => o.by !== "auto" && (o.since !== undefined || o.output.status === "failed"));
     const last = Math.max(...runs.map((o) => o.since ?? 0));
     const tests = last > 0 && !runs.some((o) => !o.tests && o.since === last);
     return { tests, outputs: runs.filter((o) => o.tests === tests).map((o) => o.output) };
@@ -529,7 +531,7 @@ export function mountPlayground(
   function drawToolbar(): void {
     if (bare()) return;
     const tr = t();
-    setText(language, pg.language?.name ?? "");
+    setText(name, pg.language?.name ?? "");
     const used = pg.snapshot.uses;
     if (used.length === 0) uses.remove();
     else {

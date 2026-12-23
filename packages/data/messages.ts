@@ -128,6 +128,8 @@ export interface Messages {
   filesLabel: string;
   /** Button under an exercise's solution, drawn as the lines it changes in the reader's code: puts the solution in the editor in place of that code. @max 30 */
   useSolution: string;
+  /** Under an exercise's solution once the button `useSolution` put it in the editor in place of the reader's code: the button then says Undo and brings that code back. Also said to a screen reader. @max 80 */
+  solutionUsed: string;
   /** Name of the place below the code of an exercise that holds the hints the reader opened, as a list, and the solution. @max 36 */
   hintsLabel: string;
   /** Name of an example without a title: {n} is its place in the list. */

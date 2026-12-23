@@ -53,6 +53,7 @@
   "outputsLabel": "Salidas",
   "filesLabel": "Archivos junto al código",
   "useSolution": "Usar la solución",
+  "solutionUsed": "La solución reemplazó el código. Esto se puede deshacer.",
   "hintsLabel": "Pistas y solución",
   "exampleN": "Ejemplo {n}",
   "packageNotLoaded": "No se pudo cargar el paquete.",

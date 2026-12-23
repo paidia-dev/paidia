@@ -15,6 +15,8 @@ test("a precomputed playground shows its outputs before anything runs", async ({
   await expect(el.locator(".pg-output")).toContainText('echo "ahead"');
   await expect(el.locator(".pg-run")).toHaveText(/^Run \(/);
   expect(await page.locator("iframe").count()).toBe(0);
+  // Nobody ran it here: a screen reader is not told that a run finished.
+  await expect(el.locator('span.pg-sr[role="status"]')).toHaveText("");
   // The change-triggered output too, from the build.
   await el.locator(".pg-tab", { hasText: "Lines" }).click();
   await expect(el.locator(".pg-item-table td").first()).toHaveText('echo "ahead"');

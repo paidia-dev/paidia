@@ -411,6 +411,48 @@ test("in the examples' menu moving changes nothing, choosing puts the example in
   await expect(code).toHaveText("echo three");
 });
 
+test("the language's name shows four letters or more, or none, and keeps its words and its direction", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const langs = ["en", "ja", "ar"];
+  await serveFile(
+    page,
+    `${FULL}/name-site.js`,
+    "text/javascript",
+    `import { configure } from "/element/define.js";
+configure({ titles: { echo: ${JSON.stringify(Object.fromEntries(langs.map((lang) => [lang, { name: "Lambda (typed)" }])))} } });`,
+  );
+  for (const lang of langs) {
+    await servePage(
+      page,
+      `${FULL}/name.html`,
+      `<!doctype html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>name</title><link rel="stylesheet" href="/element/static.css"><script type="module" src="/name-site.js"></script></head><body><main><paidia-playground id="p" language="echo" base="/"><pre><code>a</code></pre>${EXERCISE}</paidia-playground></main></body></html>`,
+    );
+    for (const width of [280, 320, 360, 420, 640]) {
+      await page.setViewportSize({ width, height: 640 });
+      await openPage(page, `${FULL}/name.html`);
+      await expect(page.locator("#p .pg-language")).toHaveText("Lambda (typed)");
+      const name = await page.locator("#p .pg-language").evaluate((outer) => {
+        const inner = outer.firstElementChild as HTMLElement;
+        const [box, its] = [outer.getBoundingClientRect(), inner.getBoundingClientRect()];
+        const four = Number.parseFloat(getComputedStyle(outer).fontSize) * 2;
+        return {
+          shown: its.top < box.bottom - 1,
+          room: its.width >= four - 1,
+          high: box.height,
+          direction: getComputedStyle(inner).direction,
+        };
+      });
+      expect(name.direction).toBe("ltr");
+      expect(name.high, `${lang} ${width}`).toBeLessThan(30);
+      if (name.shown) expect(name.room, `${lang} ${width}`).toBe(true);
+      if (width === 640) expect(name.shown).toBe(true);
+      // The words of the buttons take all of it.
+      if (width === 280 && lang === "ar") expect(name.shown).toBe(false);
+    }
+  }
+});
+
 test("an output that needs a place in the code has a button at its pane, and is no answer to Run", {
   tag: "@cross-browser",
 }, async ({ page }) => {

@@ -53,6 +53,7 @@
   "outputsLabel": "المخرجات",
   "filesLabel": "ملفات بجانب الشيفرة",
   "useSolution": "استخدام الحل",
+  "solutionUsed": "حلّ الحل محل الشيفرة. يمكن التراجع عن ذلك.",
   "hintsLabel": "التلميحات والحل",
   "exampleN": "مثال {n}",
   "packageNotLoaded": "تعذّر تحميل الحزمة.",

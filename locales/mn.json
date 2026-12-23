@@ -53,6 +53,7 @@
   "outputsLabel": "Гаралтууд",
   "filesLabel": "Кодын хажуудах файлууд",
   "useSolution": "Шийдлийг ашиглах",
+  "solutionUsed": "Кодыг шийдлээр солилоо. Үүнийг буцааж болно.",
   "hintsLabel": "Зөвлөмж ба шийдэл",
   "exampleN": "Жишээ {n}",
   "packageNotLoaded": "Багц ачаалагдсангүй.",

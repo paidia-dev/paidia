@@ -53,6 +53,7 @@
   "outputsLabel": "Úttök",
   "filesLabel": "Skrár við hlið kóðans",
   "useSolution": "Nota lausnina",
+  "solutionUsed": "Lausnin kom í stað kóðans. Hægt er að afturkalla það.",
   "hintsLabel": "Vísbendingar og lausn",
   "exampleN": "Dæmi {n}",
   "packageNotLoaded": "Ekki tókst að hlaða pakkanum.",

@@ -82,7 +82,7 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
       lines.insertBefore(diffLine(line), end);
     drawn = next;
   }
-  // Says that nothing is left to change, also after the button's press.
+  // Says that nothing is left to change, and what the button's press did.
   const same = h("p", { class: "pg-solution-same", role: "status" });
   const useText = h("span", {});
   const undoText = h("span", {});
@@ -138,10 +138,11 @@ export const view: RegionView<ExerciseHelp> = (host, ctx) => {
     const compared = linesOf(given);
     set(lines, "aria-label", t("solution"));
     drawLines(compared.lines);
-    setText(same, compared.equal ? t("compareNone") : "");
+    used = given.used;
+    // Also what a screen reader hears of the button's press.
+    setText(same, used ? t("solutionUsed") : compared.equal ? t("compareNone") : "");
     setText(useText, t("useSolution"));
     setText(undoText, t("undo"));
-    used = given.used;
     turns.turn(used);
     // It stays after its press, which holds the reader's focus.
     set(use, "hidden", !given.usable);

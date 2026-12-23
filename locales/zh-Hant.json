@@ -53,6 +53,7 @@
   "outputsLabel": "輸出",
   "filesLabel": "程式碼旁的檔案",
   "useSolution": "使用解答",
+  "solutionUsed": "程式碼已換成解答。可以復原此操作。",
   "hintsLabel": "提示與解答",
   "exampleN": "範例 {n}",
   "packageNotLoaded": "無法載入語言套件。",

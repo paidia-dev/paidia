@@ -74,6 +74,7 @@ export const english: Readonly<Messages> = Object.freeze({
   outputsLabel: "Outputs",
   filesLabel: "Files beside the code",
   useSolution: "Use the solution",
+  solutionUsed: "The solution replaced the code. This can be undone.",
   hintsLabel: "Hints and solution",
   exampleN: "Example {n}",
 

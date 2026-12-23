@@ -53,6 +53,7 @@
   "outputsLabel": "Exitus",
   "filesLabel": "Documenta iuxta codicem",
   "useSolution": "Solutione utere",
+  "solutionUsed": "Solutio in locum codicis successit. Hoc revocari potest.",
   "hintsLabel": "Consilia et solutio",
   "exampleN": "Exemplum {n}",
   "packageNotLoaded": "Fasciculus oneratus non est.",

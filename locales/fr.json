@@ -53,6 +53,7 @@
   "outputsLabel": "Sorties",
   "filesLabel": "Fichiers à côté du code",
   "useSolution": "Utiliser la solution",
+  "solutionUsed": "La solution a remplacé le code. Cette action peut être annulée.",
   "hintsLabel": "Indices et solution",
   "exampleN": "Exemple {n}",
   "packageNotLoaded": "Le paquet n’a pas pu être chargé.",

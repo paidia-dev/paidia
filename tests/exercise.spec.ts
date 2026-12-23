@@ -162,7 +162,9 @@ test("the solution is the lines it changes in the reader's code, and the button 
     await p.keyboard.down("Enter");
     await p.keyboard.up("Enter");
     await expect.poll(value).toBe("echo one\necho 2");
-    await expect(region.getByRole("status")).toHaveText("No differences.");
+    await expect(region.getByRole("status")).toHaveText(
+      "The solution replaced the code. This can be undone.",
+    );
     await expect(diff.locator("ins, del")).toHaveCount(0);
     await expect(undo).toBeVisible();
     expect((await undo.boundingBox())?.width).toBe(wide?.width);
@@ -293,7 +295,9 @@ test("a long program from a link is not compared line by line", async ({ page: p
   await expect(region.getByRole("status")).toHaveText("");
   await region.getByRole("button", { name: "Use the solution" }).click();
   await expect(code.locator(".cm-line")).toHaveText(["echo one", "echo 2"]);
-  await expect(region.getByRole("status")).toHaveText("No differences.");
+  await expect(region.getByRole("status")).toHaveText(
+    "The solution replaced the code. This can be undone.",
+  );
 });
 
 test("a toolbar the page set has them where it names them; without any, no chunk is fetched; a changed template counts", async ({

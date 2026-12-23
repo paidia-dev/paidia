@@ -53,6 +53,7 @@
   "outputsLabel": "Wyniki",
   "filesLabel": "Pliki obok kodu",
   "useSolution": "Użyj rozwiązania",
+  "solutionUsed": "Rozwiązanie zastąpiło kod. Można to cofnąć.",
   "hintsLabel": "Wskazówki i rozwiązanie",
   "exampleN": "Przykład {n}",
   "packageNotLoaded": "Nie udało się załadować pakietu.",

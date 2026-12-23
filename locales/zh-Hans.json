@@ -53,6 +53,7 @@
   "outputsLabel": "输出",
   "filesLabel": "代码旁的文件",
   "useSolution": "使用答案",
+  "solutionUsed": "代码已替换为答案。可以撤销此操作。",
   "hintsLabel": "提示和答案",
   "exampleN": "示例 {n}",
   "packageNotLoaded": "语言包未能加载。",

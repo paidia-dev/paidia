@@ -53,6 +53,7 @@
   "outputsLabel": "Çıktılar",
   "filesLabel": "Kodun yanındaki dosyalar",
   "useSolution": "Çözümü kullan",
+  "solutionUsed": "Kodun yerine çözüm kondu. Bu işlem geri alınabilir.",
   "hintsLabel": "İpuçları ve çözüm",
   "exampleN": "Örnek {n}",
   "packageNotLoaded": "Paket yüklenemedi.",

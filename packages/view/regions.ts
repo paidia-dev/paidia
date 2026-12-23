@@ -121,6 +121,8 @@ export interface RegionRow<T> {
 export interface InputFields {
   readonly decl: OutputDecl;
   readonly values: InputValues;
+  /** Another output of the package takes input too: the fields are named after theirs. */
+  readonly several: boolean;
   /** This browser runs a variant that cannot pause a program to ask for input (D94, D97). */
   readonly cannotPause: boolean;
 }
@@ -231,8 +233,15 @@ const inputFields: RegionRow<InputFields> = {
   place: "below-code",
   when(s, at) {
     const values = at.output === undefined ? undefined : s.input[at.output];
-    const decl = s.language?.outputs.find((o) => o.id === at.output);
-    return values && decl ? { decl, values, cannotPause: s.degraded.includes("input") } : undefined;
+    const outputs = s.language?.outputs ?? [];
+    const decl = outputs.find((o) => o.id === at.output);
+    if (!values || !decl) return undefined;
+    return {
+      decl,
+      values,
+      several: outputs.filter((o) => o.takes || o.options).length > 1,
+      cannotPause: s.degraded.includes("input"),
+    };
   },
   load: () => import("./input-fields.ts").then((m) => m.view),
 };

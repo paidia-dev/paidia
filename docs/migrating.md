@@ -13,6 +13,14 @@
 |---|---|---|
 | with one output (or one playground in a `<paidia-tabs>`) its name is a tab: `getByRole("tab")`, `.pg-tab`, `::part(tab)` | a caption: `.pg-caption`, `::part(caption)`; the output is a `group` of that name, not a `tabpanel` | none |
 
+## The input fields are the group "Input"
+
+For a test, or a script, that finds things by their name for a screen reader.
+
+| Before | Now | `sed` |
+|---|---|---|
+| the group of the input fields had the title of the output that they are for ("Output") | "Input"; the output's title only where several outputs take input. `getByLabel("Input")` finds the group too: `getByRole("textbox", { name: "Input" })` finds the field | none |
+
 ## The examples are a menu (D223)
 
 For a test, a sheet or a script that reached into the playground. The page's `examples` property and the

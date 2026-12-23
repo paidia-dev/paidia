@@ -540,8 +540,9 @@ wrapper) and call `setDefaultStyles(false)`.
 
 A playground works at every width (docs/plan.md D34). The default toolbar keeps one row in every
 language, so the code stays where it is when Stop comes: where the words have too little room, the
-language's name is cut, then Run drops its size, and last the buttons' labels are cut (a button's name
-and tooltip keep the whole). A toolbar you set, or add controls to in the slot `toolbar`, wraps instead,
+language's name is cut, and goes from the screen with no room for four letters of it; then Run and
+Check drop their size, and last the buttons' labels are cut (a button's name and tooltip keep the
+whole). A toolbar you set, or add controls to in the slot `toolbar`, wraps instead,
 as the tabs do. Long code and wide outputs scroll inside their own box, never the page,
 controls are at least 44px high with a coarse pointer, and code is at least 16px there. The default look has
 no rule that depends on the viewport's width: its media queries are `(pointer: coarse)`, reduced

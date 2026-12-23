@@ -152,6 +152,7 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
   await test.step("the fields are below the code, argv starts as the page's text", async () => {
     const fields = own.locator(".pg-input");
     await expect(fields).toBeVisible();
+    await expect(own.getByRole("group", { name: "Input", exact: true })).toHaveCount(1);
     await expect(fields.getByLabel("Arguments")).toHaveValue("--page");
     const boxes = await page.evaluate(
       () => (window as unknown as { codeBoxes: string[] }).codeBoxes,
@@ -311,7 +312,7 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
 
   await test.step("`inputs` with a list shows only those kinds; a `stdin` template is the input's first text", async () => {
     const only = page.locator("#only");
-    await expect(only.getByLabel("Input")).toHaveValue("from the page");
+    await expect(only.getByRole("textbox", { name: "Input" })).toHaveValue("from the page");
     await expect(only.getByLabel("Arguments")).toHaveCount(0);
     await expect(only.locator("[part=option]")).toHaveCount(0);
   });

@@ -53,6 +53,7 @@
   "outputsLabel": "خروجی‌ها",
   "filesLabel": "فایل‌های کنار کد",
   "useSolution": "استفاده از راه‌حل",
+  "solutionUsed": "راه‌حل جایگزین کد شد. این کار را می‌توان واگرد کرد.",
   "hintsLabel": "راهنمایی‌ها و راه‌حل",
   "exampleN": "نمونهٔ {n}",
   "packageNotLoaded": "بسته بارگذاری نشد.",

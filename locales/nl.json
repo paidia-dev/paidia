@@ -53,6 +53,7 @@
   "outputsLabel": "Uitvoer",
   "filesLabel": "Bestanden naast de code",
   "useSolution": "Oplossing gebruiken",
+  "solutionUsed": "De oplossing heeft de code vervangen. Dit kan ongedaan worden gemaakt.",
   "hintsLabel": "Hints en oplossing",
   "exampleN": "Voorbeeld {n}",
   "packageNotLoaded": "Het pakket is niet geladen.",

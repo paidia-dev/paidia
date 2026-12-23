@@ -53,6 +53,7 @@
   "outputsLabel": "Utdata",
   "filesLabel": "Filer bredvid koden",
   "useSolution": "Använd lösningen",
+  "solutionUsed": "Lösningen ersatte koden. Det går att ångra.",
   "hintsLabel": "Ledtrådar och lösning",
   "exampleN": "Exempel {n}",
   "packageNotLoaded": "Paketet kunde inte läsas in.",

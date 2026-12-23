@@ -151,7 +151,7 @@ export const view: RegionView<InputFields> = (host, ctx) => {
           if (!container.parentNode) host.append(container);
         } else container.remove();
       }
-      set(container, "aria-label", decl.title);
+      set(container, "aria-label", value.several ? decl.title : ctx.translator("inputStdin"));
       was.update(value, ctx.translator);
     },
     destroy() {

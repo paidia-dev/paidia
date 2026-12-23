@@ -53,6 +53,7 @@
   "outputsLabel": "출력",
   "filesLabel": "코드와 함께 있는 파일",
   "useSolution": "해답 사용",
+  "solutionUsed": "코드가 해답으로 바뀌었습니다. 되돌릴 수 있습니다.",
   "hintsLabel": "힌트와 해답",
   "exampleN": "예제 {n}",
   "packageNotLoaded": "패키지를 불러오지 못했습니다.",

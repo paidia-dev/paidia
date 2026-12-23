@@ -53,6 +53,7 @@
   "outputsLabel": "Đầu ra",
   "filesLabel": "Các tệp bên cạnh mã",
   "useSolution": "Dùng lời giải",
+  "solutionUsed": "Mã đã được thay bằng lời giải. Có thể hoàn tác việc này.",
   "hintsLabel": "Gợi ý và lời giải",
   "exampleN": "Ví dụ {n}",
   "packageNotLoaded": "Không tải được gói ngôn ngữ.",
