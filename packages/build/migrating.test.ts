@@ -149,7 +149,8 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "s/el\\.act(/(await el.ready).act(/g": [ready("act")],
   "s/el\\.insertText(/(await el.ready).insertText(/g": [ready("insertText")],
   "s/el\\.seed(/(await el.ready).seed(/g": [ready("seed")],
-  "s/el\\.cancel(/(await el.ready).cancel(/g": [ready("cancel")],
+  "s/el\\.cancel(/el.stop(/g": [["el.cancel(id)", "el.stop(id)"]],
+  "s/pg\\.cancel(/pg.stop(/g": [["pg.cancel(id)", "pg.stop(id)"]],
   "s/el\\.applyChanges(/(await el.ready).applyChanges(/g": [ready("applyChanges")],
   "s/\\.loadFeature(/.feature(/g": [["model.loadFeature(name)", "model.feature(name)"]],
   "s/host\\.document(/host.document.contribute(/g": [

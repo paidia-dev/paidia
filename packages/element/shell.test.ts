@@ -68,7 +68,7 @@ it("gives <paidia-playground> the small surface: a form control's, its content's
     ...["setup", "prelude", "tests", "examples", "messages", "markers", "editorExtensions"],
     ...["stdin", "hints", "solution", "afterCode", "files", "noteList"],
     ...["storage", "live", "playground", "ready"],
-    ...["run", "activate", "stop", "reset", "focus"],
+    ...["run", "activate", "stop", "release", "reset", "focus"],
   ];
   expect(members.sort()).toEqual([...new Set([...surface, ...perRow])].sort());
   vi.unstubAllGlobals();

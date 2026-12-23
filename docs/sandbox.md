@@ -207,9 +207,12 @@ and frozen at the first admitted start, before the engine's code loads (D141), o
 engine is started ahead, or files are downloaded ahead of a variant that needs threads (D175): a later
 call may only make a setting stricter (a shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `threads: "off"`, `canvas: "off"`, which the build
 must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
-which no build records), and any other change throws `sandbox-frozen`. A shorter `network`
-applies from the next engine (one that runs keeps its frame's list until it stops), and so does
-`threads: "off"`; the others from the next time they are asked. What freezes with it: where packages
+which no build records), and any other change throws `sandbox-frozen`. A shorter `network` and
+`threads: "off"` apply from the next engine; the others from the next time they are asked. An engine
+that runs keeps its frame, and with it the list it was opened with, until it ends. `stop()` ends a
+run and keeps the engine; `release()` ends the engine, once every playground that shares it has been
+released. So call `release()` on each of them, also on one you took out of the page less than 30
+seconds ago: the next Run then starts an engine under the stricter setting. What freezes with it: where packages
 and frames come from (`sources`, `base`, `frames`, `frameDocument`, `integrity`) and which variants run
 (`variants`); repeating a value passes. `configure` copies its argument,
 and the settings the page reads back are frozen snapshots, never the live values. A directory
@@ -258,7 +261,8 @@ page itself gets no header and does not change.
 - **Turning it off.** `configure({ sandbox: { threads: "off" } })`, and the directory built with
   `paidia site --threads off` (or `mkPlaygrounds { sandbox = { threads = "off"; }; }`).
   `paidia headers --threads off` leaves the header out for a directory built without the flag. An
-  engine that runs keeps its frame until it stops. `configure({ variants })` only chooses among the
+  engine that runs keeps its frame until `release()` ends it, as said for
+  [the setting](#the-sandbox-setting). `configure({ variants })` only chooses among the
   variants this leaves ([sites.md](sites.md#which-variant-runs)).
 
 ## Network

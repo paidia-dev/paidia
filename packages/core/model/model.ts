@@ -511,14 +511,17 @@ export class Model extends EventTarget {
     return act(this.#m, output, item, action, args, options);
   }
 
-  cancel(output?: string): void {
+  stop(output?: string): void {
+    // A listener given as it stands (`onclick = pg.stop`) passes its event, which names no output.
+    if (output !== undefined && typeof output !== "string")
+      throw new TypeError("stop(output): the id of an output, or nothing to stop every run");
     stopRuns(this.#m, output);
   }
 
-  stop(): void {
-    this.cancel();
-    // The engine stops unless another playground holds it.
-    this.#m.session.conn?.stop();
+  release(): void {
+    this.stop();
+    // The engine stops once every playground that holds it has given it up.
+    this.#m.session.conn?.release();
   }
 
   async reset(options: { by?: By } = {}): Promise<void> {

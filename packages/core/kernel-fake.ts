@@ -211,7 +211,6 @@ export function fakeLanguage(options: {
 export interface FakeRegistry {
   language(name: string): Promise<unknown>;
   hold(id: string): () => void;
-  holders(id: string): number;
   foreign(options?: { remote?: boolean }): FakeRegistry;
 }
 
@@ -220,18 +219,9 @@ export function fakeRegistry(
   language: (name: string) => Promise<unknown>,
   foreign?: () => FakeRegistry,
 ): FakeRegistry {
-  let held = 0;
   const registry: FakeRegistry = {
     language,
-    hold: () => {
-      held++;
-      let holding = true;
-      return () => {
-        if (holding) held--;
-        holding = false;
-      };
-    },
-    holders: () => held,
+    hold: () => () => {},
     foreign: () => foreign?.() ?? registry,
   };
   return registry;

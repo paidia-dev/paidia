@@ -560,7 +560,7 @@ describe("the model: running", () => {
       void pg.run("run", options);
       await settle();
     }
-    pg.cancel();
+    pg.stop();
     const ended = pg.run("run");
     await settle();
     ended.cancel();
@@ -603,7 +603,7 @@ describe("the model: running", () => {
     expect(released.map((m) => JSON.parse(m).params.refs)).toEqual([["r1"], ["r2"]]);
   });
 
-  it("cancel() ends a run and says so in a final event", async () => {
+  it("stop() ends a run and says so in a final event, and keeps the engine; release() gives it up", async () => {
     const { pg, engine } = rig();
     engine.handler = (_p, _e, signal) =>
       new Promise((_r, reject) =>
@@ -616,9 +616,14 @@ describe("the model: running", () => {
     const done = pg.run("run");
     await settle();
     expect(pg.state.running).toEqual(["run"]);
-    pg.cancel();
+    // A listener's event names no output: nothing would stop, so it is refused.
+    expect(() => pg.stop(new Event("click") as never)).toThrow(TypeError);
+    pg.stop();
     expect((await done).outputs["run"]?.status).toBe("cancelled");
     expect(finals).toEqual(["cancelled"]);
+    expect(pg.state.engine).toBe("ready");
+    pg.release();
+    expect(pg.state.engine).toBe("idle");
   });
 
   it("starts the engine only for activate(), a run, or an action", async () => {
@@ -1211,7 +1216,7 @@ describe("the model: a run output that follows the reader's typing (D193)", () =
     const { pg, by, type } = await typing();
     await pg.run("run", { by: reader });
     type("1");
-    pg.cancel();
+    pg.stop();
     expect(pg.state.due).toBeUndefined();
     await wait(5000);
     expect(by.splice(0)).toEqual(["reader ok"]);
@@ -2197,14 +2202,14 @@ describe("the model: a Run", () => {
   });
 
   it.each([undefined, ["run", "lines"]])(
-    "the model's cancel() ends a run of %j with the outputs not yet started",
+    "the model's stop() ends a run of %j with the outputs not yet started",
     async (wanted) => {
       const { pg, engine } = rig();
       engine.handler = hangs;
       const run = pg.run(wanted);
       await settle();
       expect(pg.state.running).toEqual(["run"]);
-      pg.cancel();
+      pg.stop();
       const statuses = Object.values((await run).outputs).map((o) => o.status);
       expect(statuses.length).toBeGreaterThan(1);
       expect(new Set(statuses)).toEqual(new Set(["cancelled"]));
@@ -2215,7 +2220,7 @@ describe("the model: a Run", () => {
     },
   );
 
-  it("cancel(output) ends that output, started or not, and leaves the run its others", async () => {
+  it("stop(output) ends that output, started or not, and leaves the run its others", async () => {
     const statuses = async (cancelled: string[]) => {
       const { pg, engine } = rig();
       engine.handler = (p, e, signal) =>
@@ -2224,7 +2229,7 @@ describe("the model: a Run", () => {
           : Promise.resolve({ status: "ok", items: items(0) });
       const run = pg.run(["run", "lines"]);
       await settle();
-      for (const output of cancelled) pg.cancel(output);
+      for (const output of cancelled) pg.stop(output);
       const { outputs } = await run;
       return [outputs["run"]?.status, outputs["lines"]?.status];
     };
@@ -2245,14 +2250,14 @@ describe("the model: a Run", () => {
     engine.handler = hangs;
     const run = pg.run(["lines", "tree", "run"]);
     await settle();
-    pg.cancel("tree");
-    pg.cancel("lines");
+    pg.stop("tree");
+    pg.stop("lines");
     await settle();
     expect(engine.produced.map((p) => p.output)).toEqual(["lines", "run"]);
     pg.shown("tree");
     await settle();
     expect(engine.produced.map((p) => p.output)).toEqual(["lines", "run", "tree"]);
-    pg.cancel();
+    pg.stop();
     await run;
   });
 

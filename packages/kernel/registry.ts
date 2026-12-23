@@ -203,11 +203,6 @@ export class Registry {
     });
   }
 
-  /** How many playgrounds hold a package now (by id; an alias counts as its id once resolved). */
-  holders(name: string): number {
-    return this.#held.get(this.catalog.idOf(name)) ?? 0;
-  }
-
   /**
    * Holds a package, by its id, while a playground lives; the function
    * returned lets go. When the last holder lets go, the package's engine is

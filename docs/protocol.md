@@ -625,7 +625,7 @@ steps start the time no more. How long the worker has to end it depends on who c
 
 | Cancelled by | The worker has |
 |---|---|
-| Stop, `cancel()`, a `signal` the page aborts, a Run the reader presses for the same output, the site's ceiling | one second, from the run's turn on |
+| Stop, `stop()`, `run.cancel()`, a `signal` the page aborts, a Run the reader presses for the same output, the site's ceiling | one second, from the run's turn on |
 | an edit, a newer run the page starts, the cursor | the rest of the run's time |
 
 A worker that is still at it then is restarted as above, from step 3. After a run that was ended on purpose

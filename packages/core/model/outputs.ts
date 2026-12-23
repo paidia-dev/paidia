@@ -73,7 +73,7 @@ export class OutputsState {
   /** What each run in progress has still to come to. */
   readonly coming = new Set<ReadonlySet<string>>();
   serial = 0;
-  /** How often `cancel()` was called for an output, or for all (undefined): a run skips what was cancelled before it started. */
+  /** How often `stop()` was called for an output, or for all (undefined): a run skips what was cancelled before it started. */
   readonly cancels = new Map<string | undefined, number>();
   readonly autoTried = new Map<string, string>();
 

@@ -200,12 +200,12 @@ describe("a connection (D111)", () => {
       "package",
       "packageProvenance",
       "preload",
+      "release",
       "remote",
       "shared",
       "speak",
       "start",
       "state",
-      "stop",
       "stuck",
       "suits",
       "sync",
@@ -248,6 +248,29 @@ describe("a connection (D111)", () => {
     await conn.start("lsp", why(reader, foreign));
     await conn.start("lsp", why("site", foreign));
     expect(engine.activations).toBe(1);
+  });
+
+  it("ends the engine once every connection to it gave it up, and one that puts it to work holds it again", async () => {
+    const { conn: a, engine, scope } = await connection();
+    const other = () => open("toy", { scope, uri: () => "playground:///2/main.toy" });
+    const b = await other();
+    await a.start("run", why("site"));
+    a.release();
+    // The other never started it, and has not given it up either.
+    expect(engine.state.kind).toBe("ready");
+    await a.call(METHOD.produce, produce, asks("site"));
+    b.release();
+    expect(engine.state.kind).toBe("ready");
+    a.release();
+    expect(engine.state.kind).toBe("idle");
+    // One that closes holds nothing: the engine goes with the last that gave it up.
+    const c = await other();
+    await a.start("run", why("site"));
+    a.release();
+    b.release();
+    expect(engine.state.kind).toBe("ready");
+    c.close();
+    expect(engine.state.kind).toBe("idle");
   });
 
   it("refuses a produce the reader did not consent to, and lets the reader's", async () => {

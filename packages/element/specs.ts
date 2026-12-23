@@ -123,6 +123,7 @@ export interface PlaygroundMembers {
   activate: (...args: Parameters<Model["activate"]>) => Promise<void>;
   reset: () => Promise<void>;
   stop: Queued<"stop">;
+  release: Queued<"release">;
   focus: Queued<"focus">;
 }
 
@@ -336,12 +337,13 @@ export const paidiaPlayground: ShellSpec = {
   },
   lazy: ["ready"],
   methods: ["run", "activate", "reset"],
-  queued: ["stop", "focus"],
+  queued: ["stop", "release", "focus"],
   args: {
     run: [CHECKS.outputs, CHECKS.options],
     activate: [CHECKS.options],
     reset: [],
-    stop: [],
+    stop: [CHECKS.text],
+    release: [],
     focus: [CHECKS.options],
   },
   form: { value: codeOf },

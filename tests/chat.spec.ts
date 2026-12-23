@@ -114,18 +114,24 @@ test("the editor alone has no frame: as tall as its lines", async ({ page }) => 
     .toBeLessThan(0.5);
 });
 
-test("stop() ends the engine now, and the next run starts it again", async ({ page }) => {
-  type El = HTMLElement & { run(): Promise<void>; stop(): void };
+test("stop() keeps the engine, release() gives it up, and the next run starts it again", async ({
+  page,
+}) => {
+  type El = HTMLElement & { run(): Promise<void>; stop(): void; release(): void };
   await page.evaluate(() => (document.getElementById("echo") as El).run());
   expect(await page.locator("iframe").count()).toBe(1);
+  const frame = await page.locator("iframe").elementHandle();
   await page.evaluate(() => (document.getElementById("echo") as El).stop());
+  await page.evaluate(() => (document.getElementById("echo") as El).run());
+  expect(await frame?.evaluate((f) => f.isConnected)).toBe(true);
+  await page.evaluate(() => (document.getElementById("echo") as El).release());
   await expect(page.locator("iframe")).toHaveCount(0);
   await page.evaluate(() => (document.getElementById("echo") as El).run());
   await expect(page.locator("iframe")).toHaveCount(1);
   const finals = await page.evaluate(
     () => window.chat.events.filter((e) => e.final && e.output === "run").length,
   );
-  expect(finals).toBe(2);
+  expect(finals).toBe(3);
 });
 
 test("items as Markdown, from the element's module", async ({ page }) => {

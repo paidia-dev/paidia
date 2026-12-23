@@ -1259,8 +1259,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     return this.#whenModel().then((m) => m.reset());
   }
 
-  stop(): void {
-    this.#later((m) => m.stop());
+  stop(output?: string): void {
+    this.#later((m) => m.stop(output));
+  }
+
+  release(): void {
+    this.#later((m) => m.release());
   }
 
   focus(options?: Parameters<Model["focus"]>[0]): void {

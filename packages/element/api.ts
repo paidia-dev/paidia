@@ -492,8 +492,13 @@ export const API: ElementApi[] = [
       m("reset", "() => Promise<void>", "Restores the original code."),
       m(
         "stop",
+        "(output?: string) => void",
+        "Ends the run of an output, or every run, as the Stop button does, and keeps the engine. Before the element's code has loaded, it loads it and stops then.",
+      ),
+      m(
+        "release",
         "() => void",
-        "Stops the runs and lets the engine go, unless another playground holds it. Before the element's code has loaded, it loads it and stops then.",
+        "Ends every run and gives the engine up. The engine stops, and frees its memory, once every playground that shares it (`scope`) has given it up: at once where this is the only one. A playground holds it again as soon as it runs, or asks the language server, again.",
       ),
       m(
         "focus",
@@ -1290,11 +1295,11 @@ An element loads its code when it comes within one viewport of the visible area,
 \`load\` attribute says (\`idle\`, \`click\`, \`eager\`); a page below the fold downloads only
 \`define.js\` until the reader scrolls near. Every element answers before its code has loaded:
 attributes and their properties work at once, and \`run()\`, \`activate()\`, \`reset()\` or \`ready\` loads
-the code at once and returns a promise that waits for it; \`stop()\` and \`focus()\` return nothing and
-act once the code is in. A playground makes its model when it is in a document: on an element
+the code at once and returns a promise that waits for it; \`stop()\`, \`release()\` and \`focus()\`
+return nothing and act once the code is in. A playground makes its model when it is in a document: on an element
 that is not, these promises wait until it is inserted. A property set from script, or a method's
 argument, of the wrong type is a \`TypeError\` that names the element and the member
-(\`<paidia-playground>.examples: …\`): a setter, \`stop()\` and \`focus()\` throw it, and \`run()\`,
+(\`<paidia-playground>.examples: …\`): a setter, \`stop()\`, \`release()\` and \`focus()\` throw it, and \`run()\`,
 \`activate()\` and \`reset()\` reject with it, as a WebIDL operation does. \`null\` and \`undefined\`
 restore a property's default.
 

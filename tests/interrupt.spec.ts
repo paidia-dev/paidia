@@ -118,7 +118,7 @@ interface El extends HTMLElement {
     outputs: Record<string, { status: string; items: { data: unknown }[] }>;
   }>;
   playground: {
-    cancel(): void;
+    stop(): void;
     loadText(text: string, options: { provenance: "foreign" }): void;
     subscribe(listener: () => void): void;
     state: { engine: string };
@@ -131,7 +131,7 @@ const run = (page: Page, code: string, { id = "a", stop = false } = {}) =>
     async ([text, its, stops]) => {
       const el = document.getElementById(its) as El;
       el.value = text;
-      if (stops) (window as unknown as { sent?: () => void }).sent = () => el.playground.cancel();
+      if (stops) (window as unknown as { sent?: () => void }).sent = () => el.playground.stop();
       return (await el.run("run")).outputs["run"]?.status;
     },
     [code, id, stop] as const,
@@ -366,7 +366,7 @@ const WAITED: Record<string, (page: Page) => Promise<string>> = {
     await page.evaluate(async () => {
       const { configure } = await import("/element/define.js" as string);
       configure({ sandbox: { autorun: "off" } });
-      (document.getElementById("a") as El).playground.cancel();
+      (document.getElementById("a") as El).playground.stop();
     });
     expect(await stopped).toBe("cancelled");
     await expect(marked.locator(".pg-run")).toBeVisible();
@@ -384,7 +384,7 @@ const WAITED: Record<string, (page: Page) => Promise<string>> = {
     await page.evaluate(() => {
       const [a, b] = ["a", "b"].map((id) => document.getElementById(id) as El) as [El, El];
       b.playground.loadText("print 1", { provenance: "foreign" });
-      a.playground.cancel();
+      a.playground.stop();
     });
     expect(await stopped).toBe("cancelled");
     expect(await waited).not.toBe("ok");

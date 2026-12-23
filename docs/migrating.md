@@ -14,6 +14,13 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `by: "remote"` of a feature's `host.document.onCode()`; `by: "host"` of `playground-change` for text that an editor extension brought from elsewhere | `by: "foreign"` for both | none |
 | `applyChanges(changes, { as: "reader" })` | `applyChanges(changes, { provenance: "reader" })`; without it the text is foreign, as before (`as: "host"` said that) | `s/{ as: "reader" }/{ provenance: "reader" }/g` |
 
+**Stop**
+
+| Before | Now | `sed` |
+|---|---|---|
+| `playground.cancel(output)` | `playground.stop(output)`, which the element has too: it ends the runs and keeps the engine, as the Stop button does. `run.cancel()` of one run is as before | `s/pg\.cancel(/pg.stop(/g` |
+| `stop()` of the element and of the model also let the engine go, unless another playground held it | `release()` does, once every playground that shares the engine has been released. After `stop()` the next Run starts at once | none: `release()` where you called `stop()` to free memory, or to end an engine that runs under a `sandbox` setting you have since made stricter ([sandbox.md](sandbox.md#the-sandbox-setting)) |
+
 ## One expected text for an example (D67)
 
 `paidia check <package-dir> --update <examples-dir>` writes the files in the new form.
@@ -208,7 +215,7 @@ works as before.
 | `el.act(output, item, action)` | `(await el.ready).act(output, item, action)` | `s/el\.act(/(await el.ready).act(/g` |
 | `el.insertText(text)` | `(await el.ready).insertText(text)` | `s/el\.insertText(/(await el.ready).insertText(/g` |
 | `el.seed(snapshot)`, which waited for the model | `(await el.ready).seed(snapshot)` | `s/el\.seed(/(await el.ready).seed(/g` |
-| `el.cancel(output)` | `(await el.ready).cancel(output)` | `s/el\.cancel(/(await el.ready).cancel(/g` |
+| `el.cancel(output)` | `el.stop(output)` | `s/el\.cancel(/el.stop(/g` |
 | `el.applyChanges(changes)` | `(await el.ready).applyChanges(changes)`, or `el.playground` once it is there | `s/el\.applyChanges(/(await el.ready).applyChanges(/g` |
 | `el.hover(at)` | `(await (await el.ready).feature("lsp")).hover(at)` | none |
 | `el.inlayHints(range)` | `(await (await el.ready).feature("lsp")).inlayHints(range)` | none |
@@ -219,7 +226,7 @@ works as before.
 | `el.clearStored()` | `(await (await el.ready).feature("storage")).clearStored()` | none |
 | `el.openKey(key)` | `(await (await el.ready).feature("storage")).openKey(key, fallback)`: `fallback` is the program where nothing is kept under `key` | none |
 | `el.packageExamples()` | `(await (await el.ready).feature("examples")).list()` | none |
-| `command="--stop"` stopped the runs and the engine | it presses the Stop control: the run in progress stops and the engine stays. `el.stop()` still lets the engine go | none |
+| `command="--stop"` stopped the runs and the engine | it presses the Stop control: the run in progress stops and the engine stays, as with `el.stop()`; `el.release()` lets the engine go | none |
 | ten commands (`--run`, `--activate`, `--stop`, `--reset`, `--edit` and five more); `--run` on a check-only package ran nothing | every built-in control is a command (`--pin`, `--keymap` too), and a site's control is one if its definition says `command: true`; `--run` presses Run, which activates a check-only package | none |
 | the element dispatched four events of the model (`playground-items`, `-state`, `-diagnostics`, `-link`) | it dispatches every event of the model: `playground-input` and each event a site's feature emits too; `preventDefault()` on a cancelable one cancels it for the feature | none |
 | `:state()` held the model's states and the element's own | it also holds each state a feature holds (a site's: `:state(acme--graded)`) | none |

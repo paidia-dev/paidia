@@ -462,7 +462,7 @@ workers. A run is still a fresh program, so definitions do not carry from one ru
 to another; what code leaves in the workers themselves (a changed prototype, a global) does.
 Give playgrounds whose authors do not trust each other different `scope` attributes (any
 string), and each scope gets an engine of its own (D63). An engine ends 30 s after
-its last playground leaves the page.
+its last playground leaves the page, or once `release()` was called on each of them.
 
 **Trusted Types.** A page may enforce them (`require-trusted-types-for 'script'`). The
 framework makes two policies, `paidia` (its one HTML sink) and `paidia-loader` (the loader's

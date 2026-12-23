@@ -277,8 +277,11 @@ export interface Connection extends Calls, Handshake {
   shared<T>(key: string, make: () => T, close?: (value: T) => void): T;
   /** Forgets what `shared` kept under `key`, if it is still `value`. */
   unshare(key: string, value: unknown): void;
-  /** Stops the engine, unless another playground holds it. */
-  stop(): void;
+  /**
+   * Gives the engine up: it stops once every connection that holds it has given it up, at once
+   * if this is the only one. A connection holds it again as soon as it starts it or calls it.
+   */
+  release(): void;
   /** Lets go of the engine; the connection does nothing more. */
   close(): void;
 }
@@ -448,6 +451,12 @@ const lines = new WeakMap<Connection, Line>();
 /** A number for each engine, by the entry of the registry that holds it (`Connection.engineId`). */
 const engineIds = new WeakMap<Language, number>();
 let engines = 0;
+/** A connection's hold on its engine: `released` once it gave the engine up, until it puts it to work again. */
+interface Hold {
+  released: boolean;
+}
+/** The holds of the open connections to each package's engine. */
+const holds = new WeakMap<Language, Set<Hold>>();
 
 /**
  * What the reader's agreement to a remote is kept under: for a foreign document its text (`text`,
@@ -483,10 +492,17 @@ function connect(
   foreignPackage: boolean,
   admission: Admission,
 ): Connection {
-  const id = l.manifest.id;
-  const release = holder.hold(id);
+  const letGo = holder.hold(l.manifest.id);
   const engineId = engineIds.get(l) ?? ++engines;
   engineIds.set(l, engineId);
+  const peers = holds.get(l) ?? new Set<Hold>();
+  holds.set(l, peers);
+  const hold: Hold = { released: false };
+  peers.add(hold);
+  /** Stops the engine if every connection that is left gave it up. */
+  const endIfGivenUp = () => {
+    if (peers.size > 0 && [...peers].every((h) => h.released)) l.engine.close();
+  };
   let closed = false;
   /** The roles this connection started (D113); an engine that stops or restarts forgets them. */
   const startedRoles = new Set<Role>();
@@ -694,6 +710,7 @@ function connect(
 
   /** Starts the `roles`' workers: a role this connection started and the engine still runs needs no second call; one being started is waited for, not asked for again. */
   const startRoles = async (roles: readonly Role[], initialize?: unknown): Promise<void> => {
+    hold.released = false;
     const missing = roles.filter((r) => !(startedRoles.has(r) && l.engine.state.kind === "ready"));
     const fresh = missing.filter((r) => !starting.has(r));
     let mine: Promise<void> | undefined;
@@ -841,6 +858,7 @@ function connect(
       toRemote(remoteKey(document), rolesOf(row), row.admits === "run" ? why : undefined);
     };
     judge();
+    hold.released = false;
     try {
       return await l.engine.call(row, sent, {
         ...asking,
@@ -987,8 +1005,10 @@ function connect(
     },
     shared: (key, make, close) => l.shared(`page:${key}`, make, close),
     unshare: (key, value) => l.unshare(`page:${key}`, value),
-    stop: () => {
-      if (!closed && holder.holders(id) <= 1) l.engine.close();
+    release: () => {
+      if (closed) return;
+      hold.released = true;
+      endIfGivenUp();
     },
     close: () => {
       if (closed) return;
@@ -996,7 +1016,9 @@ function connect(
       for (const off of [...serves]) off();
       offIdle();
       if (holding && l.engine.text(uri) === undefined) l.holds(uri, undefined);
-      release();
+      peers.delete(hold);
+      endIfGivenUp();
+      letGo();
     },
   };
   return Object.freeze(connection);

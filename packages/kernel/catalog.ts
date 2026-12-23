@@ -198,11 +198,6 @@ export class Catalog {
     return entry;
   }
 
-  /** The id a name was resolved to, if it was; an id is its own. */
-  idOf(name: string): string {
-    return this.#read.ids.get(name) ?? name;
-  }
-
   /** Where the playgrounds are, resolved against the page on first use (none on a server). */
   get base(): URL {
     this.#base ??= new URL(this.#baseInput, globalThis.location?.href);

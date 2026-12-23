@@ -24,8 +24,10 @@ const errors = pg.select((s) => s.diagnostics);      // one part, identical unti
 errors.subscribe(() => show(errors.get()));
 ```
 
-`run.cancel()`, `pg.cancel()` and the `signal` given to `run()` end a run at once. If its worker has not
-ended it a second later, the worker is restarted.
+`run.cancel()` and the `signal` given to `run()` end that run at once, and `pg.stop()` every run, as the Stop
+button does (`pg.stop("run")` one output's). If its worker has not ended it a second later, the worker is
+restarted. The engine stays for the next run. `pg.release()` gives it up: the engine stops, and frees its
+memory, once every playground that shares it has given it up.
 
 `state.stuck` is true once the language did not come to an end of checking this playground's text (D208): it
 goes on without it, and checks it again once the text changes, or with a run that is not an output's own.

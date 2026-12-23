@@ -181,10 +181,17 @@ export interface PlaygroundCore extends EventTarget {
     args?: unknown,
     options?: { by?: By },
   ): Promise<RunResult>;
-  /** Ends an output's run, or every run; an output not started yet is skipped. Keeps the engine. */
-  cancel(output?: string): void;
-  /** Ends runs and lets go of the engine. */
-  stop(): void;
+  /**
+   * Ends an output's run, or every run, as the Stop button does; an output not started yet is
+   * skipped. The engine stays, so the next Run starts at once. One run alone: `run.cancel()`.
+   */
+  stop(output?: string): void;
+  /**
+   * Ends every run and gives the engine up. The engine stops, which frees its memory, once every
+   * playground that shares it has given it up: at once where this is the only one. A playground
+   * holds it again as soon as it runs, or asks the language server, again.
+   */
+  release(): void;
   /**
    * Puts the page's own text back, with its input, clears the outputs and forgets what is stored.
    * `by`: the reader's press that caused it: `playground-change` then tells the change as theirs,

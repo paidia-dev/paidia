@@ -16,7 +16,7 @@
  * - attributes and their properties work at once (a property is its attribute, read by its
  *   row's type);
  * - a method (`run`, `reset`, …) loads the implementation and runs once it is
- *   there, returning a promise of what it returns; one that returns nothing (`stop`, `focus`)
+ *   there, returning a promise of what it returns; one that returns nothing (`stop`, `release`, `focus`)
  *   returns nothing here too; `early` properties answer from what is known (`value` is the
  *   page's code), with the type they have once it is there;
  * - a property set to a value it does not take, or a method given an argument it does not take,

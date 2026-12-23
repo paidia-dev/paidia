@@ -22,4 +22,16 @@ test("playgrounds of one scope share an engine, those of another have their own"
   // The same scope as `a`: its engine, no third frame.
   await run("c");
   expect(await page.locator("iframe").count()).toBe(2);
+  // Their engine ends once both have given it up, not before; the other scope's stays.
+  const release = (id: string) =>
+    page.evaluate(
+      (its) => (document.getElementById(its) as HTMLElement & { release(): void }).release(),
+      id,
+    );
+  await release("a");
+  expect(await page.locator("iframe").count()).toBe(2);
+  await release("c");
+  await expect(page.locator("iframe")).toHaveCount(1);
+  await run("a");
+  expect(await page.locator("iframe").count()).toBe(2);
 });

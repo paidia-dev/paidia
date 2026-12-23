@@ -123,7 +123,7 @@ export const stop: Control = {
   messages: ["stop"],
   state: (s, t) => (running(s) ? { label: t("stop") } : hiddenState),
   press(pg, _event, s) {
-    for (const output of named(s) ?? [undefined]) pg.cancel(output);
+    for (const output of named(s) ?? [undefined]) pg.stop(output);
   },
 };
 

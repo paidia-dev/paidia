@@ -437,7 +437,7 @@ describe("the built-in definitions", () => {
     expect(calls).toEqual([
       ["run", ["run"], { by: PRESS }],
       ["run", ["check", "run", "tree"], { by: PRESS }],
-      ["cancel", "run"],
+      ["stop", "run"],
       ["pin", "run", true],
     ]);
   });
@@ -462,7 +462,7 @@ function fakePlayground(over: Record<string, unknown> = {}) {
   const listeners = new Set<() => void>();
   const pg = {
     run: record("run", Promise.resolve({})),
-    cancel: record("cancel"),
+    stop: record("stop"),
     reset: record("reset", Promise.resolve()),
     undoReset: record("undoReset", Promise.resolve(true)),
     undo: record("undo", true),
@@ -573,7 +573,7 @@ describe("control(pg, name)", () => {
     await control(pg, "edit").press(event);
     expect(calls).toEqual([
       ["run", undefined, { by: event }],
-      ["cancel", "a"],
+      ["stop", "a"],
       ["reset", { by: event }],
       ["run", "b", { by: event }],
       ["edit"],
