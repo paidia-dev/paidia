@@ -9,6 +9,8 @@ describe("blobName", () => {
     expect(blobName(hash, "server.js")).toBe(`${hash}.js`);
     expect(blobName(hash, "data/big.wasm.part3")).toBe(`${hash}.wasm`);
     expect(blobName(hash, "Lib.SO")).toBe(`${hash}.so`);
+    // nginx knows no `.mjs`.
+    expect(blobName(hash, "pyodide.mjs.part0")).toBe(`${hash}.js`);
   });
 
   it("names a file without an extension by its hash", () => {
