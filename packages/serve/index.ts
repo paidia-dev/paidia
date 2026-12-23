@@ -23,8 +23,7 @@
  * file under the directory, is not answered; nor is a path that normalising
  * changes (`//`, `/./`, a `%2f..%2f`), so a file is only sent at the path
  * its rules name, with their headers. `paidia serve` is the
- * command for it; an `--engines <dir>` option may later add engines that run
- * on this server (D71).
+ * command for it.
  */
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";

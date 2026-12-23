@@ -19,7 +19,7 @@
         "!packages/element/loader-core.ts",
         "!packages/frame/{bootstrap,render}.ts",
         "!packages/build/npm-check.ts",
-        "!packages/conformance/{node-worker,engines}.ts"
+        "!packages/conformance/node-worker.ts"
       ]
     },
     {

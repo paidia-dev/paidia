@@ -89,7 +89,7 @@ describe("the table of commands", () => {
     expect(await run(["--help"], c.io)).toBe(0);
     for (const row of COMMANDS) expect(c.out.join("")).toContain(`  ${row.name} `);
     // A group's help: its commands by their second word.
-    for (const group of ["remote", "worker"]) {
+    for (const group of ["worker"]) {
       const d = capture();
       expect(await run([group, "--help"], d.io), group).toBe(0);
       for (const row of COMMANDS.filter((r) => r.name.startsWith(`${group} `)))
@@ -175,68 +175,6 @@ describe("the paidia command", () => {
     const e = capture();
     expect(await run(["frames", join(pkg, "out"), "--from", pkg], e.io)).toBe(1);
     expect(e.err.join("")).toMatch(/^no frame documents in /);
-  });
-
-  it("refuses a serve whose engine options are incomplete or unsafe", async () => {
-    const refused = async (...args: string[]) => {
-      const c = capture();
-      expect(await run(["serve", ...args], c.io)).toBe(2);
-      return c.err.join("");
-    };
-    expect(await refused()).toContain("serve needs a directory or --engines");
-    expect(await refused("dir", "--origin", "https://a.example")).toContain("needs --engines");
-    expect(await refused("--engines", "e")).toContain("--sandbox bubblewrap");
-    expect(
-      await refused("--engines", "e", "--sandbox", "unsafe-process", "--listen", "0.0.0.0:8080"),
-    ).toContain("loopback only");
-    expect(
-      await refused("--engines", "e", "--sandbox", "unsafe-process", "--listen", "[::]:8080"),
-    ).toContain("loopback only");
-    expect(
-      await refused(
-        "--engines",
-        "e",
-        "--sandbox",
-        "unsafe-process",
-        "--listen",
-        "127.0.0.1:1",
-        "--port",
-        "2",
-      ),
-    ).toContain("exclude each other");
-  });
-
-  it("lets the jail listen beyond loopback, and wants its filter", async () => {
-    const c = capture();
-    const saved = process.env["PAIDIA_SECCOMP"];
-    delete process.env["PAIDIA_SECCOMP"];
-    try {
-      const engines = await mkdtemp(join(tmpdir(), "engines-"));
-      expect(
-        await run(
-          ["serve", "--engines", engines, "--sandbox", "bubblewrap", "--listen", "0.0.0.0:0"],
-          c.io,
-        ),
-      ).toBe(1);
-    } finally {
-      if (saved !== undefined) process.env["PAIDIA_SECCOMP"] = saved;
-    }
-    expect(c.err.join("")).toContain("needs the seccomp filter");
-    expect(c.err.join("")).not.toContain("loopback");
-  });
-
-  it("wants the jail's Landlock launcher", async () => {
-    const c = capture();
-    const saved = process.env["PAIDIA_LANDLOCK"];
-    delete process.env["PAIDIA_LANDLOCK"];
-    try {
-      const engines = await mkdtemp(join(tmpdir(), "engines-"));
-      const args = ["serve", "--engines", engines, "--sandbox", "bubblewrap"];
-      expect(await run([...args, "--seccomp", "/dev/null", "--listen", "0.0.0.0:0"], c.io)).toBe(1);
-    } finally {
-      if (saved !== undefined) process.env["PAIDIA_LANDLOCK"] = saved;
-    }
-    expect(c.err.join("")).toContain("needs the Landlock launcher");
   });
 
   it("renders no headers for a host that sends none", async () => {

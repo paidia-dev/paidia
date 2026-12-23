@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * A remote for tests and for the kit's `--engines`: the supervisor on a
- * loopback port with the `unsafeProcess` sandbox and a secret made at start
- * (docs/plan.md D71). Never for a public listener.
+ * A remote for tests: the supervisor on a loopback port with the `unsafeProcess` sandbox and a
+ * secret made at start (docs/plan.md D71). Never for a public listener.
  */
 import type { Constants } from "./limits.ts";
 import { type Listening, type ListenOptions, listenWith } from "./listen.ts";

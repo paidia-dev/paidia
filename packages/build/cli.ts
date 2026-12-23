@@ -29,50 +29,9 @@ import {
   referenceOf,
   UsageError,
 } from "./cli-table.ts";
-import { REMOTE_COMMANDS, type RemoteCommand } from "./remote-control.ts";
 import { WORKER_COMMANDS } from "./worker-commands.ts";
 
 export type { Io } from "./cli-table.ts";
-
-/** The part of `packages/remote` that the engine server of `serve` uses. */
-interface Listening {
-  remote: { drain(ms: number): Promise<void> };
-  url: string;
-  secret: Uint8Array | undefined;
-  close(): Promise<void>;
-}
-
-interface RemoteModule {
-  listen(options: {
-    engines: string[];
-    origins: string[];
-    sandbox: unknown;
-    host: string;
-    port: number;
-    tickets?: { secret: Uint8Array; required: boolean };
-    mounts?: string[];
-    trustedProxies?: string[];
-    publicUrl?: string;
-    limits?: unknown;
-    control?: string;
-    maintenance?: boolean;
-    fallback?: (
-      request: import("node:http").IncomingMessage,
-      response: import("node:http").ServerResponse,
-    ) => void;
-    log(event: unknown): void;
-  }): Promise<Listening>;
-  sandboxFromFlags(flags: {
-    sandbox: string | undefined;
-    seccomp: string | undefined;
-    bwrap: string | undefined;
-    cgroup: string | undefined;
-    landlock: string | undefined;
-  }): unknown;
-  readLimits(file: string): Promise<unknown>;
-  readSecretFile(file: string): Promise<Uint8Array>;
-  isLoopbackHost(host: string): boolean;
-}
 
 async function manifestOf(dir: string): Promise<Manifest> {
   const { readFile } = await import("node:fs/promises");
@@ -133,7 +92,7 @@ const REMOTE_OPTIONS = {
     type: "string",
     value: "<dir>",
     description:
-      "Start a remote on loopback over the engines directory <dir> (`paidia engines`) and run every worker through it. Needs packages/remote, which @paidia/core does not include.",
+      "Start a remote on loopback over the engines directory <dir> (`paidia engines`) and run every worker through it. Needs `paidia-remote`, the program of @paidia/remote.",
   },
 } as const satisfies Options;
 
@@ -256,78 +215,6 @@ function switchOptions(tools: AnyTools): Options {
     ]),
   );
 }
-
-/** The engine server's options of `serve`: none of them is taken without `--engines`. */
-const ENGINE_OPTIONS = {
-  origin: {
-    type: "string",
-    multiple: true,
-    value: "<origin>",
-    description: "A page origin whose sessions the remote takes.",
-  },
-  listen: {
-    type: "string",
-    value: "<host:port>",
-    description: "Where the whole server listens (default `127.0.0.1:<--port>`).",
-  },
-  sandbox: {
-    type: "string",
-    value: "bubblewrap|unsafe-process",
-    description:
-      "How a worker is held: `bubblewrap` is the jail (docs/remote.md), which needs --seccomp, --landlock and a delegated cgroup; `unsafe-process` contains nothing and listens on loopback only.",
-  },
-  seccomp: {
-    type: "string",
-    value: "<file>",
-    description: "The jail's seccomp filter (`packages.remote-seccomp`).",
-  },
-  landlock: {
-    type: "string",
-    value: "<file>",
-    description:
-      "The jail's Landlock launcher (default `$PAIDIA_LANDLOCK`); on a kernel without Landlock the remote says so once and jails run without it.",
-  },
-  mount: {
-    type: "string",
-    multiple: true,
-    value: "<path>",
-    description:
-      "Where a jail may mount its closure from (default the Nix store): absolute, no symlink; checked at start.",
-  },
-  bwrap: { type: "string", value: "<path>", description: "The bubblewrap program." },
-  cgroup: { type: "string", value: "<dir>", description: "The delegated cgroup the jails go in." },
-  "trusted-proxy": {
-    type: "string",
-    multiple: true,
-    value: "<cidr>",
-    description: "A proxy whose forwarded client address is believed.",
-  },
-  "limits-file": {
-    type: "string",
-    value: "<file>",
-    description: "The remote's limits, as JSON (docs/remote.md); an unknown key is refused.",
-  },
-  "public-url": {
-    type: "string",
-    value: "<url>",
-    description: "The URL pages use, when a proxy stands in front.",
-  },
-  "ticket-secret-file": {
-    type: "string",
-    value: "<file>",
-    description:
-      "The ticket secret (hex, at least 32 bytes): tickets are then required. Without it, `unsafe-process` makes one at start and prints it once as `secret <hex>`.",
-  },
-  control: {
-    type: "string",
-    value: "<socket>",
-    description: "Make the control socket (mode 0600) that `paidia remote` talks to.",
-  },
-  maintenance: {
-    type: "boolean",
-    description: "Start refusing new sessions (`paidia remote resume` ends it).",
-  },
-} as const satisfies Options;
 
 // ---- The commands, by name --------------------------------------------------------------------
 
@@ -810,7 +697,7 @@ const PAGES = command({
     engines: {
       ...REMOTE_OPTIONS.engines,
       description:
-        "Start a remote on loopback over the engines directory <dir> (`paidia engines`), and run the packages it holds through it, the others in this process. Needs packages/remote, which @paidia/core does not include.",
+        "Start a remote on loopback over the engines directory <dir> (`paidia engines`), and run the packages it holds through it, the others in this process. Needs `paidia-remote`, the program of @paidia/remote.",
     },
     jobs: {
       type: "string",
@@ -885,41 +772,12 @@ const PAGES = command({
   },
 });
 
-/** What each of `paidia remote status|drain|resume` does. */
-const REMOTE_SUMMARIES: Readonly<Record<RemoteCommand, string>> = {
-  drain:
-    "Turns a running remote's maintenance on: new sessions are refused with 4503, the ones that run finish.",
-  resume: "Turns a running remote's maintenance off.",
-  status: "Asks a running remote whether it takes new sessions, and how many run.",
-};
-
-const REMOTE = REMOTE_COMMANDS.map((what) =>
-  command({
-    name: `remote ${what}`,
-    summary: REMOTE_SUMMARIES[what],
-    args: [],
-    details:
-      "Over the remote's control socket (D93): `--socket`, else `$PAIDIA_REMOTE_SOCKET`, else\n`/run/paidia-remote/control.sock`.",
-    options: {
-      socket: { type: "string", value: "<path>", description: "The control socket." },
-    },
-    async run({ values }, io) {
-      const { DEFAULT_CONTROL_SOCKET, describeStatus, remoteControl } = await import(
-        "./remote-control.ts"
-      );
-      const socket = values.socket ?? process.env["PAIDIA_REMOTE_SOCKET"] ?? DEFAULT_CONTROL_SOCKET;
-      io.out(describeStatus(await remoteControl(socket, what)));
-      return 0;
-    },
-  }),
-);
-
 const SERVE = command({
   name: "serve",
-  summary: "Serves a playgrounds directory with its headers, and a remote's engines beside it.",
-  args: ["<dir>", "[<dir>] --engines <dir>… --sandbox bubblewrap|unsafe-process"],
+  summary: "Serves a playgrounds directory with its headers.",
+  args: ["<dir>"],
   details:
-    "The directory is served by packages/serve. --engines also runs the engine\nserver of packages/remote over directories of engines (`paidia engines`), on the same port: the\nwire's upgrades and `GET /info` are its, everything else is the directory's. With no `<dir>` it is\nthe engine server alone.\n\npackages/remote is AGPL-3.0-or-later and not in @paidia/core: from the npm packages, --engines\nfails; run paidia-remote of @paidia/remote instead, and check a package with --remote <url>.",
+    "For a look at the directory on your machine. To try engines beside a site, `paidia-remote --site\n<dir>` of @paidia/remote serves both (docs/remote.md).",
   options: {
     base: {
       type: "string",
@@ -937,99 +795,26 @@ const SERVE = command({
       type: "boolean",
       description: "Serve a `<file>.br` beside a file to a client that takes brotli.",
     },
-    engines: {
-      type: "string",
-      multiple: true,
-      value: "<dir>",
-      description: "A directory of engines for the engine server (D71).",
-    },
-    ...ENGINE_OPTIONS,
   },
   async run({ positionals, values }, io) {
     const [dir] = positionals;
-    const engines = values.engines ?? [];
-    if (!dir && engines.length === 0) throw new UsageError("serve needs a directory or --engines");
+    if (!dir) throw new UsageError("serve needs a directory");
     const handling = values["html-handling"] ?? "none";
     if (handling !== "none" && handling !== "cloudflare")
       throw new UsageError(`unknown --html-handling ${handling}`);
-    if (engines.length === 0)
-      for (const flag of Object.keys(ENGINE_OPTIONS) as (keyof typeof ENGINE_OPTIONS)[])
-        if (values[flag] !== undefined) throw new UsageError(`--${flag} needs --engines`);
     const { serveDirectory, toNodeHandler } = await import("../serve/index.ts");
-    const handler = dir
-      ? toNodeHandler(
-          serveDirectory(dir, {
-            ...(values.base === undefined ? {} : { base: values.base }),
-            htmlHandling: handling,
-            ...(values.precompressed ? { precompressed: true } : {}),
-          }),
-        )
-      : undefined;
-    if (engines.length === 0) {
-      const { createServer } = await import("node:http");
-      const server = createServer((request, response) => handler?.(request, response));
-      const port = Number(values.port ?? 8080);
-      await new Promise<void>((done) => server.listen(port, done));
-      io.out(`serving ${dir} on http://localhost:${port}${values.base ?? "/"}`);
-      return 0;
-    }
-    // The engine server (D71): `--listen` is the address of the whole server.
-    if (values.sandbox !== "unsafe-process" && values.sandbox !== "bubblewrap")
-      throw new UsageError(
-        "--engines needs --sandbox bubblewrap (the jail, with --seccomp and --landlock) or unsafe-process (a plain process, loopback only)",
-      );
-    if (values.listen !== undefined && values.port !== undefined)
-      throw new UsageError("--listen and --port exclude each other");
-    const at = (values.listen ?? `127.0.0.1:${values.port ?? 8080}`).match(/^(.*):(\d+)$/);
-    if (!at) throw new UsageError("--listen takes <host>:<port>");
-    const host = (at[1] as string).replace(/^\[(.*)\]$/, "$1");
-    const { loadRemote } = await import("../conformance/engines.ts");
-    const remote = await loadRemote<RemoteModule>(
-      "index",
-      "--engines needs packages/remote, which @paidia/core does not include (it is AGPL-3.0-or-later): run it from the repository, or run paidia-remote of @paidia/remote",
-    );
-    if (values.sandbox === "unsafe-process" && !remote.isLoopbackHost(host))
-      throw new UsageError(
-        `--sandbox unsafe-process listens on loopback only, not on ${host}: it contains nothing`,
-      );
-    const secret = values["ticket-secret-file"]
-      ? await remote.readSecretFile(values["ticket-secret-file"])
-      : undefined;
-    const listening = await remote.listen({
-      engines,
-      origins: values.origin ?? [],
-      sandbox: remote.sandboxFromFlags({
-        sandbox: values.sandbox,
-        seccomp: values.seccomp,
-        bwrap: values.bwrap,
-        cgroup: values.cgroup,
-        landlock: values.landlock,
+    const handler = toNodeHandler(
+      serveDirectory(dir, {
+        ...(values.base === undefined ? {} : { base: values.base }),
+        htmlHandling: handling,
+        ...(values.precompressed ? { precompressed: true } : {}),
       }),
-      host,
-      port: Number(at[2]),
-      ...(secret ? { tickets: { secret, required: true } } : {}),
-      ...(values["public-url"] ? { publicUrl: values["public-url"] } : {}),
-      ...(values["trusted-proxy"] ? { trustedProxies: values["trusted-proxy"] } : {}),
-      ...(values.mount ? { mounts: values.mount } : {}),
-      ...(values["limits-file"] ? { limits: await remote.readLimits(values["limits-file"]) } : {}),
-      ...(values.control ? { control: values.control } : {}),
-      ...(values.maintenance ? { maintenance: true } : {}),
-      ...(handler ? { fallback: handler } : {}),
-      log: (event) => console.error(JSON.stringify(event)),
-    });
-    if (dir) io.out(`serving ${dir} on http://${at[1]}:${at[2]}${values.base ?? "/"}`);
-    io.out(`listening ${listening.url}`);
-    // Printed once, and only when it was made here.
-    if (!secret && listening.secret)
-      io.out(`secret ${Buffer.from(listening.secret).toString("hex")}`);
-    const stop = () => {
-      void listening.remote
-        .drain(5000)
-        .then(() => listening.close())
-        .then(() => process.exit(0));
-    };
-    process.on("SIGTERM", stop);
-    process.on("SIGINT", stop);
+    );
+    const { createServer } = await import("node:http");
+    const server = createServer((request, response) => handler(request, response));
+    const port = Number(values.port ?? 8080);
+    await new Promise<void>((done) => server.listen(port, done));
+    io.out(`serving ${dir} on http://localhost:${port}${values.base ?? "/"}`);
     return 0;
   },
 });
@@ -1273,7 +1058,6 @@ export const COMMANDS: readonly Command[] = [
   FRAMES,
   HEADERS,
   PAGES,
-  ...REMOTE,
   SERVE,
   SITE,
   THEME,
@@ -1288,7 +1072,8 @@ const INTRO = `# The paidia command
 
 \`paidia\` is the command of the npm package \`@paidia/core\` (and of the dev shell): it checks a
 language package, builds and checks a playgrounds directory, prints the headers it needs, finishes
-the pages of a site that uses it, and runs a remote's engines.`;
+the pages of a site that uses it, and writes the engines of a remote, which \`paidia-remote\` of
+\`@paidia/remote\` runs (docs/remote.md).`;
 
 /**
  * The command, and its version: the npm package's (`dist/build/cli.js`, its `package.json` two
