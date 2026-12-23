@@ -1,0 +1,46 @@
+{
+  "id": "lazy",
+  "name": "Lazy",
+  "version": "1.0.0",
+  "description": "A worker per role, each with lazy files of its own: a program says what the outputs worker fetches.",
+  "aliases": [],
+  "extensions": [".lazy"],
+  "grammar": { "scopeName": "source.lazy", "path": "lazy.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "outputs",
+      "serves": ["outputs"],
+      "variants": [
+        {
+          "runtime": "js",
+          "entry": "outputs.js",
+          "files": [
+            "outputs.js",
+            { "path": "data/one.txt", "lazy": true },
+            { "path": "data/two.txt", "lazy": true }
+          ],
+          "policy": "wasm"
+        }
+      ]
+    },
+    {
+      "id": "server",
+      "serves": ["lsp"],
+      "variants": [
+        {
+          "runtime": "js",
+          "entry": "lsp.js",
+          "files": ["lsp.js", "data/listed.txt", { "path": "data/theirs.txt", "lazy": true }],
+          "policy": "wasm"
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    { "id": "run", "title": "Output", "triggers": ["run"], "timeoutMs": 1000, "kinds": ["text/plain"] }
+  ],
+  "examples": [
+    { "name": "one", "path": "examples/one.lazy", "expected": "examples/one.out" }
+  ],
+  "license": "MIT OR Apache-2.0"
+}
