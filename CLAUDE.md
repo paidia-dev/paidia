@@ -12,8 +12,9 @@ what only Claude Code uses. -->
 - **Skills**: `new-language` makes a language playable (also usable from a language's own
   project, copied there).
 - **Hooks** (`.claude/settings.json`): each edited file is formatted with treefmt; commands
-  that reach outside the machine (push, bookmarks, deploys) ask first. The machine adds its
-  own jj hooks (snapshot before nix, signing, git-write guard).
+  that reach outside the machine (push, bookmarks, deploys) ask first; one that could stop
+  programs it did not start (`pkill`, a group, a computed list) is refused. The machine adds
+  its own jj hooks (snapshot before nix, signing, git-write guard).
 - **Memory** is Claude Code's auto memory; its directory is set per machine in
   `.claude/settings.local.json` (not committed).
 - **Before ending a turn with changes:** `check` passed, the work committed in themes, and

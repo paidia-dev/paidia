@@ -16,7 +16,8 @@ outward-guard.py judges commands with the resolver of the machine's git
 guard, `claude-jj-guard`, a machine-wide command. Where
 it cannot be found -- the build sandbox of the flake check -- the cases that
 need it are skipped, said so in the report, and what the hook does without it
-(ask) is pinned instead. The guard's own cases are the flake's checks, as are
+(ask) is pinned instead. stop-guard.py uses the same resolver, and without it
+a coarse scan. The guard's own cases are the flake's checks, as are
 the other machine-wide hooks this repo once kept copies of.
 
 The command strings below are fixtures, never run by a shell. Adding a hook
@@ -40,6 +41,7 @@ SETTINGS = HOOKS.parent / "settings.json"
 # script -> (event, matcher) it must be registered under in settings.json
 REGISTERED = {
     "outward-guard.py": ("PreToolUse", "Bash"),
+    "stop-guard.py": ("PreToolUse", "Bash|Write"),
     "format-edits.py": ("PostToolUse", "Edit|Write"),
 }
 # The machine's worktree hook, which a jj repo registers itself, by name: the
@@ -270,6 +272,68 @@ OUTWARD_ALLOWED = [
     "preview",
 ]
 
+# stop-guard.py: commands that must be denied, and ones that must pass.
+STOP_DENIED = [
+    # the command that ended a desktop: no such file, so `ps` lists everything
+    "kill -- -$(ps -o pgid= $(cat server.pid) | tr -d ' ')",
+    'kill -- "-$(cat server.pid)"',
+    "kill -TERM -- -$PGID",
+    "kill -9 -1",
+    "kill -- -1",
+    "kill 0",
+    "kill -TERM -4321",
+    "pkill node",
+    "pkill -TERM -f 'serve .*--port 7340'",
+    "killall -9 chromium",
+    "nix develop -c pkill node",
+    "timeout 5 pkill node",
+    "tools/wrapper.sh --timed pkill node",
+    "bash -c 'killall node'",
+    "sleep 1; (cd x && pkill node)",
+    # what a command works out may be many
+    "kill $(pgrep node)",
+    "kill $(cat a.pid) $(cat b.pid)",
+    'kill "$(pgrep -n node)"',
+    "kill `cat server.pid`",
+    "pgrep node | xargs kill",
+    "lsof -ti :7300 | xargs -r kill -9",
+    "P=$(pgrep node); kill $P",
+    'P="$(ps -o pgid= 12)"; kill "$P"',
+    "for p in $(pgrep node); do kill $p; done",
+    "pgrep node | while read -r p; do kill $p; done",
+    # later, or in a script it writes
+    "trap 'pkill node' EXIT",
+    "cat > stop.sh <<'EOF'\npkill node\nEOF\nbash stop.sh",
+    "cat > stop <<'EOF'\n#!/usr/bin/env bash\nkill -- -$(ps -o pgid= $1)\nEOF",
+    # one that cannot be parsed
+    "pkill node; echo 'x",
+]
+STOP_ALLOWED = [
+    "kill 4321",
+    "kill -9 4321 4322",
+    "kill -TERM 4321 2>/dev/null",
+    "kill -s INT 4321",
+    "kill 4321 1>/dev/null 2>&1",
+    "kill %1",
+    "server & sleep 3; kill $!",
+    "server & P=$!; sleep 3; kill $P",
+    'server & P=$!; sleep 3; kill "${P}" || true',
+    'kill "$(cat server.pid)"',
+    'kill -INT "$(cat .cache/server.pid)"',
+    "kill -0 $(cat server.pid)",
+    "kill -l",
+    "trap 'kill $(jobs -p)' EXIT",
+    'trap "kill $!" EXIT',
+    "tools/stop.sh server.pid",
+    # text about it
+    "rg -n 'pkill' docs",
+    "echo 'never run pkill or kill -1'",
+    "cat >> notes.md <<'EOF'\nNever `pkill`, `kill -- -1` or `kill $(pgrep x)`.\npkill node\nEOF",
+    "jj commit -m 'hooks: pkill and kill -1 are refused'",
+    "cat .claude/skills/x/SKILL.md",
+]
+
+
 class Suite:
     def __init__(self):
         self.sections = []
@@ -452,9 +516,47 @@ def test_outward_guard(suite):
         suite.expect(result.returncode == 0 and not result.stdout, f"expected allow: {command!r} -> {result.stdout!r}")
 
 
+def deny_reason(result):
+    """The deny reason of a PreToolUse JSON decision, or None."""
+    try:
+        output = json.loads(result.stdout)["hookSpecificOutput"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return output.get("permissionDecisionReason") if output.get("permissionDecision") == "deny" else None
+
+
+def test_stop_guard(suite, env):
+    if resolver_path() is None:
+        print("stop-guard.py: its coarse scan only, no claude-jj-guard to resolve commands with (the sandbox)")
+    else:
+        suite.section("stop-guard.py")
+        for command in STOP_DENIED:
+            result = run("stop-guard.py", bash(command))
+            ok = result.returncode == 0 and "stop-guard.py" in (deny_reason(result) or "")
+            suite.expect(ok, f"expected deny: {command!r} -> {result.stdout!r}")
+        for command in STOP_ALLOWED:
+            result = run("stop-guard.py", bash(command))
+            suite.expect(result.returncode == 0 and not result.stdout, f"expected allow: {command!r} -> {result.stdout!r}")
+        for path, content, denied in [
+            ("/x/stop.sh", "pkill node\n", True),
+            ("/x/stop", "#!/usr/bin/env bash\nkill -- -1\n", True),
+            ("/x/stop.sh", 'kill "$(cat server.pid)"\n', False),
+            ("/x/notes.md", "pkill node\n", False),
+        ]:
+            result = run("stop-guard.py", {"tool_name": "Write", "tool_input": {"file_path": path, "content": content}})
+            suite.expect(bool(deny_reason(result)) == denied, f"Write {path} {content!r} -> {result.stdout!r}")
+    suite.section("stop-guard.py without its resolver")
+    bare = without_resolver(env)
+    for command in ["pkill node", "ls; killall node", STOP_DENIED[0], "kill -9 -1", "kill $(pgrep node)"]:
+        suite.expect(bool(deny_reason(run("stop-guard.py", bash(command), env=bare))), f"expected deny: {command!r}")
+    for command in ["kill 4321", 'kill "$(cat server.pid)"', "rg -n 'pkill' docs", "ls"]:
+        result = run("stop-guard.py", bash(command), env=bare)
+        suite.expect(result.returncode == 0 and not result.stdout, f"expected allow: {command!r} -> {result.stdout!r}")
+
+
 def test_fail_open(suite):
     suite.section("fail open (malformed payloads)")
-    for hook in ["outward-guard.py", "format-edits.py"]:
+    for hook in REGISTERED:
         for payload in MALFORMED:
             result = run(hook, payload)
             ok = result.returncode == 0 and not result.stdout
@@ -479,12 +581,12 @@ sys.exit(hook.main())
 
 def test_fail_closed(suite):
     suite.section("fail closed (an exception while judging)")
-    cases = [("outward-guard.py", "load_resolver", "ask")]
+    cases = [("outward-guard.py", "load_resolver", "ask"), ("stop-guard.py", "verdict", "deny")]
     if resolver_path() is not None:
         # Without a resolver the hook asks before it reaches verdict().
         cases.append(("outward-guard.py", "verdict", "ask"))
     for hook, function, decision in cases:
-        for command in ["jj log", "git status", "jj git push"]:
+        for command in ["jj log", "git status", "jj git push"] if decision == "ask" else ["kill 4321"]:
             payload = json.dumps(bash(command))
             result = subprocess.run(
                 [sys.executable, "-B", "-c", INJECT, str(HOOKS / hook), function, payload],
@@ -502,14 +604,19 @@ def test_fail_closed(suite):
             suite.expect(ok, f"{hook} with {function} raising, on {command!r}: expected {decision}, got {result.stdout!r} {result.stderr[-200:]!r}")
 
 
+def without_resolver(env):
+    """`env` with no claude-jj-guard on PATH."""
+    path = os.pathsep.join(
+        d for d in env.get("PATH", "").split(os.pathsep) if d and not (pathlib.Path(d) / "claude-jj-guard").exists()
+    )
+    return {**env, "PATH": path}
+
+
 def test_no_resolver(suite, tmp, env):
     """With no claude-jj-guard on PATH, every
     Bash command asks, naming the missing resolver; other payloads pass."""
     suite.section("outward-guard.py without its resolver")
-    path = os.pathsep.join(
-        d for d in env.get("PATH", "").split(os.pathsep) if d and not (pathlib.Path(d) / "claude-jj-guard").exists()
-    )
-    bare = {**env, "PATH": path}
+    bare = without_resolver(env)
     for command in ["jj log", "jj git push", "ls"]:
         reason = ask_reason(run("outward-guard.py", bash(command), env=bare))
         suite.expect(bool(reason) and "claude-jj-guard" in reason, f"expected ask naming the resolver: {command!r} -> {reason!r}")
@@ -572,6 +679,7 @@ def main():
         env = hermetic_env(tmp)
         test_bookmark_rules(suite, tmp, env)
         test_no_resolver(suite, tmp, env)
+        test_stop_guard(suite, env)
         test_format_edits(suite, tmp, env)
     return suite.report()
 

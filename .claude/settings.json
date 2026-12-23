@@ -136,6 +136,18 @@
             "statusMessage": "Checking for commands that reach outside this machine"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-guard.py",
+            "args": [],
+            "timeout": 10,
+            "statusMessage": "Checking what a command stops"
+          }
+        ]
       }
     ],
     "PostToolUse": [

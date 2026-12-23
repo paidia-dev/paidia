@@ -33,7 +33,8 @@ Put each thing in the cheapest place that can carry it.
 ## Hooks
 
 - `format-edits.py` runs treefmt on each edited file; `outward-guard.py` asks before
-  push, bookmark changes, deploys, `wrangler` and a `gh api` call that can write.
+  push, bookmark changes, deploys, `wrangler` and a `gh api` call that can write;
+  `stop-guard.py` refuses a `kill` that could hit programs the agent did not start.
 - Exec form (`command` plus `args: []`), scripts executable, Python 3 standard library only.
 - Fail open, except a guard that is sure: then ask or deny.
 - Every hook has its cases in `test_hooks.py`, in the same change. The `claude-hooks` flake
