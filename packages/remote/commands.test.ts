@@ -325,6 +325,21 @@ describe("beside a site", () => {
     ).toBe(403);
     expect(await remote.stop()).toBe(0);
   }, 20_000);
+
+  it("does not start over playgrounds whose headers it cannot read", async () => {
+    const { engines } = await toy();
+    const site = await temporary("site");
+    await writeFile(join(site, "index.html"), "<!doctype html><title>a site</title>");
+    await mkdir(join(site, "paidia"));
+    await writeFile(join(site, "paidia", "index.json"), "{}");
+    await writeFile(join(site, "paidia", "headers.json"), "{");
+    const options = ["--jail", "unsafe-process", "--listen", "127.0.0.1:0"];
+    expect(await call(engines, "--site", site, ...options)).toEqual({
+      code: 1,
+      out: "",
+      err: expect.stringMatching(/paidia: headers\.json: .*JSON/),
+    });
+  });
 });
 
 describe("the program", () => {

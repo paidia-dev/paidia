@@ -16,22 +16,28 @@
  *
  * `htmlHandling: "cloudflare"` serves `x.html` at `x` and redirects the
  * `.html` request there, as Cloudflare and Netlify do, and matches headers
- * on the path served. With `precompressed`, a browser that accepts brotli
- * gets `<file>.br` where it exists.
+ * on the path served. With `precompressed`, a browser gets `<file>.br` or `<file>.gz` where it
+ * accepts the encoding and the file exists.
+ *
+ * Every file has an `ETag`, from its content, and a request that names it gets 304. A directory that
+ * is not there, or whose `headers.json` cannot be read, is an error at the call: frames sent without
+ * their rules would lose their policy header. A directory without a `headers.json` has no rules.
  *
  * The directory is read as a static tree: what is outside `base`, or not a
  * file under the directory, is not answered; nor is a path that normalising
  * changes (`//`, `/./`, a `%2f..%2f`), so a file is only sent at the path
- * its rules name, with their headers. `paidia serve` is the
- * command for it.
+ * its rules name, with their headers. No request ends the server (`toNodeHandler`), and its `Host`
+ * header plays no part. `paidia serve` is the command for it.
  */
-import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { createReadStream, readFileSync, statSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, normalize, posix, resolve, sep } from "node:path";
-import { Readable } from "node:stream";
+import { type Duplex, Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import {
-  type HeadersData,
   headersAt,
   normaliseBase,
   type Rule,
@@ -44,7 +50,7 @@ export interface ServeOptions {
   base?: string;
   /** `cloudflare`: `x.html` is served at `x` (default `none`). */
   htmlHandling?: "none" | "cloudflare";
-  /** Serve `<file>.br` to a browser that accepts it. */
+  /** Serve `<file>.br` or `<file>.gz` to a browser that accepts it. */
   precompressed?: boolean;
   /** Who may frame the frame documents (default `'self'`). */
   frameAncestors?: string;
@@ -80,31 +86,85 @@ export function contentType(file: string): string {
 
 const exists = async (file: string) => (await stat(file).catch(() => undefined))?.isFile() ?? false;
 
+/** The rules of the directory's `headers.json`, none where it has no such file. */
+function readRules(dir: string, base: string, options: ServeOptions): Rule[] {
+  let text: string;
+  try {
+    text = readFileSync(join(dir, "headers.json"), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  const { frameAncestors, xFrameOptions, embedAncestors } = options;
+  let data: ReturnType<typeof validateHeadersData>;
+  try {
+    data = validateHeadersData(JSON.parse(text));
+  } catch (error) {
+    throw new Error(
+      `${dir}: ${error instanceof SyntaxError ? "headers.json: " : ""}${(error as Error).message}`,
+    );
+  }
+  return rulesFor(data, {
+    base,
+    ...(frameAncestors === undefined ? {} : { frameAncestors }),
+    ...(xFrameOptions === undefined ? {} : { xFrameOptions }),
+    ...(embedAncestors === undefined ? {} : { embedAncestors }),
+  });
+}
+
+/**
+ * Gives a file's `ETag`: the hash of its content, since a time or a size does not tell two builds
+ * apart (every file of the Nix store has one time, and two `index.json` may be equally long). It is
+ * read once and again when the file changes.
+ */
+function tagger(): (file: string) => Promise<string> {
+  const known = new Map<string, { version: string; tag: Promise<string> }>();
+  const read = async (file: string) => {
+    const hash = createHash("sha256");
+    await pipeline(createReadStream(file), hash);
+    return `"${hash.digest("base64url").slice(0, 22)}"`;
+  };
+  return async (file) => {
+    const { ino, size, mtimeNs, ctimeNs } = await stat(file, { bigint: true });
+    const version = [ino, size, mtimeNs, ctimeNs].join(" ");
+    let found = known.get(file);
+    if (found?.version !== version) {
+      found = { version, tag: read(file) };
+      known.set(file, found);
+      found.tag.catch(() => known.delete(file));
+    }
+    return found.tag;
+  };
+}
+
+/** Whether an `If-None-Match` names the tag: `*`, or a list in which `W/` does not count. */
+const names = (header: string | null, tag: string): boolean =>
+  header
+    ?.split(",")
+    .map((one) => one.trim().replace(/^W\//, ""))
+    .some((one) => one === "*" || one === tag) ?? false;
+
+/** The encodings of a file's siblings, the smaller first. */
+const SIBLINGS = [
+  ["br", ".br"],
+  ["gzip", ".gz"],
+] as const;
+
+/** Whether an `Accept-Encoding` takes the encoding: named, and not with `q=0`. */
+const accepts = (header: string, encoding: string): boolean =>
+  header.split(",").some((one) => {
+    const [name, q] = one.split(";").map((part) => part.trim().toLowerCase());
+    return name === encoding && !/^q\s*=\s*0(?:\.0*)?$/.test(q ?? "");
+  });
+
 export function serveDirectory(directory: string, options: ServeOptions = {}): Handler {
   const dir = resolve(directory);
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory())
+    throw new Error(`${dir} is not a directory`);
   const base = normaliseBase(options.base ?? "/");
   const cloudflare = options.htmlHandling === "cloudflare";
-  let rules: Promise<Rule[]> | undefined;
-  const load = (): Promise<Rule[]> => {
-    rules ??= readFile(join(dir, "headers.json"), "utf8").then(
-      (text) => {
-        const data: HeadersData = validateHeadersData(JSON.parse(text));
-        return rulesFor(data, {
-          base,
-          ...(options.frameAncestors === undefined
-            ? {}
-            : { frameAncestors: options.frameAncestors }),
-          ...(options.xFrameOptions === undefined ? {} : { xFrameOptions: options.xFrameOptions }),
-          ...(options.embedAncestors === undefined
-            ? {}
-            : { embedAncestors: options.embedAncestors }),
-        });
-      },
-      // A directory without headers.json (hand-made) has no rules.
-      () => [],
-    );
-    return rules;
-  };
+  const rules = options.headers === false ? [] : readRules(dir, base, options);
+  const tagOf = tagger();
 
   return async (request) => {
     if (request.method !== "GET" && request.method !== "HEAD") return undefined;
@@ -137,66 +197,115 @@ export function serveDirectory(directory: string, options: ServeOptions = {}): H
     if (file === undefined) return undefined;
 
     const headers = new Headers({ "Content-Type": contentType(file) });
-    const rendered = headersAt(
-      pathname,
-      options.headers === false ? [] : await load(),
-      options.siteHeaders?.(pathname),
-    );
+    const rendered = headersAt(pathname, rules, options.siteHeaders?.(pathname));
     for (const [name, value] of Object.entries(rendered)) headers.set(name, value);
 
     let served = file;
-    if (options.precompressed && /\bbr\b/.test(request.headers.get("accept-encoding") ?? "")) {
-      if (await exists(`${file}.br`)) {
-        served = `${file}.br`;
-        headers.set("Content-Encoding", "br");
-      }
+    if (options.precompressed) {
+      const accepted = request.headers.get("accept-encoding") ?? "";
+      for (const [encoding, extension] of SIBLINGS)
+        if (accepts(accepted, encoding) && (await exists(`${file}${extension}`))) {
+          served = `${file}${extension}`;
+          headers.set("Content-Encoding", encoding);
+          break;
+        }
       headers.append("Vary", "Accept-Encoding");
+    }
+    const tag = await tagOf(served);
+    headers.set("ETag", tag);
+    if (names(request.headers.get("if-none-match"), tag)) {
+      for (const name of ["Content-Type", "Content-Encoding"]) headers.delete(name);
+      return new Response(null, { status: 304, headers });
     }
     headers.set("Content-Length", String((await stat(served)).size));
     if (request.method === "HEAD") return new Response(null, { status: 200, headers });
-    return new Response(Readable.toWeb(createReadStream(served)) as ReadableStream, {
-      status: 200,
-      headers,
-    });
+    const body = createReadStream(served);
+    // Before the answer begins: a file that cannot be opened is a failure, not a body cut short.
+    await once(body, "open");
+    return new Response(Readable.toWeb(body) as ReadableStream, { status: 200, headers });
   };
 }
 
-/** Adapts a handler to Node's `http`: an answer is sent, `next` (or a 404) when it has none. */
+/**
+ * The path and query a request asks for, or undefined where its target is no path and no URL. The host
+ * is left out: what the request says of it counts for nothing.
+ */
+function targetOf(url: string): string | undefined {
+  try {
+    // Joined, not resolved: `//host/x` is a path here.
+    const { pathname, search } = new URL(url.startsWith("/") ? `http://localhost${url}` : url);
+    return pathname.startsWith("/") ? pathname + search : undefined; // `data:x`
+  } catch {
+    return undefined;
+  }
+}
+
+/** The methods a web `Request` refuses, so that no handler can answer them. */
+const FORBIDDEN = new Set(["CONNECT", "TRACE", "TRACK"]);
+
+/** Node's request as a web one, for the path and query it asks for. */
+function requestOf({ method, headers: given }: IncomingMessage, target: string): Request {
+  const headers = new Headers();
+  // HTTP/2 puts the method and the path among the headers, as `:method` and `:path`.
+  for (const [name, value] of Object.entries(given))
+    if (value !== undefined && !name.startsWith(":"))
+      headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+  return new Request(`http://localhost${target}`, { method: method ?? "GET", headers });
+}
+
+/**
+ * Adapts a handler to Node's `http`: an answer is sent, `next` (or a 404) when it has none. A request
+ * over HTTP/2, as Vite's development server passes it on, is answered alike. One that is no URL gets
+ * 400. A failure gets 500, with nothing of its cause, which goes to the standard error: `next` is not
+ * asked, since what it sends would lack the directory's headers. An answer whose body fails is cut short,
+ * and the cause goes there too. An answer's body is closed when the reader leaves, before its first byte
+ * too; what fails after that is not logged.
+ */
 export function toNodeHandler(
   handler: Handler,
 ): (request: IncomingMessage, response: ServerResponse, next?: () => void) => void {
   return (incoming, outgoing, next) => {
-    const host = incoming.headers.host ?? "localhost";
-    const headers = new Headers();
-    for (const [name, value] of Object.entries(incoming.headers))
-      if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);
-    handler(
-      new Request(new URL(incoming.url ?? "/", `http://${host}`), {
-        method: incoming.method ?? "GET",
-        headers,
-      }),
-    ).then(
-      (answer) => {
-        if (!answer) {
-          if (next) next();
-          else {
-            outgoing.writeHead(404, { "Content-Type": "text/plain" });
-            outgoing.end("not found");
-          }
-          return;
-        }
+    // HTTP/2's answer keeps from `pipeline` that it is closed, before this call or after.
+    const { stream } = outgoing as { stream?: Duplex };
+    if (outgoing.destroyed || stream?.destroyed) return;
+    const left = new AbortController();
+    outgoing.once("close", () => left.abort());
+    // Over HTTP/2 the stream is closed a moment before its answer says so.
+    const gone = () => left.signal.aborted || stream?.destroyed === true;
+    let brokeOff = false;
+    const say = (status: number, text: string) => {
+      outgoing.writeHead(status, { "Content-Type": "text/plain" });
+      outgoing.end(text);
+    };
+    const answer = async (): Promise<void> => {
+      const target = targetOf(incoming.url ?? "/");
+      if (target === undefined) return say(400, "bad request");
+      const found = FORBIDDEN.has(incoming.method?.toUpperCase() ?? "")
+        ? undefined
+        : await handler(requestOf(incoming, target));
+      if (found === undefined) return next ? next() : say(404, "not found");
+      const body = found.body ? Readable.fromWeb(found.body as never) : undefined;
+      // `pipeline` closes the answer of a body that fails, so afterwards it looks as if the reader left.
+      body?.once("error", () => {
+        brokeOff = !gone();
+      });
+      try {
         // Several values of one header go out as several lines (Vary, Set-Cookie).
-        outgoing.writeHead(answer.status, [...answer.headers].flat());
-        if (!answer.body) outgoing.end();
-        else Readable.fromWeb(answer.body as never).pipe(outgoing);
-      },
-      (error: unknown) => {
-        if (next) next();
-        else {
-          outgoing.writeHead(500, { "Content-Type": "text/plain" });
-          outgoing.end(String(error));
-        }
-      },
-    );
+        outgoing.writeHead(found.status, [...found.headers].flat());
+        if (body) await pipeline(body, outgoing, { signal: left.signal });
+        else outgoing.end();
+      } finally {
+        // `pipeline` does not close the body where the answer was closed before it.
+        body?.destroy();
+      }
+    };
+    answer().catch((error: unknown) => {
+      // The reader had left before: nobody is there to answer, and it is no failure. What the error is
+      // called does not say it: a handler gets a reset from a server of its own too.
+      if (gone() && !brokeOff) return;
+      console.error(`${incoming.method} ${JSON.stringify(incoming.url)}:`, error);
+      if (outgoing.headersSent) outgoing.destroy();
+      else say(500, "the server failed");
+    });
   };
 }
