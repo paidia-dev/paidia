@@ -272,7 +272,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
 | `input`, `stdin`, `argv`, `option` | the fields below the code, for a playground with `inputs` and an output that takes input or has options (D91): the group, the standard input's text area, the arguments' field, and one option's group of choices |
 | `hints`, `hints-bar`, `hint-list`, `solution-diff`, `use-solution` | an exercise's help below the code (D172): the group, the row of its two buttons, the list of open hints, the solution as the lines it changes, and the button that puts it in the editor and takes it back |
-| `status` | one line below the code, only for why the package, the engine or the language server failed |
+| `status` | one line below the code, only for why the package, the engine or the language server failed, or that checking the code took too long |
 | `uses`, `uses-link` | the toolbar's "Uses" label that links to the cells this one builds on (`depends-on`), and one link |
 | `files`, `file`, `file-text` | the files beside the code, above it, on `editor="plain"` and `"none"` with `notes` (D164): the row, one file's button, and the text of the file shown |
 | `editor` | the box that holds the editor |

@@ -73,6 +73,7 @@ function marked(part: DocumentPart, more: Omit<DocumentContribution, "before"> =
     state: { kind: "idle" } as EngineState,
     onState: () => () => {},
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
+    stuck: () => false,
     remoteWorkers: [],
     remote: undefined,
     channel: { send() {}, subscribe() {}, unsubscribe() {} },

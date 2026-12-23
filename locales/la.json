@@ -68,6 +68,7 @@
   "noVariant": "Haec lingua hic operari non potest.",
   "serverStarting": "Servitor linguae initiatur…",
   "serverFailed": "Servitor linguae defecit.",
+  "checkingStopped": "Inspectio codicis nimis diu duravit et interrupta est. Codex mutatus iterum inspicietur.",
   "remoteTitle": "Exsequere in servitore situs",
   "remoteConsent": "Si hoc exsequeris, codex tuus ad {host} mittitur, qui eum pro hoc situ exsequitur. Mittere vis?",
   "remoteSend": "Mitte et exsequere",

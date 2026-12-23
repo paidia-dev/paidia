@@ -71,6 +71,9 @@ class FakeEngine {
     subscribe: (handler: (text: string) => void) => this.#texts.add(handler),
     unsubscribe: (handler: (text: string) => void) => this.#texts.delete(handler),
   };
+  stuck() {
+    return false;
+  }
   downloadOf() {
     return this.download;
   }

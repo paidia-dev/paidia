@@ -68,6 +68,7 @@
   "noVariant": "此語言無法在這裡執行。",
   "serverStarting": "正在啟動語言伺服器…",
   "serverFailed": "語言伺服器發生故障。",
+  "checkingStopped": "程式碼檢查時間過長，已停止。程式碼變更後會重新檢查。",
   "remoteTitle": "在網站的伺服器上執行",
   "remoteConsent": "執行時會將您的程式碼傳送到 {host}，由該伺服器為本網站執行。要傳送嗎？",
   "remoteSend": "傳送並執行",

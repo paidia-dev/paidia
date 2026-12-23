@@ -86,6 +86,7 @@ function byRows(engine: Told) {
           timeoutMs,
           onStep: (step: string) => hand(METHOD.progress)({ request: 1, step }),
           took: options.took,
+          anew: options.anew,
         },
       );
     },

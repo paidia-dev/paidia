@@ -473,6 +473,8 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
         if (me.disposed || !conn) throw new Error(`${row.name}: the playground was disposed`);
         return conn.call(row, named(row, params, conn) as never, {
           why: makeWhy(me, by ?? "host"),
+          // Who names the event asks for the reader (D208): Step, not a hover.
+          ...(by === undefined ? {} : { anew: true }),
           ...(signal === undefined ? {} : { signal }),
           ...(timeoutMs === undefined ? {} : { timeoutMs }),
         });

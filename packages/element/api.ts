@@ -556,7 +556,7 @@ export const API: ElementApi[] = [
       m(
         "problem",
         "",
-        "The status indicator shows a failure: the package, the engine or the language server failed, or a run failed or timed out.",
+        "The status indicator shows a failure: the package, the engine or the language server failed, checking the code took too long, or a run failed or timed out.",
       ),
       m("stale", "", "An output shows an earlier version of the code."),
       m("server-starting", "", "The language server is starting."),
@@ -755,7 +755,7 @@ export const API: ElementApi[] = [
       m(
         "status",
         "",
-        "A line below the code: why the package, the engine or the language server failed. Everything else is the indicator's.",
+        "A line below the code: why the package, the engine or the language server failed, or that checking the code took too long. Everything else is the indicator's.",
       ),
       m(
         "files",

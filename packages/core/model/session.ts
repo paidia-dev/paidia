@@ -200,7 +200,8 @@ function bind(me: Parts, conn: Connection): void {
   }
   for (const bind of me.hosts.hooks.bind) bind(conn);
   const offState = conn.onState((s) => engineChanged(me, conn, s));
-  // What Run says of the package follows what came ahead of its first start (D175).
+  // What Run says of the package follows what came ahead of its first start (D175), and `stuck` a
+  // text that the worker is given again (D208).
   const offDownload = conn.onDownload(() => refresh(me));
   me.session.offEngine = () => {
     offState();

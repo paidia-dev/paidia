@@ -23,7 +23,8 @@ export function formatSeconds(ms: number, t: Translator = pageLanguage()): strin
 /**
  * The words for what the playground is doing or why it cannot: why the package
  * did not load, the download (the engine's, or a language server's that comes later), starting the
- * engine, the language server, why the engine failed. Empty when all is well. The toolbar's indicator takes them as
+ * engine, the language server, why the engine failed, that checking the code was stopped (D208). Empty
+ * when all is well. The toolbar's indicator takes them as
  * its name (`playgroundActivity`); a failure is also written below the code.
  */
 export function playgroundStatus(pg: Playground, t: Translator = pageLanguage()): string {
@@ -62,7 +63,7 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
   }
   if (state.engine === "ready" && state.server === "starting") return t("serverStarting");
   if (state.server === "failed") return state.error?.message ?? t("serverFailed");
-  return "";
+  return state.stuck ? t("checkingStopped") : "";
 }
 
 /** What an output's status line says while it runs: the step, and after 5 s the time passed. */
@@ -121,7 +122,10 @@ export interface Activity {
 
 export const NO_ACTIVITY: Activity = { kind: "none", text: "" };
 
-/** Why the package, the engine or the language server failed, in words; undefined when none did. */
+/**
+ * Why the package, the engine or the language server failed, or that checking the code was stopped
+ * because it took too long (D208), in words; undefined when all is well.
+ */
 export function playgroundFailure(
   pg: Playground,
   t: Translator = pageLanguage(),
@@ -129,13 +133,13 @@ export function playgroundFailure(
   const { state } = pg;
   if (state.package === "failed" || state.engine === "failed" || state.server === "failed")
     return playgroundStatus(pg, t) || undefined;
-  return undefined;
+  return state.stuck ? t("checkingStopped") : undefined;
 }
 
 /**
  * What the playground is doing, as the indicator beside Run shows it: a failure of the package,
- * the engine or the language server; else a download (with its fraction when the size is known),
- * a start, the language server's start, or a run in progress (`now` is the clock, for the time a
+ * the engine or the language server, or a check that was stopped (D208), unless a run is in progress;
+ * else a download (with its fraction when the size is known), a start, the language server's start, or a run in progress (`now` is the clock, for the time a
  * run has taken); else a run that failed or timed out; else nothing.
  */
 export function playgroundActivity(
@@ -143,22 +147,23 @@ export function playgroundActivity(
   now: number = Date.now(),
   t: Translator = pageLanguage(),
 ): Activity {
-  const failure = playgroundFailure(pg, t);
+  const { state } = pg;
+  const runs = runOutputs(pg.outputs).map((o) => o.id);
+  const running = state.running.find((id) => runs.includes(id));
+  // A worker that checks nothing runs the code whose check was stopped (D208).
+  const failure = state.stuck && running !== undefined ? undefined : playgroundFailure(pg, t);
   if (failure) return { kind: "failed", text: failure };
   // A chain of cells that cannot be built (D92) is a problem like the others, in the same words
   // as the line below the code.
   const chain = pg.snapshot.usesError;
   if (chain) return { kind: "failed", text: chain.message };
-  const { state } = pg;
-  const text = playgroundStatus(pg, t);
+  const text = state.stuck ? "" : playgroundStatus(pg, t);
   if (text) {
     const { progress } = state;
     return progress && progress.total > 0
       ? { kind: "busy", text, fraction: Math.min(1, Math.max(0, progress.loaded / progress.total)) }
       : { kind: "busy", text };
   }
-  const runs = runOutputs(pg.outputs).map((o) => o.id);
-  const running = state.running.find((id) => runs.includes(id));
   if (running !== undefined) return { kind: "busy", text: runningStatus(pg, running, now, t) };
   for (const id of runs) {
     const snapshot = pg.output(id);

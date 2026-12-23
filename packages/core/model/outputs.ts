@@ -931,6 +931,8 @@ async function produce(
       why: makeWhy(me, by, admitted),
       signal,
       during,
+      // A text that its language did not come out of is computed again for who asks, not by itself (D208).
+      anew: by !== "auto" && !isAutorun(by),
       // Of a run, not of an item's action.
       took: (ms: number) => {
         if (fresh && !signal.aborted) state.ms = Math.ceil(ms);

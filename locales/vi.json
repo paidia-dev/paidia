@@ -68,6 +68,7 @@
   "noVariant": "Không thể chạy ngôn ngữ này ở đây.",
   "serverStarting": "Đang khởi động máy chủ ngôn ngữ…",
   "serverFailed": "Máy chủ ngôn ngữ đã gặp lỗi.",
+  "checkingStopped": "Việc kiểm tra mã mất quá nhiều thời gian nên đã bị dừng. Mã sẽ được kiểm tra lại khi có thay đổi.",
   "remoteTitle": "Chạy trên máy chủ của trang web",
   "remoteConsent": "Khi chạy, mã của bạn sẽ được gửi đến {host} để chạy cho trang web này. Gửi đi?",
   "remoteSend": "Gửi và chạy",

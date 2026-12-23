@@ -419,13 +419,16 @@ export function mountPlayground(
     // Said where a run waits for it: any other keeps its last word, which is not said again (D180).
     if (pg.state.engine === "restarting" && pg.state.running.length > 0)
       return name ? tr("restarting", { name }) : tr("restartingUnnamed");
-    const failed = playgroundFailure(pg, tr);
+    const { outputs, tests } = pressed();
+    const statuses = outputs.map((o) => o.status);
+    const { running, stale, stuck } = pg.state;
+    // That a check was stopped is no news once a run of the same code says how that went (D208).
+    const ran = stale.length === 0 && statuses.some((status) => status !== "idle");
+    const failed = stuck && (running.length > 0 || ran) ? undefined : playgroundFailure(pg, tr);
     if (failed) return failed;
     // Without the percentage, which would be said at every step.
     if (pg.state.engine === "ready" && pg.state.server === "starting")
       return pg.state.progress && name ? tr("loadingLanguage", { name }) : tr("serverStarting");
-    const { outputs, tests } = pressed();
-    const statuses = outputs.map((o) => o.status);
     // A program asks for a line, and the playground draws it (D97).
     if (pg.snapshot.asking?.line) return tr("inputWaiting");
     if (statuses.includes("running")) return tr("srRunning");
@@ -638,7 +641,8 @@ export function mountPlayground(
     shown.chain = chain !== undefined;
     if (chain) setText(usesError, chain.message);
     const says = shownIn().some((id) => ["failed", "timeout"].includes(pg.output(id).status));
-    const words = !bare() && !says ? playgroundFailure(pg, tr) : undefined;
+    // The output says why it has no result, not that the code is no longer checked (D208).
+    const words = !bare() && (!says || pg.state.stuck) ? playgroundFailure(pg, tr) : undefined;
     shown.failure = words !== undefined;
     if (words) setText(failure, words);
     layout();

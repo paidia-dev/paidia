@@ -27,6 +27,9 @@ errors.subscribe(() => show(errors.get()));
 `run.cancel()`, `pg.cancel()` and the `signal` given to `run()` end a run at once. If its worker has not
 ended it a second later, the worker is restarted.
 
+`state.stuck` is true once the language did not come to an end of checking this playground's text (D208): it
+goes on without it, and checks it again once the text changes, or with a run that is not an output's own.
+
 A batch holds all the items of its output so far. An iteration that lags or begins late gets only
 the newest of each output, and always its final one, so it misses no item.
 

@@ -68,6 +68,7 @@
   "noVariant": "Questo linguaggio non può essere eseguito qui.",
   "serverStarting": "Avvio del server di linguaggio…",
   "serverFailed": "Il server di linguaggio ha smesso di funzionare.",
+  "checkingStopped": "Il controllo del codice ha richiesto troppo tempo ed è stato arrestato. Il codice verrà controllato di nuovo quando cambia.",
   "remoteTitle": "Esegui sul server del sito",
   "remoteConsent": "Per eseguirlo, il codice viene inviato a {host}, che lo esegue per questo sito. Inviarlo?",
   "remoteSend": "Invia ed esegui",

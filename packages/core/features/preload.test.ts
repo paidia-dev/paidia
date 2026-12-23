@@ -50,6 +50,7 @@ function playground(scope: string, preload?: Preload, element?: FakeElement) {
     onState: () => () => {},
     download: { variant: 0, runtime: "wasm", bytes: 1 },
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
+    stuck: () => false,
     remoteWorkers: [],
     negotiated: { host: [], worker: [] },
     channel: { send: () => {}, subscribe: () => () => {} },

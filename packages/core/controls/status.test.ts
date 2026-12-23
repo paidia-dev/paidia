@@ -134,6 +134,17 @@ describe("the toolbar's activity", () => {
     expect(playgroundFailure(fake(), t)).toBeUndefined();
   });
 
+  test("a check that was stopped is a problem, but where the code runs all the same (D208)", () => {
+    const text = t("checkingStopped");
+    for (const engine of ["ready", "restarting"]) {
+      const pg = fake({ state: { engine, stuck: true } });
+      expect(playgroundActivity(pg, 0, t)).toEqual({ kind: "failed", text });
+      expect(playgroundFailure(pg, t)).toBe(text);
+    }
+    const running = fake({ state: { stuck: true, running: ["run"] } });
+    expect(playgroundActivity(running, 0, t)).toEqual({ kind: "busy", text: "Running…" });
+  });
+
   test("a run that failed or timed out is a failure; a stop and an error are not", () => {
     expect(playgroundActivity(fake({ status: "failed" }), 0, t).kind).toBe("failed");
     expect(playgroundActivity(fake({ status: "timeout" }), 0, t)).toEqual({

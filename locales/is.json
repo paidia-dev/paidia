@@ -68,6 +68,7 @@
   "noVariant": "Ekki er hægt að keyra þetta forritunarmál hér.",
   "serverStarting": "Ræsir málþjóninn…",
   "serverFailed": "Málþjónninn hætti að virka.",
+  "checkingStopped": "Yfirferð kóðans tók of langan tíma og var stöðvuð. Kóðinn verður yfirfarinn aftur þegar hann breytist.",
   "remoteTitle": "Keyra á þjóni vefsvæðisins",
   "remoteConsent": "Ef þetta er keyrt er kóðinn þinn sendur til {host}, sem keyrir hann fyrir þetta vefsvæði. Senda hann?",
   "remoteSend": "Senda og keyra",

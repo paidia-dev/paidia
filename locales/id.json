@@ -68,6 +68,7 @@
   "noVariant": "Bahasa ini tidak dapat dijalankan di sini.",
   "serverStarting": "Memulai server bahasa…",
   "serverFailed": "Server bahasa berhenti bekerja.",
+  "checkingStopped": "Pemeriksaan kode terlalu lama dan dihentikan. Kode akan diperiksa lagi saat berubah.",
   "remoteTitle": "Jalankan di server situs",
   "remoteConsent": "Menjalankan ini akan mengirim kode Anda ke {host}, yang menjalankannya untuk situs ini. Kirim?",
   "remoteSend": "Kirim dan jalankan",

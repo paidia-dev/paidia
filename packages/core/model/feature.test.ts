@@ -57,6 +57,7 @@ function modelOf(code = "a", away: { remote?: boolean; run?: "named" | "none" } 
     },
     download: { variant: 0, runtime: "wasm", bytes: 1 },
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
+    stuck: () => false,
     // The language server's worker on the site's remote, which no foreign text was allowed on; or
     // Run's worker, which runs on a remote only, on a site that names one or none.
     remoteWorkers: away.run ? ["w"] : away.remote ? ["s"] : [],

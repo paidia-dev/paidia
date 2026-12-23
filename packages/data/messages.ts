@@ -160,6 +160,8 @@ export interface Messages {
   serverStarting: string;
   /** The language server stopped working. */
   serverFailed: string;
+  /** Said below the code when the check for errors, which goes on by itself while the reader writes, ran too long and was stopped: some languages compute the program in order to check it, and this one has no end. The other playgrounds of the page go on. The last sentence says when it is checked again. */
+  checkingStopped: string;
   /** Accessible name of the box that asks before the code goes to the site's server. */
   remoteTitle: string;
   /** The question before the code is sent to the site's server: {host} is that server's address. */

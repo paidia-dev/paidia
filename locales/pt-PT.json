@@ -68,6 +68,7 @@
   "noVariant": "Esta linguagem não pode ser executada aqui.",
   "serverStarting": "A iniciar o servidor de linguagem…",
   "serverFailed": "O servidor de linguagem falhou.",
+  "checkingStopped": "A verificação do código demorou demasiado tempo e foi interrompida. O código será verificado novamente quando mudar.",
   "remoteTitle": "Executar no servidor do site",
   "remoteConsent": "Executar isto envia o seu código para {host}, que o executa para este site. Enviar?",
   "remoteSend": "Enviar e executar",

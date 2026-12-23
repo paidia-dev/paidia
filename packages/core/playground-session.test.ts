@@ -44,6 +44,9 @@ class Engine {
   state: EngineState = { kind: "idle" };
   readonly listeners = new Set<(s: EngineState) => void>();
   readonly download = { variant: 0, runtime: "wasm", bytes: 1 };
+  stuck() {
+    return false;
+  }
   downloadOf() {
     return this.download;
   }

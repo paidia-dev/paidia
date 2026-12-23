@@ -58,6 +58,9 @@ class FakeEngine {
     this.#states.add(hear);
     return () => this.#states.delete(hear);
   }
+  stuck() {
+    return false;
+  }
   downloadOf() {
     return this.download;
   }

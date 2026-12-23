@@ -59,6 +59,7 @@ function drawing() {
     onState: () => () => {},
     download: { variant: 0, runtime: "wasm", bytes: 1 },
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
+    stuck: () => false,
     activate: async () => {},
     release: () => {},
     canvas: vi.fn((_request: unknown, _canvas: unknown, _over: (cut: boolean) => void) => true),

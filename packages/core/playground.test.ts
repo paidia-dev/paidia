@@ -70,6 +70,12 @@ class FakeEngine {
   readonly sent: string[] = [];
   readonly listeners = new Set<(s: EngineState) => void>();
   readonly download = { variant: 0, runtime: "wasm", bytes: 1000 };
+  /** Whether its language came to no end of checking the text (D208), and which runs said that somebody asks. */
+  held = false;
+  readonly anew: (boolean | undefined)[] = [];
+  stuck() {
+    return this.held;
+  }
   /** The language server's worker adds 500 bytes to the outputs worker's 1000 (D113). */
   downloadOf(roles: readonly string[]) {
     return { ...this.download, bytes: roles.includes("lsp") ? 1500 : 1000 };
@@ -138,9 +144,10 @@ class FakeEngine {
     params: Produced & { textDocument: unknown },
     onItems: (items: Item[]) => void,
     signal?: AbortSignal,
-    { took }: { took?: (ms: number) => void } = {},
+    { took, anew }: { took?: (ms: number) => void; anew?: boolean } = {},
   ) {
     this.produced.push(params);
+    this.anew.push(anew);
     const answer = await this.handler(params, onItems, signal);
     took?.(this.took);
     return answer;
@@ -370,6 +377,21 @@ describe("the model: running", () => {
       throw new Error("it stopped");
     };
     expect((await pg.run("run")).outputs["run"]).not.toHaveProperty("ms");
+  });
+
+  it("says that its check was stopped, and gives the text again for a run asked for alone (D208)", async () => {
+    const { pg, engine } = rig({ live: ["lines"] });
+    await pg.run("run");
+    expect(pg.state).not.toHaveProperty("stuck");
+    engine.held = true;
+    engine.set({ kind: "restarting", reason: "a check did not end" });
+    expect(pg.state.stuck).toBe(true);
+    engine.set({ kind: "ready", variant: 0 });
+    pg.shown("lines");
+    await vi.waitFor(() => expect(engine.produced.map((p) => p.output)).toEqual(["run", "lines"]));
+    expect(engine.anew).toEqual([true, false]);
+    pg.dispose();
+    expect(pg.state).not.toHaveProperty("stuck");
   });
 
   it("runs one output by its own trigger, with the reader named", async () => {

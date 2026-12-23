@@ -68,6 +68,7 @@
   "noVariant": "Hierdie taal kan nie hier loop nie.",
   "serverStarting": "Begin die taalbediener…",
   "serverFailed": "Die taalbediener het opgehou werk.",
+  "checkingStopped": "Die kontrole van die kode het te lank geneem en is gestaak. Die kode word weer gekontroleer wanneer dit verander.",
   "remoteTitle": "Voer uit op die werf se bediener",
   "remoteConsent": "As jy dit uitvoer, word jou kode na {host} gestuur, wat dit vir hierdie werf uitvoer. Stuur dit?",
   "remoteSend": "Stuur en voer uit",

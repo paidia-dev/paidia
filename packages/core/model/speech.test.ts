@@ -88,6 +88,7 @@ async function playground(options: Partial<PlaygroundOptions> = {}) {
     state: { kind: "idle" as const },
     download: { variant: 0, runtime: "wasm", bytes: 1 },
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
+    stuck: () => false,
     onState: () => () => {},
     release: () => {},
     close: () => {},

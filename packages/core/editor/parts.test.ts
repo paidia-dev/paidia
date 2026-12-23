@@ -86,6 +86,7 @@ function modelOf(options: Partial<PlaygroundOptions> = {}): Model {
     state: { kind: "idle" } as EngineState,
     onState: () => () => {},
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
+    stuck: () => false,
     remoteWorkers: [],
     remote: undefined,
     channel: {} as Channel,
