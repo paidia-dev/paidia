@@ -25,6 +25,8 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `playground.shown(output)`, said by a view that shows an output | `playground.showing(output)` | `s/\bpg\.shown(/pg.showing(/g` |
 | `ctx.translator` of an item view | `ctx.translator()`, as in a control's view: read it at each draw, since the language can change | `s/\bctx\.translator\b/ctx.translator()/g` |
 | a control's snapshot (`ControlSnapshot`) had some of the model's keys | it has all of them, a site's feature's (`ext`) and `checks` too; its `language` is the whole `LanguageInfo`, and the type `ControlLanguage` is gone. `pinned` is still the pinned outputs' ids | none; a snapshot you build by hand in a test needs a cast |
+| the option `after` of `createPlayground()`, `createModel()` and `update()` | `afterCode`, as the element and the wrappers have it. A feature's `after` parts and a part fence `after` keep their name | none |
+| `el.notes = list`, which turned the notes on and dropped the list | it still does, and the console says to give the list as `noteList` | none |
 
 **The model's state**
 

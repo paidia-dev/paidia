@@ -1122,7 +1122,7 @@ describe("the tokens", () => {
     expect(none.model.snapshot.fixed).toEqual({});
     await new Promise((done) => setTimeout(done));
     expect(load).not.toHaveBeenCalled();
-    const some = rig({ code: "let x", shown: ["after"], after: "let y" });
+    const some = rig({ code: "let x", shown: ["after"], afterCode: "let y" });
     await some.model.ready;
     expect(some.model.snapshot.fixed.after?.text).toBe("let y");
     await vi.waitFor(() => expect(load).toHaveBeenCalled());

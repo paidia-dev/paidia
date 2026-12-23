@@ -160,7 +160,7 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     // The page's notes, the files beside its code and the text after it, drawn from the first
     // frame (D96); a playground with none of the three never loads it.
     when: {
-      option: (o) => o.notes !== undefined || o.after !== undefined || o.files !== undefined,
+      option: (o) => o.notes !== undefined || o.afterCode !== undefined || o.files !== undefined,
     },
     load: () => import("./notes.ts").then((m) => m.notes),
   },

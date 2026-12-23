@@ -142,7 +142,7 @@ describe("a script's playground (D152)", () => {
         stdin: "1 2 3\n",
         followDelayMs: 250,
         notes: [],
-        after: "assert (f 1 = 2)",
+        afterCode: "assert (f 1 = 2)",
         files: [{ name: "lib.ml", text: "let f x = x" }],
       });
     expectTypeOf(make).returns.toEqualTypeOf<PlaygroundModel>();

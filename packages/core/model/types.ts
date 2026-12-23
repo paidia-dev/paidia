@@ -503,7 +503,7 @@ export interface AskingKeys {
 
 /**
  * The key of the `notes` feature (D96, D164): `undefined` while it is not loaded, as for
- * a playground with no `notes`, `after` or `files`.
+ * a playground with no `notes`, `afterCode` or `files`.
  */
 export interface NotesKeys {
   /** The files beside the code a run sends: each a relative path, the first of a name. */
@@ -631,7 +631,7 @@ export interface PlaygroundOptions {
   tests?: string;
   /**
    * The hidden parts that stand unfolded and read-only beside the code (D197): the prelude, and the
-   * text after the code (`after`). They are the program's and not the reader's: no edit, Reset,
+   * text after the code (`afterCode`). They are the program's and not the reader's: no edit, Reset,
    * storage, share link or `code` reaches them. Live: the editor is made again.
    */
   shown?: readonly ShownPart[];
@@ -763,7 +763,7 @@ export interface PlaygroundOptions {
   /**
    * The notes the page's build answered beside the code (D96, D152): hover, completions,
    * highlights, hidden spans, as the build wrote them; the `notes` feature checks the list with its
-   * schema, and a list it refuses is no notes. Loads the `notes` feature, as `after` and `files`
+   * schema, and a list it refuses is no notes. Loads the `notes` feature, as `afterCode` and `files`
    * do. The page's own text, like `argv`.
    */
   notes?: readonly Note[];
@@ -771,7 +771,7 @@ export interface PlaygroundOptions {
    * Hidden text after the code (D152), which a run and the language server read and the editor does
    * not show. Loads the `notes` feature. The page's own text, like `argv`.
    */
-  after?: string;
+  afterCode?: string;
   /**
    * Files beside the code (D152), earlier first, by their paths, checked by their schema (a list it
    * refuses is none): a relative path each, the first of a name. Loads the `notes` feature. The
@@ -875,7 +875,7 @@ export type PlaygroundUpdate = {
     | "inputs"
     | "stdin"
     | "notes"
-    | "after"
+    | "afterCode"
     | "files"
     | "hints"
     | "solution"

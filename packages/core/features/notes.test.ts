@@ -114,7 +114,7 @@ describe("the notes feature (D96)", () => {
     const options = (more: Partial<PlaygroundOptions>) =>
       Object.freeze({ language: "toy", ...more });
     expect(when?.(options({ notes: [] }))).toBe(true);
-    expect(when?.(options({ after: "tail" }))).toBe(true);
+    expect(when?.(options({ afterCode: "tail" }))).toBe(true);
     expect(when?.(options({ files: [{ name: "a", text: "" }] }))).toBe(true);
     expect(when?.(options({}))).toBe(false);
   });
@@ -122,7 +122,7 @@ describe("the notes feature (D96)", () => {
   it("sends a worker that names files each file and the text after the code, with the page's provenance", async () => {
     const model = echoModel({
       code: "abc",
-      after: "tail",
+      afterCode: "tail",
       files: [
         // One line break, whoever wrote it (D38).
         { name: "lib.echo", text: "lib\r\n" },
@@ -155,13 +155,13 @@ describe("the notes feature (D96)", () => {
     expectTypeOf<NotesKeys["files"]>().toEqualTypeOf<
       readonly Readonly<SiblingFile>[] | undefined
     >();
-    const model = echoModel({ code: "abc", after: "tail" });
+    const model = echoModel({ code: "abc", afterCode: "tail" });
     model.use(notes);
     const run = async () => JSON.stringify((await model.run("run")).outputs["run"]?.items);
     expect(model.code).toBe("abc");
     expect(await run()).toContain("abc\\ntail");
     expect((model.snapshot as NotesKeys).files).toEqual([]);
-    model.update({ after: "other", files: [{ name: "lib.echo", text: "lib" }] });
+    model.update({ afterCode: "other", files: [{ name: "lib.echo", text: "lib" }] });
     expect(await run()).toContain("abc\\nother");
     expect(await run()).toContain("[file lib.echo: 3]");
     // The snapshot holds the files a run sends, for a view to draw (D164).
@@ -175,12 +175,12 @@ describe("the notes feature (D96)", () => {
     });
     expect(await run()).not.toContain("[file");
     expect((model.snapshot as NotesKeys).files).toEqual([]);
-    model.update({ after: undefined, files: undefined });
+    model.update({ afterCode: undefined, files: undefined });
     expect(await run()).not.toContain("other");
   }, 30000);
 
   it("keeps the suffix in the text the language server has", async () => {
-    const model = echoModel({ code: "abc", notes: [], after: "tail" });
+    const model = echoModel({ code: "abc", notes: [], afterCode: "tail" });
     model.use(notes);
     const server = model.use(lsp);
     await model.activate();

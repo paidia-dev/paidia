@@ -224,6 +224,15 @@ it("refuses a property's value or a method's argument outside its type, at the c
   expect(() => (pg["focus"] as (o: unknown) => unknown)("x")).toThrow(TypeError);
 });
 
+it("warns of a list given to `notes`, which turns the notes on and is not kept (D96)", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const element = await shellOf(paidiaPlayground);
+  element["notes"] = [{ kind: "note", range: {}, text: "Given." }];
+  expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("goes in `noteList`"));
+  expect(element["notes"]).toBe(true);
+  warn.mockRestore();
+});
+
 it("returns nothing from a method that returns nothing, also before the chunk is there", async () => {
   const stopped = vi.fn();
   const pg = await shellOf(paidiaPlayground, { stop: stopped });

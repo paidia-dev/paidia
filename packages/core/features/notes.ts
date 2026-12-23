@@ -1,7 +1,7 @@
 /**
  * The `notes` feature (docs/plan.md D96, D117): what a build answered for the code's `^?`, `^|` and
  * `^^^` lines, the spans the code hides, the files beside it and the text after it, from the page's
- * `notes`, `after` and `files` (the element reads them from its `<template data-notes>`,
+ * `notes`, `afterCode` and `files` (the element reads them from its `<template data-notes>`,
  * `data-after` and `data-file` while its attribute `notes` is on).
  *
  * - **The document.** The text after the code and the files are the feature's contribution
@@ -23,7 +23,7 @@
  * - **The answers.** A hover note asks the language server again at its place 500 ms after the
  *   last change of the code and when the server turns ready; its answer is text.
  *
- * The table loads it for a playground with `notes`, `after` or `files`; a page with none of them
+ * The table loads it for a playground with `notes`, `afterCode` or `files`; a page with none of them
  * downloads none of it.
  */
 import { SHOWN_PARTS, type ShownPart } from "../../data/attributes.ts";
@@ -251,13 +251,13 @@ export const notes = coreFeature({
     /** Reads the options again; true when what they give changed. */
     const read = (): boolean => {
       const options = host.options();
-      const now = [options.notes, options.after, options.files, options.code];
+      const now = [options.notes, options.afterCode, options.files, options.code];
       if (now.length === given.length && now.every((v, i) => v === given[i])) return false;
-      const parts = [options.after, options.files];
+      const parts = [options.afterCode, options.files];
       if (parts.some((v, i) => v !== given[i + 1])) since = performance.now();
       given = now;
       source = options.notes === undefined ? [] : numberedNotes(checkNotes(options.notes));
-      after = options.after || undefined;
+      after = options.afterCode || undefined;
       files = filesOf(options);
       return true;
     };

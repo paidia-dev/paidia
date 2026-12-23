@@ -328,6 +328,14 @@ export const paidiaPlayground: ShellSpec = {
     afterCode: CHECKS.text,
     files: CHECKS.files,
     noteList: CHECKS.notes,
+    // The attribute's word turns the notes on; a list of them would say no more than `true`.
+    notes: (value, path) => {
+      if (Array.isArray(value))
+        console.warn(
+          `<paidia-playground>.${path}: takes true or false; a list of notes goes in \`noteList\``,
+        );
+      return undefined;
+    },
     examples: CHECKS.examples,
     live: CHECKS.live,
     storage: CHECKS.storage,

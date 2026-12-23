@@ -208,7 +208,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    */
   #own: {
     stdin?: string | undefined;
-    after?: string | undefined;
+    afterCode?: string | undefined;
     files?: readonly SiblingFile[] | undefined;
     notes?: readonly Note[] | undefined;
     hints?: readonly string[] | undefined;
@@ -438,9 +438,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * The text after the code and the files as the attribute `notes` gives them now, for an update
    * of `notes`: nothing to say when the page has no such template (D96).
    */
-  #noteParts(on: boolean): Pick<PlaygroundUpdate, "after" | "files"> {
+  #noteParts(on: boolean): Pick<PlaygroundUpdate, "afterCode" | "files"> {
     const page = notePartsOf(this.#host, true);
-    const own = "after" in this.#own || "files" in this.#own;
+    const own = "afterCode" in this.#own || "files" in this.#own;
     if (!own && page.after === undefined && page.files === undefined) return {};
     return this.#beside(on);
   }
@@ -449,11 +449,14 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * The text after the code and the files beside it (D96): what the page set as `afterCode` and
    * `files`, else the templates while the attribute `notes` is on (`on`).
    */
-  #beside(on: boolean): { after: string | undefined; files: readonly SiblingFile[] | undefined } {
+  #beside(on: boolean): {
+    afterCode: string | undefined;
+    files: readonly SiblingFile[] | undefined;
+  } {
     const own = this.#own;
     const page = notePartsOf(this.#host, on);
     return {
-      after: "after" in own ? own.after : page.after,
+      afterCode: "afterCode" in own ? own.afterCode : page.after,
       files: "files" in own ? own.files : page.files,
     };
   }
@@ -501,7 +504,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const stdin = this.#stdin();
     const removed = this.#removed();
     // The text after the code and the files beside it (D96), with the attribute `notes`.
-    const { after, files } = this.#beside(this.#value("notes"));
+    const { afterCode, files } = this.#beside(this.#value("notes"));
     const { hints, solution } = this.#help();
     return {
       ...(given as Pick<PlaygroundOptions, "language">),
@@ -512,7 +515,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       ...(prelude ? { prelude } : {}),
       ...(tests ? { tests } : {}),
       ...(stdin ? { stdin } : {}),
-      ...(after !== undefined ? { after } : {}),
+      ...(afterCode !== undefined ? { afterCode } : {}),
       ...(files !== undefined ? { files } : {}),
       ...(hints !== undefined ? { hints } : {}),
       ...(solution !== undefined ? { solution } : {}),
@@ -1086,13 +1089,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   get afterCode(): string | undefined {
-    return this.#beside(this.#value("notes")).after;
+    return this.#beside(this.#value("notes")).afterCode;
   }
 
   set afterCode(value: unknown) {
-    const after = textOf(value);
-    this.#own = { ...this.#own, after };
-    this.#model?.update({ after });
+    const afterCode = textOf(value);
+    this.#own = { ...this.#own, afterCode };
+    this.#model?.update({ afterCode });
   }
 
   get files(): readonly SiblingFile[] | undefined {

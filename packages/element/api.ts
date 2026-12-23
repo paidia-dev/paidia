@@ -455,7 +455,11 @@ export const API: ElementApi[] = [
       m("disable", "string", "As the `disable` attribute."),
       m("shown", "string", "As the `shown` attribute."),
       m("session", "string", "As the `session` attribute."),
-      m("notes", "boolean", "As the `notes` attribute."),
+      m(
+        "notes",
+        "boolean",
+        "As the `notes` attribute: whether the page's notes count. A list of notes goes in `noteList`; here it counts as true, with a warning.",
+      ),
       m("share", "boolean", "As the `share` attribute."),
       m("precompute", "boolean", "As the `precompute` attribute."),
       m("readOnly", "boolean", "As the `readonly` attribute."),

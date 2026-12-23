@@ -508,7 +508,7 @@ first, each composed as above, in dependency order, each once, and each followed
 terminator if there is one. They are in the document, before the line `firstLine`; a package sees one
 ordinary document. No protocol change.
 
-**A hidden suffix.** A playground may also have hidden text after the reader's code (`after`,
+**A hidden suffix.** A playground may also have hidden text after the reader's code (`afterCode`,
 D152). It follows the code after a line break, and after the terminator on a line of its own if
 the manifest declares one, so the reader's last phrase and the suffix are never one phrase; a
 trailing line break of the suffix is not significant. In a chain (`composeChain`) each cell's

@@ -250,7 +250,7 @@ describe("what a page changes on a live playground", () => {
   it("argv and inputs among the rest, by the options' own names", () => {
     const change = (pg: PlaygroundModel, model: Model) => {
       pg.update({ argv: "-v", inputs: ["stdin"], stdin: "42\n", followDelayMs: 250 });
-      pg.update({ notes: [], after: "assert (f 1 = 2)", files: [{ name: "a.ml", text: "" }] });
+      pg.update({ notes: [], afterCode: "assert (f 1 = 2)", files: [{ name: "a.ml", text: "" }] });
       model.update({ inputs: true, editor: "plain", readOnly: true });
       // An attribute taken away: `undefined` takes the option away.
       const attribute = null as string | null;

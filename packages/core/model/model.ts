@@ -244,7 +244,7 @@ export class ModelCore extends EventTarget implements Model {
       if (editorOnes.includes(key)) rebuild = true;
     }
     // The text after the code is drawn in the editor only while it is shown (D197).
-    if ("after" in changes && this.#m.options.shown?.includes("after")) rebuild = true;
+    if ("afterCode" in changes && this.#m.options.shown?.includes("after")) rebuild = true;
     if ("live" in changes) this.live = changes.live ?? "shown";
     if ("keymap" in changes) void this.#m.attach.editor?.setKeymap(changes.keymap ?? "default");
     if ("readOnly" in changes || "editor" in changes)

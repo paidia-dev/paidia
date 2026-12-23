@@ -103,7 +103,7 @@ export function fixedParts(me: Parts): FixedParts {
   const shown = me.options.shown ?? [];
   const trim = (text: string | undefined) => text?.replace(/\n$/, "");
   const prelude = shown.includes("prelude") ? trim(me.document.prelude) : undefined;
-  const after = shown.includes("after") ? trim(me.options.after) : undefined;
+  const after = shown.includes("after") ? trim(me.options.afterCode) : undefined;
   // Nothing shown, nothing asked of the highlighter: a page with no fixed part never loads it here.
   if (!prelude && !after) return NO_FIXED;
   const { l, highlighter } = highlighterOf(me);

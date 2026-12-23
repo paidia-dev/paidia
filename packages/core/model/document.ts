@@ -46,7 +46,7 @@ import { fire, refresh, touched } from "./state.ts";
 import type { PlaygroundOptions } from "./types.ts";
 
 /** The members that hold text of the document, in the options and in what a feature contributes. */
-const TEXTS = ["code", "setup", "prelude", "after", "tests", "text"] as const;
+const TEXTS = ["code", "setup", "prelude", "afterCode", "tests", "text"] as const;
 
 /** `given`, a copy the caller may change, with the model's line breaks in each text of the document (D38). */
 export function withLineFeeds<T extends object>(given: T): T {

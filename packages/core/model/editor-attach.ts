@@ -569,7 +569,7 @@ export function detach(me: Parts): void {
 /** What an editor draws as fixed code: the prelude it holds, and the text after the code. */
 function fixedFor(me: Parts): { prelude: boolean; after?: string; terminator?: string } {
   const shown = me.options.shown ?? [];
-  const after = shown.includes("after") ? me.options.after?.replace(/\n$/, "") : undefined;
+  const after = shown.includes("after") ? me.options.afterCode?.replace(/\n$/, "") : undefined;
   const terminator = me.session.conn?.package.manifest.document?.terminator;
   return {
     prelude: shown.includes("prelude"),
