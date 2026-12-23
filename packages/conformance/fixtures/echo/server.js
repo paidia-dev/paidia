@@ -47,6 +47,9 @@ function diagnostics(uri) {
 var sessions = new Map();
 // The run that waits to be stopped.
 var lingering;
+// A file that few programs need, `lazy` in the manifest: a run with a line "farewell" fetches it, the
+// first one alone (docs/protocol.md §3.1). One that did not come is asked for again by the next run.
+var farewell;
 // Images (docs/protocol.md §5.3): a line "image words" also shows a picture of 40 by 20 pixels,
 // named by the words, to a host that lists the kind, and prints the words to one that does not. A
 // line "file name" hands the reader a file of that name in the same way, "formula words" shows a formula.
@@ -73,7 +76,7 @@ var OUTPUTS = [
   { id: "session", title: "Session", triggers: ["demand"], session: true, timeoutMs: 1000, kinds: ["text/plain"] },
   { id: "check", title: "Tests", triggers: ["run"], tests: true, kinds: ["application/vnd.playground.verdicts+json"] },
 ];
-addEventListener("message", function (event) {
+addEventListener("message", function receive(event) {
   var m = JSON.parse(event.data);
   if (m.method === "playground/documentContext") {
     contexts[m.params.textDocument.uri] = m.params;
@@ -156,6 +159,13 @@ addEventListener("message", function (event) {
   if (m.method === "playground/produce") {
     var text = documents[m.params.textDocument.uri];
     if (m.params.output === "run") {
+      if (/^farewell$/m.test(text)) {
+        if (farewell === undefined)
+          return void fetch("data/farewell.txt").then(function (r) { return r.text(); }).then(
+            function (t) { farewell = t; receive(event); },
+            function (error) { send({ jsonrpc: "2.0", id: m.id, error: { code: -32603, message: error.message } }); });
+        text += farewell;
+      }
       // Input up front (docs/protocol.md §5.2): the mode is the reader's choice; stdin and argv follow the text.
       if (m.params.options && m.params.options.mode === "upper") text = text.toUpperCase();
       // The context role document is for an output that keeps a session (D98): say if one came.

@@ -26,12 +26,12 @@ describe("a playgrounds directory", () => {
     });
     expect(entry?.outputs[0]).toMatchObject({ id: "run", triggers: expect.any(Array) });
     expect(entry?.variants[0]).toMatchObject({ runtime: "js", probes: [] });
-    expect(entry?.variants[0]?.runBytes).toBe(entry?.variants[0]?.bytes);
-
     const path = join(dir, entry?.path ?? "");
     const manifest = JSON.parse(await read(join(path, "manifest.json"))) as Manifest;
     const files = manifest.workers.flatMap((w) => w.variants.flatMap((v) => v.files));
-    expect(files.length).toBeGreaterThan(0);
+    const { bytes = 0, runBytes = 0 } = entry?.variants[0] ?? {};
+    // The lazy file apart (D189).
+    expect(bytes - runBytes).toBe(files.find((f) => f.lazy)?.compressed);
     for (const file of files) {
       const blob = join(dir, "blobs", blobName(file.hash, file.path));
       expect(
@@ -74,7 +74,7 @@ describe("a playgrounds directory", () => {
     const out = await mkdtemp(join(tmpdir(), "two-"));
     await assembleSite({ out, frames: await fakeFrames(), packages: [one, two] });
     const blobs = await readdir(join(out, "blobs"));
-    expect(blobs).toHaveLength(2);
+    expect(blobs).toHaveLength(3);
   });
 });
 

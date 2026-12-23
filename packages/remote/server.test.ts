@@ -174,6 +174,9 @@ async function start(worker: string, over: object = {}): Promise<Client> {
 describe("a worker through the remote", () => {
   it("passes the conformance kit, echo hosted under Node (the S1 gate)", async () => {
     const dir = await assembled(() => {});
+    // A program that needs the lazy file (D189): the worker there gets it from the engine's directory.
+    await writeFile(join(dir, "examples", "world.echo"), "world\nfarewell\n");
+    await writeFile(join(dir, "examples", "world.out"), "hello, world\nfarewell\ngoodbye\n");
     const findings = await checkPackage(dir, {
       diagnostic: { text: "fine\n!wrong" },
       invalid: { text: "fine\n!wrong" },

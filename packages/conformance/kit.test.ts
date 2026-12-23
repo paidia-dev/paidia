@@ -186,6 +186,20 @@ describe.concurrent("the conformance kit", () => {
     expect(report(await checkPackage(dir, options))).toContain("ok   server:js: Run on world");
   });
 
+  it("gives a worker its lazy file when it fetches it, and nothing of it before (D189)", async () => {
+    const dir = await echo();
+    await writeFile(join(dir, "examples", "world.echo"), "world\nfarewell\n");
+    await writeFile(join(dir, "examples", "world.out"), "hello, world\nfarewell\ngoodbye\n");
+    const text = report(await checkPackage(dir, options));
+    expect(text).not.toContain("FAIL");
+    expect(text).toMatch(/ok {3}files: variant 0: \d+ kB at the start, lazy files of 1 kB/);
+    // A worker that takes it for one of the files that are there.
+    const early = await echo((s) => `importScripts("data/farewell.txt");\n${s}`);
+    expect(report(await checkPackage(early, options))).toMatch(
+      /FAIL server:js: start: .*data\/farewell\.txt is a lazy file, which is there once `fetch/s,
+    );
+  });
+
   it("lists the page's item kinds, so a worker sends what a page would get", async () => {
     // A worker that runs only for a host that draws goals, as one that sends them would.
     const dir = await echo((s) =>

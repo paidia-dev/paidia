@@ -30,7 +30,11 @@
           "entry": "server.js",
           "files": [
             "server.js",
-            "data/greeting.txt"
+            "data/greeting.txt",
+            {
+              "path": "data/farewell.txt",
+              "lazy": true
+            }
           ],
           "policy": "wasm"
         }

@@ -259,7 +259,8 @@ describe("expand", () => {
     const lazy = manifest.workers[0]?.variants.map((v) =>
       v.files.filter((f) => f.lazy).map((f) => f.path),
     );
-    expect(lazy).toEqual([["data/a.pack", "data/b.pack"], []]);
+    const own = "data/farewell.txt";
+    expect(lazy).toEqual([[own, "data/a.pack", "data/b.pack"], [own]]);
   });
 
   it("fails when nothing matches", async () => {

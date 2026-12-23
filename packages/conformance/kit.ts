@@ -55,6 +55,7 @@ import {
   checkItem,
   checkRemoteSpec,
   CloseCodes,
+  distinctBytes,
   type ContextFile,
   type Diagnostic,
   type DocumentContext,
@@ -84,6 +85,8 @@ import {
   type Trigger,
   type Variant,
   validate,
+  variantCount,
+  variantsAt,
   workerFeatures,
   workersFor,
 } from "../protocol/index.ts";
@@ -294,6 +297,22 @@ const hintLabel = (label: unknown): string =>
       ? label.map((p) => String((p as { value?: unknown }).value ?? "")).join("")
       : "";
 
+/**
+ * What a reader downloads at the start and what comes only when a program needs it (D189), for each
+ * way to run that has lazy files; `undefined` for a package with none.
+ */
+function lazySizes(manifest: Manifest): string | undefined {
+  const size = (bytes: number) =>
+    bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} kB` : `${(bytes / 1e6).toFixed(1)} MB`;
+  const said = Array.from({ length: variantCount(manifest) }, (_, i) => {
+    const { bytes, runBytes } = distinctBytes(variantsAt(manifest, i));
+    return bytes === runBytes
+      ? []
+      : [`variant ${i}: ${size(runBytes)} at the start, lazy files of ${size(bytes - runBytes)}`];
+  }).flat();
+  return said.length > 0 ? said.join("; ") : undefined;
+}
+
 /** Output declarations without `replaces` and `parts` (D174), which only the manifest needs to carry. */
 const bare = (outputs: unknown): unknown =>
   Array.isArray(outputs)
@@ -482,7 +501,7 @@ export async function checkPackage(dir: string, options: KitOptions = {}): Promi
       note(`file ${path}`, false, "its sha256 differs from the manifest's");
     }
   }
-  if (filesOk) note("files", true);
+  if (filesOk) note("files", true, lazySizes(manifest));
   try {
     const grammar = JSON.parse(await readFile(join(dir, manifest.grammar.path), "utf8")) as {
       scopeName?: unknown;
