@@ -18,6 +18,7 @@ import { type Preload, PRELOADS } from "../data/preload.ts";
 import { type VariantOption, variantOption } from "../data/variant.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { freeze, own } from "../protocol/freeze.ts";
+import { type L10nFile, l10nSchema } from "../protocol/l10n.ts";
 import type { Manifest } from "../protocol/manifest.ts";
 import type { PageLimits } from "../protocol/remote.ts";
 import {
@@ -155,6 +156,13 @@ export interface ConfigureOptions {
   base?: string | URL;
   /** The site's own texts by language, a few words or a whole catalogue, over the shipped ones (D204). */
   messages?: Record<string, Omit<Catalogue, "$lang">>;
+  /**
+   * The site's own titles for what a language package declares (D205): by the package's id or an
+   * alias, then by language, in the shape of a package's `l10n` files. They lie over the package's
+   * translations and its manifest, key by key, on a page in that language or in a region of it. A
+   * later call adds to them. For the site's own packages alone.
+   */
+  titles?: Record<string, Record<string, L10nFile>>;
   /** The sandbox's settings (D105, D109): the switches' values, and `consent`. */
   sandbox?: SandboxOptions;
   /**
@@ -336,6 +344,8 @@ interface State {
   readonly variants: Readonly<Record<string, VariantOption>>;
   /** The catalogues in the order given. The translation module registers the ones it has not seen. */
   readonly messages: readonly Readonly<Catalogue>[];
+  /** What each call gave as `titles`, by package and language, in order. */
+  readonly titles: readonly Readonly<NonNullable<ConfigureOptions["titles"]>>[];
   readonly features: readonly SiteFeature[];
   readonly editorExtensions: readonly EditorExtensionsSource[];
 }
@@ -353,6 +363,7 @@ let now: State = Object.freeze({
   showRunTime: false,
   variants: Object.freeze(own({})),
   messages: Object.freeze([]),
+  titles: Object.freeze([]),
   features: Object.freeze([]),
   editorExtensions: Object.freeze([]),
 });
@@ -570,6 +581,7 @@ const frameDocumentSchema = freeze(
   func<FrameDocument>("a function that gives the text of a frame document"),
 );
 const messagesSchema = freeze(record(record(string())));
+const titlesSchema = freeze(record(record(l10nSchema(true))));
 const variantsSchema = freeze(record(variantOption));
 
 /** An id with a dot, so no built-in's is taken; `paidia.` is the framework's. */
@@ -706,6 +718,9 @@ export const SECTIONS: Readonly<Record<keyof ConfigureOptions, Section<unknown>>
     );
     return { messages: Object.freeze([...next.messages, ...catalogues]) };
   }),
+  titles: section(plain(titlesSchema), (given, next) => ({
+    titles: Object.freeze([...next.titles, given]),
+  })),
   features: section(
     (raw, path, before) =>
       Object.entries(plain(featuresSchema)(raw, path)).flatMap(([id, given]) => {
@@ -936,6 +951,15 @@ export function siteVariants({
   }
   return undefined;
 }
+
+/** What `configure({ titles })` says of a package, by its id or an alias (D205): the later call first. */
+export const siteTitles = ({
+  id,
+  aliases,
+}: Pick<Manifest, "id" | "aliases">): (readonly [lang: string, titles: L10nFile])[] =>
+  [...now.titles]
+    .reverse()
+    .flatMap((given) => [id, ...aliases].flatMap((name) => Object.entries(given[name] ?? {})));
 
 /** What the page set (D105, D111): a frozen snapshot, never the live values. */
 export interface Settings {

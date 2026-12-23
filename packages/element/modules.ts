@@ -373,6 +373,19 @@ export const MODULES = {
     entry: "kernel/catalogue-check.ts",
     reach: "page",
   },
+  titles: {
+    holds:
+      "a package's titles in the language of the page (D205): its file for that language, checked, and the site's own titles over it",
+    by: [
+      "a package with a file (`l10n`) for the page's language",
+      "a package that `configure({ titles })` names",
+      "a package from outside the site's sources: its titles are cleaned",
+    ],
+    loads: "mount",
+    needs: ["playground"],
+    entry: "kernel/titles-read.ts",
+    reach: "page",
+  },
   "highlight-translate": {
     holds: "the translator (D121): Oniguruma patterns to JavaScript expressions, `oniguruma-to-es`",
     by: [

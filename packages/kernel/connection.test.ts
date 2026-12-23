@@ -201,6 +201,7 @@ describe("a connection (D111)", () => {
       "preload",
       "remote",
       "shared",
+      "speak",
       "start",
       "state",
       "stop",

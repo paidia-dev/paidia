@@ -18,6 +18,8 @@
  * A connection of the page's engine refuses a foreign document in each of these paths
  * (`foreign-engine`): foreign code runs in an engine of its own (D109 row 7).
  *
+ * `speak(locale)` gives the package's titles in another language (D205, `titles.ts`).
+ *
  * The rest is in three groups: `package` (the catalogue's entry and what the reader downloads),
  * `admission` (the reader's admission of the document, alone) and `remote` (the site's remote and
  * the reader's agreement to send code there). Nothing in a connection is a port, a frame or a
@@ -73,6 +75,7 @@ import {
 } from "./engine/rows.ts";
 import type { Prepared } from "./engine/handle.ts";
 import { autorunGate, type Language, type Registry, registry } from "./registry.ts";
+import { titled } from "./titles.ts";
 
 /** A document's text going to the workers (LSP's text synchronisation). */
 export type DocumentSync =
@@ -121,6 +124,8 @@ export interface OpenOptions {
    * at the default sandbox, whatever the page's sandbox lowers.
    */
   trust?: Provenance;
+  /** The language the package's titles are in (D205); absent: the manifest's own. */
+  locale?: string | undefined;
   /** The document this connection syncs, by the URI the worker sees, or made from the manifest. */
   uri: string | ((manifest: Readonly<Manifest>) => string);
   /**
@@ -132,6 +137,8 @@ export interface OpenOptions {
 
 /** The package behind a connection: its entry in the catalogue, and what the reader downloads of it. */
 export interface PackageFacts extends Readonly<CatalogEntry> {
+  /** The manifest with its titles in the language of the connection (`speak`): the one that a page reads. */
+  readonly manifest: Manifest;
   /** The variant the reader would get, and its size in bytes with every role's workers. */
   readonly download: Readonly<{ variant: number; runtime: string; bytes: number }>;
   /** What the reader downloads for these roles, a file two workers list counted once (D113); nothing once all of it came ahead of a start (D175). */
@@ -144,6 +151,11 @@ export type RemoteFacts = Readonly<{ name: string; host: string }>;
 /** A page's handle on a package's engine. */
 export interface Connection extends Calls, Handshake {
   readonly package: PackageFacts;
+  /**
+   * Gives `package.manifest` its titles in another language (D205), or again in the same after the
+   * site gave titles of its own. Resolves once they are there; of two calls the later one counts.
+   */
+  speak(locale: string | undefined): Promise<void>;
   /** The reader's admission of this document (D115). `start`, `sync`, `initialize` and `call` ask it themselves. */
   readonly admission: {
     /** A run's admission, alone: refused with `foreign-code`; the reader's press is recorded as consent. */
@@ -393,7 +405,9 @@ export async function open(language: string, given: OpenOptions): Promise<Connec
   const chosen: Registry = foreign ? (line.foreign as Registry) : page;
   const l = chosen === page ? probe : await chosen.language(language);
   const uri = typeof options.uri === "string" ? options.uri : options.uri(l.manifest);
-  const connection = connect(l, chosen, uri, foreign, foreignPackage, line.admission);
+  // Read before there is a connection, so that a reader never sees a title change to their language.
+  const manifest = await titled(l, options.locale);
+  const connection = connect(l, manifest, chosen, uri, foreign, foreignPackage, line.admission);
   lines.set(connection, line);
   return connection;
 }
@@ -438,6 +452,7 @@ const ownEngine = (trust: Provenance | undefined) => trust === "foreign";
 
 function connect(
   l: Language,
+  titles: Manifest,
   holder: Registry,
   uri: string,
   foreign: boolean,
@@ -496,8 +511,13 @@ function connect(
   const owner: Owner = Object.freeze({ uri });
   /** What this connection serves, taken back when it closes. */
   const serves = new Set<Disposer>();
+  let manifest = titles;
+  /** The last call of `speak`. */
+  let spoken = {};
   const facts: PackageFacts = Object.freeze({
-    manifest: l.manifest,
+    get manifest() {
+      return manifest;
+    },
     build: l.build,
     base: l.base,
     grammar: l.grammar,
@@ -829,6 +849,12 @@ function connect(
     on,
     initialize,
     package: facts,
+    speak: async (locale) => {
+      const mine = {};
+      spoken = mine;
+      const next = await titled(l, locale);
+      if (spoken === mine) manifest = next;
+    },
     admission: admitting,
     remote,
     uri,

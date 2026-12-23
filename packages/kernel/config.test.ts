@@ -102,6 +102,7 @@ describe("the keys of configure (D134)", () => {
       "showRunTime",
       "variants",
       "messages",
+      "titles",
       "features",
       "editorExtensions",
     ]);
