@@ -116,6 +116,24 @@ describe("graph layout", () => {
     const svg = graphSvg(layout);
     expect(svg).toContain(">  x = 1</text>");
     expect(svg).toContain('xml:space="preserve"');
+    // However many lines a server sends, 50 are drawn, the last a sign that there are more (D194).
+    const label = (lines: number) => Array.from({ length: lines }, (_, i) => `l${i}`).join("\n");
+    const long = await layoutGraph({
+      nodes: [
+        { id: "a", label: label(50) },
+        { id: "b", label: label(1e6) },
+      ],
+      edges: [{ from: "a", to: "b", label: label(51) }],
+    });
+    const drawn = [
+      ...long.nodes.map((n) => nodeLines(n).lines),
+      ...long.edges.map((e) => edgeLines(e)),
+    ].map((lines) => [lines.length, lines.at(-1)?.text]);
+    expect(drawn).toEqual([
+      [50, "l49"],
+      [50, "…"],
+      [50, "…"],
+    ]);
   });
 
   it("lays out node ids that are names on Object.prototype, and drops characters XML forbids", async () => {

@@ -4,7 +4,7 @@
  * loaded on the first graph; `force` falls back to layered until a
  * language needs more. Sizes are estimated from the labels (a monospace
  * font), so this runs without a DOM. A line feed in a label starts a new line (D188): one line is
- * centred in its node, several start at its left, as code does.
+ * centred in its node, several start at its left, as code does. At most `MAX_LINES` are drawn (D194).
  *
  * Two things dagre does not do for us: its size leaves out edges routed
  * around the side (a rank-skipping edge can bend left of x = 0), so the
@@ -57,7 +57,13 @@ export interface LabelLine {
   y: number;
 }
 
-const linesOf = (label: string): string[] => label.split(/\r?\n/);
+/** The lines of a label that are drawn: one element each, however many a server sends. */
+const MAX_LINES = 50;
+
+const linesOf = (label: string): string[] => {
+  const lines = label.split(/\r?\n/, MAX_LINES + 1);
+  return lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES - 1), "…"] : lines;
+};
 const sizeOf = (label: string) => {
   const lines = linesOf(label);
   return {
