@@ -225,6 +225,11 @@ templates import by path.
   writes are sent at once, so a program that prints and then hangs has shown its last lines, and
   a program that prints much is sent in one message each 40 ms, however fast it writes. The page
   shows one text, wherever the writes were cut. The items a run returns come after those.
+- **`print` and `emit` give `false` once the run is over**: after Stop, past the most a run may send, after
+  an item that does not fit. They never throw, as a runtime that is left in the middle of a write may not
+  run again. End the program at `false`. A system call that writes answers `EPIPE`, as for a closed pipe; a
+  callback that may throw throws. A program that prints on has a second, then the worker is restarted,
+  and with it whatever another playground runs there (`docs/protocol.md` §4.4).
 - Each `emit` is one message, or several for a text too long for one: past 1000 a second for a
   run they wait, and past 16 MiB waiting the run fails. So does a run of more than 20,000
   items, 524,288 lines or 32 Mi characters in all, replaced items counted too (`docs/protocol.md` §4.5). What a program

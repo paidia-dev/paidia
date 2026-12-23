@@ -229,6 +229,8 @@ export async function execServer(
     const diagnostics: Diagnostic[] = [];
     let produced = 0;
     let stopped = false;
+    /** Whether the run goes on: a program of one that is over is ended. */
+    let goesOn = true;
     for (const [index, step] of steps.entries()) {
       ctx.step(step.name);
       const last = index === steps.length - 1;
@@ -258,7 +260,7 @@ export async function execServer(
             kind: "text/x-ansi",
             data: { stream, text },
           };
-          ctx.emit([item]);
+          goesOn = ctx.emit([item]);
         }
       };
       let truncated = false;
@@ -277,7 +279,7 @@ export async function execServer(
           }
           shown[stream] += text;
           flush(false);
-          return true;
+          return goesOn;
         },
       }).catch((error: unknown) => {
         shown.stderr += `${step.name}: ${error instanceof Error ? error.message : String(error)}\n`;
@@ -295,7 +297,7 @@ export async function execServer(
           ctx.emit([{ kind: "text/plain", data: `${step.name}: exit status ${finished.code}\n` }]);
         break;
       }
-      if (ctx.signal.aborted) break;
+      if (!goesOn || ctx.signal.aborted) break;
     }
     if (diagnostics.length > 0)
       ctx.emit([

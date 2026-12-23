@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { Worker } from "node:worker_threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type Item, METHOD } from "../protocol/index.ts";
 import { type ProduceContext, serve } from "./index.ts";
 
 const uri = "playground:///a.toy";
@@ -65,7 +66,7 @@ describe("print", () => {
   };
 
   it("sends each write at once while they are few, then one message each 40 ms", async () => {
-    let print: ProduceContext["print"] = () => {};
+    let print: ProduceContext["print"] = () => true;
     const run = running((ctx) => {
       many(ctx);
       print = ctx.print;
@@ -131,7 +132,7 @@ describe("print", () => {
     ]);
   });
 
-  it("sends what waits before an error, and nothing after a cancel", async () => {
+  it("sends what waits before an error", async () => {
     const failed = running(async (ctx) => {
       many(ctx);
       ctx.print("stderr", "last words");
@@ -139,19 +140,56 @@ describe("print", () => {
     });
     await vi.advanceTimersByTimeAsync(0);
     expect(failed.said().slice(500)).toEqual(["stderr:last words", "error"]);
+  });
 
-    let print: ProduceContext["print"] = () => {};
-    const cancelled = running((ctx) => {
+  // A runtime that calls them from the middle of its own code is left half way by an error (D186).
+  it("throws nothing once the run is over, sends no more of it and says so", async () => {
+    let ctx = {} as ProduceContext;
+    const { runItems, runLines } = METHOD.produce.limits;
+    const text = (data: string): Item => ({ kind: "text/plain", data });
+    const over = () => {
+      ctx.step("late");
+      return [ctx.print("stdout", "late"), ctx.emit([text("late")])];
+    };
+
+    const cancelled = running(async (given) => {
+      ctx = given;
       many(ctx);
-      ctx.print("stdout", "unsent");
-      print = ctx.print;
-      return new Promise((_, reject) => ctx.signal.addEventListener("abort", reject));
+      expect(ctx.print("stdout", "unsent")).toBe(true);
+      await new Promise((resolve) => ctx.signal.addEventListener("abort", resolve));
+      expect(over()).toEqual([false, false]);
+      return "ok";
     });
     await vi.advanceTimersByTimeAsync(0);
     cancelled.send({ method: "$/cancelRequest", params: { id: 2 } });
     await vi.advanceTimersByTimeAsync(100);
     expect(cancelled.said().slice(500)).toEqual(["error"]);
-    expect(() => print("stdout", "late")).toThrow();
+
+    const answered = running(async (given) => {
+      ctx = given;
+      return "ok";
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(over()).toEqual([false, false]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(answered.said()).toEqual(["answer"]);
+
+    // The host ends the run by the message that goes past the bound, so that one is sent.
+    const loops: ((ctx: ProduceContext) => boolean[])[] = [
+      ({ print }) => [print("stdout", "\n".repeat(runLines)), print("stdout", "\n")],
+      ({ emit }) => [emit(Array(runItems).fill(text("x"))), emit([text("x")])],
+    ];
+    for (const loop of loops) {
+      const long = running(async (given) => {
+        ctx = given;
+        expect(loop(ctx)).toEqual([true, false]);
+        expect(over()).toEqual([false, false]);
+        return "ok";
+      });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(long.said()).toHaveLength(3);
+      expect(long.said().at(-1)).toBe("error");
+    }
   });
 
   it("keeps the first half of a surrogate pair until the second comes, or the run ends", async () => {

@@ -1,5 +1,12 @@
 # Migrating
 
+## `print` and `emit` after the end of a run (D186)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `ctx.emit()` and `ctx.print()` of `serve()` threw once the host had cancelled the run | they give `false` once the run is over, and never throw. A worker that relied on the error to end its program reads the value: `if (!ctx.print("stdout", text)) throw new Error("the run is over")`, or `EPIPE` from the system call that writes. Between two parts of the work, `ctx.signal.throwIfAborted()` | none |
+| `ctx.step()` threw once the host had cancelled the run | it does nothing then | none: `ctx.signal.throwIfAborted()` before it |
+
 ## The language server comes with the editor (D178)
 
 | Before | Now | `sed` |

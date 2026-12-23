@@ -38,6 +38,7 @@ import {
   isNotification,
   isRequest,
   isResponse,
+  linesIn,
   MAX_CHECKING_RANGES,
   MAX_FEATURES,
   MAX_INPUT_PROMPT_LENGTH,
@@ -181,11 +182,15 @@ export interface ProduceContext {
    * points, outside escape sequences, each ANSI piece in the style of its cut. An item that does not
    * fit, or is too long and cannot be cut (one with an `id`, a `ref` or `actions`, or of another
    * kind), ends the run: the items before it are sent, nothing from it on, and the run's answer is
-   * the error that names it. The items a run returns are judged the same way. `emit` never throws
-   * for that, so it is safe in a runtime's output callback; it throws only once the host has
-   * cancelled the run.
+   * the error that names it. The items a run returns are judged the same way.
+   *
+   * Gives whether the run goes on. `false`: it is over, and nothing of it is sent any more. The host
+   * cancelled it, an item ended it, it sent more than a run may (§4.5), or it has answered. It never
+   * throws, so it is safe in a runtime's output callback. End the program at `false`: a system call
+   * that writes answers `EPIPE`, as for a closed pipe; a callback that may throw throws. After a
+   * cancel or too much output the host waits a second, then restarts the worker (§4.4).
    */
-  emit(items: Item[]): void;
+  emit(items: Item[]): boolean;
   /**
    * What the program prints, on one of its streams: call it at each write, as it comes. A run's
    * first writes are sent at once, so a program that prints and then never yields has shown what it
@@ -193,17 +198,19 @@ export interface ProduceContext {
    * the last is lost if it hangs. All of it comes before what `emit` sends next, a `step`, an
    * `input` that asks, and the run's answer or error. The host shows it as one text, wherever the
    * writes were cut (docs/protocol.md §5.3), an item for each change of stream: a run may have
-   * 20,000 (§4.5). Like `emit`, it throws only once the host has cancelled the run; what it is given
-   * after the run's answer, the host drops.
+   * 20,000 (§4.5). Like `emit`, it never throws, and gives `false` once the run is over.
    */
-  print(stream: "stdout" | "stderr", text: string): void;
+  print(stream: "stdout" | "stderr", text: string): boolean;
   /**
    * A step of the request begins, named as the reader would name it ("the
    * phrase at line 3"): the host's time limit applies to each step, and a
-   * timeout names the step (`playground/progress`, D57).
+   * timeout names the step (`playground/progress`, D57). Nothing once the run is over.
    */
   step(name: string): void;
-  /** Aborted when the host cancels the request. */
+  /**
+   * Aborted when the host cancels the request: end the program then. `signal.throwIfAborted()` does
+   * it between two parts of the work.
+   */
   signal: AbortSignal;
   /**
    * The next line of the program's input, without its line feed, or `null` at the end. A run whose
@@ -399,13 +406,22 @@ const ROWS: ReadonlyMap<string, Method> = /* @__PURE__ */ new Map(
   Object.values<Method>(METHOD).map((row) => [row.name, row]),
 );
 
+/** What a run may still send, counted as the host counts it (docs/protocol.md §4.5). */
+interface Left {
+  items: number;
+  lines: number;
+  length: number;
+}
+
 /** What a request's handler has beside its parameters. */
 interface Run {
   /** The request's id, as the host gave it. */
   readonly id: Id;
   readonly signal: AbortSignal;
-  emit(items: Item[]): void;
-  print(stream: Stream, text: string): void;
+  /** What it may still send. */
+  readonly left: Left;
+  emit(items: Item[]): boolean;
+  print(stream: Stream, text: string): boolean;
   step(name: string): void;
   /** Sends what the run has printed, before it asks the reader. */
   flush(): void;
@@ -598,13 +614,33 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     endpoint.post(encode(message.method, message));
 
   /**
+   * Sends one message of a run's items; whether the run may send more. The message that goes past
+   * what the host takes is sent too: by it the host knows, and ends the run (docs/plan.md D186).
+   */
+  const say = (
+    { id: request, left }: Run,
+    items: readonly Item[],
+    text = JSON.stringify(notification(METHOD.items.name, { request, items })),
+  ): boolean => {
+    endpoint.post(text);
+    left.items -= items.length;
+    left.lines -= linesIn(items);
+    left.length -= text.length;
+    return left.items >= 0 && left.lines >= 0 && left.length >= 0;
+  };
+  /** The error of a run that sent more than it may. */
+  const tooLong = () =>
+    new RpcError(ErrorCodes.InternalError, `${METHOD.items.name}: more than one run may send`);
+
+  /**
    * Sends a run's items (`ctx.emit`, and an answer's too long for its message): checked by the row
    * of `playground/items`, in as many messages as they need, each item cut into `pieces` where it
-   * must be. The error that ends the run if one does not fit or cannot be cut: the items before it
-   * are sent, nothing from it on.
+   * must be. The error that ends the run if one does not fit, cannot be cut or is more than the run
+   * may send: the items before it are sent, nothing from it on.
    */
-  const stream = (request: Id, items: readonly Item[]): RpcError | undefined => {
+  const stream = (run: Run, items: readonly Item[]): RpcError | undefined => {
     const name = METHOD.items.name;
+    const { id: request } = run;
     const wrong = unfit(METHOD.items, METHOD.items.params, { request, items });
     const misfit =
       wrong === undefined
@@ -623,16 +659,13 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
           );
     if (sent.length === 0) return ended;
     const whole = JSON.stringify(notification(name, { request, items: sent }));
-    if (whole.length <= MAX_MESSAGE_LENGTH) {
-      endpoint.post(whole);
-      return ended;
-    }
+    if (whole.length <= MAX_MESSAGE_LENGTH) return say(run, sent, whole) ? ended : tooLong();
     const frame = JSON.stringify(notification(name, { request, items: [] })).length;
     let batch: Item[] = [];
     let length = frame;
+    let more = true;
     const flush = () => {
-      if (batch.length > 0)
-        endpoint.post(JSON.stringify(notification(name, { request, items: batch })));
+      if (batch.length > 0) more = say(run, batch);
       batch = [];
       length = frame;
     };
@@ -647,23 +680,24 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         );
       }
       if (length + size > MAX_MESSAGE_LENGTH) flush();
+      if (!more) return tooLong();
       batch.push(piece);
       length += size;
     }
     flush();
-    return ended;
+    return more ? ended : tooLong();
   };
-  /** Says that a run begins, before it computes: the host then knows which runs have begun (D180). */
-  const begins = (request: Id) => send(notification(METHOD.items.name, { request, items: [] }));
   /** Settles once no run of an output of `inTurn` is under way or waits. */
   let last: Promise<unknown> = Promise.resolve();
   /**
    * Computes a run of `output`: at once, or in its turn (D184), and then the run is not begun until
    * then, so an interrupt is for the one that computes. One stopped while it waits never begins.
    */
-  const compute = <T>(output: string, { id, signal }: Run, work: () => T | Promise<T>) => {
+  const compute = <T>(output: string, run: Run, work: () => T | Promise<T>) => {
+    const { id, signal } = run;
     const starts = async (): Promise<T> => {
-      begins(id);
+      // Before it computes: the host then knows which runs have begun (D180).
+      say(run, []);
       return work();
     };
     if (!server.inTurn?.includes(output)) return starts();
@@ -940,41 +974,54 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     if (row && handling) {
       const misfit = fits(row, handling, params);
       if (misfit !== undefined) throw new RpcError(ErrorCodes.InvalidParams, misfit);
+      const { runItems = Infinity, runLines = Infinity, runLength = Infinity } = row.limits ?? {};
+      const left: Left = { items: runItems, lines: runLines, length: runLength };
       /** What ended the run from inside `emit`: its answer, once the handler returns. */
       let ended: RpcError | undefined;
+      let answered = false;
+      /** Whether the host still takes what the run says. */
+      const goesOn = () => !signal.aborted && ended === undefined && !answered;
       const prints = printer((items) => {
-        ended ??= stream(id, items);
+        ended ??= stream(run, items);
       });
       signal.addEventListener("abort", prints.drop, { once: true });
       const run: Run = {
         id,
         signal,
+        left,
+        // They never throw: a runtime whose output callback throws may be left half way (D186).
         emit: (items) => {
-          if (signal.aborted) throw new Cancelled();
+          if (!goesOn()) return false;
           prints.flush();
-          ended ??= stream(id, items);
+          ended ??= stream(run, items);
+          return goesOn();
         },
         print: (to, text) => {
-          if (signal.aborted) throw new Cancelled();
-          prints.print(to, text);
+          if (goesOn()) prints.print(to, text);
+          return goesOn();
         },
         flush: prints.flush,
         step: (name) => {
-          if (signal.aborted) throw new Cancelled();
+          if (!goesOn()) return;
           prints.flush();
           send(notification(METHOD.progress.name, { request: id, step: name.slice(0, 200) }));
         },
+      };
+      /** The handler is done: what it printed goes out, and what ended the run before is its answer. */
+      const close = () => {
+        prints.flush();
+        answered = true;
+        return ended;
       };
       // An answer the host would refuse goes out as an error that says why (docs/protocol.md §4.5).
       let answer: unknown;
       try {
         answer = await handling.handle(params as never, run);
-        prints.flush();
       } catch (error) {
-        prints.flush();
-        throw ended ?? error;
+        throw close() ?? error;
       }
-      if (ended) throw ended;
+      const over = close();
+      if (over) throw over;
       const wrong = row.result && unfit(row, row.result, answer);
       // A run's items in its answer go as emitted ones do where they must: streamed before it,
       // when one does not fit or the answer is too long for a message.
@@ -985,7 +1032,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         unfit(row, row.result as Schema<unknown>, { ...(answer as object), items: [] }) ===
           undefined
       ) {
-        const error = stream(id, items);
+        const error = stream(run, items);
         if (error) throw error;
         return { ...(answer as object), items: [] };
       }
