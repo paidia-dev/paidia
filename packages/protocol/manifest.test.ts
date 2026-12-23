@@ -26,6 +26,8 @@ describe("manifest", () => {
     // Newer packages load: unknown keys are ignored.
     expect(check({ ...toyManifest(), future: { anything: 1 } })).toBe("ok");
     expect(check({ ...toyManifest(), editor: { wordChars: "-'?" } })).toBe("ok");
+    const typed = { quotes: ['"', "'"], indentAfter: [":", "of object"] };
+    expect(check({ ...toyManifest(), editor: typed })).toBe("ok");
     expect(check({ ...toyManifest(), id: "toy-two", languageId: "toy" })).toBe("ok");
     expect(check({ ...toyManifest(), license: "NOASSERTION" })).toBe("ok");
   });
@@ -273,6 +275,22 @@ describe("manifest", () => {
     ],
     ["a short hash", (m: Loose) => (m.workers[0].variants[0].files[0].hash = "ab"), "hash"],
     ["letters as word characters", (m: Loose) => (m.editor = { wordChars: "-a" }), "wordChars"],
+    [
+      "a quote among the brackets",
+      (m: Loose) => (m.editor = { brackets: [["'", "'"]] }),
+      "editor.brackets: ' closes itself, so it is no bracket: list it in editor.quotes",
+    ],
+    [
+      "a quote of two characters",
+      (m: Loose) => (m.editor = { quotes: ["''"] }),
+      "editor.quotes[0]",
+    ],
+    [
+      "an indentAfter that ends in a space",
+      (m: Loose) => (m.editor = { indentAfter: ["do "] }),
+      "editor.indentAfter[0]",
+    ],
+    ["the editor's module", (m: Loose) => (m.editor = { module: "a.js" }), "editor.module is gone"],
     ["a space as a word character", (m: Loose) => (m.editor = { wordChars: "- " }), "wordChars"],
     [
       "a probe it does not know",

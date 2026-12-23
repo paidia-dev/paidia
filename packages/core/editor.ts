@@ -91,7 +91,7 @@ import {
 import { Tag, tagHighlighter } from "@lezer/highlight";
 import type { RemovedLine } from "../data/diff-fence.ts";
 import type { Marker } from "../data/fence.ts";
-import type { Diagnostic, Position, Range } from "../protocol/index.ts";
+import type { Diagnostic, Manifest, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
 import { codeEndOf, fixedCells, fixedLines, tailExtension } from "./editor/fixed.ts";
@@ -530,7 +530,8 @@ export interface EditorOptions {
   /** The package's highlighting: its highlighter and grammar name. */
   highlighter: Highlighter;
   language: string;
-  indent?: string;
+  /** How the language is typed: the manifest's `editor`, whole (D9). */
+  syntax?: Manifest["editor"] | undefined;
   readOnly?: boolean;
   /**
    * Each key pressed in the editor, before the editor's own keys: `true` when it pressed a
@@ -568,11 +569,6 @@ export interface EditorOptions {
   keymap?: Keymap;
   /** Long lines wrap instead of scrolling (D170). An editor that always wraps them ignores it. */
   wrap?: boolean;
-  /**
-   * Characters of a word besides letters, digits and `_` (the manifest's
-   * `editor.wordChars`): completion filters by the word at the cursor.
-   */
-  wordChars?: string;
   /** Why no language server answers now, for Ctrl/Cmd+I to say (default: `nothingYet`). */
   unavailable?: () => MessageKey;
   /**
@@ -839,6 +835,17 @@ function keptPlace(host: HTMLElement): Kept | undefined {
   return { scroller, line, at: line < 0 ? bottom : at };
 }
 
+/** The manifest's `editor` as CodeMirror takes it: the step of an indent, and the characters of a word. */
+export function syntaxExtension({
+  indentUnit: step,
+  wordChars,
+}: NonNullable<Manifest["editor"]> = {}): Extension {
+  return [
+    indentUnit.of(step ?? "  "),
+    wordChars ? EditorState.languageData.of(() => [{ wordChars }]) : [],
+  ];
+}
+
 export function createEditor(options: EditorOptions): Editor {
   const root = options.host.shadowRoot ?? options.host.attachShadow({ mode: "open" });
   // The element that holds this editor is the one whose `unstyled` attribute drops the default look.
@@ -941,10 +948,7 @@ export function createEditor(options: EditorOptions): Editor {
         closeBrackets(),
         autocompletion(),
         justTyped,
-        indentUnit.of(options.indent ?? "  "),
-        options.wordChars
-          ? EditorState.languageData.of(() => [{ wordChars: options.wordChars }])
-          : [],
+        syntaxExtension(options.syntax),
         textmate(options.highlighter, options.language),
         problemsExtension({
           start: numbering,

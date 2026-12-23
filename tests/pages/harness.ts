@@ -277,7 +277,7 @@ const harness = {
       doc: text,
       highlighter: new Highlighter([grammar], { translate }),
       language: grammar.name,
-      ...(engine.manifest.editor?.wordChars ? { wordChars: engine.manifest.editor.wordChars } : {}),
+      syntax: engine.manifest.editor,
       // Run's key runs the engine here; no other control has a key on this page.
       onKey: (event) => {
         if (controlOf(event) !== "run") return false;

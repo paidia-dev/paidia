@@ -21,6 +21,16 @@ These hold for a worker on `serve()`.
 | `inTurn` with live outputs too, or with every output | `sideBySide` with the outputs that `inTurn` did not name; `[]` if there are none | none |
 | no `inTurn`: runs were under way at the same time | `sideBySide: ["run"]`, if each run has a state of its own | none |
 
+## How a language is typed (D9)
+
+These hold for the `editor` of a manifest.
+
+| Before | Now | `sed` |
+|---|---|---|
+| a quote among the pairs of `brackets`: `["\"", "\""]` | its character in `quotes`: `"quotes": ["\"", "'"]`. Without `quotes` it is `"` alone | none |
+| `module`, which nothing loaded | gone, and refused | none: delete it |
+| `createEditor({ indent, wordChars })` of `@paidia/core` | `createEditor({ syntax: { indentUnit, wordChars } })`: the manifest's `editor`, whole | none |
+
 ## Words of a later version (D209)
 
 | Before | Now | `sed` |

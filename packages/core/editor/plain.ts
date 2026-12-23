@@ -386,7 +386,7 @@ export function createPlainEditor(options: PlainOptions): PlainEditor {
 
   /** Tab: the indent unit at the caret, or in front of each selected line; Shift+Tab takes one away. */
   function indent(back: boolean): void {
-    const unit = options.indent ?? "  ";
+    const unit = options.syntax?.indentUnit ?? "  ";
     const text = field.value;
     const { selectionStart: from, selectionEnd: to } = field;
     const multi = text.slice(from, to).includes("\n");

@@ -372,6 +372,39 @@ export type OutputGroup = Infer<typeof outputGroup>;
 
 const bracketPair = tuple([string({ maxLength: 8 }), string({ maxLength: 8 })]);
 
+/** How the language is typed: what the editor's keys go by. All of it is plain text, and never a pattern. */
+export const editorSyntax = object({
+  comments: optional(
+    object({ line: optional(string({ maxLength: 8 })), block: optional(bracketPair) }),
+  ),
+  /** What opens and what closes; absent, `()`, `[]` and `{}`. */
+  brackets: optional(array(bracketPair)),
+  /** The characters that close what they open; absent, `"`. */
+  quotes: optional(array(string({ pattern: /^[^\sA-Za-z0-9_]$/ }), { maxItems: 8, unique: true })),
+  /** The ends of a line after which the next is one unit further in, as after an opening bracket. */
+  indentAfter: optional(
+    array(string({ maxLength: 16, pattern: /^\S(.*\S)?$/ }), { maxItems: 32, unique: true }),
+  ),
+  indentUnit: optional(string({ pattern: /^( {1,8}|\t)$/ })),
+  /**
+   * Characters that belong to a word besides letters, digits and `_`
+   * (Koka's `-'?`, OCaml's `'`): the word at the cursor, which
+   * completion filters by, and word motions.
+   */
+  wordChars: optional(string({ maxLength: 16, pattern: /^[^\sA-Za-z0-9_]+$/ })),
+});
+
+/** What only an author hears of `editor`: a pair that is no bracket, and the field that is gone (D9). */
+function editorProblem({ editor }: Manifest): string | undefined {
+  if (!editor) return undefined;
+  if ("module" in editor)
+    return "editor.module is gone: the grammar colours, and brackets, quotes and indentAfter say how the language is typed";
+  const quote = editor.brackets?.find(([open, close]) => open === close)?.[0];
+  return quote === undefined
+    ? undefined
+    : `editor.brackets: ${quote} closes itself, so it is no bracket: list it in editor.quotes`;
+}
+
 /** A manifest without what only its author is told (`manifestSchema`): what a host reads one by. */
 const written = refine(
   object({
@@ -410,23 +443,7 @@ const written = refine(
         }),
       ),
     }),
-    editor: optional(
-      object({
-        comments: optional(
-          object({ line: optional(string({ maxLength: 8 })), block: optional(bracketPair) }),
-        ),
-        brackets: optional(array(bracketPair)),
-        indentUnit: optional(string({ pattern: /^( {1,8}|\t)$/ })),
-        /**
-         * Characters that belong to a word besides letters, digits and `_`
-         * (Koka's `-'?`, OCaml's `'`): the word at the cursor, which
-         * completion filters by, and word motions.
-         */
-        wordChars: optional(string({ maxLength: 16, pattern: /^[^\sA-Za-z0-9_]+$/ })),
-        /** A CodeMirror LanguageSupport module that replaces the grammar in the editor. */
-        module: optional(packagePath),
-      }),
-    ),
+    editor: optional(editorSyntax),
     /** How the host builds the document the package sees (docs/protocol.md §4.2). */
     document: optional(
       object({
@@ -569,13 +586,14 @@ function testsProblem({ outputs }: Manifest): string | undefined {
 
 /**
  * A manifest as a package must be written (D2): every word one that this version knows, and the
- * parts, groups and tests such that they hold together (`arrangementProblem`, D174, D193).
+ * parts, groups and tests such that they hold together (`arrangementProblem`, D174, D193), and `editor`
+ * without what is no part of it (D9).
  * `assemble`, the conformance kit and the build tools refuse a package against it, so that its author
  * hears of a misspelt word. Marked pure: no page checks a package so, and none downloads it.
  */
 export const manifestSchema: Schema<Manifest> = /* @__PURE__ */ refine(
   written,
-  (m) => testsProblem(m) ?? arrangementProblem(m),
+  (m) => editorProblem(m) ?? testsProblem(m) ?? arrangementProblem(m),
 );
 
 /** What the reader would download for a variant, compressed. */

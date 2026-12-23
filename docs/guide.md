@@ -432,6 +432,13 @@ alternative does not: put it first, or in a rule of its own, where the language 
 was and prints that it did not compile). `paidia check` fails a compiled form that is stale or
 differs.
 
+### How it is typed
+
+`editor` in the manifest says how the language is typed: `comments` (`{ "line": "#" }`, a pair in `block`),
+`brackets` (pairs: `[["(", ")"], ["{", "}"]]`), `quotes` (the characters that close what they open; without it `"`
+alone, so list `'` only where a string has it, and not where it is a type variable or a list's quote),
+`indentAfter` (the ends of a line after which the next one is indented: `[":"]`) and `indentUnit`.
+
 ### Word characters
 
 `editor.wordChars` in the manifest lists the characters a word has besides letters, digits and

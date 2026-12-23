@@ -653,8 +653,7 @@ async function makeEditor(me: Parts, host: HTMLElement): Promise<void> {
     ...(options.wrap === true ? { wrap: true } : {}),
     ...(options.label === undefined ? {} : { label: options.label }),
     name: l.manifest.name,
-    ...(l.manifest.editor?.indentUnit ? { indent: l.manifest.editor.indentUnit } : {}),
-    ...(l.manifest.editor?.wordChars ? { wordChars: l.manifest.editor.wordChars } : {}),
+    syntax: l.manifest.editor,
     unavailable: () => unavailable(me.state.current),
     onKey: keyPresser(me.model),
     ...(options.start === "focus"
