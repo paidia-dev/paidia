@@ -21,16 +21,7 @@ test.use({ viewport: { width: 1280, height: 1400 } });
 const rgb = (value: string) => `rgb(${hex(value).join(", ")})`;
 
 /** The playgrounds of static.html. */
-const FORMS = [
-  "wrap",
-  "attached",
-  "classed",
-  "bare",
-  "trail",
-  "attached-bare",
-  "long",
-  "attached-long",
-];
+const FORMS = ["wrap", "classed", "bare", "trail", "long"];
 const AFTER = FORMS.map((id) => `after-${id}`);
 
 test.describe("with scripts off", () => {
@@ -42,7 +33,6 @@ test.describe("with scripts off", () => {
     await page.goto(`${FULL}/static.html`);
     for (const [selector, text] of [
       ["#wrap pre", 'echo "static one"'],
-      ["#attached-pre", 'echo "static two"'],
       ["#classed pre", 'echo "static three"'],
       ["#bare pre", 'echo "static four"'],
     ] as const) {
@@ -57,22 +47,11 @@ test.describe("with scripts off", () => {
       (await page.locator(selector).boundingBox())?.height ?? 0;
     expect((await box("#wrap")) - (await box("#wrap pre"))).toBeGreaterThanOrEqual(40);
     expect((await box("#bare")) - (await box("#bare pre"))).toBeLessThan(2);
-    // So has a bare attached block; with a frame or not, its text has the size of the wrap's.
-    const look = (selector: string, property: string) =>
-      page.locator(selector).evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), property);
-    expect(await look("#attached-bare-pre", "border-top-width")).toBe("0px");
-    for (const id of ["attached", "attached-bare"])
-      expect(await look(`#${id}-pre code`, "font-size")).toBe(
-        await look("#wrap pre code", "font-size"),
-      );
     // The code's tokens have their colours, with no preset too (one under a preset: below).
     const keyword = TOKENS.find((t) => t.name === "token-keyword")?.light as string;
     await expect(page.locator("#classed .pg-t-keyword")).toHaveCSS("color", rgb(keyword));
     // The page's other code keeps the colour the site gives it, in an earlier layer too.
     await expect(page.locator("#site-pre .pg-t-keyword")).toHaveCSS("color", "rgb(9, 9, 9)");
-    // The element that attached to a block draws nothing of its own, and the block is shown.
-    expect(await box("#attached")).toBe(0);
-    expect(await box("#attached-pre")).toBeGreaterThan(70);
   });
 });
 
@@ -160,8 +139,7 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
     () => (window as unknown as { tops: Record<string, number[]> }).tops,
   );
   // One position each: every frame, before and after the mount, had the paragraph in the same place.
-  for (const id of ["attached", "classed"])
-    await expect(page.locator(`#${id} [role="tabpanel"]`)).toBeVisible();
+  await expect(page.locator('#classed [role="tabpanel"]')).toBeVisible();
   for (const id of AFTER) expect(seen[id], `${id}: ${JSON.stringify(seen[id])}`).toHaveLength(1);
   if (browserName === "chromium") {
     const shift = await page.evaluate(() => (window as unknown as { shift: number }).shift);
@@ -170,7 +148,6 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
   }
   // The page's blocks are untouched: the light DOM of the wrap form still holds its text.
   await expect(page.locator("#wrap > pre > code")).toHaveText(/static one/);
-  expect(await page.locator("#attached-pre").count()).toBe(1);
 });
 
 test("the live editor shows each form's code, and a class names the language", async ({ page }) => {
@@ -189,12 +166,8 @@ test("the live editor shows each form's code, and a class names the language", a
       () => (document.getElementById("trail") as never as { value: string }).value,
     ),
   ).toBe('echo "trail"\n');
-  await expect(page.locator("#attached .cm-content")).toContainText('echo "static two"');
   await expect(page.locator("#classed .cm-content")).toContainText('echo "static three"');
   await expect(page.locator("#classed .pg-language")).toHaveText("Echo");
-  // The attached block is replaced by the element, never edited.
-  await expect(page.locator("#attached-pre")).toBeHidden();
-  expect(await page.locator("#attached-pre").textContent()).toContain('echo "static two"');
 });
 
 test("an element never changes the page's nodes", async ({ page }) => {
@@ -205,7 +178,6 @@ test("an element never changes the page's nodes", async ({ page }) => {
   await page.keyboard.type(" typed");
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => document.getElementById("wrap")?.innerHTML)).toBe(before);
-  expect(await page.evaluate(() => document.getElementById("attached")?.childNodes.length)).toBe(0);
 });
 
 test("data-upgrade wraps a block and takes only what the allowlist names", async ({ page }) => {
@@ -551,14 +523,13 @@ test("a page under idiomorph keeps the reader's edits, takes the site's new text
 /** When a page is read: with scripts off; mounted, the code drawn by the view; with the editors. */
 type Phase = "before" | "mounted" | "after";
 
-/** The height of each playground of the page: an attached one's, until it mounts, is its block's. */
+/** The height of each playground of the page. */
 const readHeights = (page: Page) =>
   page.evaluate(() =>
     Object.fromEntries(
       [...document.querySelectorAll("paidia-playground")].map((e) => [
         e.id,
-        e.getBoundingClientRect().height ||
-          (e.previousElementSibling?.getBoundingClientRect().height ?? 0),
+        e.getBoundingClientRect().height,
       ]),
     ),
   );
@@ -685,7 +656,6 @@ test("wrapped code breaks at the same places with scripts off, before the editor
     "wrap-basic",
     "wrap-cell",
     "wrap-unnumbered",
-    "wrap-attached",
     // A note wider than the box and a hidden line change neither (D182).
     "wrap-noted",
   ];
@@ -1134,21 +1104,13 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
   test("under a preset: its ground, text, radius and code font in every phase (D83)", {
     tag: "@cross-browser",
   }, async ({ browser }) => {
-    const ids = ["theme-full", "theme-plain", "theme-attached"];
+    const ids = ["theme-full", "theme-plain"];
     const seen = await phases(browser, 800, "static-theme.html", async (page, phase) => {
       const looks: Record<string, Record<string, string>> = {};
       for (const id of ids) {
-        // An attached block is its own frame until the element mounts.
-        const block = page.locator(`#${id}-pre`);
-        const attached = (await block.count()) > 0;
-        const frame =
-          phase !== "before"
-            ? page.locator(`#${id} .pg`).first()
-            : attached
-              ? block
-              : page.locator(`#${id}`);
+        const frame = page.locator(phase === "before" ? `#${id}` : `#${id} .pg`).first();
         const code = {
-          before: attached ? block : page.locator(`#${id} > pre`),
+          before: page.locator(`#${id} > pre`),
           mounted: page.locator(`#${id} .pg-editor > .pg-static`),
           after: page.locator(`#${id}`).locator(".cm-content, textarea"),
         }[phase];

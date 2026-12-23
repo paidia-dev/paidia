@@ -2,9 +2,9 @@
  * The playgrounds of a built page, read from its HTML as the element reads them in the browser
  * (`packages/element/early.ts`; docs/plan.md D176): what `precompute` and `annotate` run.
  *
- * - **Code**: the element's own `<pre>`, else with `attach` the `<pre>` just before it, exact but
- *   for one last line break; else `<template data-code>`; else its text without the children that
- *   fill a slot. The last two are dedented. With `diff`, the text after the change (D90).
+ * - **Code**: the element's own `<pre>`, exact but for one last line break; else `<template
+ *   data-code>`; else its text without the children that fill a slot. The last two are dedented.
+ *   With `diff`, the text after the change (D90).
  * - **Language**: the attribute `language`, else the class `language-x` of that `<pre>`.
  * - **Beside the code**: `data-setup`, `data-prelude`, `data-tests` and `data-stdin` templates,
  *   `argv`, and with the attribute `notes` the `data-after` and `data-file` ones (D96).
@@ -247,13 +247,8 @@ function languageClass(pre: ElementNode): string | undefined {
 /** The attributes whose values the build uses. */
 const USED = ["argv", "depends-on", "id", "language", "scope", "session"];
 
-/** One element, `before` the element that comes just before it. */
-function playground(
-  host: ElementNode,
-  before: ElementNode | undefined,
-  number: number,
-  tree: number,
-): PagePlayground {
+/** One element. */
+function playground(host: ElementNode, number: number, tree: number): PagePlayground {
   const attributes = new Map([...host.attributes].map(([name, { text }]) => [name, text]));
   const unknown = USED.flatMap((name) => host.attributes.get(name)?.unknown ?? []);
   const template = (role: string) => {
@@ -261,8 +256,7 @@ function playground(
     return found && { text: heldBy(found, unknown), from: found.from, to: found.to };
   };
   const dedented = (role: string) => dedent(template(role)?.text ?? "") || undefined;
-  const attach = attributes.has("attach");
-  const pre = childOf(host, "pre") ?? (attach && before?.tag === "pre" ? before : undefined);
+  const pre = childOf(host, "pre");
   const slots = new Set<string>();
   const own: ElementNode["children"] = [];
   for (const child of host.children) {
@@ -291,11 +285,9 @@ function playground(
   const argv = attributes.get("argv");
   const unread = !language
     ? "it names no language"
-    : attach && !pre && text === ""
-      ? "it has the attribute attach, and no <pre> comes just before it"
-      : unknown.length > 0
-        ? `it has ${unknown[0]}, a character reference the build does not read: write the character itself or its number, like &#233;, and a plain & as &amp;`
-        : undefined;
+    : unknown.length > 0
+      ? `it has ${unknown[0]}, a character reference the build does not read: write the character itself or its number, like &#233;, and a plain & as &amp;`
+      : undefined;
   return {
     name: `playground ${id === undefined ? `#${number}` : `"${id}"`}`,
     id,
@@ -326,13 +318,10 @@ export function playgroundsOf(html: string): PagePlayground[] {
   const found: PagePlayground[] = [];
   let trees = 0;
   const visit = (node: ElementNode, tree: number) => {
-    let before: ElementNode | undefined;
     for (const child of node.children) {
       if (!isElement(child)) continue;
-      if (child.tag === "paidia-playground")
-        found.push(playground(child, before, found.length + 1, tree));
+      if (child.tag === "paidia-playground") found.push(playground(child, found.length + 1, tree));
       else visit(child, child.tag === "template" ? ++trees : tree);
-      before = child;
     }
   };
   visit(parse(html), 0);

@@ -27,7 +27,6 @@ describe("what content may set", () => {
         .map(([name]) => name);
     // Pinned: a row taken off this list widens what page content may set, the author's call.
     expect(none(ATTRIBUTES).sort()).toEqual([
-      "attach",
       "base",
       "chrome",
       "follow-delay",

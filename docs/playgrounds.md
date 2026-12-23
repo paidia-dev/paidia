@@ -28,9 +28,6 @@ without the toolbar and line numbers (D170).
 ```html
 <link rel="stylesheet" href="/paidia/element/static.css">
 <paidia-playground language="my-language"><pre><code>print("Hello")</code></pre></paidia-playground>
-
-<pre><code>print("Hello")</code></pre>      <!-- attach: the <pre> just before the element -->
-<paidia-playground attach language="my-language"></paidia-playground>
 ```
 
 ## Code blocks that become playgrounds

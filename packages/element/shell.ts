@@ -187,8 +187,6 @@ export interface ShellSpec {
   >;
   /** Elements whose implementation this one's needs, loaded with it whatever their `load`. */
   needs?: (host: HTMLElement) => readonly Element[];
-  /** The element that shows in the host's place until it loads, when not the host itself. */
-  placeOf?: (host: HTMLElement) => Element;
   /** Whether the site wants it ready ahead of the reader (D175), asked once the page has loaded. */
   ahead?: (host: HTMLElement) => boolean;
 }
@@ -284,14 +282,9 @@ function onceNear(host: Element, then: () => void): () => void {
   };
 }
 
-/** Calls `then` once as `when` says of `place`, what shows for the host; returns what stops waiting. */
-function onceWanted(
-  host: HTMLElement,
-  place: Element,
-  when: Exclude<LoadWhen, "eager">,
-  then: () => void,
-) {
-  if (when === "visible") return onceNear(place, then);
+/** Calls `then` once as `when` says of the host; returns what stops waiting. */
+function onceWanted(host: HTMLElement, when: Exclude<LoadWhen, "eager">, then: () => void) {
+  if (when === "visible") return onceNear(host, then);
   if (when === "idle") {
     const g = globalThis as {
       requestIdleCallback?: (f: () => void) => number;
@@ -305,11 +298,9 @@ function onceWanted(
     return () => clearTimeout(id);
   }
   const events = ["pointerdown", "focusin", "keydown"] as const;
-  const targets = place === host ? [host] : [host, place];
-  for (const target of targets)
-    for (const type of events) target.addEventListener(type, then, { once: true });
+  for (const type of events) host.addEventListener(type, then, { once: true });
   return () => {
-    for (const target of targets) for (const type of events) target.removeEventListener(type, then);
+    for (const type of events) host.removeEventListener(type, then);
   };
 }
 
@@ -317,7 +308,7 @@ function onceWanted(
 function onceAhead(host: HTMLElement, wants: (host: HTMLElement) => boolean, then: () => void) {
   let stop = () => removeEventListener("load", loaded);
   const loaded = () => {
-    if (wants(host)) stop = onceWanted(host, host, "idle", then);
+    if (wants(host)) stop = onceWanted(host, "idle", then);
   };
   if (document.readyState === "complete") loaded();
   else addEventListener("load", loaded, { once: true });
@@ -412,7 +403,7 @@ export function makeShell(spec: ShellSpec): CustomElementConstructor {
         load();
         return;
       }
-      const stops = [onceWanted(this, spec.placeOf?.(this) ?? this, when, load)];
+      const stops = [onceWanted(this, when, load)];
       if (when === "visible" && spec.ahead) stops.push(onceAhead(this, spec.ahead, load));
       this.#stopWaiting = () => {
         for (const stop of stops) stop();

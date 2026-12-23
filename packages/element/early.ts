@@ -96,15 +96,12 @@ export function exampleTemplates(host: Element): ExampleItem[] {
 }
 
 /**
- * The `<pre>` that holds the code (docs/plan.md D80): the element's own `<pre>`
- * child (wrap), else the `<pre>` just before it when it has `attach`. The
- * element only reads it.
+ * The `<pre>` that holds the code (docs/plan.md D80): the element's own child, which the element
+ * only reads.
  */
 export function preOf(host: Element): HTMLPreElement | undefined {
-  const own = host.querySelector(":scope > pre");
-  if (own instanceof HTMLPreElement) return own;
-  const before = host.previousElementSibling;
-  return host.hasAttribute("attach") && before instanceof HTMLPreElement ? before : undefined;
+  const pre = host.querySelector(":scope > pre");
+  return pre instanceof HTMLPreElement ? pre : undefined;
 }
 
 /**

@@ -111,7 +111,7 @@ type Given<O extends Option> = AttributeValue<Table[NameOf<O>]["type"]>;
 
 /**
  * What each attribute gives, by its option: an `update` or `remake` row, the model's option of
- * that name (nothing where the model has none: `diff` and `attach` act on the element); a `view`
+ * that name (nothing where the model has none: `diff` acts on the element); a `view`
  * row, nothing: what it does is done when it is called, and the view is drawn again.
  */
 type Rows = {
@@ -270,7 +270,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       this.#autoran || !(on || settings().defaults.autorun === true)
         ? undefined
         : {
-            near: this.#value("attach") ? (preOf(this.#host) ?? this.#host) : this.#host,
+            near: this.#host,
             // The text when the element was first seen, not what the children are now (D123).
             code: this.#pageCode(parsedOf(this.#host) ?? codeOf(this.#host)),
           },
@@ -337,8 +337,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     storageKey: (value) => value || undefined,
     runTimeout: (ms) => ms,
     followDelay: (ms) => ms,
-    // The attached `<pre>`'s text is the page's; the next model watches it.
-    attach: () => {},
     unstyled: () => refreshStyles(),
     // When the chunk loads, which is done once it is here (the shell waits for it, D110).
     load: () => {},
@@ -633,9 +631,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
 
   /**
    * The page's text is live (D118): after start, a change of the code in the light DOM (the
-   * `<pre><code>`, the `<template>` parts, the attached `<pre>`) is the site's new text, as a write
-   * of `value`. An observer on the element's own subtree, and on the attached `<pre>`; never the
-   * document. A changed `<template data-stdin>` is the page's new input (D152), a changed
+   * `<pre><code>`, the `<template>` parts) is the site's new text, as a write of `value`. An
+   * observer on the element's own subtree, never the document. A changed `<template data-stdin>` is the page's new input (D152), a changed
    * `<template data-notes>`, `data-after` or `data-file` the page's new notes (D96), and a changed
    * `<template data-hint>` or `data-solution` its new hints or solution (D172). A template's
    * content is a fragment of its own, outside the element's subtree: each template's is observed
@@ -681,8 +678,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     });
     watcher.observe(this.#host, init);
     templates();
-    const pre = preOf(this.#host);
-    if (pre && !this.#host.contains(pre)) watcher.observe(pre, init);
     this.#watcher = watcher;
   }
 

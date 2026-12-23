@@ -966,8 +966,6 @@ await writeFile(
     wrapBlock("wrap-unnumbered", { wrap: true }),
     wrapBlock("wrap-plain", { wrap: true, editor: "plain" }),
     await wrapNoted(),
-    `<pre id="wrap-attached-pre"><code class="language-echo">${wrapCode}</code></pre>`,
-    '<paidia-playground id="wrap-attached" attach wrap base="/" tabs="none"></paidia-playground>',
     wrapBlock("scrolls"),
     "</main></body>",
     "</html>",
@@ -1036,7 +1034,7 @@ await writeFile(
 );
 
 // A preset on the static code (D80, D83): `nord` with another code font, as `paidia theme` writes
-// it, over the build's code on two rungs and an attached block.
+// it, over the build's code on two rungs.
 await writeFile(
   join(out, "static-theme.css"),
   themeCss(undefined, customValues("nord", { "font-mono": "Courier, monospace" })),
@@ -1063,8 +1061,6 @@ await writeFile(
       { base: "/", highlight: () => [{ from: 0, to: 4, classes: "pg-t-keyword" }] },
     ),
     sheetsBlock("theme-plain", 'echo "themed plain"', { editor: "plain" }),
-    '<pre id="theme-attached-pre"><code><span class="pg-t-keyword">echo</span> "themed attached"\n</code></pre>',
-    '<paidia-playground id="theme-attached" attach language="echo" base="/"></paidia-playground>',
     "</main></body>",
     "</html>",
     "",
@@ -1146,15 +1142,14 @@ await writeFile(
     '<paidia-playground id="two" language="notebook" base="/" session="nb" depends-on="one" precompute>',
     "  use w",
     "</paidia-playground>",
-    // Cells written in the other ways the element reads: the code in the `<pre>` before it, whose
-    // class names the language, in a template with hidden text after it, and a `<pre>` to the letter.
+    // Cells written in the other ways the element reads: the code in a `<pre>` whose class
+    // names the language, in a template with hidden text after it, and a `<pre>` to the letter.
     '<!-- <paidia-playground language="notebook" base="/" session="read">def x</paidia-playground> -->',
-    '<pre><code class="language-notebook">def w\ndef again\n</code></pre>',
-    '<paidia-playground id="attached" base="/" session="read" attach></paidia-playground>',
+    '<paidia-playground id="classed" base="/" session="read"><pre><code class="language-notebook">def w\ndef again\n</code></pre></paidia-playground>',
     '<paidia-playground id="templated" language="notebook" base="/" session="read" notes>',
     "  <template data-code>\n    def v\n  </template><template data-after>def u</template>",
     "</paidia-playground>",
-    '<paidia-playground id="exact" base="/" session="read" depends-on="attached templated" precompute>' +
+    '<paidia-playground id="exact" base="/" session="read" depends-on="classed templated" precompute>' +
       '<pre><code class="language-notebook">\nuse w\nuse v\nuse x\n!\n\n</code></pre></paidia-playground>',
     // Nothing named in `depends-on`: the build ran the cell before, the reader's Run does not.
     '<paidia-playground id="unnamed" language="notebook" base="/" session="read" precompute>',
@@ -1269,9 +1264,9 @@ await writeFile(
   join(out, "static-site.css"),
   "@layer site { .pg-t-keyword { color: rgb(9, 9, 9) } }\n",
 );
-// The static view (D80): a page's own `<pre><code>` as the wrap, `attach` and the language
-// class give it, drawn by static.css before and without scripts. Each is followed by a
-// paragraph whose position the tests watch. The attached and the classed one show their outputs.
+// The static view (D80): a page's own `<pre><code>`, drawn by static.css before and without
+// scripts. Each is followed by a paragraph whose position the tests watch. The classed one, whose
+// `<code>` names the language, shows its outputs.
 // The bare ones have no frame, toolbar or tabs.
 // The last block is the page's other code.
 await writeFile(
@@ -1288,9 +1283,6 @@ await writeFile(
     '<pre><code>echo "static one"\nShout\n</code></pre>',
     "</paidia-playground>",
     '<p id="after-wrap">after the wrap</p>',
-    '<pre id="attached-pre"><code class="language-echo">echo "static two"\nShout</code></pre>',
-    '<paidia-playground id="attached" attach base="/"></paidia-playground>',
-    '<p id="after-attached">after the attach</p>',
     '<paidia-playground id="classed" base="/">',
     '<pre><code class="language-echo"><span class="pg-t-keyword">echo</span> "static three"</code></pre>',
     "</paidia-playground>",
@@ -1304,17 +1296,11 @@ await writeFile(
     '<pre><code>echo "trail"\n\n</code></pre>',
     "</paidia-playground>",
     '<p id="after-trail">after the trailing line</p>',
-    '<pre id="attached-bare-pre"><code class="language-echo">echo "static five"</code></pre>',
-    '<paidia-playground id="attached-bare" attach base="/" chrome="none"></paidia-playground>',
-    '<p id="after-attached-bare">after the bare attach</p>',
-    // Wrapped (D170), in both forms: a word wider than the box after spaces at the line's start.
+    // Wrapped (D170): a word wider than the box after spaces at the line's start.
     '<paidia-playground id="long" wrap language="echo" base="/" tabs="none">',
     `<pre><code>echo "long"\n        ${"long".repeat(60)} end</code></pre>`,
     "</paidia-playground>",
     '<p id="after-long">after the wrapped code</p>',
-    `<pre id="attached-long-pre"><code class="language-echo">echo "long"\n        ${"long".repeat(60)} end</code></pre>`,
-    '<paidia-playground id="attached-long" attach wrap base="/" tabs="none"></paidia-playground>',
-    '<p id="after-attached-long">after the wrapped attach</p>',
     '<pre id="site-pre"><code><span class="pg-t-keyword">echo</span> "no playground"</code></pre>',
     "</main></body>",
     "</html>",

@@ -345,8 +345,6 @@ export const paidiaPlayground: ShellSpec = {
   load: () => import("./playground.ts").then((m) => m.create),
   // A cell's document holds the cells it builds on (D92).
   needs: named("depends-on"),
-  // With `attach`, the element is hidden and the `<pre>` before it shows (D80).
-  placeOf: (host) => (host.hasAttribute("attach") ? host.previousElementSibling : null) ?? host,
   ahead: (host) =>
     !saveData() &&
     preloads(parsePreload(host.getAttribute("preload")), settings().defaults.preload) !== undefined,

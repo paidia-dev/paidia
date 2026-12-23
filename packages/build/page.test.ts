@@ -19,8 +19,8 @@ describe("the playgrounds of a page", () => {
       "\n  a < b!\n",
     ],
     [
-      "the <pre> before it",
-      '<pre class="lang-x">\n  a\n</pre>\n<!-- c --><paidia-playground attach></paidia-playground>',
+      "its own <pre>, whose class names the language",
+      '<paidia-playground><!-- c --><pre class="lang-x">\n  a\n</pre></paidia-playground>',
       "  a",
     ],
     [
@@ -141,7 +141,6 @@ describe("the playgrounds of a page", () => {
         cell('language="x" depends-on="nope"'),
         cell('id="none"'),
         cell('language="x" depends-on="none"'),
-        cell('language="x" attach', ""),
         // Its ids are its own.
         `<template>${cell('language="x" depends-on="a"')}</template>`,
       ].join("\n"),
@@ -162,8 +161,7 @@ describe("the playgrounds of a page", () => {
         "playground #6",
         'it builds on playground "none", which cannot be read: it names no language',
       ],
-      ["playground #7", "it has the attribute attach, and no <pre> comes just before it"],
-      ["playground #8", 'this playground depends on "a", which is not a cell here'],
+      ["playground #7", 'this playground depends on "a", which is not a cell here'],
     ]);
   });
 });

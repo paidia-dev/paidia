@@ -45,7 +45,7 @@ const NAMES = [
       GLOBAL_CONTENT,
     ].flatMap((table) => Object.keys(table)),
     ...["id", "title", "class", "style", "slot", "part", "lang", "dir", "hidden", "is"],
-    ...["src", "integrity", "sandbox", "srcdoc", "onclick", "href", "data-x"],
+    ...["src", "integrity", "sandbox", "srcdoc", "onclick", "href", "data-x", "attach"],
     ...["session", "notes", "follow-delay", "sources", "frames", "remotes", "consent"],
   ]),
 ].sort();

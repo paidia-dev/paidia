@@ -241,7 +241,7 @@ export const API: ElementApi[] = [
     tag: "paidia-playground",
     className: "PaidiaPlayground",
     summary:
-      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), the `<pre>` before it with `attach`, a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
+      "An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class=\"language-x\"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.",
     attributes: attributesOf(ATTRIBUTES, {
       name: "The name the code is submitted under in a form (the element is form-associated, like a `<textarea>`).",
       language: "The language package: a name from the package index, or an alias.",
@@ -296,8 +296,6 @@ export const API: ElementApi[] = [
       bands:
         "Colours each distinct source range that a part of an output maps to (an item's `source`, a code item's `mappings`, a tree or graph node's `range`) with `--pg-band-1` to `-8`, in the editor and in the output parts alike, with its number in the editor's gutter and by the part. Kept while the reader edits elsewhere.",
       diff: 'The code has `+` and `-` lines (a space starts a kept one): the text that runs is the "after", the `+` lines are marked `ins`, and each `-` line is shown above its place, struck through and read-only, never in the code.',
-      attach:
-        "The code is the `<pre>` just before this element, which has no children. The `<pre>` stays in the page, shown until the editor mounts, then hidden.",
       unstyled:
         "Leaves out the default look of this element and its editor; what function needs stays (docs/styling.md).",
       load: LOAD_DOC,
@@ -434,7 +432,6 @@ export const API: ElementApi[] = [
       ),
       m("bands", "boolean", "As the `bands` attribute."),
       m("diff", "boolean", "As the `diff` attribute."),
-      m("attach", "boolean", "As the `attach` attribute."),
       m("load", "string", "As the `load` attribute."),
     ],
     methods: [
@@ -1238,7 +1235,7 @@ script) (docs/plan.md D118):
    across \`await\`s of promises) keeps its editor, its selection and its undo history; a removal
    that lasts past the task tears it down.
 3. The page's text is live: a change to the code in the light DOM (the \`<pre><code>\`, a
-   \`<template>\` part, the attached \`<pre>\`) after the start is the site's new text, as a write of
+   \`<template>\` part) after the start is the site's new text, as a write of
    \`value\`; a template counts whether it is replaced or edited in place (its \`innerHTML\` or
    \`content\`). The same text keeps the reader's edits. Nothing runs by itself.
 4. Echo rule: a write of a text the element reported (a \`playground-change\`, \`input\` or \`change\`)

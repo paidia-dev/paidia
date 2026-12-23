@@ -126,7 +126,6 @@ export type PlaygroundAttribute =
   | "storage-key"
   | "run-timeout"
   | "follow-delay"
-  | "attach"
   | "unstyled"
   | "load";
 
@@ -191,7 +190,6 @@ export const ATTRIBUTES = {
   "storage-key": { type: "string", live: "update" },
   "run-timeout": { type: "duration-ms", live: "update" },
   "follow-delay": { type: "number", live: "update" },
-  attach: { type: "boolean", live: "remake" },
   unstyled: { type: "boolean", live: "view" },
   load: { type: "string", live: "view", values: LOAD },
 } as const satisfies Readonly<Record<PlaygroundAttribute, AttributeRow>>;

@@ -212,8 +212,7 @@ subtree can differ from the page. The class also works in `nord.css` and the oth
 How it works: a preset sets `--pgt-<name>` (the theme's value of a token) in the cascade layer
 `paidia.themes`, never `--pg-<name>`. The built-in default of each token, `--pgd-<name>`,
 is the theme's value when there is one. So a preset reaches the elements through their shadow
-roots (custom properties inherit) and the static view before they mount (`static.css`, an `attach`ed
-`<pre>` included), your own `--pg-*` on any ancestor still wins, and a token you
+roots (custom properties inherit) and the static view before they mount (`static.css`), your own `--pg-*` on any ancestor still wins, and a token you
 leave alone keeps its derivation: your `--pg-blue` recolours the accent unless you set `--pg-accent`. A preset file loaded into the shadow roots (`addStyleSheet()`) works too.
 
 ### Your own preset
@@ -462,11 +461,11 @@ it. To override those, write CodeMirror's own selector (`.cm-editor .cm-gutters`
 `.cm-gutters`); a later sheet wins a tie. Tokens and `::part()` need none of this.
 
 `element/static.css` is the layer `paidia.static`: it draws the page's own
-`<pre><code>` in a `<paidia-playground>` (or an `attach`ed `<pre>`) in the final box of the playground,
+`<pre><code>` in a `<paidia-playground>` in the final box of the playground,
 the place of the toolbar, the tabs and the empty output pane included, with its tokens coloured
 (`.pg-t-*`), until the element is `:state(mounted)`. It reads the same
 tokens (`--pg-*`) and defaults as `playground.css`, a preset's included, and your unlayered rules win over it. It draws a
-`<pre>` child, an `attach`ed `<pre>` and nothing else: plain-text code shows collapsed until the
+`<pre>` child and nothing else: plain-text code shows collapsed until the
 element mounts, and a `<template data-code>` shows nothing.
 
 A reset in a later layer undoes it: Tailwind v4's preflight (`* { padding: 0; border: 0 solid }`,

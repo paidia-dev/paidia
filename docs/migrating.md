@@ -17,6 +17,7 @@
 | `share="x"` gave the name in the link and in the key of the kept edits | `share` is yes or no, and the element's `id` is the name of both: `id="x" share`. A link made before still opens where the `id` is what `share` was | none |
 | `createPlayground({ share: "x" })` | `{ id: "x", share: true }` | none |
 | `createPlayground({ storage })` without `storageKey` kept nothing | the edits are kept under the page's address and `#<id>`, as an element's are | none |
+| `<pre>…</pre><paidia-playground attach></paidia-playground>` | the `<pre>` goes inside: `<paidia-playground><pre>…</pre></paidia-playground>`. For a `<pre>` that other software writes, `upgrade()` or `data-upgrade` | none |
 
 ## The language server comes with the editor (D178)
 
