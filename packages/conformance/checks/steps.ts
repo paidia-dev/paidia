@@ -61,19 +61,16 @@ const CHECKING_WAIT_MS = 2000;
 /** The most produces the kit asks while it looks for a tagged item. */
 export const INSPECT_ASKS = 64;
 
-/** The most places in one example an output that needs a place is asked at. */
-const PLACES = 24;
-
-/** The end of each non-empty line from `from` on, at most `PLACES`, spread over the text. */
-function placesOf(text: string, from: number): Position[] {
+/** The end of each non-empty line from `from` on, at most `most`, spread over the text. */
+function placesOf(text: string, from: number, most: number): Position[] {
   const all = text
     .split("\n")
     .map((line, i) => ({ line: i, character: line.length }))
     .filter((p) => p.line >= from && p.character > 0);
-  if (all.length <= PLACES) return all;
+  if (all.length <= most) return all;
   return Array.from(
-    { length: PLACES },
-    (_, i) => all[Math.floor((i * all.length) / PLACES)] as Position,
+    { length: most },
+    (_, i) => all[Math.floor((i * all.length) / most)] as Position,
   );
 }
 
@@ -275,7 +272,13 @@ export async function checkSteps(
           if (index > 0) show(sent);
           const lines = shown.text.split("\n");
           const last: Position = { line: lines.length - 1, character: (lines.at(-1) ?? "").length };
-          const places = [last, ...placesOf(shown.text, shown.firstLine)];
+          // An equal share of the questions for each example, and in it for each output.
+          const share =
+            (INSPECT_ASKS - asks) / (manifest.examples.length - index) / manifest.outputs.length;
+          const places = [
+            last,
+            ...placesOf(shown.text, shown.firstLine, Math.max(0, Math.floor(share) - 1)),
+          ];
           for (const output of manifest.outputs) {
             const placed = output.needs !== undefined && output.triggers.includes("demand");
             for (const place of placed ? places : [undefined]) {

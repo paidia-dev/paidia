@@ -51,6 +51,9 @@ describe.concurrent("the kit's stepping section", () => {
   it("finds a tag on a later example, inside it, from a worker that sends goals only to a host that lists the kind", async () => {
     const dir = await steps(
       (w, source) => {
+        // The long ones before it leave it its share of the questions.
+        for (const name of ["long", "longer", "longest"])
+          source.examples.push({ name, path: "examples/long.steps" });
         source.examples.push({ name: "open", path: "examples/open.steps" });
         return w
           .replace("var documents = {};", "var documents = {};\nvar listed = [];")
@@ -63,7 +66,10 @@ describe.concurrent("the kit's stepping section", () => {
             'if (!(listed.indexOf("application/vnd.playground.goals+json") >= 0 && text.indexOf("open.") >= 0 && m.params.range && m.params.range.start.line === 1)) items = [{ id: "plain", kind: "text/plain", data: "no goal" }];\n    return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: items } });',
           );
       },
-      { "examples/open.steps": "intro a.\nopen.\nqed.\n" },
+      {
+        "examples/open.steps": "intro a.\nopen.\nqed.\n",
+        "examples/long.steps": "intro a.\n".repeat(40),
+      },
     );
     const inspect = (await checks(dir)).find((f) => f.check.endsWith("steps: inspect"));
     expect(inspect).toMatchObject({ ok: true });

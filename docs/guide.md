@@ -369,7 +369,8 @@ It checks:
   two carets;
 - with `invalid`, that each `change` output answers a document it cannot be produced from with
   status `error` and its reason (protocol §5.2);
-- cancellation;
+- Stop: a cancelled run is answered, and the first example runs after it; with `endless`, the same of a
+  program that prints and has no end;
 - that the worker requested nothing outside its files;
 - for a package with a worker that does not serve `outputs`, the workers that do started alone:
   the first example's outputs answer and Run prints what the example expects (`outputs alone`);
@@ -404,6 +405,7 @@ and its statuses (`server:js#1: as server:js`).
 | `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | `text` uses the files, after the hidden parts. The kit tells it three times, the text unchanged: with another file in place of these the server reports an error, with them none, with no file one again, and none in a hidden line. For a package that names the feature `documentContext`; without the option the kit says that it skipped the check |
 | `input` | a list of lines | each `playground/input` names a running produce and fits the row; the kit names the host feature `input` and answers the lines in turn, then the end of input. Without it a worker reads `stdin`. |
 | `waits` | `text` | the program prints, waits (a timer, an `await`) and prints again, and two of it at the same time each give what one gives alone. For a language that can wait and has no example that does |
+| `endless` | `text` | the program prints and has no end. The kit stops it once it printed; the first example must then run in the same worker. A worker that computes on is no failure: the kit says that a host restarts it |
 
 An example in the manifest takes `expected` (the text of what Run prints), `expectedOutputs`
 (`{ <output id>: path }`, the output's text in the form `itemsToText` prints, protocol §5.3; for

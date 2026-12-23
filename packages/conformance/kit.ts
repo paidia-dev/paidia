@@ -20,8 +20,9 @@
  *      status the example declares (default ok);
  *      Given `invalid`, each `change` output also answers a document it cannot be
  *      produced from with status `error` and its reason (docs/protocol.md §5.2);
- *   6. cancellation: an answer (or RequestCancelled) soon after a cancel,
- *      or else a worker the host would restart, which is said, not failed;
+ *   6. Stop: an answer (or RequestCancelled) soon after a cancel, and then the first example
+ *      runs again, or else a worker the host would restart, which is said, not failed; the
+ *      same of a program that prints and has no end, given as `endless` (D186);
  *   7. no request outside the package's files, ever;
  *   8. outputs alone (D113): a package with a worker that does not serve `outputs` starts only
  *      the workers that do, as the host does for Run with no language server, and its first
@@ -175,6 +176,12 @@ export interface KitOptions {
    * that waits longest, and says so if none does.
    */
   waits?: { text: string };
+  /**
+   * A program that prints and has no end, for Stop (D186): the kit stops it once it printed. A worker
+   * that ends it runs the first example next. One that computes on is restarted by a host, which
+   * the kit says and does not fail.
+   */
+  endless?: { text: string };
   /** Per-request patience, ms; a package's own timeouts apply on top. */
   patienceMs?: number;
   /**
@@ -218,6 +225,7 @@ export const kitOptions = strict({
   documentContext: optional(contextProbe),
   input: optional(array(string())),
   waits: optional(strict({ text: string() })),
+  endless: optional(strict({ text: string() })),
   patienceMs: optional(number({ minimum: 0 })),
   remote: optional(remoteOptions),
 });
@@ -1364,36 +1372,74 @@ async function checkVariant(
       }
     }
 
-    // 6. Cancellation.
+    // 6. Stop.
+    let computes = false;
     const first = manifest.examples[0];
     const output = manifest.outputs.find((o) => o.triggers.includes("run")) ?? manifest.outputs[0];
     if (first && output) {
-      const uri = open("cancel", await readFile(join(dir, first.path), "utf8"));
-      const pending = track(
-        client.request(
-          METHODS.produce,
-          { output: output.id, textDocument: { uri }, trigger: output.triggers[0] ?? "run" },
-          { timeoutMs: 250 + (output.timeoutMs ?? 5000) },
-        ),
-      );
+      const example = await readFile(join(dir, first.path), "utf8");
+      const runs = (name: string, text: string, timeoutMs = 250 + (output.timeoutMs ?? 5000)) =>
+        track(
+          client.request(
+            METHODS.produce,
+            {
+              output: output.id,
+              textDocument: { uri: open(name, text) },
+              trigger: output.triggers[0] ?? "run",
+            },
+            { timeoutMs },
+          ),
+        );
+      const settled = (run: Promise<unknown>) =>
+        run.then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      // By how the run ended, and by the one after it: a write that met the stop may have left the
+      // runtime unable to run again.
+      const stopped = async (check: string, ended: unknown) => {
+        if (ended instanceof Timeout) {
+          computes = true;
+          note(at(check), true, "no answer after a cancel: the host restarts this worker");
+        } else if (
+          ended === undefined ||
+          (ended instanceof RpcError && ended.code === ErrorCodes.RequestCancelled)
+        ) {
+          const after = await settled(runs(`after ${check}`, example, patience).result);
+          computes = after instanceof Timeout;
+          note(
+            at(check),
+            after === undefined,
+            after === undefined ? undefined : `the run after the stopped one: ${String(after)}`,
+          );
+        } else note(at(check), false, String(ended));
+      };
+      const pending = runs("cancel", example);
       pending.cancel();
-      await pending.result.then(
-        () => note(at("cancel"), true),
-        (error: unknown) => {
-          if (error instanceof RpcError && error.code === ErrorCodes.RequestCancelled)
-            note(at("cancel"), true);
-          else if (error instanceof Timeout)
-            note(
-              at("cancel"),
-              true,
-              "no answer after a cancel: the host will restart this worker on a timeout",
-            );
-          else note(at("cancel"), false, String(error));
-        },
-      );
+      await stopped("cancel", await settled(pending.result));
+      if (options.endless && !computes) {
+        const run = runs("endless", options.endless.text, patience);
+        const over = settled(run.result);
+        const wait = <T>(ms: number, then: T) =>
+          new Promise<T>((resolve) => setTimeout(resolve, ms, then));
+        let ended: unknown = "runs";
+        while (ended === "runs" && !streamed.get(run.id)?.length)
+          ended = await Promise.race([over, wait(20, "runs")]);
+        if (ended === "runs") {
+          run.cancel();
+          // As long as a host waits after Stop (docs/protocol.md §4.4).
+          await stopped("endless", await Promise.race([over, wait(1000, new Timeout(""))]));
+        } else {
+          computes = ended instanceof Timeout;
+          const why = computes ? "printed nothing" : "ended by itself";
+          note(at("endless"), false, `the program ${why}`);
+        }
+      }
     }
 
-    await client.request("shutdown", undefined, { timeoutMs: patience }).result.catch(() => {});
+    // A worker that still computes answers nothing.
+    if (!computes)
+      await client.request("shutdown", undefined, { timeoutMs: patience }).result.catch(() => {});
 
     // 7. Containment, and what was said wrong.
     const refused = started.flatMap((s) => s.node.refused);

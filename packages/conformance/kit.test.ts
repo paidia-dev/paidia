@@ -239,6 +239,49 @@ describe.concurrent("the conformance kit", () => {
     );
   });
 
+  it("stops a program that has no end, and runs another after it (D186)", async () => {
+    // `endless` prints until it is stopped; then the worker answers, or not, and runs on, or not.
+    const stops = async (mode: string, text: string) => {
+      const dir = await echo((server) =>
+        server
+          .replace(
+            "  if (m.id === undefined) return;",
+            `  if (m.method === "$/cancelRequest" && timer && mode !== "deaf") {
+    clearInterval(timer);
+    broken = mode === "broken";
+    send({ jsonrpc: "2.0", id: m.params.id, error: { code: -32800, message: "stopped" } });
+  }
+  if (m.id === undefined || (broken && m.method === "playground/produce")) return;`,
+          )
+          .replace(
+            'if (m.params.output === "run") {',
+            `if (m.params.output === "run") {
+      if (text === "endless")
+        return (timer = setInterval(function () {
+          send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: [{ kind: "text/plain", data: "x" }] } });
+        }, 5));`,
+          )
+          .concat(`\nvar timer, broken = false, mode = ${JSON.stringify(mode)};`),
+      );
+      const findings = await checkPackage(dir, { patienceMs: 2000, endless: { text } });
+      const { ok, message } = findings.find((f) => f.check === "server:js: endless") ?? {};
+      return [ok, message];
+    };
+    expect(
+      await Promise.all([
+        stops("heeds", "endless"),
+        stops("deaf", "endless"),
+        stops("broken", "endless"),
+        stops("heeds", "world"),
+      ]),
+    ).toEqual([
+      [true, undefined],
+      [true, expect.stringContaining("the host restarts this worker")],
+      [false, expect.stringMatching(/^the run after the stopped one: .*2000 ms/)],
+      [false, "the program ended by itself"],
+    ]);
+  });
+
   it("fails a wrong output, an undeclared kind, and a capability unlike the manifest", async () => {
     const dir = await echo((s, source) => {
       source.outputs[1] = {
