@@ -181,8 +181,9 @@ reader's code; a selection with the keys copies what is selected. In Markdown, a
 
 Files that the code uses, such as a header, a module or data, go in children `<template
 data-file="lib/util.h">` of a playground with the attribute `notes`, or in the property `files`
-(`{ name, text }[]`). The reader sees each folded above the code. A run and the editor's checks have them if the
-package's workers name `documentContext`: then code that uses a file is not marked for it, and going to the definition of a name from a file opens the file (D179).
+(`{ name, text }[]`). The reader sees each folded above the code. A run and the editor's checks have them,
+if the language can use files: then code that uses one is not marked for it, and going to the definition of
+a name from a file opens the file (D179).
 
 ## Notes on lines
 
@@ -349,8 +350,7 @@ Markdown, fences marked `hint` and `solution` before the playground's do the sam
   each wrapper's props of the same names. `chrome="none"` draws neither: read `snapshot.hints` and
   call `feature("hints")`.
 
-In Solid, the same are `<Playground setup="…" prelude="…" context={[{ name: "tests", text,
-role: "tests" }]}>`. A site's own cells and exercises are checked against a built package in its
+In Solid, the same are `<Playground setup="…" prelude="…" tests="…">`. A site's own cells and exercises are checked against a built package in its
 build with `lib.checkExercises` or `paidia exercises <package> <dir> [--mode gaps]`
 ([guide.md](guide.md#checking-a-sites-cells-and-exercises)). It runs the solution, so write the same
 text in the page: a solution that passes there passes for the reader. `paidia pages` runs the exercises

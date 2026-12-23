@@ -20,7 +20,7 @@ repositories. The author approved version 1 on 2026-11-30 (D2–D4, `docs/decisi
 - **Three places, one change.** The types and validators (`packages/protocol`), the prose
   (`docs/protocol.md`) and the JSON Schemas (`schemas/`, regenerated with
   `node packages/protocol/write-schemas.ts`) change in the same commit. The tables of methods
-  in `docs/protocol.md` are printed from `methods.ts`, in the commit of printed files:
+  and a run's members in `docs/protocol.md` are printed from `methods.ts`, in the commit of printed files:
   `node packages/adapters/gen/write.ts --write`.
 - **Additive within version 1.** New optional fields, kinds or probes only. A host ignores
   what it does not know, so never make a new field required. Anything breaking is version 2
@@ -29,10 +29,9 @@ repositories. The author approved version 1 on 2026-11-30 (D2–D4, `docs/decisi
   `experimental.playground`; a host sends nothing the worker did not name, and a worker asks
   nothing the host did not name. Use the names of D78's table. `docs/protocol.md` §7.1 has one table
   of all additions (shape, negotiated by, what an old host does, what an old package does):
-  a new addition adds its row. One that cannot be optional is version 2. A feature of a worker
-  whose row has the role `every` is named by each worker for itself, and the router sends the
-  method to those that name it; one of the role `outputs` is read from the worker that serves the
-  outputs (D179).
+  a new addition adds its row. One that cannot be optional is version 2. A worker's
+  features are read from the one that serves the outputs. Nothing the manifest says is said again on the
+  wire (D210).
 - **A run says when it begins** (D180): a worker without `serve()` sends `playground/items` with no
   items (`docs/protocol.md` §4.4).
 - **The kit follows the protocol.** A new rule gets a check in `packages/conformance/kit.ts`,

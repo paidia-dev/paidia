@@ -27,6 +27,9 @@
  * arguments. The page reads none of these URIs. The package that ships a native
  * language server decides on them (D99).
  *
+ * The one message of the playground's own that a host tells every worker, the files beside a document
+ * (`playground/documentContext`), stays here: a language server knows no such notification.
+ *
  * The server runs in the same jail as the bridge, with the same limits and no
  * network.
  *
@@ -37,7 +40,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { applyChanges, encodeFrame, ErrorCodes, FrameDecoder } from "../protocol/index.ts";
+import { applyChanges, encodeFrame, ErrorCodes, FrameDecoder, METHODS } from "../protocol/index.ts";
 
 const HOST_SCHEME = "playground:///";
 /**
@@ -61,10 +64,10 @@ export class OutsideName extends Error {
 
 export interface Bridge {
   /**
-   * The host's message, for the server (documents are saved first). Rejects with `OutsideName`
-   * for one that names a place outside the working directory.
+   * The host's message, for the server (documents are saved first), or `undefined` for one that is
+   * not for it. Rejects with `OutsideName` for one that names a place outside the working directory.
    */
-  toServer(text: string): Promise<string>;
+  toServer(text: string): Promise<string | undefined>;
   /** The server's message, for the host. */
   toHost(text: string): string;
 }
@@ -167,6 +170,7 @@ export function bridge(rootDir: string): Bridge {
         method?: string;
         params?: Record<string, unknown>;
       };
+      if (message.method === METHODS.documentContext) return undefined;
       const id =
         typeof message.id === "string" || typeof message.id === "number" ? message.id : undefined;
       let out: typeof message;
@@ -225,7 +229,8 @@ export async function runLsp(server: LspCommand): Promise<number> {
       for (const text of fromHost.push(chunk))
         queue = queue.then(async () => {
           try {
-            child.stdin?.write(encodeFrame(await b.toServer(text)));
+            const message = await b.toServer(text);
+            if (message !== undefined) child.stdin?.write(encodeFrame(message));
           } catch (error) {
             if (!(error instanceof OutsideName)) throw error;
             // The host gets the error in the server's place; a notification gets nothing.

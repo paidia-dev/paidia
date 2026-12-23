@@ -57,7 +57,6 @@ import {
   checkRemoteSpec,
   CloseCodes,
   distinctBytes,
-  type ContextFile,
   type Diagnostic,
   type DocumentContext,
   ErrorCodes,
@@ -76,8 +75,10 @@ import {
   NO_CONTEXT,
   type OutputDecl,
   CANVAS_KIND,
+  optionValues,
   PAGE_KINDS,
   type Position,
+  type ProduceParams,
   type ProduceResult,
   REMOTE_PROTOCOL,
   remoteSpecSchema,
@@ -101,6 +102,7 @@ import { checkSession } from "./session.ts";
 import {
   checkContext,
   checkFiles,
+  checkOwnText,
   type ContextProbe,
   contextProbe,
   exampleSent,
@@ -170,7 +172,7 @@ export interface KitOptions {
    */
   invalid?: { text: string };
   /**
-   * For a package whose workers name `documentContext` (docs/protocol.md §4.2, D179): code that uses
+   * For a language whose code can use a file beside it (docs/protocol.md §4.2, D179): code that uses
    * `files`, after its hidden `setup` and `prelude`. The server must report no error for it, and one
    * for the same code while the files are not there.
    */
@@ -316,15 +318,6 @@ function lazySizes(manifest: Manifest): string | undefined {
   return said.length > 0 ? said.join("; ") : undefined;
 }
 
-/** Output declarations without `replaces` and `parts` (D174), which only the manifest needs to carry. */
-const bare = (outputs: unknown): unknown =>
-  Array.isArray(outputs)
-    ? outputs.map((o) => {
-        const { replaces: _, parts: __, ...rest } = (o ?? {}) as Record<string, unknown>;
-        return rest;
-      })
-    : outputs;
-
 /** The scope names a grammar's rules give, anywhere in it. */
 function scopesOf(node: unknown, found = new Set<string>()): Set<string> {
   if (Array.isArray(node)) for (const n of node) scopesOf(n, found);
@@ -369,20 +362,18 @@ function itemMistake(item: Item): string | undefined {
 
 const TEXT_KINDS = new Set(["text/plain", "text/x-ansi", "application/vnd.playground.code+json"]);
 
-/** The names of features that are gone, each with what a worker does in its place (D179). */
-const GONE_FEATURES: Readonly<Record<string, string>> = {
-  files:
-    "names files, which is gone: name documentContext, and take the files beside the code from what is told with the document (docs/protocol.md §4.2), not from a run's context",
-};
-
-/** What an example brings its run (D177), for an output that takes it, as the host sends a reader's. */
+/**
+ * What an example brings its run (D177), for an output that takes it, as the host sends a reader's,
+ * with the default of each option.
+ */
 const inputsOf = (
   output: OutputDecl,
   stdin: string | undefined,
   argv: string[] | undefined,
-): { stdin?: string; argv?: string[] } => ({
+): Pick<ProduceParams, "stdin" | "argv" | "options"> => ({
   ...(stdin !== undefined && output.takes?.includes("stdin") ? { stdin } : {}),
   ...(argv && output.takes?.includes("argv") ? { argv } : {}),
+  ...(output.options ? { options: optionValues(output) } : {}),
 });
 
 /**
@@ -813,7 +804,7 @@ async function checkVariant(
           hoverProvider?: unknown;
           completionProvider?: unknown;
           experimental?: {
-            playground?: { version?: unknown; outputs?: unknown; features?: unknown };
+            playground?: { version?: unknown; features?: unknown };
           };
         };
       }>(
@@ -847,36 +838,20 @@ async function checkVariant(
     if (manifest.outputs.length === 0 && playground === undefined) note(at("initialize"), true);
     else if (playground?.version !== 1)
       note(at("initialize"), false, "no playground capability of version 1");
-    else if (!isDeepStrictEqual(bare(playground.outputs), bare(manifest.outputs)))
-      note(
-        at("initialize"),
-        false,
-        "the playground capability's outputs differ from the manifest's",
-      );
     else note(at("initialize"), true);
-    // The worker's features, if it names any (D84): a list of distinct names. A host ignores one it
-    // does not know, so a name that is gone would lose what it asked for without a word.
+    // The worker's features, if it names any (D84): a list of distinct names.
     if (playground?.features !== undefined) {
       const list = validate(serverCapability, playground);
-      const gone = named.filter((name) => Object.hasOwn(GONE_FEATURES, name));
       note(
         at("features"),
-        list.ok && gone.length === 0,
-        list.ok
-          ? gone.map((name) => GONE_FEATURES[name]).join("; ") ||
-              `names ${named.join(", ") || "none"}`
-          : formatIssues(list.issues),
+        list.ok,
+        list.ok ? `names ${named.join(", ") || "none"}` : formatIssues(list.issues),
       );
     }
-    if (
-      manifest.examples.some((example) => example.files?.length) &&
-      !named.includes("documentContext")
-    )
-      note(at("features"), false, "an example has files, and no worker names documentContext");
     client.notify("initialized", {});
 
     let version = 0;
-    /** Opens `text`, or tells it `again`, with what goes with it (D179) for the workers that take it. */
+    /** Opens `text`, or tells it `again`, with what goes with it (D179). */
     const open = (
       name: string,
       text: string,
@@ -1108,7 +1083,6 @@ async function checkVariant(
     let told = false;
     await checkContext(
       manifest,
-      named,
       options.documentContext,
       options.diagnostic?.text ?? "",
       async (text, beside) => {
@@ -1160,16 +1134,13 @@ async function checkVariant(
       uri: string,
       trigger: Trigger,
       text: string,
-      hidden: {
-        firstLine?: number;
-        context?: readonly ContextFile[];
+      given: {
+        /** The page's tests (D193). */
+        tests?: string;
+        /** Its own text in place of the document's (D145). */
+        own?: { text: string; firstLine: number };
         /** The run's inputs (D84), as the host sends them. */
-        inputs?: {
-          stdin?: string;
-          argv?: string[];
-          options?: Record<string, string>;
-          session?: string;
-        };
+        inputs?: Pick<ProduceParams, "stdin" | "argv" | "options" | "session">;
         /** Where the caret is, for an output that needs a position: the start by default. */
         caret?: "start" | "end";
       } = {},
@@ -1179,12 +1150,12 @@ async function checkVariant(
           METHODS.produce,
           {
             output: output.id,
-            textDocument: { uri },
+            textDocument: { uri, ...given.own },
             trigger,
-            ...(output.needs ? { range: rangeOf(output, text, hidden.caret) } : {}),
-            ...(hidden.firstLine ? { firstLine: hidden.firstLine } : {}),
-            ...(hidden.context ? { context: hidden.context } : {}),
-            ...hidden.inputs,
+            ...(output.needs ? { range: rangeOf(output, text, given.caret) } : {}),
+            ...(given.tests === undefined ? {} : { tests: given.tests }),
+            ...given.inputs,
+            ...(output.options ? { options: optionValues(output, given.inputs?.options) } : {}),
           },
           { timeoutMs: patience },
         ),
@@ -1224,7 +1195,7 @@ async function checkVariant(
     };
     const hears = listener(started);
     for (const example of manifest.examples) {
-      const { doc, hidden, beside } = await exampleSent(dir, manifest, example);
+      const { doc, given, beside } = await exampleSent(dir, manifest, example);
       const stdin = await read(example.stdin);
       const text = doc.text;
       const uri = open(`example-${example.name.replace(/[^A-Za-z0-9-]/g, "-")}`, text, beside);
@@ -1242,13 +1213,13 @@ async function checkVariant(
             const inputs = inputsOf(output, stdin, example.argv);
             const during = hearing(hears);
             const { result, items } = await produce(output, uri, trigger, text, {
-              ...hidden,
+              ...given,
               inputs,
             }).finally(during.stop);
             const range = output.needs ? { range: rangeOf(output, text) } : {};
             alone.push({
               ...{ of: example.name, text, beside, status: result.status, items },
-              params: { output: output.id, trigger, ...range, ...hidden, ...inputs },
+              params: { output: output.id, trigger, ...range, ...given, ...inputs },
               heard: during.stop(),
             });
             // What Run shows: not what Check does (D193), whose verdicts have a check of their own.
@@ -1314,12 +1285,29 @@ async function checkVariant(
       note: (check, ok, message) => note(at(check), ok, message),
       answer: async (example, output, { code, tests }) => {
         const sent = await exampleSent(dir, manifest, example, code);
-        const context = (sent.hidden.context ?? []).filter((c) => tests || c.role !== "tests");
         const uri = open(`tests-${++asked}`, sent.doc.text, sent.beside);
         const { result, items } = await produce(output, uri, "run", sent.doc.text, {
-          ...sent.hidden,
-          context,
+          ...(tests ? sent.given : {}),
           inputs: inputsOf(output, await read(example.stdin), example.argv),
+        });
+        return { status: result.status, items };
+      },
+    });
+
+    await checkOwnText({
+      alone,
+      note: (check, ok, message) => note(at(check), ok, message),
+      answer: async (one, own) => {
+        const { output: id, trigger, tests, range: _, ...inputs } = one.params;
+        const output = manifest.outputs.find((o) => o.id === id) as OutputDecl;
+        const { firstLine, files } = one.beside;
+        const uri = own
+          ? open(`own-text-${++asked}`, "", { ...NO_CONTEXT, files })
+          : open(`own-text-${++asked}`, one.text, one.beside);
+        const { result, items } = await produce(output, uri, trigger, one.text, {
+          ...(tests === undefined ? {} : { tests }),
+          inputs,
+          ...(own ? { own: { text: one.text, firstLine } } : {}),
         });
         return { status: result.status, items };
       },
@@ -1349,20 +1337,17 @@ async function checkVariant(
     // 5c. What outputs declare beyond version 1 (D84): each is produced as a host would ask.
     const sample = manifest.examples[0];
     if (sample) {
-      const { doc, hidden: base, beside } = await exampleSent(dir, manifest, sample);
+      const { doc, given: base, beside } = await exampleSent(dir, manifest, sample);
       const uri = open("additions", doc.text, beside);
       const answer = async (
         check: string,
         output: OutputDecl,
         trigger: Trigger,
-        extra: {
-          inputs?: Record<string, unknown>;
-          caret?: "start" | "end";
-        } = {},
+        extra: Parameters<typeof produce>[4] = {},
         on = { uri, text: doc.text },
       ) => {
         try {
-          await produce(output, on.uri, trigger, on.text, { ...base, ...extra } as never);
+          await produce(output, on.uri, trigger, on.text, { ...base, ...extra });
           note(at(check), true);
         } catch (error) {
           note(at(check), false, String(error));
@@ -1370,7 +1355,6 @@ async function checkVariant(
       };
       await checkFiles({
         manifest,
-        named,
         doc,
         beside,
         answer: (check, output, trigger, text, told) =>
@@ -1639,7 +1623,7 @@ async function checkOutputsAlone(
       client.notify("initialized", {});
       const read = (path: string | undefined) =>
         path === undefined ? Promise.resolve(undefined) : readFile(join(dir, path), "utf8");
-      const { doc, hidden, beside } = await exampleSent(dir, manifest, example);
+      const { doc, given, beside } = await exampleSent(dir, manifest, example);
       const stdin = await read(example.stdin);
       const uri = `playground:///conformance/outputs-alone${manifest.extensions[0] ?? ""}`;
       client.notify(METHODS.documentContext, { ...beside, textDocument: { uri, version: 1 } });
@@ -1661,7 +1645,7 @@ async function checkOutputsAlone(
             textDocument: { uri },
             trigger: "run",
             ...inputsOf(output, stdin, example.argv),
-            ...hidden,
+            ...given,
           },
           { timeoutMs: patience },
         );

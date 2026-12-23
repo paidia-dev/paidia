@@ -6,9 +6,6 @@ function send(message) {
   postMessage(JSON.stringify(message));
 }
 var OWN = "application/vnd.page.own+json";
-var OUTPUTS = [
-  { id: "page", title: "Page", triggers: ["run"], kinds: ["text/html", OWN] },
-];
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
   if (m.method === "textDocument/didOpen") {
@@ -25,12 +22,12 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1 } } },
         serverInfo: { name: "page" },
       },
     });
   if (m.method === "playground/produce") {
-    var text = documents[m.params.textDocument.uri];
+    var text = m.params.textDocument.text ?? documents[m.params.textDocument.uri];
     var own = /^own\n([^]*)$/.exec(text);
     var item = own ? { kind: OWN, data: own[1] } : { kind: "text/html", data: text };
     return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [item] } });

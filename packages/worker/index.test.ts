@@ -18,7 +18,6 @@ function start() {
   serve(
     {
       name: "toy",
-      outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
       produce: {
         run: () => "ok",
         refused: () => {
@@ -177,7 +176,6 @@ describe("serve", () => {
     serve(
       {
         name: "toy",
-        outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
         produce: {
           returned: () => ({ status: "ok", items: [goals] }),
           huge: () => ({ status: "ok", items: [{ kind: "text/plain", data: long }] }),
@@ -284,7 +282,6 @@ describe("serve", () => {
     serve(
       {
         name: "toy",
-        outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: [...kinds] }],
         produce: {
           run: ({ print, file }) => {
             print("stdout", "before");
@@ -391,7 +388,6 @@ describe("serve", () => {
     serve(
       {
         name: "toy",
-        outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
         produce: {
           run: ({ args }) => {
             seen.push(args);
@@ -421,43 +417,6 @@ describe("serve", () => {
     expect(seen).toEqual([{ seed: 7, runs: 1000 }, undefined]);
   });
 
-  it("hands a produce request's firstLine to the output, 0 when it has none (D62)", async () => {
-    const seen: number[] = [];
-    let receive: (text: string) => void = () => {};
-    serve(
-      {
-        name: "toy",
-        outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
-        produce: {
-          run: ({ firstLine }) => {
-            seen.push(firstLine);
-            return "ok";
-          },
-        },
-      },
-      { post: () => {}, listen: (h) => (receive = h) },
-    );
-    const send = (message: object) => receive(JSON.stringify(message));
-    send({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
-    send({
-      jsonrpc: "2.0",
-      method: "textDocument/didOpen",
-      params: { textDocument: { uri, languageId: "toy", version: 1, text: "" } },
-    });
-    for (const [id, extra] of [
-      [2, { firstLine: 4 }],
-      [3, {}],
-    ] as const)
-      send({
-        jsonrpc: "2.0",
-        id,
-        method: "playground/produce",
-        params: { output: "run", textDocument: { uri }, trigger: "run", ...extra },
-      });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(seen).toEqual([4, 0]);
-  });
-
   it("ignores notifications without the params it reads", async () => {
     const { out, send, tick } = start();
     for (const method of [
@@ -476,27 +435,6 @@ describe("serve", () => {
 });
 
 describe("negotiation and run inputs (D84)", () => {
-  const outputs = [
-    {
-      id: "run",
-      title: "Run",
-      triggers: ["run" as const],
-      kinds: ["text/plain"],
-      takes: ["stdin" as const, "argv" as const],
-      options: [
-        {
-          id: "mode",
-          title: "Mode",
-          values: [
-            { id: "fast", title: "Fast" },
-            { id: "slow", title: "Slow" },
-          ],
-        },
-      ],
-    },
-    { id: "plain", title: "Plain", triggers: ["run" as const], kinds: ["text/plain"] },
-  ];
-
   function begin(features?: string[]) {
     const out: Record<string, unknown>[] = [];
     const seen: Record<string, unknown>[] = [];
@@ -508,7 +446,6 @@ describe("negotiation and run inputs (D84)", () => {
     serve(
       {
         name: "toy",
-        outputs,
         ...(features ? { features } : {}),
         produce: { run: handler, plain: handler },
       },
@@ -558,7 +495,7 @@ describe("negotiation and run inputs (D84)", () => {
     expect(() => begin(["view-range"])).toThrow(TypeError);
   });
 
-  it("hands the output the inputs, the options with defaults, and what the host named", async () => {
+  it("hands the output the inputs, the options and what the host named", async () => {
     const { out, seen, tick, produce, init } = begin();
     init({
       locale: "de",
@@ -568,9 +505,8 @@ describe("negotiation and run inputs (D84)", () => {
         },
       },
     });
-    produce(2, "run", { stdin: "hi\n", argv: ["-n", "3"], options: {} });
-    produce(3, "run", { options: { mode: "slow" } });
-    produce(4, "plain");
+    produce(2, "run", { stdin: "hi\n", argv: ["-n", "3"], options: { mode: "fast" } });
+    produce(3, "plain");
     await tick();
     expect(seen[0]).toMatchObject({
       stdin: "hi\n",
@@ -578,28 +514,14 @@ describe("negotiation and run inputs (D84)", () => {
       options: { mode: "fast" },
       host: { features: ["input"], kinds: ["text/plain"], locale: "de" },
     });
-    expect(seen[1]).toMatchObject({ options: { mode: "slow" } });
+    expect(seen[1]).toMatchObject({ options: {} });
     expect(seen[1]).not.toHaveProperty("stdin");
-    expect(seen[2]).toMatchObject({ options: {} });
-    expect(out.filter((m) => "result" in m)).toHaveLength(4);
-  });
-
-  it("refuses inputs the output does not declare, with InvalidParams", async () => {
-    const { out, seen, tick, produce, init } = begin();
-    init();
-    produce(2, "plain", { stdin: "x" });
-    produce(3, "plain", { argv: [] });
-    produce(4, "run", { options: { mode: "medium" } });
-    produce(5, "run", { options: { other: "fast" } });
-    await tick();
-    expect(seen).toHaveLength(0);
-    for (const id of [2, 3, 4, 5])
-      expect(out.find((m) => m["id"] === id)).toMatchObject({ error: { code: -32602 } });
+    expect(out.filter((m) => "result" in m)).toHaveLength(3);
   });
 });
 
 describe("sessions (D98)", () => {
-  it("hands a run its session and its own text, refuses a session to an output that keeps none, and relays reset and release", async () => {
+  it("hands a run its session, the text to run and the tests, and relays reset and release", async () => {
     const out: Record<string, unknown>[] = [];
     const seen: Record<string, unknown>[] = [];
     const calls: unknown[] = [];
@@ -608,16 +530,11 @@ describe("sessions (D98)", () => {
     serve(
       {
         name: "toy",
-        outputs: [
-          { id: "kept", title: "Kept", triggers: ["run"], kinds: ["text/plain"], session: true },
-          { id: "fresh", title: "Fresh", triggers: ["run"], kinds: ["text/plain"] },
-        ],
         produce: {
           kept: (ctx) => {
             seen.push(ctx as unknown as Record<string, unknown>);
             return "ok";
           },
-          fresh: () => "ok",
         },
         reset: (session) => void calls.push(["reset", session]),
         release: (refs, sessions) => void calls.push(["release", refs, sessions]),
@@ -644,36 +561,30 @@ describe("sessions (D98)", () => {
         method: "playground/produce",
         params: { output, textDocument: { uri }, trigger: "run", ...extra },
       });
-    const tests = { name: "tests", text: "check", role: "tests" };
     produce(2, "kept", {
       session: "nb",
-      context: [tests, { name: "run", text: "use a", role: "document" }],
+      tests: "check",
+      textDocument: { uri, text: "use a", firstLine: 0 },
     });
     produce(3, "kept", {});
-    produce(4, "fresh", { session: "nb" });
     send({ jsonrpc: "2.0", id: 5, method: "playground/reset", params: { session: "nb:foreign" } });
     send({ jsonrpc: "2.0", id: 6, method: "playground/reset" });
     send({ jsonrpc: "2.0", id: 7, method: "playground/reset", params: { session: "not a name" } });
     send({ jsonrpc: "2.0", method: "playground/release", params: { refs: [], sessions: ["nb"] } });
     send({ jsonrpc: "2.0", method: "playground/release", params: { refs: ["r"] } });
     await tick();
-    // The run's own text is its document; the other context stays, without it.
+    // The text to run is the document's, whichever it is: there is no second name for it.
     expect(seen[0]).toMatchObject({
       session: "nb",
       document: { uri, text: "use a" },
-      context: [tests],
+      tests: "check",
     });
-    // The type says it too: a context file is never the role `document`.
-    type Hidden = { name: string; text: string; role: "prelude" | "setup" | "tests" };
-    expectTypeOf<ProduceContext["context"][number]>().toExtend<Hidden>();
-    // @ts-expect-error: the role `document` is the run's document, not a context file.
-    const own: ProduceContext["context"][number] = { name: "run", text: "", role: "document" };
-    void own;
-    expect(seen[1]).not.toHaveProperty("session");
-    expect(seen[1]).toMatchObject({ document: { text: "def a\nuse a" }, context: [], files: [] });
-    expect(seen[1]).not.toHaveProperty("after");
-    for (const id of [4, 7])
-      expect(out.find((m) => m["id"] === id)).toMatchObject({ error: { code: -32602 } });
+    expectTypeOf<
+      Extract<keyof ProduceContext, "text" | "context" | "files" | "firstLine">
+    >().toBeNever();
+    expect(seen[1]).toMatchObject({ document: { text: "def a\nuse a", files: [] } });
+    for (const name of ["session", "tests", "after"]) expect(seen[1]).not.toHaveProperty(name);
+    expect(out.find((m) => m["id"] === 7)).toMatchObject({ error: { code: -32602 } });
     expect(calls).toEqual([
       ["reset", "nb:foreign"],
       ["reset", undefined],
@@ -688,21 +599,20 @@ describe("a document's context (D179)", () => {
   function begin() {
     const out: Record<string, unknown>[] = [];
     const seen: (Document | undefined)[] = [];
-    const runs: Pick<ProduceContext, "files" | "after">[] = [];
+    const runs: Pick<ProduceContext, "after">[] = [];
     let asked = 0;
     let receive: (text: string) => void = () => {};
     serve(
       {
         name: "toy",
-        features: ["documentContext"],
         diagnose: (document) => {
           seen.push(document);
           return [];
         },
         produce: {
-          run: ({ document, files, after }) => {
+          run: ({ document, after }) => {
             seen.push(document);
-            runs.push({ files, ...(after === undefined ? {} : { after }) });
+            runs.push(after === undefined ? {} : { after });
             return "ok";
           },
         },
@@ -749,12 +659,11 @@ describe("a document's context (D179)", () => {
         contentChanges: [{ text }],
       });
     change("pre\ncodes\n;;", 2);
-    // A run in a session gets the end of the document: its places are counted in that text.
+    // A run with a text of its own, here one with two hidden lines: its places are counted in that text.
     ask("playground/produce", {
       output: "run",
-      textDocument: { uri },
+      textDocument: { uri, text: "a\nbc\ncodes\n;;", firstLine: 2 },
       trigger: "run",
-      context: [{ name: "run", text: "codes\n;;", role: "document" }],
     });
     ask("playground/produce", { output: "run", textDocument: { uri }, trigger: "run" });
     // A name that leaves the directory refuses the whole: what was told before stays.
@@ -772,27 +681,36 @@ describe("a document's context (D179)", () => {
     expect(seen.pop()).toBeUndefined();
     expect(seen.pop()).toBe(seen.at(-1));
     expect(out.find((m) => m["id"] === 1)).toMatchObject({
-      result: {
-        capabilities: { experimental: { playground: { features: ["documentContext"] } } },
-      },
+      result: { capabilities: { experimental: { playground: { version: 1 } } } },
     });
     const at = { firstLine: 1, codeStart: 4 };
     expect(seen).toMatchObject([
       { files: [lib], ...at, codeEnd: 8 },
       { files: [lib], ...at, codeEnd: 9 },
-      { files: [lib], firstLine: 0, codeStart: 0, codeEnd: 5, text: "codes\n;;" },
+      { files: [lib], firstLine: 2, codeStart: 5, codeEnd: 10, text: "a\nbc\ncodes\n;;" },
       { files: [lib], ...at, codeEnd: 9 },
       { files: [lib], ...at, codeEnd: 10 },
       { files: [], ...at, codeEnd: 8 },
       { files: [], firstLine: 0, codeStart: 0, codeEnd: 4 },
       { files: [], text: "code", codeEnd: 4 },
     ]);
-    // A run has the files and the hidden text after the code from it, in a session too.
-    expect(runs).toEqual([
-      { files: [lib], after: ";;" },
-      { files: [lib], after: ";;" },
-      { files: [] },
-    ]);
+    // A run has the hidden text after the code from it, with a text of its own too.
+    expect(runs).toEqual([{ after: ";;" }, { after: ";;" }, {}]);
+  });
+
+  it("refuses a run whose own text ends before the line where its code is to start", async () => {
+    const { out, runs, tell, ask } = begin();
+    tell("textDocument/didOpen", open("code"));
+    ask("playground/produce", {
+      output: "run",
+      textDocument: { uri, text: "a\nb", firstLine: 2 },
+      trigger: "run",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(out.find((m) => m["id"] === 2)).toMatchObject({
+      error: { code: -32602, message: "textDocument.firstLine: the text has no line 2" },
+    });
+    expect(runs).toEqual([]);
   });
 });
 
@@ -804,9 +722,6 @@ describe("input during a run (D97)", () => {
     serve(
       {
         name: "toy",
-        outputs: [
-          { id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"], takes: ["stdin"] },
-        ],
         produce: {
           run: async ({ input }) => {
             const heard: string[] = [];
@@ -962,7 +877,6 @@ describe("the interrupt word (D165)", () => {
     const serving = serve(
       {
         name: "toy",
-        outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
         diagnose: async ({ text }) => {
           if (text !== "check") return [];
           say("check");
@@ -1076,7 +990,6 @@ describe("stepping, checking, the lines in view and a tag's detail (D95)", () =>
     const serving = serve(
       {
         name: "toy",
-        outputs: [{ id: "goals", title: "Goals", triggers: ["demand"], kinds: ["text/plain"] }],
         step: ({ from, to }) =>
           to === "next"
             ? { line: (from?.line ?? -1) + 1, character: 0 }

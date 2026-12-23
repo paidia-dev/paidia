@@ -10,8 +10,8 @@ var started = fetch("data/greeting.txt").then(function (r) {
 function send(message) {
   postMessage(JSON.stringify(message));
 }
-// The files beside a document and where its code starts and ends (docs/protocol.md §4.2, the feature
-// "documentContext"), told before its text. A line "include name" needs the file of that name, and a
+// The files beside a document and where its code starts and ends (docs/protocol.md §4.2), told before
+// its text. A line "include name" needs the file of that name, and a
 // run prints the name and length of each file and the length of the hidden text after the code.
 var contexts = {};
 function included(uri, line) {
@@ -69,14 +69,6 @@ function formula(words) {
   return either("application/mathml+xml", { mathml: "<math><msup><mi>x</mi><mn>2</mn></msup></math>", alt: words }, words);
 }
 var SHOWN = { image: image, file: file, formula: formula };
-var OUTPUTS = [
-  { id: "run", title: "Output", triggers: ["run"], takes: ["stdin", "argv"], options: [{ id: "mode", title: "Mode", values: [{ id: "as-is", title: "As is" }, { id: "upper", title: "Upper case" }] }], kinds: ["text/plain", "text/x-ansi", "image/png", "application/vnd.playground.file+json", "application/mathml+xml"] },
-  { id: "lines", title: "Lines", triggers: ["change"], kinds: ["application/vnd.playground.table+json", "application/vnd.playground.diagnostics+json"] },
-  { id: "graph", title: "Graph", triggers: ["demand"], needs: "position", follow: "cursor", kinds: ["application/vnd.playground.graph+json"] },
-  { id: "rich", title: "Rich", triggers: ["demand"], kinds: ["text/html", "application/vnd.echo.shout+json"] },
-  { id: "session", title: "Session", triggers: ["demand"], session: true, timeoutMs: 1000, kinds: ["text/plain"] },
-  { id: "check", title: "Tests", triggers: ["run"], tests: true, kinds: ["application/vnd.playground.verdicts+json"] },
-];
 addEventListener("message", function receive(event) {
   var m = JSON.parse(event.data);
   if (m.method === "playground/documentContext") {
@@ -114,7 +106,7 @@ addEventListener("message", function receive(event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, hoverProvider: true, completionProvider: {}, signatureHelpProvider: {}, definitionProvider: true,semanticTokensProvider: { legend: { tokenTypes: ["type"], tokenModifiers: [] }, full: true }, inlayHintProvider: true, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["documentContext"] } } },
+        capabilities: { textDocumentSync: 1, hoverProvider: true, completionProvider: {}, signatureHelpProvider: {}, definitionProvider: true,semanticTokensProvider: { legend: { tokenTypes: ["type"], tokenModifiers: [] }, full: true }, inlayHintProvider: true, experimental: { playground: { version: 1 } } },
         serverInfo: { name: "echo" },
       },
     });
@@ -158,7 +150,9 @@ addEventListener("message", function receive(event) {
     return send({ jsonrpc: "2.0", id: m.id, result: { uri: place, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } } } });
   }
   if (m.method === "playground/produce") {
-    var text = documents[m.params.textDocument.uri];
+    // What the run evaluates: the open document, or the text that came with the run (docs/protocol.md §5.2).
+    var own = m.params.textDocument.text;
+    var text = own === undefined ? documents[m.params.textDocument.uri] : own;
     if (m.params.output === "run") {
       if (/^farewell$/m.test(text)) {
         if (farewell === undefined)
@@ -169,10 +163,6 @@ addEventListener("message", function receive(event) {
       }
       // Input up front (docs/protocol.md §5.2): the mode is the reader's choice; stdin and argv follow the text.
       if (m.params.options && m.params.options.mode === "upper") text = text.toUpperCase();
-      // The context role document is for an output that keeps a session (D98): say if one came.
-      (m.params.context || []).forEach(function (c) {
-        if (c.role === "document") text += " [document context]";
-      });
       var beside = contexts[m.params.textDocument.uri] || { files: [] };
       beside.files.forEach(function (f) { text += "\n[file " + f.name + ": " + f.text.length + "]"; });
       if (beside.afterLength) text += "\n[after: " + beside.afterLength + "]";
@@ -185,10 +175,6 @@ addEventListener("message", function receive(event) {
       });
     }
     if (m.params.output === "session") {
-      // A run that sends its own text (the role document) evaluates that, not the open document.
-      (m.params.context || []).forEach(function (c) {
-        if (c.role === "document") text = c.text;
-      });
       // A document that starts with "hang" never answers: the host's limit restarts the worker.
       if (text.indexOf("hang") === 0) return;
       // One that starts with "linger" answers once it is stopped.
@@ -212,13 +198,10 @@ addEventListener("message", function receive(event) {
       // The page's tests (docs/protocol.md §5.1): each line of them is text the document must hold. No
       // tests, no verdict.
       var verdicts = [];
-      (m.params.context || []).forEach(function (c) {
-        if (c.role !== "tests") return;
-        c.text.split("\n").forEach(function (line) {
-          if (line === "") return;
-          var ok = text.indexOf(line) >= 0;
-          verdicts.push(ok ? { name: "prints " + line, ok: true } : { name: "prints " + line, ok: false, message: "it does not" });
-        });
+      (m.params.tests || "").split("\n").forEach(function (line) {
+        if (line === "") return;
+        var ok = text.indexOf(line) >= 0;
+        verdicts.push(ok ? { name: "prints " + line, ok: true } : { name: "prints " + line, ok: false, message: "it does not" });
       });
       return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: verdicts.length ? [{ kind: "application/vnd.playground.verdicts+json", data: verdicts }] : [] } });
     }

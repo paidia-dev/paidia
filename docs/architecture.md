@@ -100,8 +100,8 @@ The kernel decides what reaches a worker. Seven rules hold, each with its test:
 3. **Admission is inside the call.** It runs in the connection, synchronously, before the first
    `await` (`kernel/admit.ts`). For a foreign document (a share link, another user's text), a
    row that admits a check or a run needs the reader's event (`kernel/reader.ts`) or a recorded
-   hash. The admitted hash covers the text a run evaluates: the document and the context texts
-   of the roles `document`, `file` and `after`.
+   hash. The admitted hash covers the text a run evaluates: the document, a text the run sends
+   in its place, and the files beside the code.
 4. **A connection speaks only of its own document.**
 5. **A worker's message is checked first.** The peer validates it against its row's schema
    before any handler runs; a host feature is named at `initialize` only if a handler serves it.

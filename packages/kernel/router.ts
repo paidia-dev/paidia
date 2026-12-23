@@ -2,9 +2,7 @@
  * One connection over a package's several workers (docs/protocol.md §4.3): the methods whose row
  * says `every` (`initialize`, `shutdown`, document sync) go to every worker; those whose row says
  * `outputs` to the one serving it; the rest to the one serving `lsp`. `initialize`'s results are merged, the
- * playground capability taken from the outputs worker; what every worker is told if it names a
- * feature (a document's context, D179) is in its list if any names it, and reaches those alone.
- * Requests a worker sends the host get ids of
+ * playground capability taken from the outputs worker. Requests a worker sends the host get ids of
  * the router's own, so two workers' ids never collide. So do the host's requests a worker gets:
  * integers counted by the router, whatever id the client gave (the kernel's peer gives strings,
  * and a server may take integers alone); the answer goes back under the client's id, and a
@@ -48,7 +46,6 @@ import {
   request,
 } from "../protocol/index.ts";
 import { member, own } from "../protocol/freeze.ts";
-import { workerFeatures } from "../protocol/outputs.ts";
 import type { RunBound } from "../frame/messages.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
 import { rowOf } from "./engine/rows.ts";
@@ -92,11 +89,6 @@ type Routed = {
 
 /** Told once that a run with a canvas is over; `cut`: its worker ended with it. */
 export type CanvasOver = (cut: boolean) => void;
-
-/** The features under which every worker that names one is told something. */
-const EVERY_FEATURES: readonly string[] = /* @__PURE__ */ Object.values<Method>(METHOD).flatMap(
-  (row) => (row.role === "every" && row.feature?.side === "worker" ? [row.feature.name] : []),
-);
 
 /** Whether a worker checks the texts it is told: it is the language server. */
 export const checks = ({ serves }: Pick<RoutedWorker, "serves">): boolean => serves.includes("lsp");
@@ -203,17 +195,6 @@ export class Router implements Channel {
     }
     this.#pending.delete(worker);
     this.#release();
-  }
-
-  /**
-   * Tells a notification to those of these workers that take it (the engine's replay of documents
-   * to a joined worker): one that needs a feature only to a worker that names it itself.
-   */
-  tell(workers: readonly RoutedWorker[], message: NotificationMessage): void {
-    const feature = rowOf(message.method)?.feature;
-    const named = (w: RoutedWorker) =>
-      !feature || workerFeatures(this.#initResults.get(w.id)?.result).includes(feature.name);
-    this.sendTo(workers.filter(named), message);
   }
 
   /** Sends a message to these workers alone. */
@@ -398,7 +379,7 @@ export class Router implements Channel {
         for (const worker of told) this.#notified.add(worker.id);
       }
     }
-    this.tell(told, message);
+    this.sendTo(told, message);
   }
 
   #fromWorker(worker: RoutedWorker, text: string): void {
@@ -522,18 +503,7 @@ export class Router implements Channel {
     const resultOf = (w: RoutedWorker | undefined): object =>
       responses.find((r) => r.worker === w)?.response.result ?? {};
     const base = resultOf(lsp);
-    const said = member(resultOf(outputs), "capabilities", "experimental", "playground");
-    // What is told to every worker that names its feature is told once any of them does.
-    const every = EVERY_FEATURES.filter((name) =>
-      responses.some((r) => workerFeatures(r.response.result).includes(name)),
-    );
-    const playground =
-      every.length === 0
-        ? said
-        : {
-            ...Object(said),
-            features: [...new Set([...workerFeatures(resultOf(outputs)), ...every])],
-          };
+    const playground = member(resultOf(outputs), "capabilities", "experimental", "playground");
     const experimental = { ...Object(member(base, "capabilities", "experimental")) };
     if (playground === undefined) delete experimental["playground"];
     else experimental["playground"] = playground;

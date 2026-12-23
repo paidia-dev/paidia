@@ -85,9 +85,8 @@ const scoped = (old: string, now: string) => [`import "${old}";`, `import "${now
 
 /** Old text and new, by the command as the page prints it. */
 const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
-  's/features: \\["files"\\]/features: ["documentContext"]/': [
-    ['serve({ features: ["files"] })', 'serve({ features: ["documentContext"] })'],
-  ],
+  "s/\\bctx\\.files\\b/ctx.document.files/g": [["ctx.files.map(f)", "ctx.document.files.map(f)"]],
+  "s/\\bctx\\.firstLine\\b/ctx.document.firstLine/g": [["ctx.firstLine", "ctx.document.firstLine"]],
   "sed -i -E 's/\\bpaidia-items\\b/paidia-output/g; s/\\bPlaygroundItems\\b/PlaygroundOutput/g; s/\\bPaidiaItems/PaidiaOutput/g'":
     [
       ['<paidia-items for="p"></paidia-items>', '<paidia-output for="p"></paidia-output>'],

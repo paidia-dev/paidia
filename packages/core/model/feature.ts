@@ -98,7 +98,7 @@ export interface DocumentPart {
   readonly since?: number | undefined;
   /**
    * The part ran in this run's environment already (D145): the text a run evaluates leaves it out,
-   * and an output that keeps a session gets that text as the context `document`. The language
+   * and an output that keeps a session gets that text with the run. The language
    * server's document still holds it.
    */
   readonly inSession?: boolean | undefined;
@@ -125,8 +125,8 @@ export interface AfterPart {
 }
 
 /**
- * A file beside the reader's code (D152): a worker that names the feature `documentContext` is told it
- * with the document, for its checks and its runs (D179). The document's text holds no file. `provenance`
+ * A file beside the reader's code (D152): every worker is told it with the document, for its checks and
+ * its runs (D179). The document's text holds no file. `provenance`
  * says who wrote it; absent means `foreign`, so a file counts for the engine's place and the
  * admission as a part of the document does (D109, D115).
  */

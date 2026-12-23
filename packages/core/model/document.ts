@@ -10,7 +10,6 @@ import { documentHash, type Prefix } from "../../data/prefix.ts";
 import { type By, isReaderPress, type Why, type WhyDocument } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import {
-  type ContextFile,
   type DocumentContext,
   fileKey,
   isFilePath,
@@ -476,18 +475,14 @@ export function runDocument(
 }
 
 /**
- * What a run evaluates beside the document that a foreign document's admission covers (D145, D152).
- * `context` is what it sends: the text it evaluates in its session (`sent`, the role `document`).
- * `admitted` names that text and each file its worker was told with the document (D179), for the
- * run's `Why`: the reader's press admits them with the document, and a run that sends another text,
- * or whose workers hold another file, is refused. So is one with a file whose name is no relative
- * path (`isFilePath`): such a file is told to no worker, and the program would miss it unsaid.
+ * What a run evaluates besides the document that a foreign document's admission covers (D145, D152):
+ * the text it evaluates in its place (`sent`) and each file its worker was told with the document
+ * (D179), for the run's `Why`. The reader's press admits them with the document, and a run that sends
+ * another text, or whose workers hold another file, is refused. So is one with a file whose name is no
+ * relative path (`isFilePath`): such a file is told to no worker, and the program would miss it unsaid.
  */
-export function runContext(
-  me: Parts,
-  sent: { text: string } | undefined,
-): { context: ContextFile[]; admitted: string[] | undefined } {
-  const files = takesFiles(me) ? beside(me) : [];
+export function admittedWith(me: Parts, sent: { text: string } | undefined): string[] | undefined {
+  const files = beside(me);
   const bad = files.find(({ name }) => !isFilePath(name));
   if (bad)
     throw new PlaygroundError(
@@ -495,10 +490,7 @@ export function runContext(
       `a file beside the code has a name that is no relative path: ${JSON.stringify(bad.name)}`,
     );
   const admitted = [...(sent ? [sent.text] : []), ...files.map(fileKey)];
-  return {
-    context: sent ? [{ name: "run", text: sent.text, role: "document" }] : [],
-    admitted: admitted.length > 0 ? admitted : undefined,
-  };
+  return admitted.length > 0 ? admitted : undefined;
 }
 
 /** The files beside the code, each with its path and its text. */
@@ -508,18 +500,13 @@ const beside = (me: Parts): DocumentContext["files"] =>
 /** The same as an admission names them (`Why`): what a press admits for a check, and a sync says it sends. */
 export const besideKeys = (me: Parts): string[] => beside(me).map(fileKey);
 
-/** Whether a worker asks for the files with the document's text, for its checks and its runs (D179). */
-export const takesFiles = (me: Parts): boolean =>
-  me.session.conn?.negotiated.worker.includes("documentContext") === true;
-
 /**
- * What goes with `text`, the document as it is about to be told (D179); none where no worker asks.
+ * What goes with `text`, the document as it is about to be told (D179).
  * An editor's text may still have the hidden text before the code as it was a moment ago
  * (`prefixSoon`): the code starts where the text's own end says. A file with a bad name is left
  * out: a run refuses it.
  */
-export function documentContext(me: Parts, text: string): DocumentContext | undefined {
-  if (!takesFiles(me)) return undefined;
+export function documentContext(me: Parts, text: string): DocumentContext {
   const doc = composedDocument(me);
   const rest = doc.text.slice(doc.codeStart);
   const codeStart = text.endsWith(rest)
@@ -789,7 +776,7 @@ function ignored(me: Parts): void {
 
 /**
  * Why the model asks its connection (D105): who asks, about the document as it is when the kernel
- * looks. `context` holds the texts a run sends beside it of the roles admission covers (the run's
+ * looks. `context` holds the texts a run sends beside it that admission covers (the run's
  * own text, D145), in order: the reader's press admits them with the document.
  */
 export function makeWhy(me: Parts, by: By | "auto", context?: readonly string[]): Why {

@@ -35,7 +35,7 @@ import {
   makeWhy,
   prefixNow,
   resetStands,
-  runContext,
+  admittedWith,
   runDocument,
 } from "./document.ts";
 import { asError } from "./errors.ts";
@@ -901,14 +901,12 @@ async function produce(
     // Where the reader put the cursor is theirs: no part of an autorun's run (D123).
     const selection = isAutorun(by) ? undefined : me.attach.editor?.selection();
     // The session's name and the run's text as they are now, with the admission that judges
-    // them: foreign code that came during the waits above runs under `:foreign`. The text leaves
-    // out what ran in the session; only an output that keeps one gets it, as the context
-    // `document`.
+    // them: foreign code that came during the waits above runs under `:foreign`.
     const session = keeps ? sessionName(me) : undefined;
-    // Any output's run leaves out the parts for reading (D201); the text that is left goes as the
-    // document, and the positions that follow are counted in it.
+    // A run leaves out what ran in its session, and the parts for reading (D201). The text that is left
+    // goes with it, and the positions that follow are counted in it.
     const sent = runDocument(me, session !== undefined);
-    const { context, admitted } = runContext(me, sent);
+    const admitted = admittedWith(me, sent);
     const firstLine = (sent ?? doc).firstLine;
     state.firstLine = firstLine;
     const whole = decl.needs ? needsRange(me, options.range, selection, decl) : undefined;
@@ -955,21 +953,11 @@ async function produce(
           METHOD.produce,
           {
             output: id,
-            textDocument: { uri: conn.uri },
+            textDocument: { uri: conn.uri, ...sent },
             trigger: kind,
             ...(range ? { range } : {}),
-            ...(me.document.tests || context.length > 0
-              ? {
-                  context: [
-                    ...(me.document.tests
-                      ? [{ name: "tests", text: me.document.tests, role: "tests" as const }]
-                      : []),
-                    ...context,
-                  ],
-                }
-              : {}),
+            ...(me.document.tests ? { tests: me.document.tests } : {}),
             ...(options.args === undefined ? {} : { args: options.args }),
-            ...(firstLine > 0 ? { firstLine } : {}),
             ...inputsOf(decl, runInputs(me, id, options, kind, by)),
             // The model's name, never a feature's (D145).
             ...(session === undefined ? {} : { session }),

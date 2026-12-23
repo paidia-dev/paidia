@@ -71,10 +71,10 @@ Each message, both ways, is one JSON-RPC 2.0 message as a string, through `postM
 
 | You receive | You answer |
 |---|---|
-| `initialize` | your LSP capabilities, plus `experimental.playground = { version: 1, outputs }` |
+| `initialize` | your LSP capabilities, plus `experimental.playground = { version: 1 }` |
 | `textDocument/didOpen`, `didChange`, `didClose` | nothing; publish `textDocument/publishDiagnostics` for each version, an empty list too (protocol §4.4) |
 | `textDocument/hover`, `completion`, … | as LSP says |
-| `playground/produce { output, textDocument, trigger, range?, context? }` | `{ status, items }`; stream earlier items with `playground/items`, and first of all an empty list of them, which says that the run begins (protocol §4.4) |
+| `playground/produce { output, textDocument, trigger, range?, tests? }` | `{ status, items }`; stream earlier items with `playground/items`, and first of all an empty list of them, which says that the run begins (protocol §4.4) |
 | `$/cancelRequest` | stop if you can within a second; after that, Stop restarts you, with what your memory held gone. A threaded build whose runtime polls an interrupt flag gets one (both in protocol §4.4) |
 
 **Optional additions** change nothing for a package that ignores them (protocol §7.1 has the table).
@@ -84,8 +84,8 @@ Declare what the language offers: `takes: ["stdin", "argv"]` on an output that r
 output that keeps its environment between runs (below), `project` for the files a reader downloads,
 `l10n` for translated titles (below). The `initialize` params may name the host's `features` (`input` among
 them, below) and carry the page's `locale`; list your own in `features` of your capability once you
-implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`, `ctx.options` (defaults
-filled in), `ctx.files` and `ctx.after` (for a worker that names `documentContext`), `ctx.host.features`,
+implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`, `ctx.options` (a value
+for each option), `ctx.after`, `ctx.host.features`,
 `ctx.host.kinds` (send a goals, image, formula or file kind only when it is listed) and
 `ctx.host.locale`. The kit checks each addition you declare.
 
@@ -98,10 +98,9 @@ site may say other titles than yours. `assemble` writes the hash, and the kit fa
 manifest does not declare.
 
 **Files beside the code** (D179, protocol §4.2). A page may put files beside the reader's code (a header, a
-module, data). If your language can use one, name the feature `documentContext` in each worker that reads
-them: the one that runs the code, and the language server, which then does not mark the code that uses one. With
-`serve({ features: ["documentContext"], … })` the document each function gets has `files` (`{ name,
-text }`), `firstLine`, `codeStart` and `codeEnd`, and a run has `ctx.files` too. By hand, keep the last
+module, data). If your language can use one, read them where the code runs and in the language server, which
+then does not mark the code that uses one. With `serve()` the document each function gets, a run's too, has
+`files` (`{ name, text }`), `firstLine`, `codeStart` and `codeEnd`. By hand, keep the last
 `playground/documentContext` of each document and read it when its text comes and when it runs. Say what is wrong in a file at the place that names it, or
 at `firstLine`, with the file's name first; answer a definition in a file with the file's URI. Give the kit
 the option `documentContext`, and an example `files`.
@@ -109,12 +108,11 @@ the option `documentContext`, and an example `files`.
 **Sessions** (D98, protocol §5.2). An output with `session: true` keeps an environment from one
 run to the next, as a toplevel or a notebook does. A run that continues one carries
 `produce.session`, an opaque name (`[A-Za-z0-9][\w.:-]{0,79}`; one that ends in `:foreign`
-holds code from outside the page, apart from the page's own). It evaluates in that environment
-the context file of role `document` when there is one, else the whole document: the text the
-session has not run yet. The open document of a cell of a session also holds the earlier cells
-of the session (D201), for hover, completion and diagnostics, and any run, of an output that keeps
-a session or not, is sent the context `document` without them: evaluate that text when there is
-one (`serve()` does). Make the environment on its first run; a run without a name, and every
+holds code from outside the page, apart from the page's own). The open document of a cell of a session
+also holds what ran before it and the earlier cells of the session (D201), for hover, completion and
+diagnostics. A run that shall leave them out, of an output that keeps a session or not, brings the text
+to run as `textDocument.text`: evaluate that one where there is one (`serve()` gives it as
+`ctx.document.text`). Make the environment on its first run; a run without a name, and every
 `change` run, is fresh. `playground/reset { session? }` (answer `null`) forgets that session, or
 every one when none is named or the params are absent; `playground/release { refs, sessions? }`
 forgets the sessions no playground names any more. In TypeScript, `serve()` gives the run
@@ -323,7 +321,7 @@ templates import by path.
   file's text. A completion may bring the import its name needs, and put the cursor where the reader goes on: a
   function as `` { label: "print", insertText: "print($1)", insertTextFormat: 2 } ``
   (`docs/protocol.md` §4.1.1).
-- A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and `firstLine`,
+- A produce function gets the `document` (its `text` is what to run), the `trigger`, `range`, `tests` and `args`,
   sends what the program prints with `print(stream, text)`, a file with `file(name, content)` and
   any other item with `emit(items)`, announces steps with `step(name)`, and sees a cancel on
   `signal`. It returns a status, or a status and items.
@@ -528,7 +526,7 @@ and its statuses (`server:js#1: as server:js`).
 | `signatureHelp` | `text`, `line`, `character`, `contains` | a signature's label contains `contains` |
 | `definition` | `text`, `line`, `character`, `target?` | the server gives a place, starting at `target` (`{ line, character? }`) if given |
 | `wordCompletion` | `text`, `line`, `character`, `label` | the manifest has `editor.wordChars`, `label` has one of them, and completion offers `label` |
-| `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | `text` uses the files, after the hidden parts. The kit tells it three times, the text unchanged: with another file in place of these the server reports an error, with them none, with no file one again, and none in a hidden line. For a package that names the feature `documentContext`; without the option the kit says that it skipped the check |
+| `documentContext` | `text`, `files` (`{ name, text }[]`), `setup?`, `prelude?` | `text` uses the files, after the hidden parts. The kit tells it three times, the text unchanged: with another file in place of these the server reports an error, with them none, with no file one again, and none in a hidden line. For a language that can use a file; without the option the kit says that it skipped the check |
 | `input` | a list of lines | each `playground/input` names a running produce and fits the row; the kit names the host feature `input` and answers the lines in turn, then the end of input. Without it a worker reads `stdin`. |
 | `waits` | `text` | the program prints, waits (a timer, an `await`) and prints again, and two of it at the same time each give what one gives alone. For a language that can wait and has no example that does |
 | `endless` | `text` | the program prints and has no end. The kit stops it once it printed; the first example must then run in the same worker. A worker that computes on is no failure: the kit says that a host restarts it |
@@ -540,8 +538,8 @@ beside its code (`files`, a list of `{ path, source }`: its name there, the pack
 that lists the example has its code alone, so code that needs the file fails there, in the editor and
 on Run, unless the page gives the file too), and the
 input it runs with: `stdin` (a file's path) and `argv` (a list of strings). The kit composes the
-document (`composeDocument`), sends `firstLine`, passes the tests in `context`, gives the files to a
-worker that names `documentContext`, and the input to the outputs that take it, so an example is checked as a page would run it. It compares
+document (`composeDocument`), tells the workers its files and where its code starts, and sends with each run
+its tests, the input an output takes and the default of each option, so an example is checked as a page would run it. It compares
 the status with `status` (`ok` if absent) for every example, also one with no expected text.
 
 `paidia check <package-dir> --update <examples-dir>` writes the files it would compare
@@ -578,7 +576,7 @@ try {
 | Name | What |
 |---|---|
 | `startPackage(dir, { variant?, roles?, locale?, timeoutMs?, remote?, features? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold, as in Node's worker threads, where `threads` does, and whose probes pass, with the page's fallback); `remote` (`{ url, token? }`, as the kit's) runs every worker through that remote instead (a loopback one over an engines directory: `startEngineServer` of `@paidia/remote/testing`, `{ url, token: () => server.ticket() }`); a worker with no browser variant runs only so; `features` names the host features a page would and serves them: `checking: true` (`playground/checking`: `pkg.diagnostics` waits while a variant that declares `checking`, or a remote-only worker whose `remote.features` does, says it has ranges left) and `input: [lines]` (each `playground/input` answered with the next line of the one list, shared by every run, then the end of input); without it the host names none |
-| `pkg.open(text, { uri?, context? })` | opens a document and returns its URI; under a URI already open, replaces its text; `context` is what goes with it for a worker that names `documentContext` (`{ files, firstLine, codeStart, afterLength }`) |
+| `pkg.open(text, { uri?, context? })` | opens a document and returns its URI; under a URI already open, replaces its text; `context` is what goes with it (`{ files, firstLine, codeStart, afterLength }`) |
 | `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first |
 | `pkg.diagnostics(uri)` | the diagnostics published since the document was opened, or the next; with `features: { checking: true }` and a variant that declares `checking`, those published once the worker said nothing is left to check |
 | `pkg.unchecked(uri)` | whether the worker's last `playground/checking` of the document names ranges left: what `diagnostics` waits for there. After a `timeout` it tells a worker that still checks from one that published nothing |
@@ -844,7 +842,7 @@ missing:
 
 - `mode = "tests"` (the default): a `tests` file is required. The template must compile and fail
   at least one verdict, the solution must pass every one, by the outputs that declare `tests` (default) or the
-  `output` you name (`check` where a package declares none). The tests are a `context` file of role `tests`.
+  `output` you name (`check` where a package declares none). The tests are the run's `tests`.
 - `mode = "gaps"`: no tests file. The template must run (its Run outputs answer `ok`, even with
   warnings), and the solution must run clean, as a cell does.
 
@@ -869,7 +867,7 @@ a page does the same with the `id`s of its elements, and runs those of one `sess
 
 Setup and prelude go at the start of the document as the host composes it (`composeDocument`,
 protocol §4.2): each closed by the manifest's `document.terminator`, if it has one, and the
-request carries `firstLine`, the line where the code starts. `paidia compose <package-dir>
+worker is told `firstLine`, the line where the code starts. `paidia compose <package-dir>
 --exercise <dir> [--part solution]` prints that document, so a failing exercise can be run by
 hand.
 
@@ -882,7 +880,8 @@ engines directory) or `--remote <url>` (with `--secret-file`).
 ## Checklist
 
 - [ ] Every worker is one classic script and loads its files through the world.
-- [ ] `initialize` answers the manifest's outputs exactly.
+- [ ] Each output of the manifest has its function in the worker.
+- [ ] A run evaluates `textDocument.text` where the request has one (`serve()` sees to it).
 - [ ] An output declares at least one trigger, and `needs` only with `demand`.
 - [ ] An output that runs an exercise's tests declares `tests`, and an example with `tests` shows it.
 - [ ] Distinct results are distinct outputs; what one run mixes has `parts`. The better variant is
@@ -899,8 +898,8 @@ engines directory) or `--remote <url>` (with `--secret-file`).
       each step, and a timeout names it. One that reads `firstLine` counts its own line numbers
       from the reader's code.
 - [ ] Positions are UTF-16 code units, as LSP and the editor count.
-- [ ] A language whose code can use a file beside it names `documentContext`, and gives the
-      kit the option `documentContext`.
+- [ ] A language whose code can use a file beside it reads the files, and gives the kit the option
+      `documentContext`.
 - [ ] The grammar passes the kit; examples cover an error (`"status": "error"`).
 - [ ] No file in the built package is over 16 MiB: `assemble` stores a larger one as parts
       (`partBytes` changes the size), which the host joins, so the worker sees it whole.

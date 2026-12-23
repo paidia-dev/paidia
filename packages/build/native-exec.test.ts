@@ -206,6 +206,23 @@ describe("worker exec", () => {
     expect(await readFile(join(w.work, "built"), "utf8")).toBe("b");
   });
 
+  it("refuses what the output does not declare, and starts no step", async () => {
+    const w = await start([
+      `run=${js("require('fs').writeFileSync('ran', process.argv[1] ?? '')")}`,
+    ]);
+    w.open("the code");
+    for (const [id, given, why] of [
+      [2, { argv: ["--injected"] }, "output lines does not take argv"],
+      [3, { stdin: "input" }, "output lines does not take stdin"],
+      [4, { session: "nb" }, "output lines keeps no session"],
+      [5, { options: { mode: "fast" } }, "output lines has no option mode"],
+    ] as const) {
+      w.produce(id, { output: "lines", ...given });
+      expect((await w.answer(id))["error"]).toMatchObject({ code: -32602, message: why });
+    }
+    await expect(readFile(join(w.work, "ran"), "utf8")).rejects.toThrow();
+  });
+
   it("stops at a step that fails and shows its diagnostics", async () => {
     const w = await start(
       [

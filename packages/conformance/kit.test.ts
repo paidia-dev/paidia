@@ -147,8 +147,8 @@ describe.concurrent("the conformance kit", () => {
     // The kit's client names its host features, an empty list included; the session names none.
     const dir = await echo((s) =>
       s.replace(
-        'outputs: OUTPUTS, features: ["documentContext"]',
-        'outputs: OUTPUTS, features: m.params.capabilities.experimental.playground.features ? [] : ["steps"]',
+        "playground: { version: 1 }",
+        'playground: { version: 1, features: m.params.capabilities.experimental.playground.features ? [] : ["steps"] }',
       ),
     );
     expect(report(await checkPackage(dir, options))).toMatch(
@@ -161,7 +161,7 @@ describe.concurrent("the conformance kit", () => {
     const of = async (dir: string, given: KitOptions = options) =>
       (await checkPackage(dir, given)).find((f) => f.check === check);
     expect(await of(await echo())).toEqual({ check, ok: true });
-    // Servers that ask for the files and do not read them, read them once, keep one that went, wait
+    // Servers that do not read the files, read them once, keep one that went, wait
     // for another text, or take a hidden line for the reader's.
     const keeps = "contexts[m.params.textDocument.uri] = m.params;";
     const before = "contexts[m.params.textDocument.uri]";
@@ -182,31 +182,20 @@ describe.concurrent("the conformance kit", () => {
         ...{ check, ok: false },
         message: expect.stringMatching(message),
       });
-    // No code to check it with is said; code for a package that names no such feature fails.
+    // No code to check it with is said.
     const { documentContext: _, ...bare } = options;
     expect(await of(await echo(), bare)).toMatchObject({ ok: true, message: /^skipped/ });
-    const unnamed = await echo((s) => s.replace('["documentContext"]', "[]"));
-    expect(await of(unnamed)).toMatchObject({ ok: false });
   });
 
-  it("gives an example its files, with its document (D179), and fails a package that takes none", async () => {
-    const made = (features: string) =>
-      echo((s, source) => {
-        Object.assign(source.examples[0] as object, {
-          files: [{ path: "a.echo", source: "data/greeting.txt" }],
-        });
-        return s.replace('["documentContext"]', features);
+  it("gives an example its files, with its document (D179)", async () => {
+    const dir = await echo((s, source) => {
+      Object.assign(source.examples[0] as object, {
+        files: [{ path: "a.echo", source: "data/greeting.txt" }],
       });
-    const dir = await made('["documentContext"]');
+      return s;
+    });
     await writeFile(join(dir, "examples", "world.out"), "hello, world\n\n[file a.echo: 7]");
     expect(report(await checkPackage(dir, options))).toContain("ok   server:js: Run on world");
-    expect(report(await checkPackage(await made("[]"), options))).toMatch(
-      /FAIL server:js: features: an example has files, and no worker names documentContext/,
-    );
-    // The feature that a run's files were (D152) is gone, and the kit says what to write.
-    expect(report(await checkPackage(await made('["files"]'), options))).toMatch(
-      /FAIL server:js: features: names files, which is gone: name documentContext/,
-    );
   });
 
   it("gives a worker its lazy file when it fetches it, and nothing of it before (D189)", async () => {
@@ -319,20 +308,19 @@ describe.concurrent("the conformance kit", () => {
     ]);
   });
 
-  it("fails a wrong output, an undeclared kind, and a capability unlike the manifest", async () => {
+  it("fails an undeclared kind, and an output of the manifest that no worker makes", async () => {
     const dir = await echo((s, source) => {
-      source.outputs[1] = {
-        ...source.outputs[1],
-        title: "Renamed",
-      } as ManifestSource["outputs"][number];
+      const { title: _, ...lines } = source.outputs[1] as ManifestSource["outputs"][number];
+      source.outputs.push({ ...lines, id: "more", title: "More" });
       return s
-        .replace("text: text }", 'text: text + "!" }')
+        .replace(
+          'if (m.params.output === "run") {',
+          'if (m.params.output === "more") return send({ jsonrpc: "2.0", id: m.id, error: { code: -32602, message: "no output more" } });\n$&',
+        )
         .replace('kind: "text/plain", data: greeting', 'kind: "image/svg+xml", data: greeting');
     });
     const text = report(await checkPackage(dir, options));
-    expect(text).toContain(
-      "FAIL server:js: initialize: the playground capability's outputs differ",
-    );
+    expect(text).toMatch(/FAIL server:js: more on world: .*no output more/);
     expect(text).toMatch(/FAIL server:js: run on world: .*image\/svg\+xml/);
   });
 
@@ -792,7 +780,7 @@ describe.concurrent("the kit's checks of D67", () => {
     expect(checks).toContain("server:js: graph (change) on world");
   });
 
-  it("composes an example's hidden parts, sends firstLine and the tests, and honours the terminator", {
+  it("composes an example's hidden parts, tells where the code starts, sends the tests, and honours the terminator", {
     timeout: 30_000,
   }, async () => {
     const dir = await echo((server, source) => {
@@ -804,7 +792,7 @@ describe.concurrent("the kit's checks of D67", () => {
       });
       return server.replace(
         "text: text }",
-        'text: text + "|" + m.params.firstLine + "|" + m.params.context[0].role + ":" + m.params.context[0].text }',
+        'text: text + "|" + (own === undefined ? contexts[m.params.textDocument.uri] : m.params.textDocument).firstLine + "|tests:" + m.params.tests }',
       );
     });
     await writeFile(join(dir, "examples", "world.setup"), "S\n");
@@ -940,11 +928,11 @@ describe.concurrent("the kit's checks of D67", () => {
       expect(report(findings)).not.toContain("FAIL");
       const checks = findings.map((f) => f.check);
       for (const name of [
-        "server:js: features",
         "server:js: run takes stdin and argv",
         "server:js: run option mode=as-is",
         "server:js: run option mode=upper",
         "server:js: run with files",
+        "server:js: run on a text sent with the run",
         "server:js: graph follows the cursor (start)",
         "server:js: graph follows the cursor (end)",
         "server:js: session runs in a session",
@@ -970,7 +958,14 @@ describe.concurrent("the kit's checks of D67", () => {
       );
     });
 
-    it("fails a worker that names documentContext and refuses a run with files (D96)", async () => {
+    it("fails a worker that runs the open document where the run has a text of its own (D145)", async () => {
+      const dir = await echo((s) => s.replace("own === undefined ? ", "true ? "));
+      expect(report(await checkPackage(dir, options))).toMatch(
+        /FAIL server:js: run on a text sent with the run: gave .*not the open document/,
+      );
+    });
+
+    it("fails a worker that refuses a run with files (D96)", async () => {
       const dir = await echo((s) =>
         s.replace(
           "if (m.params.stdin !== undefined) text",
@@ -999,7 +994,7 @@ describe.concurrent("the kit's checks of D67", () => {
 
     it("fails a features list that is not one, and counts none as fine", async () => {
       const dir = await echo((s) =>
-        s.replace('features: ["documentContext"]', 'features: ["a", "a"]'),
+        s.replace("playground: { version: 1 }", 'playground: { version: 1, features: ["a", "a"] }'),
       );
       expect(report(await checkPackage(dir, options))).toMatch(/FAIL server:js: features/);
     });

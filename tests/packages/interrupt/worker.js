@@ -8,9 +8,6 @@ var documents = {};
 var runs = 0;
 /** The runs that wait for a line, by the id of the request for it. */
 var waiting = {};
-var OUTPUTS = [
-  { id: "run", title: "Output", triggers: ["run"], timeoutMs: 3000, kinds: ["text/plain"] },
-];
 
 function send(message) {
   message.jsonrpc = "2.0";
@@ -77,7 +74,7 @@ addEventListener("message", function (event) {
         capabilities: {
           textDocumentSync: 1,
           experimental: {
-            playground: { version: 1, outputs: OUTPUTS, features: word ? ["interrupt"] : [] },
+            playground: { version: 1, features: word ? ["interrupt"] : [] },
           },
         },
         serverInfo: { name: "interrupt" },

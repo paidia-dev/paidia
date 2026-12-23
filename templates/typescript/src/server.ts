@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 /**
- * The λ-calculus's server: LSP for the editor and six outputs, on
+ * The λ-calculus's server: LSP for the editor and a function for each output of the
+ * manifest, on
  * `packages/worker`'s `serve()`. Bundled into one classic worker script by
  * build.ts. A language of your own starts from a copy of this directory;
  * outside this repository it imports `@paidia/worker` and
@@ -141,80 +142,6 @@ const failure = (text: string, error: ParseError): { status: "error"; items: Ite
 serve({
   name: "lambda-template",
   version: "1.0.0",
-  outputs: [
-    {
-      id: "run",
-      title: "Normal form",
-      triggers: ["run"],
-      kinds: [
-        "application/vnd.playground.code+json",
-        "text/plain",
-        "application/vnd.playground.diagnostics+json",
-      ],
-    },
-    {
-      id: "steps",
-      title: "Steps",
-      triggers: ["demand"],
-      kinds: [
-        "application/vnd.playground.code+json",
-        "text/plain",
-        "application/vnd.playground.diagnostics+json",
-      ],
-    },
-    {
-      id: "trace",
-      title: "Reduction",
-      triggers: ["demand"],
-      kinds: [
-        "application/vnd.playground.trace+json",
-        "text/plain",
-        "application/vnd.playground.diagnostics+json",
-      ],
-    },
-    {
-      id: "debruijn",
-      title: "De Bruijn",
-      triggers: ["change"],
-      kinds: [
-        "application/vnd.playground.code+json",
-        "application/vnd.playground.diagnostics+json",
-      ],
-    },
-    {
-      id: "tree",
-      title: "Syntax tree",
-      triggers: ["demand"],
-      needs: "selection",
-      kinds: [
-        "application/vnd.playground.tree+json",
-        "text/plain",
-        "application/vnd.playground.diagnostics+json",
-      ],
-    },
-    {
-      id: "graph",
-      title: "Graph",
-      triggers: ["demand"],
-      kinds: [
-        "application/vnd.playground.graph+json",
-        "text/plain",
-        "application/vnd.playground.diagnostics+json",
-      ],
-    },
-    {
-      // Check runs it, on a page with tests: an exercise (docs/protocol.md §5.1).
-      id: "check",
-      title: "Tests",
-      triggers: ["run"],
-      tests: true,
-      kinds: [
-        "application/vnd.playground.verdicts+json",
-        "application/vnd.playground.diagnostics+json",
-      ],
-    },
-  ],
-
   diagnose(document) {
     const program = parsed(document.text);
     if (program instanceof ParseError)
@@ -353,21 +280,21 @@ serve({
       };
     },
 
-    check({ document, context }) {
+    // Check runs it, on a page with tests: an exercise (docs/protocol.md §5.1).
+    check({ document, tests = "" }) {
       const program = parsed(document.text);
       if (program instanceof ParseError) return failure(document.text, program);
-      const tests = context
-        .filter((c) => c.role === "tests")
-        .flatMap((c) => c.text.split("\n"))
+      const lines = tests
+        .split("\n")
         .filter((line) => line.trim() !== "" && !line.startsWith("--"));
       // No tests, no verdict: the page has no exercise.
-      if (tests.length === 0) return "ok";
+      if (lines.length === 0) return "ok";
       return {
         status: "ok",
         items: [
           {
             kind: "application/vnd.playground.verdicts+json",
-            data: tests.map((line) => verdict(line, program)),
+            data: lines.map((line) => verdict(line, program)),
           },
         ],
       };

@@ -6,25 +6,37 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { encodeFrame, FrameDecoder } from "../protocol/index.ts";
-import { bridge, OutsideName, pathOf } from "./native-lsp.ts";
+import { type Bridge, bridge, OutsideName, pathOf } from "./native-lsp.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: parsed JSON, read by path.
 type Json = any;
 
+/** What the server gets of a host's message. */
+const said = async (b: Bridge, message: object): Promise<string> => {
+  const text = await b.toServer(JSON.stringify(message));
+  if (text === undefined) throw new Error("the server got nothing");
+  return text;
+};
+
 describe("bridge", () => {
+  it("keeps what only a playground's worker knows: the files beside a document", async () => {
+    const b = bridge(await mkdtemp(join(tmpdir(), "lsp-")));
+    const params = { textDocument: { uri: "playground:///a/main.x", version: 1 }, files: [] };
+    const message = { jsonrpc: "2.0", method: "playground/documentContext", params };
+    expect(await b.toServer(JSON.stringify(message))).toBeUndefined();
+  });
+
   it("rewrites the URI fields it lists, both ways, and nothing else", async () => {
     const b = bridge(await mkdtemp(join(tmpdir(), "lsp-")));
     const there = JSON.parse(
-      await b.toServer(
-        JSON.stringify({
-          method: "textDocument/hover",
-          params: {
-            textDocument: { uri: "playground:///a/main.x" },
-            note: "playground:///a/main.x",
-            workspaceFolders: [{ uri: "playground:///a", name: "playground:///a" }],
-          },
-        }),
-      ),
+      await said(b, {
+        method: "textDocument/hover",
+        params: {
+          textDocument: { uri: "playground:///a/main.x" },
+          note: "playground:///a/main.x",
+          workspaceFolders: [{ uri: "playground:///a", name: "playground:///a" }],
+        },
+      }),
     ) as { params: Record<string, Json> };
     expect(there.params["textDocument"].uri).toMatch(/^file:\/\/.*\/a\/main\.x$/);
     expect(there.params["note"]).toBe("playground:///a/main.x");
@@ -112,13 +124,11 @@ describe("bridge", () => {
   it("sends the server no process id and the file root", async () => {
     const dir = await mkdtemp(join(tmpdir(), "lsp-"));
     const sent = JSON.parse(
-      await bridge(dir).toServer(
-        JSON.stringify({
-          method: "initialize",
-          id: 1,
-          params: { processId: 4242, rootUri: "playground:///", rootPath: "/page" },
-        }),
-      ),
+      await said(bridge(dir), {
+        method: "initialize",
+        id: 1,
+        params: { processId: 4242, rootUri: "playground:///", rootPath: "/page" },
+      }),
     ) as { params: Record<string, unknown> };
     expect(sent.params["processId"]).toBeNull();
     expect(sent.params["rootPath"]).toBeUndefined();

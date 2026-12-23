@@ -23,7 +23,7 @@
  *   playground/inspect   request    the detail of a tag (worker feature `inspect`)
  *   playground/viewRange notification  → worker  the lines in view (worker feature `viewRange`)
  *   playground/documentContext notification → worker  the files beside the code, and where it starts
- *                                      and ends in its document (worker feature `documentContext`)
+ *                                      and ends in its document
  *   playground/checking  notification  → host    ranges still being checked (host feature `checking`)
  *   $/cancelRequest      notification  LSP's own, on produce, action, step and inspect
  */
@@ -351,8 +351,7 @@ const choiceId = string({ pattern: /^[a-z][a-z0-9-]{0,31}$/ });
 
 /**
  * A choice the reader makes for an output (D84): `values` as a segmented
- * control, sent as `produce.options[id]`. A host that does not know options
- * shows none and sends none, so the worker gets its own default.
+ * control, sent as `produce.options[id]`, the default until the reader chooses.
  */
 export const outputOption = refine(
   object({
@@ -429,7 +428,7 @@ export const outputDecl = refine(
      * `produce.stdin` and `produce.argv` only to an output that lists them.
      */
     takes: optional(array(oneOf(TAKES), { maxItems: 2 })),
-    /** The reader's choices for this output (D84), sent as `produce.options`. */
+    /** The reader's choices for this output (D84), sent as `produce.options`, each with its value. */
     options: optional(array(outputOption, { maxItems: 8 })),
     /**
      * `cursor` (D84, with `needs`): the host produces it again while it is live
@@ -442,8 +441,8 @@ export const outputDecl = refine(
      */
     session: optional(literal(true)),
     /**
-     * The output answers the tests a page wrote for its exercise (D193): a verdict for each, from the
-     * context of the role `tests`. A page's Check runs it, and Run leaves it out. It gives none where
+     * The output answers the tests a page wrote for its exercise (D193): a verdict for each, from
+     * `produce.tests`. A page's Check runs it, and Run leaves it out. It gives none where
      * the page wrote no tests.
      */
     tests: optional(literal(true)),
@@ -532,23 +531,6 @@ export function checkItem(value: unknown): Item | string {
 }
 
 /**
- * What a context file is to a run: `prelude`, `setup` and `tests` are hidden files the page's
- * author adds; `document` is the text the run evaluates in place of the open document (without the
- * parts that ran in its session already for an output that keeps one, and without the earlier
- * cells of the session that the open document holds for reading, D201). The files beside the reader's
- * code are no context of a run: they are told with the document (`documentContextParams`).
- */
-export const CONTEXT_ROLES = ["prelude", "setup", "tests", "document"] as const;
-
-/** A text that goes with a run beside the document. */
-export const contextFile = object({
-  name: string({ minLength: 1, maxLength: 256 }),
-  text: string(),
-  role: oneOf(CONTEXT_ROLES),
-});
-export type ContextFile = Infer<typeof contextFile>;
-
-/**
  * A file's path as a worker is told it and the notes notation takes it (D96, D179): relative, at most
  * 256 characters, with no leading `/`, NUL, backslash, drive letter or `..` segment, so that a
  * worker that resolves it in its own directory stays there.
@@ -580,14 +562,14 @@ export const filePath = refine(string({ minLength: 1, maxLength: 256 }), (name) 
 const offset = number({ integer: true, minimum: 0 });
 
 /**
- * What goes with a document's text (D179, worker feature `documentContext`): the files beside the
- * reader's code, and where that code is in the text. It holds for the `didOpen` or `didChange` of
- * the same version, which follows it, and until the next one. Each member stays true while the
- * reader types: the text after the code is given by its length, not by where it starts.
+ * What goes with a document's text (D179): the files beside the reader's code, and where that code is
+ * in the text. It holds for the `didOpen` or `didChange` of the same version, which follows it, and
+ * until the next one; a document that has none of it from the start is told none. Each member stays
+ * true while the reader types: the text after the code is given by its length, not by where it starts.
  */
 export const documentContextParams = object({
   textDocument: object({ uri: string({ maxLength: 2048 }), version: number({ integer: true }) }),
-  /** The line, from 0, where the reader's code starts, as `produce.firstLine`. */
+  /** The line, from 0, where the reader's code starts. */
   firstLine: offset,
   /** The offset where the reader's code starts, in UTF-16 units. */
   codeStart: offset,
@@ -612,17 +594,24 @@ const utf8Bytes = (text: string) => new TextEncoder().encode(text).length;
 export const produceParams = refine(
   object({
     output: outputId,
-    textDocument: object({ uri: string({ maxLength: 2048 }) }),
+    /** What the run evaluates: the open document, or `text` in its place. */
+    textDocument: object({
+      uri: string({ maxLength: 2048 }),
+      /**
+       * The text to evaluate where it is not the open document's: without the parts that ran in the
+       * run's session already (D145), and without the earlier cells of the session that the open
+       * document holds for reading (D201). `range` and the positions of the items are counted in it.
+       */
+      text: optional(string()),
+      /** With `text`: the line of it, from 0, where the reader's code starts. */
+      firstLine: optional(offset),
+    }),
     trigger: oneOf(TRIGGERS),
     range: optional(range),
-    context: optional(array(contextFile)),
+    /** The tests a page wrote for its exercise (D193), if it has any. */
+    tests: optional(string()),
     /** The page's parameters for this run (a seed, a count), passed through as given (D52). */
     args: optional(unknown()),
-    /**
-     * Where the reader's code starts in the document: the line (from 0) after the hidden setup
-     * and prelude the host put before it (D49). Absent: the document is the code (D62).
-     */
-    firstLine: optional(number({ integer: true, minimum: 0 })),
     /**
      * The reader's input text (D84), at most 1 MiB; only for an output that `takes`
      * `stdin`.
@@ -638,8 +627,8 @@ export const produceParams = refine(
       }),
     ),
     /**
-     * The reader's choices (D84): an option's id and the id of one of its values;
-     * only for an output that declares options.
+     * The reader's choices (D84): each option of the output, by its id, with the id of one of its
+     * values, the default where the reader chose none. Only for an output that declares options.
      */
     options: optional(record(choiceId)),
     /** The session the run belongs to (D145); only for an output that declares `session`. */
@@ -651,6 +640,8 @@ export const produceParams = refine(
     if (p.argv?.some((a) => utf8Bytes(a) > RUN_INPUT_LIMITS.argvItemBytes))
       return `an argument is longer than ${RUN_INPUT_LIMITS.argvItemBytes} bytes`;
     if (p.options && Object.keys(p.options).length > 8) return "more than 8 options";
+    if ((p.textDocument.firstLine === undefined) !== (p.textDocument.text === undefined))
+      return "textDocument.text and textDocument.firstLine go together";
     return undefined;
   },
 );
@@ -663,8 +654,7 @@ export const keepsSession = (decl: OutputDecl | undefined): boolean =>
 /**
  * What the output declares against what a run sends (D84, D145): `stdin` and `argv`
  * only to an output that takes them, `options` only its own ids and values, `session`
- * only to an output that keeps one. The host checks before it sends, the worker SDK on
- * receiving.
+ * only to an output that keeps one. The host checks before it sends.
  */
 export function checkRunInputs(
   decl: OutputDecl,
@@ -688,14 +678,20 @@ export function checkRunInputs(
   return undefined;
 }
 
-/** Each of the output's options with its value: the one given, else its default, else its first. */
+/**
+ * Each of the output's options with its value, as a host sends them: the one given, else its default,
+ * else its first. A worker knows neither the options nor their defaults: they are the manifest's.
+ */
 export function optionValues(
   decl: OutputDecl,
   given: Record<string, string> = {},
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const o of decl.options ?? [])
-    out[o.id] = given[o.id] ?? o.default ?? (o.values[0] as { id: string }).id;
+    out[o.id] =
+      (Object.hasOwn(given, o.id) ? given[o.id] : undefined) ??
+      o.default ??
+      (o.values[0] as { id: string }).id;
   return out;
 }
 
@@ -782,13 +778,13 @@ export const clientCapability = object({
 export type ClientCapability = Infer<typeof clientCapability>;
 
 /**
- * `InitializeResult.capabilities.experimental.playground`, from the server.
+ * `InitializeResult.capabilities.experimental.playground`, from the server. The outputs are the
+ * manifest's alone: a worker names none here.
  * `features` (D84) lists the additions the worker understands (docs/protocol.md §4.1 reserves
  * the names); absent means none.
  */
 export const serverCapability = object({
   version: literal(PROTOCOL_VERSION),
-  outputs: array(outputDecl),
   features: optional(featureList(MAX_FEATURES)),
 });
 export type ServerCapability = Infer<typeof serverCapability>;

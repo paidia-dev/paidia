@@ -28,20 +28,12 @@ export const HOST_FEATURES = ["canvas", "checking", "input"] as const;
 export type HostFeature = (typeof HOST_FEATURES)[number];
 
 /**
- * The names a worker may list that the host acts on (docs/protocol.md §4.1): `documentContext`
- * (the files beside the reader's code and where that code is, with the document's text, for a check
- * and for a run, `playground/documentContext`, D179), `inspect` (a tag's detail,
- * `playground/inspect`), `interrupt` (it reads an interrupt word, which it gets in an isolated frame
+ * The names a worker may list that the host acts on (docs/protocol.md §4.1): `inspect` (a tag's
+ * detail, `playground/inspect`), `interrupt` (it reads an interrupt word, which it gets in an isolated frame
  * if its variant declares the feature, D165), `steps` (`playground/step`) and `viewRange` (the lines
  * in view, `playground/viewRange`; D95). A name is in this list once the host sends what it asks for.
  */
-export const WORKER_FEATURES = [
-  "documentContext",
-  "inspect",
-  "interrupt",
-  "steps",
-  "viewRange",
-] as const;
+export const WORKER_FEATURES = ["inspect", "interrupt", "steps", "viewRange"] as const;
 export type WorkerFeature = (typeof WORKER_FEATURES)[number];
 
 /** The most features a list may name. */

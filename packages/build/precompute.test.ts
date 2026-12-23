@@ -254,7 +254,7 @@ describe("outputs computed at build time", () => {
     expect(html).toContain("s\\n;;\\nc");
   }, 30_000);
 
-  it("send the files beside the code and the text after it to a worker that names documentContext, and fail the build for one that does not (D96)", async () => {
+  it("send the files beside the code and the text after it, and fail the build for a file that climbs out (D96)", async () => {
     const block =
       '<paidia-playground id="f" language="echo" notes precompute>x<template data-file="lib.echo">lib\n</template><template data-after>tail</template></paidia-playground>';
     const dir = await playgrounds(";;");
@@ -265,26 +265,12 @@ describe("outputs computed at build time", () => {
     const html = await readFile(join(site, "index.html"), "utf8");
     expect(html).toContain("x\\n;;\\ntail\\n\\n[file lib.echo: 4]\\n[after: 9]");
 
-    // A path that climbs out, and a package whose workers name no feature: the build fails, the page stays.
-    for (const [page, edit, why] of [
-      [
-        block.replace('"lib.echo"', '"../lib.echo"'),
-        undefined,
-        /a file beside the code is named "\.\.\/lib\.echo"/,
-      ],
-      [
-        block,
-        (s: string) => s.replace('features: ["documentContext"]', "features: []"),
-        /it has files beside the code, and the workers of echo do not name the feature "documentContext"/,
-      ],
-    ] as const) {
-      const bare = await playgrounds(undefined, edit);
-      const other = await mkdtemp(join(tmpdir(), "site-"));
-      await writeFile(join(other, "index.html"), page);
-      await expect(precomputeSite(other, { playgrounds: bare, timeoutMs: 20_000 })).rejects.toThrow(
-        new RegExp(`index\\.html: playground "f": ${why.source}`),
-      );
-      expect(await readFile(join(other, "index.html"), "utf8")).toBe(page);
-    }
+    // A path that climbs out: the build fails, the page stays.
+    const page = block.replace('"lib.echo"', '"../lib.echo"');
+    await writeFile(join(site, "index.html"), page);
+    await expect(precomputeSite(site, { playgrounds: dir, timeoutMs: 20_000 })).rejects.toThrow(
+      /index\.html: playground "f": a file beside the code is named "\.\.\/lib\.echo"/,
+    );
+    expect(await readFile(join(site, "index.html"), "utf8")).toBe(page);
   }, 60_000);
 });

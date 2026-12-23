@@ -152,18 +152,12 @@ function whole(uri) {`,
     );
   });
 
-  it("keeps a file beside the code, and refuses it with a package that does not name documentContext", async () => {
+  it("keeps a file beside the code, which the server is told", async () => {
     // The code uses the file, which the server is told with it (D179): no error stops the build.
     const block = "// @filename: lib.echo\nx\n// @filename: main.echo\ninclude lib.echo\n// ^?";
     const { dir, out, page } = await site([block]);
     await annotateSite(out, { playgrounds: dir, ...quiet });
     expect(await readFile(page, "utf8")).toContain('<template data-file="lib.echo">x\n</template>');
-    const bare = await site([block], (text) =>
-      text.replace('features: ["documentContext"]', "features: []"),
-    );
-    await expect(annotateSite(bare.out, { playgrounds: bare.dir, ...quiet })).rejects.toThrow(
-      /playground "p1": @filename needs a package whose workers name the feature "documentContext"/,
-    );
   });
 
   it("fails a hover the server does not answer, and only warns for a language with no package", async () => {

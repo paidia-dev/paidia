@@ -348,7 +348,7 @@ connection's own. A method that needs a feature is sent only once the side named
 | `textDocument/didOpen` | host | notification | every worker | none |
 | `textDocument/didChange` | host | notification | every worker | none |
 | `textDocument/didClose` | host | notification | every worker | none |
-| `playground/documentContext` | host | notification | every worker | `documentContext`, named by the worker |
+| `playground/documentContext` | host | notification | every worker | none |
 | `textDocument/hover` | host | request | `lsp` | none |
 | `textDocument/completion` | host | request | `lsp` | none |
 | `completionItem/resolve` | host | request | `lsp` | none |
@@ -391,10 +391,10 @@ The host sends `initialize`. Its `capabilities` are LSP's, plus:
 plus, from the worker that serves `outputs` (and from any worker that names a feature):
 
 ```json
-"experimental": { "playground": { "version": 1, "outputs": [ …the manifest's outputs… ] } }
+"experimental": { "playground": { "version": 1 } }
 ```
 
-The conformance kit checks that these equal the manifest's.
+The outputs are not named here: they are written once, in the manifest (§5.1).
 
 **Features.** Each side may add a list of the optional additions it understands (§7.1):
 
@@ -402,7 +402,7 @@ The conformance kit checks that these equal the manifest's.
 // the host, in the params
 "experimental": { "playground": { "version": 1, "kinds": [ … ], "features": ["input"] } }
 // the worker, in the result
-"experimental": { "playground": { "version": 1, "outputs": [ … ], "features": ["steps"] } }
+"experimental": { "playground": { "version": 1, "features": ["steps"] } }
 ```
 
 A name is a letter, then letters and digits, at most 32 (`viewRange`); a list holds each name
@@ -413,10 +413,8 @@ none. The host names a feature only while it serves the method that needs it: `i
 page answers `playground/input` (§5.2), `checking` while it takes `playground/checking`
 (§5.2.1), `canvas` while it gives a canvas on `playground/canvas` (§5.2.2). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it serves.
 A worker that names `interrupt` reads its interrupt word (§4.4); what gives it one is the same
-name in its variant's `features`. A worker that names `documentContext` is told the files beside
-the reader's code, and where that code is, with the document's text (§4.2). A worker names what it takes itself: the host reads the
-features of the methods for `outputs` from the worker that serves them, and `documentContext` from
-each worker. `snapshots` (a worker's) is reserved for an addition no method of version
+name in its variant's `features`. The host reads the features of the methods for `outputs` from the
+worker that serves them. `snapshots` (a worker's) is reserved for an addition no method of version
 1 carries yet. A feature is named only once the side implements it. The capabilities of both
 sides have the schema `schemas/capabilities.v1.json`. The additions of §7.1 that a package or an
 output declares (`takes`, `options`, `follow`, `session`, `project`, `l10n`) need no feature:
@@ -501,11 +499,11 @@ Each hidden part is there only if it is not empty, and its terminator only if th
 declares `document.terminator`. A trailing line break of a part is not significant. Without a
 terminator, a hidden definition and the reader's first expression can read as one phrase
 (OCaml: `let f x = x + 1` followed by `print_int 1` is one definition); with one, the language
-server and the run both see closed phrases. `firstLine` (§5.2) counts the terminator lines.
+server and the run both see closed phrases. `firstLine` (below) counts the terminator lines.
 
 A playground that builds on earlier ones (`depends-on`, `composeChain`) has their documents
 first, each composed as above, in dependency order, each once, and each followed by the
-terminator if there is one. They are in the document and in `firstLine`; a package sees one
+terminator if there is one. They are in the document, before the line `firstLine`; a package sees one
 ordinary document. No protocol change.
 
 **A hidden suffix.** A playground may also have hidden text after the reader's code (`after`,
@@ -517,14 +515,14 @@ suffix follows its own code; the host's cells feature does not pass an earlier c
 does not show it, and positions past the reader's code are not the reader's.
 
 **The files beside the code** (D179). A playground may have files beside the reader's code, which the
-code uses by name. A worker that names the feature `documentContext` (§4.1) is told them, and where
-the reader's code is, with the notification `playground/documentContext`. They hold for the checks of the
-document and for its runs: a run (§5.2) carries no file.
+code uses by name. Every worker is told them, and where the reader's code is, with the notification
+`playground/documentContext`. They hold for the checks of the document and for its runs: a run (§5.2)
+carries no file. A language that can use no file ignores `files`.
 
 ```ts
 params: {
   textDocument: { uri: string; version: number };
-  firstLine: number;      // the line (from 0) where the reader's code starts, as a run's (§5.2)
+  firstLine: number;      // the line (from 0) where the reader's code starts, after the hidden parts
   codeStart: number;      // the offset where it starts
   afterLength: number;    // the length of the hidden text after it
   files: { name: string; text: string }[];
@@ -532,9 +530,11 @@ params: {
 ```
 
 - **Before the text.** It comes right before the `didOpen` or `didChange` of the same `version`: before
-  each `didOpen`, and before a `didChange` if it differs from the last one. It holds until the next one
-  or `didClose`, and is always whole: a file that is no longer listed is gone. A document you
-  were told none for has no files and is all the reader's.
+  a `didOpen` if there is anything to tell, and before a `didChange` if it differs from the last one. It
+  holds until the next one or `didClose`, and is always whole: a file that is no longer listed is gone. A
+  document you were told none for has no files and is all the reader's.
+- **`firstLine`.** A package whose own messages carry line numbers (a compiler's, an exception's) may
+  count from this line, so that they match the editor's numbers; positions in items stay the document's.
 - **When a file changes** and the text does not, a `didChange` with the same whole text follows: check
   the document again, as for any change.
 - **Offsets** are in UTF-16 code units. The reader's code ends at the text's length minus
@@ -543,7 +543,7 @@ params: {
   name that is absolute or holds `..`, a backslash or NUL is none: the host leaves that file out here, and
   refuses a run of the document.
 - **For a run**, keep the last one of each `uri`: the run's files are its `files`, earlier first, and the
-  document is the last file. A run of the session's end (the context role `document`, §5.2) has the same
+  document is the last file. A run with a text of its own (`textDocument.text`, §5.2) has the same
   files. The hidden text after the code is in the text of both, its last `afterLength` units; a run
   that evaluates it apart cuts it there.
 - **A problem in a file** is yours to report in the document: at the place where the code names the file,
@@ -557,7 +557,7 @@ params: {
   text: a run of the document while a worker holds a file that was changed or renamed since is refused.
 
 `serve()` (`@paidia/worker`) gives your functions a document with `files`, `firstLine`, `codeStart` and
-`codeEnd`, and a run the files as `ctx.files` and the text after the code as `ctx.after` too.
+`codeEnd`; a run's is `ctx.document`, and the text after the code is `ctx.after` too.
 
 `composeDocument(parts, rules)` takes `DocumentParts` (`setup`, `prelude`, `code`) and
 `DocumentRules` (the manifest's `document.terminator`) and gives a `ComposedDocument`: the `text`,
@@ -763,10 +763,10 @@ sent, or a foreign change held back until the reader's press, is not one).
 | `kinds` | the item kinds it may produce |
 | `replaces?` | ids this output had before. A host that holds snapshots stored under one of them maps them to this output; ids the manifest lists as `retired` are dropped. Neither may be a declared id. |
 | `takes?` | `["stdin"]`, `["argv"]` or both: the output reads the reader's input text, and the program's arguments. The host sends `produce.stdin` and `produce.argv` only to an output that lists them (§5.2). |
-| `options?` | the reader's choices for this output, at most 8: `{ id, title, values: { id, title }[], default? }`. `values` has two to sixteen entries, ids `[a-z][a-z0-9-]*` (at most 32 characters), none twice; `default` is one of them (default: the first). The host shows each as a choice and sends the chosen value as `produce.options[id]` (§5.2); the worker gets the default when the host sends none. |
+| `options?` | the reader's choices for this output, at most 8: `{ id, title, values: { id, title }[], default? }`. `values` has two to sixteen entries, ids `[a-z][a-z0-9-]*` (at most 32 characters), none twice; `default` is one of them (default: the first). The host shows each as a choice and sends its value, chosen or not, as `produce.options[id]` (§5.2). |
 | `follow?` | `"cursor"`, for an output with `needs`: while it is live, the host produces it again when the cursor rests, as for a demand output that moves. An output with `follow` and no `needs` is refused. |
 | `session?` | `true`: the output keeps a session, an environment that lasts from one run to the next while the page names it (a notebook's cells, a toplevel). The host sends `produce.session` only to such an output (§5.2). |
-| `tests?` | `true`: the output answers the page's tests (the context role `tests`, §5.2) with items of the verdicts kind (§5.3), which it lists in `kinds`. It has the trigger `run`. The host's Run leaves it out, and its Check produces every such output and nothing else (below). |
+| `tests?` | `true`: the output answers the page's tests (`produce.tests`, §5.2) with items of the verdicts kind (§5.3), which it lists in `kinds`. It has the trigger `run`. The host's Run leaves it out, and its Check produces every such output and nothing else (below). |
 | `parts?` | the output cut into parts a page can show apart, at most 16: `{ id, title, kinds, stream? }[]` (below) |
 
 **Parts and groups.** An output is one result of the package, whole on its own. Two more
@@ -811,7 +811,7 @@ program that ended before its tests, tests that hold none) as much as one with a
   has still to do something for is `ok: false` with a `message`; one that does not apply to their code is left out.
 - A program that does not compile, or that ends with an error before the tests, answers the status `error`.
 - A warning is a diagnostic, and changes no verdict.
-- Without tests in `context`, answer no verdict. The host does not ask such an output then, except by name.
+- Without `tests`, answer no verdict. The host does not ask such an output then, except by name.
 - Several outputs with `tests` are several demands, such as the result and the style.
 
 `assemble` refuses `tests` on an output without the trigger `run` or the verdicts kind, and on the first
@@ -866,50 +866,47 @@ The methods of outputs, printed from `packages/protocol/methods.ts` (each has it
 
 **`playground/produce`** (request, host → worker)
 
+<!-- produce-params:begin -->
 ```ts
 params: {
-  output: string;                       // a declared id
-  textDocument: { uri: string };
-  trigger: "run" | "change" | "demand";
-  range?: Range;                        // when the output needs one
-  context?: { name: string; text: string; role: "prelude" | "setup" | "tests" | "document" | "file" | "after" }[];
-  args?: unknown;                       // the page's parameters for this run (a seed, a count)
-  firstLine?: number;                   // the line (from 0) where the reader's code starts
-  stdin?: string;                       // the reader's input text, at most 1 MiB; output `takes` it
-  argv?: string[];                      // the program's arguments, at most 64 of 4 KiB each; output `takes` it
-  options?: { [option: string]: string }; // option id → value id; the output declares them
-  session?: string;                     // the session the run continues; output declares `session`
+  output: string;                        // a declared id
+  textDocument: {                        // the open document, and the text to run where that is another
+    uri: string;
+    text?: string;                       // the text to run, where it is not the open document's
+    firstLine?: number;                  // with `text`: its line (from 0) where the reader's code starts
+  };
+  trigger: "run" | "change" | "demand";  // what asks for it (§5.1)
+  range?: Range;                         // when the output needs one
+  tests?: string;                        // the page's tests for its exercise
+  args?: unknown;                        // the page's parameters for this run (a seed, a count)
+  stdin?: string;                        // the reader's input text, at most 1 MiB; the output `takes` it
+  argv?: string[];                       // the program's arguments, at most 64 of 4 KiB each; the output `takes` it
+  options?: { [id: string]: string };    // option id → value id, each option that the output declares
+  session?: string;                      // the session the run continues; the output declares `session`
 }
 result: { status: "ok" | "error"; items?: Item[] }
 ```
+<!-- produce-params:end -->
 
 - **`stdin`, `argv` and `options`** carry what the output declared (`takes`, `options`, §5.1).
   The host sends `stdin` only to an output that takes `stdin`, `argv` only to one that takes
   `argv` (already split into arguments: the worker never parses a shell line), and in `options`
-  only the declared ids with declared values. Sizes are in UTF-8 bytes. A worker answers
-  anything else with `InvalidParams` (-32602). `stdin` is data: the program reads it as its
-  standard input, and it is never a command. An absent option means its default.
+  every declared id with one of its values, the default where the reader chose none. It checks all this
+  before it sends: a worker need not know what the manifest declares. Sizes are in UTF-8 bytes. `stdin`
+  is data: the program reads it as its standard input, and it is never a command.
 
 - **`args`**, when present, are the page's parameters for this run, passed through as the page
   gave them (`el.run(output, { args })`): read what your outputs understand, ignore the rest.
-- **`firstLine`**, when present, is the line of the document (counted from 0) where the
-  reader's code starts, after a hidden setup and prelude the host put before it (see below).
-  Absent means 0. A package whose own messages carry line numbers (a compiler's, an
-  exception's) may count from this line, so that they match the editor's numbers; positions
-  in items stay the document's.
-- **`context`** carries hidden files the page's author adds, in order:
-  - a `prelude` runs before the document, and the reader sees it;
-  - a `setup` runs before the document, and the reader does not see it;
-  - `tests` run after the document, for a `check` output;
-  - a `document` is the text a run evaluates in place of the document: what the session has
-    not run yet, and without the earlier cells of the page's session that the document holds for
-    reading only (see **Sessions** below).
-
-  The files beside the reader's code are not here: they are told with the document (§4.2).
-
-  The host this repository builds puts a page's setup and prelude at the start of the
-  document instead (§4.2, D49), so the language server sees them too: a package needs nothing
-  for them, and its line numbers include them, unless it reads `firstLine`.
+- **The text to run.** Evaluate `textDocument.text` where the request has one, else the open document.
+  The host sends it where the two differ: without what the session has run already, and without the
+  earlier cells of the page's session that the document holds for reading only (**Sessions** below).
+  `textDocument.firstLine` then says at which line of it the reader's code starts, in place of the
+  document's `firstLine` (§4.2), and `range` and the positions in items are counted in it. The conformance kit
+  sends a text that is not the document's, and checks which of the two ran.
+- **`tests`** is the text of the page's tests for its exercise, for an output that answers them (§5.1).
+  It is hidden from the reader.
+- A page's setup and prelude, and the files beside the code, are not here: they are in the document and
+  told with it (§4.2, D49), so the language server sees them too.
 - **Status.** `status: "error"` means the program failed, through a compile error or an
   exception, and the items say how. A JSON-RPC error means the worker failed to produce at
   all.
@@ -930,19 +927,16 @@ result: { status: "ok" | "error"; items?: Item[] }
 - **Sessions.** `session` names an environment the worker keeps from one run to the next, for
   an output that declares `session` (§5.1). A name is `[A-Za-z0-9][\w.:-]{0,79}`; one that ends
   in `:foreign` holds code from outside the page (a link's), kept apart from the page's own
-  session. A run with a session evaluates in it the context `document`
-  when it is sent, else the whole document, and the worker makes the session on its first run.
-  The host sends the context `document` with the parts that did not run in that session yet, and
-  `firstLine` then counts in that text. A run without one, and every `change` run, is fresh.
+  session. The worker makes the session on its first run. The host sends a text of its own
+  (`textDocument.text`) with the parts that did not run in that session yet. A run without a session, and
+  every `change` run, is fresh.
   The document the server holds for a cell of a session also has the earlier cells of that
   session on the page, before the cell's own text (D201), so that its hover, completion and
-  diagnostics know their names; no run evaluates them, and a run of any output, with a session
-  or without, is sent the context `document` without them. A worker that evaluates the open
-  document for an output that keeps no session must evaluate the context `document` when there
-  is one. `reset` and `release` forget sessions, and a restart of the worker (§4.4) loses them: the
-  host's next run starts a new one. In `serve()`, a run gets `ctx.session` and the context
-  `document` as its text, and the server's `reset(session?)` and `release(refs, sessions)` get
-  the names.
+  diagnostics know their names; no run evaluates them: a run of any output, with a session
+  or without, is sent a text without them. `reset` and `release` forget sessions, and a restart of the
+  worker (§4.4) loses them: the host's next run starts a new one. In `serve()`, a run gets `ctx.session`
+  and the text to run as `ctx.document.text`, wherever it came from, and the server's `reset(session?)` and
+  `release(refs, sessions)` get the names.
 
 **`playground/input`** (request, worker → host, during a produce; host feature `input`)
 
@@ -1493,7 +1487,7 @@ none. Each later addition adds its row.
 | features lists | `features?: string[]` in `experimental.playground`, both sides (§4.1) | itself | names none, gets version 1 | names none, is asked nothing new |
 | page language | LSP's `initialize.locale` | standard | does not send it | ignores it |
 | input up front | `outputs[].takes?: ("stdin" \| "argv")[]`; `produce.stdin`, `produce.argv` (§5.1, §5.2) | declared | sends none | ignores them |
-| output options | `outputs[].options?`; `produce.options` (§5.1, §5.2) | declared | shows none, sends none: the worker uses the defaults | ignores `options` |
+| output options | `outputs[].options?`; `produce.options` (§5.1, §5.2) | declared | shows none, sends none | ignores `options` |
 | follow the cursor | `outputs[].follow?: "cursor"` (§5.1) | declared | produces on demand, as before | ignores it |
 | project | manifest `project?` (§2) | declared | offers no project files | ignores it |
 | translations | manifest `l10n?` and its files (§2) | declared | shows English | ignores it |
@@ -1501,7 +1495,7 @@ none. Each later addition adds its row.
 | variant features | `variants[].features?` (§3) | declared | ignores it | ignores it |
 | wire `.2` | the subprotocol `paidia-remote.2`; `hello.limits?`, `welcome.limits.memoryMiB?`, `cpuSeconds?`; close 4503 `maintenance` (§8.4) | the subprotocol, offered beside `.1` | speaks `.1` | speaks `.1` |
 | manifest hash | `index.json` entries' `hash?`, the sha256 of `manifest.json` (§1) | declared | does not check the manifest | has none: the host reads the manifest unchecked, as before |
-| sessions | `outputs[].session?: true`; `produce.session`, the context role `document`, `reset { session? }`, `release { sessions? }` (§5.1, §5.2) | declared | sends no session: every run is fresh, and its `reset` (no parameters) forgets every session | declares none, is sent none |
+| sessions | `outputs[].session?: true`; `produce.session`, `produce.textDocument.text` and `firstLine`, `reset { session? }`, `release { sessions? }` (§5.1, §5.2) | declared | sends no session: every run is fresh, and its `reset` (no parameters) forgets every session | declares none, is sent none |
 | interactive input | the request `playground/input` (worker to host, during a produce; §5.2); `input` in `variants[].features` or `remote.features` (§3) | host feature `input` | names none: the worker reads its `stdin` | never asks |
 | compiled grammar | manifest `grammar.compiled` (§2, §6) | declared | ignores it, fetches the grammar and translates it | has none: the host translates the grammar |
 | stepping | the request `playground/step` (§5.2.1); `steps` in `variants[].features` or `remote.features` (§3) | worker feature `steps` | sends no step | is asked none |
@@ -1509,11 +1503,11 @@ none. Each later addition adds its row.
 | lines in view | the notification `playground/viewRange`, host to worker (§5.2.1) | worker feature `viewRange` | tells nothing | is told nothing |
 | tags and goals | `tags` on `text/plain` and code items, the goals kind (§5.3); the request `playground/inspect` (§5.2.1); `inspect` in `variants[].features` or `remote.features` | the kind by `kinds` (§4.1); `inspect` by worker feature `inspect` | lists no goals kind, so is sent none; shows a tagged text without its tags | sends no goals and no tags |
 | goal names | `name?` on a goal of the goals kind (§5.3) | the goals kind by `kinds` (§4.1) | shows the goal without its name | names none |
-| files beside the code | the notification `playground/documentContext`, host to worker (§4.2), for checks and runs | the worker feature `documentContext`, named by each worker that takes it | tells nothing: the worker sees the one document | is told nothing |
+| files beside the code | the notification `playground/documentContext`, host to worker (§4.2), for checks and runs | none: every worker is told it | tells nothing: the worker sees the one document | ignores it |
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |
-| tests | `outputs[].tests?: true` (§5.1) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
+| tests | `outputs[].tests?: true` (§5.1); `produce.tests` (§5.2) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none | sends none |

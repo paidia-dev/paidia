@@ -27,7 +27,6 @@
  */
 import type { PreloadStage } from "../data/preload.ts";
 import {
-  type ContextFile,
   type DocumentContext,
   fileKey,
   formatIssues,
@@ -46,12 +45,11 @@ import {
   validate,
   type WorkerMethod,
 } from "../protocol/index.ts";
-import { own } from "../protocol/freeze.ts";
+import { member, own } from "../protocol/freeze.ts";
 import {
   Admission,
   admissionKey,
   admitContext,
-  admittedKeys,
   type By,
   contextOf,
   isAutorun,
@@ -271,8 +269,7 @@ export interface Connection extends Calls, Handshake {
   readonly stuck: boolean;
   /**
    * Sends this connection's document to the workers; nothing once the connection is closed.
-   * `context` is what goes with the text (D179), told first to the workers that name the feature
-   * `documentContext`, if it is another than they have. It is admitted with the text: a foreign
+   * `context` is what goes with the text (D179), told first if it is another than the workers have. It is admitted with the text: a foreign
    * document's `why` names each file (`fileKey`), and a refusal sends neither.
    */
   sync(message: DocumentSync, why: Why, context?: DocumentContext): void;
@@ -764,16 +761,21 @@ function connect(
       throw new TypeError(`${row.name}: no program has a canvas on this connection`);
   };
 
-  /** The keys of what a request sends beside the document that an admission covers. */
-  const sentBeside = (sent: unknown): readonly string[] =>
-    admittedKeys(own(Object(sent) as { context?: ContextFile[] }).context ?? []);
+  /**
+   * The text a run sends to evaluate in place of the document, which an admission covers. The tests
+   * that go with it are the page's own.
+   */
+  const sentText = (sent: unknown): readonly string[] => {
+    const text = member(sent, "textDocument", "text");
+    return text === undefined ? [] : [String(text)];
+  };
 
   /**
    * Admits a check or a run: the composed text and, of a foreign document, the text the workers
    * hold, for that is what they evaluate. An item's action names no text, so only the held one counts.
    */
   const admitted = (row: Method, cls: "check" | "run", why: Why, sent: unknown): void => {
-    admitContext(why, sentBeside(sent));
+    admitContext(why, sentText(sent));
     const held = heldAs(why);
     if (held === undefined || row !== METHOD.action) admit(cls, why);
     if (held !== undefined) judgeHeld(cls, why, held, rolesOf(row));
@@ -835,7 +837,7 @@ function connect(
         admitted(row, row.admits as "check" | "run", why, sent);
       }
       if (why) autorunToRemote(why, rolesOf(row));
-      const document = why && withSent(why.document, sentBeside(sent));
+      const document = why && withSent(why.document, sentText(sent));
       toRemote(remoteKey(document), rolesOf(row), row.admits === "run" ? why : undefined);
     };
     judge();

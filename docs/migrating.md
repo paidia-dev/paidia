@@ -6,17 +6,22 @@
 |---|---|---|
 | a manifest with an output whose `kinds` is empty was accepted | it is refused: list the kinds the output gives | none |
 
-## One feature for the files beside the code (D179)
+## The outputs once, and what a run runs once (D210, D179)
 
-These hold for a package whose runs read files beside the reader's code. `paidia check` fails one that still names `files`.
+These hold for a language package. `paidia check` fails a worker that runs the wrong text.
 
 | Before | Now | `sed` |
 |---|---|---|
-| a worker on `serve()` named `files` for its runs | it names `documentContext`, once, whether its runs or its checks read them; `ctx.files` is as before, and so is `ctx.after`, but that the manifest's `terminator`, if it has one, is its first line | `s/features: \["files"\]/features: ["documentContext"]/` |
-| a worker without `serve()` found a run's files in `context`, with the role `file` | it keeps the last `playground/documentContext` of each document, which comes before the text, and a run on that document has its `files` | none |
-| the hidden text after the code was in `context` too, with the role `after` | it is the end of the text, the last `afterLength` units of it, as it was before; `serve()` still gives it as `ctx.after` | none |
-| a test of a worker sent `context: [{ name, text, role: "file" }]` with `playground/produce` | it sends `playground/documentContext` with `files: [{ name, text }]` before the document | none |
-| `paidia pages` refused files beside the code for a package that did not name `files` | for one that does not name `documentContext` | none |
+| `serve({ outputs: [ … ] })`, and `outputs` in a worker's answer to `initialize` | neither: the manifest's list is the only one. `serve()` takes a function for each output in `produce` | none: delete the list |
+| a worker filled in the default of an option that a run did not name | the host sends every option of an output with its value | none |
+| a worker named the feature `documentContext`, or `files` before it | none of them: every worker is told the files beside the code and where the code is | none: delete the name, and `features` with it if it was the only one |
+| `ctx.files` | `ctx.document.files` | `s/\bctx\.files\b/ctx.document.files/g` |
+| `ctx.firstLine`, `produce.firstLine` | `ctx.document.firstLine`; without `serve()` the `firstLine` of the last `playground/documentContext`, or `textDocument.firstLine` where the run has a text of its own | `s/\bctx\.firstLine\b/ctx.document.firstLine/g` |
+| `ctx.context` and `produce.context` with a file of the role `tests` | the text `ctx.tests`, `produce.tests` | none |
+| `produce.context` with a file of the role `document` | `produce.textDocument.text`, with `textDocument.firstLine` beside it. `serve()` gives it as `ctx.document`, as before | none |
+| a worker put the files of the roles `prelude` and `setup` before the document | the document holds both already (D49) | none: delete it |
+| the roles `file` and `after` in `produce.context` | the files are told with the document; the hidden text after the code is the last `afterLength` units of the text, which `serve()` gives as `ctx.after` | none |
+| `paidia pages` refused files beside the code for a package that did not name the feature | it tells every package the files | none |
 
 ## Titles in the page's language (D205)
 

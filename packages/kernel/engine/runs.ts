@@ -30,6 +30,7 @@
 import { own } from "../../protocol/freeze.ts";
 import {
   checkRunInputs,
+  optionValues,
   defaultTimeout,
   ErrorCodes,
   type Id,
@@ -218,6 +219,8 @@ export async function runRequest<P extends { output: string }>(
     const problem = checkRunInputs(output, run);
     if (problem) throw new PlaygroundError("protocol", problem, { output: output.id });
     trigger = run.trigger;
+    // The worker does not know the options or their defaults: they are the manifest's alone.
+    if (output.options) params = { ...params, options: optionValues(output, run.options) };
   }
   const timeoutMs = options.timeoutMs ?? defaultTimeout(output, trigger);
   /** The step under way, if the worker names its steps (D57): the limit is then each step's. */

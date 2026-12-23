@@ -15,11 +15,10 @@
  *
  * With `notes`, its `<template data-after>` is hidden text after the code, in the document as the
  * editor composes it, and each `<template data-file="<path>">` a file beside the code (D96, D152). The
- * workers are told both with the document, as on a page (D179). An element with a file whose
- * package's workers do not name `documentContext`, or whose path is not relative, fails the build,
- * naming the page and the playground.
+ * workers are told both with the document, as on a page (D179). An element with a file whose path is
+ * not relative fails the build, naming the page and the playground.
  *
- * Its `<template data-tests>` goes with every run as context of the role `tests`, as the page sends
+ * Its `<template data-tests>` goes with every run as its `tests`, as the page sends
  * it: no part of the document or of its hash, and nothing a playground that builds on it gets.
  *
  * Its `argv` and `<template data-stdin>` go to the outputs that take them, as the page's Run sends
@@ -42,12 +41,10 @@ import type { OutputSnapshot } from "../data/snapshot.ts";
 import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 import {
   applyItems,
-  type ContextFile,
   isFilePath,
   keepsSession,
   PlaygroundError,
   type ProduceParams,
-  workerFeatures,
 } from "../protocol/index.ts";
 import { templateJson } from "../static/index.ts";
 import { held, type Hears, hearing, inOrder, PageError, Packages } from "./packages.ts";
@@ -332,7 +329,15 @@ const solvedOf = ({ cells, uses }: Exclude<Chain, { failure: string }>): Used[] 
 let documents = 0;
 
 /** What a run sends beside the document it names. */
-type Sent = Pick<ProduceParams, "firstLine" | "context" | "session">;
+type Sent = Pick<ProduceParams, "tests">;
+
+/** A playground's place in a session: its name, and the text to run where parts of it ran there before. */
+interface Kept {
+  readonly session: string;
+  readonly own?: { readonly text: string; readonly firstLine: number };
+  readonly only: boolean;
+  readonly fails: boolean;
+}
 
 /** What a message calls an error. */
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -349,7 +354,7 @@ async function outputsOf(
   { stdin, argv, files }: Pick<ElementParts, "argv" | "stdin" | "files">,
   sent: Sent,
   want: Want,
-  kept?: { sent: Sent; only: boolean; fails: boolean },
+  kept?: Kept,
 ): Promise<Ran> {
   const { manifest } = pkg;
   const uri = pkg.open(document.text, {
@@ -367,18 +372,20 @@ async function outputsOf(
     if (kept?.only && !inSession) continue;
     const takes = output.takes ?? [];
     const given = {
-      ...(inSession ? kept.sent : sent),
+      ...sent,
+      ...(inSession ? { session: kept.session } : {}),
       ...(stdin !== undefined && takes.includes("stdin") ? { stdin } : {}),
       ...(argv !== undefined && takes.includes("argv") ? { argv } : {}),
     };
+    const own = inSession ? kept.own : undefined;
     // Also when it is 0: without it, the page counts the lines of what a playground builds on,
     // which a run in a session was not sent.
-    const { firstLine = 0 } = given;
+    const { firstLine } = own ?? document;
     const as = { output: output.id, run, judges, firstLine };
     let done: Produced;
     try {
       done = await pkg.produce(
-        { output: output.id, textDocument: { uri }, trigger, ...given },
+        { output: output.id, textDocument: { uri, ...own }, trigger, ...given },
         { timeoutMs },
       );
     } catch (error) {
@@ -545,44 +552,21 @@ export class Precomputer implements PageRunner {
         throw new PageError(
           `a file beside the code is named ${JSON.stringify(file.name)}, no relative path`,
         );
-    if (parts.files && !workerFeatures(pkg.initialized).includes("documentContext"))
-      throw new PageError(
-        `it has files beside the code, and the workers of ${manifest.id} do not name the feature "documentContext"`,
-      );
-    // The tests first, as the element sends them, whatever the output is.
-    const tests: ContextFile[] = parts.tests
-      ? [{ name: "tests", text: parts.tests, role: "tests" }]
-      : [];
-    const sent = (firstLine: number, own: ContextFile[] = []): Sent => {
-      const context = [...tests, ...own];
-      return {
-        ...(firstLine > 0 ? { firstLine } : {}),
-        ...(context.length > 0 ? { context } : {}),
-      };
-    };
+    // The tests, as the element sends them, whatever the output is.
+    const sent: Sent = parts.tests ? { tests: parts.tests } : {};
     const document = composeChain([...uses, parts], manifest);
-    const plain = sent(document.firstLine);
     if (want.states && !inSession) {
       if (!steps(manifest)) return { outputs: [], ended: [], states: { unsupported: true } };
-      const states = await statesOf(
-        pkg,
-        document,
-        this.#timeoutMs,
-        parts,
-        plain,
-        want.states.fails,
-      );
+      const states = await statesOf(pkg, document, this.#timeoutMs, parts, sent, want.states.fails);
       return { outputs: [], ended: [], states, ...(states.spent ? { spent: true as const } : {}) };
     }
-    if (!inSession) return outputsOf(pkg, document, this.#timeoutMs, parts, plain, want);
+    if (!inSession) return outputsOf(pkg, document, this.#timeoutMs, parts, sent, want);
     // What ran in the session is not sent again (D145): the run's text is the rest.
     const { session, left, ran, only, fails } = inSession;
     const rest = ran ? composeChain([...left, parts], manifest) : undefined;
-    const kept = rest
-      ? sent(rest.firstLine, [{ name: "run", text: rest.text, role: "document" }])
-      : plain;
-    return outputsOf(pkg, document, this.#timeoutMs, parts, plain, want, {
-      sent: { ...kept, session },
+    return outputsOf(pkg, document, this.#timeoutMs, parts, sent, want, {
+      session,
+      ...(rest ? { own: { text: rest.text, firstLine: rest.firstLine } } : {}),
       only,
       fails,
     });

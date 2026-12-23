@@ -112,7 +112,6 @@ export { METHOD } from "./published.ts";
 export {
   type ActionParams,
   type ClientCapability,
-  type ContextFile,
   checkItem,
   type Diagnostic,
   type DocumentContextParams,

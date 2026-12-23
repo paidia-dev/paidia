@@ -402,10 +402,10 @@ describe("the model: running", () => {
     await expect(pg.run("nope")).rejects.toThrow(RangeError);
   });
 
-  it("sends the hidden parts' lines as firstLine, and the tests as context", async () => {
+  it("sends the tests, and keeps where the code starts in what ran", async () => {
     const { pg, engine } = rig({ setup: "let a = 1", prelude: "let b = 2\nlet c = 3", tests: "T" });
     await pg.run("run");
-    expect(engine.produced[0]).toMatchObject({ firstLine: 3 });
+    expect(engine.produced[0]).toMatchObject({ tests: "T" });
     expect((await pg.run("run")).outputs["run"]?.firstLine).toBe(3);
   });
 
@@ -2499,7 +2499,7 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
   });
 
-  it("a stranger's text brings a server that alone takes the files beside it, and tells it both (D179)", async () => {
+  it("a stranger's text brings a server that is told the files beside it too (D179)", async () => {
     const files = [{ name: "lib.toy", text: "one" }];
     const { pg, engine, host, starts, come } = await mounted({ files });
     for (const text of ["a()", "b()"]) {
@@ -2508,9 +2508,6 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     }
     host.dispatchEvent(new Event("focusin"));
     await vi.waitFor(() => expect(starts).toEqual([["outputs"], ["lsp"]]));
-    // Only now a worker says that it takes them.
-    engine.negotiated = { host: [], worker: ["documentContext"] };
-    engine.sent.length = 0;
     come();
     await vi.waitFor(() => expect(pg.state.server).toBe("ready"));
     const sent = engine.sent.map((text) => JSON.parse(text) as { method: string; params: object });
@@ -2708,7 +2705,6 @@ describe("the model: cells that build on earlier cells (D92)", () => {
     await c.pg.run("run");
     // a (2 lines), b (2 lines): 4 lines come before c's prelude (1 line).
     expect(c.pg.firstLine).toBe(5);
-    expect(c.engine.produced[0]).toMatchObject({ firstLine: 5 });
     expect(c.pg.snapshot.uses).toEqual([
       { id: "b", label: "b" },
       { id: "a", label: "a" },
@@ -2934,7 +2930,6 @@ describe("the model: the remote's consent (D93)", () => {
     const r = rig({ files });
     r.engine.remote = { name: "run", host: "run.example.org" };
     r.engine.remoteWorkers = ["w"];
-    r.engine.negotiated = { host: [], worker: ["documentContext"] };
     await r.pg.ready;
     r.pg.applyChanges([{ from: 0, to: 0, insert: "q" }]);
     await r.pg.run("run", { by: readerToken({ named: "label" }) });
@@ -2951,7 +2946,6 @@ describe("the model: the remote's consent (D93)", () => {
     expect([r.engine.sent.length, r.engine.produced.length]).toEqual([told, 1]);
     // An autorun's text goes with the page's files, before its run (D123), and with no later one.
     const auto = await withRemote({ files });
-    auto.engine.negotiated = { host: [], worker: ["documentContext"] };
     await auto.pg.run("run", { by: mintAutorun() });
     expect(auto.engine.produced).toHaveLength(1);
     expect(auto.engine.sent.join()).toMatch(/"lib\(\)".*didOpen/);

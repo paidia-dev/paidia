@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { documentHash } from "../data/prefix.ts";
-import { CONTEXT_ROLES, fileKey } from "../protocol/index.ts";
+import { fileKey } from "../protocol/index.ts";
 import {
-  ADMITTED_ROLES,
   Admission,
   admissionKey,
   admitContext,
-  admittedKeys,
   mintAutorun,
   mintToken,
   sha256,
@@ -101,10 +99,6 @@ describe("admission (D105, D111, D115)", () => {
       expect.objectContaining({ code: "foreign-code" }),
     );
     expect(() => admitContext(why("host"), ["three"])).not.toThrow();
-    // The run's own text is admitted with the document (D145); the page's hidden files are not.
-    const sent = (role: "document" | "setup") => [{ name: "run", role, text: "three" }];
-    expect(admittedKeys(sent("document"))).toEqual(["three"]);
-    expect(admittedKeys(sent("setup"))).toEqual([]);
   });
 
   it("keys an admission by a digest no other text shares, where the staleness mark collides", () => {
@@ -165,14 +159,6 @@ describe("admission (D105, D111, D115)", () => {
     const changed = { ...link, context: keys("evil()") };
     a.admit("run", why(mintToken(), changed));
     expect(() => admitContext(why("host", changed), keys("evil()"))).not.toThrow();
-  });
-
-  it("classifies every role of context: admitted with the document, or the page's own (D145)", () => {
-    // A role added to the protocol fails here until it is put in one of the two lists.
-    const pages = ["prelude", "setup", "tests"];
-    for (const role of CONTEXT_ROLES)
-      expect(ADMITTED_ROLES.includes(role) !== pages.includes(role), role).toBe(true);
-    expect([...ADMITTED_ROLES, ...pages].sort()).toEqual([...CONTEXT_ROLES].sort());
   });
 
   it("refuses the old strings and anything that is not an event", () => {

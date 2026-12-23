@@ -150,16 +150,6 @@ const PROGRAMS: Record<string, Program> = {
 
 serve({
   name: "canvas",
-  outputs: [
-    {
-      id: "run",
-      title: "Picture",
-      triggers: ["run"],
-      kinds: [KIND, "image/png", "text/plain", "text/x-ansi"],
-      timeoutMs: 3000,
-    },
-    { id: "about", title: "About", triggers: ["demand"], kinds: ["text/plain"] },
-  ],
   produce: {
     async run(ctx) {
       const program = PROGRAMS[ctx.document.text.trim()];

@@ -688,12 +688,6 @@ test.describe("a package with two outputs", () => {
     const source = JSON.parse(await readFile(join(two, "source.json"), "utf8"));
     source.outputs.push(second);
     await writeFile(join(two, "source.json"), JSON.stringify(source));
-    const worker = await readFile(join(two, "worker.js"), "utf8");
-    // The worker declares its outputs too (a JavaScript array on one line): the second is added.
-    await writeFile(
-      join(two, "worker.js"),
-      worker.replace(/^(var OUTPUTS = \[.*)\];$/m, `$1, ${JSON.stringify(second)}];`),
-    );
     await assemble(two, source);
     const frames = join(dir, "frames");
     await buildFrames(frames);

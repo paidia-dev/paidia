@@ -4,7 +4,7 @@
  * elements' TypeScript interfaces, the wrappers, and the JSX and framework
  * types; the table of modules (`docs/modules.md`, from `modules.ts`, D108); the
  * index of the decisions (`docs/plan.md`, from `docs/decisions/`, D144); the
- * tables of methods in `docs/protocol.md` (from the protocol's `METHOD`, D133);
+ * tables of methods and members of a run in `docs/protocol.md` (from the protocol's `METHOD`, D133);
  * and the reference of the `paidia` command (`docs/cli.md`, from its rows, D142).
  * The files are checked in; `gen.test.ts` holds each equal to what is printed
  * here, so a change to `packages/element/api.ts`, to `modules.ts`, to a

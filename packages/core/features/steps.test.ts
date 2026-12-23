@@ -287,14 +287,10 @@ describe("the steps feature", () => {
     // The steps package with its goals on demand alone, as a prover's often are.
     const dir = await mkdtemp(join(tmpdir(), "demand-only-"));
     await cp(prover, dir, { recursive: true });
-    for (const [file, from, to] of [
-      ["source.json", '"triggers": ["run", "demand"]', '"triggers": ["demand"]'],
-      ["worker.js", 'triggers: ["run", "demand"]', 'triggers: ["demand"]'],
-    ] as const) {
-      const text = await readFile(join(dir, file), "utf8");
-      expect(text).toContain(from);
-      await writeFile(join(dir, file), text.replace(from, to));
-    }
+    const from = '"triggers": ["run", "demand"]';
+    const text = await readFile(join(dir, "source.json"), "utf8");
+    expect(text).toContain(from);
+    await writeFile(join(dir, "source.json"), text.replace(from, '"triggers": ["demand"]'));
     const scope = `steps-${++scopes}`;
     const language = languageFrom(dir);
     fakes.set(

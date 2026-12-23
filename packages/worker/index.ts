@@ -7,16 +7,14 @@
  *
  *   import { serve } from "@paidia/worker"; // packages/worker in this repository
  *   serve({
- *     name: "toy", outputs: [...],
+ *     name: "toy",
  *     diagnose: (doc) => [...],
  *     produce: { run: async ({ document, print }) => { print("stdout", "…\n"); return "ok"; } },
  *   });
  */
 import type {
-  ContextFile as WireContextFile,
   InspectResult,
   Item,
-  OutputDecl,
   Position,
   Range,
   StepParams,
@@ -24,7 +22,6 @@ import type {
 } from "../protocol/public.ts";
 import {
   applyChanges,
-  checkRunInputs,
   type DocumentContext,
   encodeFrame,
   ErrorCodes,
@@ -48,7 +45,6 @@ import {
   NO_CONTEXT,
   notification,
   openEscapeAt,
-  optionValues,
   PROTOCOL_VERSION,
   parseMessage,
   type ResponseMessage,
@@ -68,11 +64,7 @@ export interface Document {
   languageId: string;
   version: number;
   text: string;
-  /**
-   * The files beside the reader's code (D179), each its path, relative, and its text. The host tells
-   * them, and the three members below, only to a worker that names the feature `documentContext`:
-   * without it there are none, and all of the text is the reader's.
-   */
+  /** The files beside the reader's code (D179), each its path, relative, and its text. */
   files: { name: string; text: string }[];
   /** The line, from 0, where the reader's code starts, after a hidden setup and prelude. */
   firstLine: number;
@@ -129,35 +121,25 @@ export interface HostInfo {
   locale?: string;
 }
 
-/**
- * A hidden file that goes with a run: the page author's `prelude`, `setup` or `tests`. The host's
- * text of the role `document` is not one: it is the run's `document` (D98).
- */
-export interface ContextFile extends WireContextFile {
-  role: Exclude<WireContextFile["role"], "document">;
-}
-
 export interface ProduceContext {
+  /**
+   * What the run evaluates: `text` is always the text to run, with where the reader's code is in it and
+   * the files beside it. It is the open document, or, where the host sent another text with the run,
+   * that one: in a session what the session has not run yet (D98).
+   */
   document: Document;
   trigger: Trigger;
   range?: Range;
-  context: ContextFile[];
-  /** The files beside the code, earlier first: `document.files`, so it needs `documentContext` too. */
-  files: { name: string; text: string }[];
+  /** The tests a page wrote for its exercise (D193), if it has any. */
+  tests?: string;
   /**
    * The hidden text after the code (D152), for a run that evaluates it apart: the end of
    * `document.text`, from `document.codeEnd`, without the line breaks around it. The manifest's
-   * `terminator` is its first line, if there is one. Absent without such a text, and for a worker that
-   * does not name `documentContext`.
+   * `terminator` is its first line, if there is one. Absent without such a text.
    */
   after?: string;
   /** The page's parameters for this run, if it gave any (D52). */
   args?: unknown;
-  /**
-   * The line (from 0) where the reader's code starts in the document, after
-   * a hidden setup and prelude (D62); 0 if the document is the code.
-   */
-  firstLine: number;
   /**
    * The reader's input text, for an output that `takes` `stdin` (D84); absent
    * if the host sent none. Where it holds text it is the program's whole input:
@@ -167,16 +149,15 @@ export interface ProduceContext {
   /** The program's arguments, for an output that `takes` `argv` (D84). */
   argv?: string[];
   /**
-   * The reader's choices: one value for each of the output's options, the
-   * default where the host sent none (D84). Empty for an output without options.
+   * The reader's choices: one value for each of the output's options (D84). Empty for an output
+   * without options.
    */
   options: Record<string, string>;
   /**
    * The environment this run belongs to (D98), for an output that declares `session`: keep one
    * environment per name (a `Map`), and a run with the same name sees what earlier runs left;
    * absent, the run is fresh. The name is opaque: the host gives foreign code a name of its own.
-   * Gone with a restart. Such a run's `document` is what the session has not run yet: the host's
-   * text of the role `document`, in place of the open document's.
+   * Gone with a restart.
    */
   session?: string;
   /** What the host named at `initialize`. */
@@ -257,10 +238,8 @@ export interface ActionContext
     ProduceContext,
     | "trigger"
     | "range"
-    | "context"
-    | "files"
+    | "tests"
     | "after"
-    | "firstLine"
     | "stdin"
     | "argv"
     | "options"
@@ -326,11 +305,8 @@ export type Produced = Status | { status: Status; items?: Item[] };
 export interface Server {
   name: string;
   version?: string;
-  /** The outputs, exactly as in the manifest. */
-  outputs?: OutputDecl[];
   /**
-   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1),
-   * `documentContext` (D179) for one, the files beside the code. `steps`,
+   * Features to name (D84): the additions this worker understands (docs/protocol.md §4.1). `steps`,
    * `inspect` and `viewRange` are named for the server that has `step`, `inspect` or `viewRange`.
    * Left out of the capability when empty, so a worker that names none is as version 1 was. A list
    * the host would not read (a name not of a feature's form, a letter then up to 31 letters and
@@ -344,7 +320,7 @@ export interface Server {
   diagnose?(document: Document): Diagnostic[] | Promise<Diagnostic[]>;
   hover?(document: Document, position: Position): string | null | Promise<string | null>;
   completion?(document: Document, position: Position): CompletionItem[] | Promise<CompletionItem[]>;
-  /** One function per output id. */
+  /** One function for each output that the manifest declares, by its id. */
   produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
   /**
    * The outputs, by id, whose runs and actions share one of something in the worker (D184): a patched
@@ -567,19 +543,22 @@ function encode(method: string, message: object): string {
 }
 
 /**
- * The document of a run in a session (D98): `text`, the end of the open document's, whose start
- * ran before; the reader's code starts at line `firstLine` of it.
+ * The document of a run that comes with a text of its own: the reader's code starts at line
+ * `firstLine` of it, and the hidden text after the code is the open document's. A text that ends
+ * before that line is refused.
  */
-function sessionDocument(open: Document, text: string, firstLine = 0): Document {
-  const ran = open.text.length - text.length;
-  return {
-    ...open,
-    text,
-    // 0 where the host told no context.
-    firstLine: Math.min(open.firstLine, firstLine),
-    codeStart: Math.max(0, open.codeStart - ran),
-    codeEnd: open.codeEnd - ran,
-  };
+function documentWith(open: Document, text: string, firstLine: number): Document {
+  let codeStart = 0;
+  for (let line = 0; line < firstLine; line++) {
+    codeStart = text.indexOf("\n", codeStart) + 1;
+    if (codeStart === 0)
+      throw new RpcError(
+        ErrorCodes.InvalidParams,
+        `textDocument.firstLine: the text has no line ${firstLine}`,
+      );
+  }
+  const codeEnd = Math.max(codeStart, text.length - (open.text.length - open.codeEnd));
+  return { ...open, text, firstLine, codeStart, codeEnd };
 }
 
 /** Runs `server` on `endpoint` until the worker ends; gives what it sends of its own accord. */
@@ -881,15 +860,10 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       ...(server.completion ? { completionProvider: {} } : {}),
       ...server.capabilities,
     };
-    if (server.outputs || features.length > 0)
-      capabilities["experimental"] = {
-        ...(capabilities["experimental"] as object | undefined),
-        playground: {
-          version: PROTOCOL_VERSION,
-          outputs: server.outputs ?? [],
-          ...(features.length > 0 ? { features } : {}),
-        },
-      };
+    capabilities["experimental"] = {
+      ...(capabilities["experimental"] as object | undefined),
+      playground: { version: PROTOCOL_VERSION, ...(features.length > 0 ? { features } : {}) },
+    };
     return {
       capabilities,
       serverInfo: { name: server.name, ...(server.version ? { version: server.version } : {}) },
@@ -915,28 +889,21 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     const outputs = server.produce;
     const run = outputs && Object.hasOwn(outputs, p.output) ? outputs[p.output] : undefined;
     if (!run) throw new RpcError(ErrorCodes.InvalidParams, `no output ${p.output}`);
-    // Inputs only for what the output declares (D84); without outputs given, nothing to check against.
-    const decl = server.outputs?.find((o) => o.id === p.output);
-    const refused = decl ? checkRunInputs(decl, p) : undefined;
-    if (refused) throw new RpcError(ErrorCodes.InvalidParams, refused);
-    // A run in a session sends what it evaluates (D98): that text is its document.
     const open = doc(p);
-    const own = p.context?.find((c) => c.role === "document");
-    const document = own ? sessionDocument(open, own.text, p.firstLine) : open;
+    const { text, firstLine = 0 } = p.textDocument;
+    const document = text === undefined ? open : documentWith(open, text, firstLine);
     const after = document.text.slice(document.codeEnd).replace(/^\n|\n$/g, "");
     const canvas = canvasFor(ctx);
     const given: ProduceContext = {
       document,
       trigger: p.trigger,
       ...(p.range ? { range: p.range } : {}),
-      context: (p.context ?? []).filter((c): c is ContextFile => c.role !== "document"),
-      files: document.files,
+      ...(p.tests === undefined ? {} : { tests: p.tests }),
       ...(after === "" ? {} : { after }),
       ...(p.args === undefined ? {} : { args: p.args }),
-      firstLine: p.firstLine ?? 0,
       ...(p.stdin === undefined ? {} : { stdin: p.stdin }),
       ...(p.argv === undefined ? {} : { argv: p.argv }),
-      options: decl ? optionValues(decl, p.options) : { ...p.options },
+      options: { ...p.options },
       ...(p.session === undefined ? {} : { session: p.session }),
       host,
       emit,

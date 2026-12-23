@@ -23,21 +23,14 @@
  * server says it has ranges left to check, `playground/checking`, up to `timeoutMs`). The build
  * fails, naming the page, the playground and the line of the code, for an error the notes do not
  * expect (only severity 1 counts; `@errors` lists the codes exactly, `@noErrors` allows any), for
- * `@errors` codes the package did not report, for a note with no answer, and for files beside the
- * code with a package whose workers do not name the feature `documentContext`. An element whose notes
+ * `@errors` codes the package did not report, and for a note with no answer. An element whose notes
  * all have answers stays as it is.
  */
 import { hoverText, type PackageClient } from "../conformance/index.ts";
 import { composeChain, contextFor } from "../data/chain.ts";
 import { escapeAttribute } from "../data/items-html.ts";
 import { type Note, readNotes } from "../data/notes.ts";
-import {
-  type Diagnostic,
-  keepsSession,
-  PlaygroundError,
-  type Range,
-  workerFeatures,
-} from "../protocol/index.ts";
+import { type Diagnostic, keepsSession, PlaygroundError, type Range } from "../protocol/index.ts";
 import { templateJson } from "../static/index.ts";
 import { type Hears, hearing, inOrder, PageError, type Packages } from "./packages.ts";
 import { asUsed, chainsOf, type ElementParts, playgroundsOf, type Used } from "./page.ts";
@@ -175,11 +168,6 @@ export class Annotator {
   ): Promise<Note[]> {
     const { timeoutMs } = this.#limits;
     const { manifest } = pkg;
-    const features = workerFeatures(pkg.initialized);
-    if (parts.files && !features.includes("documentContext"))
-      throw new PageError(
-        `@filename needs a package whose workers name the feature "documentContext"; the workers of ${manifest.id} name ${features.join(", ") || "none"}`,
-      );
     // A cell builds only on cells of its own package (D92): an alias is the package.
     for (const used of uses)
       if (used.language !== manifest.id && !manifest.aliases.includes(used.language))

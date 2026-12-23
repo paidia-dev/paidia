@@ -113,14 +113,6 @@ describe("the session's initialize (D84)", () => {
     expect(await initializeWith({})).not.toHaveProperty("locale");
     expect(await initializeWith({ locale: "not a tag!" })).not.toHaveProperty("locale");
   });
-
-  it("reads the features the echo package names", async () => {
-    const connection = await echoConnection();
-    expect(
-      (connection.server["experimental"] as { playground: { features?: unknown } }).playground
-        .features,
-    ).toEqual(["documentContext"]);
-  });
 });
 
 describe("the session's document", () => {

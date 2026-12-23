@@ -480,7 +480,6 @@ describe("engine", () => {
     const seen: string[] = [];
     const server = (): Server => ({
       name: "toy",
-      outputs: manifest().outputs,
       requests: { "test/wait": () => new Promise(() => {}) },
       produce: {
         run: async ({ document, emit, signal }) => {
@@ -562,7 +561,6 @@ describe("engine", () => {
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const server = (): Server => ({
       name: "toy",
-      outputs: manifest().outputs,
       produce: {
         // Steps of 60 ms under a limit of 100 ms: 300 ms in all, and fine.
         run: async ({ document, step }) => {
@@ -608,7 +606,6 @@ describe("engine", () => {
     const seen: string[] = [];
     const server = (): Server => ({
       name: "toy",
-      outputs: manifest().outputs,
       produce: {
         run: async ({ document }) => {
           seen.push(document.languageId);
@@ -636,7 +633,6 @@ describe("engine", () => {
   it("restarts workers that leave an editor request unanswered (D50)", async () => {
     const server = (): Server => ({
       name: "toy",
-      outputs: manifest().outputs,
       requests: {
         "test/wait": () => new Promise(() => {}),
         "test/quick": () => "done",
@@ -695,7 +691,6 @@ describe("engine", () => {
   it("holds a run while the workers restart, and retries a restart that failed", async () => {
     const server = (): Server => ({
       name: "toy",
-      outputs: manifest().outputs,
       produce: {
         run: async ({ document }) => {
           if (document.text.includes("loop")) await new Promise(() => {});
@@ -1378,7 +1373,6 @@ describe("workers by role (D113)", () => {
       name: id,
       ...(id === "out"
         ? {
-            outputs: manifest().outputs,
             produce: {
               run: (ctx) => ({
                 status: "ok",
@@ -1642,7 +1636,7 @@ describe("workers by role (D113)", () => {
       textDocument: { uri, version },
       contentChanges: [{ text: `v${version}` }],
     });
-    const { engine, told } = rig(["documentContext"]);
+    const { engine, told } = rig();
     const hovers = async () =>
       ((await engine.call(METHOD.hover, start)).validate(unknown()) as { value: unknown }).value;
     await engine.activate(["outputs"]);
@@ -1694,11 +1688,11 @@ describe("workers by role (D113)", () => {
     await again;
     expect(await hovers()).toMatchObject({ contents: { value: "hover v7d" } });
 
-    // A server that does not name the feature hears what it heard before.
+    // Where nothing goes with the text, the text goes alone.
     const old = rig();
     await old.engine.activate();
     await old.engine.initialize({});
-    old.engine.sync(METHOD.didOpen, { textDocument: document }, undefined, context("a"));
+    old.engine.sync(METHOD.didOpen, { textDocument: document });
     await settled();
     expect(old.told).toEqual([["textDocument/didOpen", 1]]);
   });
@@ -1789,7 +1783,6 @@ describe("workers by role (D113)", () => {
       });
       const { log, launch } = launcher(() => ({
         name: "toy",
-        outputs: manifest().outputs,
         produce: {
           run: async ({ document, print }) => {
             if (document.text === "waits") await ended;
@@ -2396,7 +2389,6 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     // Every program waits for ever and says nothing, not even that it was cancelled.
     const { log, launch } = launcher(() => ({
       name: "toy",
-      outputs: manifest().outputs,
       produce: { run: () => new Promise<never>(() => {}) },
     }));
     const engine = new Engine({ manifest: manifest(), base, launch, fetch: fetchFiles });
@@ -2731,7 +2723,7 @@ describe("a worker's faults and the restarts (D147)", () => {
         const [host, worker] = pair();
         let stopped = false;
         serve(
-          { name: "toy", outputs: manifest().outputs, produce: { run: async () => "ok" as const } },
+          { name: "toy", produce: { run: async () => "ok" as const } },
           {
             post: (m) => stopped || worker.send(m),
             listen: (h) => worker.subscribe((m) => stopped || h(m)),
@@ -3186,7 +3178,7 @@ describe("a variant chosen by requirement (D160)", () => {
         const [host, worker] = pair();
         let stopped = false;
         serve(
-          { name: "toy", outputs: manifest().outputs, produce: { run: async () => "ok" as const } },
+          { name: "toy", produce: { run: async () => "ok" as const } },
           {
             post: (m) => stopped || worker.send(m),
             listen: (h) => worker.subscribe((m) => stopped || h(m)),

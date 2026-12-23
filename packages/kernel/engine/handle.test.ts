@@ -3,7 +3,7 @@
  * the import, a chunk that failed, and the engine made with what the handle kept.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ErrorCodes, type Manifest, METHOD } from "../../protocol/index.ts";
+import { ErrorCodes, type Manifest, METHOD, NO_CONTEXT } from "../../protocol/index.ts";
 import { configure, sandboxSettings } from "../config.ts";
 import type { Engine, EngineState } from "../engine.ts";
 import { EngineHandle } from "./handle.ts";
@@ -233,7 +233,7 @@ describe("an engine's handle before its code loads (D141)", () => {
     loads[1]?.resolve({});
     await again;
     expect(made.told.slice(0, 2)).toEqual([
-      ["keep", opened, undefined],
+      ["keep", opened, NO_CONTEXT],
       ["serve", "playground/items"],
     ]);
     expect(h.state.kind).toBe("ready");

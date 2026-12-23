@@ -19,10 +19,6 @@ var afterStop = [];
 /** What a run does once the reader edits the document. */
 var edited;
 
-var OUTPUTS = [
-  { id: "run", title: "Output", triggers: ["run"], timeoutMs: 10000, kinds: ["text/plain"] },
-  { id: "other", title: "Other", triggers: ["demand"], kinds: ["text/plain"] },
-];
 
 function send(message) {
   message.jsonrpc = "2.0";
@@ -283,7 +279,7 @@ addEventListener("message", function (event) {
     return send({
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["inspect"] } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, features: ["inspect"] } } },
         serverInfo: { name: "hostile-methods" },
       },
     });

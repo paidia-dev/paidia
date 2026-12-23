@@ -27,7 +27,6 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const toy: Server = {
   name: "toy",
-  outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
   diagnose: (doc) =>
     doc.text.includes("!")
       ? [
@@ -58,7 +57,7 @@ describe("client and worker", () => {
     expect(result.capabilities).toMatchObject({
       hoverProvider: true,
       textDocumentSync: 1,
-      experimental: { playground: { version: 1, outputs: toy.outputs } },
+      experimental: { playground: { version: 1 } },
     });
   });
 
@@ -138,7 +137,6 @@ describe("router", () => {
   const lsp: Server = { name: "merlin", hover: () => "from lsp" };
   const runner: Server = {
     name: "toplevel",
-    outputs: toy.outputs ?? [],
     produce: { run: () => ({ status: "ok", items: [{ kind: "text/plain", data: "ran" }] }) },
   };
 
@@ -154,10 +152,7 @@ describe("router", () => {
     }>("initialize", {}).result;
     expect(init.serverInfo.name).toBe("merlin");
     expect(init.capabilities.hoverProvider).toBe(true);
-    expect(init.capabilities.experimental?.["playground"]).toEqual({
-      version: 1,
-      outputs: runner.outputs,
-    });
+    expect(init.capabilities.experimental?.["playground"]).toEqual({ version: 1 });
     open(client, "x");
     expect(
       await client.request("textDocument/hover", {

@@ -182,13 +182,13 @@ describe("gap exercises, and the document an exercise is run on (D67)", () => {
     );
   });
 
-  it("runs the composed document, closed by the terminator, with firstLine", {
+  it("runs the composed document, closed by the terminator, and is told where the code starts", {
     timeout: 30_000,
   }, async () => {
     // The echo's Run answers ok only for a document of setup, terminator, prelude, terminator,
-    // code, with firstLine 4.
+    // code, told that the code starts at line 4.
     const accepts =
-      'm.params.firstLine === 4 && contexts[m.params.textDocument.uri].codeStart === 10 && text === "S\\n;;\\nP\\n;;\\ngap"';
+      'contexts[m.params.textDocument.uri].firstLine === 4 && contexts[m.params.textDocument.uri].codeStart === 10 && text === "S\\n;;\\nP\\n;;\\ngap"';
     const dir = await echo(accepts, (source) => {
       (source as { document?: unknown }).document = { terminator: ";;" };
     });

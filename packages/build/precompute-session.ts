@@ -8,7 +8,7 @@
  *   the step `runs` (D195) all are asked for, but the `untested` ones, which run only if another
  *   builds on them;
  * - a cell of the session that one builds on (`depends-on`, D92) has run there, first if it comes
- *   later in the page, so the run's own text leaves it out (the context role `document`, D145);
+ *   later in the page, so the run's own text leaves it out (`textDocument.text`, D145);
  * - at the first that fails, and is not meant to, the session ends, and `hears` is told which and
  *   why. What would come after it is left out: a result that rests on a run that failed is no result;
  * - Run on the page runs only what `depends-on` names first, so `hears` is also told of each marked

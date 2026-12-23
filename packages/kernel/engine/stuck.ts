@@ -91,7 +91,7 @@ export function give(me: EngineParts, row: Method, params: unknown, anew = false
 function open(me: EngineParts, uri: string): void {
   const { router } = me.workers.generation;
   for (const { row, params } of opening(me.documents, uri))
-    router?.tell(router.those(true), notification(row.name, params));
+    router?.sendTo(router.those(true), notification(row.name, params));
   // The page asks again whether the document is stuck: once who told the text knows that it was sent.
   queueMicrotask(() => {
     for (const heard of [...me.files.listeners]) heard();
@@ -119,8 +119,8 @@ export function tellDocument(
   if (!router || replaying) return;
   const to = held ? router.those(false) : router.those();
   const told = moved ? contextParams(documents, uri) : undefined;
-  if (told) router.tell(to, notification(METHOD.documentContext.name, told));
-  router.tell(to, notification(row.name, params));
+  if (told) router.sendTo(to, notification(METHOD.documentContext.name, told));
+  router.sendTo(to, notification(row.name, params));
   if (held && !isHeld()) open(me, uri);
 }
 
@@ -130,7 +130,7 @@ export function replay(me: EngineParts, only?: RoutedWorker): void {
   const all = only ? [only] : (router?.those() ?? []);
   for (const [uri, { stuck }] of me.documents.open)
     for (const { row, params } of opening(me.documents, uri))
-      router?.tell(
+      router?.sendTo(
         stuck === "held" ? all.filter((worker) => !checks(worker)) : all,
         notification(row.name, params),
       );

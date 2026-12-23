@@ -297,13 +297,13 @@ describe("the steps of a run (D198)", () => {
 describe("produce params", () => {
   const base = { output: "run", textDocument: { uri: "playground:///a.ml" }, trigger: "run" };
 
-  it("takes a firstLine that is a line number, and refuses others (D62)", () => {
-    expect(is(produceParams, base)).toBe(true);
-    expect(is(produceParams, { ...base, firstLine: 0 })).toBe(true);
-    expect(is(produceParams, { ...base, firstLine: 12 })).toBe(true);
-    expect(is(produceParams, { ...base, firstLine: -1 })).toBe(false);
-    expect(is(produceParams, { ...base, firstLine: 1.5 })).toBe(false);
-    expect(is(produceParams, { ...base, firstLine: "3" })).toBe(false);
+  it("takes a text of the run's own with the line where its code starts, never one of the two", () => {
+    const own = (more: object) =>
+      is(produceParams, { ...base, textDocument: { ...base.textDocument, ...more } });
+    expect(own({})).toBe(true);
+    expect(own({ text: "x", firstLine: 12 })).toBe(true);
+    for (const wrong of [{ text: "x" }, { firstLine: 1 }, { text: "x", firstLine: -1 }])
+      expect(own(wrong)).toBe(false);
   });
 });
 
@@ -318,9 +318,6 @@ describe("a session (D145)", () => {
       expect(is(produceParams, { ...run, session: name }), name).toBe(true);
     for (const name of ["", ":nb", "-nb", "nb foreign", "x".repeat(81)])
       expect(is(produceParams, { ...run, session: name }), name).toBe(false);
-    expect(
-      is(produceParams, { ...run, context: [{ name: "run", text: "x", role: "document" }] }),
-    ).toBe(true);
     expect(checkRunInputs({ ...decl, session: true } as never, { session: "nb" })).toBeUndefined();
     expect(checkRunInputs(decl as never, { session: "nb" })).toMatch(/keeps no session/);
   });

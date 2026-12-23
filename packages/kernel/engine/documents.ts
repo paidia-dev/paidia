@@ -21,7 +21,8 @@ export interface OpenDocument {
   readonly languageId: string;
   version: number;
   text: string;
-  context: DocumentContext | undefined;
+  /** What goes with the text; `NO_CONTEXT` where nobody gave any. */
+  context: DocumentContext;
   /** The version its text and what goes with it came with: a later one says the same again. */
   since: number;
   /**
@@ -55,7 +56,8 @@ export function opening(
   const doc = documents.open.get(uri);
   if (!doc) return [];
   const { languageId, version, text } = doc;
-  const context = contextParams(documents, uri);
+  const none = alike(documents.open.get(uri)?.context ?? NO_CONTEXT, NO_CONTEXT);
+  const context = none ? undefined : contextParams(documents, uri);
   return [
     ...(context ? [{ row: METHOD.documentContext as Method, params: context }] : []),
     {
@@ -66,7 +68,7 @@ export function opening(
 }
 
 /** Whether two contexts say the same. */
-const alike = (a: DocumentContext | undefined, b: DocumentContext | undefined): boolean =>
+const alike = (a: DocumentContext, b: DocumentContext): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -81,7 +83,7 @@ export function trackDocument(
   row: Method | undefined,
   params: unknown,
   admit: (text: string | undefined) => void = () => {},
-  context?: DocumentContext,
+  context: DocumentContext = NO_CONTEXT,
 ): boolean {
   const p = params as {
     textDocument?: { uri?: string; languageId?: string; version?: number; text?: string };
@@ -94,19 +96,18 @@ export function trackDocument(
     const text = p.textDocument?.text ?? "";
     admit(text);
     const before = documents.open.get(uri);
-    // Opened again without one: the workers still have what went with it before.
-    const next = context ?? (before?.context && NO_CONTEXT);
     const now = version ?? 0;
-    const same = before?.text === text && alike(before.context, next);
+    const same = before?.text === text && alike(before.context, context);
     documents.open.set(uri, {
       languageId,
       version: now,
       text,
-      context: next,
+      context,
       since: same ? Math.min(before.since, now) : now,
       stuck: same ? before.stuck : undefined,
     });
-    return next !== undefined;
+    // Opened again: the workers still have what went with it before, if anything did.
+    return [before?.context ?? NO_CONTEXT, context].some((c) => !alike(c, NO_CONTEXT));
   }
   if (row === METHOD.didChange) {
     const doc = documents.open.get(uri);
@@ -115,12 +116,11 @@ export function trackDocument(
     const text = known ? applyChanges(doc?.text ?? "", changes) : undefined;
     admit(text);
     if (!doc || text === undefined) return false;
-    const next = context ?? (doc.context && NO_CONTEXT);
-    const moved = !alike(next, doc.context);
+    const moved = !alike(context, doc.context);
     const changed = moved || text !== doc.text;
     doc.text = text;
     doc.version = version ?? doc.version + 1;
-    if (moved) doc.context = next;
+    if (moved) doc.context = context;
     if (changed) {
       doc.since = doc.version;
       doc.stuck = undefined;

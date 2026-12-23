@@ -29,14 +29,7 @@ import {
 import { own } from "../../protocol/freeze.ts";
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { RemoteNow, ServerEngine } from "./core-port.ts";
-import {
-  besideKeys,
-  composedDocument,
-  documentContext,
-  makeWhy,
-  takesFiles,
-  trust,
-} from "./document.ts";
+import { besideKeys, composedDocument, documentContext, makeWhy, trust } from "./document.ts";
 import { editorRung, needEditor } from "./editor-attach.ts";
 import { asError } from "./errors.ts";
 import type { Disposer, Slice } from "./feature.ts";
@@ -556,7 +549,7 @@ async function loadServer(me: Parts, l: Connection): Promise<void> {
   if (!hasLanguageServer(me, l) || !wantsServer(me)) return;
   if (startsApart(l)) {
     // A stranger's text that the reader has not run brings no server, which is no failure (D115).
-    l.admission.check(makeWhy(me, "auto", checkKeys(me, l)));
+    l.admission.check(makeWhy(me, "auto", besideKeys(me)));
     // The kernel holds an `initialize` that comes while a worker joins: a run's comes first (D178).
     await initialized(me, l);
   }
@@ -745,24 +738,13 @@ const contextMoved = (me: Parts, text: string): boolean =>
   JSON.stringify(documentContext(me, text)) !== me.session.heard;
 
 /**
- * The keys of what a check of the text takes beside it (D179): none once every worker has said that
- * it takes no files. A server that starts later has not said it yet (D178).
- */
-function checkKeys(me: Parts, l: Connection): string[] {
-  const all =
-    me.session.told !== undefined && !(startsApart(l) && me.session.serverState !== "ready");
-  return all && !takesFiles(me) ? [] : besideKeys(me);
-}
-
-/**
  * The press behind `by` admits a foreign text for a check with the files beside it (D179), as the
  * language server is told both; the reader's agreement to the site's remote, asked for next, is
- * then for both too. A press on Run (`run`) admits both for a run as well: a server that joins may
- * be the first worker that takes files (D178). Nothing for a worker that takes no files. What else
- * the press does is judged by itself.
+ * then for both too. A press on Run (`run`) admits both for a run as well: a server that joins is
+ * told both (D178). What else the press does is judged by itself.
  */
 export function admitBeside(me: Parts, l: Connection, by: By, run = false): void {
-  const keys = checkKeys(me, l);
+  const keys = besideKeys(me);
   if (keys.length === 0) return;
   try {
     l.admission[run ? "admit" : "check"](makeWhy(me, by, keys));

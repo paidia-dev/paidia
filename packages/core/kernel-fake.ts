@@ -20,6 +20,7 @@ import {
   type Item,
   type Manifest,
   type Message,
+  NO_CONTEXT,
   METHOD,
   type Method,
   ROLES,
@@ -95,7 +96,7 @@ function byRows(engine: Told) {
       row: Method,
       params: unknown,
       admit?: (text: string | undefined) => void,
-      context?: DocumentContext,
+      context: DocumentContext = NO_CONTEXT,
     ): void => {
       const { textDocument, contentChanges } = params as {
         textDocument: { uri: string; version?: number; text?: string };
@@ -106,10 +107,9 @@ function byRows(engine: Told) {
       if (row === METHOD.didClose || text === undefined) texts.delete(textDocument.uri);
       else texts.set(textDocument.uri, text);
       const { uri, version } = textDocument;
-      if (context && JSON.stringify(context) !== JSON.stringify(contexts.get(uri)))
+      if (JSON.stringify(context) !== JSON.stringify(contexts.get(uri) ?? NO_CONTEXT))
         peer().tell(METHOD.documentContext, { ...context, textDocument: { uri, version } });
-      if (context) contexts.set(uri, context);
-      else contexts.delete(uri);
+      contexts.set(uri, context);
       peer().tell(row, params);
     },
     ...("text" in engine ? {} : { text: (uri: string) => texts.get(uri) }),

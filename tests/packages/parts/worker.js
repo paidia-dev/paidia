@@ -15,12 +15,6 @@ function send(message) {
 }
 var ANSI = "text/x-ansi";
 var DIAGNOSTICS = "application/vnd.playground.diagnostics+json";
-var OUTPUTS = [
-  { id: "check", title: "Verdict", triggers: ["run"], kinds: ["text/plain"] },
-  { id: "run", title: "Output", triggers: ["run"], kinds: [ANSI, "image/svg+xml", DIAGNOSTICS] },
-  { id: "tree", title: "Tree", triggers: ["demand"], kinds: ["text/plain"] },
-  { id: "lines", title: "Lines", triggers: ["change"], kinds: ["text/plain"] },
-];
 function square(colour) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="' + colour + '"/></svg>';
 }
@@ -79,19 +73,20 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1 } } },
         serverInfo: { name: "parts" },
       },
     });
   if (m.method === "playground/produce") {
-    var says = /^(wait|flood)/m.exec(documents[m.params.textDocument.uri]);
+    var text = m.params.textDocument.text ?? documents[m.params.textDocument.uri];
+    var says = /^(wait|flood)/m.exec(text);
     if (m.params.output === "run" && says) {
       waiting = m.id;
       if (says[1] === "flood") prints(m.id);
       return;
     }
     try {
-      var items = produce(m.params.output, documents[m.params.textDocument.uri]);
+      var items = produce(m.params.output, text);
       return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: items } });
     } catch (error) {
       return send({ jsonrpc: "2.0", id: m.id, error: { code: -32803, message: error.message } });

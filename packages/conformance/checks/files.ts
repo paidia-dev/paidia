@@ -1,7 +1,7 @@
 /**
  * The files beside the code in the conformance kit: an example as a host sends it, and two checks.
  *
- * Both are of the feature `documentContext` (docs/plan.md D179, docs/protocol.md §4.2), by which a
+ * Both are of `playground/documentContext` (docs/plan.md D179, docs/protocol.md §4.2), by which a
  * worker is told, with the document, the files beside the reader's code and where that code is:
  *
  * - a run of a document told with a file and with hidden text after the code answers as it does
@@ -13,13 +13,16 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { contextFor } from "../../data/chain.ts";
 import { composeDocument } from "../../data/prefix.ts";
-import type {
-  ContextFile,
-  DocumentContext,
-  Manifest,
-  OutputDecl,
-  Trigger,
+import {
+  type DocumentContext,
+  type Item,
+  itemsToText,
+  type Manifest,
+  type OutputDecl,
+  type ProduceResult,
+  type Trigger,
 } from "../../protocol/index.ts";
+import type { Alone } from "./together.ts";
 import { array, type Infer, object, optional, string } from "../../protocol/schema.ts";
 
 /** An example as a host sends it. */
@@ -44,19 +47,11 @@ export async function exampleSent(
     ),
   ]);
   const doc = composeDocument({ setup, prelude, code }, manifest);
-  const context: ContextFile[] = [
-    ...(tests === undefined
-      ? []
-      : [{ name: `tests${manifest.extensions[0] ?? ""}`, text: tests, role: "tests" as const }]),
-  ];
   return {
     /** The document it composes: hidden parts first. */
     doc,
     /** What goes with each run: its tests. */
-    hidden: {
-      ...(doc.firstLine ? { firstLine: doc.firstLine } : {}),
-      ...(context.length > 0 ? { context } : {}),
-    },
+    given: tests === undefined ? {} : { tests },
     /** What goes with the document's text. */
     beside: contextFor(doc, files),
   };
@@ -64,8 +59,6 @@ export async function exampleSent(
 
 export interface FilesCheck {
   readonly manifest: Manifest;
-  /** The features the worker named at `initialize`. */
-  readonly named: readonly string[];
   /** The kit's sample document, and what goes with it. */
   readonly doc: { readonly text: string };
   readonly beside: DocumentContext;
@@ -82,10 +75,9 @@ export interface FilesCheck {
   ) => Promise<void>;
 }
 
-/** Checks a run with files if a worker takes them: the output that runs on Run (or the first), once. */
+/** Checks a run with files: the output that runs on Run (or the first), once. */
 export async function checkFiles(check: FilesCheck): Promise<void> {
-  const { manifest, named, doc, beside, answer } = check;
-  if (!named.includes("documentContext")) return;
+  const { manifest, doc, beside, answer } = check;
   const output = manifest.outputs.find((o) => o.triggers.includes("run")) ?? manifest.outputs[0];
   if (!output) return;
   const file = { name: `conformance/lib${manifest.extensions[0] ?? ""}`, text: "\n" };
@@ -97,6 +89,48 @@ export async function checkFiles(check: FilesCheck): Promise<void> {
     `${doc.text}\n\n`,
     { ...beside, afterLength: 2, files: [...beside.files, file] },
   );
+}
+
+export interface OwnTextCheck {
+  /** What the kit's runs of every example gave. */
+  readonly alone: readonly Alone[];
+  /** Asks again for what `one` gave: with its text sent with the run (`own`), or as its document. */
+  readonly answer: (
+    one: Alone,
+    own: boolean,
+  ) => Promise<{ status: ProduceResult["status"]; items: readonly Item[] }>;
+  readonly note: (check: string, ok: boolean, message?: string) => void;
+}
+
+/**
+ * Checks what a run evaluates that comes with a text of its own (docs/protocol.md §5.2), on the first
+ * example that prints something: the open document is empty, so an output that reads that one gives
+ * another answer than for the example. One that gives another answer each time is not judged.
+ */
+export async function checkOwnText({ alone, answer, note }: OwnTextCheck): Promise<void> {
+  const seen = new Set<string>();
+  const said = ({ status, items }: { status: string; items: readonly Item[] }) =>
+    `${status}: ${itemsToText([...items])}`;
+  for (const one of alone) {
+    const { output, trigger } = one.params;
+    if (trigger !== "run" || seen.has(output) || itemsToText([...one.items]) === "") continue;
+    seen.add(output);
+    const check = `${output} on a text sent with the run`;
+    try {
+      const got = said(await answer(one, true));
+      if (got === said(one)) note(check, true);
+      else if (said(await answer(one, false)) !== said(one))
+        note(check, true, `not judged: ${one.of} gives something else each time`);
+      else
+        note(
+          check,
+          false,
+          `gave ${JSON.stringify(got)}, and ${JSON.stringify(said(one))} for the same text as a document: it runs textDocument.text where a run has one, not the open document`,
+        );
+    } catch (error) {
+      note(check, false, String(error));
+    }
+  }
 }
 
 /** Code that uses `files`, after its hidden parts: what a package gives the check below. */
@@ -118,23 +152,18 @@ export interface ServerError {
 }
 
 /**
- * Checks `documentContext` if the worker names it, on one document that is told three times with the
+ * Checks what the server makes of the files, on one document that is told three times with the
  * same text, as a host does when a file changes: with another file, whose text is `broken`, in place
  * of those of `probe` the server reports an error, with them none, and with no file one again. None
  * is in a hidden line. `errorsOf` tells the document and gives the errors.
  */
 export async function checkContext(
   manifest: Manifest,
-  named: readonly string[],
   probe: ContextProbe | undefined,
   broken: string,
   errorsOf: (text: string, beside: DocumentContext) => Promise<ServerError[]>,
   note: (ok: boolean, message?: string) => void,
 ): Promise<void> {
-  if (!named.includes("documentContext")) {
-    if (probe) note(false, "no worker names the feature documentContext");
-    return;
-  }
   if (!probe)
     return note(true, "skipped: the package gives no code that uses a file (`documentContext`)");
   const { text: code, files, setup, prelude } = probe;

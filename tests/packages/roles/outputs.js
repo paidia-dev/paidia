@@ -8,7 +8,6 @@ var greeting = fetch("shared/greeting.txt").then(function (r) {
 function send(message) {
   postMessage(JSON.stringify(message));
 }
-var OUTPUTS = [{ id: "run", title: "Output", triggers: ["run"], kinds: ["text/x-ansi"] }];
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
   if (m.method === "textDocument/didOpen") {
@@ -25,7 +24,7 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS, features: [] } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1 } } },
         serverInfo: { name: "roles-outputs" },
       },
     });
@@ -35,7 +34,7 @@ addEventListener("message", function (event) {
       send({
         jsonrpc: "2.0",
         id: m.id,
-        result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: g + documents[m.params.textDocument.uri] } }] },
+        result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: g + (m.params.textDocument.text ?? documents[m.params.textDocument.uri]) } }] },
       });
     });
   send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: m.method } });

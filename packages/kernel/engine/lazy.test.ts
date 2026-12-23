@@ -68,7 +68,6 @@ function rig() {
         id === "out"
           ? {
               name: id,
-              outputs: manifest.outputs,
               produce: {
                 run: async () => ({
                   status: "ok",

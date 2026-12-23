@@ -417,7 +417,6 @@ export const METHOD = Object.freeze({
   documentContext: method({
     ...sync,
     name: "playground/documentContext",
-    feature: { side: "worker", name: "documentContext" },
     params: documentContextParams,
   }),
 

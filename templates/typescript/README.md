@@ -13,5 +13,5 @@ one `term = term` a line as in `examples/church.tests`, and the reader presses C
 your language has no exercises.
 
 The other outputs use nothing optional. To read input, add `takes: ["stdin"]` to an output
-in `src/server.ts` and `source.json`, and read `ctx.stdin` in its handler; for a choice, add
+in `source.json`, and read `ctx.stdin` in its handler; for a choice, add
 `options` and read `ctx.options` (protocol §7.1).

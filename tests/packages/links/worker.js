@@ -109,23 +109,6 @@ function items(text) {
     },
   ];
 }
-var OUTPUTS = [
-  {
-    id: "run",
-    title: "Output",
-    triggers: ["run"],
-    kinds: [
-      "application/vnd.playground.code+json",
-      "application/vnd.playground.tree+json",
-      "application/vnd.playground.graph+json",
-      "application/vnd.playground.table+json",
-      "image/svg+xml",
-      "application/vnd.playground.diagnostics+json",
-      "text/plain",
-      "application/vnd.links.steps+json",
-    ],
-  },
-];
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
   if (m.method === "textDocument/didOpen") {
@@ -142,13 +125,13 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1 } } },
         serverInfo: { name: "links" },
       },
     });
   if (m.method === "shutdown") return send({ jsonrpc: "2.0", id: m.id, result: null });
   if (m.method === "playground/produce") {
-    var text = documents[m.params.textDocument.uri] || "";
+    var text = m.params.textDocument.text ?? documents[m.params.textDocument.uri] ?? "";
     var found = items(text).concat(
       m.params.args === undefined ? [] : [{ kind: "text/plain", data: "args " + JSON.stringify(m.params.args) }],
     );

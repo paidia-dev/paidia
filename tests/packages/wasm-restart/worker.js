@@ -110,7 +110,6 @@ function callers(ask) {
 function send(message) {
   postMessage(JSON.stringify(message));
 }
-var OUTPUTS = [{ id: "run", title: "Output", triggers: ["run"], kinds: ["text/x-ansi"] }];
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
   if (m.method === "textDocument/didOpen") {
@@ -127,7 +126,7 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS, features: [] } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1 } } },
         serverInfo: { name: "wasm-restart" },
       },
     });

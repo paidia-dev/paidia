@@ -11,7 +11,6 @@ var named = [];
 function send(message) {
   postMessage(JSON.stringify(message));
 }
-var OUTPUTS = [{ id: "run", title: "Output", triggers: ["run"], takes: ["stdin"], kinds: ["text/x-ansi"] }];
 // The host named `input`: ask it. Resolves with the line, or null at the end of input.
 function ask(produce, prompt) {
   var id = "ask-" + next++;
@@ -53,7 +52,7 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS, features: [] } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1 } } },
         serverInfo: { name: "degrade" },
       },
     });
@@ -63,10 +62,10 @@ addEventListener("message", function (event) {
     return send({
       jsonrpc: "2.0",
       id: m.id,
-      result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: documents[m.params.textDocument.uri] + (m.params.stdin || "") } }] },
+      result: { status: "ok", items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: (m.params.textDocument.text ?? documents[m.params.textDocument.uri]) + (m.params.stdin || "") } }] },
     });
   if (m.method === "playground/produce") {
-    var lines = documents[m.params.textDocument.uri].split("\n");
+    var lines = (m.params.textDocument.text ?? documents[m.params.textDocument.uri]).split("\n");
     var prompt = lines[0];
     var wait = Number((/^wait (\d+)$/.exec(lines[1] || "") || [])[1] || 0);
     var heard = [];

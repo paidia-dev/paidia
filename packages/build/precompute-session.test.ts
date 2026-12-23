@@ -38,7 +38,7 @@ const keeping = (id: string, more?: { groups: unknown[]; parts: unknown[] }) =>
       if (text === "flood") return send({ jsonrpc: "2.0", method: "playground/items", params: { request: m.id, items: Array(${METHOD.produce.limits.runItems + 1}).fill({ kind: "text/plain", data: "x" }) } });
       var bad = text.split("\\n").findIndex(function (l) { return l === "!"; });
       if (bad >= 0) return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "application/vnd.playground.diagnostics+json", data: [{ range: { start: { line: bad, character: 0 }, end: { line: bad, character: 1 } }, message: "no" }] }] } });
-      (m.params.context || []).forEach(function (c, n) { if (c.role === "tests") said.push(c.name + " " + n + ": " + c.text); });
+      if (m.params.tests) said.push("tests: " + m.params.tests);
       if (text.indexOf("sessions") >= 0) said.push("sessions: " + sessions.size);
 $&`,
       ),
@@ -150,9 +150,9 @@ describe("the cells of a session, computed at build time", () => {
         name: "run 1\nw: undefined",
         scope: "run 1\nsessions: 1\nw: undefined",
         ...(engines.length > 0 ? {} : { language: "run 1\nw: undefined" }),
-        // Its own tests, not those of what it builds on, and first in what a run sends.
-        c: "run 4\ntests 0: of c\nw: defined\nv: defined\nu: defined\nsize: 5",
-        alone: "run 1\ntests 0: of alone\nw: defined",
+        // Its own tests, not those of what it builds on.
+        c: "run 4\ntests: of c\nw: defined\nv: defined\nu: defined\nsize: 5",
+        alone: "run 1\ntests: of alone\nw: defined",
         d: "undefined",
       });
       // Run once for both pages: the very same sessions.

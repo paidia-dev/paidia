@@ -15,7 +15,6 @@ var named = [];
 function send(message) {
   postMessage(JSON.stringify(message));
 }
-var OUTPUTS = [{ id: "goals", title: "Goals", triggers: ["run", "demand"], needs: "position", follow: "cursor", kinds: ["application/vnd.playground.goals+json", "text/plain"] }];
 function offsetOf(text, position) {
   var lines = text.split("\n");
   var offset = 0;
@@ -84,7 +83,7 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS, features: ["inspect", "steps", "viewRange"] } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, features: ["inspect", "steps", "viewRange"] } } },
         serverInfo: { name: "steps" },
       },
     });

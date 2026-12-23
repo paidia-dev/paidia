@@ -43,7 +43,6 @@ async function rig(
   serve(
     {
       name: "toy",
-      outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: ["text/plain"] }],
       produce: { run: async (ctx) => (await program(await ctx.canvas(options), ctx)) as Produced },
     },
     {

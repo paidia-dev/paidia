@@ -588,8 +588,8 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     expect(() => conn.sync(changed("a()"), same.why, beside)).toThrow(
       expect.objectContaining(refused),
     );
-    const own = [{ name: "run", text: "F", role: "document" as const }];
-    const withOwn = conn.call(METHOD.produce, { ...produce, context: own }, { why: auto });
+    const own = { ...produce.textDocument, text: "F", firstLine: 0 };
+    const withOwn = conn.call(METHOD.produce, { ...produce, textDocument: own }, { why: auto });
     await expect(withOwn).rejects.toMatchObject(refused);
     expect([engine.sent.join().includes('"F"'), engine.produced.length]).toEqual([false, 2]);
 

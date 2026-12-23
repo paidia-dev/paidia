@@ -29,6 +29,7 @@ import {
   type Manifest,
   METHOD,
   METHODS,
+  optionValues,
   PAGE_KINDS,
   type Position,
   type ProduceResult,
@@ -239,7 +240,7 @@ export async function checkSteps(
         let asks = 0;
         const tagged = async (
           output: Manifest["outputs"][number],
-          { hidden }: ExampleSent,
+          { given }: ExampleSent,
           place: Position | undefined,
         ) => {
           const pending = client.request<ProduceResult>(
@@ -248,7 +249,8 @@ export async function checkSteps(
               output: output.id,
               textDocument: { uri },
               trigger: place ? "demand" : output.triggers[0],
-              ...hidden,
+              ...given,
+              ...(output.options ? { options: optionValues(output) } : {}),
               ...(place ? { range: { start: place, end: place } } : {}),
             },
             { timeoutMs: patience },

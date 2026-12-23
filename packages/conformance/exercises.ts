@@ -44,6 +44,7 @@ import {
   manifestSchema,
   METHODS,
   type OutputDecl,
+  optionValues,
   PAGE_KINDS,
   type ProduceResult,
   sha256Hex,
@@ -297,13 +298,9 @@ class Session {
     return session;
   }
 
-  /** Opens `document` and asks `output` for it, with its tests as `context`. */
-  async produce(
-    output: OutputDecl,
-    document: ChainDocument,
-    context: { name: string; text: string; role: "tests" }[] = [],
-  ): Promise<Answer> {
-    const { text, firstLine } = document;
+  /** Opens `document` and asks `output` for it, with its tests. */
+  async produce(output: OutputDecl, document: ChainDocument, tests?: string): Promise<Answer> {
+    const { text } = document;
     const uri = `playground:///exercises/${++this.#n}${this.#manifest.extensions[0] ?? ""}`;
     this.client.notify(METHODS.documentContext, {
       ...contextFor(document),
@@ -330,8 +327,8 @@ class Session {
           textDocument: { uri },
           trigger: output.triggers[0] ?? "run",
           ...(output.needs ? { range } : {}),
-          ...(firstLine > 0 ? { firstLine } : {}),
-          ...(context.length > 0 ? { context } : {}),
+          ...(tests === undefined ? {} : { tests }),
+          ...(output.options ? { options: optionValues(output) } : {}),
         },
         { timeoutMs: this.#patience },
       );
@@ -524,12 +521,7 @@ export async function checkExercises(
         }
         const run = async (code: string, output: OutputDecl, withTests: boolean) => {
           const doc = composeChain([...uses, { setup, prelude, code }], manifest);
-          const name = `tests${manifest.extensions[0] ?? ""}`;
-          return session.produce(
-            output,
-            doc,
-            withTests && tests !== undefined ? [{ name, text: tests, role: "tests" }] : [],
-          );
+          return session.produce(output, doc, withTests ? tests : undefined);
         };
         const gaps = mode === "gaps";
         const outputs = gaps ? runOutputs : checkOutputs;

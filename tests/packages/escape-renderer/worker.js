@@ -7,14 +7,6 @@ var documents = {};
 function send(m) {
   postMessage(JSON.stringify(m));
 }
-var OUTPUTS = [
-  {
-    id: "run",
-    title: "Probe",
-    triggers: ["run"],
-    kinds: ["application/vnd.escape.probe+json", "application/vnd.escape.navigate+json", "text/html"],
-  },
-];
 function ports(text) {
   var out = { host: "127.0.0.1", udp: 0, tcp: 0, only: "", item: "probe" };
   String(text)
@@ -109,7 +101,7 @@ addEventListener("message", function (event) {
       result: {
         capabilities: {
           textDocumentSync: 1,
-          experimental: { playground: { version: 1, outputs: OUTPUTS } },
+          experimental: { playground: { version: 1 } },
         },
         serverInfo: { name: "escape-renderer" },
       },

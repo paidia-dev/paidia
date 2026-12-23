@@ -27,6 +27,21 @@ afterEach(() => {
   for (const m of models.splice(0)) m.dispose();
 });
 
+/** Reads the document of a playground, as the language server has it. */
+function looking() {
+  let host: FeatureHost | undefined;
+  const feature: Feature = {
+    name: "test.looks",
+    install: (given) => {
+      host = given;
+    },
+  };
+  return { feature, document: () => host?.document.composed().text };
+}
+
+/** What the echo worker's `run` output prints: the text it runs. */
+const ran = async (model: Model) => JSON.stringify((await model.run("run")).outputs["run"]?.items);
+
 let scopes = 0;
 /** A page: one scope (one engine, one worker) and one set of cells. */
 function page() {
@@ -119,18 +134,14 @@ describe("the session feature", () => {
   it("keeps the cells it builds on in the language server's document, and out of what a run sends", async () => {
     const cell = page();
     const a = cell({ code: "def a", id: "a", session: "nb" });
-    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
+    const looks = looking();
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] }, [looks.feature]);
     const plain = cell({ code: "use a", id: "c", dependsOn: ["a"] });
     await Promise.all([a.model.ready, b.model.ready, plain.model.ready]);
-    // The echo worker's `run` output prints the document it holds: the chain, in a session or not.
-    const held = async (m: Model) => {
-      const done = await m.run("run");
-      return JSON.stringify(done.outputs["run"]?.items);
-    };
-    expect(await held(plain.model)).toContain("def a");
-    expect(await held(b.model)).toContain("def a");
-    // An output that keeps no session is given no run text of its own.
-    expect(await held(b.model)).not.toContain("[document context]");
+    // The chain, in a session or not, for an output that keeps no session too.
+    expect(looks.document()).toContain("def a");
+    expect(await ran(plain.model)).toContain("def a");
+    expect(await ran(b.model)).toContain("def a");
     // The run is its own code only: "def a" ran in the environment, and is not sent again.
     expect(await said(b.model)).toBe("session nb: run 2\na: defined");
     b.model.code = "use a\nsize";
@@ -139,39 +150,37 @@ describe("the session feature", () => {
 
   it("reads the earlier cells of the session in the language server's document, and runs none of them (D201)", async () => {
     const cell = page();
-    const a = cell({ code: "def a", session: "nb" });
-    const b = cell({ code: "use a", session: "nb" });
-    const lone = cell({ code: "use a" });
+    const looks = [looking(), looking(), looking()] as const;
+    const a = cell({ code: "def a", session: "nb" }, [looks[0].feature]);
+    const b = cell({ code: "use a", session: "nb" }, [looks[1].feature]);
+    const lone = cell({ code: "use a" }, [looks[2].feature]);
     await Promise.all([a.model.ready, b.model.ready, lone.model.ready]);
-    const held = async (m: Model, by?: ReturnType<typeof readerToken>) =>
-      JSON.stringify((await m.run("run", by === undefined ? {} : { by })).outputs["run"]?.items);
-    // The later cell's document holds the earlier one, which never ran; the earlier does not hold the later.
-    expect(await held(b.model)).toContain("def a");
-    expect(await held(a.model)).not.toContain("use a");
-    // A playground outside the session reads nothing.
-    expect(await held(lone.model)).not.toContain("def a");
-    // The run is as it was: what never ran is not there. An output that keeps no session is told
-    // the text it evaluates too, which leaves the reading out.
-    expect(await held(b.model)).toContain("[document context]");
+    // The later cell's document holds the earlier one, which never ran; the earlier does not hold the
+    // later. A playground outside the session reads nothing.
+    expect(looks[1].document()).toContain("def a");
+    expect(looks[0].document()).not.toContain("use a");
+    expect(looks[2].document()).not.toContain("def a");
+    // What never ran is not in the run, whether its output keeps a session or not.
+    expect(await ran(b.model)).toContain("use a");
+    expect(await ran(b.model)).not.toContain("def a");
     expect(await said(b.model)).toBe("session nb: run 1\na: undefined");
     // The document follows an edit of the earlier cell, and no output turns stale for it.
     a.model.code = "def z";
-    const text = await held(b.model);
-    expect(text).toContain("def z");
-    expect(text).not.toContain("def a");
+    expect(looks[1].document()).toContain("def z");
+    expect(looks[1].document()).not.toContain("def a");
     expect(b.model.snapshot.state.stale).toEqual([]);
   }, 30000);
 
   it("reads a cell it builds on once, and a cell that comes later never", async () => {
     const cell = page();
     const a = cell({ code: "def a", id: "a", session: "nb" });
-    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] });
-    const c = cell({ code: "def c", id: "c", session: "nb" });
+    const looks = [looking(), looking()] as const;
+    const b = cell({ code: "use a", id: "b", session: "nb", dependsOn: ["a"] }, [looks[0].feature]);
+    const c = cell({ code: "def c", id: "c", session: "nb" }, [looks[1].feature]);
     await Promise.all([a.model.ready, b.model.ready, c.model.ready]);
-    const held = async (m: Model) => JSON.stringify((await m.run("run")).outputs["run"]?.items);
-    expect(((await held(b.model)).match(/def a/g) ?? []).length).toBe(1);
-    expect(await held(b.model)).not.toContain("def c");
-    expect(await held(c.model)).toContain("def a");
+    expect((looks[0].document()?.match(/def a/g) ?? []).length).toBe(1);
+    expect(looks[0].document()).not.toContain("def c");
+    expect(looks[1].document()).toContain("def a");
   }, 30000);
 
   it("never reads a cell that turned foreign in a page cell's document (D105, D115)", async () => {
@@ -182,23 +191,16 @@ describe("the session feature", () => {
     ];
     for (const turn of ways) {
       const cell = page();
-      let host: FeatureHost | undefined;
-      const looks: Feature = {
-        name: "test.looks",
-        install(given) {
-          host = given;
-        },
-      };
+      const looks = looking();
       const f = cell({ code: "def x", session: "nb" });
-      const b = cell({ code: "use x", session: "nb" }, [looks]);
+      const b = cell({ code: "use x", session: "nb" }, [looks.feature]);
       await Promise.all([f.model.ready, b.model.ready]);
-      expect(host?.document.composed().text).toContain("def x");
+      expect(looks.document()).toContain("def x");
       turn(f.model);
       expect(f.model.provenance).toBe("foreign");
       // It has an engine of its own from this moment, so it is in no environment the page's cells share.
-      expect(host?.document.composed().text).not.toContain("def");
-      const done = await b.model.run("run");
-      expect(JSON.stringify(done.outputs["run"]?.items)).not.toContain("def");
+      expect(looks.document()).not.toContain("def");
+      expect(await ran(b.model)).not.toContain("def");
     }
   }, 30000);
 

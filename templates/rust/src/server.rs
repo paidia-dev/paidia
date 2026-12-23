@@ -15,8 +15,6 @@ use serde_json::{Value, json};
 use crate::lambda::{self, ParseError, Program, Span, Term};
 
 const NAME: &str = "lambda-template-rust";
-/// The manifest, whose outputs `initialize` answers: one list, so the two cannot differ.
-const SOURCE: &str = include_str!("../source.json");
 const PROTOCOL_VERSION: u32 = 1;
 const LIMIT: usize = 1000;
 const STEPS: usize = 50;
@@ -221,15 +219,12 @@ impl Server {
     fn request(&mut self, method: &str, params: &Value, id: &Value, out: &mut Vec<String>) -> Answer {
         if method == "initialize" {
             self.initialized = true;
-            let source: Value = serde_json::from_str(SOURCE).expect("source.json is JSON");
             return Ok(json!({
                 "capabilities": {
                     "textDocumentSync": 1,
                     "hoverProvider": true,
                     "completionProvider": {},
-                    "experimental": {
-                        "playground": { "version": PROTOCOL_VERSION, "outputs": source["outputs"] },
-                    },
+                    "experimental": { "playground": { "version": PROTOCOL_VERSION } },
                 },
                 "serverInfo": { "name": NAME, "version": env!("CARGO_PKG_VERSION") },
             }));
@@ -280,8 +275,10 @@ impl Server {
 
     fn produce(&self, params: &Value, id: &Value, out: &mut Vec<String>) -> Answer {
         let document = self.document(params)?;
-        let lines = Lines::new(&document.text);
-        let program = match lambda::parse(&document.text) {
+        // The text that comes with the run, or the open document's (docs/protocol.md §5.2).
+        let text = params["textDocument"]["text"].as_str().unwrap_or(&document.text);
+        let lines = Lines::new(text);
+        let program = match lambda::parse(text) {
             Ok(program) => program,
             Err(e) => return Ok(failure(&lines, &e)),
         };
@@ -381,13 +378,16 @@ mod tests {
     }
 
     #[test]
-    fn initialize_answers_the_manifest_outputs() {
-        let mut server = Server::default();
-        let out = exchange(&mut server, json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize" }));
-        let source: Value = serde_json::from_str(SOURCE).unwrap();
-        let playground = &out[0]["result"]["capabilities"]["experimental"]["playground"];
-        assert_eq!(playground["outputs"], source["outputs"]);
-        assert_eq!(playground["version"], 1);
+    fn a_text_that_comes_with_the_run_is_what_runs() {
+        let mut server = started("\\x. x");
+        let out = exchange(&mut server, json!({
+            "jsonrpc": "2.0", "id": 2, "method": "playground/produce",
+            "params": {
+                "output": "run", "trigger": "run",
+                "textDocument": { "uri": "a.lam", "text": "\\y. y y", "firstLine": 0 },
+            },
+        }));
+        assert_eq!(out[0]["result"]["items"][0]["data"]["text"], "λy. y y");
     }
 
     #[test]

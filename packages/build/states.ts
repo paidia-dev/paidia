@@ -40,7 +40,7 @@ export interface StatesRun {
 }
 
 /** What a run sends beside the document it names (`precompute.ts`). */
-type Sent = Pick<ProduceParams, "firstLine" | "context" | "session">;
+type Sent = Pick<ProduceParams, "tests">;
 
 /** Whether a package's workers check in steps. */
 export const steps = (manifest: PackageClient["manifest"]): boolean =>
@@ -85,7 +85,7 @@ export async function statesOf(
     uri: `playground:///states/${++documents}${manifest.extensions[0] ?? ""}`,
     context: contextFor(document, files),
   });
-  const { firstLine = 0 } = sent;
+  const { firstLine } = document;
   const length = document.codeEnd - document.codeStart;
   const taken: { at: number; outputs: StateOutput[] }[] = [];
   let failed: string | undefined;

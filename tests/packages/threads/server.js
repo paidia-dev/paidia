@@ -1,7 +1,6 @@
 // The server of both variants of this package: `count()` answers each run with a line of text.
 // Written without this repo's libraries.
 function serveCount(count) {
-  var OUTPUTS = [{ id: "run", title: "Output", triggers: ["run"], kinds: ["text/x-ansi"] }];
   function send(id, body) {
     postMessage(JSON.stringify(Object.assign({ jsonrpc: "2.0", id: id }, body)));
   }
@@ -13,7 +12,7 @@ function serveCount(count) {
         result: {
           capabilities: {
             textDocumentSync: 1,
-            experimental: { playground: { version: 1, outputs: OUTPUTS, features: [] } },
+            experimental: { playground: { version: 1 } },
           },
           serverInfo: { name: "threads" },
         },

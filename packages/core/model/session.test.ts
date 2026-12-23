@@ -159,7 +159,6 @@ describe("the text a run evaluates", () => {
   it("is told to the engine the code comes back to, though another sync was under way", async () => {
     const [page, foreign] = [new FakeEngine(), new FakeEngine()];
     const over = (engine: FakeEngine) => {
-      engine.names = ["documentContext"];
       const language = fakeLanguage({ manifest: toy, engine });
       return async () => language;
     };
@@ -233,8 +232,6 @@ describe("a language server that starts later (D178)", () => {
     });
     model.loadText("theirs()", { provenance: "foreign" });
     await model.run("run", { by: readerToken() });
-    // The server is there, the first worker that takes files.
-    foreign.names = ["documentContext"];
     expect(await model.run("run")).toMatchObject({ outputs: { run: { status: "ok" } } });
   });
 });

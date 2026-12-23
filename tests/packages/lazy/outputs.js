@@ -9,7 +9,6 @@ function send(message) {
 function text(what) {
   return fetch(what).then(function (r) { return r.text(); });
 }
-var OUTPUTS = [{ id: "run", title: "Output", triggers: ["run"], timeoutMs: 1000, kinds: ["text/plain"] }];
 var COMMANDS = {
   fetch: function (what) {
     return text(what).then(
@@ -54,13 +53,13 @@ addEventListener("message", function (event) {
       jsonrpc: "2.0",
       id: m.id,
       result: {
-        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1, outputs: OUTPUTS, features: [] } } },
+        capabilities: { textDocumentSync: 1, experimental: { playground: { version: 1 } } },
         serverInfo: { name: "lazy-outputs" },
       },
     });
   if (m.method === "shutdown") return send({ jsonrpc: "2.0", id: m.id, result: null });
   if (m.method === "playground/produce")
-    return run(documents[m.params.textDocument.uri]).then(
+    return run(m.params.textDocument.text ?? documents[m.params.textDocument.uri]).then(
       function (printed) {
         send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "text/plain", data: printed }] } });
       },

@@ -130,8 +130,7 @@ export interface PackageClient {
   /**
    * Opens a document with `text` and returns its URI (by default a new one, with the package's
    * first extension). Under a URI already open here, it replaces the document's text. `context` is
-   * what goes with the text (docs/protocol.md §4.2, D179), for a worker that names the feature
-   * `documentContext`: the files beside the reader's code, and where that code is.
+   * what goes with the text (docs/protocol.md §4.2, D179): the files beside the reader's code, and where that code is.
    */
   open(text: string, options?: { uri?: string; context?: DocumentContext }): string;
   /**

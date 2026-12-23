@@ -235,20 +235,7 @@ addEventListener("message", function (event) {
     return answer({
       capabilities: {
         textDocumentSync: 1,
-        experimental: {
-          playground: {
-            version: 1,
-            outputs: [
-              {
-                id: "run",
-                title: "Attempts",
-                triggers: ["run"],
-                timeoutMs: 20000,
-                kinds: ["application/vnd.playground.table+json"],
-              },
-            ],
-          },
-        },
+        experimental: { playground: { version: 1 } },
       },
     });
   }
