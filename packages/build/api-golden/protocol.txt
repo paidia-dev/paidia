@@ -109,7 +109,7 @@ name . CompiledGrammar.templates.refs	refs: number[];
 name . CompiledGrammar.templates.segments	segments: string[];
 name . ContextFile	type ContextFile = Infer<typeof contextFile>;
 name . ContextFile.name	name: string;
-name . ContextFile.role	role: "after" | "document" | "file" | "prelude" | "setup" | "tests";
+name . ContextFile.role	role: "document" | "prelude" | "setup" | "tests";
 name . ContextFile.text	text: string;
 name . Deferred	interface Deferred { }
 name . Deferred.read	read<I, O>(reader: Reader<I, O>): Result<O>;
@@ -1170,7 +1170,7 @@ name . METHOD.produce.params.args	args?: unknown;
 name . METHOD.produce.params.argv	argv?: string[];
 name . METHOD.produce.params.context	context?: {}[];
 name . METHOD.produce.params.context.name	name: string;
-name . METHOD.produce.params.context.role	role: "after" | "document" | "file" | "prelude" | "setup" | "tests";
+name . METHOD.produce.params.context.role	role: "document" | "prelude" | "setup" | "tests";
 name . METHOD.produce.params.context.text	text: string;
 name . METHOD.produce.params.firstLine	firstLine?: number;
 name . METHOD.produce.params.options	options?: Record<string, string>;
@@ -1693,7 +1693,7 @@ name . ProduceParams.args	args?: unknown;
 name . ProduceParams.argv	argv?: string[];
 name . ProduceParams.context	context?: {}[];
 name . ProduceParams.context.name	name: string;
-name . ProduceParams.context.role	role: "after" | "document" | "file" | "prelude" | "setup" | "tests";
+name . ProduceParams.context.role	role: "document" | "prelude" | "setup" | "tests";
 name . ProduceParams.context.text	text: string;
 name . ProduceParams.firstLine	firstLine?: number;
 name . ProduceParams.options	options?: Record<string, string>;
@@ -1910,7 +1910,7 @@ name . ViewRangeParams.range.start.character	character: number;
 name . ViewRangeParams.range.start.line	line: number;
 name . ViewRangeParams.textDocument	textDocument: {};
 name . ViewRangeParams.textDocument.uri	uri: string;
-name . WORKER_FEATURES	const WORKER_FEATURES: readonly [ "documentContext", "files", "inspect", "interrupt", "steps", "viewRange" ]
+name . WORKER_FEATURES	const WORKER_FEATURES: readonly [ "documentContext", "inspect", "interrupt", "steps", "viewRange" ]
 name . Welcome	type Welcome = Infer<typeof welcomeSchema>;
 name . Welcome.features	features: string[];
 name . Welcome.limits	limits: {};
@@ -1955,7 +1955,7 @@ name . WorkerDecl.variants.policy	policy: "eval" | "plain" | "wasm";
 name . WorkerDecl.variants.probes	probes?: ("exceptions" | "exnref" | "gc" | "js-string" | "jspi" | "memory64" | "multi-memory" | "simd" | "tail-calls")[];
 name . WorkerDecl.variants.requires	requires?: string[];
 name . WorkerDecl.variants.runtime	runtime: "js" | "wasm";
-name . WorkerFeature	type WorkerFeature = "documentContext" | "files" | "inspect" | "interrupt" | "steps" | "viewRange";
+name . WorkerFeature	type WorkerFeature = "documentContext" | "inspect" | "interrupt" | "steps" | "viewRange";
 name . WorkerMethod	interface WorkerMethod<P, R> extends Method<P, R> { }
 name . WorkerMethod.admits	readonly admits?: never;
 name . WorkerMethod.from	readonly from: "worker";

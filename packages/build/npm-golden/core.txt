@@ -620,12 +620,14 @@ dist/kernel/engine/rows.js
 dist/kernel/engine/runs.js
 dist/kernel/engine/start.js
 dist/kernel/engine/starts.js
+dist/kernel/engine/stuck.js
 dist/kernel/engine/workers.js
 dist/kernel/frames.js
 dist/kernel/grammar.js
 dist/kernel/hash.js
 dist/kernel/html.js
 dist/kernel/launch-remote.js
+dist/kernel/line.js
 dist/kernel/negotiation.js
 dist/kernel/node.js
 dist/kernel/peer.js
@@ -705,6 +707,7 @@ dist/view/items-view.js
 dist/view/items/drawn-page.css.js
 dist/view/items/drawn-page.js
 dist/view/items/host.js
+dist/view/items/links.css.js
 dist/view/items/links.js
 dist/view/items/long-table.css.js
 dist/view/items/long-table.js
@@ -713,7 +716,9 @@ dist/view/items/rare.js
 dist/view/items/site.js
 dist/view/items/table.js
 dist/view/items/view-canvas.js
+dist/view/items/view-code.css.js
 dist/view/items/view-code.js
+dist/view/items/view-diagnostics.css.js
 dist/view/items/view-diagnostics.js
 dist/view/items/view-file.css.js
 dist/view/items/view-file.js
@@ -724,8 +729,11 @@ dist/view/items/view-goals.css.js
 dist/view/items/view-goals.js
 dist/view/items/view-graph.css.js
 dist/view/items/view-graph.js
+dist/view/items/view-image.css.js
 dist/view/items/view-image.js
+dist/view/items/view-svg.css.js
 dist/view/items/view-svg.js
+dist/view/items/view-table.css.js
 dist/view/items/view-table.js
 dist/view/items/view-tags.css.js
 dist/view/items/view-tags.js
@@ -748,6 +756,7 @@ dist/view/press.js
 dist/view/regions.js
 dist/view/remote-notice.css.js
 dist/view/remote-notice.js
+dist/view/session-chip.css.js
 dist/view/session-chip.js
 dist/view/site-views.js
 dist/view/slices.js

@@ -356,6 +356,11 @@ msgstr "Starting the language server…"
 msgid "serverFailed"
 msgstr "The language server failed."
 
+#. Said below the code when the check for errors, which goes on by itself while the reader writes, ran too long and was stopped: some languages compute the program in order to check it, and this one has no end. The other playgrounds of the page go on. The last sentence says when it is checked again.
+#, max-length:185
+msgid "checkingStopped"
+msgstr "Checking the code took too long and was stopped. The code is checked again when it changes."
+
 #. Accessible name of the box that asks before the code goes to the site's server.
 #, max-length:50
 msgid "remoteTitle"

@@ -867,6 +867,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `noVariant` | `This language cannot run here.` | Said beside Run and in the output when the engine cannot start because no build of the language runs here (each needs something this page, its settings or the browser lacks, such as threads) and no server of the site takes it. "Here" names no cause: do not blame the browser, which is often not why. |
 | `serverStarting` | `Starting the language server…` | The language server (the part that gives hints and errors) starts. |
 | `serverFailed` | `The language server failed.` | The language server stopped working. |
+| `checkingStopped` | `Checking the code took too long and was stopped. The code is checked again when it changes.` | Said below the code when the check for errors, which goes on by itself while the reader writes, ran too long and was stopped: some languages compute the program in order to check it, and this one has no end. The other playgrounds of the page go on. The last sentence says when it is checked again. |
 | `remoteTitle` | `Run on the site's server` | Accessible name of the box that asks before the code goes to the site's server. |
 | `remoteConsent` | `Running this sends your code to {host}, which runs it for this site. Send it?` | The question before the code is sent to the site's server: {host} is that server's address. |
 | `remoteSend` | `Send and run` | Button that agrees to send the code and runs it. |

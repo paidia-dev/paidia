@@ -238,7 +238,7 @@ An editor for one language with a toolbar and its outputs. The code is a `<pre><
 | `hints` : `readonly string[] \| undefined` | An exercise's hints, in order, as the `<template data-hint>`s give them (D172): the reader opens one after the other with the `hint` control. The page's words, shown as text and never part of the program. Set, they win over the templates and are read back as a frozen copy. |
 | `solution` : `string \| undefined` | An exercise's solution, as `<template data-solution>` gives it (D172): the `solution` control opens it as the lines it changes in the reader's code. In the page's source for anyone who looks. Only a text of the page's own: another reader's program is shown with `loadText(text, { provenance: 'foreign' })`. Set, it wins over the template. |
 | `afterCode` : `string \| undefined` | Text after the code, which a run and the language server read, as `<template data-after>` gives it while `notes` is on (D96) or `shown` has `after` (D197): the editor shows it only then. Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`. |
-| `files` : `readonly SiblingFile[] \| undefined` | The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`, and the language server has them with the code where it names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. |
+| `files` : `readonly SiblingFile[] \| undefined` | The files beside the code, `{ name, text }` with a relative path, as the `<template data-file="<path>">`s give them while `notes` is on (D96): a run and the language server have them with the code, where the worker names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy. |
 | `noteList` : `readonly Note[] \| undefined` | The notes a build answered (`paidia pages`) and the author's own (`kind: "note"`, a range on one line, `text` in Markdown, `part` for a line of `prelude` or `after` that is shown; D206), set by the page: they win over `<template data-notes>`, which counts while `notes` is on (D96), and count with or without `notes`. Undefined until the page sets them, then a frozen copy: the template's notes are not read back here. |
 | `examples` : `readonly Example[]` | The page's own examples; the package's are the model's: `(await element.ready).feature("examples")`. |
 | `live` : `Live` | As the attribute, read as a `Live` before and after the element's code has loaded; set it to the attribute's words as one text or to the outputs' ids. |
@@ -319,7 +319,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `running` | A run is in progress. |
 | `asking` | A running program waits for the reader to type a line (`snapshot.asking`). |
 | `busy` | The status indicator is showing activity: a download, a start or a run that has lasted past its short delay (a quick one never sets it). |
-| `problem` | The status indicator shows a failure: the package, the engine or the language server failed, or a run failed or timed out. |
+| `problem` | The status indicator shows a failure: the package, the engine or the language server failed, checking the code took too long, or a run failed or timed out. |
 | `stale` | An output shows an earlier version of the code. |
 | `server-starting` | The language server is starting. |
 | `server-ready` | The language server is ready. |
@@ -391,7 +391,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `argv` | The command-line arguments' field. |
 | `option` | The group of choices for one of the output's options. |
 | `stdin-note` | A note under the standard input's text area: here a program cannot pause for input, so the reader types it before Run (docs/plan.md D97). |
-| `ask` | The line below the output while a running program waits for the reader to type: the prompt, the field and the end-of-input button. Drawn unless a listener of `playground-ask` cancelled it, or `chrome="none"` (docs/plan.md D97). |
+| `ask` | The line below the output from a running program's first request for a line until the run is over: the prompt, the field and the end-of-input button. While the program does not wait for the reader it has no `data-waits`, and its prompt is hidden in its place. Drawn unless a listener of `playground-ask` cancelled it, or `chrome="none"` (docs/plan.md D97). |
 | `ask-prompt` | The prompt the program gave, the field's label. |
 | `ask-line` | The text field the reader types the line in: Enter sends it, Ctrl+D ends the input. |
 | `ask-end` | The button that sends the end of input. |
@@ -401,7 +401,7 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `wrap` | The Wrap lines button, where the page names `wrap` in `toolbar` (D191): pressed while long lines wrap. Not there with `editor="plain"` or `"none"`, which always wrap. |
 | `wrap-label` | Wrap lines' label. |
 | `note` | A note in the toolbar (`JavaScript fallback`). |
-| `status` | A line below the code: why the package, the engine or the language server failed. Everything else is the indicator's. |
+| `status` | A line below the code: why the package, the engine or the language server failed, or that checking the code took too long. Everything else is the indicator's. |
 | `files` | The files beside the code, above it, with `editor="plain"` or `"none"` and `notes` (docs/plan.md D164): a row of buttons and the text of the file shown. |
 | `file` | One file's button, named by its path: shows or hides its text. |
 | `file-text` | The text of the file shown, read only. |

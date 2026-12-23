@@ -372,7 +372,7 @@
               "type": {
                 "text": "readonly SiblingFile[] | undefined"
               },
-              "description": "The files beside the code, `{ name, text }` with a relative path, as the `<template data-file=\"<path>\">`s give them while `notes` is on (D96): a run sends them to a worker that names `files`, and the language server has them with the code where it names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy."
+              "description": "The files beside the code, `{ name, text }` with a relative path, as the `<template data-file=\"<path>\">`s give them while `notes` is on (D96): a run and the language server have them with the code, where the worker names `documentContext` (D179): F12 on a name from a file opens the file above the code. Set, they win over the templates, with or without `notes`, and are read back as a frozen copy."
             },
             {
               "kind": "field",
@@ -842,7 +842,7 @@
             },
             {
               "name": "problem",
-              "description": "The status indicator shows a failure: the package, the engine or the language server failed, or a run failed or timed out."
+              "description": "The status indicator shows a failure: the package, the engine or the language server failed, checking the code took too long, or a run failed or timed out."
             },
             {
               "name": "stale",
@@ -1112,7 +1112,7 @@
             },
             {
               "name": "ask",
-              "description": "The line below the output while a running program waits for the reader to type: the prompt, the field and the end-of-input button. Drawn unless a listener of `playground-ask` cancelled it, or `chrome=\"none\"` (docs/plan.md D97)."
+              "description": "The line below the output from a running program's first request for a line until the run is over: the prompt, the field and the end-of-input button. While the program does not wait for the reader it has no `data-waits`, and its prompt is hidden in its place. Drawn unless a listener of `playground-ask` cancelled it, or `chrome=\"none\"` (docs/plan.md D97)."
             },
             {
               "name": "ask-prompt",
@@ -1152,7 +1152,7 @@
             },
             {
               "name": "status",
-              "description": "A line below the code: why the package, the engine or the language server failed. Everything else is the indicator's."
+              "description": "A line below the code: why the package, the engine or the language server failed, or that checking the code took too long. Everything else is the indicator's."
             },
             {
               "name": "files",

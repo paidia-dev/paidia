@@ -105,6 +105,7 @@ name . Messages	interface Messages { }
 name . Messages.activate	activate: string;
 name . Messages.canvasKeys	canvasKeys: string;
 name . Messages.check	check: string;
+name . Messages.checkingStopped	checkingStopped: string;
 name . Messages.codeActions	codeActions: string;
 name . Messages.compareNone	compareNone: string;
 name . Messages.comparePinned	comparePinned: string;

@@ -60,6 +60,7 @@ catalogue @name	key
 catalogue activate	key
 catalogue canvasKeys	key
 catalogue check	key
+catalogue checkingStopped	key
 catalogue codeActions	key
 catalogue compareNone	key
 catalogue comparePinned	key

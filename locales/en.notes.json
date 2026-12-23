@@ -413,6 +413,12 @@
     "placeholders": [],
     "flags": "max-length:55"
   },
+  "checkingStopped": {
+    "note": "Said below the code when the check for errors, which goes on by itself while the reader writes, ran too long and was stopped: some languages compute the program in order to check it, and this one has no end. The other playgrounds of the page go on. The last sentence says when it is checked again.",
+    "max": 185,
+    "placeholders": [],
+    "flags": "max-length:185"
+  },
   "remoteTitle": {
     "note": "Accessible name of the box that asks before the code goes to the site's server.",
     "max": 50,
