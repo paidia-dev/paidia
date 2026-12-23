@@ -15,6 +15,11 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  /* An answered prompt keeps its place; the delay spares a program that asks at once a flicker. */
+  .pg-ask:not([data-waits]) .pg-ask-label {
+    opacity: 0;
+    transition: opacity 0s 150ms;
+  }
   .pg-ask-line {
     flex: 1 1 12em;
     box-sizing: border-box;

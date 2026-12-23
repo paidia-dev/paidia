@@ -2,14 +2,16 @@
 /// <reference types="vite/client" />
 /**
  * The line a running program asks the reader for (docs/plan.md D97): the prompt, a text field and
- * an "End of input" button, below the output, while the program waits. Enter sends the line;
- * Ctrl+D or the button sends the end of input. A region (D140, `regions.ts`): its chunk loads the
+ * an "End of input" button, below the output, from the program's first request until its run is
+ * over. Enter sends the line; Ctrl+D or the button sends the end of input. What the reader sends
+ * before the program asks again waits, in order, as in a terminal; the answered prompt is hidden
+ * meanwhile, in its place. A region (D140, `regions.ts`): its chunk loads the
  * first time a program asks and no listener cancelled `playground-ask`, so a page whose programs
  * never ask fetches none of it. The text goes to the program through the `input-live` feature's
  * `answer()` and nowhere else: the field never autofills, and nothing stores or shares it. Focus
- * moves to the field only when the reader's own press started the run (`asking.focus`), and only
- * while the focus is still in this playground or on nothing: a program that asks again later never
- * takes it from where the reader went (D115). Where a page has `<paidia-output>` elements, the line
+ * moves to the field only when the line opens, only if the reader's own press started the run
+ * (`asking.focus`), and only while the focus is still in this playground or on nothing: a program
+ * that asks again later never takes it from where the reader went (D115). Where a page has `<paidia-output>` elements, the line
  * is in the one whose Run was pressed (D174). The playground's live region says the program waits.
  * When the run's hold is spent, a note says its time limit runs while it waits. In a package with
  * more than one output, the field's label also names the output that asks, around the prompt as
@@ -61,15 +63,23 @@ export const view: RegionView<AskedLine> = (host, ctx) => {
   void ctx.feature("input-live").then(
     (api) => {
       input = api;
+      flush();
     },
     () => {},
   );
   let shown: Asking | undefined;
-  const send = (answer: InputResult) => {
-    if (shown) input?.answer(answer, shown.run);
-    line.value = "";
+  /** What the reader sent before the program asked for it, in order: one answers each request. */
+  let ahead: InputResult[] = [];
+  const flush = () => {
+    if (shown && ahead[0] && input?.answer(ahead[0], shown.run)) ahead.shift();
   };
-  const prompt = h("span", { class: "pg-ask-prompt", part: "ask-prompt" });
+  const send = (answer: InputResult) => {
+    ahead.push(answer);
+    line.value = "";
+    flush();
+  };
+  // Live: the focus does not move at a later request, so a screen reader is told its prompt.
+  const prompt = h("span", { class: "pg-ask-prompt", part: "ask-prompt", "aria-live": "polite" });
   // The words `inputFrom` puts before and after the prompt: the output that asks.
   const before = document.createTextNode("");
   const after = document.createTextNode("");
@@ -116,22 +126,30 @@ export const view: RegionView<AskedLine> = (host, ctx) => {
   return {
     update(asked) {
       if (!asked) {
-        // The request ended: what the reader typed and did not send goes with it.
+        // The run ended: what the reader typed for it goes with it.
         shown = undefined;
+        ahead = [];
         line.value = "";
         return;
       }
       const t = ctx.translator;
-      const { asking } = asked;
+      const { asking, waits } = asked;
+      if (shown && shown.run !== asking.run) {
+        ahead = [];
+        line.value = "";
+      }
       labelFor(asked);
       setText(end, t("inputEnd"));
-      set(group, "aria-label", t("inputWaiting"));
+      set(group, "aria-label", t(waits ? "inputWaiting" : "inputStdin"));
+      group.toggleAttribute("data-waits", waits);
       if (asking.timed) {
         setText(note, t("inputTimed"));
         if (!note.parentNode) group.append(note);
       } else note.remove();
-      const opened = shown === undefined;
+      const opened = shown?.run !== asking.run;
       shown = asking;
+      // After this drawing: the answer changes what is drawn.
+      if (waits) queueMicrotask(flush);
       // The reader's own press began the run: the field takes the focus once the line is placed,
       // unless the reader has gone elsewhere since.
       if (opened && asking.focus)

@@ -712,8 +712,7 @@ test("autorun on a remote gives a program that asks for a line the end of input;
   await page.keyboard.type("Ada");
   await page.keyboard.press("Enter");
   await expect(line.locator(".pg-output")).toContainText("heard: Ada");
-  // The program prints, then asks again: a key before its next line is there goes nowhere.
-  await expect(field).toBeFocused();
+  // The program prints, then asks again: a key that comes before it asks waits for it.
   await page.keyboard.press("Control+d");
   await expect(line.locator(".pg-output")).toContainText("end of input");
 });

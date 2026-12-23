@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 import type { PlaygroundSnapshot } from "../core/facade.ts";
 import {
+  type AskedLine,
   createRegions,
   REGIONS,
   type RegionAt,
@@ -27,6 +28,7 @@ const snapshot = (over: Partial<Record<string, unknown>> = {}) =>
     state: {},
     degraded: [],
     asking: null,
+    progress: {},
     editorRung: "full",
     ...over,
   }) as unknown as PlaygroundSnapshot;
@@ -158,12 +160,24 @@ describe("the regions' rows", () => {
   it("show the line a program asks for, under any output, unless a listener took the request", () => {
     const asking = { output: "run", run: "r1", prompt: "", focus: false, line: true, timed: false };
     // It names the output that asks, where the package has another.
-    expect(at(snapshot({ asking }), "lines")["input-line"]).toEqual({ asking, title: "Output" });
+    const waits = true;
+    expect(at(snapshot({ asking }), "lines")["input-line"]).toEqual({
+      ...{ asking, title: "Output", waits },
+    });
     const language = { outputs: [{ id: "run", title: "Output", triggers: ["run"] }] };
-    expect(at(snapshot({ asking, language }), "run")["input-line"]).toEqual({ asking });
+    expect(at(snapshot({ asking, language }), "run")["input-line"]).toEqual({ asking, waits });
     expect(
       at(snapshot({ asking: { ...asking, line: false } }), "run")["input-line"],
     ).toBeUndefined();
+    // Answered, it stays while that run goes on, unless a listener takes the next request.
+    const row = REGIONS.find(({ name }) => name === "input-line") as RegionRow<AskedLine>;
+    const last = { asking, title: undefined, since: 5, waits };
+    const then = (over: object) => row.stays?.(snapshot(over), { output: "run" }, last);
+    expect(then({ progress: { run: { since: 5 } } })).toEqual({ ...last, waits: false });
+    expect(then({ progress: { run: { since: 6 } } })).toBeUndefined();
+    expect(then({})).toBeUndefined();
+    const taken = { ...asking, line: false };
+    expect(then({ progress: { run: { since: 5 } }, asking: taken })).toBeUndefined();
   });
 
   it("ask about the remote once a press was held back, or to check the code; never before", () => {
@@ -215,6 +229,7 @@ describe("the regions' loop", () => {
       name: "test",
       place: "below-code",
       when: (s) => (s as unknown as { v?: unknown }).v,
+      stays: (s, _at, last) => ((s as unknown as { stay?: true }).stay ? [last] : undefined),
       load: async () => {
         loads++;
         return () => ({
@@ -224,8 +239,10 @@ describe("the regions' loop", () => {
       },
     };
     const regions = createRegions(["below-code"], ctx, () => placed++, [row]);
-    const draw = (v?: unknown) =>
-      regions.draw(regions.pick({ v } as unknown as PlaygroundSnapshot, { output: undefined }));
+    const draw = (v?: unknown, stay?: true) =>
+      regions.draw(
+        regions.pick({ v, stay } as unknown as PlaygroundSnapshot, { output: undefined }),
+      );
     const host = () => regions.hosts("below-code")[0] as unknown as FakeElement | undefined;
     return {
       regions,
@@ -253,6 +270,15 @@ describe("the regions' loop", () => {
     r.draw({ n: 1 });
     r.draw({ n: 2 });
     expect(r.told).toEqual([{ n: 1 }, { n: 2 }]);
+    // What a row says of a region that would go, from what it shows; its host does not move.
+    const { placed } = r.counts();
+    r.draw(undefined, true);
+    expect([r.told.at(-1), r.counts().placed]).toEqual([[{ n: 2 }], placed]);
+    r.draw();
+    expect([r.told.at(-1), r.host()]).toEqual([undefined, undefined]);
+    // A region that shows nothing is not kept.
+    r.draw(undefined, true);
+    expect(r.host()).toBeUndefined();
   });
 
   it("draws the same value again in other words", async () => {

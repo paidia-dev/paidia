@@ -370,7 +370,8 @@ input is kept and shared with the code, the arguments never are (D91).
 
 A program that reads its input while it runs asks for each line, where its package declares the
 feature `input`: a line below the output shows its prompt, Enter sends the line, Ctrl+D or "End
-of input" ends the input. What the reader types there goes to the program only. A page with its
+of input" ends the input. The line stays until the run is over: what the reader sends before the
+program asks again waits for it, as in a terminal. What the reader types there goes to the program only. A page with its
 own interface cancels `playground-ask` and answers with
 `playground.feature("input-live").answer({ text })` (D97). A playground marked `autorun` that runs
 on the site's remote asks nobody until the reader agreed to send code there: its program reads the

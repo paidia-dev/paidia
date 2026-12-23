@@ -553,19 +553,33 @@ test("a program that asks gets the reader's lines and the end of input; Stop end
     expect(await asking("p")).toBe(false);
   });
 
-  await test.step("a request after the reader went elsewhere opens the line without taking the focus", async () => {
+  await test.step("between two requests the field stays with its focus, and what the reader sends waits for the next; a later request takes no focus from elsewhere", async () => {
     await page.evaluate(() => {
-      (document.querySelector("#p") as unknown as { value: string }).value = "Name?\nwait 1000";
+      (document.querySelector("#p") as unknown as { value: string }).value = "Name?\nwait 2000";
     });
     await own.locator(".pg-run").click();
     await expect(field).toBeFocused();
+    const height = (await ask.boundingBox())?.height;
     await page.keyboard.type("one");
     await page.keyboard.press("Enter");
-    await expect(ask).toHaveCount(0);
+    // The program is busy for two seconds: nothing asks, the focus stays, and nothing moves.
+    await expect.poll(() => asking("p")).toBe(false);
+    await expect(field).toBeFocused({ timeout: 1000 });
+    await expect(ask).not.toHaveAttribute("data-waits");
+    await expect(ask).toHaveAttribute("aria-label", "Input");
+    await expect(prompt).toHaveCSS("opacity", "0");
+    expect((await ask.boundingBox())?.height).toBe(height);
+    await page.keyboard.type("two");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("half");
+    await expect(own.locator(".pg-output")).toContainText("heard: two");
+    await expect(field).toHaveValue("half");
+    await field.fill("");
     await page.locator("#elsewhere").click();
     await page.keyboard.type("mine");
-    // The program asks again a second later: the reader's keys stay where they went.
-    await expect(ask).toBeVisible();
+    // The program asks again, two seconds later: the reader's keys stay where they went.
+    await expect(ask).toHaveAttribute("data-waits");
+    await expect(prompt).toHaveCSS("opacity", "1");
     await page.keyboard.type("-still");
     await expect(page.locator("#elsewhere")).toBeFocused();
     await expect(page.locator("#elsewhere")).toHaveValue("mine-still");

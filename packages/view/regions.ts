@@ -104,6 +104,8 @@ export interface RegionRow<T> {
   readonly place: RegionPlace;
   /** What the region draws now, or `undefined`: nothing, and its chunk is not fetched. */
   readonly when: (s: PlaygroundSnapshot, at: RegionAt) => T | undefined;
+  /** What a region that shows `last` goes on to show once `when` gives nothing; absent, it goes. */
+  stays?(s: PlaygroundSnapshot, at: RegionAt, last: T): T | undefined;
   readonly load: () => Promise<RegionView<T>>;
   /**
    * The region will show, as the page's markup says before the snapshot can (D106): while `when`
@@ -127,6 +129,10 @@ export interface InputFields {
 export interface AskedLine {
   readonly asking: Asking;
   readonly title: string | undefined;
+  /** When the run that asks began: the line stays until that run is over. */
+  readonly since: number | undefined;
+  /** The program waits for a line now; else `asking` is its last request, which was answered. */
+  readonly waits: boolean;
 }
 
 /** The consent question for the site's remote (D93, D125), once a press was held back or a check is offered. */
@@ -252,7 +258,15 @@ const inputLine: RegionRow<AskedLine> = {
     if (!asking?.line || !asker.asks(asking, at.asks)) return undefined;
     const outputs = s.language?.outputs ?? [];
     const title = outputs.find((o) => o.id === asking.output)?.title;
-    return { asking, title: outputs.length > 1 ? title : undefined };
+    const since = s.progress[asking.output]?.since;
+    return { asking, title: outputs.length > 1 ? title : undefined, since, waits: true };
+  },
+  // Between two requests the reader's field stays, and what they type waits, as in a terminal. A
+  // listener that takes the next request draws its own.
+  stays(s, at, last) {
+    const { asking, since } = last;
+    const runs = since !== undefined && s.progress[asking.output]?.since === since;
+    return runs && !s.asking && asker.asks(asking, at.asks) ? { ...last, waits: false } : undefined;
   },
   load: () => import("./input-line.ts").then((m) => m.view),
 };
@@ -357,7 +371,8 @@ export function createRegions(
     pick: (s, at) =>
       rows.map((row) => {
         if (!at) return undefined;
-        const value = row.when(s, at);
+        const last = drawn.get(row)?.value;
+        const value = row.when(s, at) ?? (last === undefined ? last : row.stays?.(s, at, last));
         return value === undefined && row.holds?.(s, at) ? HELD : value;
       }),
     draw(values) {

@@ -729,7 +729,7 @@ export const API: ElementApi[] = [
       m(
         "ask",
         "",
-        'The line below the output while a running program waits for the reader to type: the prompt, the field and the end-of-input button. Drawn unless a listener of `playground-ask` cancelled it, or `chrome="none"` (docs/plan.md D97).',
+        'The line below the output from a running program\'s first request for a line until the run is over: the prompt, the field and the end-of-input button. While the program does not wait for the reader it has no `data-waits`, and its prompt is hidden in its place. Drawn unless a listener of `playground-ask` cancelled it, or `chrome="none"` (docs/plan.md D97).',
       ),
       m("ask-prompt", "", "The prompt the program gave, the field's label."),
       m(
