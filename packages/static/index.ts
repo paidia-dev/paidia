@@ -32,7 +32,13 @@
  * `<template data-notes>` (the notes' places, `Note`s, answered later by `paidia pages`);
  * a highlight is a word mark.
  */
-import { ATTRIBUTES, type AttributeTable, contentNames } from "../data/attributes.ts";
+import {
+  ATTRIBUTES,
+  type AttributeTable,
+  contentNames,
+  SHOWN_PARTS,
+  type ShownPart,
+} from "../data/attributes.ts";
 import { splitDiff } from "../data/diff-fence.ts";
 import {
   type FenceRole,
@@ -56,6 +62,7 @@ import { NotationError, type Notation, type Note, parseNotation } from "../data/
 import { type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 import { type DeclaredOutputs, outputCopies } from "../data/static-outputs.ts";
 
+export type { ShownPart } from "../data/attributes.ts";
 export { itemsToHtml } from "../data/items-html.ts";
 
 /**
@@ -97,6 +104,11 @@ export interface StaticInput {
   /** Code that goes before and around the reader's, as the element reads it (D49). */
   parts?: Partial<Record<Exclude<FenceRole, "hint" | "solution">, string>>;
   /**
+   * The parts that stand fixed beside the code (D197): drawn in the page, unfolded, before and
+   * after the reader's code, and flagged `data-shown` for the element. A part with no text is none.
+   */
+  shown?: readonly ShownPart[];
+  /**
    * An exercise's hints, in order (D172): text, shown as written once the reader opens one. In the
    * page's source, and never on the page before. A blank one is none.
    */
@@ -117,6 +129,11 @@ export interface StaticOptions extends ItemsHtmlOptions {
    * is the one the element shows first: a group's, or a part's that `tabs` names (D174).
    */
   declared?: (language: string) => DeclaredOutputs | undefined;
+  /**
+   * The manifest's `document.terminator`, which the editor draws after a prelude that is shown
+   * (D197).
+   */
+  terminator?: string;
   /** A regular expression in a `markers` string is the page author's, never a Markdown fence's (default: refused). */
   regex?: boolean;
   /**
@@ -277,26 +294,41 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
   if (notation && !bySite.has("notes")) attrs += attribute("notes", true);
   for (const [name, value] of site) attrs += attribute(name, value);
 
-  const parts: NonNullable<StaticInput["parts"]> & { after?: string } = { ...input.parts };
+  const parts: NonNullable<StaticInput["parts"]> = { ...input.parts };
   if (notation?.setup !== undefined)
     parts.setup = parts.setup === undefined ? notation.setup : `${parts.setup}\n${notation.setup}`;
   if (notation?.after !== undefined) parts.after = notation.after;
+  // The parts the page shows (D197): each one that has a text.
+  const fixed = new Set<ShownPart>(
+    SHOWN_PARTS.filter((part) => input.shown?.includes(part) && (parts[part] ?? "").trim() !== ""),
+  );
+  /** A fixed part as the page draws it: the code's own box, before the element's code arrives. */
+  const fixedBlock = (part: ShownPart): string => {
+    if (!fixed.has(part)) return "";
+    const own = (parts[part] ?? "").replace(/\n$/, "");
+    // The prelude as the package sees it, its terminator on a line of its own: what the editor
+    // draws.
+    const text = part === "prelude" && options.terminator ? `${own}\n${options.terminator}` : own;
+    const tokens = options.highlight?.(input.language, text);
+    return `<pre class="pg-static pg-fixed" data-part="${part}"><code>${codeHtml(`${text}\n`, { tokens })}</code></pre>`;
+  };
   /**
    * The text of each of a role's templates. A blank hint or solution gets none: the static view would
    * keep a place for its button (D172).
    */
-  const textsOf = (role: FenceRole | "after"): readonly string[] => {
+  const textsOf = (role: FenceRole): readonly string[] => {
     if (role !== "hint" && role !== "solution")
       return parts[role] === undefined ? [] : [parts[role]];
     const texts = role === "hint" ? input.hints : [input.solution ?? ""];
     return (texts ?? []).filter((text) => text.trim() !== "");
   };
   const templates =
-    [...FENCE_ROLES, "after" as const]
-      .flatMap((role) =>
-        textsOf(role).map((text) => `<template data-${role}>${escapeText(text)}</template>`),
-      )
-      .join("") +
+    FENCE_ROLES.flatMap((role) =>
+      textsOf(role).map(
+        (text) =>
+          `<template data-${role}${fixed.has(role as ShownPart) ? " data-shown" : ""}>${escapeText(text)}</template>`,
+      ),
+    ).join("") +
     (notation?.files ?? [])
       .map(
         (f) => `<template data-file="${escapeAttribute(f.name)}">${escapeText(f.text)}</template>`,
@@ -321,7 +353,9 @@ export function renderStatic(input: StaticInput, options: StaticOptions = {}): s
 
   return (
     `<paidia-playground${attrs}>` +
+    fixedBlock("prelude") +
     `<pre class="pg-static"><code>${codeHtml(`${code}\n`, { tokens, lines: marks.lines, words: marks.words, hidden: cutLines })}</code></pre>` +
+    fixedBlock("after") +
     templates +
     outputs +
     "</paidia-playground>"

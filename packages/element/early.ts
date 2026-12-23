@@ -6,6 +6,7 @@ import { dedent, lineFeeds } from "../core/dedent.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Playground } from "../core/facade.ts";
 import type { Live } from "../core/model/types.ts";
+import { SHOWN_PARTS, type ShownPart } from "../data/attributes.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 
@@ -61,7 +62,20 @@ export function hintsOf(host: Element): string[] | undefined {
 }
 
 /**
- * The page's `<template data-after>` and each `<template data-file="<path>">` (D96), as they are,
+ * The hidden parts that stand fixed beside the code (D197): the words of the attribute `shown`, and
+ * the part of each template that carries the flag `data-shown`, in the order of `SHOWN_PARTS`.
+ */
+export function shownOf(host: Element): ShownPart[] {
+  const words = (host.getAttribute("shown") ?? "").split(/\s+/);
+  return SHOWN_PARTS.filter(
+    (part) =>
+      words.includes(part) || host.querySelector(`:scope > template[data-${part}][data-shown]`),
+  );
+}
+
+/**
+ * The page's `<template data-after>` (while the attribute `notes` is on, or `after` is shown: the
+ * text is then on the page, D197) and each `<template data-file="<path>">` (D96), as they are,
  * while the attribute `notes` is on (`on`): they hide code a run evaluates, so content gives them
  * only with the flag the site's build allows. Off, or with no such template, none.
  */
@@ -76,7 +90,10 @@ export function notePartsOf(
       : [],
   );
   return {
-    after: on && after instanceof HTMLTemplateElement ? templateContent(after) : undefined,
+    after:
+      (on || shownOf(host).includes("after")) && after instanceof HTMLTemplateElement
+        ? templateContent(after)
+        : undefined,
     files: on && files.length > 0 ? files : undefined,
   };
 }
@@ -100,7 +117,7 @@ export function exampleTemplates(host: Element): ExampleItem[] {
  * only reads.
  */
 export function preOf(host: Element): HTMLPreElement | undefined {
-  const pre = host.querySelector(":scope > pre");
+  const pre = host.querySelector(":scope > pre:not(.pg-fixed)");
   return pre instanceof HTMLPreElement ? pre : undefined;
 }
 

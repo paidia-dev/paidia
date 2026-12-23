@@ -663,8 +663,9 @@
    */
   .pg .pg-static {
     margin: 0;
-    padding: var(--pg-editor-padding-block, var(--pgd-editor-padding-block))
-      var(--pg-pad, var(--pgd-pad));
+    padding: var(--_fix-top, var(--pg-editor-padding-block, var(--pgd-editor-padding-block)))
+      var(--pg-pad, var(--pgd-pad))
+      var(--_fix-bottom, var(--pg-editor-padding-block, var(--pgd-editor-padding-block)));
     background: var(--pg-editor-bg, var(--pgd-editor-bg));
     font-family: var(--pg-font-mono, var(--pgd-font-mono));
     font-size: var(--pg-font-size-code, var(--pgd-font-size-code));
@@ -708,6 +709,45 @@
     display: block;
     margin-inline-start: var(--_gutter);
     padding-inline: var(--pg-editor-padding-inline, var(--pgd-editor-padding-inline));
+  }
+  /*
+   * Code the page fixes beside the reader's (D197): the code's own box, told apart by a rule at its
+   * edge and a ground a little deeper, quietly; neither moves a line. The three are one block, as
+   * in the editor: the padding is at the top of the first and the bottom of the last, and the
+   * code's own field (the `plain` editor reads the same two properties) gives up its to them.
+   */
+  .pg .pg-static.pg-fixed-before {
+    padding-block-end: 0;
+  }
+  .pg .pg-static.pg-fixed-after {
+    padding-block-start: 0;
+  }
+  .pg-fixed-before ~ .pg-editor {
+    --_fix-top: 0px;
+  }
+  .pg-editor:has(~ .pg-fixed-after) {
+    --_fix-bottom: 0px;
+  }
+  /*
+   * The ground and the rule stop short of the padding at the block's outer end, as the editor's do:
+   * there the editor's own ground shows, so that nothing changes when it comes.
+   */
+  .pg .pg-static.pg-fixed {
+    background:
+      linear-gradient(var(--pg-border, var(--pgd-border)), var(--pg-border, var(--pgd-border))) 0
+      var(--_top, 0px) / 2px calc(100% - var(--_top, 0px) - var(--_bottom, 0px)) no-repeat,
+      linear-gradient(
+        color-mix(in oklab, currentColor 3%, transparent),
+        color-mix(in oklab, currentColor 3%, transparent)
+      )
+      0 var(--_top, 0px) / 100% calc(100% - var(--_top, 0px) - var(--_bottom, 0px)) no-repeat,
+      var(--pg-editor-bg, var(--pgd-editor-bg));
+  }
+  .pg .pg-static.pg-fixed-before {
+    --_top: var(--pg-editor-padding-block, var(--pgd-editor-padding-block));
+  }
+  .pg .pg-static.pg-fixed-after {
+    --_bottom: var(--pg-editor-padding-block, var(--pgd-editor-padding-block));
   }
   /* Inside: the frame clips what is outside it. */
   .pg .pg-static:focus-visible {

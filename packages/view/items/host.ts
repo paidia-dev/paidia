@@ -40,6 +40,7 @@ export async function mountItemView(
     show: (ranges, scroll) => frame.setPart(ranges, scroll),
     hovered: () => outer()?.hovered(),
     lineOffset: () => outer()?.lineOffset?.() ?? 0,
+    numbered: () => outer()?.numbered?.() ?? outer()?.lineOffset?.() ?? 0,
     linked: () => outer()?.linked?.() ?? [],
     marked: () => outer()?.marked?.() ?? [],
     bands: () => outer()?.bands?.() ?? [],

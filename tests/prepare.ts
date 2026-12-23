@@ -1351,6 +1351,48 @@ await writeFile(
   ].join("\n"),
 );
 
+// Code the page fixes beside the reader's (D197): the prelude and the text after the code, shown, on
+// every rung, written by `renderStatic`; and the same page without the script, which is all a reader
+// with no script has.
+const fixedBlock = (id: string, editor: string, more: StaticAttributes = {}) =>
+  renderStatic(
+    {
+      language: "echo",
+      code: 'echo "yours"\n!wrong',
+      attributes: { id, editor, tabs: "none", ...more },
+      parts: { setup: 'echo "setup"', prelude: 'echo "head"\n!bad', after: 'echo "tail"' },
+      shown: ["prelude", "after"],
+    },
+    { base: "/" },
+  );
+const fixedPage = (title: string, script: boolean, blocks: string[]) =>
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>`,
+    '<link rel="stylesheet" href="/element/static.css">',
+    script ? '<script type="module" src="/element/define.js"></script>' : "",
+    "</head>",
+    "<body><main>",
+    ...blocks,
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n");
+const fixedRungs = ["full", "basic", "plain", "none"];
+await writeFile(
+  join(out, "fixed.html"),
+  fixedPage(
+    "Playgrounds fixed code test",
+    true,
+    fixedRungs.map((rung) => fixedBlock(rung, rung)),
+  ),
+);
+await writeFile(
+  join(out, "fixed-static.html"),
+  fixedPage("Playgrounds fixed code, no script", false, [fixedBlock("full", "full")]),
+);
+
 // A host page: the script, and elements the tests make.
 await writeFile(
   join(out, "host.html"),

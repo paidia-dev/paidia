@@ -311,6 +311,8 @@ export const API: ElementApi[] = [
         "The `id`s of the playgrounds, in the same root and the same language, whose code comes before this one's: ids separated by spaces. A cell's document is its dependencies' documents (each with its own setup and prelude, and what it depends on, in order, each once), then its own setup, prelude and code. Running this playground runs them all in the one document; the editor shows them folded and read-only with the prelude, the toolbar links to them, and a change in one marks this one's outputs stale. A cycle, another language or an id with no playground fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing` (docs/plan.md D92).",
       disable:
         "Editor features to turn off, separated by spaces: `semantic-tokens`, `signature-help`, `inlay-hints`, `completion`, `hover`, `definition`, `format`, `rename`, `references`, `highlight`, `folding`, `code-actions`.",
+      shown:
+        "The hidden parts that stand unfolded and read-only beside the code (docs/plan.md D197), separated by spaces: `prelude` and `after`. A page's content says the same with the flag `data-shown` on `<template data-prelude>` or `<template data-after>` (a Markdown part fence's word `shown`). The fixed lines are the program's, not the reader's: typing, paste, undo, Reset, Format, Rename and a shared text leave them, and the reader's code, its storage, share link and `code` do not hold them. `after` needs no `notes`: the text is on the page. On `basic` and `full` the text before and after the code are lines of the editor, numbered through, and the language server's document holds them, so errors, hover and definition reach them; on `plain` and `none` each is a block of its own beside the field, and errors in a part are listed with the line the reader sees.",
       session:
         "The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says \"Session nb · 3 runs\", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. The editor also knows what the earlier playgrounds of the session on the page define, run or not (D201). Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: [\"session\"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart.",
       notes:
@@ -380,7 +382,7 @@ export const API: ElementApi[] = [
       m(
         "afterCode",
         "string | undefined",
-        "Hidden text after the code, which a run and the language server read and the editor does not show, as `<template data-after>` gives it while `notes` is on (D96). Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`.",
+        "Text after the code, which a run and the language server read, as `<template data-after>` gives it while `notes` is on (D96) or `shown` has `after` (D197): the editor shows it only then. Set, it wins over the template, with or without `notes`. Not `after`: that is the DOM's own `after()`.",
       ),
       m(
         "files",
@@ -447,6 +449,7 @@ export const API: ElementApi[] = [
       m("label", "string", "As the `label` attribute."),
       m("dependsOn", "string", "As the `depends-on` attribute."),
       m("disable", "string", "As the `disable` attribute."),
+      m("shown", "string", "As the `shown` attribute."),
       m("session", "string", "As the `session` attribute."),
       m("notes", "boolean", "As the `notes` attribute."),
       m("share", "boolean", "As the `share` attribute."),

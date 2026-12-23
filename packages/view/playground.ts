@@ -29,6 +29,7 @@ import { type Expansion, offerExpansion } from "../core/controls/control.ts";
 import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
+import { codeRows } from "../core/code-rows.ts";
 import { settings } from "../kernel/index.ts";
 import {
   type DrawnControl,
@@ -38,6 +39,7 @@ import {
   standsIn,
 } from "./controls.ts";
 import { type Entry, h, keyedList, set, setText } from "./dom.ts";
+import { fixedBlock } from "./fixed.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
 import { createPane, type Pane } from "./pane.ts";
@@ -45,6 +47,7 @@ import { type AskPlace, createRegions, type RegionPlace, regionContext } from ".
 import {
   type CodeSlice,
   codeSlice,
+  fixedSlice,
   paneSlice,
   statusSlice,
   tabsSlice,
@@ -224,6 +227,9 @@ export function mountPlayground(
   // The code.
   const editor = h("div", { class: "pg-editor", part: "editor" });
   const staticCode = h("pre", { class: "pg-static" });
+  // The code the page fixes before and after it (D197), where the view and not the editor draws it.
+  const fixedBefore = fixedBlock("prelude");
+  const fixedAfter = fixedBlock("after");
   // Its lines, for the features' `lines` parts on `none` (D152): the core makes their `CodeLines`.
   const linesDrawn = new Set<() => void>();
   const staticLines: StaticLines = {
@@ -289,6 +295,8 @@ export function mountPlayground(
     failure: false,
     tabs: [] as readonly Tab[],
     held: false,
+    before: false,
+    after: false,
   };
 
   // ---- the view's own state
@@ -575,29 +583,30 @@ export function mountPlayground(
     staticCode.classList.toggle("pg-edited", slice.edited);
     const { code, tokens } = slice;
     // One element per line, its line feed in it, so that a hidden line takes its feed with it.
-    const lines: Node[][] = [[]];
-    const add = (text: string, classes?: string) =>
-      text.split("\n").forEach((piece, i) => {
-        if (i > 0) lines.push([]);
-        if (piece)
-          (lines.at(-1) as Node[]).push(
-            classes ? h("span", { class: classes }, piece) : document.createTextNode(piece),
-          );
-      });
-    let at = 0;
-    for (const token of tokens) {
-      if (token.from < at) continue;
-      add(code.slice(at, token.from));
-      add(code.slice(token.from, token.to), token.classes);
-      at = token.to;
-    }
-    add(code.slice(at));
+    const lines = codeRows(code, tokens, (piece, classes) =>
+      classes ? h("span", { class: classes }, piece) : document.createTextNode(piece),
+    );
     // The last line's feed, which a `<pre>` does not draw as a line, wrapping or not: code ending
     // in one keeps its last, empty line, as the editor shows it.
     staticCode.replaceChildren(
       ...lines.map((nodes) => h("span", { class: "pg-line" }, ...nodes, "\n")),
     );
     for (const listener of [...linesDrawn]) listener();
+  }
+
+  /**
+   * The code the page fixes before and after the reader's, while the editor does not draw it
+   * (D197).
+   */
+  function drawFixed(slice: ReturnType<typeof fixedSlice>): void {
+    const before = slice?.prelude;
+    const after = slice?.after;
+    if (slice && before) fixedBefore.draw(before, slice, t());
+    if (slice && after) fixedAfter.draw(after, slice, t());
+    if (shown.before === (before !== undefined) && shown.after === (after !== undefined)) return;
+    shown.before = before !== undefined;
+    shown.after = after !== undefined;
+    layout();
   }
 
   /** The live region, the indicator and the lines below the code. */
@@ -699,7 +708,9 @@ export function mountPlayground(
       sr,
       bare() ? undefined : toolbar,
       ...regions.hosts("above-code"),
+      shown.before ? fixedBefore.node : undefined,
       editor,
+      shown.after ? fixedAfter.node : undefined,
       shown.chain ? usesError : undefined,
       shown.failure ? failure : undefined,
       ...regions.hosts("below-code"),
@@ -799,6 +810,7 @@ export function mountPlayground(
       codeSlice(pg, () => options.coloured),
       drawCode,
     ),
+    fixed: part(fixedSlice, drawFixed),
     tabs: part(tabsSlice, drawTabs),
     regions: part(
       (s) => [

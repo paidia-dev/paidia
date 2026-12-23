@@ -7,7 +7,7 @@
  */
 import { controlSnapshot, type ViewFacts } from "../core/controls/index.ts";
 import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
-import type { LanguageInfo } from "../core/model/types.ts";
+import type { FixedPart, LanguageInfo } from "../core/model/types.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Titled } from "../protocol/index.ts";
 
@@ -67,6 +67,30 @@ export const codeSlice =
       language: wrap ? undefined : s.language?.name,
     };
   };
+
+/**
+ * The parts the page fixes beside the code, drawn by the view (D197): the same flags as the code's.
+ */
+export interface FixedSlice {
+  readonly prelude: FixedPart | undefined;
+  readonly after: FixedPart | undefined;
+  readonly wrap: boolean;
+  readonly numbered: boolean;
+  readonly edited: boolean;
+}
+
+/**
+ * The fixed parts as the view draws them: on `none` and `plain` always, and on the CodeMirror rungs
+ * until the editor is there, which draws them itself (D197). Nothing without a part shown.
+ */
+export const fixedSlice = (s: PlaygroundSnapshot): FixedSlice | undefined => {
+  const { prelude, after } = s.fixed;
+  if (!prelude && !after) return undefined;
+  const field = s.editorRung === "none" || s.editorRung === "plain";
+  if (!field && s.state.editor === "ready") return undefined;
+  const wrap = field || s.wrap;
+  return { prelude, after, wrap, numbered: wrap && !field, edited: s.editorRung !== "none" };
+};
 
 /** An output, as the tabs need it. */
 type Tabbed = Titled["outputs"][number] & { readonly tests?: true | undefined };

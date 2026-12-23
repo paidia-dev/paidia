@@ -27,9 +27,12 @@ function codeOf({ code, codeDescription }: Diagnostic, foreign: () => boolean) {
   return element;
 }
 
-/** A place as the reader counts lines: from the code, or "prelude" before it (D49). */
+/**
+ * A place as the reader counts lines: from the first line they see (the prelude's, if it is
+ * shown, D197), or "prelude" before it (D49).
+ */
 function place(at: { line: number; character: number }, linker: Linker | undefined, t: Translator) {
-  const line = at.line + 1 - (linker?.lineOffset?.() ?? 0);
+  const line = at.line + 1 - (linker?.numbered?.() ?? linker?.lineOffset?.() ?? 0);
   return line > 0 ? `${line}:${at.character + 1}` : t("prelude");
 }
 

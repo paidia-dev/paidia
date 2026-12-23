@@ -190,11 +190,23 @@
     white-space: pre-wrap;
   }
   /*
+   * Code the page fixes beside the reader's (D197), as `playground.css` draws it: one block with
+   * the code, the padding at its ends alone.
+   */
+  paidia-playground:not(:state(mounted))
+    > pre:is([data-part="prelude"], :has(+ pre[data-part="after"])) {
+    padding-bottom: 0;
+  }
+  paidia-playground:not(:state(mounted))
+    > pre:is([data-part="after"], [data-part="prelude"] + pre) {
+    padding-top: 0;
+  }
+  /*
    * A cell that builds on others (depends-on) gets a line above its code for the prelude's
    * toggle once its dependencies resolve: keep one line free from the start, as the editor does,
    * so nothing moves (D106). One line is `1lh` of the code.
    */
-  paidia-playground[depends-on]:not(:state(mounted)) > pre {
+  paidia-playground[depends-on]:not(:state(mounted)) > pre:first-of-type {
     padding-top: calc(var(--_py) + 1lh);
   }
   /*
@@ -442,6 +454,23 @@
     :is(.pg-line-mark, .pg-line-ins, .pg-line-del)
     :is(.pg-word-mark, .pg-word-ins, .pg-word-del) {
     background: none;
+  }
+  paidia-playground:not(:state(mounted)) > pre.pg-fixed {
+    background:
+      linear-gradient(var(--pg-border, var(--pgd-border)), var(--pg-border, var(--pgd-border))) 0
+      var(--_top, 0px) / 2px calc(100% - var(--_top, 0px) - var(--_bottom, 0px)) no-repeat,
+      linear-gradient(
+        color-mix(in oklab, currentColor 3%, transparent),
+        color-mix(in oklab, currentColor 3%, transparent)
+      )
+      0 var(--_top, 0px) / 100% calc(100% - var(--_top, 0px) - var(--_bottom, 0px)) no-repeat,
+      var(--pg-editor-bg, var(--pgd-editor-bg));
+  }
+  paidia-playground:not(:state(mounted)) > pre[data-part="prelude"] {
+    --_top: var(--_py);
+  }
+  paidia-playground:not(:state(mounted)) > pre[data-part="after"] {
+    --_bottom: var(--_py);
   }
   /* A line of a hidden span (docs/fences.md "Notes"): in the code's text, not shown. */
   .pg-static .pg-line-cut {

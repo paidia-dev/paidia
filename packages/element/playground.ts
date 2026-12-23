@@ -60,6 +60,7 @@ import {
   languageOf,
   liveOf,
   notePartsOf,
+  shownOf,
   preOf,
   storageOf,
   templateContent,
@@ -292,6 +293,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       const known = (list ?? []).filter((w): w is EditorFeature => FEATURES.includes(w));
       return known.length > 0 ? known : undefined;
     },
+    // The attribute's words and the flags of the page's templates (D197): the hidden parts that
+    // stand fixed.
+    shown: () => {
+      const shown = shownOf(this.#host);
+      return shown.length > 0 ? shown : undefined;
+    },
     // A name the model does not take is dropped, with one warning: markup never stops the
     // element (the property set from script and `createPlayground` throw, D98).
     session: (value) => {
@@ -420,6 +427,12 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     else if (option === "notes")
       model.update({
         notes: value as readonly Note[] | undefined,
+        ...this.#noteParts(this.#value("notes")),
+      });
+    // The text after the code is read while `after` is shown (D197).
+    else if (option === "shown")
+      model.update({
+        shown: value as PlaygroundUpdate["shown"],
         ...this.#noteParts(this.#value("notes")),
       });
     else model.update({ [option]: value } as PlaygroundUpdate);
@@ -645,6 +658,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     let stdin = this.#stdin();
     const on = () => this.#value("notes");
     const noted = () => JSON.stringify([this.#give("notes"), this.#beside(on())]);
+    let shown = JSON.stringify(shownOf(this.#host));
     let notes = noted();
     const helps = () => JSON.stringify(this.#help());
     let help = helps();
@@ -660,6 +674,11 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       if (input !== stdin) {
         stdin = input;
         this.#model?.update({ stdin: input });
+      }
+      const fixed = JSON.stringify(shownOf(this.#host));
+      if (fixed !== shown) {
+        shown = fixed;
+        this.#model?.update({ shown: this.#give("shown"), ...this.#beside(on()) });
       }
       const now = noted();
       if (now !== notes) {

@@ -19,6 +19,11 @@ export interface Linker {
   hovered(): { line: number; character: number } | undefined;
   /** Lines of the document before the reader's code: places are shown from the code (D49). */
   lineOffset?(): number;
+  /**
+   * Lines of the document before the first line the reader sees: the prelude's too once it is shown
+   * (D197).
+   */
+  numbered?(): number;
   /** The ranges an output links to now: a part overlapping one is marked too (D52). */
   linked?(): readonly Range[];
   /** The ranges the page marks: a part overlapping one is marked until they change (D52). */
@@ -68,6 +73,10 @@ export function linkerFor(pg: Playground, firstLine: () => number | undefined): 
       return h && h.part === undefined ? toDoc(h).start : undefined;
     },
     lineOffset: base,
+    numbered: () => {
+      const { prelude } = pg.snapshot.fixed;
+      return base() - (prelude ? prelude.text.split("\n").length : 0);
+    },
     linked: () =>
       read()
         .linked.filter((r) => r.part === undefined)
