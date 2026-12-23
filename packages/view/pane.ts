@@ -219,6 +219,7 @@ export function createPane(options: PaneOptions): Pane {
     foreign,
     translator: options.translator,
     linker: () => linker,
+    stale: () => pg.state.stale.includes(output),
     live: (item) => pg.isLive(output) && !!item.id,
     act: (item, action, args, event) =>
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "host" }).catch(() => {}),

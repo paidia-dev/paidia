@@ -8,6 +8,7 @@ import type { Translator } from "../../core/i18n.ts";
 import type { FeatureApis } from "../../core/model/feature.ts";
 import type { CatalogView } from "../../kernel/index.ts";
 import type { Item } from "../../protocol/index.ts";
+import type { Entry } from "../dom.ts";
 import type { Linker } from "../linker.ts";
 
 /** What a view reads of where it is shown. Read at each `update`, never kept: they change. */
@@ -33,6 +34,19 @@ export interface ItemCtx {
   readonly title: string | undefined;
   /** The items the item is drawn among, itself included: what is counted over an output (D168). */
   readonly items: readonly Item[];
+  /** Whether the output the item belongs to is of code that has been edited since (its marks are no longer true). */
+  readonly stale: boolean;
+  /**
+   * The frame of an item that is drawn inside this one, a step's (D198): the same frame an output
+   * gives its items, among `among`, linking through `linker`, with no buttons. `drawn` is called when
+   * its view is drawn.
+   */
+  readonly entry: (
+    first: Item,
+    among: () => readonly Item[],
+    linker: () => Linker | undefined,
+    drawn: () => void,
+  ) => Entry<Item>;
   /** Runs one of the item's actions; none while the item's buttons are off. */
   readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
   /**

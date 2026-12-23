@@ -572,6 +572,43 @@
     padding-block: var(--pg-space-1, var(--pgd-space-1));
     white-space: normal;
   }
+  /* The steps of a trace as the pane draws them (D198): a row as tall as its bar, which opens the list of
+     the steps, then the place and the first step. The list is of no height while it is closed. */
+  .pg-static-output .pg-item-trace > details > summary {
+    cursor: pointer;
+    line-height: var(--pg-control-height, var(--pgd-control-height));
+    color: var(--pg-muted, var(--pgd-muted));
+    font-family: var(--pg-font, var(--pgd-font));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    @media (pointer: coarse) {
+      line-height: 44px;
+    }
+  }
+  /* The last item of the step has no space below it, as in the pane, where it is the last of its frame. */
+  .pg-static-output .pg-item-trace > .pg-item:is(:last-child, :has(+ .pg-note-line)) {
+    margin-bottom: 0;
+  }
+  .pg-static-output .pg-item-trace > details > ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pg-static-output .pg-step-head {
+    margin: var(--pg-space-2, var(--pgd-space-2)) 0 var(--pg-space-1, var(--pgd-space-1));
+    font-family: var(--pg-font, var(--pgd-font));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-static-output .pg-trace-place {
+    margin: var(--pg-space-1, var(--pgd-space-1)) 0;
+    font-family: var(--pg-font, var(--pgd-font));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-static-output .pg-step-title {
+    margin-inline-start: var(--pg-space-2, var(--pgd-space-2));
+    color: var(--pg-muted, var(--pgd-muted));
+  }
   /* As tall as the row the pane draws, with its buttons. */
   .pg-static-output .pg-table-bar {
     box-sizing: border-box;

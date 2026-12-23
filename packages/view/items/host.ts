@@ -10,7 +10,7 @@
  * item's source while the pointer or focus is on the item (`../item.ts` decides which).
  */
 import type { Item, Range } from "../../protocol/index.ts";
-import { frozenFeature, type ItemEnv } from "../item.ts";
+import { createItemEntry, frozenFeature, type ItemEnv } from "../item.ts";
 import type { Linker } from "../linker.ts";
 import { builtInView, FRAME_VIEW } from "./table.ts";
 import type { ItemCtx, ItemView } from "./types.ts";
@@ -69,6 +69,24 @@ export async function mountItemView(
     get items() {
       return env.items();
     },
+    get stale() {
+      return env.stale?.() === true;
+    },
+    entry: (first, among, nested, drawn) =>
+      createItemEntry(
+        {
+          ...env,
+          items: among,
+          linker: nested,
+          // A step's items have no buttons: nothing of them is an output's to act on.
+          live: () => false,
+          viewDrawn: () => {
+            env.viewDrawn?.();
+            drawn();
+          },
+        },
+        first,
+      ),
     feature: ((name: string) => {
       const pg = env.playground();
       return pg ? frozenFeature(pg, name) : undefined;

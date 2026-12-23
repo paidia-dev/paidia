@@ -208,6 +208,15 @@ export const MODULES = {
     entry: "view/items/view-formula.ts",
     reach: "page",
   },
+  "view-trace": {
+    holds:
+      "the view of a trace item (D198): the slider, Back and Next, the step's place in words, and the frames of the step's items",
+    by: ["a trace item"],
+    loads: "item",
+    needs: ["item-host"],
+    entry: "view/items/view-trace.ts",
+    reach: "page",
+  },
   "view-long-table": {
     holds:
       "what a table of more than 100 rows has beside them (D194): its pages and their buttons, the heads that sort",

@@ -33,6 +33,8 @@ export interface ItemEnv {
   title(): string | undefined;
   /** The items shown there, in order. */
   items(): readonly Item[];
+  /** Whether the output's code has been edited since it ran: what its items say of the code is no longer true. */
+  stale?(): boolean;
   /** Whether the item's buttons work now (its snapshot is live and it has an id). */
   live(item: Item): boolean;
   /** Runs an action of an item. */

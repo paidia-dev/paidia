@@ -1,0 +1,50 @@
+/*
+ * The steps of a run (docs/plan.md D198): adopted with its view's chunk, after `playground.css` and in
+ * its cascade layer. The bar is as tall as its buttons, as the static copy keeps it (`static.css`); the
+ * step's items stay at least as tall as the tallest step the reader has seen, so that going back and
+ * forth moves nothing below.
+ */
+@layer paidia {
+  .pg-item-trace {
+    white-space: normal;
+  }
+  .pg-trace-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--pg-space-2, var(--pgd-space-2));
+    min-height: var(--pg-control-height, var(--pgd-control-height));
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+  .pg-trace-slider {
+    flex: 1 1 8em;
+    min-width: 0;
+    margin: 0;
+    accent-color: var(--pg-accent, var(--pgd-accent));
+    cursor: pointer;
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+  .pg-item-trace .pg-action[aria-disabled="true"] {
+    color: var(--pg-muted, var(--pgd-muted));
+    cursor: default;
+  }
+  .pg-trace-place {
+    margin: var(--pg-space-1, var(--pgd-space-1)) 0;
+    font-family: var(--pg-font, var(--pgd-font));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-trace-place > .pg-step-title {
+    margin-inline-start: var(--pg-space-2, var(--pgd-space-2));
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  .pg-trace-body {
+    box-sizing: border-box;
+  }
+  .pg-item-trace > .pg-note-line {
+    font-family: var(--pg-font, var(--pgd-font));
+  }
+}

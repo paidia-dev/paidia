@@ -40,6 +40,7 @@ describe("module report", () => {
       ["image/webp", ["view-image"]],
       ["application/vnd.playground.file+json", ["view-file"]],
       ["application/mathml+xml", ["view-formula"]],
+      ["application/vnd.playground.trace+json", ["view-trace"]],
       ["text/html", ["view-frame"]],
       ["application/vnd.acme.x+json", ["view-frame"]],
     ] as const)

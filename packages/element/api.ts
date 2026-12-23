@@ -234,6 +234,19 @@ const itemParts = (): Member[] => [
     "",
     "A file the program hands the reader: its name, its size, Download (`action`).",
   ),
+  m(
+    "item-trace",
+    "",
+    "The steps of a run (D198): the bar, the step's place and its items, each in its own part.",
+  ),
+  m(
+    "trace-bar",
+    "",
+    "The bar of a trace: Back (`action`), the slider (`trace-slider`) and Next (`action`).",
+  ),
+  m("trace-slider", "", "The slider that moves through the steps of a trace."),
+  m("trace-place", "", "The step's place, in words, and its title."),
+  m("trace-body", "", "The items of the step shown."),
   m("item-goals", "", "The goals of a proof (D95)."),
   m("goal", "", "One goal: its hypotheses, a rule and its conclusion."),
   m(
