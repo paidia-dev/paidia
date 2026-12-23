@@ -6,14 +6,14 @@
  * (`highlight.js`); `@paidia/core/highlight`, for a build or a bundler, is `highlight-build.ts`.
  */
 import { highlighterOf, type Token } from "../core/highlight.ts";
-import { catalog } from "../kernel/index.ts";
+import { packageIndex } from "../kernel/index.ts";
 
 export async function highlight(
   language: string,
   code: string,
   options: { base?: string } = {},
 ): Promise<string> {
-  const l = await catalog(options.base).language(language);
+  const l = await packageIndex(options.base).language(language);
   return (await highlighterOf(l)).toHtml(l.grammar, code);
 }
 
@@ -27,7 +27,7 @@ export async function highlightRanges(
   code: string,
   options: { base?: string } = {},
 ): Promise<Token[]> {
-  const l = await catalog(options.base).language(language);
+  const l = await packageIndex(options.base).language(language);
   return (await highlighterOf(l))
     .tokenize(l.grammar, code)
     .filter((t) => t.classes !== "" && t.to > t.from);

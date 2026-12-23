@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Catalog, releaseFrames } from "./catalog.ts";
+import { IndexReader, releaseFrames } from "./package-index.ts";
 import { configure, type RemoteSettings } from "./config.ts";
 import { Registry } from "./registry.ts";
 
@@ -59,10 +59,10 @@ describe("the registry", () => {
       return failing ? new Response("", { status: 503 }) : Response.json(index(["t"]));
     });
     const registry = new Registry("https://example.test/pg/");
-    await expect(registry.catalog.find("t")).rejects.toThrow(/HTTP 503/);
+    await expect(registry.packages.find("t")).rejects.toThrow(/HTTP 503/);
     failing = false;
-    expect(await registry.catalog.find("t")).toMatchObject({ id: "toy" });
-    expect(await registry.catalog.find("toy")).toMatchObject({ id: "toy" });
+    expect(await registry.packages.find("t")).toMatchObject({ id: "toy" });
+    expect(await registry.packages.find("toy")).toMatchObject({ id: "toy" });
     expect(calls).toEqual(["/pg/index.json", "/pg/index.json"]);
   });
 
@@ -73,11 +73,11 @@ describe("the registry", () => {
     );
     configure({ base: "https://example.test/pg/" });
     const registry = new Registry("https://example.test/other/");
-    await expect(registry.catalog.rendererFrameSource()).rejects.toThrow(
+    await expect(registry.packages.rendererFrameSource()).rejects.toThrow(
       /elements' own directory, https:\/\/example.test\/pg\/index.json .*HTTP 500/,
     );
     failing = false;
-    await expect(registry.catalog.rendererFrameSource()).resolves.toBeDefined();
+    await expect(registry.packages.rendererFrameSource()).resolves.toBeDefined();
     // The elements' own document, never the one of the directory that lists a package.
     const { index: own, root } = await releaseFrames();
     expect(root.href).toBe("https://example.test/pg/index.json");
@@ -99,7 +99,7 @@ describe("the registry", () => {
     ]) {
       vi.stubGlobal("fetch", async () => Response.json(odd));
       await expect(
-        new Registry("https://example.test/pg/").catalog.find("toy"),
+        new Registry("https://example.test/pg/").packages.find("toy"),
       ).rejects.toMatchObject({
         code: "package-invalid",
       });
@@ -141,13 +141,13 @@ describe("the registry", () => {
     expect(await registry.language("toy")).not.toBe(first);
   });
 
-  it("shares one catalog between scopes, and one engine between a package and its alias", async () => {
+  it("shares one package index between scopes, and one engine between a package and its alias", async () => {
     serve(grammar, ["t"]);
-    const shared = new Catalog("https://example.test/pg/");
-    const a = new Registry("https://example.test/pg/", { catalog: shared });
-    const b = new Registry("https://example.test/pg/", { catalog: shared });
+    const shared = new IndexReader("https://example.test/pg/");
+    const a = new Registry("https://example.test/pg/", { packages: shared });
+    const b = new Registry("https://example.test/pg/", { packages: shared });
     const toy = await a.language("toy");
-    // The catalog's entry is one object; the engines are each registry's own.
+    // The package index's entry is one object; the engines are each registry's own.
     expect(await shared.language("t")).toBe(await shared.language("toy"));
     expect(await a.language("t")).toBe(toy);
     expect((await b.language("toy")).engine).not.toBe(toy.engine);
@@ -206,9 +206,9 @@ describe("the registry", () => {
     expect([again.weighs(), again.remoteAllowed("key-a")]).toEqual([false, false]);
   });
 
-  it("highlights through the catalog without making an engine", async () => {
+  it("highlights through the package index without making an engine", async () => {
     serve(grammar);
-    const entry = await new Catalog("https://example.test/pg/").language("toy");
+    const entry = await new IndexReader("https://example.test/pg/").language("toy");
     expect(entry.grammar).toBe("source.toy");
     expect("engine" in entry).toBe(false);
     // The manifest is frozen to its leaves at load: whoever is handed a part of it writes none.
@@ -218,10 +218,10 @@ describe("the registry", () => {
     const file = manifest.workers[0]?.variants[0]?.files[0] as { bytes: number };
     expect(() => Object.assign(file, { bytes: 2 })).toThrow(TypeError);
     expect(manifest.aliases).toEqual([]);
-    // So is the directory's index, which the catalog reads each package's path and hash from.
-    const catalog = new Catalog("https://example.test/pg/");
-    const index = await catalog.layout();
-    expect((await catalog.language("toy")).index).toBe(index);
+    // So is the directory's index, which the package index reads each package's path and hash from.
+    const packages = new IndexReader("https://example.test/pg/");
+    const index = await packages.layout();
+    expect((await packages.language("toy")).index).toBe(index);
     const listed = index.packages[0] as { path: string };
     expect(listed.path).toBe("toy");
     expect(() => Object.assign(listed, { path: "elsewhere" })).toThrow(TypeError);
@@ -326,7 +326,7 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     vi.resetModules();
     const kernel = {
       ...(await import("./config.ts")),
-      ...(await import("./catalog.ts")),
+      ...(await import("./package-index.ts")),
       ...(await import("./registry.ts")),
     };
     const pinned = () =>
@@ -341,10 +341,10 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
   };
 
   it("refuses an entry the pinned index lists without a hash, and any file on a page with no crypto.subtle", async () => {
-    const { catalog, pinned } = await page();
+    const { packageIndex, pinned } = await page();
     pinned();
     serveAt({ bare: true, fits: true });
-    await expect(catalog("https://pin.test/pg/").language("toy")).rejects.toMatchObject({
+    await expect(packageIndex("https://pin.test/pg/").language("toy")).rejects.toMatchObject({
       code: "integrity",
       message: expect.stringMatching(/lists no sha256/),
     });
@@ -352,12 +352,14 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
     next.pinned();
     serveAt({ fits: true });
     vi.stubGlobal("crypto", {});
-    await expect(next.catalog("https://pin.test/pg/").language("toy")).rejects.toMatchObject({
+    await expect(next.packageIndex("https://pin.test/pg/").language("toy")).rejects.toMatchObject({
       code: "integrity",
       message: expect.stringMatching(/no crypto\.subtle/),
     });
     // Unpinned, there is nothing to check against or with: it loads as before.
-    expect((await next.catalog("https://pin.test/other/").language("toy")).manifest.id).toBe("toy");
+    expect((await next.packageIndex("https://pin.test/other/").language("toy")).manifest.id).toBe(
+      "toy",
+    );
   });
 
   it("refuses foreign code an isolated frame, whatever its engine asks (D160)", async () => {
@@ -470,12 +472,12 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
 
   it("starts no engine from a read made before configure() pinned the directory, unless the pin fits", async () => {
     for (const fits of [false, true]) {
-      const { catalog, pinned, Registry } = await page();
+      const { indexReader, pinned, Registry } = await page();
       opened.length = 0;
       serveAt({ fits });
       // A playground above the site's script reads its package first.
       const registry = new Registry("https://pin.test/pg/", {
-        catalog: catalog("https://pin.test/pg/"),
+        packages: indexReader("https://pin.test/pg/"),
       });
       const early = await registry.language("toy");
       expect(await early.engine.preload("files", ["outputs"])).toEqual({ ready: true });
@@ -506,7 +508,7 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
   });
 
   it("loads a grammar by the pinned read, also through a source taken before configure() pinned it", async () => {
-    const { catalog, configure } = await page();
+    const { packageIndex, configure } = await page();
     const evil = JSON.stringify({
       name: "toy",
       scopeName: "source.toy",
@@ -528,7 +530,7 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
       return new Response("no", { status: 404 });
     });
     configure({ base: "https://pin.test/pg/" });
-    const early = await catalog().language("toy");
+    const early = await packageIndex().language("toy");
     const source = early.grammarSource;
     swapped = false;
     configure({ base: "https://pin.test/pg/", integrity: PIN });

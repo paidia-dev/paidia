@@ -808,7 +808,7 @@ export function mountPlayground(
 
   /** What the view's root says of itself: bare or not, and the language of its words. */
   function drawRoot(): void {
-    messages.configure({ overrides: options.messages, source: pg.catalog });
+    messages.configure({ overrides: options.messages, source: pg.packages });
     set(root, "class", bare() ? "pg pg-bare" : "pg");
     const spoken = messages.attrs();
     set(root, "lang", spoken.lang);

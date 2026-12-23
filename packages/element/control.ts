@@ -126,7 +126,7 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
     adoptElementStyles(root, this.host, { inline: true });
     const mount = h("div", { class: "pg pg-control", part: "root" });
     root.replaceChildren(mount);
-    this.#messages.configure({ overrides: this.overrides, source: wanted.catalog });
+    this.#messages.configure({ overrides: this.overrides, source: wanted.packages });
     this.#messages.watch(mount);
     const facts = () => {
       const element = this.#for();
@@ -298,7 +298,7 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
   };
 
   protected messagesChanged(): void {
-    this.#messages.configure({ overrides: this.overrides, source: this.bound?.catalog });
+    this.#messages.configure({ overrides: this.overrides, source: this.bound?.packages });
   }
 }
 

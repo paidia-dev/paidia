@@ -1,9 +1,9 @@
 /**
  * What a page shares between its playgrounds (docs/plan.md D5, D12, D69): the
  * **engines**, per base and scope. The index, manifests, grammars, renderers
- * and frame documents are the catalog's (./catalog.ts), one per base; a
+ * and frame documents are the package index's (./package-index.ts), one per base; a
  * registry adds one engine per package, made when first asked for. A package
- * and its alias are one entry in the catalog, so they share an engine.
+ * and its alias are one entry in the package index, so they share an engine.
  *
  * One engine runs the code of every playground of its package in its
  * registry, and its workers keep what that code leaves in them: playgrounds
@@ -16,13 +16,13 @@
  * (`connection.ts`).
  */
 import {
-  Catalog,
-  type CatalogEntry,
-  catalog,
+  IndexReader,
+  type PackageEntry,
+  indexReader,
   defaultBase,
   releaseFrames,
   useRendererGate,
-} from "./catalog.ts";
+} from "./package-index.ts";
 import { PlaygroundError } from "../protocol/error.ts";
 import { freeze, own } from "../protocol/freeze.ts";
 import type { Manifest } from "../protocol/index.ts";
@@ -97,8 +97,8 @@ const withNoneLazy = (manifest: Manifest): Manifest =>
     })),
   });
 
-/** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
-export interface Language extends CatalogEntry {
+/** A package as a registry knows it: the package index's entry and its engine, made when first read. */
+export interface Language extends PackageEntry {
   /** The package's engine, made on first read (this registry's scope); its code loads at its first start (D141). */
   readonly engine: EngineHandle;
   /**
@@ -141,8 +141,8 @@ export interface Language extends CatalogEntry {
 }
 
 export interface RegistryOptions {
-  /** The catalog to use (default: a new one; `registry()` passes the page's, shared by every scope of a base). */
-  catalog?: Catalog;
+  /** The package index to use (default: a new one; `registry()` passes the page's, shared by every scope of a base). */
+  packages?: IndexReader;
   /** How long an engine nobody holds lives on, in ms (default 30 s): a redraw that re-attaches keeps it. */
   releaseAfterMs?: number;
   /**
@@ -157,9 +157,9 @@ export interface RegistryOptions {
 }
 
 export class Registry {
-  readonly catalog: Catalog;
-  /** Each package by id, with the catalog's entry it was made from. */
-  readonly #languages = new Map<string, { entry: CatalogEntry; language: Promise<Language> }>();
+  readonly packages: IndexReader;
+  /** Each package by id, with the package index's entry it was made from. */
+  readonly #languages = new Map<string, { entry: PackageEntry; language: Promise<Language> }>();
   /** Holders per package id, and the timer that drops an engine nobody holds. */
   readonly #held = new Map<string, number>();
   readonly #dropping = new Map<string, ReturnType<typeof setTimeout>>();
@@ -170,8 +170,8 @@ export class Registry {
 
   constructor(base: string | URL, options: RegistryOptions = {}) {
     // Only what the caller gave: a `remote` on `Object.prototype` is no remote of this registry.
-    const { catalog, releaseAfterMs, foreign, remote, variants } = own(options);
-    this.catalog = catalog ?? new Catalog(base);
+    const { packages, releaseAfterMs, foreign, remote, variants } = own(options);
+    this.packages = packages ?? new IndexReader(base);
     this.#releaseAfterMs = releaseAfterMs ?? 30_000;
     this.#isForeign = foreign === true;
     this.#remote = remote;
@@ -188,14 +188,14 @@ export class Registry {
   }
 
   /**
-   * A registry of its own for code that came from elsewhere (D105, D115): the same catalog, but
+   * A registry of its own for code that came from elsewhere (D105, D115): the same package index, but
    * its engines open the default frames (no network), and nothing else shares them. A foreign
    * document may go to the site's remote after the blocking question, in this session of its own;
    * a foreign package never does (`remote: false`).
    */
   foreign(options: { remote?: boolean } = {}): Registry {
-    return new Registry(this.catalog.base, {
-      catalog: this.catalog,
+    return new Registry(this.packages.base, {
+      packages: this.packages,
       releaseAfterMs: this.#releaseAfterMs,
       foreign: true,
       variants: this.#variants,
@@ -236,13 +236,13 @@ export class Registry {
   }
 
   /**
-   * A package, once per registry under its id: the catalog's entry now, the
-   * engine only when something reads `engine`. One made from an entry the catalog no longer
+   * A package, once per registry under its id: the package index's entry now, the
+   * engine only when something reads `engine`. One made from an entry the package index no longer
    * gives (read before `configure()` pinned or listed its directory) is made again; its engine
    * never started, since those settings freeze as the first engine starts.
    */
   async language(name: string): Promise<Language> {
-    const entry = await this.catalog.language(name);
+    const entry = await this.packages.language(name);
     const id = entry.manifest.id;
     const kept = this.#languages.get(id);
     if (kept?.entry === entry) return kept.language;
@@ -256,13 +256,13 @@ export class Registry {
   }
 
   /**
-   * Refuses to start an engine from `entry` unless the catalog still gives it, or an entry of the
+   * Refuses to start an engine from `entry` unless the package index still gives it, or an entry of the
    * same build and provenance: a playground that read its package before `configure()` pinned
    * the directory starts nothing from that read (D88, D109 row 19). Asked as an engine opens its
    * first frame or remote, after the settings froze.
    */
-  async #current(entry: CatalogEntry): Promise<void> {
-    const now = await this.catalog.language(entry.manifest.id);
+  async #current(entry: PackageEntry): Promise<void> {
+    const now = await this.packages.language(entry.manifest.id);
     if (now === entry) return;
     if (now.build !== undefined && now.build === entry.build && now.provenance === entry.provenance)
       return;
@@ -273,7 +273,7 @@ export class Registry {
     );
   }
 
-  async #make(entry: CatalogEntry): Promise<Language> {
+  async #make(entry: PackageEntry): Promise<Language> {
     const { manifest, base } = entry;
     // The directory that lists the package: its blobs (D88). Its frames are never read.
     const { blobs } = entry.index;
@@ -459,7 +459,11 @@ export function registry(
   const key = [base, scope, remote?.name ?? "", own ?? ""].map(String).join("\u0000");
   let r = registries.get(key);
   if (!r) {
-    r = new Registry(base, { catalog: catalog(base), variants, ...(remote ? { remote } : {}) });
+    r = new Registry(base, {
+      packages: indexReader(base),
+      variants,
+      ...(remote ? { remote } : {}),
+    });
     registries.set(key, r);
   }
   return r;

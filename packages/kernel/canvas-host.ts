@@ -15,7 +15,7 @@ import {
   MAX_CANVAS_PIXELS,
 } from "../protocol/canvas.ts";
 import type { CanvasShown } from "../sandbox/switch.ts";
-import type { CatalogView } from "./catalog.ts";
+import type { PackageIndex } from "./package-index.ts";
 import type { FrameTexts } from "../frame/messages.ts";
 import { type Drawing, drawInFrame } from "./render-host.ts";
 import { canvasFrame } from "./switches.ts";
@@ -43,7 +43,7 @@ export type CanvasLook = Pick<CanvasShown, "alt" | "hint" | "scheme" | "ground" 
 
 export interface CanvasOptions {
   container: HTMLElement;
-  catalog: Pick<CatalogView, "rendererFrameSource">;
+  packages: Pick<PackageIndex, "rendererFrameSource">;
   /** What the program asked for: its size, and what it reads. */
   asked: Pick<CanvasParams, "width" | "height" | "keys" | "pointer">;
   /** Asked for when the frame connects and at each `update()`. */
@@ -91,7 +91,7 @@ export async function drawCanvas(
   };
   const drawing = drawInFrame({
     container,
-    catalog: options.catalog,
+    packages: options.packages,
     renderer: {
       module: "own",
       source: frame.source(),

@@ -14,7 +14,7 @@
  */
 import type { Playground } from "../core/facade.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
-import { type CatalogView, catalog as catalogOf } from "../kernel/index.ts";
+import { type PackageIndex, packageIndex } from "../kernel/index.ts";
 import { type ItemsDetail, type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
 import { applyItems, type Item, validateItems } from "../protocol/index.ts";
 import { h, keyedList, set } from "./dom.ts";
@@ -76,10 +76,10 @@ export function mountItems(
   const messages = createViewMessages();
   const pane = h("div", { part: "output", role: "group" });
   const root = h("div", { class: "pg pg-pane", part: "root" }, pane);
-  const catalog = (): CatalogView => props.playground?.catalog ?? catalogOf(props.base);
+  const packages = (): PackageIndex => props.playground?.packages ?? packageIndex(props.base);
   const output = () => props.output ?? content.snapshot?.output;
   const env: ItemEnv = {
-    catalog,
+    packages,
     language: () => content.snapshot?.language ?? props.language,
     // What the page holds (a store's, a share's) may come from anywhere: no view of the site's draws
     // it (D115, D124).
@@ -121,7 +121,7 @@ export function mountItems(
         };
       linker = linkerFor_.linker;
     } else linker = undefined;
-    messages.configure({ overrides: props.messages, source: catalog() });
+    messages.configure({ overrides: props.messages, source: packages() });
     const now = !!pg && !!snapshot && pg.isLive(snapshot);
     const changed = now !== live;
     live = now;

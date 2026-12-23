@@ -530,7 +530,7 @@ export function createTranslator(tag: string, overrides?: MessageOverrides): Tra
   return t;
 }
 
-/** What a catalogue's source offers: a `Catalog` does (`messages(tag)`). */
+/** What a catalogue's source offers: a `PackageIndex` does (`messages(tag)`). */
 export interface CatalogueSource {
   messages(tag: string): Promise<Catalogue | undefined>;
 }

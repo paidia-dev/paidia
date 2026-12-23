@@ -1,7 +1,7 @@
 /**
  * What the page checks of a file it fetched before using it: the sha256 against the
  * manifest's (workers' files in the engine; the grammar, renderer modules and catalogues
- * in the catalogue, D51), and the HTTP status. Under a pin every file is checked: one with no
+ * in the package index, D51), and the HTTP status. Under a pin every file is checked: one with no
  * listed hash, or a page with nothing to check with, is refused.
  */
 import { PlaygroundError } from "../protocol/error.ts";

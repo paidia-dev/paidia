@@ -7,7 +7,7 @@
 
 import type { PreloadStage } from "../data/preload.ts";
 import type { StatesSource } from "../data/states.ts";
-import { type By, type CatalogView, siteSettings } from "../kernel/index.ts";
+import { type By, type PackageIndex, siteSettings } from "../kernel/index.ts";
 import { own } from "../protocol/freeze.ts";
 import type { OutputDecl, Range } from "../protocol/index.ts";
 import { array, formatIssues, type Issue, string } from "../protocol/schema.ts";
@@ -141,7 +141,7 @@ export interface PlaygroundCore extends EventTarget {
   /** Which outputs follow the code (`Live`); setting it produces what became live. */
   live: Live;
   /** The catalogue this playground's package comes from: its renderers, frames and messages. */
-  readonly catalog: CatalogView;
+  readonly packages: PackageIndex;
   /**
    * Changes the code in place. `provenance` says whose the edits are: `foreign`, a collaborator's
    * (the default), or `reader`, made for the reader. The offsets are into `code` as it reads now: a

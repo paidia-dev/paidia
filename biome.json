@@ -65,7 +65,7 @@
     },
     {
       "path": "./biome-plugins/no-message-parse.grit",
-      "includes": ["packages/kernel/**", "!packages/kernel/catalog.ts", "!**/*.test.ts"]
+      "includes": ["packages/kernel/**", "!packages/kernel/package-index.ts", "!**/*.test.ts"]
     },
     {
       "path": "./biome-plugins/no-second-copy.grit",

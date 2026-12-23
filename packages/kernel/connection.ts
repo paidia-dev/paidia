@@ -20,7 +20,7 @@
  *
  * `speak(locale)` gives the package's titles in another language (D205, `titles.ts`).
  *
- * The rest is in three groups: `package` (the catalogue's entry and what the reader downloads),
+ * The rest is in three groups: `package` (the package index's entry and what the reader downloads),
  * `admission` (the reader's admission of the document, alone) and `remote` (the site's remote and
  * the reader's agreement to send code there). Nothing in a connection is a port, a frame or a
  * window: those stay in closures here.
@@ -57,7 +57,7 @@ import {
   type Why,
   type WhyDocument,
 } from "./admit.ts";
-import type { CatalogEntry } from "./catalog.ts";
+import type { PackageEntry } from "./package-index.ts";
 import type { Autorun } from "../sandbox/switch.ts";
 import type { VariantOption } from "../data/variant.ts";
 import { canvasAllowed } from "./switches.ts";
@@ -137,8 +137,8 @@ export interface OpenOptions {
   follows?: Connection;
 }
 
-/** The package behind a connection: its entry in the catalogue, and what the reader downloads of it. */
-export interface PackageFacts extends Readonly<CatalogEntry> {
+/** The package behind a connection: its entry in the package index, and what the reader downloads of it. */
+export interface PackageFacts extends Readonly<PackageEntry> {
   /** The manifest with its titles in the language of the connection (`speak`): the one that a page reads. */
   readonly manifest: Manifest;
   /** The variant the reader would get, and its size in bytes with every role's workers. */

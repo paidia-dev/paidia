@@ -16,7 +16,7 @@ import {
   type Manifest,
   validate,
 } from "../protocol/index.ts";
-import type { CatalogEntry } from "./catalog.ts";
+import type { PackageEntry } from "./package-index.ts";
 import { pinOf } from "./config.ts";
 import { checkHash, httpError } from "./hash.ts";
 import type { TitleSources, TitlesFile } from "./titles.ts";
@@ -27,7 +27,7 @@ const kept = new WeakMap<Manifest, Map<string, Promise<L10nFile | undefined>>>()
 const warn = (name: string, message: string): void =>
   console.warn(`paidia: titles of ${name}: ${message}`);
 
-async function read(entry: CatalogEntry, file: TitlesFile): Promise<L10nFile> {
+async function read(entry: PackageEntry, file: TitlesFile): Promise<L10nFile> {
   const response = await fetch(file.url);
   if (!response.ok) throw httpError(file.url, response.status);
   const bytes = await response.arrayBuffer();
@@ -38,7 +38,7 @@ async function read(entry: CatalogEntry, file: TitlesFile): Promise<L10nFile> {
 }
 
 /** A file's titles, read once; none when it failed, and then the next ask tries again. */
-function titlesAt(entry: CatalogEntry, file: TitlesFile): Promise<L10nFile | undefined> {
+function titlesAt(entry: PackageEntry, file: TitlesFile): Promise<L10nFile | undefined> {
   const { manifest } = entry;
   const files = kept.get(manifest) ?? new Map<string, Promise<L10nFile | undefined>>();
   kept.set(manifest, files);
@@ -58,7 +58,7 @@ function titlesAt(entry: CatalogEntry, file: TitlesFile): Promise<L10nFile | und
 const told = new WeakSet<L10nFile>();
 
 export async function titledManifest(
-  entry: CatalogEntry,
+  entry: PackageEntry,
   { lang, files, site }: TitleSources,
 ): Promise<Manifest> {
   const { manifest } = entry;
@@ -72,6 +72,6 @@ export async function titledManifest(
   );
   const sound = own.flatMap(([tag, titles]) => (titles ? [[tag, titles] as const] : []));
   const clean = entry.provenance === "foreign" ? oneLine : undefined;
-  // Frozen to its leaves, as the catalogue's own is.
+  // Frozen to its leaves, as the package index's own is.
   return freeze(titledBy(manifest, filesFor([site, sound], lang), clean));
 }

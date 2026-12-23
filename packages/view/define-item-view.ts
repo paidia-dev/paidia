@@ -30,7 +30,7 @@
  * - `ctx` has the language id, the translator, the links to the document, the item's output and
  *   actions, and `feature(name)`: the frozen API of a feature the playground installed, as a
  *   built-in view has it (`ctx.feature("steps")?.inspect(ctx.output, item.id, tag)`); not the
- *   catalogue, a renderer, a port or a setting, and no way to lower a sandbox switch.
+ *   package index, a renderer, a port or a setting, and no way to lower a sandbox switch.
  */
 import type { Item, Schema } from "../protocol/index.ts";
 import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, MAX_VENDOR_KIND_LENGTH } from "../protocol/kinds.ts";

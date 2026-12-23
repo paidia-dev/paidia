@@ -5,16 +5,15 @@
  *   const pg = createPlayground({ language: "ocaml", code });
  *   await pg.run();
  *
- * The model needs a DOM only to show an editor (`attach()`); `catalog` reads
+ * The model needs a DOM only to show an editor (`attach()`); `packageIndex` reads
  * packages without starting an engine. Engines stay in the kernel (D111): a
  * model reaches one through its connection, a feature through its host's
  * `engine`, with the rows of `METHOD` (D137).
  */
 export {
   type By,
-  type Catalog,
-  type CatalogEntry,
-  catalog,
+  type PackageEntry,
+  packageIndex,
   configure,
   type ConfigureOptions,
   type Defaults,
@@ -33,7 +32,7 @@ export {
   type AutorunOption,
   type AutorunToken,
   type CanvasOption,
-  type CatalogView,
+  type PackageIndex,
   type MarkupOption,
   type NetworkOption,
   type ReaderToken,

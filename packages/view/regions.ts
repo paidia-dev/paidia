@@ -8,8 +8,8 @@
  *
  * A region's view has an item view's contract (D126): `view(host, ctx)` draws into `host`, an
  * element whose inside it owns, and returns `{ update(value), destroy() }`. Its `ctx` is an item
- * view's (`ViewContext`): the words, the package's id, the catalogue, a press of a control with the
- * reader's event, and a feature's API. No model, no connection, no setting.
+ * view's (`ViewContext`): the words, the package's id, the package index, a press of a control
+ * with the reader's event, and a feature's API. No model, no connection, no setting.
  */
 import { loadControl, pressControl } from "../core/controls/index.ts";
 import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
@@ -18,7 +18,7 @@ import type { FeatureApis } from "../core/model/feature.ts";
 import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
 import { askedBy } from "../core/runs.ts";
 import { share } from "../core/store.ts";
-import type { CatalogView } from "../kernel/index.ts";
+import type { PackageIndex } from "../kernel/index.ts";
 import type { SiblingFile } from "../data/notes.ts";
 import type { OutputDecl } from "../protocol/index.ts";
 import type { DrawnControl } from "./controls.ts";
@@ -68,7 +68,7 @@ export const asker = { asks: (_question: Question, _place: AskPlace | undefined)
 
 /** What a region's view reads of where it is drawn. Read at each `update`, never kept: they change. */
 export interface ViewContext {
-  readonly catalog: CatalogView;
+  readonly packages: PackageIndex;
   /** The id of the package. */
   readonly language: string | undefined;
   /** The words of the view's language now. */
@@ -294,8 +294,8 @@ export function regionContext(
   const key = keys.get(pg) ?? {};
   keys.set(pg, key);
   return {
-    get catalog() {
-      return pg.catalog;
+    get packages() {
+      return pg.packages;
     },
     get language() {
       return pg.language?.id;

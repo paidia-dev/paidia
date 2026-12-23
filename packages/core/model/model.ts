@@ -40,8 +40,8 @@ import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../da
 import type { StatesSource } from "../../data/states.ts";
 import {
   type By,
-  type CatalogView,
-  catalog,
+  type PackageIndex,
+  packageIndex,
   checkVariant,
   onConfigure,
 } from "../../kernel/index.ts";
@@ -188,7 +188,7 @@ export class Model extends EventTarget {
     const me: Parts = {
       model: this,
       options,
-      catalog: catalog(options.base),
+      packages: packageIndex(options.base),
       id: ++nextId,
       disposed: false,
       session: new SessionState(),
@@ -280,8 +280,8 @@ export class Model extends EventTarget {
     return this.#m.session.ready;
   }
 
-  get catalog(): CatalogView {
-    return this.#m.catalog;
+  get packages(): PackageIndex {
+    return this.#m.packages;
   }
 
   get language(): LanguageInfo | undefined {

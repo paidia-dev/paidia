@@ -30,7 +30,7 @@ import { frozenFeature } from "../../packages/view/item.ts";
 import {
   type CallOptions,
   type Calls,
-  catalog,
+  packageIndex,
   configure,
   drawInFrame,
   open,
@@ -535,7 +535,7 @@ const harness = {
       await new Promise<void>((asked) => {
         drawInFrame({
           container,
-          catalog: catalog("/"),
+          packages: packageIndex("/"),
           renderer: {
             module: "built-in",
             page: () => ({

@@ -13,7 +13,7 @@
  */
 import { refreshStyles, sheetOf } from "../core/styles.ts";
 import type { TABS_ATTRIBUTES } from "../data/attributes.ts";
-import { catalog } from "../kernel/index.ts";
+import { packageIndex } from "../kernel/index.ts";
 import { h, keyedList, set } from "../view/dom.ts";
 import css from "../view/group.css?raw";
 import { tabRow } from "../view/tab-row.ts";
@@ -161,7 +161,7 @@ class TabsImpl implements Implementation<Table>, TabsMembers {
     if (playground.getAttribute("label") || playground.getAttribute("data-pg-name")) return;
     this.#names.set(key, language);
     try {
-      const found = await catalog(playground.getAttribute("base") ?? undefined).find(language);
+      const found = await packageIndex(playground.getAttribute("base") ?? undefined).find(language);
       if (!found) return;
       this.#names.set(key, found.name);
       this.#draw();

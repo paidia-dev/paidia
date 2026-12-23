@@ -1,5 +1,5 @@
 /**
- * The catalog of a built directory (docs/plan.md D5, D12, D69): its index,
+ * The package index of a built directory (docs/plan.md D5, D12, D69): its index,
  * each package's manifest, its grammar as data (`grammar.ts`), renderers and the
  * frame documents, per base. A name (an id or an alias) is resolved to an id once, so a
  * package and its alias are one entry. Highlighting code and drawing items need only this
@@ -46,8 +46,8 @@ import { checkHash, httpError, sha256 } from "./hash.ts";
 export { configure, defaultBase, httpError };
 export type { Grammar };
 
-/** A package as the catalog knows it: its manifest and what draws its code. */
-export interface CatalogEntry {
+/** A package as the package index knows it: its manifest and what draws its code. */
+export interface PackageEntry {
   manifest: Manifest;
   /**
    * The sha256 (hex) of `manifest.json`, which names the build a remote must hold (D93):
@@ -76,11 +76,27 @@ export interface CatalogEntry {
   provenance: "site" | "foreign";
 }
 
-/** What item views need of a catalog. */
-export type CatalogView = Pick<
-  Catalog,
-  "language" | "renderer" | "rendererFrameSource" | "messages"
->;
+/**
+ * The packages of a built directory, by id or alias (`packageIndex(base)`, `pg.packages`): which
+ * there are (`index()`, `find(name)`), each one's manifest and grammar (`language(name)`), its
+ * renderers, and the translations of the interface that the directory holds (`messages(tag)`).
+ */
+export interface PackageIndex {
+  /** Where the packages are, resolved against the page on first use. */
+  readonly base: URL;
+  /** The packages this base offers, and those of the other directories whose names are new. */
+  index(): Promise<IndexPackage[]>;
+  /** The package for an id or alias, or undefined; the first directory's wins. */
+  find(name: string): Promise<IndexPackage | undefined>;
+  /** A package's manifest and grammar, loaded once per page. */
+  language(name: string): Promise<PackageEntry>;
+  /** The package's own renderer for an item kind, or undefined if it declares none or may not run it. */
+  renderer(language: PackageEntry, kind: string): Promise<Blob | undefined>;
+  /** The renderer frame as the page opens it (D13, D88). */
+  rendererFrameSource(): Promise<FrameSource>;
+  /** The message catalogue for a language tag, if the directory has one (D81), checked. */
+  messages(tag: string): Promise<Catalogue | undefined>;
+}
 
 /**
  * Whether the page lets a site package's own renderers run: answered by the renderers switch
@@ -101,7 +117,7 @@ export interface Directory {
   /** Whether the site named it (D115): its packages are `site`'s. */
   readonly site: boolean;
   /** Further directories of packages (D88): asked when this one lacks a name. */
-  readonly more: readonly Catalog[];
+  readonly more: readonly IndexReader[];
   /** Why nothing of it is read, if so (`unpinnedDefault`): every read fails with `integrity-required`. */
   readonly refused?: string | undefined;
 }
@@ -110,7 +126,7 @@ export interface Directory {
 interface Read extends Directory {
   index: Promise<DirectoryIndex> | undefined;
   /** Entries by package id. */
-  readonly entries: Map<string, Promise<CatalogEntry>>;
+  readonly entries: Map<string, Promise<PackageEntry>>;
   /** A name as given (an id or an alias) to the id it means, once found. */
   readonly ids: Map<string, string>;
   readonly renderers: Map<string, Promise<Blob>>;
@@ -121,14 +137,14 @@ interface Read extends Directory {
 const check = { load: () => import("./catalogue-check.ts") };
 
 /**
- * A catalogue whose facts of its directory `directory` gives (`catalog()`). It is asked at each
- * use: `configure` may set a pin or list the directory after the catalogue was made (a playground
- * above the site's script). Not a constructor parameter: the catalogue's public face takes its
- * base alone, and `new Catalog(base)` is a directory the site named.
+ * A reader whose facts of its directory `directory` gives (`packageIndex()`). It is asked at each
+ * use: `configure` may set a pin or list the directory after the reader was made (a playground
+ * above the site's script). Not a constructor parameter: the constructor takes its
+ * base alone, and `new IndexReader(base)` is a directory the site named.
  */
-export let directed: (base: string | URL, directory: () => Directory) => Catalog;
+export let directed: (base: string | URL, directory: () => Directory) => IndexReader;
 
-export class Catalog {
+export class IndexReader implements PackageIndex {
   readonly #baseInput: string | URL;
   #base: URL | undefined;
   #directory: () => Directory;
@@ -141,7 +157,7 @@ export class Catalog {
 
   static {
     directed = (base, directory) => {
-      const made = new Catalog(base);
+      const made = new IndexReader(base);
       made.#directory = directory;
       return made;
     };
@@ -185,7 +201,7 @@ export class Catalog {
   }
 
   /** The directory that has the name: this one, else the first of the others that does. */
-  async #owner(name: string): Promise<Catalog | undefined> {
+  async #owner(name: string): Promise<IndexReader | undefined> {
     if (await this.#own(name)) return this;
     for (const other of this.#read.more) if (await other.#own(name)) return other;
     return undefined;
@@ -268,7 +284,7 @@ export class Catalog {
    * The renderer module for an item kind, from a language's package (its
    * manifest's `renderers`), or undefined if it declares none.
    */
-  async renderer(language: CatalogEntry, kind: string): Promise<Blob | undefined> {
+  async renderer(language: PackageEntry, kind: string): Promise<Blob | undefined> {
     const entry = language.manifest.renderers?.find((r) => r.kind === kind);
     if (!entry) return undefined;
     // A package's own code runs in a document only if the site said so for it (D109 row 12), and
@@ -359,11 +375,11 @@ export class Catalog {
    * A package's entry, loaded once per page under its id: manifest and
    * grammar. A `Registry` adds the engine.
    */
-  language(name: string): Promise<CatalogEntry> {
+  language(name: string): Promise<PackageEntry> {
     return this.#settled((read) => this.#language(name, read));
   }
 
-  async #language(name: string, read: Read): Promise<CatalogEntry> {
+  async #language(name: string, read: Read): Promise<PackageEntry> {
     const id = await this.resolve(name);
     if (id === undefined) throw this.#notFound(name);
     const owner = (await this.#owner(name)) ?? this;
@@ -410,7 +426,7 @@ export class Catalog {
     };
   }
 
-  async #load(id: string, read: Read): Promise<CatalogEntry> {
+  async #load(id: string, read: Read): Promise<PackageEntry> {
     const { site, pin } = read;
     const index = await this.layout();
     const found = index.packages.find((p) => p.id === id);
@@ -429,7 +445,7 @@ export class Catalog {
     // A foreign package's grammar is never fetched: its code shows uncoloured (D109 row 9).
     const provenance = site ? "site" : "foreign";
     let source: Promise<GrammarSource> | undefined;
-    const entry: CatalogEntry = {
+    const entry: PackageEntry = {
       manifest,
       build: loaded.build,
       base,
@@ -456,7 +472,7 @@ export class Catalog {
   }
 }
 
-const catalogs = new Map<string, Catalog>();
+const indexes = new Map<string, IndexReader>();
 
 /**
  * The elements' own frame documents (D68, D88): the index of the page's default base, which
@@ -464,7 +480,7 @@ const catalogs = new Map<string, Catalog>();
  * `configure({ sources })`. A package's own index never names the frame its code runs in.
  */
 export async function releaseFrames(): Promise<Release> {
-  const own = catalog(defaultBase());
+  const own = indexReader(defaultBase());
   const root = new URL("index.json", own.base);
   try {
     return { index: await own.layout(), root };
@@ -480,16 +496,21 @@ export async function releaseFrames(): Promise<Release> {
 }
 
 /**
- * The page's catalog for `base` (default: `defaultBase()`): one per directory, shared. A
+ * The page's package index for `base` (default: `defaultBase()`): one per directory, shared. A
  * directory `configure({ sources })` lists (D88), compared as a resolved directory URL, never
- * by prefix, is the site's, and the first one's catalog also asks the others. The elements' own
+ * by prefix, is the site's, and the first one's package index also asks the others. The elements' own
  * directory is the site's too (D115), unless the loader gave the elements and it is on another
  * origin with no pin: then nothing of it is read (`unpinnedDefault`, D109 row 19). Any other is
  * foreign. `pinOf` says what each is fetched with.
  */
-export function catalog(base: string | URL = defaultBase()): Catalog {
+export function packageIndex(base: string | URL = defaultBase()): PackageIndex {
+  return indexReader(base);
+}
+
+/** The same with what only the kernel reads of it: the registry's, and each directory's `more`. */
+export function indexReader(base: string | URL = defaultBase()): IndexReader {
   const key = directoryOf(base);
-  let c = catalogs.get(key);
+  let c = indexes.get(key);
   if (!c) {
     c = directed(base, () => {
       const listed = [
@@ -500,11 +521,11 @@ export function catalog(base: string | URL = defaultBase()): Catalog {
       return {
         pin: pinOf(key),
         site: refused === undefined && (listed.includes(key) || key === directoryOf(defaultBase())),
-        more: others.map((directory) => catalog(directory)),
+        more: others.map((directory) => indexReader(directory)),
         refused,
       };
     });
-    catalogs.set(key, c);
+    indexes.set(key, c);
   }
   return c;
 }

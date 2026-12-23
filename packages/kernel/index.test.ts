@@ -11,7 +11,6 @@ const KERNEL_EXPORTS = [
   "RpcError",
   "SUPERSEDED",
   "canvasAllowed",
-  "catalog",
   "checkVariant",
   "configure",
   "defaultBase",
@@ -24,6 +23,7 @@ const KERNEL_EXPORTS = [
   "markupText",
   "onConfigure",
   "open",
+  "packageIndex",
   "prepareEngine",
   "pressBegan",
   "serve",
@@ -95,7 +95,7 @@ describe("the kernel's browser entry (D111)", () => {
     const missing = new Error("no index");
     kernel.drawInFrame({
       container: {} as HTMLElement,
-      catalog: { rendererFrameSource: () => Promise.reject(missing) },
+      packages: { rendererFrameSource: () => Promise.reject(missing) },
       renderer: { module: new Blob(), data: "" },
     });
     await vi.waitFor(() =>

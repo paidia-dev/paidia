@@ -10,7 +10,7 @@
  */
 import { openEscapeAt, parseAnsi, type Run, sgrAt } from "../protocol/ansi.ts";
 import type { Translator } from "../core/i18n.ts";
-import type { CatalogView } from "../kernel/index.ts";
+import type { PackageIndex } from "../kernel/index.ts";
 import type { Item, Range } from "../protocol/index.ts";
 import { blocksIn, type Entry, h, frame as nextFrame, set, setText } from "./dom.ts";
 import { siteViews } from "./site-views.ts";
@@ -19,7 +19,7 @@ import type { ItemView } from "./items/types.ts";
 
 /** What an item frame needs of where it is shown. Each is read at every update. */
 export interface ItemEnv {
-  catalog(): CatalogView;
+  packages(): PackageIndex;
   /** The id of the package that produced the items. */
   language(): string | undefined;
   /** Whether the items may come from foreign code or a foreign package (D115). */

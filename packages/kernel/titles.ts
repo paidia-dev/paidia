@@ -10,7 +10,7 @@
  */
 import { filesThatSpeak } from "../data/locale-chain.ts";
 import type { Manifest } from "../protocol/index.ts";
-import type { CatalogEntry } from "./catalog.ts";
+import type { PackageEntry } from "./package-index.ts";
 import { siteTitles } from "./config.ts";
 
 /** Where the titles of one language are. */
@@ -36,7 +36,7 @@ const reader = { load: () => import("./titles-read.ts") };
  * The files of a package that speak `lang`: of those that its directory lists (`paidia site --titles`
  * lays the site's titles over the package's and lists what it wrote), else of the manifest's own.
  */
-function filesOf({ manifest, index, root, base }: CatalogEntry, lang: string): TitlesFile[] {
+function filesOf({ manifest, index, root, base }: PackageEntry, lang: string): TitlesFile[] {
   const built = index.packages.find((one) => one.id === manifest.id)?.l10n;
   const files = filesThatSpeak(built ?? manifest.l10n ?? {}, lang).map(({ $lang, path, hash }) => ({
     $lang,
@@ -53,7 +53,7 @@ function filesOf({ manifest, index, root, base }: CatalogEntry, lang: string): T
  * package's go through `oneLine`, whatever language they are in, and the site's titles are never
  * for one: its id says nothing about whose it is (D109 row 9, D115).
  */
-export async function titled(entry: CatalogEntry, lang: string | undefined): Promise<Manifest> {
+export async function titled(entry: PackageEntry, lang: string | undefined): Promise<Manifest> {
   const { manifest } = entry;
   const foreign = entry.provenance === "foreign";
   const files = lang === undefined ? [] : filesOf(entry, lang);

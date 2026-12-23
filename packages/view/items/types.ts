@@ -6,14 +6,14 @@
  */
 import type { Translator } from "../../core/i18n.ts";
 import type { FeatureApis } from "../../core/model/feature.ts";
-import type { CatalogView } from "../../kernel/index.ts";
+import type { PackageIndex } from "../../kernel/index.ts";
 import type { Item } from "../../protocol/index.ts";
 import type { Entry } from "../dom.ts";
 import type { Linker } from "../linker.ts";
 
 /** What a view reads of where it is shown. Read at each `update`, never kept: they change. */
 export interface ItemCtx {
-  readonly catalog: CatalogView;
+  readonly packages: PackageIndex;
   /** The id of the package that produced the item: its renderers draw its own kinds. */
   readonly language: string | undefined;
   /**
@@ -71,7 +71,7 @@ export type ItemViewFactory = (
 ) => ItemView | Promise<ItemView>;
 
 /**
- * What a view the site wrote reads (D124): what a built-in view reads but the catalogue and
+ * What a view the site wrote reads (D124): what a built-in view reads but the package index and
  * whether the item is foreign (a site's view never sees a foreign item): the words, the links,
  * the item's output and actions, and the frozen API of a feature (D152). Nothing of the kernel.
  * Read at each `update`, never kept.

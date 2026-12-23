@@ -127,7 +127,7 @@ const view: ItemViewFactory = (host, first, ctx) => {
   }
 
   async function highlight(now: Code): Promise<void> {
-    const entry = await ctx.catalog.language(now.language).catch(() => undefined);
+    const entry = await ctx.packages.language(now.language).catch(() => undefined);
     if (!entry) return;
     const highlighterOf = await HIGHLIGHT.load();
     const highlighter = await highlighterOf(entry);

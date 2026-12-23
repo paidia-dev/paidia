@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Catalog, type CatalogEntry } from "./catalog.ts";
+import { IndexReader, type PackageEntry } from "./package-index.ts";
 import { configure } from "./config.ts";
-// The registry hands the catalog the renderers switch; a page that hands out renderers has one.
+// The registry hands the package index the renderers switch; a page that hands out renderers has one.
 import "./registry.ts";
 
 afterEach(() => {
@@ -24,36 +24,36 @@ describe("a package's renderer under sandbox.renderers (D109 row 12, D115)", () 
       },
       base: new URL("https://site.test/pg/toy/"),
       provenance,
-    }) as unknown as CatalogEntry;
-  const catalog = () => new Catalog("https://site.test/pg/");
+    }) as unknown as PackageEntry;
+  const packages = () => new IndexReader("https://site.test/pg/");
 
   it('is fetched and checked with renderers "package"', async () => {
     vi.stubGlobal("fetch", async () => new Response(module));
     configure({ sandbox: { renderers: "package" } });
-    expect(await (await catalog().renderer(await entry(), "x/y"))?.text()).toBe(module);
+    expect(await (await packages().renderer(await entry(), "x/y"))?.text()).toBe(module);
   });
 
   it("is never fetched at the default: the output shows its text instead", async () => {
     const fetched = vi.fn(async () => new Response(module));
     vi.stubGlobal("fetch", fetched);
-    expect(await catalog().renderer(await entry(), "x/y")).toBe(undefined);
+    expect(await packages().renderer(await entry(), "x/y")).toBe(undefined);
     expect(fetched).not.toHaveBeenCalled();
   });
 
   it("is fetched for a package the list names, and for no other", async () => {
     vi.stubGlobal("fetch", async () => new Response(module));
     configure({ sandbox: { renderers: ["toy"] } });
-    expect(await catalog().renderer(await entry(), "x/y")).toBeInstanceOf(Blob);
+    expect(await packages().renderer(await entry(), "x/y")).toBeInstanceOf(Blob);
     const other = await entry();
     other.manifest = { ...other.manifest, id: "other" };
-    expect(await catalog().renderer(other, "x/y")).toBe(undefined);
+    expect(await packages().renderer(other, "x/y")).toBe(undefined);
   });
 
   it('is never fetched for a foreign package, whatever "package" says', async () => {
     const fetched = vi.fn(async () => new Response(module));
     vi.stubGlobal("fetch", fetched);
     configure({ sandbox: { renderers: "package" } });
-    expect(await catalog().renderer(await entry("foreign"), "x/y")).toBe(undefined);
+    expect(await packages().renderer(await entry("foreign"), "x/y")).toBe(undefined);
     expect(fetched).not.toHaveBeenCalled();
   });
 });

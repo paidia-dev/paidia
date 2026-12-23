@@ -4,7 +4,7 @@
  * DOM of the pane's element, slotted into the pane where the item goes, so the site's own
  * stylesheet, and the framework component its wrapper mounts there, reach what the view draws.
  * The view gets a narrow context (the words, the links, the item's output and actions, a
- * feature's frozen API) and a frozen item the kernel checked; never the catalogue, a renderer or
+ * feature's frozen API) and a frozen item the kernel checked; never the package index, a renderer or
  * the kernel's settings. What the view
  * throws is said in the console and never breaks the pane: a view that cannot be made is drawn
  * the built-in way.
@@ -61,7 +61,7 @@ export function gate(item: Item, owned: boolean): { view: SiteView; item: Item }
 
 /**
  * What the site's view reads of `ctx`, read through at each access: a built-in view's context
- * without the catalogue and `foreign` (D124, D152).
+ * without the package index and `foreign` (D124, D152).
  */
 export function siteCtx(ctx: ItemCtx): SiteItemCtx {
   return {

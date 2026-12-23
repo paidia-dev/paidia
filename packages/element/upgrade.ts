@@ -26,7 +26,7 @@ import {
   type GLOBAL_CONTENT,
   type PlaygroundAttribute,
 } from "../data/attributes.ts";
-import { catalog, defaultBase } from "../kernel/index.ts";
+import { packageIndex, defaultBase } from "../kernel/index.ts";
 
 export const DEFAULT_SELECTOR = "pre > code[class*='language-']";
 
@@ -297,7 +297,7 @@ async function pass(selector: string, options: UpgradeOptions): Promise<HTMLElem
     options.known ??
     (async (language: string) => {
       try {
-        return (await catalog(options.base ?? defaultBase()).find(language)) !== undefined;
+        return (await packageIndex(options.base ?? defaultBase()).find(language)) !== undefined;
       } catch {
         return false;
       }

@@ -175,8 +175,16 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "sed -i -E 's/([A-Za-z_$][A-Za-z0-9_$]*)\\.highlighter\\b/highlighterOf(\\1)/g'": [
     ["entry.highlighter.tokenize(code)", "highlighterOf(entry).tokenize(code)"],
   ],
-  "sed -i 's/\\.registry\\b/.catalog/g'": [["pg.registry", "pg.catalog"]],
-  "sed -i 's/registry={/catalog={/g'": [["<ItemView registry={r} />", "<ItemView catalog={r} />"]],
+  "sed -i 's/\\.registry\\b/.packages/g'": [["pg.registry", "pg.packages"]],
+  "sed -i 's/registry={/packages={/g'": [
+    ["<ItemView registry={r} />", "<ItemView packages={r} />"],
+  ],
+  "s/\\bcatalog(/packageIndex(/g": [["catalog(base)", "packageIndex(base)"]],
+  "s/\\.catalog\\b/.packages/g": [["pg.catalog", "pg.packages"]],
+  "s/\\bCatalogView\\b/PackageIndex/g; s/\\bCatalogEntry\\b/PackageEntry/g": [
+    ["(c: CatalogView, e: CatalogEntry)", "(c: PackageIndex, e: PackageEntry)"],
+  ],
+  "s/\\bCatalog\\b/PackageIndex/g": [["let c: Catalog;", "let c: PackageIndex;"]],
   "sed -i 's/by: \"reader\"/by: event/g'": [['run(o, { by: "reader" })', "run(o, { by: event })"]],
   'sed -i \'s/renderers: "default"/renderers: "built-in"/\'': [
     ['renderers: "default"', 'renderers: "built-in"'],

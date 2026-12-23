@@ -60,7 +60,7 @@ export const download: Control = {
     }
     // Judged as the press is made: the files may take longer to come than a press is one.
     await saveFile(event, async () => {
-      const entry = await pg.catalog.language(language.id);
+      const entry = await pg.packages.language(language.id);
       if (entry.provenance === "foreign") throw new Error(`${language.id} is another site's`);
       const project = entry.manifest.project;
       // By path, the first of a name: the code, the page's files, the package's.

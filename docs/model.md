@@ -119,7 +119,7 @@ static code hands its lines to `attach(host, { lines })`. A feature's snapshot k
 declaring them on `FeatureSlices`, as its API on `FeatureApis`. The built-in item views read a
 feature's frozen API with `ctx.feature(name)` (D152), and name their item to it by `ctx.output`
 and the item's `id` (D95). A site's item view (`defineItemView`, below) gets the same but the
-catalogue and `foreign`, a `SiteItemCtx`: `language` (the package that produced the item),
+package index (`packages`) and `foreign`, a `SiteItemCtx`: `language` (the package that produced the item),
 `translator`, `linker`, `output`, the item's actions (`act`) and `feature(name)`, so a view of its
 own tags kind calls `ctx.feature("steps")?.inspect(ctx.output, item.id, tag)`.
 

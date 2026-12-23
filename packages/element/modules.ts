@@ -120,7 +120,7 @@ export const MODULES = {
   },
   playground: {
     holds:
-      "the model, the engine, frames, the catalogue, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region)",
+      "the model, the engine, frames, the package index, the plain-DOM view of `<paidia-playground>` (toolbar, tabs, a pane with its text and ANSI items and its item frames, the live region)",
     by: ["`<paidia-playground>`"],
     loads: "near",
     needs: ["define", "controls", "pane"],
@@ -175,7 +175,7 @@ export const MODULES = {
   },
   "item-host": {
     holds:
-      "what an item view is given (its catalogue, language, translator, linker, actions) and the table of item views: a row per kind the framework draws, with the loader of its chunk (D140)",
+      "what an item view is given (its package index, language, translator, linker, actions) and the table of item views: a row per kind the framework draws, with the loader of its chunk (D140)",
     by: ["an item of a kind the base pane does not draw"],
     loads: "item",
     needs: ["playground"],
@@ -1101,7 +1101,7 @@ export const MODULES = {
   },
   "sandbox-renderers": {
     holds:
-      "the `renderers` switch's page side (D119): which site packages' own renderers the catalogue hands out",
+      "the `renderers` switch's page side (D119): which site packages' own renderers the package index hands out",
     by: ["`configure({ sandbox: { renderers } })`, built by `paidia site --renderers`"],
     loads: "active",
     needs: ["playground"],

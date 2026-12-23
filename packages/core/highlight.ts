@@ -85,7 +85,7 @@ export class Highlighter {
   /**
    * A pattern becomes an expression from `compiled` (the grammars' compiled forms, built
    * at build time) or by `translate`; a grammar with patterns needs one of the two
-   * (the catalogue's entry carries it, `highlighterOf`; `loadTranslator()` gives the
+   * (the package index's entry carries it, `highlighterOf`; `loadTranslator()` gives the
    * translator). `strict` refuses a grammar with a rule that cannot become an expression
    * (the conformance kit); pages are forgiving and skip such rules (D121).
    */
@@ -240,7 +240,7 @@ export async function highlighterFrom(source: GrammarSource, id: string): Promis
 const made = new WeakMap<object, Promise<Highlighter>>();
 
 /**
- * The highlighter of a package the catalogue loaded, made on first use and kept with the
+ * The highlighter of a package the package index loaded, made on first use and kept with the
  * entry: the grammar is fetched now (`grammarSource`, checked against the manifest's hash),
  * and its patterns made into expressions.
  */

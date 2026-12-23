@@ -4,7 +4,7 @@
  * this directory gets it, a feature and a view least of all (it holds the kernel's connection).
  */
 
-import type { CatalogView } from "../../kernel/index.ts";
+import type { PackageIndex } from "../../kernel/index.ts";
 import type { DocumentState } from "./document.ts";
 import type { AttachState } from "./editor-attach.ts";
 import type { HostsState } from "./hosts.ts";
@@ -20,7 +20,7 @@ export interface Parts {
   /** The public object. A module calls a public member through it, so a subclass's override holds. */
   readonly model: Model;
   readonly options: PlaygroundOptions;
-  readonly catalog: CatalogView;
+  readonly packages: PackageIndex;
   readonly id: number;
   disposed: boolean;
   readonly session: SessionState;

@@ -38,7 +38,7 @@ import {
   union,
   unknown,
 } from "../protocol/schema.ts";
-import type { CatalogView } from "./catalog.ts";
+import type { PackageIndex } from "./package-index.ts";
 import { sink } from "./sink.ts";
 
 const height = object(
@@ -208,18 +208,18 @@ interface Common {
 }
 
 /**
- * Draws one item in a renderer frame appended to `container`, once the catalogue gives the
+ * Draws one item in a renderer frame appended to `container`, once the package index gives the
  * frame's document (served, or inline, D88).
  */
 export function drawInFrame(
-  options: Common & { catalog: Pick<CatalogView, "rendererFrameSource"> },
+  options: Common & { packages: Pick<PackageIndex, "rendererFrameSource"> },
 ): Drawing {
-  const { catalog, ...rest } = options;
+  const { packages, ...rest } = options;
   let drawn: Drawing | undefined;
   let closed = false;
   let latest: Links = { linked: [], marked: [] };
   const ready = async () => {
-    const frame = await catalog.rendererFrameSource();
+    const frame = await packages.rendererFrameSource();
     const fill = await documentOf(frame);
     if (closed) return;
     drawn = renderInFrame({ ...rest, fill });

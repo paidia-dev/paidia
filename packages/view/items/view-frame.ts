@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * An item the page cannot draw itself (`text/html`, or a package's own kind), drawn by its renderer
- * in a sandboxed frame (docs/plan.md D13, D126). The renderer comes from the catalogue, which hands
+ * in a sandboxed frame (docs/plan.md D13, D126). The renderer comes from the package index, which hands
  * one out only through the registry's gate (`useRendererGate`, fail-closed): this view asks it and
  * never goes around it. A drawn page has more to it, and stays while its text changes
  * (`drawn-page.ts`, D202); another item gets a new frame. A frame is not moved once it is in the
@@ -70,19 +70,19 @@ const view: ItemViewFactory = (host, _first, ctx): ItemView => {
     // package's renderer, whatever `renderers` says (D105, D109).
     const module = c.foreign
       ? undefined
-      : await c.catalog
+      : await c.packages
           .language(c.language ?? "")
-          .then((entry) => c.catalog.renderer(entry, item.kind))
+          .then((entry) => c.packages.renderer(entry, item.kind))
           .catch(() => undefined);
     if (destroyed || key !== mine) return;
     if (!module) {
       say(item, c.translator("needsRenderer", { kind: item.kind }));
       return;
     }
-    // The kernel opens the frame once the catalogue gives its document (D88, D111).
+    // The kernel opens the frame once the package index gives its document (D88, D111).
     drawing = drawInFrame({
       container: box,
-      catalog: c.catalog,
+      packages: c.packages,
       renderer: { module, data: item.data },
       title: c.title || t("outputsLabel"),
       // The frame's own words are in the view's language; a switch draws it again.

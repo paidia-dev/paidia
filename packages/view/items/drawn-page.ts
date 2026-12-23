@@ -80,7 +80,7 @@ export function drawPage(
 
   const drawing = drawInFrame({
     container,
-    catalog: ctx.catalog,
+    packages: ctx.packages,
     renderer: {
       module: "built-in",
       page: () => ({

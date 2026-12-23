@@ -46,8 +46,8 @@ export async function mountItemView(
     bands: () => outer()?.bands?.() ?? [],
   };
   const ctx: ItemCtx = {
-    get catalog() {
-      return env.catalog();
+    get packages() {
+      return env.packages();
     },
     get language() {
       return env.language();

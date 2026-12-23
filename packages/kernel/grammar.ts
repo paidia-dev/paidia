@@ -1,11 +1,11 @@
 /**
  * A package's grammar as data (docs/plan.md D9, D51, D111, D121): fetched from the package
- * when something first highlights, not before (`CatalogEntry.grammarSource`), checked against
+ * when something first highlights, not before (`PackageEntry.grammarSource`), checked against
  * the sha256 its manifest lists, and parsed as JSON, never run. A package with a compiled form
  * is read from that file alone, which holds the grammar.
  *
  * What turns its patterns into expressions is the highlighter's business, which lives outside
- * the kernel (`core/highlight.ts`): the catalogue carries no highlighter and no translator, so
+ * the kernel (`core/highlight.ts`): the package index carries no highlighter and no translator, so
  * a page that only resolves names loads none, and a page that never highlights fetches no
  * grammar.
  */

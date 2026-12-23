@@ -160,7 +160,7 @@ export function fakeLanguage(options: {
     for (const { value, close } of kept) close?.(value as never);
   });
   const entry = {
-    // Frozen to its leaves, as the catalog freezes what it validated.
+    // Frozen to its leaves, as the package index freezes what it validated.
     manifest: freeze(structuredClone(options.manifest)),
     base: new URL("https://example.test/pg/toy/"),
     root: new URL("https://example.test/pg/index.json"),

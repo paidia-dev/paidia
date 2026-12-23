@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { L10nFile, Manifest } from "../protocol/index.ts";
-import type { CatalogEntry } from "./catalog.ts";
+import type { PackageEntry } from "./package-index.ts";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 const file = (titles: L10nFile | object) => {
@@ -54,8 +54,8 @@ const entry = (
     root: new URL("https://site.example/pg/index.json"),
     base: new URL("https://site.example/pg/packages/toy/"),
     provenance,
-  }) as unknown as CatalogEntry;
-const says = async (of: CatalogEntry, lang?: string) => {
+  }) as unknown as PackageEntry;
+const says = async (of: PackageEntry, lang?: string) => {
   const { name, outputs } = await titled(of, lang);
   return [name, outputs[0]?.title];
 };

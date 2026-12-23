@@ -85,7 +85,7 @@ function show(box: HTMLElement, taken: TakenCanvas, alt: () => string, ctx: Item
   const t = ctx.translator;
   drawCanvas({
     container,
-    catalog: ctx.catalog,
+    packages: ctx.packages,
     asked,
     look: () => ({
       alt: alt(),

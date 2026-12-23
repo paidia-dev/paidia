@@ -164,7 +164,7 @@ async function bundle(output?: Output): Promise<Graph> {
         formats: ["es"],
       },
       rollupOptions: {
-        // A chunk that takes one name through the kernel's one entry (`configure`, `catalog`) gets
+        // A chunk that takes one name through the kernel's one entry (`configure`, `packageIndex`) gets
         // that module, not the engine.
         treeshake: { moduleSideEffects: hasSideEffects },
         // A file of a group exports to the others what they take from it.

@@ -14,6 +14,17 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `by: "remote"` of a feature's `host.document.onCode()`; `by: "host"` of `playground-change` for text that an editor extension brought from elsewhere | `by: "foreign"` for both | none |
 | `applyChanges(changes, { as: "reader" })` | `applyChanges(changes, { provenance: "reader" })`; without it the text is foreign, as before (`as: "host"` said that) | `s/{ as: "reader" }/{ provenance: "reader" }/g` |
 
+**The packages**
+
+A catalogue is a language's texts (`Catalogue`), and nothing else.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `catalog(base)` | `packageIndex(base)`: the packages that a built directory's `index.json` lists | `s/\bcatalog(/packageIndex(/g` |
+| `playground.catalog`, and `catalog` of an item view's context | `playground.packages`, `packages` | `s/\.catalog\b/.packages/g` |
+| the types `CatalogView` and `CatalogEntry` | `PackageIndex`, `PackageEntry` | `s/\bCatalogView\b/PackageIndex/g; s/\bCatalogEntry\b/PackageEntry/g` |
+| the class `Catalog`, exported as a type | the type `PackageIndex`, without `resolve()`, `idOf()` and `layout()`: `find(name)` gives a package's entry with its id | `s/\bCatalog\b/PackageIndex/g` |
+
 **Stop**
 
 | Before | Now | `sed` |
@@ -513,10 +524,10 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | the settings `configure` held could be changed through what the page read back | the page reads frozen snapshots; `configure` copies its argument (D105) | none |
 | with a loader on the page, a lazy import of a URL no chunk table listed went ahead unchecked | refused (`ChunkError`, code `integrity`) unless the URL is on the page's own origin (D88) | none |
 | a `<link rel="modulepreload">` of a CDN chunk beside `embed.js` or `defineFrom()` | the loader refuses to start unless the link carries the table's `integrity`; never preload a chunk yourself (D88) | none: remove the link |
-| `entry.highlighter` of a `CatalogEntry` (`catalog(base).language(name)`) | `highlighterOf(entry)` from `paidia/highlight`: the catalogue holds a call that fetches the grammar (`entry.grammarSource()`, D121), the highlighter is made on first use (D111); a promise since D121 (below) | `sed -i -E 's/([A-Za-z_$][A-Za-z0-9_$]*)\.highlighter\b/highlighterOf(\1)/g'` |
-| `Registry`, `registry()`, `Language` from `paidia/core`; `Registry`, `registry()` from `paidia/solid` | gone: engines stay in the kernel (D111); `catalog(base)` reads packages, a playground runs code | none |
-| `createPlayground({ registry })`, `pg.registry` | the option is gone (`base`, `scope` and `remote` choose the engine); `pg.catalog` is the catalogue | `sed -i 's/\.registry\b/.catalog/g'` (then remove a `registry` option by hand) |
-| the item views' `registry` prop (`ItemView`, `CodeItem`, `CustomItem` of `paidia/solid`) | `catalog`; the components are gone since D126 (above) | `sed -i 's/registry={/catalog={/g'` |
+| `entry.highlighter` of a `CatalogEntry` (now `PackageEntry`, from `packageIndex(base).language(name)`) | `highlighterOf(entry)` from `paidia/highlight`: the entry holds a call that fetches the grammar (`entry.grammarSource()`, D121), the highlighter is made on first use (D111); a promise since D121 (below) | `sed -i -E 's/([A-Za-z_$][A-Za-z0-9_$]*)\.highlighter\b/highlighterOf(\1)/g'` |
+| `Registry`, `registry()`, `Language` from `paidia/core`; `Registry`, `registry()` from `paidia/solid` | gone: engines stay in the kernel (D111); `packageIndex(base)` reads packages, a playground runs code | none |
+| `createPlayground({ registry })`, `pg.registry` | the option is gone (`base`, `scope` and `remote` choose the engine); `pg.packages` is the index of packages | `sed -i 's/\.registry\b/.packages/g'` (then remove a `registry` option by hand) |
+| the item views' `registry` prop (`ItemView`, `CodeItem`, `CustomItem` of `paidia/solid`) | `packages`; the components are gone since D126 (above) | `sed -i 's/registry={/packages={/g'` |
 | `run(output, { by: "reader" })`, `activate({ by: "reader" })`, `act(…, { by: "reader" })` | a `TypeError`: pass the event that caused the call, `{ by: event }` (or `"site"` for the site's own call). Only a trusted, recent, unused click, Enter, Space or Mod+Enter on a control that names the act counts (D115) | `sed -i 's/by: "reader"/by: event/g'` (then make sure `event` is the handler's) |
 | `{ remote: true }` in `run()` as the reader's consent to a remote | a `TypeError`: the notice's own button agrees, and `remote.allow(by)` takes the press (D115) | none: remove it |
 | a script's `element.click()`, `dispatchEvent(new MouseEvent("click"))` or a framework's test click on Run admitted a link's program | does not: only the browser's own press counts (D115) | none: drive the page with `paidia/testing` (`playground(page).run()`, or Playwright's `locator.click()`, which the browser makes trusted) |
@@ -531,7 +542,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `configure({ sandbox: { level: "frame" } })` (the only value the key took) | the key is gone: any `level` is an unknown key and throws a `TypeError` (D119) | delete the key |
 | a `configure({ sandbox })` after the first engine started was `sandbox-frozen` whatever it changed | a call may still make a switch stricter (a shorter `network` list, fewer `renderers`, `consent: "ask"`), and only a wider or changed one is `sandbox-frozen`; build the directory with the same stricter value, else the next engine is a `sandbox-mismatch` (D119) | none |
 | a package's grammar was translated on every page | `assemble` also writes `<name>.compiled.json` (manifest `grammar.compiled`: the grammar with its patterns translated, which a page reads in place of the grammar file) where it gives the same tokens; `lib.mkLanguage` does it when given `nodeModules = inputs.paidia.packages.${system}.node-modules`; a package without it is translated as before (D121) | add `nodeModules` |
-| `highlighterOf(entry)` from `paidia/highlight`, used as a value | returns a promise: the grammar is fetched when it is first asked for, not when the catalogue makes the entry; `entry.grammar` is the grammar's scope name (D121) | `(await highlighterOf(entry))` |
+| `highlighterOf(entry)` from `paidia/highlight`, used as a value | returns a promise: the grammar is fetched when it is first asked for, not when the package index makes the entry; `entry.grammar` is the grammar's scope name (D121) | `(await highlighterOf(entry))` |
 | the element's `code` property, `detail.code` of its `playground-change` (D118) | `value` (and `defaultValue`, the page's own text); the detail is `{ changes, value, by }`. The wrappers kept their `code` prop until D127 gave them `value` (above) | `sed -i 's/\.code\b/.value/g'` on the element's properties; `[code]` becomes `[value]` |
 | `sandbox.consent` defaulted to `"ask"` (D109, D118) | `"notice"`: the Run the framework draws reads "Run on *host*" and its press sends; your own button and `run()` still ask | set `consent: "ask"` to keep the question on every press |
 | the playground's toolbar and panes drawn by Solid; `paidia/solid`'s `<Playground>` inside the element (D118) | plain DOM in `packages/view`, all of it, rich views included (D126); `<Playground>` of `paidia/solid` is now the generated wrapper (D127) | none |

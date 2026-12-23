@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Catalog } from "./catalog.ts";
+import { IndexReader } from "./package-index.ts";
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
@@ -34,23 +34,23 @@ afterEach(() => vi.unstubAllGlobals());
 
 const text = 'export default {"$lang":"de","run":"Ausführen"};\n';
 
-describe("Catalog.messages", () => {
+describe("IndexReader.messages", () => {
   test("reads a listed catalogue as data, once, matching the tag in any case", async () => {
     const fetched = serve(
       { "/pg/messages/de.js": text },
       { messages: { de: { path: "messages/de.js", hash: sha(text) } } },
     );
-    const catalog = new Catalog("http://x.test/pg/");
-    expect(await catalog.messages("DE")).toEqual({ $lang: "de", run: "Ausführen" });
-    await catalog.messages("de");
+    const packages = new IndexReader("http://x.test/pg/");
+    expect(await packages.messages("DE")).toEqual({ $lang: "de", run: "Ausführen" });
+    await packages.messages("de");
     expect(fetched.filter((p) => p.endsWith("de.js"))).toHaveLength(1);
   });
 
   test("is undefined for a language the index does not list", async () => {
     serve({}, { messages: { de: { path: "messages/de.js", hash: sha(text) } } });
-    expect(await new Catalog("http://x.test/pg/").messages("fr")).toBeUndefined();
+    expect(await new IndexReader("http://x.test/pg/").messages("fr")).toBeUndefined();
     serve({}, {});
-    expect(await new Catalog("http://x.test/pg/").messages("de")).toBeUndefined();
+    expect(await new IndexReader("http://x.test/pg/").messages("de")).toBeUndefined();
   });
 
   test("refuses a file whose hash is not the listed one, and never runs it", async () => {
@@ -59,7 +59,7 @@ describe("Catalog.messages", () => {
       { "/pg/messages/de.js": tampered },
       { messages: { de: { path: "messages/de.js", hash: sha(text) } } },
     );
-    await expect(new Catalog("http://x.test/pg/").messages("de")).rejects.toThrow(/sha256/);
+    await expect(new IndexReader("http://x.test/pg/").messages("de")).rejects.toThrow(/sha256/);
     expect((globalThis as { __ran?: boolean }).__ran).toBeUndefined();
   });
 
@@ -74,9 +74,9 @@ describe("Catalog.messages", () => {
         },
       },
     );
-    const catalog = new Catalog("http://x.test/pg/");
-    await expect(catalog.messages("de")).rejects.toThrow(/nope: no such key/);
-    await expect(catalog.messages("fr")).rejects.toThrow(/HTTP 404/);
+    const packages = new IndexReader("http://x.test/pg/");
+    await expect(packages.messages("de")).rejects.toThrow(/nope: no such key/);
+    await expect(packages.messages("fr")).rejects.toThrow(/HTTP 404/);
   });
 
   test("refuses text that is not an export of JSON", async () => {
@@ -85,6 +85,6 @@ describe("Catalog.messages", () => {
       { "/pg/messages/de.js": code },
       { messages: { de: { path: "messages/de.js", hash: sha(code) } } },
     );
-    await expect(new Catalog("http://x.test/pg/").messages("de")).rejects.toThrow();
+    await expect(new IndexReader("http://x.test/pg/").messages("de")).rejects.toThrow();
   });
 });

@@ -91,13 +91,13 @@ describe("the site's item views (D124)", () => {
 });
 
 describe("a site's view's context (D124, D152)", () => {
-  it("reads the item's output and a feature's frozen API as a built-in view does, and nothing of the catalogue", () => {
+  it("reads the item's output and a feature's frozen API as a built-in view does, and nothing of the package index", () => {
     const steps = Object.freeze({ inspect: async () => null }) as unknown as StepsApi;
     const apis: Record<string, unknown> = { steps, open: { inspect: async () => null } };
     const playground = { installed: (name: string) => apis[name] };
     let output = "run";
     const ctx = {
-      catalog: {},
+      packages: {},
       language: "echo",
       foreign: false,
       translator: () => "",

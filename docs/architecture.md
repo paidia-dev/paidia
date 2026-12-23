@@ -38,7 +38,7 @@ section lists the narrower walls. A layer with no rule of its own keeps only the
 | `data` | pure data over the protocol, no DOM: fences, snapshots, items as Markdown and HTML, the catalogue, the attribute table; `@paidia/data` | `protocol` | D132, D139 |
 | `sandbox` | the security switches, a directory each, with their rules, page sides and Node sides | `protocol` (`switch.ts` also the types the kernel lends a switch) | D119, D134 |
 | `frame` | the sandbox frame's script, the worker's world, the renderer frame | `protocol`, `sandbox/frame/policy.ts`, `sandbox/network/policy.ts` | D5, D6, D13 |
-| `kernel` | the page's side of the sandbox: settings, the catalogue, engines, frames, admission, connections, the one HTML sink | `protocol`, `data`, `frame`, `sandbox`; never the model, the editor, the highlighter or the view | D108, D111 |
+| `kernel` | the page's side of the sandbox: settings, the package index, engines, frames, admission, connections, the one HTML sink | `protocol`, `data`, `frame`, `sandbox`; never the model, the editor, the highlighter or the view | D108, D111 |
 | `core` | the model, its features, the editor, the highlighter, the controls as data, translations | `protocol`, `data`, the kernel's entry | D108, D117, D137 |
 | `view` | the plain-DOM views: toolbar, panes, items, regions | `protocol`, `data`, the kernel's entry, `core` | D118, D126, D140 |
 | `element` | the custom elements (shells and implementations), `upgrade()`, the builds, the loader | `protocol`, `data`, the kernel's entry, `core`, `view` | D69, D110, D135 |
@@ -176,8 +176,8 @@ A site adds the same kinds of things from its own script, through public functio
    each module as a script with its hash, imports first, so each chunk is checked before it runs,
    whatever a CDN redirects; the build fails for an `import()` that is not guarded
    (`element/loader.ts`, D88, D151). `cdn/element/`, for a page's own origin, has neither.
-5. **The engine.** The catalogue (the index, a package's manifest, its grammar as data) loads
-   when a playground needs its language (`kernel/catalog.ts`). Until the first start the page
+5. **The engine.** The package index (`index.json`, a package's manifest, its grammar as data) loads
+   when a playground needs its language (`kernel/package-index.ts`). Until the first start the page
    holds the engine's handle (`kernel/engine/handle.ts`): Run's download, the documents' text,
    the handlers. On the reader's Run or Activate, once admitted, the engine's code loads as one
    chunk (`kernel/engine/start.ts`, D141; the pointer or the focus on Run fetches it a little

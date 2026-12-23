@@ -269,7 +269,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
       },
     );
     this.#line = line;
-    this.#messages.configure({ overrides: this.overrides, source: wanted.catalog });
+    this.#messages.configure({ overrides: this.overrides, source: wanted.packages });
     this.#messages.watch(frame);
     this.#stopMessages = this.#messages.subscribe(() => this.#redraw());
     this.#stopSize = watchSize(this.host, mount);
@@ -377,7 +377,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
 
   protected messagesChanged(): void {
     if (this.#given) this.#drawGiven();
-    else this.#messages.configure({ overrides: this.overrides, source: this.bound?.catalog });
+    else this.#messages.configure({ overrides: this.overrides, source: this.bound?.packages });
   }
 
   /**

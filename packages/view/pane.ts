@@ -217,7 +217,7 @@ export function createPane(options: PaneOptions): Pane {
   // An old output stays foreign after the site gave the playground other code (D115).
   const foreign = () => pg.foreign || drawn?.foreign === true;
   const env: ItemEnv = {
-    catalog: () => pg.catalog,
+    packages: () => pg.packages,
     language: () => pg.language?.id,
     foreign,
     translator: options.translator,

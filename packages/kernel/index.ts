@@ -1,7 +1,7 @@
 /**
  * The kernel's browser entry (docs/plan.md D111): the only file of `packages/kernel` that code
  * outside it imports (a lint rule holds it). It hands out the page's settings as frozen
- * snapshots, the catalogue, connections to engines, the renderer frame, the one HTML sink and
+ * snapshots, the package index, connections to engines, the renderer frame, the one HTML sink and
  * the errors. No port, frame, launcher or writable setting leaves it: `configure` is the one
  * way to set anything, and the engine stays behind a `Connection`.
  *
@@ -17,12 +17,11 @@ export {
   type WhyDocument,
 } from "./admit.ts";
 export {
-  type Catalog,
-  type CatalogEntry,
-  type CatalogView,
-  catalog,
+  type PackageEntry,
+  type PackageIndex,
+  packageIndex,
   type Grammar,
-} from "./catalog.ts";
+} from "./package-index.ts";
 export type { FrameSource } from "./frames.ts";
 export type {
   AutorunOption,
