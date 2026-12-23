@@ -275,6 +275,12 @@ export interface CallOptions {
    * when it settles; one row twice is a `TypeError`. They come before the handler `on()` set.
    */
   readonly during?: readonly Serving[];
+  /**
+   * For a run, called before the call settles: how many ms its worker had it, from its turn to its
+   * answer (D191). The workers' start, the runs before it and the time it waited for the reader
+   * are not in it.
+   */
+  readonly took?: (ms: number) => void;
 }
 
 /**

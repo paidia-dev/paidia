@@ -364,6 +364,26 @@ describe("what the peer sends", () => {
     await over;
   });
 
+  it("tells how long the worker had a run: from its turn, without the reader's time (D191)", async () => {
+    const { peer, asks } = rig({ host: ["input"] });
+    const took = vi.fn();
+    let type = (_: { text: string }) => {};
+    const typed = () => new Promise<{ text: string }>((give) => (type = give));
+    const during = [serve(input, typed)];
+    const [first, second] = [0, 1].map(() => peer.call(METHOD.produce, run, { took, during }));
+    vi.advanceTimersByTime(40);
+    peer.receive(success(first?.id as string, { status: "ok" }));
+    expect(took).toHaveBeenLastCalledWith(40);
+    vi.advanceTimersByTime(10);
+    await asks("playground/input", { request: second?.id });
+    await vi.advanceTimersByTimeAsync(200);
+    type({ text: "x" });
+    await vi.advanceTimersByTimeAsync(5);
+    peer.receive(success(second?.id as string, { status: "ok" }));
+    expect(took).toHaveBeenLastCalledWith(15);
+    expect(took).toHaveBeenCalledTimes(2);
+  });
+
   it("gives a run that computes a second after a stop, also behind one that waits and before one that was answered (D180)", () => {
     const { peer, says } = rig();
     const start = (options: object = {}) => {

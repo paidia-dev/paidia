@@ -183,7 +183,7 @@ export interface RunLimits {
 }
 
 /** What a connection says beside a call's parameters. */
-export type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "owner"> & {
+export type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "took" | "owner"> & {
   /**
    * Judges a check or a run in the turn it is sent, each time it is sent; it throws to refuse. What
    * the workers evaluate, and whose it is, may change between the call and the workers' start or

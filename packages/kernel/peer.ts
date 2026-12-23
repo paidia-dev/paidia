@@ -90,6 +90,8 @@ export interface Sending {
   readonly during?: readonly Serving[] | undefined;
   /** Sees each notification about this request before its handlers, and gives what they get. */
   readonly notified?: ((row: Method, params: unknown) => unknown) | undefined;
+  /** Told how long the worker had the request, in ms, once it answered: `CallOptions.took` (D191). */
+  readonly took?: ((ms: number) => void) | undefined;
   /** Who asks: for a message about this request, only their handlers and the engine's count. */
   readonly owner?: Owner | undefined;
   /**
@@ -199,6 +201,8 @@ class Clock {
   /** How long holds may still stop it, all together: the first hold's `ms`, spent as they stand. */
   #budget: number | undefined;
   #still = 0;
+  /** When it first began, later by all it stood still since. */
+  #from: number | undefined;
 
   constructor(ms: number | undefined, up: () => void) {
     this.#ms = ms;
@@ -214,9 +218,16 @@ class Clock {
     return this.#holds > 0;
   }
 
+  /** How long it has gone, without what it stood still; undefined before it began. */
+  get went(): number | undefined {
+    if (this.#from === undefined) return undefined;
+    return (this.held ? this.#still : performance.now()) - this.#from;
+  }
+
   begin(): void {
     if (this.#begun) return;
     this.#begun = true;
+    this.#from ??= performance.now();
     this.#run();
   }
 
@@ -266,8 +277,11 @@ class Clock {
       clearTimeout(most);
       if (!held) return;
       held = false;
-      if (--this.#holds === 0)
-        this.#budget = (this.#budget ?? 0) - (performance.now() - this.#still);
+      if (--this.#holds === 0) {
+        const stood = performance.now() - this.#still;
+        this.#budget = (this.#budget ?? 0) - stood;
+        if (this.#from !== undefined) this.#from += stood;
+      }
       this.#run();
     };
     const most = setTimeout(go, room);
@@ -626,7 +640,9 @@ export class Peer {
         const long = past(row as Method, read.value, more);
         // It answered: nothing to stop.
         if (long) return fail(long);
+        const { went } = clock;
         settle();
+        if (went !== undefined) options.took?.(went);
         resolve(read.value as R);
       },
     };
