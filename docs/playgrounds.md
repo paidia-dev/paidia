@@ -181,6 +181,35 @@ data-file="lib/util.h">` of a playground with the attribute `notes`, or in the p
 workers name `files`, and the editor's checks if they name `documentContext`: then code that uses a file
 is not marked for it, and going to the definition of a name from a file opens the file (D179).
 
+## Notes on lines
+
+What you have to say about one line of the code can stand at that line: a small number at its end, which
+opens the text (D206). In Markdown a comment line `// @note: …` under the line writes one
+([fences.md](fences.md#notes-in-your-own-words)). From a script, a note is a row of `notes`
+(`createPlayground()`, `update()`) or of the element's property `noteList`:
+
+```js
+createPlayground({
+  language: "my-language",
+  code: "let area = pi * r ** 2",
+  notes: [
+    {
+      kind: "note",
+      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 22 } },
+      text: "`**` binds **tighter** than `*`.",
+    },
+  ],
+});
+```
+
+- `range` is the text of the line that the note goes with: once a reader deletes that text, the note goes.
+  Lines and characters count from 0, and the number stands at the end of the line that the range starts on.
+- `part: "prelude"` or `"after"` puts the note on a line of that part, counted from the part's own first
+  line, while the part is shown.
+- One note is open at a time. Escape or a press elsewhere closes it, and the focus goes back to the number.
+- The text is Markdown, never HTML: it goes through the sanitizer that a language server's texts go
+  through.
+
 ## Cells that build on earlier cells
 
 A playground can build on earlier ones: `depends-on="defs helpers"` names the `id`s of

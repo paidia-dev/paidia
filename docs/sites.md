@@ -287,6 +287,8 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
 - **Hidden code.** `<template data-prelude>` (folded, shown on request) and
   `<template data-setup>` (never shown) go before the reader's code. `shown="prelude after"` shows the
   prelude and the text after the code, unfolded and read-only, in one block with it (D197).
+- **Notes on lines.** A number at the end of a line opens what you have to say about it, in Markdown
+  ([playgrounds.md](playgrounds.md#notes-on-lines), D206).
 - **Cells.** `depends-on="defs helpers"` builds on earlier playgrounds; `session` runs
   playgrounds in one live environment of the worker (D98).
 - **Exercises.** `<template data-tests>` holds hidden tests with a verdict for each, which Check runs; a page

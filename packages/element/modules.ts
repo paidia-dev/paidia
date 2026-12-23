@@ -635,6 +635,15 @@ export const MODULES = {
     entry: "core/features/notes.editor.ts",
     reach: "page",
   },
+  "notes-button": {
+    holds:
+      "an author's notes on lines (D206): the numbered button at a line's end on every rung, over the field on `plain`, on the parts fixed beside the code too; the text it opens; the list on paper; their look",
+    by: ["a playground with an author's note (`@note:`, or one of the kind `note`)"],
+    loads: "near",
+    needs: ["notes"],
+    entry: "core/features/notes.button.ts",
+    reach: "page",
+  },
   checks: {
     holds:
       "the `checks` feature (D193): what the page's tests came to, for the snapshot, the event and the state `passed`",

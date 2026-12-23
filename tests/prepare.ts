@@ -1398,6 +1398,41 @@ await writeFile(
     fixedRungs.map((rung) => fixedBlock(rung, rung)),
   ),
 );
+// An author's notes on lines (D206), per rung: on the prelude and the text after the code too, on a
+// line wider than a phone, on one that fills its row, and one of several lines; and the same page
+// without the script. The text after it asks for nothing: no language server answers these.
+const lineNotes = [
+  'echo "yours"',
+  "// @note: Where it **starts**: see [the docs](https://example.com/start).",
+  'echo "plain"',
+  `echo "${"wide ".repeat(16).trim()}"`,
+  "// @note: Too `wide` for a phone.",
+  "// @note:",
+  "// @note: A second paragraph, with <b>markup</b>.",
+].join("\n");
+const lineNotesBlock = (rung: string) =>
+  renderStatic(
+    {
+      language: "echo",
+      code: lineNotes,
+      attributes: { id: rung, editor: rung, tabs: "none" },
+      parts: {
+        prelude: 'echo "head"\n// @note: Given, before yours.\necho "neck"',
+        after: 'echo "tail"\n// @note: Given, after yours.',
+      },
+      shown: ["prelude", "after"],
+    },
+    { base: "/", notes: { comment: "//" } },
+  );
+for (const [name, script] of [
+  ["line-notes.html", true],
+  ["line-notes-static.html", false],
+] as const)
+  await writeFile(
+    join(out, name),
+    fixedPage("Playgrounds line notes test", script, fixedRungs.map(lineNotesBlock)),
+  );
+
 // Where the editor takes over from the drawn code, each followed by a paragraph that must not move:
 // the line numbers' width (9 and 10, 99 and 100 lines in all, the two fixed parts four of them), a
 // line that wraps and one that scrolls sideways.

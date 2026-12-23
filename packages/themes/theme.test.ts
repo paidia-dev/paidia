@@ -138,6 +138,10 @@ describe("presets", () => {
               }
             // The frame's own text and the tooltip's.
             expect(ratio(fg, over(fg, hex(page.bg), 0.06))).toBeGreaterThanOrEqual(preset.target);
+            // The number of a note on a line, and a link in its text.
+            expect(
+              ratio(hex(all["accent"] as string), hex(all["surface"] as string)),
+            ).toBeGreaterThanOrEqual(preset.target);
             // Run's text on the accent.
             expect(
               ratio(hex(all["accent"] as string), hex(all["accent-fg"] as string)),

@@ -285,7 +285,9 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 The notes (`notes`, D96) are no part: they are drawn inside the editor and the static code (but
 the row of files on `plain` and `none`, above). Their
 tokens restyle them: `--pg-info` the box's left border, `--pg-muted` its text and a file beside
-the code, `--pg-mark` the ground of the noted words.
+the code, `--pg-mark` the ground of the noted words. The number of an author's note (D206) is in
+`--pg-accent` on `--pg-surface`, the other way round while it is open, and its text has the look of the
+editor's tooltips (`--pg-tooltip-*`).
 
 A part can be styled from a state: `paidia-playground:state(running)::part(run) { … }`. A
 `<paidia-control>` has the states `disabled`, `busy`, `running`, `problem`, `unavailable` and `pressed`

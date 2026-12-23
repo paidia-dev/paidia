@@ -11,6 +11,7 @@
  *   whole note with its line's number (`CodeLines.describe`).
  * - **A highlight** is a range of the CSS Custom Highlight API (`::highlight(pg-note)`): the lines'
  *   nodes stay as they are. A browser without the API draws none.
+ * - **An author's note** (D206) is drawn by `notes.button.ts`.
  * - **A hidden span** is `CodeLines.hide()` over its lines: the core keeps them hidden while the
  *   document is not foreign, and shows them from the first edit that reaches them (D152).
  *
@@ -19,6 +20,7 @@
  */
 import type { CodeLines, Disposer, LinesContext } from "../model/feature.ts";
 import { addDefaultSheet } from "../styles.ts";
+import type { NotesOnLines } from "./notes.button.ts";
 import css from "./notes.css?raw";
 import type { NotesSide, PlacedNote } from "./notes.ts";
 
@@ -71,6 +73,8 @@ export function notesLines(side: NotesSide): (lines: CodeLines, context: LinesCo
     let ranges: Range[] = [];
     let boxes: HTMLElement[] = [];
     let said: Disposer[] = [];
+    /** The authors' notes on these lines, once what draws them is loaded (D206). */
+    let own: NotesOnLines | undefined;
     /** Takes away what was drawn on the lines: the boxes, the highlights and what was said. */
     const clear = () => {
       for (const unsay of said) unsay();
@@ -86,9 +90,10 @@ export function notesLines(side: NotesSide): (lines: CodeLines, context: LinesCo
       clear();
       const elements = lines.elements();
       const all = highlight();
-      for (const n of side.notes()) {
+      const notes = side.notes();
+      for (const n of notes) {
         const element = elements[n.start.line];
-        if (!element) continue;
+        if (!element || n.kind === "note") continue;
         if (n.kind === "highlight" && n.end.line === n.start.line && all) {
           const range = rangeIn(element, n.start.character, n.end.character);
           if (range) {
@@ -118,6 +123,8 @@ export function notesLines(side: NotesSide): (lines: CodeLines, context: LinesCo
           boxes.push(box);
         }
       }
+      own ??= side.buttons()?.on(lines, context);
+      own?.draw(notes.filter((n) => n.kind === "note"));
     };
     /** Hides the hidden spans again, then draws: after the feature said the notes changed. */
     const draw = () => {
@@ -143,6 +150,7 @@ export function notesLines(side: NotesSide): (lines: CodeLines, context: LinesCo
       offSide();
       for (const show of shown) show();
       shown = [];
+      own?.dispose();
       clear();
     };
   };

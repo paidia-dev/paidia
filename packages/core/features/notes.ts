@@ -8,6 +8,9 @@
  *   (`host.document.contribute`), the page's own: a run and the language server read the whole
  *   program, and the editor's lines stay the reader's. A worker that names `files` gets them as
  *   context; a file whose name is no relative path is left out.
+ * - **An author's notes** (`kind: "note"`, D206) are numbered once, over the code and the parts fixed
+ *   beside it, so a number stays its note's. What draws them on every rung is a chunk of its own
+ *   (`notes.button.ts`). Those on a fixed part stand whatever the code is: the part is the page's.
  * - **The drawing.** Each rung draws the notes through the feature's part: CodeMirror on `basic`
  *   and `full` (`notes.editor.ts`), the lines on `plain`, on `none` and on the static code until any
  *   editor is there (`notes.lines.ts`, in this chunk; D182). The files
@@ -23,6 +26,8 @@
  * The table loads it for a playground with `notes`, `after` or `files`; a page with none of them
  * downloads none of it.
  */
+import { SHOWN_PARTS, type ShownPart } from "../../data/attributes.ts";
+import { numbered } from "../../data/note-text.ts";
 import { checkFiles, checkNotes, type Note } from "../../data/notes.ts";
 import { isFilePath, type Position } from "../../protocol/index.ts";
 import { offsetAt } from "../../protocol/text.ts";
@@ -32,14 +37,15 @@ import { lineFeeds } from "../dedent.ts";
 import { reaches } from "../editor/lines.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
-import type { NotesKeys, PlaygroundOptions } from "../model/types.ts";
+import type { FixedParts, NotesKeys, PlaygroundOptions } from "../model/types.ts";
+import type { NoteButtons } from "./notes.button.ts";
 import { notesLines } from "./notes.lines.ts";
 
 /** What `feature("notes")` gives. */
 export interface NotesApi {
   /**
-   * The notes drawn now, in the reader's code: where the reader's edits moved them, a hover's text
-   * as the server last answered. None while the code is not the page's.
+   * The notes drawn now, in the reader's code: where edits moved them, a hover's text as the server
+   * last answered. While the code is not the page's, only the author's on the parts fixed beside it.
    */
   list(): readonly Note[];
   /** Asks the language server again for every hover note at its place; resolves when each answered. */
@@ -54,15 +60,19 @@ declare module "../model/feature.ts" {
 
 /** One note, placed in the reader's code, as a part draws it. */
 export interface PlacedNote {
-  readonly kind: "hover" | "completion" | "highlight" | "hidden";
+  readonly kind: "hover" | "completion" | "highlight" | "hidden" | "note";
   /**
-   * Its range in the reader's code, as lines (from 0) and columns; a box's is its caret. A hidden
-   * span's is its whole lines, without the line break after the last.
+   * Its range in the reader's code, or in `part`, as lines (from 0) and columns; a box's is its
+   * caret. A hidden span's is its whole lines, without the line break after the last.
    */
   readonly start: Position;
   readonly end: Position;
-  /** A box's text: a hover's answer, a completion's labels; none draws no box. */
+  /** A box's text: a hover's answer, a completion's labels; none draws no box. An author's, in Markdown. */
   readonly text?: string | undefined;
+  /** An author's note: its number, from 1. */
+  readonly n?: number | undefined;
+  /** An author's note on a part fixed beside the code (D197). */
+  readonly part?: ShownPart | undefined;
 }
 
 /** A file beside the reader's code: its path and text. */
@@ -77,6 +87,10 @@ export interface NotesSide {
   notes(): readonly PlacedNote[];
   /** The files beside the code. */
   files(): readonly NoteFile[];
+  /** The parts fixed beside the code (D197). */
+  fixed(): FixedParts;
+  /** What draws the authors' notes; none before it is loaded, and for a playground without one. */
+  buttons(): NoteButtons | undefined;
   /** A part that draws mounted: `draw` is called when the notes changed; the function returned when it goes. */
   mounted(draw: () => void): () => void;
 }
@@ -87,21 +101,29 @@ export const SETTLE_MS = 500;
 /** The feature's CodeMirror part: a chunk of its own, loaded with an editor on `basic` or `full`. */
 const CODEMIRROR = { load: () => import("./notes.editor.ts").then((m) => m.notesPart) };
 
-/** A note as the feature keeps it: offsets in the reader's code. */
+/** What draws the authors' notes (D206): a chunk of its own, for a playground that has one. */
+const BUTTONS = { load: () => import("./notes.button.ts") };
+
+/** A note as the feature keeps it: offsets in the reader's code, or in the text of `part`. */
 interface Kept {
   readonly kind: PlacedNote["kind"];
   readonly from: number;
   readonly to: number;
   readonly text?: string | undefined;
   readonly items?: string[] | undefined;
+  readonly n?: number | undefined;
+  readonly part?: ShownPart | undefined;
 }
 
-/** Where `at` is after `changes` (against the text before them): `assoc` says which side of an insertion. */
+/**
+ * Where `at` is after `changes` (against the text before them): `assoc` says which side of an
+ * insertion. A replacement that starts at `at` leaves it before the new text, as in the editor.
+ */
 function mapPos(at: number, changes: readonly TextChange[], assoc: -1 | 1): number {
   let shift = 0;
   for (const c of changes) {
     if (c.from > at || (c.from === at && c.to === at && assoc < 0)) break;
-    if (c.to > at) return c.from + shift + (assoc > 0 ? c.insert.length : 0);
+    if (c.to > at) return c.from + shift + (assoc > 0 && c.from < at ? c.insert.length : 0);
     shift += c.insert.length - (c.to - c.from);
   }
   return at + shift;
@@ -116,11 +138,29 @@ function changedBy(text: string, changes: readonly TextChange[]): string | undef
   }
 }
 
-/** The notes of `code` that can be drawn: in its range, a hidden span over whole lines. */
-function placed(code: string, notes: readonly Note[]): Kept[] {
+/** A note as the page gave it, an author's with its number. */
+type Given = Note & { readonly n?: number };
+
+/** The page's notes, the author's numbered in reading order (D206). */
+function numberedNotes(notes: readonly Note[]): Given[] {
+  const own = notes
+    .filter((note) => note.kind === "note")
+    .map((note) => ({ note, line: note.range.start.line, part: note.part }));
+  const numbers = new Map(numbered(own).map(({ note, n }) => [note.note, n]));
+  return notes.map((note) => {
+    const n = numbers.get(note);
+    return n === undefined ? note : { ...note, n };
+  });
+}
+
+/**
+ * The notes of `code`, the reader's or the text of `part`, that can be drawn: in its range, a hidden
+ * span over whole lines.
+ */
+function placed(code: string, notes: readonly Given[], part?: ShownPart): Kept[] {
   const kept: Kept[] = [];
   for (const n of notes) {
-    if (n.kind === "expect") continue;
+    if (n.kind === "expect" || n.part !== part || (part && n.kind !== "note")) continue;
     const from = offsetAt(code, n.range.start);
     const to = Math.max(from, offsetAt(code, n.range.end));
     if (n.kind === "hidden") {
@@ -133,14 +173,24 @@ function placed(code: string, notes: readonly Note[]): Kept[] {
       kept.push({ kind: "hidden", from, to: end });
     } else if (n.kind === "highlight") {
       if (to > from) kept.push({ kind: "highlight", from, to });
+    } else if (n.kind === "note") {
+      // On the line it starts on; one with no range of its own is on the rest of that line.
+      const feed = code.indexOf("\n", from);
+      const end = feed < 0 ? code.length : feed;
+      const till = to > from ? Math.min(to, end) : end;
+      if (till > from) kept.push({ kind: "note", from, to: till, text: n.text, n: n.n, part });
     } else kept.push({ kind: n.kind, from, to: from, text: n.text, items: n.items });
   }
   return kept;
 }
 
-/** The text a box shows: a hover's answer, a completion's labels. */
+/** The text a box shows: a hover's answer, a completion's labels; an author's note's own. */
 const textOf = (n: Kept): string | undefined =>
-  n.kind === "hover" ? n.text : n.kind === "completion" ? n.items?.join("  ") : undefined;
+  n.kind === "hover" || n.kind === "note"
+    ? n.text
+    : n.kind === "completion"
+      ? n.items?.join("  ")
+      : undefined;
 
 /**
  * The files beside the code that a run may send, checked by their schema (a list it refuses is
@@ -161,7 +211,7 @@ export const notes = coreFeature({
     const model = host.model;
     /** What the options gave, as last read: changed when one of them is another value. */
     let given: readonly unknown[] = [];
-    let source: Note[] = [];
+    let source: Given[] = [];
     let after: string | undefined;
     let files: NoteFile[] = [];
     /** When the text after the code or the files last changed, for the admission a press carries (D115). */
@@ -171,6 +221,7 @@ export const notes = coreFeature({
     let text = "";
     let ours = false;
     let foreign = model.foreign;
+    let { fixed } = model.snapshot;
     const drawers = new Set<() => void>();
     const redraw = () => {
       for (const draw of [...drawers]) draw();
@@ -194,7 +245,7 @@ export const notes = coreFeature({
           const from = mapPos(n.from, changes, 1);
           return { ...n, from, to: Math.max(from, mapPos(n.to, changes, -1)) };
         })
-        .filter((n) => n.kind !== "highlight" || n.to > n.from);
+        .filter((n) => (n.kind !== "highlight" && n.kind !== "note") || n.to > n.from);
       text = now;
     };
     /** Reads the options again; true when what they give changed. */
@@ -205,13 +256,40 @@ export const notes = coreFeature({
       const parts = [options.after, options.files];
       if (parts.some((v, i) => v !== given[i + 1])) since = performance.now();
       given = now;
-      source = options.notes === undefined ? [] : checkNotes(options.notes);
+      source = options.notes === undefined ? [] : numberedNotes(checkNotes(options.notes));
       after = options.after || undefined;
       files = filesOf(options);
       return true;
     };
     read();
     restart();
+
+    /** What draws the authors' notes, loaded for a playground that has one (D206). */
+    let buttons: NoteButtons | undefined;
+    let loading: Promise<void> | undefined;
+    let gone = false;
+    const buttonsReady = (): Promise<void> | undefined => {
+      if (source.some((n) => n.kind === "note"))
+        loading ??= BUTTONS.load().then(
+          (module) => {
+            if (gone) return;
+            buttons = new module.NoteButtons();
+            redraw();
+          },
+          (error: unknown) => console.error("an author's notes are not drawn:", error),
+        );
+      return loading;
+    };
+    host.onDispose(() => {
+      gone = true;
+      buttons?.dispose();
+    });
+    /** The author's notes on the parts fixed beside the code. */
+    const beside = (): { readonly note: Kept; readonly text: string }[] =>
+      SHOWN_PARTS.flatMap((part) => {
+        const { text } = fixed[part] ?? {};
+        return text === undefined ? [] : placed(text, source, part).map((note) => ({ note, text }));
+      });
     // The files in the snapshot: the `plain` and `none` rungs draw them in a region (D164).
     const slice = host.slice<Required<NotesKeys>>({ files });
 
@@ -238,6 +316,7 @@ export const notes = coreFeature({
     /** What follows a change `current()` found: the document is composed again, the parts draw. */
     const follow = (why: "options" | "code" | undefined) => {
       if (why === "options") {
+        void buttonsReady();
         contribution.invalidate();
         slice.set({ files });
       }
@@ -252,31 +331,36 @@ export const notes = coreFeature({
     const side: NotesSide = {
       notes: () => {
         reading();
-        return kept
-          .filter((n) => n.kind !== "hidden" || !foreign)
-          .map((n) => ({
-            kind: n.kind,
-            start: positionOf(text, n.from),
-            end: positionOf(text, n.to),
-            text: textOf(n),
-          }));
+        const own = kept.filter((n) => n.kind !== "hidden" || !foreign);
+        return [...own.map((note) => ({ note, text })), ...beside()].map(({ note, text }) => ({
+          kind: note.kind,
+          start: positionOf(text, note.from),
+          end: positionOf(text, note.to),
+          text: textOf(note),
+          n: note.n,
+          part: note.part,
+        }));
       },
       files: () => files,
+      fixed: () => fixed,
+      buttons: () => buttons,
       mounted: (draw) => {
         drawers.add(draw);
         return () => void drawers.delete(draw);
       },
     };
     host.editor.part({
-      codemirror: { load: () => CODEMIRROR.load().then((make) => make(side)) },
+      codemirror: {
+        load: () => Promise.all([CODEMIRROR.load(), buttonsReady()]).then(([make]) => make(side)),
+      },
       // In this chunk: every rung shows the static code first, with its notes (D182).
-      lines: { load: () => Promise.resolve(notesLines(side)) },
+      lines: { load: () => Promise.resolve(buttonsReady()).then(() => notesLines(side)) },
     });
 
     // Hover notes are asked again where they are now; the server's answer replaces the build's.
     let asking = 0;
     async function refresh(): Promise<void> {
-      if (!ours || model.snapshot.state.server !== "ready") return;
+      if (!ours || model.foreign || model.snapshot.state.server !== "ready") return;
       const serial = ++asking;
       const asked = text;
       const lsp = await model.feature("lsp");
@@ -302,11 +386,14 @@ export const notes = coreFeature({
     };
 
     host.document.onCode((change) => {
-      // An edit: the reader's, or one made for them or by the site (Format, a rename,
-      // `applyChanges(…, { as: "reader" })`, `insertText()`): the notes move with it (D157). By
-      // the edits as the editor made them: a diff of two texts only guesses them, and a line break
-      // typed before a hidden span is, to a diff, one typed at the span's start.
-      if (change.by === "reader" || change.changes !== undefined) {
+      // An edit: the reader's, one made for them or by the site (Format, a rename,
+      // `applyChanges(…, { as: "reader" })`, `insertText()`), or a collaborator's (D206): the notes
+      // move with it (D157). By the edits as the editor made them: a diff of two texts only guesses
+      // them, and a line break typed before a hidden span is, to a diff, one typed at the span's
+      // start. A collaborator's that replaces all of the text is another program.
+      const [first] = change.changes ?? [];
+      const whole = change.by === "remote" && first?.from === 0 && first.to === text.length;
+      if (change.by === "reader" || (change.changes !== undefined && !whole)) {
         if (change.changes !== undefined && changedBy(text, change.changes) === change.code)
           move(change.changes, change.code);
         // An editor that told no edits, or not these: by the texts.
@@ -328,8 +415,9 @@ export const notes = coreFeature({
     host.onDispose(
       model.subscribe(() => {
         follow(current());
-        if (model.foreign !== foreign) {
+        if (model.foreign !== foreign || model.snapshot.fixed !== fixed) {
           foreign = model.foreign;
+          fixed = model.snapshot.fixed;
           redraw();
         }
         const now = model.snapshot.state.server;
@@ -343,13 +431,15 @@ export const notes = coreFeature({
     return {
       list: () => {
         reading();
-        return kept.map((n) => {
+        return [...kept.map((note) => ({ note, text })), ...beside()].map(({ note: n, text }) => {
           const range = { start: positionOf(text, n.from), end: positionOf(text, n.to) };
-          return n.kind === "completion"
-            ? { kind: n.kind, range, items: [...(n.items ?? [])] }
-            : n.kind === "hover"
-              ? { kind: n.kind, range, ...(n.text === undefined ? {} : { text: n.text }) }
-              : { kind: n.kind, range };
+          if (n.kind === "completion") return { kind: n.kind, range, items: [...(n.items ?? [])] };
+          return {
+            kind: n.kind,
+            range,
+            ...(n.text === undefined ? {} : { text: n.text }),
+            ...(n.part === undefined ? {} : { part: n.part }),
+          };
         });
       },
       refresh,

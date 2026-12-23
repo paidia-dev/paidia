@@ -6,6 +6,8 @@
  * `notes.lines.ts` draws them on `plain`, on `none` and until this editor is there.
  *
  * - **A hover or a completion note** is a block widget after its line, its text set as text.
+ * - **An author's note** (D206) is a widget at the end of its line, its button (`notes.button.ts`); one
+ *   on a part fixed beside the code (D197) is at that part's line in the document.
  * - **A highlight** is a mark over its range.
  * - **A hidden span** is whole lines the reader does not see: a block replacement the cursor steps
  *   over (an atomic range). Spans that overlap or touch are drawn as one. No change is split or
@@ -42,11 +44,13 @@ import {
   ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
+import type { ShownPart } from "../../data/attributes.ts";
 import type { Position } from "../../protocol/index.ts";
 import { offsetOf, positionAt } from "../editor.ts";
 import type { EditorContext } from "../model/feature.ts";
 import { reaches } from "../editor/lines.ts";
 import { addDefaultSheet } from "../styles.ts";
+import type { NoteButtons } from "./notes.button.ts";
 import css from "./notes.css?raw";
 import type { NoteFile, NotesSide, PlacedNote } from "./notes.ts";
 
@@ -68,6 +72,30 @@ class Box extends WidgetType {
     box.setAttribute("role", "note");
     box.textContent = this.text;
     return box;
+  }
+}
+
+/** An author's note at the end of its line. */
+class NoteButton extends WidgetType {
+  readonly note: Held;
+  readonly buttons: NoteButtons;
+  constructor(note: Held, buttons: NoteButtons) {
+    super();
+    this.note = note;
+    this.buttons = buttons;
+  }
+  override eq(other: NoteButton): boolean {
+    return other.note.n === this.note.n && other.note.text === this.note.text;
+  }
+  toDOM(view: EditorView): HTMLElement {
+    return this.buttons.button(this.note, view.dom);
+  }
+  override destroy(dom: HTMLElement): void {
+    this.buttons.gone(dom, true);
+  }
+  // Its press, its keys and the text it opens are the reader's, not the editor's.
+  override ignoreEvent(): boolean {
+    return true;
   }
 }
 
@@ -118,6 +146,7 @@ interface Held {
   readonly from: number;
   readonly to: number;
   readonly text?: string | undefined;
+  readonly n?: number | undefined;
 }
 
 /** What the field keeps: the notes, the files, and what they draw. */
@@ -134,17 +163,32 @@ interface NotesValue {
 const codeStart = Facet.define<number, number>({ combine: (values) => values[0] ?? 0 });
 
 /**
- * The notes in the document's offsets, placed by line and character from the code's start, each
- * end clamped to its line: a note the code outgrew stays on its own line.
+ * Where a part fixed beside the code (D197) starts in the document: the prelude's lines end before
+ * the code, the text after it ends the document. None where the document does not hold it.
  */
-function held(doc: Text, start: number, notes: readonly PlacedNote[]): Held[] {
-  const first = positionAt(doc, start);
-  const at = (p: Position) =>
-    offsetOf(doc, {
-      line: first.line + p.line,
-      character: (p.line === 0 ? first.character : 0) + p.character,
-    });
-  return notes.map((n) => ({ kind: n.kind, from: at(n.start), to: at(n.end), text: n.text }));
+function partStart(doc: Text, code: number, part: ShownPart, side: NotesSide): number | undefined {
+  const text = side.fixed()[part]?.text;
+  if (text === undefined) return undefined;
+  const at = part === "prelude" ? code - text.length - 1 : doc.length - text.length;
+  return at >= 0 && doc.sliceString(at, at + text.length) === text ? at : undefined;
+}
+
+/**
+ * The notes in the document's offsets, placed by line and character from the start of the code or of
+ * their part, each end clamped to its line: a note the code outgrew stays on its own line.
+ */
+function held(doc: Text, code: number, side: NotesSide): Held[] {
+  return side.notes().flatMap((n) => {
+    const start = n.part ? partStart(doc, code, n.part, side) : code;
+    if (start === undefined) return [];
+    const first = positionAt(doc, start);
+    const at = (p: Position) =>
+      offsetOf(doc, {
+        line: first.line + p.line,
+        character: (p.line === 0 ? first.character : 0) + p.character,
+      });
+    return [{ kind: n.kind, from: at(n.start), to: at(n.end), text: n.text, n: n.n }];
+  });
 }
 
 /** What the notes draw: boxes, marks, the hidden spans, the files and the gutter's numbers. */
@@ -180,9 +224,16 @@ function drawn(state: EditorState, notes: readonly Held[], files: readonly NoteF
   const hiddenLines = spans.map(
     (s) => [doc.lineAt(s.from).number, doc.lineAt(s.to).number] as [number, number],
   );
+  const buttons = state.facet(sideOf)?.buttons();
   for (const n of notes) {
     if (n.kind === "hidden") continue;
-    if (n.kind === "highlight") {
+    if (n.kind === "note") {
+      // After a mark's label, as in the static view.
+      if (buttons && n.to > n.from) {
+        const at = doc.lineAt(n.from).to;
+        ranges.push(Decoration.widget({ widget: new NoteButton(n, buttons), side: 2 }).range(at));
+      }
+    } else if (n.kind === "highlight") {
       if (n.to > n.from) ranges.push(Decoration.mark({ class: "pg-note-hl" }).range(n.from, n.to));
     } else if (n.text) {
       const at = doc.lineAt(n.from).to;
@@ -232,14 +283,14 @@ function numbersAfter(
 /** The feature's side, which the field reads as it is made. */
 const sideOf = Facet.define<NotesSide, NotesSide | undefined>({ combine: (values) => values[0] });
 
-/** The notes and the files as the feature has them now: replaces what the field holds. */
-const setNotes = StateEffect.define<{ notes: readonly PlacedNote[]; files: readonly NoteFile[] }>();
+/** The field takes the notes and the files as the feature has them now. */
+const setNotes = StateEffect.define<null>();
 
 /** The feature's notes and files as they are now, the notes in the document's offsets. */
 const taken = (state: EditorState): Pick<NotesValue, "notes" | "files"> => {
   const side = state.facet(sideOf);
   return {
-    notes: side ? held(state.doc, state.facet(codeStart), side.notes()) : [],
+    notes: side ? held(state.doc, state.facet(codeStart), side) : [],
     files: side?.files() ?? [],
   };
 };
@@ -289,8 +340,7 @@ const field = StateField.define<NotesValue>({
     }
     for (const effect of tr.effects)
       if (effect.is(setNotes)) {
-        notes = held(tr.state.doc, tr.state.facet(codeStart), effect.value.notes);
-        files = effect.value.files;
+        ({ notes, files } = taken(tr.state));
         changed = true;
       }
     return changed ? drawn(tr.state, notes, files) : value;
@@ -301,6 +351,9 @@ const field = StateField.define<NotesValue>({
     lineNumberMarkers.from(f, (v) => v.numbers),
   ],
 });
+
+const sameNotes = (a: readonly Held[], b: readonly Held[]): boolean =>
+  a.length === b.length && a.every((n, i) => n.n === b[i]?.n && n.text === b[i]?.text);
 
 /**
  * The part for one playground's feature. Its field takes the feature's notes as it is made, when
@@ -314,14 +367,35 @@ export function notesPart(side: NotesSide): (context: EditorContext) => Extensio
     // The feature may say so while the editor updates: the notes are set after that update.
     const off = side.mounted(() =>
       queueMicrotask(() => {
-        if (!gone)
-          view.dispatch({ effects: setNotes.of({ notes: side.notes(), files: side.files() }) });
+        if (!gone) view.dispatch({ effects: setNotes.of(null) });
       }),
     );
+    // The authors' notes as a list below the editor, for paper (D206).
+    let listed: readonly Held[] = [];
+    let list: HTMLElement | undefined;
+    let unfollow: (() => void) | undefined;
+    const write = () => {
+      const buttons = side.buttons();
+      const now = view.state.field(field).notes.filter((n) => n.kind === "note" && n.to > n.from);
+      if (!buttons || (list && sameNotes(now, listed))) return;
+      listed = now;
+      list?.remove();
+      list = buttons.list(now, view.dom);
+      if (list) view.dom.after(list);
+      if (list) unfollow ??= buttons.follow(view.dom);
+    };
+    queueMicrotask(() => {
+      if (!gone) write();
+    });
     return {
+      update: (update) => {
+        if (update.startState.field(field, false) !== update.state.field(field)) write();
+      },
       destroy: () => {
         gone = true;
         off();
+        unfollow?.();
+        list?.remove();
       },
     };
   });

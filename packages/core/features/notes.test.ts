@@ -218,6 +218,41 @@ describe("the notes feature (D96)", () => {
     expect(api.list()).toEqual([]);
   }, 30000);
 
+  it("numbers an author's notes once, moves them by a collaborator's edits too, and keeps those of a fixed part (D206)", async () => {
+    const said = (line: number, length: number, text: string, part?: "prelude"): Note => ({
+      kind: "note",
+      range: { start: at(line, 0), end: at(line, length) },
+      text,
+      ...(part ? { part } : {}),
+    });
+    const page = siteEditor();
+    const model = echoModel({
+      code: "one\ntwo\nthree",
+      prelude: "given",
+      shown: ["prelude"],
+      notes: [said(2, 0, "C"), said(0, 3, "A"), said(0, 5, "P", "prelude"), said(1, 3, "B")],
+    });
+    const api = model.use(notes);
+    await model.attach({} as HTMLElement, { editor: page.make });
+    const lines = () => api.list().map((n) => `${n.text}${n.part ?? ""}@${n.range.start.line}`);
+    await vi.waitFor(() => expect(model.snapshot.fixed.prelude).toBeDefined());
+    expect(lines()).toEqual(["C@2", "A@0", "B@1", "Pprelude@0"]);
+    // Another writer's line above, then the text of a line taken out: its note goes, no other.
+    model.applyChanges([{ from: 0, to: 0, insert: "zero\n" }]);
+    expect(model.foreign).toBe(true);
+    expect(lines()).toEqual(["C@3", "A@1", "B@2", "Pprelude@0"]);
+    model.applyChanges([{ from: 5, to: 8, insert: "" }]);
+    expect(lines()).toEqual(["C@3", "B@2", "Pprelude@0"]);
+    // A line written anew keeps its note, as the editor keeps it.
+    model.applyChanges([{ from: 6, to: 9, insert: "2" }]);
+    expect(lines()).toEqual(["C@3", "B@2", "Pprelude@0"]);
+    // All of the text replaced is another program; the part is the page's still.
+    model.applyChanges([{ from: 0, to: model.code.length, insert: "one\ntwo" }]);
+    expect(lines()).toEqual(["Pprelude@0"]);
+    await model.reset();
+    expect(lines()).toEqual(["C@2", "A@0", "B@1", "Pprelude@0"]);
+  }, 30000);
+
   it("keeps the notes of a page's text with other line breaks, in an editor that has one kind", async () => {
     const page = siteEditor();
     const model = echoModel({

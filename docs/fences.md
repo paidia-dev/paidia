@@ -166,8 +166,10 @@ print(round(3.14159 * 4, 2))
 
 ## Notes
 
-Code can carry notes a build answers (D96): directives written in the language's own line comment
-(the manifest's `editor.comments.line`), here `//`. A directive line is not part of the code.
+Code can carry notes: directives written in the language's own line comment (the manifest's
+`editor.comments.line`), here `//`. A directive line is not part of the code. Some are answered by the
+language when the site builds (D96); `@note:` is what you have to say about a line (D206, "Notes in
+your own words" below).
 
 ```ts
 // @filename: lib.ts
@@ -182,6 +184,7 @@ const area = pi * 2 ** 2;
 |---|---|
 | `^?`, `^\|` | under the line above: the hover, or the five completions, at the caret's column |
 | `^^^` | highlights that many columns of the line above |
+| `@note: <text>` | your own words on the line above, in Markdown |
 | `---cut---`, `---cut-before---` | what is above is the setup: run and checked, not shown |
 | `---cut-after---` | what is below is hidden text after the code, run and checked after it |
 | `---cut-start---`, `---cut-end---` | the lines between are part of the code, not shown |
@@ -190,14 +193,13 @@ const area = pi * 2 ** 2;
 
 `parseNotation(text, comment)` of `@paidia/core/data` reads it into a `Notation`: the code without
 directive lines (hidden spans kept in it, as offsets), the setup, the text after, the
-`SiblingFile`s, the `NoteRequest`s (each a hover, completions or a highlight at a line and column
-of the code) and the
-expected errors. A directive it cannot follow throws a `NotationError` whose `line` is the line of
+`SiblingFile`s, the `NoteRequest`s (each a hover, completions, a highlight or your own note at a line
+and column of the code, or of the text after it) and the expected errors. A directive it cannot follow throws a `NotationError` whose `line` is the line of
 the source: a note with no line above it, past its end or on a hidden line, a span never closed, a path that is not
 relative, a file named twice, text before the first `@filename`. One text holds at most 16 files,
 256 notes, 64 hidden spans and 64 expected codes. A page carries the notes as a list of `Note`s:
-each a `NoteKind` (hover, completion, highlight, hidden, expect), a place in the code and, once a
-build answered it, its text (`text`, or a completion's labels in `items`). An `expect` note with
+each a `NoteKind` (hover, completion, highlight, hidden, expect, note), a place in the code and its
+text (`text`, or a completion's labels in `items`): a build's answer, or what you wrote. An `expect` note with
 `items` allows exactly those error codes; one without allows any (`@noErrors`).
 
 A fence's flag `notes` has its code read so where the site's build allows it (`allow: ["notes"]`,
@@ -239,6 +241,38 @@ left as it is. `--timeout <ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagn
 has no error. One that declares `checking` and says it has ranges left to check
 ([protocol.md](protocol.md), §5.2.1) is waited for until it has none, at most `--timeout`; the build
 fails if it is still checking then, unless the notes allow any error.
+
+### Notes in your own words
+
+`@note:` says something about the line above it. The reader sees a small number at the end of that line,
+which opens the text.
+
+```ts
+const area = pi * r ** 2;
+// @note: `**` is a power, and binds **tighter** than `*`.
+// @note:
+// @note: See [the operators](https://example.com/operators).
+print(area);
+```
+
+- **The text** is Markdown, drawn as a language server's hover is: the same sanitizer, and a link names the
+  host it opens. Lines that follow each other are one note, each a line of its text; an empty one starts a
+  paragraph. No code in it runs.
+- **The comment lines are not in the code**: the reader does not see, copy or run them, and an error names
+  the line that the reader sees.
+- **Numbers** go from top to bottom, through a prelude that is shown, the code and the text after it. A
+  number stays when another note goes.
+- **In a fixed part.** A part fence with the word `shown` (`prelude shown`, `after shown`) takes `@note:`
+  too, once its playground has `notes`. No other directive is read there. Text after the code takes one only
+  where it is shown.
+- **The reader's edits** move a note with its line. It goes when all the text of the line it was written on is
+  deleted, and comes back with Reset. Code from a link or the reader's own storage has no notes.
+- **Without a script, and in print**, the numbers stand at their lines and the texts are a numbered list below
+  the code, there with the Markdown as you wrote it, except that text between backticks is code.
+- **An error of the build** names the line: a note with no line above it, below an empty or a hidden line, or
+  with no text.
+
+`paidia pages` has nothing to answer in them and leaves them as they are.
 
 ## Tabs
 
@@ -298,7 +332,7 @@ integration passes neither (its `notes: true` gives `allow: ["notes"]`). Both ar
 | `start` | Decide when the playground gets ready: `edit` makes the reader's browser download and start the engine on the first edit, `focus` when the editor is focused, `run` (the default) only on Run. |
 | `live` | Name the outputs that run again after every change the reader types; the program itself only after their own press of Run. |
 | `session` | Join the site's session of that name (`session=nb`; letters, digits, `.`, `_` and `-`, up to 64): the playground runs in the environment the site's own playgrounds of that name share, and sees what they defined (D98). |
-| `notes` | Write notes in the code (the flag `notes`, "Notes" above): hide lines of the code a run evaluates, add hidden text after it and files beside it, and have the build answer hovers and completions (D96). |
+| `notes` | Write notes in the code (the flag `notes`, "Notes" above): hide lines of the code a run evaluates, add hidden text after it and files beside it, have the build answer hovers and completions (D96), and put notes in Markdown on lines (D206). |
 
 - `allow` adds to the default list above; it holds only the seven names of the table. `start` and
   `live` change when a reader's browser downloads an engine and runs code, `session` puts the
@@ -369,8 +403,8 @@ renderStatic(
 ```
 
 With `notes: { comment: "//" }` (the language's line comment) in the options, it reads the code's
-notes as a fence's flag `notes` does ("Notes", above); a directive it cannot follow, an empty
-comment, or a `diff` input is a `TypeError`. The option is the site's: nothing of `input` turns
+notes as a fence's flag `notes` does ("Notes", above), and the `@note:` lines of the parts in `shown`; a
+directive it cannot follow, an empty comment, or a `diff` input is a `TypeError`. The option is the site's: nothing of `input` turns
 notes on.
 
 `parts` (`prelude`, `setup`, `tests`, `stdin`, `expected`), `hints` (a list) and `solution` in the first argument

@@ -15,13 +15,20 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { applyTextChanges } from "../changes.ts";
 import type { NoteFile, NotesSide, PlacedNote } from "./notes.ts";
+import type { NoteButtons } from "./notes.button.ts";
 import { notesPart } from "./notes.editor.ts";
 
 const at = (line: number, character: number) => ({ line, character });
 
 /** A side that gives these notes, the code starting at `codeStart` of the document. */
 function start(doc: string, notes: readonly PlacedNote[], codeStart = 0, files: NoteFile[] = []) {
-  const side: NotesSide = { notes: () => notes, files: () => files, mounted: () => () => {} };
+  const side: NotesSide = {
+    notes: () => notes,
+    files: () => files,
+    mounted: () => () => {},
+    fixed: () => ({}),
+    buttons: () => undefined,
+  };
   const part = notesPart(side)({ codeStart, disabled: new Set(), rung: "basic" });
   return EditorState.create({ doc, extensions: part });
 }
@@ -36,16 +43,18 @@ const drawn = (state: EditorState): string[] => {
     for (const iter = set.iter(); iter.value; iter.next()) {
       const spec = iter.value.spec as {
         class?: string;
-        widget?: { kind?: string; text?: string; file?: NoteFile };
+        widget?: { kind?: string; text?: string; file?: NoteFile; note?: PlacedNote };
       };
       const widget = spec.widget;
       const what =
         spec.class ??
         (widget?.file
           ? `file:${widget.file.name}`
-          : widget
-            ? `${widget.kind}:${widget.text}`
-            : "hidden");
+          : widget?.note
+            ? `note:${widget.note.text}`
+            : widget
+              ? `${widget.kind}:${widget.text}`
+              : "hidden");
       out.push(`${what}@${iter.from}-${iter.to}`);
     }
   }
@@ -114,6 +123,42 @@ describe("the notes in the editor (D96)", () => {
       [{ name: "lib.toy", text: "lib" }],
     );
     expect(drawn(state)).toEqual(["file:lib.toy@6-6", "hover:t@10-10"]);
+  });
+
+  it("puts an author's note at the end of its line, on a fixed part too, and drops it with the text (D206)", () => {
+    const said = (
+      n: number,
+      line: number,
+      end: number,
+      part?: "prelude" | "after",
+    ): PlacedNote => ({
+      kind: "note",
+      start: at(line, 0),
+      end: at(line, end),
+      text: `n${n}`,
+      n,
+      part,
+    });
+    const doc = "setup\ngiven\nb\none\ntwo\nafter";
+    const part = (text: string) => ({ text, tokens: [] });
+    const side: NotesSide = {
+      notes: () => [said(2, 0, 3), said(1, 0, 5, "prelude"), said(3, 0, 5, "after")],
+      files: () => [],
+      mounted: () => () => {},
+      fixed: () => ({ prelude: part("given\nb"), after: part("after") }),
+      buttons: () => ({}) as NoteButtons,
+    };
+    const of = (codeStart: number) =>
+      notesPart(side)({ codeStart, disabled: new Set(), rung: "basic" });
+    let state = EditorState.create({ doc, extensions: of(14) });
+    expect(drawn(state)).toEqual(["note:n1@11-11", "note:n2@17-17", "note:n3@27-27"]);
+    // Text at the end of the line goes before the number; one whose text went goes with it.
+    state = made(state, { from: 17, insert: "!" }, "input.type");
+    expect(drawn(state)).toEqual(["note:n1@11-11", "note:n2@18-18", "note:n3@28-28"]);
+    state = made(state, { from: 14, to: 18 }, "delete");
+    expect(drawn(state)).toEqual(["note:n1@11-11", "note:n3@24-24"]);
+    // A document that does not hold the parts where the side has them draws none on them.
+    expect(drawn(EditorState.create({ doc: "one", extensions: of(0) }))).toEqual(["note:n2@3-3"]);
   });
 
   it("makes every change whole, whoever made it, and shows the hidden spans it touches: no other", () => {
@@ -359,7 +404,13 @@ describe("the notes in the editor (D96)", () => {
 
   it("keeps a span hidden through a change of the prefix, and takes the feature's notes again when the code's start moves", () => {
     const notes: PlacedNote[] = [{ kind: "hidden", start: at(0, 0), end: at(0, 3) }];
-    const side: NotesSide = { notes: () => notes, files: () => [], mounted: () => () => {} };
+    const side: NotesSide = {
+      notes: () => notes,
+      files: () => [],
+      mounted: () => () => {},
+      fixed: () => ({}),
+      buttons: () => undefined,
+    };
     const part = notesPart(side);
     const slot = new Compartment();
     const from = (codeStart: number) => part({ codeStart, disabled: new Set(), rung: "basic" });

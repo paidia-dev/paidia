@@ -2,7 +2,9 @@
  * Writes what `tokens.ts` generates: the defaults in `packages/view/playground.css` and
  * `marks.css`, the defaults and the token roles' colours in the editor's sheets (`editor.css`,
  * `editor/plain.css`, `editor/markers.css`, `editor/stepper.css`, docs/plan.md D138), in the marks'
- * on the static code (`features/marks.css`, D188) and in the static view's (`packages/element/static.css`), and the table in `docs/styling.md`.
+ * on the static code (`features/marks.css`, D188), in the notes' buttons
+ * (`features/notes.button.css`, D206) and in the static view's (`packages/element/static.css`), and
+ * the table in `docs/styling.md`.
  *
  *   node packages/core/tokens-gen.ts          check them
  *   node packages/core/tokens-gen.ts --write  rewrite them
@@ -132,6 +134,7 @@ if (import.meta.main) {
     ["packages/core/editor/markers.css", withHostDefaults],
     ["packages/core/editor/stepper.css", withHostDefaults],
     ["packages/core/features/marks.css", withHostDefaults],
+    ["packages/core/features/notes.button.css", withHostDefaults],
     ["packages/element/static.css", (css) => withHostDefaults(withRoles(css, "    "), "    ")],
     ["docs/styling.md", withReference],
   ];

@@ -104,8 +104,11 @@ export function marksLines(
         const says = `${t(WORD[type])}${label ? ` ${label}` : ""}: `;
         add(drawn("span", "pg-sr", says), first, first.firstChild);
         if (!label) continue;
-        // Before the line's feed, which starts the next row.
-        const feed = [...first.childNodes].find((node) => node.nodeValue === "\n") ?? null;
+        // Before the button of an author's note (D206) and the line's feed, which starts the next row.
+        const feed =
+          first.querySelector(":scope > .pg-line-note-button") ??
+          [...first.childNodes].find((node) => node.nodeValue === "\n") ??
+          null;
         const shown = drawn("span", "pg-marks-label", ` ${label}`);
         shown.setAttribute("aria-hidden", "true");
         add(shown, first, feed);

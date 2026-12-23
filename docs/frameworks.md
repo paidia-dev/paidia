@@ -37,7 +37,7 @@ not text (`messages`, `setup`, `prelude`, `tests`, `stdin`, `hints`, `solution`,
 element is defined. Each option the element alone reads from a `<template>` child is such a prop,
 and a set prop wins over the template: `setup`, `prelude`, `tests` (an exercise's; `onItems` gets what they came to as `checks`), `stdin` (the input text),
 `hints` and `solution` (an exercise's), `afterCode` (hidden text after the code; `after` is the DOM's own method), `files` (`{ name, text
-}[]`, beside the code) and `noteList` (a build's notes). The templates `data-after`, `data-file`
+}[]`, beside the code) and `noteList` (a build's notes, and your own on lines). The templates `data-after`, `data-file`
 and `data-notes` count only with the attribute `notes`; the props count without it. A prop set
 back to `undefined` leaves the last value on the element; pass `null` to clear it. The wrapper
 writes no `<template>` of its own; it loads the elements'
@@ -65,7 +65,8 @@ attribute and no HTML of its own, so a strict page policy holds.
 **So that nothing moves while a page loads**, link the static view's sheet in its head
 (`@paidia/core/static.css`, or `element/static.css` of the playgrounds directory): without it the
 server's HTML shows a bare `<pre>`, which grows when the element mounts. A playground with `noteList`
-still grows when it mounts, by a box below each note's line, and one with `files` when its editor
+still grows when it mounts, by a box below the line of each note that a build answered (your own on a
+line adds a number to it, and no height unless the line then wraps), and one with `files` when its editor
 arrives on `basic` and `full`, by a line per file above the code. With `editor="plain"` it keeps its height: a
 note takes none, and the row of files has its place from the first paint if the server's HTML holds
 each file, as a `<template data-file="lib.py">` child of a playground with the attribute `notes`. The
