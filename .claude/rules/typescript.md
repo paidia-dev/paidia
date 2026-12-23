@@ -125,6 +125,8 @@ A change adds no new case.
   the rows of `METHOD`, through `call`, `tell` and `on` of a connection. Its sender, admission,
   limits and schemas are read from the row. Two Biome plugins fail a comparison with a method's
   name (`no-method-compare.grit`) and a `JSON.parse` in the kernel (`no-message-parse.grit`).
+- **One door saves a file** (`docs/plan.md` D194). `saveFile(event, make)` (`packages/core/save.ts`)
+  asks for the reader's press, cleans the name and gives the browser bytes, never a type it would open.
 - **One HTML sink** (`docs/plan.md` D111). Markup becomes nodes only through the kernel's
   `toNodes`, or `linkTo` for a text and its URL (`packages/kernel/html.ts`; outside the kernel,
   from `htmlSink()`, which loads it);

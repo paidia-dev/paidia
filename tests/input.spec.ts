@@ -13,7 +13,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { assemble } from "../packages/build/assemble.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildFrames } from "../packages/frame/build.ts";
@@ -33,6 +33,7 @@ const PAGE = [
   '<paidia-control id="co" for="p" name="copy" output="run"></paidia-control>',
   '<paidia-control id="sv" for="p" name="acme.copied"></paidia-control>',
   '<div lang="en-XA"><paidia-playground id="xa" language="echo" base="/" toolbar="run copy"><pre><code>xa</code></pre></paidia-playground></div>',
+  '<paidia-playground id="beside" language="echo" base="/" notes toolbar="download"><pre><code>uses more</code></pre><template data-file="lib//more.echo">more</template><template data-file="README.txt">the page\'s</template></paidia-playground>',
   '<paidia-playground id="alien" language="echo" base="/chat/paidia/" toolbar="run copy download"><pre><code>alien</code></pre></paidia-playground>',
   '<paidia-playground id="only" language="echo" base="/" inputs="stdin"><pre><code>only</code></pre><template data-stdin>from the page</template></paidia-playground>',
   '<paidia-playground id="piped" language="echo" base="/"><pre><code>piped</code></pre><template data-stdin>|one</template></paidia-playground>',
@@ -72,6 +73,20 @@ const OFF = [
   '<paidia-playground id="off" language="echo" base="/" argv="--page" storage="local" storage-key="input-off" toolbar="run"><pre><code>hello</code></pre></paidia-playground>',
   "</main></body></html>",
 ].join("\n");
+
+/** The files of a store-only ZIP, by the names its directory lists. */
+async function unzipped(download: Download): Promise<Record<string, string>> {
+  const bytes = await readFile(await download.path());
+  const files: Record<string, string> = {};
+  for (let at = bytes.readUInt32LE(bytes.length - 6); bytes.readUInt32LE(at) === 0x02014b50; ) {
+    const length = bytes.readUInt16LE(at + 28);
+    const name = bytes.toString("utf8", at + 46, at + 46 + length);
+    const start = bytes.readUInt32LE(at + 42) + 30 + length;
+    files[name] = bytes.toString("latin1", start, start + bytes.readUInt32LE(at + 24));
+    at += 46 + length;
+  }
+  return files;
+}
 
 test("stdin, argv and options reach the run; copy and download act on a press, and a foreign package has no download", {
   tag: "@cross-browser",
@@ -279,6 +294,19 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     expect(text.startsWith("PK")).toBe(true);
     expect(text).toContain("hello");
     expect(text).toContain("README.txt");
+  });
+
+  await test.step("the files the page put beside the code are in it, in place of the package's of the same name (D194)", async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#beside").getByRole("button", { name: "Download", exact: true }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("echo.zip");
+    expect(await unzipped(download)).toEqual({
+      "echo.echo": "uses more",
+      "lib/more.echo": "more",
+      "README.txt": "the page's",
+    });
   });
 
   await test.step("`inputs` with a list shows only those kinds; a `stdin` template is the input's first text", async () => {

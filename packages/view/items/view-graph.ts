@@ -18,6 +18,7 @@ import {
   nodeLines,
 } from "../../core/graph.ts";
 import type { KindData } from "../../protocol/index.ts";
+import { saveFile } from "../../core/save.ts";
 import { addDefaultSheet } from "../../core/styles.ts";
 import { h, s, set, setText } from "../dom.ts";
 import { createLinks } from "./links.ts";
@@ -104,15 +105,10 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     set(box, "tabindex", wide && 0);
   };
 
-  save.addEventListener("click", () => {
-    if (!layout) return;
+  save.addEventListener("click", (event) => {
+    const laid = layout;
     // The file is one standalone SVG (`graphSvg`).
-    const url = URL.createObjectURL(new Blob([graphSvg(layout)], { type: "image/svg+xml" }));
-    const a = h("a", { href: url, download: "graph.svg" });
-    save.after(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (laid) void saveFile(event, () => ({ name: "graph.svg", data: graphSvg(laid) }));
   });
 
   function draw(laid: Layout): void {
