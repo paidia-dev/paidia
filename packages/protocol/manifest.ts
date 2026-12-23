@@ -25,7 +25,7 @@ import {
   tuple,
 } from "./schema.ts";
 import { featureList, featureName, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
-import { filePath, namedList, outputDecl, ownKind } from "./outputs.ts";
+import { filePath, namedList, outputDecl, ownKind, VERDICTS_KIND } from "./outputs.ts";
 import { MAX_GROUPS, MAX_PARTS, type OutputGroup, outputGroup, outputPart } from "./parts.ts";
 import { arrangementProblem } from "./parts-check.ts";
 
@@ -526,6 +526,24 @@ function stricter<T>(host: Schema<T>, keys: Record<string, Schema<unknown>>): Sc
   );
 }
 
+/**
+ * Why the outputs that answer a page's tests (`tests`, D193) cannot: one that Check does not start, or
+ * that gives no verdict. The first output is what a page shows first, so it is not one of them where
+ * there is another.
+ */
+function testsProblem({ outputs }: Manifest): string | undefined {
+  const tests = outputs.filter((o) => o.tests);
+  for (const o of tests) {
+    if (!o.triggers.includes("run"))
+      return `output ${o.id} answers tests, which a press starts: add run to its triggers`;
+    if (!o.kinds.includes(VERDICTS_KIND))
+      return `output ${o.id} answers tests, but its kinds do not list ${VERDICTS_KIND}`;
+  }
+  return outputs[0]?.tests && tests.length < outputs.length
+    ? `output ${outputs[0].id} answers a page's tests and is the first: a page shows the first output of a package first, with tests or without, so list another before it`
+    : undefined;
+}
+
 function authored(): Schema<Manifest> {
   const output = stricter(outputDecl, {
     parts: optional(array(outputPart, { maxItems: MAX_PARTS })),
@@ -541,7 +559,7 @@ function authored(): Schema<Manifest> {
         if (unknown !== undefined)
           return `worker ${w.id}: ${JSON.stringify(unknown)} is not a requirement (${REQUIREMENTS.join(", ")})`;
       }
-    return arrangementProblem(m);
+    return testsProblem(m) ?? arrangementProblem(m);
   });
 }
 

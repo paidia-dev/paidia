@@ -179,6 +179,9 @@ const raster = (name: string, signature: string) =>
         : "width and height go together: it has one without the other",
   );
 
+/** The kind of an item that answers tests: each by its name, whether it passed, and why not. */
+export const VERDICTS_KIND = "application/vnd.playground.verdicts+json";
+
 /** Every kind a host may know, and its data's shape. */
 export const KINDS = Object.freeze({
   "text/plain": string(),
@@ -218,9 +221,7 @@ export const KINDS = Object.freeze({
   "application/vnd.playground.diagnostics+json": array(diagnostic),
   /** The goals of a proof (D95): hypotheses over a conclusion, each text with its tags (`goals.ts`). */
   [GOALS_KIND]: goals,
-  "application/vnd.playground.verdicts+json": array(
-    object({ name: string(), ok: boolean(), message: optional(string()) }),
-  ),
+  [VERDICTS_KIND]: array(object({ name: string(), ok: boolean(), message: optional(string()) })),
   "image/svg+xml": string(),
   // The signatures in base64: PNG's eight bytes; JPEG's FF D8 FF; WebP's "RIFF", any size, "WEBP".
   "image/png": raster("PNG", "iVBORw0KGg[o-r]"),
@@ -312,6 +313,12 @@ export const outputDecl = refine(
      * keeps what it defined there for the next run of the same name.
      */
     session: optional(literal(true)),
+    /**
+     * The output answers the tests a page wrote for its exercise (D193): a verdict for each, from the
+     * context of the role `tests`. A page's Check runs it, and Run leaves it out. It gives none where
+     * the page wrote no tests.
+     */
+    tests: optional(literal(true)),
     /**
      * The output cut into parts a page can show apart (D174), as the package wrote them. A package's
      * parts take each of `kinds` once (`manifestSchema`), so that all of them together are the

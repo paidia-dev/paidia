@@ -697,9 +697,9 @@ sent, or a foreign change held back until the reader's press, is not one).
 
 | Field | Meaning |
 |---|---|
-| `id` | `[a-z][a-z0-9-]*`, at most 64 characters. By convention, `run` is the program's output and `check` is exercises' verdicts. |
+| `id` | `[a-z][a-z0-9-]*`, at most 64 characters. By convention, `run` is the program's output and `check` is exercises' verdicts (`tests`, below). |
 | `title` | the tab's label |
-| `triggers` | when the host asks for it; at least one. `run` (the Run button, which produces every output with this trigger, in order), `change` (after a pause in typing), `demand` (when the reader asks, such as a selection's tree). The table below says what each does. |
+| `triggers` | when the host asks for it; at least one. `run` (the Run button, which produces every output with this trigger but those with `tests`, in order), `change` (after a pause in typing), `demand` (when the reader asks, such as a selection's tree). The table below says what each does. |
 | `needs?` | for `demand`: `selection` or `position`, which is then sent as `range`. A manifest with `needs` and no `demand` trigger is refused. |
 | `timeoutMs?` | the host's limit (§4.4), from 100 to 600,000 ms |
 | `kinds` | the item kinds it may produce |
@@ -708,6 +708,7 @@ sent, or a foreign change held back until the reader's press, is not one).
 | `options?` | the reader's choices for this output, at most 8: `{ id, title, values: { id, title }[], default? }`. `values` has two to sixteen entries, ids `[a-z][a-z0-9-]*` (at most 32 characters), none twice; `default` is one of them (default: the first). The host shows each as a choice and sends the chosen value as `produce.options[id]` (§5.2); the worker gets the default when the host sends none. |
 | `follow?` | `"cursor"`, for an output with `needs`: while it is live, the host produces it again when the cursor rests, as for a demand output that moves. A host that does not know it produces on demand, as before. An output with `follow` and no `needs` is refused. |
 | `session?` | `true`: the output keeps a session, an environment that lasts from one run to the next while the page names it (a notebook's cells, a toplevel). The host sends `produce.session` only to such an output (§5.2). |
+| `tests?` | `true`: the output answers the page's tests (the context role `tests`, §5.2) with items of the verdicts kind (§5.3), which it lists in `kinds`. It has the trigger `run`. The host's Run leaves it out, and its Check produces every such output and nothing else (below). |
 | `parts?` | the output cut into parts a page can show apart, at most 16: `{ id, title, kinds, stream? }[]` (below) |
 
 **Parts and groups.** An output is one result of the package, whole on its own. Two more
@@ -744,6 +745,21 @@ groups: [{ id: "result", title: "Result", shows: ["check", "run"] }],
   or a `stream` it does not know, one past the limits) and shows the rest of the package; one that
   does not know `parts` or `groups` shows each output in its tab.
 
+**Tests.** An exercise is passed when every output with `tests` ended with the status `ok` and at
+least one verdict, and all its verdicts have `ok: true`. The rest is not passed: a run with no verdict (a
+program that ended before its tests, tests that hold none) as much as one with a verdict that is not
+`ok`. So:
+
+- Answer one verdict for each test, also for those a failure kept from running. A test the reader
+  has still to do something for is `ok: false` with a `message`; one that does not apply to their code is left out.
+- A program that does not compile, or that ends with an error before the tests, answers the status `error`.
+- A warning is a diagnostic, and changes no verdict.
+- Without tests in `context`, answer no verdict. The host does not ask such an output then, except by name.
+- Several outputs with `tests` are several demands, such as the result and the style.
+
+`assemble` refuses `tests` on an output without the trigger `run` or the verdicts kind, and on the first
+output where there are others: that one is what a playground shows, with tests or without.
+
 **What runs when.** An output is *live* when a tab shows it, a pane or a bound items element
 shows it, or the page's `live` setting names it (`all`: every `change` and `demand` output;
 default: those shown). Nothing is produced before the engine is ready, and no row below starts
@@ -751,7 +767,7 @@ it.
 
 | Triggers | The host produces the output |
 |---|---|
-| `run` | on Run (the button, Ctrl/⌘+Enter, a command, `run()`): all such outputs, in the manifest's order. Never produced before: "Press Run". |
+| `run` | on Run (the button, Ctrl/⌘+Enter, a command, `run()`): all such outputs, in the manifest's order. Never produced before: "Press Run". With `tests`, on Check in the same way, and not on Run. |
 | `change` | while live: 500 ms after the reader's edit (not the host's write), and once when it becomes live or the engine becomes ready while it is empty or stale. |
 | `demand` | once when it becomes live or the engine becomes ready while it is empty or stale; on its own Run, which says Refresh; on `run(id)`; on Run when no output of the package has `run`. After an edit it turns stale and waits: it may be costly. |
 | `run` with `change` or `demand` | both rows. |
@@ -1267,6 +1283,7 @@ none. Each later addition adds its row.
 | an example's files | manifest `examples[].files?` (§2) | declared | shows and runs the example's code alone | has none |
 | interrupt word | `self.playground.interrupt` (§4.4); `interrupt` in `variants[].features` (§3), beside `requires: ["threads"]` | declared, and only in an isolated frame; the worker feature `interrupt` says it too | gives no word: a computation that yields to nothing ends with a restart | declares none, gets none, is restarted as before |
 | parts and groups | `outputs[].parts?`, manifest `groups?`; their titles in the `l10n` files (§2, §5.1) | declared | ignores them: each output in its tab | declares none: each output is shown whole |
+| tests | `outputs[].tests?: true` (§5.1) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |

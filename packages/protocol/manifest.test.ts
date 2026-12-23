@@ -72,6 +72,24 @@ describe("manifest", () => {
     expect(check(m)).toBe("ok");
   });
 
+  it("holds an output that answers a page's tests to a press and to verdicts, and not first (D193)", () => {
+    const m = toyManifest() as Loose;
+    const kinds = ["application/vnd.playground.verdicts+json"];
+    const tests = { id: "check", title: "Tests", triggers: ["run"], kinds, tests: true };
+    const outputs = m.outputs;
+    const say = (...list: Loose[]) => check({ ...m, outputs: list });
+    expect(say(...outputs, tests)).toBe("ok");
+    expect(say(tests)).toBe("ok");
+    expect(say(tests, ...outputs)).toContain("list another before it");
+    expect(say(...outputs, { ...tests, triggers: ["demand"] })).toContain(
+      "add run to its triggers",
+    );
+    expect(say(...outputs, { ...tests, kinds: ["text/plain"] })).toContain("do not list");
+    expect(say(...outputs, { ...tests, tests: false })).toContain("tests");
+    // A page draws a package that a later version may allow.
+    expect(validate(hostManifestSchema, { ...m, outputs: [tests, ...outputs] }).ok).toBe(true);
+  });
+
   it("accepts an example's input, arguments and files (D177, D179)", () => {
     const m = toyManifest() as Loose;
     Object.assign(m.examples[0], {
