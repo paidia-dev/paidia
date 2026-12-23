@@ -568,6 +568,16 @@ msgstr "Passed:"
 msgid "failed"
 msgstr "Failed:"
 
+#. Before the value that a test expected, on the line above `got`: "Expected: 4".
+#, max-length:20
+msgid "expected"
+msgstr "Expected:"
+
+#. Before the value that came, on the line under `expected`: "Got: 0".
+#, max-length:20
+msgid "got"
+msgstr "Got:"
+
 #. The place of a message that is in the code shown before the reader's own.
 #, max-length:16
 msgid "prelude"

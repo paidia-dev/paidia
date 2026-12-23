@@ -218,7 +218,7 @@ name . PlaygroundOutput.compare	readonly compare: import("@angular/core").InputS
 name . PlaygroundOutput.controls	readonly controls: import("@angular/core").InputSignalWithTransform<boolean, unknown>;
 name . PlaygroundOutput.element	readonly element: PaidiaOutputElement;
 name . PlaygroundOutput.htmlFor	readonly htmlFor: import("@angular/core").InputSignal<string | undefined>;
-name . PlaygroundOutput.items	readonly items: import("@angular/core").InputSignal<{ kind: string; data: unknown; id?: string; source?: { start: { line: number; character: number; }; end: { line: number; character: number; }; }; tags?: { id: string; from: number; to: number; }[]; op?: "replace" | "append" | "clear"; ref?: string; actions?: { id: string; title: string; args?: unknown; }[]; }[] | null | undefined>;
+name . PlaygroundOutput.items	readonly items: import("@angular/core").InputSignal<{ kind: string; data: unknown; id?: string; source?: { start: { line: number; character: number; }; end: { line: number; character: number; }; }; text?: string; tags?: { id: string; from: number; to: number; }[]; op?: "replace" | "append" | "clear"; ref?: string; actions?: { id: string; title: string; args?: unknown; }[]; }[] | null | undefined>;
 name . PlaygroundOutput.language	readonly language: import("@angular/core").InputSignal<string | undefined>;
 name . PlaygroundOutput.layout	readonly layout: import("@angular/core").InputSignal<string | undefined>;
 name . PlaygroundOutput.load	readonly load: import("@angular/core").InputSignal<string | undefined>;

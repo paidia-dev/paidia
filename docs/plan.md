@@ -224,3 +224,6 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D206](decisions/D206.md). An author's notes on single lines: `@note:` (2026-12-23)
 - [D207](decisions/D207.md). A completion puts the cursor where one goes on, and Tab goes through the places (2026-12-23)
 - [D208](decisions/D208.md). A text that its language does not come out of is kept from it until it changes (2026-12-23)
+- [D209](decisions/D209.md). A host leaves out what it does not know, and only what depends on it (2026-12-23)
+- [D210](decisions/D210.md). The outputs are written once, and a run says what it runs once (2026-12-23)
+- [D211](decisions/D211.md). An item may carry a text that stands for it (2026-12-23)

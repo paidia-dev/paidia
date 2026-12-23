@@ -4,9 +4,7 @@
   "type": "object",
   "properties": {
     "manifest": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 1
+      "const": 1
     },
     "id": {
       "type": "string",
@@ -136,6 +134,25 @@
             "maxItems": 2
           }
         },
+        "quotes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\sA-Za-z0-9_]$"
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "indentAfter": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\S(.*\\S)?$",
+            "maxLength": 16
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
         "indentUnit": {
           "type": "string",
           "pattern": "^( {1,8}|\\t)$"
@@ -144,11 +161,6 @@
           "type": "string",
           "pattern": "^[^\\sA-Za-z0-9_]+$",
           "maxLength": 16
-        },
-        "module": {
-          "type": "string",
-          "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
-          "maxLength": 512
         }
       },
       "required": []
@@ -294,8 +306,9 @@
                 "requires": {
                   "type": "array",
                   "items": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z][A-Za-z0-9]{0,31}$"
+                    "enum": [
+                      "threads"
+                    ]
                   },
                   "maxItems": 8,
                   "uniqueItems": true
@@ -508,7 +521,9 @@
             "maxItems": 8
           },
           "follow": {
-            "const": "cursor"
+            "enum": [
+              "cursor"
+            ]
           },
           "session": {
             "const": true
@@ -639,17 +654,21 @@
             "maxLength": 512
           },
           "expected": {
-            "type": "string",
-            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
-            "maxLength": 512
-          },
-          "expectedOutputs": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string",
-              "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
-              "maxLength": 512
-            }
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
+                "maxLength": 512
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9._@+-]+(?:\\/[A-Za-z0-9._@+-]+)*$",
+                  "maxLength": 512
+                }
+              }
+            ]
           },
           "status": {
             "enum": [
@@ -817,7 +836,6 @@
     "id",
     "name",
     "version",
-    "aliases",
     "extensions",
     "grammar",
     "workers",

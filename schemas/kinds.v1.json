@@ -551,6 +551,12 @@
           },
           "message": {
             "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "got": {
+            "type": "string"
           }
         },
         "required": [
@@ -625,6 +631,9 @@
                       "maxLength": 128
                     },
                     "data": {},
+                    "text": {
+                      "type": "string"
+                    },
                     "source": {
                       "type": "object",
                       "properties": {

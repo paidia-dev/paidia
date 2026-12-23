@@ -92,6 +92,7 @@ catalogue exampleN	key
 catalogue examples	key
 catalogue expand	key
 catalogue expandLeave	key
+catalogue expected	key
 catalogue failed	key
 catalogue fileFromOutside	key
 catalogue filesLabel	key
@@ -101,6 +102,7 @@ catalogue fixedBefore	key
 catalogue format	key
 catalogue goToDefinition	key
 catalogue goalN	key
+catalogue got	key
 catalogue graphLabel_one	key
 catalogue graphLabel_other	key
 catalogue hint	key

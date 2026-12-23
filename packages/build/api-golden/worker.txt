@@ -1,5 +1,5 @@
 export .	{"types":"./index.d.ts","default":"./index.js"}
-name . ActionContext	interface ActionContext extends Omit<ProduceContext, "trigger" | "range" | "context" | "files" | "after" | "firstLine" | "stdin" | "argv" | "options" | "session" | "input" | "canvas"> { }
+name . ActionContext	interface ActionContext extends Omit<ProduceContext, "trigger" | "range" | "tests" | "after" | "stdin" | "argv" | "options" | "session" | "input" | "canvas"> { }
 name . ActionContext.action	action: string;
 name . ActionContext.args	args: unknown;
 name . ActionContext.item	item: string;
@@ -38,8 +38,6 @@ name . CompletionItem.sortText	sortText?: string;
 name . CompletionItem.textEdit	textEdit?: {};
 name . CompletionItem.textEdit.newText	newText: string;
 name . CompletionItem.textEdit.range	range: Range;
-name . ContextFile	interface ContextFile extends WireContextFile { }
-name . ContextFile.role	role: Exclude<WireContextFile["role"], "document">;
 name . Diagnostic	interface Diagnostic { }
 name . Diagnostic.code	code?: string | number;
 name . Diagnostic.message	message: string;
@@ -79,14 +77,9 @@ name . ProduceContext.after	after?: string;
 name . ProduceContext.args	args?: unknown;
 name . ProduceContext.argv	argv?: string[];
 name . ProduceContext.canvas	canvas(options: CanvasOptions): Promise<Canvas | undefined>;
-name . ProduceContext.context	context: ContextFile[];
 name . ProduceContext.document	document: Document;
 name . ProduceContext.emit	emit(items: Item[]): boolean;
 name . ProduceContext.file	file(name: string, content: string | ArrayBuffer | Uint8Array): boolean;
-name . ProduceContext.files	files: {}[];
-name . ProduceContext.files.name	name: string;
-name . ProduceContext.files.text	text: string;
-name . ProduceContext.firstLine	firstLine: number;
 name . ProduceContext.host	host: HostInfo;
 name . ProduceContext.input	input(prompt?: string): Promise<string | null>;
 name . ProduceContext.options	options: Record<string, string>;
@@ -96,6 +89,7 @@ name . ProduceContext.session	session?: string;
 name . ProduceContext.signal	signal: AbortSignal;
 name . ProduceContext.stdin	stdin?: string;
 name . ProduceContext.step	step(name: string): void;
+name . ProduceContext.tests	tests?: string;
 name . ProduceContext.trigger	trigger: Trigger;
 name . Produced	type Produced = Status | { status: Status; items?: Item[]; };
 name . RpcError	class RpcError extends Error { }
@@ -109,14 +103,13 @@ name . Server.completion	completion?(document: Document, position: Position): Co
 name . Server.diagnose	diagnose?(document: Document): Diagnostic[] | Promise<Diagnostic[]>;
 name . Server.features	features?: string[];
 name . Server.hover	hover?(document: Document, position: Position): string | null | Promise<string | null>;
-name . Server.inTurn	inTurn?: readonly string[];
 name . Server.inspect	inspect?(ctx: InspectContext): InspectResult | null | Promise<InspectResult | null>;
 name . Server.name	name: string;
-name . Server.outputs	outputs?: OutputDecl[];
 name . Server.produce	produce?: Record<string, (ctx: ProduceContext) => Produced | Promise<Produced>>;
 name . Server.release	release?(refs: string[], sessions: string[]): void;
 name . Server.requests	requests?: Record<string, (params: unknown, signal: AbortSignal, document: Document | undefined) => unknown>;
 name . Server.reset	reset?(session?: string): void | Promise<void>;
+name . Server.sideBySide	sideBySide?: readonly string[];
 name . Server.step	step?(ctx: StepContext): Position | Promise<Position>;
 name . Server.version	version?: string;
 name . Server.viewRange	viewRange?(document: Document, range: Range): void;

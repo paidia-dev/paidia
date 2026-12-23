@@ -324,9 +324,6 @@
                   }
                 },
                 "required": []
-              },
-              "warm": {
-                "type": "boolean"
               }
             },
             "required": [
