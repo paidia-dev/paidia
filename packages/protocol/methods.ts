@@ -130,6 +130,11 @@ export interface Method<P = unknown, R = unknown> {
    * connection of that document.
    */
   document?(params: NoInfer<P>): string;
+  /**
+   * In place of `document`: the `uri` of its parameters is a file of the server's own, such as a
+   * library's. Its schema refuses the URI of a document.
+   */
+  readonly serverFile?: true;
   readonly limits?: Limits;
   readonly params: Schema<P>;
   /** A request's answer: its schema, or `deferred`. */
@@ -201,7 +206,7 @@ type ListsOf<T> = {
 
 /**
  * What `Row` cannot say of a row: it has no member `Method` lacks, it says which document it is
- * about if its parameters name one, and `entries` names lists of what the worker says.
+ * about, or that it is about none, if its parameters have a URI, and `entries` names lists of what the worker says.
  */
 type Fits<R extends Row> = { readonly [K in Exclude<keyof R, keyof Method>]: never } & {
   readonly entries?: {
@@ -212,7 +217,7 @@ type Fits<R extends Row> = { readonly [K in Exclude<keyof R, keyof Method>]: nev
       : never;
   };
 } & (Infer<R["params"]> extends OfDocument
-    ? { readonly document: (params: Infer<R["params"]>) => string }
+    ? { readonly document: (params: Infer<R["params"]>) => string } | { readonly serverFile: true }
     : unknown);
 
 /**
@@ -286,6 +291,11 @@ const checkedItem: Schema<Item> = make(
 );
 
 const uri = string({ maxLength: 2048 });
+/** The address of a file of the server's own: any URI but a document's, which has an empty authority. */
+const serverFile = string({
+  maxLength: 2048,
+  pattern: /^(?!playground:\/\/\/)[A-Za-z][A-Za-z0-9+.-]*:/,
+});
 const textDocument = object({ uri });
 const itsUri = (params: { readonly uri: string }) => params.uri;
 const itsDocument = (params: { readonly textDocument: { readonly uri: string } }) =>
@@ -609,6 +619,13 @@ export const METHOD = Object.freeze({
     ...ofDocument,
     name: "textDocument/rangeFormatting",
     params: object({ textDocument, range, options: formatting }),
+  }),
+  // The text of a file of the server's own, such as a library's: never of a document of the page.
+  textDocumentContent: method({
+    ...query,
+    name: "workspace/textDocumentContent",
+    serverFile: true,
+    params: object({ uri: serverFile }),
   }),
   prepareRename: method({ ...ofDocument, name: "textDocument/prepareRename", params: atPosition }),
   rename: method({

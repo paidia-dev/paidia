@@ -169,6 +169,9 @@ const SAMPLES: Record<keyof typeof METHOD, { params: Sample; answer?: Sample }> 
   rangeFormatting: {
     params: { takes: { textDocument, range, options }, refuses: { textDocument, options } },
   },
+  textDocumentContent: {
+    params: { takes: { uri: "playground://outside/fmt/print.go" }, refuses: { uri } },
+  },
   prepareRename: { params: at },
   rename: {
     params: {
