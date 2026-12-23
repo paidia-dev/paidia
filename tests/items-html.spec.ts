@@ -52,6 +52,24 @@ const items = HOSTILE.flatMap((text) => [
   { kind: "application/vnd.playground.file+json", data: { name: text, base64: "" } },
   { kind: "text/html", data: text },
   { kind: "image/svg+xml", data: text },
+  {
+    kind: "application/vnd.playground.trace+json",
+    data: {
+      steps: [
+        { title: text, items: [{ kind: "text/plain", data: text }] },
+        {
+          title: text,
+          items: [
+            {
+              kind: "application/vnd.playground.table+json",
+              data: { columns: [text], rows: [[text]] },
+            },
+          ],
+        },
+      ],
+      more: true,
+    },
+  },
 ]);
 
 test("hostile item data stays inert in the page", { tag: "@cross-browser" }, async ({ page }) => {
@@ -102,6 +120,7 @@ test("hostile item data stays inert in the page", { tag: "@cross-browser" }, asy
     "th",
     "td",
     "ul",
+    "ol",
     "li",
     "details",
     "summary",

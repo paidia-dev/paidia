@@ -917,6 +917,40 @@ await writeFile(
       },
       { base: "/" },
     ),
+    // The steps of a run: the row, the first step and where they end, whatever their number (D198).
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "trace"',
+        outputs: [
+          outputRun([
+            {
+              kind: "application/vnd.playground.trace+json",
+              data: {
+                steps: Array.from({ length: 150 }, (_, i) => ({
+                  title: `step ${i}`,
+                  items: [
+                    {
+                      kind: "application/vnd.playground.table+json",
+                      data: {
+                        columns: ["name", "value"],
+                        rows: [
+                          ["i", i],
+                          ["j", 2 * i],
+                        ],
+                      },
+                    },
+                  ],
+                })),
+                more: true,
+              },
+            },
+          ]),
+        ],
+        attributes: { id: "trace" },
+      },
+      { base: "/" },
+    ),
     // The last, for its height: a table of more than a page, a file and a formula (D194).
     renderStatic(
       {
