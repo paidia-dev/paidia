@@ -23,6 +23,8 @@
 | `readonly` of `<paidia-items>` | gone: the buttons work only in what the playground shows now. To hide them: `paidia-output::part(actions) { display: none }` | none |
 | `::part(items)`; `:state(live)` | `::part(output)`; `:not(:state(seeded))` | none |
 | `ITEMS_ATTRIBUTES` of `@paidia/core/data` | `OUTPUT_ATTRIBUTES` | none |
+| the control `keymap` changed its own playground, and was forgotten at the next page | it changes every playground of the page, and is kept in the reader's browser; `configure({ rememberSettings: false })` keeps nothing. `setKeymap()` changes one playground, as before | none |
+| `control(pg, "keymap", () => ({ keymap }))`: `ViewFacts` of `@paidia/core/controls` had `keymap` | gone: the control shows what the playground's snapshot says | none |
 
 ## The language server comes with the editor (D178)
 

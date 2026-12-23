@@ -806,7 +806,6 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       chrome: this.#value("chrome") === "none" ? "none" : "full",
       tabs: tabsOf(this.#value("tabs")),
       toolbar: toolbar.length > 0 ? toolbar : undefined,
-      keymap: this.#give("keymap"),
       title: this.#title(),
       messages: this.#messages,
       host,

@@ -17,6 +17,7 @@
   "edit": "Modifica",
   "examples": "Esempi",
   "vimKeys": "Tasti Vim",
+  "wrapLines": "A capo automatico",
   "pin": "Fissa",
   "format": "Formatta",
   "rename": "Rinomina",

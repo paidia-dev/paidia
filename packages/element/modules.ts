@@ -866,6 +866,14 @@ export const MODULES = {
     entry: "core/controls/undo-reset.ts",
     reach: "page",
   },
+  "control-wrap": {
+    holds: "the Wrap lines control (D191)",
+    by: ['`wrap` in a toolbar, `<paidia-control name="wrap">`, `command="--wrap"`'],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/wrap.ts",
+    reach: "page",
+  },
   examples: {
     holds: "the `examples` feature (D117): the package's example programs",
     by: ['the examples menu, `feature("examples")`'],

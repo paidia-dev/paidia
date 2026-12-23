@@ -64,7 +64,7 @@ export interface ControlEnv {
   pg: Playground;
   /** The translator now: the language can change. */
   translator(): Translator;
-  /** What only the view knows (`keymap`, `readOnly`, `examples`, `output`, `notice`, `title`). */
+  /** What only the view knows (`readOnly`, `examples`, `output`, `notice`, `title`). */
   facts(): ViewFacts;
   /** Whether the view is disabled, as a form control is (D118): all its controls are then. */
   disabled?(): boolean;
@@ -302,22 +302,17 @@ function drawButton(
 function drawKeymap(bound: BoundControl, env: ControlEnv): DrawnControl {
   const input = h("input", {
     type: "checkbox",
-    onchange: () => env.pg.setKeymap(input.checked ? "vim" : "default"),
+    onchange: (event: Event) => void bound.press(event),
   });
   const text = document.createTextNode("");
   const node = h("label", { class: "pg-keymap", part: "keymap" }, input, " ", text);
-  let pressed: boolean | undefined;
   return {
     node,
     hidden: false,
     update() {
       const s = bound.state(env.translator());
       setText(text, s.label);
-      // The box keeps what the reader chose until the view's own `keymap` changes.
-      if (pressed !== (s.pressed ?? false)) {
-        pressed = s.pressed ?? false;
-        input.checked = pressed;
-      }
+      input.checked = s.pressed === true;
       set(input, "disabled", env.disabled?.() ?? false);
     },
     destroy() {},

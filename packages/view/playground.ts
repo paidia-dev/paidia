@@ -27,7 +27,6 @@ import {
 } from "../core/controls/index.ts";
 import { type Expansion, offerExpansion } from "../core/controls/control.ts";
 import type { Token } from "../core/highlight.ts";
-import type { Keymap } from "../core/editor.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import type { Playground, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import { settings } from "../kernel/index.ts";
@@ -70,8 +69,6 @@ export interface PlaygroundViewOptions {
   toolbar?: readonly string[] | undefined;
   /** The colouring the page's `<pre>` came with, for the code it held: a view with no editor keeps it (D112). */
   coloured?: { code: string; tokens: readonly Token[] } | undefined;
-  /** The `keymap` the view was given. */
-  keymap?: Keymap | undefined;
   /** Texts for this view only, over the page's catalogues (D81). */
   messages?: MessageOverrides | undefined;
   /** The examples menu's entries (default: the package's own). */
@@ -172,7 +169,6 @@ export function mountPlayground(
     (name): Entry<string> => ({ node: (drawn.get(name) as DrawnControl).node, update() {} }),
   );
   const facts = () => ({
-    keymap: options.keymap,
     examples: examples().length,
     readOnly: pg.readOnly,
     title: options.title,

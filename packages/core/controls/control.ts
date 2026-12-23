@@ -21,7 +21,6 @@ import {
   string,
   unknown,
 } from "../../protocol/schema.ts";
-import type { Keymap } from "../editor.ts";
 import { isMessageKey, type MessageKey, type RegisteredKey, type Translator } from "../i18n.ts";
 import type { Playground, PlaygroundCore, PlaygroundSnapshot } from "../facade.ts";
 import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
@@ -69,6 +68,8 @@ export type ControlSnapshot = Pick<
   PlaygroundSnapshot,
   "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
 > & {
+  /** Long lines of the code wrap (`wrap`, D191). */
+  readonly wrap?: boolean | undefined;
   /** The editor's undo history, and how much editor there is: what Undo and Redo are drawn by (D171). */
   readonly history?: PlaygroundSnapshot["history"];
   readonly editorRung?: PlaygroundSnapshot["editorRung"] | undefined;
@@ -217,15 +218,14 @@ export interface BoundControl {
 
 /**
  * What a view knows that the model does not, or knows better: the output it stands for, and
- * a `readOnly`, `keymap` or `examples` count of its own (the page's examples, for one), which
- * replace the model's.
+ * a `readOnly` or an `examples` count of its own (the page's examples, for one), which replace the
+ * model's.
  */
 export interface ViewFacts {
   readonly output?: string | undefined;
   /** The playground's title (the element's `title`, else its `label`). */
   readonly title?: string | undefined;
   readonly readOnly?: boolean | undefined;
-  readonly keymap?: Keymap | undefined;
   readonly examples?: number | undefined;
   /** The view names the site's remote in Run until the reader agrees (`ControlSnapshot.notice`). */
   readonly notice?: boolean | undefined;
@@ -678,7 +678,8 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     hints: pg.snapshot.hints,
     expanded: expansionOf(pg)?.expanded,
     readOnly: view.readOnly ?? readOnly,
-    keymap: view.keymap ?? keymap,
+    keymap,
+    wrap: pg.snapshot.wrap,
     examples: view.examples ?? examples,
     ...(view.output === undefined ? {} : { output: view.output }),
     ...(shown && { shown }),
@@ -689,8 +690,8 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
 
 /**
  * A control by name, bound to a playground. `view` gives what only the view knows (the
- * `keymap` it was given, how many `examples`, `readOnly`, the `output` it stands for), read at
- * every call so a changing prop is followed. Reads go through the playground passed in, so a
+ * output it stands for, how many `examples`, `readOnly`), read at every call so a changing prop is
+ * followed. Reads go through the playground passed in, so a
  * tracked playground (`@paidia/solid`) makes a read in a reactive scope follow the model.
  */
 export function control(

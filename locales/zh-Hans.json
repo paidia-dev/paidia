@@ -17,6 +17,7 @@
   "edit": "编辑",
   "examples": "示例",
   "vimKeys": "Vim 键位",
+  "wrapLines": "自动换行",
   "pin": "固定",
   "format": "格式化",
   "rename": "重命名",

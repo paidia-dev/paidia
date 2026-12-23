@@ -151,6 +151,7 @@ describe("the elements' documented API", () => {
     "step-back",
     "step",
     "step-to",
+    "wrap",
   ];
   const viewFiles = () => [
     ...["packages/view", "packages/view/items"].flatMap((dir) =>

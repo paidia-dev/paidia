@@ -38,6 +38,7 @@ export const english: Readonly<Messages> = Object.freeze({
   edit: "Edit",
   examples: "Examples",
   vimKeys: "Vim keys",
+  wrapLines: "Wrap lines",
   pin: "Pin",
   format: "Format",
   rename: "Rename",

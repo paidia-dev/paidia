@@ -17,6 +17,7 @@
   "edit": "편집",
   "examples": "예제",
   "vimKeys": "Vim 키",
+  "wrapLines": "줄 바꿈",
   "pin": "고정",
   "format": "서식 지정",
   "rename": "이름 바꾸기",

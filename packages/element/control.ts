@@ -135,7 +135,6 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
         title: element?.getAttribute("title") || element?.getAttribute("label") || undefined,
         readOnly: wanted.readOnly,
         notice: settings().sandbox.consent === "notice",
-        keymap: element?.getAttribute("keymap") === "vim" ? ("vim" as const) : undefined,
         examples: this.#examples().length,
       };
     };

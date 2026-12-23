@@ -212,7 +212,8 @@ code on the clipboard, or an output's text for `<paidia-control name="copy" outp
 "Copied" for about 2 s; `Share`, where the playground has `share`, copies a link to the page with
 the reader's code in it, or opens a phone's share sheet; `Download` saves a ZIP of the
 code and the package's project files, named after the element's `title`; `Expand` fills the window
-with the playground and puts it back ([playgrounds.md](playgrounds.md)). Name them in `toolbar`,
+with the playground and puts it back; `Vim keys` and `Wrap lines` (`keymap`, `wrap`) are the reader's
+settings, which hold for every playground ([playgrounds.md](playgrounds.md)). Name them in `toolbar`,
 or press them from any button with `command="--copy"`, `--share`, `--download` or `--expand`: every
 control is a command, `command="--<name>"`, and a site's control is one if its definition says `command: true`.
 One whose press starts the workers says `starts: true`, as Run does: the pointer or the focus on it
@@ -235,7 +236,7 @@ import { control, defineControl, isReaderPress, loadControl } from "@paidia/core
 const button = document.querySelector("#my-run");  // <button id="my-run" type="button">
 const run = control(pg, "run");     // also stop, reset, keymap, edit, examples
 // The others load first: copy, share, download, expand, format, rename, code-actions, pin, reset-session,
-// rerun-session, undo-reset, undo, redo.
+// rerun-session, undo-reset, undo, redo, wrap.
 await loadControl("copy");
 const draw = () => {
   const state = run.state(translator);
@@ -461,6 +462,18 @@ rule 5). `upgrade()` enforces it with an allowlist of `data-pg-*` attributes
 `session`, which joins the environment of the site's own cells (D98), and `notes`, which hides
 code a run evaluates (D96), come from a fence only where the site's build allows it (`allow`),
 never from `upgrade()`.
+
+## What stays in the reader's browser
+
+For the page where a site says what it stores. It is all in the storage of the site's own origin, and Paidia
+sends none of it anywhere and sets no cookie; a frame, where the code runs, reaches none of it.
+
+| What | Where | When |
+|---|---|---|
+| the reader's settings, Vim keys and wrapped lines: `{"keymap":"vim","wrap":true}` | `localStorage`, the key `paidia:settings` | once they press one of the two controls, which a site has to name in `toolbar`; never with `configure({ rememberSettings: false })`, which makes a choice hold for its page alone |
+| their edited code, input and options, for each playground | where its `storage` says: `localStorage`, `sessionStorage` or the IndexedDB database `paidia`, under the page's address and `#<id>`, or `storage-key` | with `storage`, once they edit; Reset removes it |
+
+A page opened with `?pg-storage=off` in its address keeps and reads nothing.
 
 ## Forms and events
 

@@ -297,11 +297,11 @@ export interface ModelSnapshot {
   readonly readOnly: boolean;
   /** How much editor the playground has (D114): the `editor` option, `full` when it names no rung. */
   readonly editorRung: EditorRung;
-  /** The editor's key bindings, when the site named them. */
+  /** The editor's key bindings: what the reader chose (D191), else the `keymap` option. */
   readonly keymap: Keymap | undefined;
   /** A link may carry the code: the `share` option. */
   readonly share: boolean;
-  /** The site asked for long lines to wrap: the `wrap` option. */
+  /** Long lines wrap: what the reader chose (D191), else the `wrap` option. */
   readonly wrap: boolean;
   /** The words `disable` names: the editor features and server requests turned off. */
   readonly disable: readonly EditorFeature[];
@@ -663,10 +663,12 @@ export interface PlaygroundOptions {
    * the rung loads its chunk then, lowering it keeps the text.
    */
   editor?: EditorRung;
+  /** The editor's key bindings. What the reader chose with the control `keymap` stands over it (D191). */
   keymap?: Keymap;
   /**
    * Long lines wrap in CodeMirror (`basic`, `full`) instead of scrolling; `none` and `plain` always
-   * wrap (D170). Live: the editor keeps its selection and history.
+   * wrap (D170). Live: the editor keeps its selection and history. What the reader chose with the
+   * control `wrap` stands over it (D191).
    */
   wrap?: boolean;
   label?: string;

@@ -152,7 +152,8 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   format:
     "Formats the code with the language server (D94). On a foreign document, only on a press that names `activate`, as `--step`.",
   hint: "Opens the next hint of the exercise (D172); nothing where none is left or the page wrote none.",
-  keymap: "Turns the Vim keys on or off.",
+  keymap:
+    "Turns the Vim keys on or off, in every playground of the page; the choice is kept in this browser (D191).",
   pin: "Pins the first output's result, or unpins it: later runs are compared with it (D90).",
   redo: "Takes the step again that `--undo` took back.",
   rename:
@@ -176,6 +177,7 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   undo: 'Takes the last step in the editor back, as its key does (D171); nothing with `editor="plain"` or `"none"`.',
   "undo-reset":
     "Brings back what the last Reset replaced: the code, whose it was, and the reader's input (D171). Nothing once the reader edited, a run started or the page set the code.",
+  wrap: "Wraps the long lines of the code or lets them scroll, in every playground of the page; the choice is kept in this browser (D191).",
 };
 
 /** The built-in controls' names, in the table's order, as the reference lists them. */
@@ -256,7 +258,7 @@ export const API: ElementApi[] = [
       preload:
         "What is made ready behind the page, before the reader presses anything: `files` (also `preload` alone) downloads the language; `engine` then starts it too and leaves it waiting, told nothing, so that Run answers at once. Every visitor pays for it, also one who never runs anything: `docs/sites.md#ready-before-the-reader-gets-there` says what it costs, when it begins and where not to use it. On a device with little memory, or with a touch screen alone, `engine` only downloads. `none`, the default, is for a playground of a page whose `configure({ defaults: { preload } })` asks for more. Any other word is `none`, with one console warning. Not read from content (docs/plan.md D175).",
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
-      wrap: 'Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence\'s word `wrap` and a block\'s `data-pg-wrap` set it too.',
+      wrap: 'Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence\'s word `wrap` and a block\'s `data-pg-wrap` set it too. What the reader chose with the control `wrap` stands over it (D191).',
       tabs: "The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174).",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids.",
       toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`, with a row of \`hint\` and \`solution\` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the language runs, so the toolbar never changes its line (a press starts a server that waits for the reader to turn to the editor), and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. \`expand\` fills the window with the playground, over the page, and leaves it again (D173); while it does the toolbar has the button, named here or not.`,
@@ -264,7 +266,8 @@ export const API: ElementApi[] = [
         "The reader cannot edit. Live: the editor keeps its selection, scroll position and undo history.",
       editor:
         "How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114).",
-      keymap: "`vim` for Vim's key bindings; otherwise the default.",
+      keymap:
+        "`vim` for Vim's key bindings; otherwise the default. What the reader chose with the control `keymap` stands over it (D191).",
       start:
         "`edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run.",
       label: "The accessible name of the editor.",
@@ -683,6 +686,12 @@ export const API: ElementApi[] = [
       ),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
+      m(
+        "wrap",
+        "",
+        'The Wrap lines button, where the page names `wrap` in `toolbar` (D191): pressed while long lines wrap. Not there with `editor="plain"` or `"none"`, which always wrap.',
+      ),
+      m("wrap-label", "", "Wrap lines' label."),
       m("note", "", "A note in the toolbar (`JavaScript fallback`)."),
       m(
         "status",
@@ -825,6 +834,8 @@ export const API: ElementApi[] = [
       m("step-label", "", "Replaces Step's label."),
       m("step-to-icon", "", "An icon before Step to cursor's label."),
       m("step-to-label", "", "Replaces Step to cursor's label."),
+      m("wrap-icon", "", "An icon before Wrap lines' label."),
+      m("wrap-label", "", "Replaces Wrap lines' label."),
     ],
     commands: [
       ...CONTROLS.map((row) => m(`--${row.name}`, "", COMMAND_DOC[row.name] ?? "")),
@@ -905,6 +916,8 @@ export const API: ElementApi[] = [
       m("pin-label", "", "Pin's label."),
       m("examples", "", "The examples menu."),
       m("keymap", "", "The Vim keys checkbox and its label."),
+      m("wrap", "", "The Wrap lines button."),
+      m("wrap-label", "", "Wrap lines' label."),
     ],
     slots: [
       m(

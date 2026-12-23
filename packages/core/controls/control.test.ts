@@ -68,6 +68,7 @@ const LAZY = [
   "undo",
   "redo",
   "undo-reset",
+  "wrap",
 ];
 /** The built-in controls these tests read at once: every one but Copy, Download and Share. */
 const LOADED = CONTROLS.map((row) => row.name).filter(
@@ -148,6 +149,7 @@ describe("the built-in definitions", () => {
       "stop",
       "undo",
       "undo-reset",
+      "wrap",
     ]);
     for (const name of LOADED)
       for (const key of controlNamed(name)?.messages ?? [])
@@ -314,6 +316,13 @@ describe("the built-in definitions", () => {
     expect(stateOf("keymap", snap({ keymap: "vim" })).pressed).toBe(true);
   });
 
+  test("Wrap lines is pressed while they wrap, and absent on the rungs that always wrap (D191)", () => {
+    expect(stateOf("wrap", snap())).toEqual({ label: "Wrap lines", pressed: false });
+    expect(stateOf("wrap", snap({ wrap: true, editorRung: "basic" })).pressed).toBe(true);
+    for (const editorRung of ["none", "plain"] as const)
+      expect(stateOf("wrap", snap({ editorRung })).hidden).toBe(true);
+  });
+
   test("a control that asks the server is absent without one, reserved until it answers, and refused read-only (D94)", () => {
     const asks = [
       ["format", "format"],
@@ -430,7 +439,6 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     activate: record("activate", Promise.resolve()),
     update: record("update"),
     edit: record("edit"),
-    setKeymap: record("setKeymap"),
     // A feature's method is reached through `feature()`: the `diff` feature's `pin`.
     feature: async (name: string) =>
       name === "diff"
@@ -489,14 +497,14 @@ function parted() {
 describe("control(pg, name)", () => {
   test("states come from the playground's snapshot and what it declares", () => {
     const { pg } = fakePlayground();
-    const snapshot = controlSnapshot(pg, { keymap: "vim" });
+    const snapshot = controlSnapshot(pg, { examples: 3 });
     expect(snapshot.language).toEqual({
       name: "Echo",
       download: 840_000,
       foreign: false,
       outputs: [{ id: "run", triggers: ["run"] }],
     });
-    expect(snapshot.keymap).toBe("vim");
+    expect(snapshot.examples).toBe(3);
     expect(control(pg, "run").state(t).label).toBe("Run");
   });
 
@@ -510,11 +518,11 @@ describe("control(pg, name)", () => {
 
   test("the view's facts are read at every call", () => {
     const { pg } = fakePlayground();
-    let keymap: "vim" | "default" = "default";
-    const bound = control(pg, "keymap", () => ({ keymap }));
-    expect(bound.state(t).pressed).toBe(false);
-    keymap = "vim";
-    expect(bound.state(t).pressed).toBe(true);
+    let readOnly = false;
+    const bound = control(pg, "edit", () => ({ readOnly }));
+    expect(bound.state(t).hidden).toBe(true);
+    readOnly = true;
+    expect(bound.state(t).label).toBe("Edit");
   });
 
   test("a press with no event is the site's own call, and a check-only Run activates", async () => {
@@ -531,16 +539,12 @@ describe("control(pg, name)", () => {
     await control(pg, "stop", () => ({ output: "a" })).press(event);
     await control(pg, "reset").press(event);
     await control(pg, "run", () => ({ output: "b" })).press(event);
-    await control(pg, "keymap", () => ({ keymap: "default" })).press(event);
-    await control(pg, "keymap", () => ({ keymap: "vim" })).press(event);
     await control(pg, "edit").press(event);
     expect(calls).toEqual([
       ["run", undefined, { by: event }],
       ["cancel", "a"],
       ["reset", { by: event }],
       ["run", "b", { by: event }],
-      ["setKeymap", "vim"],
-      ["setKeymap", "default"],
       ["edit"],
     ]);
   });

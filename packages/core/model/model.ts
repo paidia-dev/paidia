@@ -49,6 +49,7 @@ import type { PlaygroundCore } from "../facade.ts";
 import { foreignTexts } from "../foreign-texts.ts";
 import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
+import { onPreference, preferences } from "../preferences.ts";
 import type { Provenance } from "../storage.ts";
 import type { Selection } from "../store.ts";
 import {
@@ -169,6 +170,8 @@ export class Model extends EventTarget {
     const facade = (new.target as { [FACADE]?: () => Facade })[FACADE]?.();
     // Its own keys, read once, as they come in: nothing on `Object.prototype` is an option.
     const options = withLineFeeds(own(given));
+    // What the reader chose before stands over what the page says (D191).
+    Object.assign(options, preferences());
     checkSession(options.session);
     // The kernel reads it again as it opens (D160): what is none throws here, not later.
     if (options.variant !== undefined) checkVariant(options.variant);
@@ -191,6 +194,7 @@ export class Model extends EventTarget {
     // The reader typed in a field: an edit, as one of the code is (D171).
     this.addEventListener("playground-input", () => resetStands(me));
     trackSince(this, () => me.document.since);
+    me.hosts.disposers.push(onPreference((change) => this.update(change)));
     const loadingPackage = connectEngine(me).then(
       () => {},
       (error: unknown) => {
@@ -599,7 +603,7 @@ export class Model extends EventTarget {
     detach(this.#m);
   }
 
-  /** Switches the key bindings of the editor (the `keymap` attribute). */
+  /** Switches the key bindings of this editor (the `keymap` attribute); the reader's own choice is the control's. */
   setKeymap(keymap: Keymap): void {
     this.#m.options.keymap = keymap;
     void this.#m.attach.editor?.setKeymap(keymap);

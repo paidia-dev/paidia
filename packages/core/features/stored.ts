@@ -17,6 +17,7 @@
 import { own } from "../../protocol/freeze.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { PlaygroundUpdate, StorageOption } from "../model/types.ts";
+import { storageOff } from "../preferences.ts";
 import {
   browserStorage,
   type Program,
@@ -53,9 +54,7 @@ declare module "../model/feature.ts" {
 
 function storageOf(option: StorageOption | undefined): Storage | undefined {
   if (option === undefined || option === "none") return undefined;
-  // `?pg-storage=off` in the page's URL turns every kind off for that visit (for probes).
-  if (typeof location !== "undefined" && /[?&]pg-storage=off(&|$)/.test(location.search))
-    return undefined;
+  if (storageOff()) return undefined;
   if (typeof option === "object") return option;
   if (option === "indexeddb")
     return typeof indexedDB === "undefined" ? undefined : browserStorage();

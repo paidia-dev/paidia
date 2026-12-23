@@ -56,6 +56,8 @@ export interface Messages {
   examples: string;
   /** Checkbox: use Vim's key bindings in the editor. @max 18 */
   vimKeys: string;
+  /** Button that turns the wrapping of long lines in the editor on and off; it looks pressed while it is on. @max 18 */
+  wrapLines: string;
   /** Toggle button that holds an output's current result to compare later results with. @max 14 */
   pin: string;
   /** Button that formats the code with the language server. @max 14 */

@@ -491,6 +491,40 @@ test("keymap=vim loads Vim's bindings, and switching back restores the default",
   expect(violations, violations.join("\n")).toEqual([]);
 });
 
+test("the reader's settings hold for every playground of the page and after a reload (D191)", async ({
+  page,
+}) => {
+  const one = (attributes: string) =>
+    `<paidia-playground language="echo" base="/" load="eager" toolbar="run keymap wrap" ${attributes}><pre><code>echo ${"long ".repeat(80)}</code></pre></paidia-playground>`;
+  await servePage(page, `${SITE}/settings.html`, pageOf("settings", one("") + one('id="b" wrap')));
+  await openPage(page, `${SITE}/settings.html`);
+  const wraps = page.getByRole("button", { name: "Wrap lines" });
+  const vim = page.getByRole("checkbox", { name: "Vim keys" });
+  const wrapped = page.locator(".cm-lineWrapping");
+  const cursor = page.locator(".cm-vimMode, .cm-fat-cursor");
+  await expect(page.locator(".cm-content")).toHaveCount(2);
+  await expect(wrapped).toHaveCount(1);
+  await wraps.first().click();
+  await vim.last().check();
+  const chosen = async () => {
+    await expect(wrapped).toHaveCount(2);
+    for (const at of [0, 1]) {
+      await expect(wraps.nth(at)).toHaveAttribute("aria-pressed", "true");
+      await expect(vim.nth(at)).toBeChecked();
+      await page.locator(".cm-content").nth(at).focus();
+      await expect(
+        page.locator("paidia-playground").nth(at).locator(cursor).first(),
+      ).toBeAttached();
+    }
+  };
+  await chosen();
+  await page.reload();
+  await chosen();
+  // A rung that always wraps has no such button.
+  await page.locator("#b").evaluate((el) => el.setAttribute("editor", "plain"));
+  await expect(wraps).toHaveCount(1);
+});
+
 test("in dark mode, a token set on an ancestor wins, and the active line is the playgrounds'", async ({
   page,
 }) => {

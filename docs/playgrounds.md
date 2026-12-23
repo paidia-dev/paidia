@@ -110,6 +110,12 @@ focus, and a phone's keyboard, as they are (a button of your own in `<paidia-con
 as any button does). Undo right after a Reset brings the code back but not the
 input; Undo reset brings back both.
 
+**The reader's settings.** `toolbar="run stop reset keymap wrap"` adds the Vim keys checkbox and a button,
+Wrap lines, that wraps the long lines of the code or lets them scroll. A choice changes every playground of
+the page at once, whatever `keymap` and `wrap` say on it, and holds on the site's other pages and at the next
+visit. [sites.md](sites.md#what-stays-in-the-readers-browser) names what is kept, and how to keep nothing.
+Wrap lines is not there with `editor="plain"` and `"none"`, which always wrap.
+
 **The editor's keys** (`basic` and `full`), beside the usual ones for editing:
 
 | Key | Does |

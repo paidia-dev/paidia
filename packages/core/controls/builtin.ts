@@ -8,6 +8,7 @@
  */
 import { freeze } from "../../protocol/freeze.ts";
 import type { PlaygroundCore } from "../facade.ts";
+import { prefer } from "../preferences.ts";
 import { runOutputs as playgroundRuns } from "../runs.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
 
@@ -139,9 +140,8 @@ export const keymap: Control = {
   name: "keymap",
   messages: ["vimKeys"],
   state: (s, t) => ({ label: t("vimKeys"), pressed: s.keymap === "vim" }),
-  press(pg, _event, s) {
-    pg.setKeymap(s.keymap === "vim" ? "default" : "vim");
-  },
+  // The reader's choice, for every playground of the page and kept (D191).
+  press: (_pg, _event, s) => prefer({ keymap: s.keymap === "vim" ? "default" : "vim" }),
 };
 
 export const examples: Control = {
@@ -222,4 +222,5 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   stop,
   { name: "undo", load: () => import("./undo-redo.ts").then((m) => m.undo) },
   { name: "undo-reset", load: () => import("./undo-reset.ts").then((m) => m.undoReset) },
+  { name: "wrap", load: () => import("./wrap.ts").then((m) => m.wrap) },
 ]);
