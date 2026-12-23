@@ -11,6 +11,7 @@ import {
   type AttributeRow,
   CONTROL_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
+  TABS_ATTRIBUTES,
 } from "../../data/attributes.ts";
 import { API } from "../../element/api.ts";
 
@@ -35,6 +36,7 @@ const TABLES: Record<string, Readonly<Record<string, AttributeRow>>> = {
   "paidia-playground": ATTRIBUTES,
   "paidia-output": OUTPUT_ATTRIBUTES,
   "paidia-control": CONTROL_ATTRIBUTES,
+  "paidia-tabs": TABS_ATTRIBUTES,
 };
 
 const wordsOf = (tag: string, name: string): readonly string[] | undefined =>

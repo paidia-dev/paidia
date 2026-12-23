@@ -21,6 +21,7 @@ import {
   parseAttribute,
   propertyOf,
   SESSION_NAME,
+  TABS_ATTRIBUTES,
 } from "../data/attributes.ts";
 import { parsePreload, preloads } from "../data/preload.ts";
 import { saveData } from "../data/save-data.ts";
@@ -137,6 +138,11 @@ export interface OutputMembers extends BoundMembers {
 /** What `<paidia-control>`'s chunk implements. */
 export type ControlMembers = BoundMembers;
 
+/** What `<paidia-tabs>`'s chunk implements. */
+export interface TabsMembers {
+  show: (playground: Element) => Promise<void>;
+}
+
 // What a page may set a property to, or give a method (D69): anything else is a `TypeError` at the
 // call that names it. `null` and `undefined` are always allowed: they unset.
 
@@ -215,6 +221,9 @@ const CHECK = {
   /** `run()`'s outputs: an id or ids. */
   outputs: union([string(), array(string())]),
   options: record(unknown()),
+  element: refine(unknown(), (v) =>
+    typeof Element !== "undefined" && v instanceof Element ? undefined : "expected an element",
+  ),
 } satisfies Record<string, Schema<unknown>>;
 const CHECKS = Object.fromEntries(
   Object.entries(CHECK).map(([name, schema]) => [name, fits(schema)]),
@@ -386,3 +395,17 @@ export const paidiaControl: ShellSpec = {
   load: () => import("./control.ts").then((m) => m.create),
   needs: named("for"),
 } satisfies TypedSpec<ControlMembers, typeof CONTROL_ATTRIBUTES>;
+
+export const paidiaTabs: ShellSpec = {
+  tag: "paidia-tabs",
+  ...observe(TABS_ATTRIBUTES, {}),
+  early: {},
+  writable: [],
+  checks: {},
+  methods: ["show"],
+  args: { show: [CHECKS.element] },
+  load: () => import("./tabs.ts").then((m) => m.create),
+  // Also far below the reader, once the page is idle: until then the browser finds no word of a
+  // playground that is not shown, and a choice kept from another page would move what they see.
+  ahead: () => true,
+} satisfies TypedSpec<TabsMembers, typeof TABS_ATTRIBUTES>;

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 /**
- * What the three element implementations share (docs/plan.md D69): the
+ * What the element implementations share (docs/plan.md D69): the
  * constructed stylesheets, events on the host, `playground-render`, and states
  * for CSS (`:state(name)`).
  */

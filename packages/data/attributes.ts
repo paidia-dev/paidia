@@ -229,6 +229,13 @@ export const CONTROL_ATTRIBUTES = {
   load: { type: "string", live: "view", values: LOAD },
 } as const satisfies Readonly<Record<string, AttributeRow>>;
 
+/** `<paidia-tabs>`'s attributes (D196). */
+export const TABS_ATTRIBUTES = {
+  label: { type: "string", live: "view" },
+  sync: { type: "string", live: "view" },
+  unstyled: { type: "boolean", live: "view" },
+} as const satisfies Readonly<Record<string, AttributeRow>>;
+
 /** An element's table: its attributes by name. */
 export type AttributeTable = Readonly<Record<string, AttributeRow>>;
 

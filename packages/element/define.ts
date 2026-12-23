@@ -1,5 +1,5 @@
 /**
- * Registers the three elements as small shells (docs/plan.md D69). Each loads
+ * Registers the elements as small shells (docs/plan.md D69). Each loads
  * its implementation when its `load` attribute says, by default when it comes
  * near the viewport (D110); the editor loads when one is first needed.
  *
@@ -40,13 +40,15 @@ export type {
   PaidiaOutputEventMap,
   PaidiaPlaygroundElement,
   PaidiaPlaygroundEventMap,
+  PaidiaTabsElement,
 } from "./generated/elements.ts";
 import { defineOnce } from "./shell.ts";
-import { PaidiaControl, PaidiaOutput, PaidiaPlayground } from "./shells.ts";
+import { PaidiaControl, PaidiaOutput, PaidiaPlayground, PaidiaTabs } from "./shells.ts";
 
 defineOnce("paidia-playground", PaidiaPlayground);
 defineOnce("paidia-output", PaidiaOutput);
 defineOnce("paidia-control", PaidiaControl);
+defineOnce("paidia-tabs", PaidiaTabs);
 
 // `data-upgrade` on the one script in <head> that loads this file, read as embed.js reads its
 // data-* (D88): wrap the page's plain code blocks, and those a later change brings (D80, D128).

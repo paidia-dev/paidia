@@ -39,6 +39,7 @@ export {
   PaidiaControl,
   PaidiaOutput,
   PaidiaPlayground,
+  PaidiaTabs,
 } from "./shells.ts";
 // Every generated interface: the elements', their attributes, properties and events, and the
 // model's types they name; the framework packages import them from here (D148).

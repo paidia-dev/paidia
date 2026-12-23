@@ -61,7 +61,7 @@ export interface ModuleSpec {
 
 export const MODULES = {
   define: {
-    holds: "the three elements as shells, `configure`, the style registry",
+    holds: "the elements as shells, `configure`, the style registry",
     by: ["the page's script"],
     loads: "parse",
     needs: [],
@@ -154,6 +154,15 @@ export const MODULES = {
     loads: "near",
     needs: ["define", "controls"],
     entry: "element/control.ts",
+    reach: "page",
+  },
+  tabs: {
+    holds:
+      "`<paidia-tabs>`: the row of tabs over a group of playgrounds, the choice kept for groups of one name (D196)",
+    by: ["`<paidia-tabs>`"],
+    loads: "near",
+    needs: ["define", "controls", "pane", "playground"],
+    entry: "element/tabs.ts",
     reach: "page",
   },
   output: {

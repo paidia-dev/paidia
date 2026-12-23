@@ -1,0 +1,43 @@
+/*
+ * A group of playgrounds (docs/plan.md D196), in the shadow root of `<paidia-tabs>`: the row of tabs,
+ * drawn as a playground draws its outputs' tabs, and a panel for each playground below it. The
+ * playgrounds have frames of their own, so the group has none.
+ */
+@layer paidia {
+  .pg.pg-group {
+    border: none;
+    border-radius: 0;
+    background: none;
+    /* The ring of a tab with the focus is drawn outside the row. */
+    overflow: visible;
+  }
+  .pg.pg-group .pg-tabs {
+    border: none;
+    margin-block-end: var(--pg-space-1, var(--pgd-space-1));
+  }
+  .pg.pg-group .pg-tab {
+    margin-bottom: 0;
+  }
+}
+/* Unlayered, as what function needs is: a page that lays the row out itself keeps its place too. */
+@media screen {
+  .pg-group-panels {
+    min-block-size: var(--_held, 0);
+  }
+}
+/* On paper each is there, one below the other under its name, and the row is not (D170). */
+@media print {
+  .pg.pg-group {
+    display: none;
+  }
+  .pg-group-panel {
+    display: block;
+    content-visibility: visible;
+    margin-block-end: 1em;
+  }
+  .pg-group-panel::before {
+    display: block;
+    content: attr(data-name);
+    margin-block-end: 0.25em;
+  }
+}

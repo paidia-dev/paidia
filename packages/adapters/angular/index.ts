@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `@paidia/angular` (docs/plan.md D89, D127): the three elements as standalone components on
+ * `@paidia/angular` (docs/plan.md D89, D127): the elements as standalone components on
  * their own selectors (`Playground`, `PlaygroundOutput`,
- * `PlaygroundControl`), with signal inputs, `output()`s and `value = model<string>()`, so a
+ * `PlaygroundControl`, `PlaygroundTabs`), with signal inputs, `output()`s and `value = model<string>()`, so a
  * template needs no `CUSTOM_ELEMENTS_SCHEMA`, is type-checked and works zoneless; signals
  * over the model; and `itemView` and `controlView` (an Angular component as the view of an item
  * kind or a control, docs/plan.md D124). The components are printed from the elements' API

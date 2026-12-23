@@ -10,6 +10,7 @@ import {
   Playground,
   PlaygroundControl,
   PlaygroundOutput,
+  PlaygroundTabs,
 } from "@paidia/solid";
 import type { SiteItemCtx } from "@paidia/core/element";
 import { Dynamic } from "@solidjs/web";
@@ -174,5 +175,19 @@ function Page(): JSX.Element {
       "Link",
     ),
     h("ul", { id: "events" }, () => events().map((name) => h("li", null, name))),
+    createComponent(PlaygroundTabs, {
+      id: "versions",
+      label: "Version",
+      get children() {
+        return ["One", "Two"].map((label) =>
+          createComponent(Playground, {
+            language: "echo",
+            base: "/paidia/",
+            label,
+            defaultValue: `echo "${label.toLowerCase()}"`,
+          }),
+        ) as unknown as JSX.Element;
+      },
+    }),
   );
 }

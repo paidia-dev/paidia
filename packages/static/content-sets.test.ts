@@ -1,6 +1,6 @@
 /**
  * What content may set, per notation (docs/plan.md D139). Each notation a stranger's text can
- * reach is given every attribute name of the three elements, a few more, and values that probe its
+ * reach is given every attribute name of the elements, a few more, and values that probe its
  * checks; what reaches the element is printed to `tests/golden/content-sets/<notation>.txt` and
  * compared with the file. The notations: a Markdown fence (by default, and with every `allow`),
  * the same names as `data-pg-*` of a block the rehype plugin reads, `upgrade()`'s `data-pg-*`, the
@@ -20,6 +20,7 @@ import {
   CONTROL_ATTRIBUTES,
   GLOBAL_CONTENT,
   OUTPUT_ATTRIBUTES,
+  TABS_ATTRIBUTES,
 } from "../data/attributes.ts";
 import { ALLOWABLE_FENCE_ATTRIBUTES } from "../data/fence.ts";
 import { allowedAttributes } from "../element/upgrade.ts";
@@ -31,13 +32,13 @@ const root = join(import.meta.dirname, "..", "..");
 const goldens = join(root, "tests", "golden", "content-sets");
 
 /**
- * Every row of the three elements' tables and of `GLOBAL_CONTENT` (a row added is a name probed),
+ * Every row of the elements' tables and of `GLOBAL_CONTENT` (a row added is a name probed),
  * HTML's own that matter, and names a page might try.
  */
 const NAMES = [
   ...new Set([
-    ...[ATTRIBUTES, OUTPUT_ATTRIBUTES, CONTROL_ATTRIBUTES, GLOBAL_CONTENT].flatMap((table) =>
-      Object.keys(table),
+    ...[ATTRIBUTES, OUTPUT_ATTRIBUTES, CONTROL_ATTRIBUTES, TABS_ATTRIBUTES, GLOBAL_CONTENT].flatMap(
+      (table) => Object.keys(table),
     ),
     ...["id", "title", "class", "style", "slot", "part", "lang", "dir", "hidden", "is"],
     ...["src", "integrity", "sandbox", "srcdoc", "onclick", "href", "data-x", "attach"],

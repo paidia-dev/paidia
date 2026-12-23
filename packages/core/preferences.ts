@@ -32,7 +32,7 @@ export const storageOff = (): boolean =>
   /[?&]pg-storage=off(&|$)/.test(globalThis.location?.search ?? "");
 
 /** Where the settings are kept; none for a site that turned it off, or in a browser that refuses it. */
-function store(): Storage | undefined {
+export function settingsStore(): Storage | undefined {
   if (!settings().rememberSettings || storageOff()) return undefined;
   try {
     return globalThis.localStorage;
@@ -44,7 +44,7 @@ function store(): Storage | undefined {
 /** What was kept: a value that is none of the setting's, and any other key, is left out. */
 function stored(): Preferences {
   try {
-    const kept = own(JSON.parse(store()?.getItem(PREFERENCES_KEY) ?? "{}"));
+    const kept = own(JSON.parse(settingsStore()?.getItem(PREFERENCES_KEY) ?? "{}"));
     return Object.fromEntries(
       Object.entries(VALUES).flatMap(([name, value]) =>
         is(value as never, kept[name]) ? [[name, kept[name]]] : [],
@@ -62,7 +62,7 @@ export const preferences = (): Preferences => ({ ...stored(), ...chosen });
 export function prefer(change: Preferences): void {
   chosen = { ...chosen, ...change };
   try {
-    store()?.setItem(PREFERENCES_KEY, JSON.stringify({ ...stored(), ...change }));
+    settingsStore()?.setItem(PREFERENCES_KEY, JSON.stringify({ ...stored(), ...change }));
   } catch {
     // A store that is full, or refuses: the choice holds on this page.
   }

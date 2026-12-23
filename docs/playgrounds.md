@@ -386,6 +386,38 @@ the output. `<paidia-output compare="pinned">` shows what changed against the pi
 part compares with a part, and several outputs are not compared. `layout="split"`
 sets the sides apart. Pages that use none of these load none of this code (D90).
 
+## Several playgrounds in tabs
+
+`<paidia-tabs>` shows one of the playgrounds inside it at a time (D196): the same example in several
+languages, or in several versions.
+
+```html
+<paidia-tabs label="Version" sync="ocaml">
+  <paidia-playground language="ocaml" label="OCaml 5"><pre><code>…</code></pre></paidia-playground>
+  <paidia-playground language="ocaml-4" label="OCaml 4"><pre><code>…</code></pre></paidia-playground>
+</paidia-tabs>
+```
+
+- **Every element inside is a tab.** Its name is the playground's `label`, else its language's. `label` on
+  the group says what the reader chooses, for screen readers.
+- **Each is a playground of its own,** with its code, its outputs and its stored edits. They stay as they are
+  while another is shown, a run too. One that has not been shown loads nothing, whatever its `preload`;
+  `load="eager"` or `"idle"` on it still loads it.
+- **`sync="<name>"`** makes a choice hold in every group of that name, on this page and on the site's
+  others, if the group has such a tab: one with the same `label`, or with no `label` and the same
+  `language`. The browser keeps the names of the last 16 tabs chosen in `localStorage`, under
+  `paidia:tabs:<name>`; say so where your site lists what it stores. Without `sync` nothing is kept.
+- **The page does not jump.** After a press the row of tabs is where it was in the window, also when a
+  group above it changed too.
+- **The browser's search** finds a word in a playground that is not shown and shows it
+  ([browsers.md](browsers.md#measured-2026-12-23)). So does a link to an `id` in it, and a share link. These
+  are no choice of the reader's: other groups stay, and nothing is kept.
+- **Without scripts and on paper** all of them stand one below the other, each with its name.
+- **From a script,** `await group.show(playground)` shows the tab of a playground.
+
+In Markdown, a word of the fence does it ([fences.md](fences.md#tabs)); each wrapper has the component
+`PlaygroundTabs` ([frameworks.md](frameworks.md#the-wrappers)).
+
 ## Languages of the page
 
 Every word of the controls and messages is a key of a catalogue; English

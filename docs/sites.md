@@ -1,7 +1,7 @@
 # Paidia on a site
 
 For a site's author: how to put playgrounds on a page (from a script tag, from npm or from a CDN),
-the three elements, buttons and commands, what a playground can do, the wrappers, the look and the
+the elements, buttons and commands, what a playground can do, the wrappers, the look and the
 security settings. Then recipes by kind of site: content written by others, forms, pages that
 morph their HTML, docs generators, server frameworks and front ends in other languages.
 
@@ -9,7 +9,7 @@ The rest of a site author's pages:
 
 | Page | What it holds |
 |---|---|
-| [playgrounds.md](playgrounds.md) | what a playground can do: the static view, `upgrade()`, the editor, hidden code, cells, exercises, inputs, marks, outputs apart, languages |
+| [playgrounds.md](playgrounds.md) | what a playground can do: the static view, `upgrade()`, the editor, hidden code, cells, exercises, inputs, marks, outputs apart, playgrounds in tabs, languages |
 | [model.md](model.md) | playgrounds from a script: the model, its features, queries without a view, controls, a site's own item views and features |
 | [frameworks.md](frameworks.md) | the wrappers for React, Preact, Vue, Svelte, Solid and Angular, the Astro integration, the npm packages |
 | [building.md](building.md) | the playgrounds directory: building it with Nix or `paidia site`, its headers, outputs computed at build time |
@@ -110,9 +110,9 @@ with a client of 5 KB: [framed-embed.md](framed-embed.md).
 A language's own embed, which names its languages, belongs to the
 languages repository.
 
-## The three elements
+## The elements
 
-`define.js` defines the three elements; each loads its code when it comes within one viewport
+`define.js` defines the elements; each loads its code when it comes within one viewport
 of the visible area (`load="idle"`, `"click"` or `"eager"` say otherwise), and answers before
 then. One that is not drawn, such as in a closed `<details>`, waits until it is. It also exports `addStyleSheet()`, `setDefaultStyles()` and
 `configure()`, for a page without a bundler. Every attribute, property, method, event and state
@@ -179,6 +179,17 @@ Its property `items`, or `snapshot`, shows what the page has instead, such as a 
 
 ```html
 <paidia-control for="p1" name="run"></paidia-control>
+```
+
+**`<paidia-tabs>`** shows one of the playgrounds inside it at a time, under a row of tabs: the same
+example in several languages or versions
+([playgrounds.md](playgrounds.md#several-playgrounds-in-tabs)).
+
+```html
+<paidia-tabs label="Language" sync="language">
+  <paidia-playground language="python"><pre><code>print("hi")</code></pre></paidia-playground>
+  <paidia-playground language="ruby"><pre><code>puts "hi"</code></pre></paidia-playground>
+</paidia-tabs>
 ```
 
 Editors: `@paidia/core/html-custom-data.json` (VS Code: `"html.customData"`),
@@ -285,6 +296,8 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
   reads while it runs asks for each line, unless the input field gave it text.
 - **Marks.** `markers`, `diff` and `bands` mark lines, words and ranges; `<paidia-output
   compare>` shows what changed.
+- **In tabs.** `<paidia-tabs>` shows one of several playgrounds; with `sync` the reader's choice
+  holds on every page.
 - **Kept and shared.** `storage` keeps the reader's edits in this browser, and `share` lets a link
   carry the code. The element's `id` names it for both.
 - **Languages of the page.** Every word is a key of a catalogue; a playground speaks its own
@@ -365,7 +378,7 @@ page's `color-scheme`. It fits any width down to 320 px and is sized for touch.
 
 ## Wrappers and Astro
 
-Each wrapper is the three elements as components with typed props and events, printed from the
+Each wrapper is the elements as components with typed props and events, printed from the
 elements' API (D87, D89, D127):
 
 | Framework | Install | Use |

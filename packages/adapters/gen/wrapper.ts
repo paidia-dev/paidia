@@ -68,7 +68,7 @@ function propsInterface(e: ElementModel, fw: Framework): string {
         `  ${v.prop}?: (detail: ${v.detail}, event: CustomEvent<${v.detail}>) => void;`,
       );
   }
-  return `export interface ${e.component}Props extends HostProps {\n${lines.join("\n")}\n  /** The static view, for a server component: a \`<pre><code>\`, \`<StaticCode>\`. Replaces the one \`value\` renders. */\n  children?: ${node(fw)};\n}\n`;
+  return `export interface ${e.component}Props extends HostProps {\n${lines.join("\n")}\n  /** ${hasCode(e) ? "The static view, for a server component: a `<pre><code>`, `<StaticCode>`. Replaces the one `value` renders." : "The element's content."} */\n  children?: ${node(fw)};\n}\n`;
 }
 
 const specName = (e: ElementModel) => `${e.component[0]?.toLowerCase()}${e.component.slice(1)}Spec`;

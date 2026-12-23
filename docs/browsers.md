@@ -51,6 +51,17 @@ by hand: no test asks again, so a later build may differ.
 So in these builds no package degrades. Older releases and other builds can; the rows below say
 what the repository knows of them.
 
+## Measured 2026-12-23
+
+The same builds, on a page of the test server; the second row by hand.
+
+| Feature | Chromium | Firefox | WebKit | If missing |
+|---|---|---|---|---|
+| `hidden="until-found"` and its event `beforematch`: a link to an `id` in a tab that is not shown shows it (`<paidia-tabs>`, D196; `tests/tabs.spec.ts`, "a link to a playground that is not shown …") | yes | yes | yes | the element follows the link itself; the browser's search does not see what the tab holds |
+| A link to the text of a page (`#:~:text=`) shows the tab that holds it, when the page opens | yes | no | yes | the page opens on the first tab |
+
+The browser's own search takes the same steps as the link by the HTML Standard; no test can open its box.
+
 ## Known differences
 
 | What | Browsers | Effect | Source |

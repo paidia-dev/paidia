@@ -22,7 +22,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | Criterion | State | How | Tests | The site |
 |---|---|---|---|---|
 | 1.1.1 Non-text Content (A) | partly | The status icon has words. An image of pixels has its `alt`, shown as text where the image fails. A graph has its nodes, and where their edges go, in words that a screen reader reads. A formula is named by its words. An SVG has the text of its own `<title>`; one that has none is named after its output, which does not say what it shows. | T16, T18, T22, T29, T43, T44, T61 | Show pictures whose package gives them a `<title>`, or an `alt` with words, or say beside the playground what they show. |
-| 1.3.1 Info and Relationships (A) | met | Fields have labels; tabs, groups and lists have their roles. The head that a long table is sorted by says in which order. A word that only a screen reader reads comes before what a program writes to its error stream; it is not copied with the text. | T3, T12, T20, T28, T29, T45, T48, T60 | |
+| 1.3.1 Info and Relationships (A) | met | Fields have labels; tabs, groups and lists have their roles. The head that a long table is sorted by says in which order. A word that only a screen reader reads comes before what a program writes to its error stream; it is not copied with the text. | T3, T12, T20, T28, T29, T45, T48, T56, T60 | Give `<paidia-tabs>` a `label` that says what its tabs choose. |
 | 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | | Keep that order where you place the parts yourself. |
 | 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | | The same in your text: "press Run", not "the button on the left". |
 | 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | | |
@@ -34,7 +34,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 1.4.11 Non-text Contrast (AA) | met | The status icon, the focus ring, the borders of the editor's fields and the lines that mark a text reach 3:1 in the default look and each preset. | T34, T35, T36 | Keep `--pg-focus` and `--pg-accent` at 3:1. |
 | 1.4.12 Text Spacing (AA) | met | With the spacing the criterion asks for, no word is cut, 1000 and 320 px wide (tested in English). | T26 | |
 | 1.4.13 Content on Hover or Focus (AA) | met | Escape closes the editor's tooltip, which stays while the pointer is on it, and the detail of a term in an output, which is drawn below the output. The pointer need not move. | T33, T49 | |
-| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs, lists and terms work by key. A part of an output that links to the code marks it on focus, and Enter or Space scrolls to it. A table, a graph or a formula wider than its output is a tab stop while it is, and the arrow keys scroll it. The heads and the pages of a long table are buttons. | T1, T3, T6, T9, T16, T26, T28, T33, T43, T52, T60, T61 | |
+| 2.1.1 Keyboard (A) | met | The controls, the editor, tabs (those of a group of playgrounds too), lists and terms work by key. A part of an output that links to the code marks it on focus, and Enter or Space scrolls to it. A table, a graph or a formula wider than its output is a tab stop while it is, and the arrow keys scroll it. The heads and the pages of a long table are buttons. | T1, T3, T6, T9, T16, T26, T28, T33, T43, T52, T56, T60, T61 | |
 | 2.1.2 No Keyboard Trap (A) | met | Tab indents in the editor; Escape, then Tab, leaves it, and its description says so. With Vim's keys it says "Escape twice", as insert mode takes the first. A tooltip that is open under the pointer takes an Escape too, and closes. | T1, T6, T10 | An editor of your own must let the keyboard out too. |
 | 2.1.4 Character Key Shortcuts (A) | met | No control takes a bare letter as its key: a letter typed in the code is text. | T7, T40 | |
 | 2.2.1 Timing Adjustable (A) | partly | A program that asks for a line waits ten minutes. Then its own time limit counts and a note says so, but the reader cannot extend it. | T39 | Offer the input before Run (`inputs="stdin"`): that field has no limit. |
@@ -50,13 +50,13 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 2.5.8 Target Size (Minimum) (AA) | met | A button is at least 24 by 24 px, and 44 px tall under a finger. The parts of an output that link to the code are in lines 24 px apart. A range of code or a term may be narrower than 24 px, which the criterion allows for what stands in a line of text. | T25, T26, T27, T43 | The same for controls of your own. |
 | 3.1.2 Language of Parts (AA) | met | The playground's own words name their language where it is not the page's, and the frame of a package's renderer has a name in that language. What a compiler or a program prints names none ([below](#known-limits)). | T15, T46 | Set the page's `lang`: the playground speaks it in [28 languages](styling.md). |
 | 3.2.1 On Focus (A) | met | Focus on the code loads the editor, which takes the focus over. | T4 | |
-| 3.2.2 On Input (A) | met | The first edit may start the language's tools; the focus stays in the code. | T2 | |
+| 3.2.2 On Input (A) | met | The first edit may start the language's tools; the focus stays in the code. A tab that shows another playground keeps the focus and its place in the window. | T2, T56, T57 | |
 | 3.2.4 Consistent Identification (AA) | met | A control has the same name in every playground of the page's language. | T13 | |
 | 3.3.1 Error Identification (A) | met | A problem in the code is underlined and said in words. F8 goes to the next, and Ctrl/⌘+Shift+M lists them with their lines. | T3 | |
 | 3.3.2 Labels or Instructions (A) | met | The code's field says its keys, and each input field has a label. | T1, T6, T20, T21 | Say before the code what the reader is to do. |
 | 3.3.3 Error Suggestion (AA) | met | The fixes that the language's server offers are listed at the cursor. | T32 | Whether it offers any is the package's. |
 | 3.3.4 Error Prevention (Legal, Financial, Data) (AA) | met | Reset can be undone: the same button brings the reader's text back. | T16 | |
-| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. | T5, T6, T28, T33, T43 | |
+| 4.1.2 Name, Role, Value (A) | met | Controls, fields, tabs, terms and the parts of an output that link to the code have a name, a role and a state. | T5, T6, T28, T33, T43, T56 | |
 | 4.1.3 Status Messages (AA) | partly | The start, end and failure of a run, how many tests passed, "Copied", a hint, a reset and the rows that a long table shows are said, and the focus stays. A run that follows the typing is not said. The words of a long run stand in its pane and are not announced. What is said of a growing output depends on the browser ([below](#known-limits)). | T2, T9, T14, T16, T18, T20, T53, T54, T60 | |
 
 **Not on the list**, as a playground has none of it or it is the page's own: 1.2.1 to 1.2.5, 1.3.5,
@@ -146,6 +146,8 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T52 | `tests/session.spec.ts` | a completion brings its import, and a definition is gone to in the code and in a library (D187) | three |
 | T53 | `tests/exercise.spec.ts` | Check runs the page's tests and nothing else, says how many passed, and an edit takes it back (D193) | three |
 | T54 | `tests/exercise.spec.ts` | an output that live names runs again at the reader's pause after their press, never a link's program (D193) | three |
+| T56 | `tests/tabs.spec.ts` | one playground shows and loads; the tabs are named, the keyboard's, and each keeps its code and its run | three |
+| T57 | `tests/tabs.spec.ts` | the row pressed stays where it is in the window, with a group above it that changes too, and at the page's end | three |
 | T59 | `tests/input.spec.ts` | a program's file is a name, a size and a button; the reader's press alone saves it, as bytes, and a stranger's is called one (D194) | three |
 | T60 | `tests/items-html.spec.ts` | a long table is in pages and sorts by its heads, by pointer and by key; a short one has neither (D194) | three |
 | T61 | `tests/items-html.spec.ts` | a formula is laid out by the browser and named by its words, which stand in for one that holds more (D194) | three |

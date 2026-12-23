@@ -19,10 +19,11 @@ import {
   type AttributeTable,
   CONTROL_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
+  TABS_ATTRIBUTES,
 } from "../data/attributes.ts";
 import { CONTROLS } from "../core/controls/builtin.ts";
 import { OUTPUT_STATUSES, type OutputStatus } from "../data/snapshot.ts";
-import { paidiaControl, paidiaOutput, paidiaPlayground } from "./specs.ts";
+import { paidiaControl, paidiaOutput, paidiaPlayground, paidiaTabs } from "./specs.ts";
 
 export interface Member {
   name: string;
@@ -1089,11 +1090,46 @@ export const API: ElementApi[] = [
     ],
     commands: [],
   },
+  {
+    tag: "paidia-tabs",
+    className: "PaidiaTabs",
+    summary:
+      "A group of whole `paidia-playground`s of which one shows at a time, under a row of tabs: the same example in several languages, or in several versions (docs/plan.md D196). Each child element is a tab, named by its playground's `label`, else by its language. Each playground keeps its own code, engine and outputs; one that has not been shown loads nothing.",
+    attributes: attributesOf(TABS_ATTRIBUTES, {
+      label:
+        "The name of the row of tabs, for screen readers: say what the reader chooses, such as `Language`.",
+      sync: "A name: what the reader chooses in one group is chosen in every group of this name that has such a tab, on this page and, kept in the browser's `localStorage`, on the site's other pages. Two tabs are the same choice if their playgrounds' `label`s are equal, or without one their `language`s.",
+      unstyled: "Leaves out the default look; what function needs stays.",
+    }),
+    properties: [
+      m("label", "string", "As the `label` attribute."),
+      m("sync", "string", "As the `sync` attribute."),
+      m("unstyled", "boolean", "As the `unstyled` attribute."),
+    ],
+    methods: [
+      m(
+        "show",
+        "(playground: Element) => Promise<void>",
+        "Shows the tab of this playground, or of an element inside it. It is not the reader's choice: other groups stay as they are, and nothing is kept.",
+      ),
+    ],
+    events: [],
+    states: [m("mounted", "", "The tabs are drawn.")],
+    parts: [
+      m("root", "", "The container of the row of tabs."),
+      m("tabs", "", "The row of tabs."),
+      m("tab", "", "One tab."),
+    ],
+    slots: [],
+    commands: [],
+  },
 ];
 
 /** The names `specs.ts` implements for a tag, by kind. */
 export function implemented(tag: string) {
-  const spec = [paidiaPlayground, paidiaOutput, paidiaControl].find((s) => s.tag === tag);
+  const spec = [paidiaPlayground, paidiaOutput, paidiaControl, paidiaTabs].find(
+    (s) => s.tag === tag,
+  );
   if (!spec) throw new Error(`no element ${tag}`);
   return {
     attributes: [...spec.attributes],
@@ -1190,7 +1226,7 @@ export function markdown(): string {
   const parts = [
     `# Elements
 
-The reference of the three custom elements, generated from \`packages/element/api.ts\` (do not
+The reference of the custom elements, generated from \`packages/element/api.ts\` (do not
 edit it by hand: \`node packages/adapters/gen/write.ts --write\`). \`@paidia/core/element/define\` defines
 them under these names; \`@paidia/core/element\` exports the classes alone. How to use them is in
 [sites.md](sites.md); the look, with every custom property and how to add a stylesheet, is in

@@ -100,10 +100,10 @@ const ${specName(e)} = ${literal(wiring)} satisfies Spec<typeof ${propsName(e)}>
 `;
 }
 
-/** The slots' types: the default is the static view, and one per named slot. */
+/** The slots' types: the default (of a playground, the static view), and one per named slot. */
 const slotTypes = (e: ElementModel): string =>
   [
-    "    /** The static view, for a server's markup with colours: a `<pre><code>`. Replaces the one `modelValue` renders. */\n    default?: () => VNode[];",
+    `    /** ${hasCode(e) ? "The static view, for a server's markup with colours: a `<pre><code>`. Replaces the one `modelValue` renders." : "The element's content."} */\n    default?: () => VNode[];`,
     ...e.slots.map(
       (s) => `    /** ${oneLine(s.description)} */\n    ${lit(s.name)}?: () => VNode[];`,
     ),

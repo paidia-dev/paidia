@@ -5,6 +5,7 @@
     Playground,
     PlaygroundControl,
     PlaygroundOutput,
+    PlaygroundTabs,
     type PlaygroundProps,
   } from "@paidia/svelte";
   import { setContext } from "svelte";
@@ -81,4 +82,8 @@
       <li>{name}</li>
     {/each}
   </ul>
+  <PlaygroundTabs id="versions" label="Version">
+    <Playground language="echo" base="/paidia/" label="One" value={'echo "one"'} />
+    <Playground language="echo" base="/paidia/" label="Two" value={'echo "two"'} />
+  </PlaygroundTabs>
 </main>

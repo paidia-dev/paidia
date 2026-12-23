@@ -114,11 +114,14 @@ const SAME = [
   "PaidiaOutputEventMap",
   "PaidiaPlaygroundElement",
   "PaidiaPlaygroundEventMap",
+  "PaidiaTabsElement",
+  "PaidiaTabsEventMap",
   "Playground",
   "PlaygroundControl",
   "PlaygroundModel",
   "PlaygroundOutput",
   "PlaygroundSnapshot",
+  "PlaygroundTabs",
   "Selectable",
   "SiteItem",
   "SiteItemViewHandle",
@@ -133,7 +136,7 @@ const DIFFERENT: readonly { names: Partial<Record<Framework, string>>; why: stri
     },
     why: "an Angular view component takes signal inputs, not props",
   })),
-  ...["Playground", "PlaygroundOutput", "PlaygroundControl"].map((c) => ({
+  ...["Playground", "PlaygroundOutput", "PlaygroundControl", "PlaygroundTabs"].map((c) => ({
     names: Object.fromEntries(["react", "preact", "svelte", "solid"].map((f) => [f, `${c}Props`])),
     why: "a Vue component declares its props at run time (ComponentProps reads them); an Angular component has inputs",
   })),

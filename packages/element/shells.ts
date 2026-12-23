@@ -1,5 +1,5 @@
 /**
- * The three elements as shells, defined by `define.ts` and exported by
+ * The elements as shells, defined by `define.ts` and exported by
  * `index.ts` without being defined (docs/plan.md D69). Each loads its
  * implementation chunk when its `load` attribute says (`shell.ts`, D110).
  * Each class is typed as a constructor of its element's interface, so a
@@ -9,9 +9,10 @@ import type {
   PaidiaControlElement,
   PaidiaOutputElement,
   PaidiaPlaygroundElement,
+  PaidiaTabsElement,
 } from "./generated/elements.ts";
 import { makeShell } from "./shell.ts";
-import { paidiaControl, paidiaOutput, paidiaPlayground } from "./specs.ts";
+import { paidiaControl, paidiaOutput, paidiaPlayground, paidiaTabs } from "./specs.ts";
 
 /** An element's class: `new` makes the element; the static members are the platform's. */
 export interface ElementClass<E extends HTMLElement> {
@@ -30,3 +31,4 @@ export const PaidiaOutput = makeShell(paidiaOutput) as unknown as ElementClass<P
 export const PaidiaControl = makeShell(
   paidiaControl,
 ) as unknown as ElementClass<PaidiaControlElement>;
+export const PaidiaTabs = makeShell(paidiaTabs) as unknown as ElementClass<PaidiaTabsElement>;

@@ -10,6 +10,7 @@ import {
   Playground,
   PlaygroundControl,
   PlaygroundOutput,
+  PlaygroundTabs,
   type PlaygroundModel,
   useElementPlayground,
   usePlaygroundState,
@@ -190,6 +191,19 @@ export function App() {
         "ul",
         { id: "events" },
         events.map((name, i) => h("li", { key: i }, name)),
+      ),
+      h(
+        PlaygroundTabs,
+        { id: "versions", label: "Version" },
+        ["One", "Two"].map((label) =>
+          h(Playground, {
+            key: label,
+            language: "echo",
+            base: "/paidia/",
+            label,
+            defaultValue: `echo "${label.toLowerCase()}"`,
+          }),
+        ),
       ),
     ),
   );

@@ -11,13 +11,14 @@ import {
   Playground,
   PlaygroundControl,
   PlaygroundOutput,
+  PlaygroundTabs,
 } from "@paidia/angular";
 import { Phase } from "../app/phase";
 import { THEME } from "../app/shout";
 
 @Component({
   selector: "app-root",
-  imports: [Playground, PlaygroundControl, PlaygroundOutput, FormField, Phase],
+  imports: [Playground, PlaygroundControl, PlaygroundOutput, PlaygroundTabs, FormField, Phase],
   providers: [{ provide: THEME, useValue: "ocean" }],
   template: `
     <main>
@@ -66,6 +67,14 @@ import { THEME } from "../app/shout";
       <button type="button" id="set-field" (click)="account.set({ code: 'echo &quot;set by the form&quot;' })">
         Set the field
       </button>
+      <paidia-tabs id="versions" label="Version">
+        <paidia-playground language="echo" base="/paidia/" label="One">
+          <pre><code class="language-echo">echo "one"</code></pre>
+        </paidia-playground>
+        <paidia-playground language="echo" base="/paidia/" label="Two">
+          <pre><code class="language-echo">echo "two"</code></pre>
+        </paidia-playground>
+      </paidia-tabs>
     </main>
   `,
 })

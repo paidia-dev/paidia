@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * `@paidia/vue` (docs/plan.md D89, D127): the three elements as Vue components
- * (`Playground`, `PlaygroundOutput`, `PlaygroundControl`), typed props, events
+ * `@paidia/vue` (docs/plan.md D89, D127): the elements as Vue components
+ * (`Playground`, `PlaygroundOutput`, `PlaygroundControl`, `PlaygroundTabs`), typed props, events
  * and named slots, the composables, and `itemView` and `controlView` (a Vue component as the view
  * of an item kind or a control, docs/plan.md D124). The components are printed from the elements'
  * API (`packages/adapters/gen`); they are plain `defineComponent`s, so no

@@ -293,7 +293,8 @@ for (const framework of ["vue", "svelte"] as const) {
   });
 }
 
-// The rest of each package's exports on its views page (docs/plan.md D154): `PlaygroundOutput`
+// The rest of each package's exports on its views page (docs/plan.md D154, D196): `PlaygroundTabs`
+// shows one of the playgrounds inside it, `PlaygroundOutput`
 // draws the items the page gives it, and another shows an output of the playground, which the page's
 // `stdin` prop reaches (Vue's and Svelte's pages also pass `files` and `noteList` from the
 // framework's state), and
@@ -313,6 +314,14 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
     await expect(run).toContainText(framework);
     // The page's `stdin` prop reaches the run: echo prints it after the code.
     await expect(run).toContainText("|piped");
+    await test.step("PlaygroundTabs shows one of the playgrounds inside it, and the reader's choice", async () => {
+      const group = page.locator("paidia-tabs#versions");
+      await group.scrollIntoViewIfNeeded();
+      await expect(group.locator("paidia-playground:visible .cm-content")).toHaveText('echo "one"');
+      await group.getByRole("tab", { name: "Two" }).click();
+      await expect(group.locator("paidia-playground:visible .cm-content")).toHaveText('echo "two"');
+      await expect(group.locator("paidia-playground:visible")).toHaveCount(1);
+    });
     if (framework === "vue" || framework === "svelte")
       await test.step("lists from the framework's state, set before the element is defined, reach it", async () => {
         await expect(run).toContainText("[file lib.echo: 1]");

@@ -7,7 +7,7 @@ how to install them, also from the Nix store. A page with no build needs none of
 
 ## The wrappers
 
-Each wrapper is the three elements as components with typed props and events,
+Each wrapper is the elements as components with typed props and events,
 printed from the elements' API (`packages/element/api.ts`, D87, D89). Each framework has a
 package of its own, beside `@paidia/core` (D148).
 
@@ -73,7 +73,7 @@ each file, as a `<template data-file="lib.py">` child of a playground with the a
 while hydrating, so there files come only as the prop.
 
 The others are the same wrapper in their own spelling (D89, D127), and each package exports the
-same names for the same things: the three components, `defineElements`, the elements' types,
+same names for the same things: the components, `defineElements`, the elements' types,
 `itemView`, `controlView`, `SiteItemViewHandle` (what `itemView` returns, the core's type) and
 `Selectable` (what a model hook takes: any model). Where a name differs, D154 says why. Each spells a prop as its
 framework spells the attribute: React and Preact the DOM property (`readOnly`, `htmlFor`,
@@ -98,6 +98,19 @@ const code = ref('print("hi")');
 </script>
 <Playground language="python" bind:value={code} onitems={(d) => log(d)} />
 ```
+
+`<PlaygroundTabs>` is `<paidia-tabs>` ([playgrounds.md](playgrounds.md#several-playgrounds-in-tabs)): the
+playgrounds inside it are its tabs, each a component as anywhere else.
+
+```tsx
+<PlaygroundTabs label="Language" sync="language">
+  <Playground language="python" defaultValue={'print("hi")'} />
+  <Playground language="ruby" defaultValue={'puts "hi"'} />
+</PlaygroundTabs>
+```
+
+In Angular the element's own name is the component's selector: `<paidia-tabs>` with `<paidia-playground>`s
+inside. In Astro, write `<paidia-tabs>` around `<Playground>`s.
 
 A bound value follows what the reader changes: their typing, and their press of Reset, Undo reset, "Use
 the solution" and its Undo. Not told back: a text your own script sets, its `reset()`, and an example

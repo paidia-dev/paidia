@@ -65,7 +65,7 @@ import {
   templateText,
 } from "./early.ts";
 import type { AttributeHandlers, Factory, Implementation } from "./shell.ts";
-import type { PlaygroundMembers } from "./specs.ts";
+import type { PlaygroundMembers, TabsMembers } from "./specs.ts";
 
 type Table = typeof ATTRIBUTES;
 
@@ -874,8 +874,14 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const target =
       root instanceof Document || root instanceof ShadowRoot ? root.getElementById(id) : null;
     if (!target) return;
-    target.scrollIntoView({ block: "center" });
-    modelOf(target)?.focus();
+    const go = () => {
+      target.scrollIntoView({ block: "center" });
+      modelOf(target)?.focus();
+    };
+    // In a tab that is not shown (D196) there is nothing to scroll to yet.
+    const group = target.closest<HTMLElement & TabsMembers>("paidia-tabs");
+    if (group) void group.show(target).then(go);
+    else go();
   }
 
   /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */

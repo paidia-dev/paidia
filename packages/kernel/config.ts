@@ -181,8 +181,9 @@ export interface ConfigureOptions {
    */
   defaults?: Defaults;
   /**
-   * `false`: what the reader chose with the `keymap` and `wrap` controls is neither written to
-   * `localStorage` nor read from it (D191). It then holds for the playgrounds of this page alone.
+   * `false`: what the reader chose with the `keymap` and `wrap` controls, and in the tabs of a
+   * `<paidia-tabs sync>`, is neither written to `localStorage` nor read from it (D191, D196). It then
+   * holds for this page alone.
    */
   rememberSettings?: boolean;
   /** `true`: below an output that Run produced stands how long its run took (D191). */

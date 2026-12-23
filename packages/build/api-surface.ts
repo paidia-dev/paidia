@@ -50,6 +50,7 @@ import {
   CONTROL_ATTRIBUTES,
   GLOBAL_CONTENT,
   OUTPUT_ATTRIBUTES,
+  TABS_ATTRIBUTES,
 } from "../data/attributes.ts";
 import { THEMED } from "../themes/theme.ts";
 import {
@@ -705,6 +706,7 @@ const TABLES = {
   CONTROL_ATTRIBUTES,
   GLOBAL_CONTENT,
   OUTPUT_ATTRIBUTES,
+  TABS_ATTRIBUTES,
 };
 
 /**

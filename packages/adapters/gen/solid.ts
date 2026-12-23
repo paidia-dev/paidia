@@ -63,7 +63,7 @@ function propsInterface(e: ElementModel): string {
         `  ${v.prop}?: (detail: ${v.detail}, event: CustomEvent<${v.detail}>) => void;`,
       );
   }
-  return `export interface ${e.component}Props extends HostProps {\n${lines.join("\n")}\n  /** The element, once rendered. */\n  ref?: (element: ${e.element}) => void;\n  /** The static view: a \`<pre><code>\`. Replaces the one \`value\` renders. */\n  children?: JSX.Element;\n}\n`;
+  return `export interface ${e.component}Props extends HostProps {\n${lines.join("\n")}\n  /** The element, once rendered. */\n  ref?: (element: ${e.element}) => void;\n  /** ${hasCode(e) ? "The static view: a `<pre><code>`. Replaces the one `value` renders." : "The element's content."} */\n  children?: JSX.Element;\n}\n`;
 }
 
 function spec(e: ElementModel): string {

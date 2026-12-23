@@ -4,6 +4,7 @@ import {
   Playground,
   PlaygroundControl,
   PlaygroundOutput,
+  PlaygroundTabs,
   useElementPlayground,
 } from "@paidia/vue";
 import { provide, reactive, ref } from "vue";
@@ -76,5 +77,9 @@ const heard = (name: string) => events.value.push(name);
     <ul id="events">
       <li v-for="(name, i) in events" :key="i">{{ name }}</li>
     </ul>
+    <PlaygroundTabs id="versions" label="Version">
+      <Playground language="echo" base="/paidia/" label="One" default-value='echo "one"' />
+      <Playground language="echo" base="/paidia/" label="Two" default-value='echo "two"' />
+    </PlaygroundTabs>
   </main>
 </template>

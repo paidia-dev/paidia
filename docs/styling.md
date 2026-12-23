@@ -266,7 +266,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 
 | Part | Is |
 |---|---|
-| `root` | the outer container (all three elements); re-lay it out here |
+| `root` | the outer container (of `<paidia-tabs>`, the one of its row of tabs); re-lay it out here |
 | `toolbar`, `language`, `run`, `stop`, `reset`, `edit`, `copy`, `share`, `download`, `expand`, `undo-reset`, `undo`, `redo`, `examples`, `keymap`, `wrap`, `step-back`, `step`, `step-to`, `check`, `hint`, `solution`, `note` | the toolbar and what is in it (`check` where the page has tests; `edit`, `copy`, `share`, `download`, `expand`, `undo`, `redo`, `keymap`, `wrap` and the step controls only where a page names them in `toolbar`; `hint` and `solution` in the row below the code, or where a page names them); the same parts are the buttons a `<paidia-control>` draws |
 | `run-label`, `run-size`, `stop-label`, `reset-label`, `edit-label`, `copy-label`, `share-label`, `download-label`, `expand-label`, `wrap-label`, `check-label`, `hint-label`, `hint-size`, `solution-label` | the pieces of a button: its words (Run's are Refresh or Activate where there is nothing to run), Run's download size, and how many hints are left |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
@@ -277,7 +277,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 | `files`, `file`, `file-text` | the files beside the code, above it, on `editor="plain"` and `"none"` with `notes` (D164): the row, one file's button, and the text of the file shown |
 | `editor` | the box that holds the editor |
 | `editor-view`, `editor-scroller`, `editor-content`, `editor-gutters`, `editor-line-numbers`, `editor-tooltip`, `prelude-toggle` | CodeMirror's insides, exported from the editor's own shadow root (`exportparts`); the `plain` rung's `<textarea>` carries `editor-view`, `editor-scroller` and `editor-content` itself |
-| `tabs`, `tab`, `output`, `placeholder`, `outdated`, `running`, `run-time` | the outputs; the line above an output: it says that the output may be out of date (`outdated`), or what a run does that takes over 3 seconds (`running`); and, with `configure({ showRunTime: true })`, the line below it that says how long the run took (`run-time`). The place of each line is there before its words, so that they move nothing; `display: none` on `outdated` and `running` takes the upper line and its place away, on `run-time` the lower |
+| `tabs`, `tab`, `output`, `placeholder`, `outdated`, `running`, `run-time` | the outputs (`tabs` and `tab` are also the row of `<paidia-tabs>` and one of its tabs); the line above an output: it says that the output may be out of date (`outdated`), or what a run does that takes over 3 seconds (`running`); and, with `configure({ showRunTime: true })`, the line below it that says how long the run took (`run-time`). The place of each line is there before its words, so that they move nothing; `display: none` on `outdated` and `running` takes the upper line and its place away, on `run-time` the lower |
 | `remote`, `remote-text`, `remote-send`, `remote-cancel` | the question whether the code may go to the site's remote, and its words and two buttons (D93) |
 | `item`, `item-text`, `item-ansi`, `item-code`, `item-tree`, `item-table`, `table-pages`, `item-formula`, `item-diagnostics`, `item-verdicts`, `item-graph`, `item-svg`, `item-image`, `item-file`, `item-goals`, `item-custom`, `actions`, `action`, `graph-save` | items |
 | `goal`, `tag`, `tag-detail` | a proof's goals and the tags of a text (D95): one goal, a span the reader can point at, and what the language says about it |
@@ -565,7 +565,8 @@ flex or grid item collapse.
 On paper the default look prints the whole code and the outputs drawn, wrapped, with no toolbar, tabs,
 buttons, input fields, line numbers or empty output (docs/plan.md D170). It uses the light colours: a
 preset's, or black on white where the look takes the page's text colour. Your own `--pg-fg` and
-`--pg-bg` stay; set light ones in `@media print` if yours are dark. To leave the outputs out, say:
+`--pg-bg` stay; set light ones in `@media print` if yours are dark. A group in tabs prints each of its
+playgrounds, one below the other under its name (D196). To leave the outputs out, say:
 
 ```css
 @media print {
