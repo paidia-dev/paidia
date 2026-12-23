@@ -36,6 +36,7 @@ import {
   validate,
   workerBuild,
 } from "../protocol/index.ts";
+import { unknownKeys } from "../protocol/unknown-keys.ts";
 
 type SourceVariant = Omit<Manifest["workers"][number]["variants"][number], "files"> & {
   files: (string | Pick<FileEntry, "path" | "lazy">)[];
@@ -291,6 +292,9 @@ export async function assemble(
   };
   const result = validate(manifestSchema, manifest);
   if (!result.ok) throw new Error(`the manifest is not valid:\n${formatIssues(result.issues)}`);
+  // A host ignores them, so a misspelt one would say nothing (D190).
+  const unknown = unknownKeys(manifestSchema, manifest);
+  if (unknown.length > 0) console.warn(`warning: the manifest:\n${formatIssues(unknown)}`);
   const bytes = `${JSON.stringify(manifest, null, 2)}\n`;
   await writeFile(join(dir, "manifest.json"), bytes);
   await checkRemoteFile(dir, result.value, bytes);

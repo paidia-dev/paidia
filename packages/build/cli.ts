@@ -380,6 +380,12 @@ const CHECK = command({
         ...(values.update === undefined ? {} : { update: values.update }),
         ...(remote ? { remote } : {}),
       });
+      if (findings.some((f) => f.check === "manifest" && f.ok)) {
+        const { manifestSchema } = await import("../protocol/index.ts");
+        const { unknownKeys } = await import("../protocol/unknown-keys.ts");
+        for (const { path, message } of unknownKeys(manifestSchema, await manifestOf(dir)))
+          findings.push({ check: `manifest ${path}`, ok: true, warning: true, message });
+      }
       io.out(report(findings));
       if (values.modules) {
         const { join } = await import("node:path");

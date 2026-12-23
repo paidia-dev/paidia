@@ -10,6 +10,7 @@ import {
   manifestSchema,
 } from "./manifest.ts";
 import { formatIssues, validate } from "./schema.ts";
+import { unknownKeys } from "./unknown-keys.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: these tests break manifests on purpose, into shapes no type allows.
 type Loose = any;
@@ -27,6 +28,23 @@ describe("manifest", () => {
     expect(check({ ...toyManifest(), editor: { wordChars: "-'?" } })).toBe("ok");
     expect(check({ ...toyManifest(), id: "toy-two", languageId: "toy" })).toBe("ok");
     expect(check({ ...toyManifest(), license: "NOASSERTION" })).toBe("ok");
+  });
+
+  it("has its unknown keys told, each with the known one it was likely meant to be (D190)", () => {
+    const m = { $schema: "https://paidia.example/manifest.json", ...toyManifest() } as Loose;
+    expect(unknownKeys(manifestSchema, m)).toEqual([]);
+    m.workers[0].variants[0].require = ["simd"];
+    m.outputs[0].Title = "x";
+    m.examples[0].nmae = "x";
+    m.future = {};
+    m.l10n = { de: { path: "l10n/de.json", hsah: "x" } };
+    expect(formatIssues(unknownKeys(manifestSchema, m)).split("\n")).toEqual([
+      'workers[0].variants[0].require: no such key, which is ignored: is it "requires"?',
+      "outputs[0].Title: no such key, which is ignored",
+      "examples[0].nmae: no such key, which is ignored",
+      "future: no such key, which is ignored",
+      'l10n.de.hsah: no such key, which is ignored: is it "hash"?',
+    ]);
   });
 
   it("takes a license of up to MAX_LICENSE_LENGTH characters (D163)", () => {

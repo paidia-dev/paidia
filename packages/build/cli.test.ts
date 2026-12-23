@@ -147,9 +147,16 @@ describe("the paidia command", () => {
 
   it("checks a package, and says what is wrong with the usage", { timeout: 60_000 }, async () => {
     const { pkg } = await setup();
+    const file = join(pkg, "manifest.json");
+    const manifest = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify({ ...manifest, exmaples: [], retird: ["old"] }));
     const a = capture();
     expect(await run(["check", pkg], a.io)).toBe(0);
     expect(a.out.join("")).toContain("ok   manifest");
+    // A key no host reads is a warning, with the likely right one (D190).
+    expect(a.out.join("")).toContain(
+      'warn manifest retird: no such key, which is ignored: is it "retired"?',
+    );
     const b = capture();
     expect(await run(["check"], b.io)).toBe(2);
     expect(b.err.join("")).toContain("usage: paidia");
