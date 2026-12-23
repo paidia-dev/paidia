@@ -223,7 +223,7 @@ const ENGLISH: ItemWords = {
   imageTooLarge: "",
   tableRows: "Rows {from}–{to} of {total}",
   traceStep: "Step {n} of {total}",
-  traceMore: "More steps were not sent.",
+  traceMore: "The run has more steps than these.",
   traceShown: "Showing the first {count} of {total} steps.",
   traceLabel: "Steps",
 };

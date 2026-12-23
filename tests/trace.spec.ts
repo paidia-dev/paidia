@@ -138,7 +138,7 @@ test("a page's own trace: tables, the title as text, steps not sent, and a heigh
   await expect(slider).toHaveAttribute("max", "2");
   await expect(out.locator(".pg-trace-place")).toHaveText("Step 1 of 3<b>few</b>");
   await expect(out.locator(".pg-trace-body tbody tr")).toHaveCount(2);
-  await expect(out.getByText("More steps were not sent.")).toBeVisible();
+  await expect(out.getByText("The run has more steps than these.")).toBeVisible();
   expect(await out.locator("b").count()).toBe(0);
   const after = async () => (await p.locator("#after").boundingBox())?.y ?? 0;
   const first = await after();

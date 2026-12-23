@@ -74,7 +74,7 @@ describe("items as Markdown (D65)", () => {
         "*(an image)*",
         "*(a file: a\\_b.csv)*",
         "x\\_1 squared",
-        "**Step 1 of 2: i\\*2**\n\n```text\na\n```\n\n**Step 2 of 2**\n\n*(More steps were not sent.)*",
+        "**Step 1 of 2: i\\*2**\n\n```text\na\n```\n\n**Step 2 of 2**\n\n*(The run has more steps than these.)*",
         "*(a canvas: a \\*ball\\* falls)*",
       ].join("\n\n"),
     );

@@ -146,7 +146,7 @@ describe("itemsToHtml", () => {
         '<li><p class="pg-step-head"><span class="pg-step-place">&lt;2/2&gt;</span></p><div class="pg-item pg-item-formula">x squared</div></li>' +
         "</ol></details>" +
         '<p class="pg-trace-place"><span class="pg-step-place">&lt;1/2&gt;</span> <span class="pg-step-title">i &lt; 2</span></p><pre class="pg-item pg-item-text">a</pre>' +
-        '<p class="pg-note-line">More steps were not sent.</p></div>',
+        '<p class="pg-note-line">The run has more steps than these.</p></div>',
     );
   });
 

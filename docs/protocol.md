@@ -1265,7 +1265,7 @@ stepping, `playground/step` of §5.2.1, which asks the language server to check 
   passes as elsewhere.
 
 All the steps together are at most 4,194,304 characters of JSON (`MAX_TRACE_LENGTH`); what is over a limit is refused, and
-the run fails with the limit named. A run that has more steps than the item holds sets `more: true`: the page says "More steps were not sent."
+the run fails with the limit named. A run that has more steps than the item holds sets `more: true`: the page says "The run has more steps than these."
 under the slider, and the copies as text say so. There is no count, as a tracer that stops at a limit does not know
 how many are left, and a loop has no end. Every step is sent whole: no difference from the step before is sent.
 `traceItem(steps, more?)` of `@paidia/worker` keeps the first steps that fit, and sets `more` itself when it leaves
@@ -1290,7 +1290,7 @@ search. The items' ops are applied first. Then:
 | code | its text as a block of its own: a line break ends it |
 | table | tab-separated rows, the columns first |
 | formula | its `alt`, as a line |
-| trace | for each step a line `Step n of N: title` (the line `Step n of N` without a title), then its items as they print alone; at the end `More steps were not sent.` where there is `more` |
+| trace | for each step a line `Step n of N: title` (the line `Step n of N` without a title), then its items as they print alone; at the end `The run has more steps than these.` where there is `more` |
 | tree | one label a line, indented two spaces a level |
 | graph | `a -> b label` for each edge (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
 | verdicts | `ok name` and `FAIL name: message` |

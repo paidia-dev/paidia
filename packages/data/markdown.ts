@@ -120,7 +120,7 @@ function one(item: Item): string {
             .filter((block) => block !== "")
             .join("\n\n"),
         ),
-        ...(more === undefined ? [] : ["*(More steps were not sent.)*"]),
+        ...(more === undefined ? [] : ["*(The run has more steps than these.)*"]),
       ].join("\n\n");
     }
     case "application/vnd.playground.file+json": {

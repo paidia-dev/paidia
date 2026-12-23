@@ -181,7 +181,7 @@ describe("itemsToText (docs/protocol.md §5.3)", () => {
         "x squared",
         "Step 1 of 1: start",
         "a",
-        "More steps were not sent.",
+        "The run has more steps than these.",
         "",
       ].join("\n"),
     );

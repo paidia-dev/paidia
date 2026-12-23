@@ -76,7 +76,7 @@ function printed(item: Item): string {
           (step, i) =>
             `${line(`Step ${i + 1} of ${steps.length}${title(step.title)}`)}${itemsToText(step.items as Item[])}`,
         )
-        .join("")}${more === undefined ? "" : line("More steps were not sent.")}`;
+        .join("")}${more === undefined ? "" : line("The run has more steps than these.")}`;
     }
     case "application/vnd.playground.diagnostics+json":
       return (item.data as Diagnostic[])

@@ -88,15 +88,15 @@ export interface Messages {
   copied: string;
   /** Button that gives the reader a link to the page with their code in it, for a site that offers it. @max 14 */
   share: string;
-  /** What that button says for about two seconds after it put the link on the clipboard, and a screen reader hears. @max 24 */
+  /** What the Share button says for about two seconds after it put a link to the code on the clipboard, and a screen reader hears. @max 24 */
   linkCopied: string;
-  /** What that button says instead when the link would be too long to send: nothing was copied. @max 24 */
+  /** What the Share button says instead when the link to the code would be too long to send: nothing was copied. @max 24 */
   linkTooLong: string;
   /** Button that saves a file: the program and the files of its project as a ZIP file, or what the program made. @max 16 */
   download: string;
-  /** Button that makes the playground fill the browser's window. @max 14 */
+  /** Button that makes the playground fill the browser's window; nothing folded is opened. @max 14 */
   expand: string;
-  /** The same button while the playground fills the window: it puts it back in its place in the page. @max 28 */
+  /** The Expand button while the playground fills the browser's window: it puts the playground back in its place in the page. @max 28 */
   expandLeave: string;
   /** Label of the text field that holds what the program reads from its standard input. @max 18 */
   inputStdin: string;
@@ -118,7 +118,7 @@ export interface Messages {
   jsFallback: string;
   /** Tooltip of that note: {features} is a list of browser features. */
   missingFeatures: string;
-  /** Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"). "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. */
+  /** Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"); keep a word or a sign between the two. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. */
   degraded: string;
   /** Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser. */
   variantLacks: string;
@@ -204,7 +204,7 @@ export interface Messages {
   stopped: string;
   /** A run was stopped because it printed too much, as a loop that prints without end does. What it printed until then stays below. */
   outputTooLong: string;
-  /** A run ended before it was done, since the program of another playground on the page had to be ended with its engine. */
+  /** A run ended before it was done, since the program of another playground on the page had to be ended with its engine. It names no button: the reader may have pressed Run, Check or Refresh. */
   engineRestarted: string;
   /** What a screen reader hears while a run is in progress. */
   srRunning: string;
@@ -232,7 +232,7 @@ export interface Messages {
   nothingToShow: string;
   /** Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. @max 60 */
   outdated: string;
-  /** Below what a program printed: how long its run took, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". @max 60 */
+  /** Below what a program printed: how long its run took, which is over, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". @max 60 */
   finishedIn: string;
   /** Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. @max 30 */
   errorStream: string;
@@ -270,7 +270,7 @@ export interface Messages {
   traceBack: string;
   /** Button that goes to the step after the one shown. @max 20 */
   traceNext: string;
-  /** Said where the steps of a run end, when the run has more steps than were sent. A sentence. @max 60 */
+  /** Said where the steps of a run end, when the run has more steps than the page got. A sentence. @max 60 */
   traceMore: string;
   /** Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers. @max 70 */
   traceShown: string;
@@ -280,9 +280,9 @@ export interface Messages {
   pauseMotion: string;
   /** Above a moving picture that a program draws and the reader controls with the keyboard, a small game say. Selected: it has the focus, after a click or with Tab. Escape is the key. @max 90 */
   canvasKeys: string;
-  /** Name of a slider above such a web page, which makes the page narrower, as on a phone. @max 20 */
+  /** Name of a slider above a web page that a program made and the output shows: it makes that page narrower, as on a phone. @max 20 */
   pageWidth: string;
-  /** Beside that slider, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). @max 12 */
+  /** Beside the slider for a page's width, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). @max 12 */
   pixels: string;
   /** Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. */
   compareNone: string;
@@ -366,11 +366,11 @@ export interface Messages {
   phraseNoCodeActions: string;
   /** Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers). */
   phraseError: string;
-  /** The same for a warning. */
+  /** Said when the cursor goes to a warning in the code: {text} is the compiler's own text (screen readers). */
   phraseWarning: string;
-  /** The same for a piece of information. */
+  /** Said when the cursor goes to a piece of information about the code: {text} is the compiler's own text (screen readers). */
   phraseInformation: string;
-  /** The same for a hint. */
+  /** Said when the cursor goes to a hint about the code, the mildest kind: {text} is the compiler's own text (screen readers). */
   phraseHint: string;
   /** The editor's own phrase: the name of the list of errors and warnings in the code (screen readers). @max 30 */
   phraseProblems: string;
@@ -378,9 +378,9 @@ export interface Messages {
   phraseNoProblems: string;
   /** The editor's own phrase: the field for the text to search for in the code. @max 24 */
   phraseFind: string;
-  /** The editor's own phrase: the button that goes to the next match of the search. @max 24 */
+  /** The editor's own phrase: the button that goes to the next match of the search; the word agrees with that for a match. @max 24 */
   phraseNext: string;
-  /** The editor's own phrase: the button that goes to the match before. @max 24 */
+  /** The editor's own phrase: the button that goes to the match before; the word agrees with that for a match. @max 24 */
   phrasePrevious: string;
   /** The editor's own phrase: a check box of the search: capital and small letters differ. @max 36 */
   phraseMatchCase: string;
