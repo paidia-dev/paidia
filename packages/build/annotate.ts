@@ -61,7 +61,10 @@ const shown = (n: Note): string | undefined =>
  */
 export function withBoxes(inner: string, notes: readonly Note[]): string {
   const clean = inner.replace(/<small class="pg-note[^"]*"[^>]*><\/small>/g, "");
-  const code = /(<pre\b[^>]*>\s*<code\b[^>]*>)([\s\S]*?)(<\/code>)/i.exec(clean);
+  // The reader's code, not a part fixed before it (D197), which comes first.
+  const code = /(<pre\b(?![^>]*\sdata-part=)[^>]*>\s*<code\b[^>]*>)([\s\S]*?)(<\/code>)/i.exec(
+    clean,
+  );
   if (!code) return clean;
   const body = code[2] ?? "";
   const boxes = new Map<number, string>();

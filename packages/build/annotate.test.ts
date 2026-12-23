@@ -284,6 +284,14 @@ function whole(uri) {`,
     expect(withBoxes(boxed, [])).toBe(inner);
   });
 
+  it("puts a box under the reader's line, not under one of a part fixed before the code (D197)", () => {
+    const given = '<pre class="pg-static pg-fixed" data-part="prelude"><code>given\n</code></pre>';
+    const inner = `${given}<pre class="pg-static"><code>a\n</code></pre>`;
+    const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+    const boxed = withBoxes(inner, [{ kind: "hover", range, text: "hi" }]);
+    expect(boxed).toContain(`${given}<pre class="pg-static"><code>a\n<small class="pg-note`);
+  });
+
   it("a box holds its answer in escaped attributes only: no markup reaches the page", () => {
     const inner = '<pre class="pg-static"><code>a\n</code></pre>';
     const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
