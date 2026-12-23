@@ -1351,16 +1351,26 @@ await writeFile(
   ].join("\n"),
 );
 
-// Code the page fixes beside the reader's (D197): the prelude and the text after the code, shown, on
-// every rung, written by `renderStatic`; and the same page without the script, which is all a reader
-// with no script has.
-const fixedBlock = (id: string, editor: string, more: StaticAttributes = {}) =>
+// Code the page fixes beside the reader's (D197): the prelude and the text after the code, shown,
+// on every rung, written by `renderStatic`; and the same page without the script, which is all a
+// reader with no script has.
+const fixedBlock = (
+  id: string,
+  editor: string,
+  more: StaticAttributes = {},
+  code = 'echo "yours"\n!wrong',
+  setup: string | undefined = 'echo "setup"',
+) =>
   renderStatic(
     {
       language: "echo",
-      code: 'echo "yours"\n!wrong',
+      code,
       attributes: { id, editor, tabs: "none", ...more },
-      parts: { setup: 'echo "setup"', prelude: 'echo "head"\n!bad', after: 'echo "tail"' },
+      parts: {
+        ...(setup ? { setup } : {}),
+        prelude: 'echo "head"\n!bad',
+        after: 'echo "tail"\n!worse',
+      },
       shown: ["prelude", "after"],
     },
     { base: "/" },
@@ -1386,6 +1396,78 @@ await writeFile(
     "Playgrounds fixed code test",
     true,
     fixedRungs.map((rung) => fixedBlock(rung, rung)),
+  ),
+);
+// Where the editor takes over from the drawn code, each followed by a paragraph that must not move:
+// the line numbers' width (9 and 10, 99 and 100 lines in all, the two fixed parts four of them), a
+// line that wraps and one that scrolls sideways.
+const lines = (n: number) => Array.from({ length: n }, (_, i) => `echo "line ${i + 1}"`).join("\n");
+const longLine = `echo "${"a long line of words ".repeat(12)}"`;
+const sized: [string, string, StaticAttributes][] = [
+  ["n9", lines(5), {}],
+  ["n10", lines(6), {}],
+  ["n99", lines(95), {}],
+  ["n100", lines(96), {}],
+  ["wrapped", longLine, { wrap: true }],
+  ["wrapped100", `${lines(94)}\n${longLine}`, { wrap: true }],
+  ["wide", longLine, {}],
+];
+await writeFile(
+  join(out, "fixed-sizes.html"),
+  fixedPage(
+    "Playgrounds fixed code, sizes",
+    true,
+    sized.flatMap(([id, code, more]) => [
+      fixedBlock(id, "full", more, code, ""),
+      `<p id="after-${id}">after ${id}</p>`,
+    ]),
+  ),
+);
+// With no setup, the document's first line is the prelude's: a definition goes there.
+await writeFile(
+  join(out, "fixed-definition.html"),
+  fixedPage("Playgrounds fixed code, definition", true, [
+    fixedBlock("full", "full", {}, 'echo "yours"\n!wrong', ""),
+  ]),
+);
+// A prelude that comes after the editor is made, and changes, and goes.
+await writeFile(
+  join(out, "fixed-later.html"),
+  fixedPage("Playgrounds fixed code, a prelude that comes later", true, [
+    // The wish is the site's own attribute: with no prelude there is no template to flag.
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "yours"',
+        attributes: { id: "later", editor: "basic", tabs: "none" },
+      },
+      { base: "/" },
+    ).replace("<paidia-playground ", '<paidia-playground shown="prelude" '),
+  ]),
+);
+// What content may run beside the reader's code (D197, D139): `<template data-after>` is read only
+// where the text stands on the page. Per rung: a template with no flag (and no `notes`), one with
+// `data-shown`, and two templates, the flag on the second, which is not the one the element reads.
+const contentBlock = (id: string, editor: string, templates: string) =>
+  `<paidia-playground language="echo" base="/" id="${id}" editor="${editor}"><pre class="pg-static"><code>echo "mine"\n</code></pre>${templates}</paidia-playground>`;
+await writeFile(
+  join(out, "fixed-content.html"),
+  fixedPage(
+    "Playgrounds fixed code from content",
+    true,
+    ["full", "plain", "none"].flatMap((rung) => [
+      contentBlock(`hidden-${rung}`, rung, '<template data-after>echo "SECRET"</template>'),
+      contentBlock(
+        `shown-${rung}`,
+        rung,
+        '<template data-after data-shown>echo "VISIBLE"</template>',
+      ),
+      contentBlock(
+        `two-${rung}`,
+        rung,
+        '<template data-after>echo "FIRST"</template><template data-after data-shown>echo "SECOND"</template>',
+      ),
+    ]),
   ),
 );
 await writeFile(

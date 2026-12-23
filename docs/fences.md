@@ -28,6 +28,8 @@ closes skips to the next white space. Nothing throws.
 |---|---|
 | `playground` | The block becomes a playground. |
 | `readonly`, `precompute`, `autorun`, `wrap` | Flags. `precompute`: outputs are computed when the site builds. `autorun`: the playground runs its own text when it comes near the viewport (docs/sandbox.md, "Autorun"). `wrap`: long lines break instead of scrolling (D170). |
+| `shown` | A flag on a `prelude` or `after` part fence: the part stands unfolded and read-only beside the reader's code, in the page (D197). |
+| `after` | A part fence read only with `shown`: the text a run reads after the reader's code. Without `shown` it is left out with a warning. |
 | `prelude`, `setup`, `tests`, `stdin` | Without `playground`: the block's code goes to the next playground of its language, as a child template, and the block is removed. The element reads each: a `stdin` template is the input field's first text with `inputs`, and otherwise the standard input each run sends (D152). |
 | `hint`, `solution` | The same for an exercise's help ("Hints and a solution", below): each `hint` is one of its hints. |
 | `expected` | The same for the text its run must show, which the build checks ("Words for the build", below). |

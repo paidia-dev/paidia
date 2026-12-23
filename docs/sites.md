@@ -285,7 +285,8 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
 - **How much editor.** `editor="none"`, `"plain"`, `"basic"` or `"full"` (the default: the
   language server's diagnostics, hover, completion and the rest); `keymap="vim"`, `readonly`.
 - **Hidden code.** `<template data-prelude>` (folded, shown on request) and
-  `<template data-setup>` (never shown) go before the reader's code.
+  `<template data-setup>` (never shown) go before the reader's code. `shown="prelude after"` shows the
+  prelude and the text after the code, unfolded and read-only, in one block with it (D197).
 - **Cells.** `depends-on="defs helpers"` builds on earlier playgrounds; `session` runs
   playgrounds in one live environment of the worker (D98).
 - **Exercises.** `<template data-tests>` holds hidden tests with a verdict for each, which Check runs; a page

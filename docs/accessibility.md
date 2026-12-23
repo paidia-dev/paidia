@@ -22,7 +22,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | Criterion | State | How | Tests | The site |
 |---|---|---|---|---|
 | 1.1.1 Non-text Content (A) | partly | The status icon has words. An image of pixels has its `alt`, shown as text where the image fails. A graph has its nodes, and where their edges go, in words that a screen reader reads. A formula is named by its words. An SVG has the text of its own `<title>`; one that has none is named after its output, which does not say what it shows. | T16, T18, T22, T29, T43, T44, T61 | Show pictures whose package gives them a `<title>`, or an `alt` with words, or say beside the playground what they show. |
-| 1.3.1 Info and Relationships (A) | met | Fields have labels; tabs, groups and lists have their roles. The head that a long table is sorted by says in which order. A word that only a screen reader reads comes before what a program writes to its error stream; it is not copied with the text. | T3, T12, T20, T28, T29, T45, T48, T56, T60 | Give `<paidia-tabs>` a `label` that says what its tabs choose. |
+| 1.3.1 Info and Relationships (A) | met | Fields have labels; tabs, groups and lists have their roles. The head that a long table is sorted by says in which order. A word that only a screen reader reads comes before what a program writes to its error stream; it is not copied with the text. | T3, T12, T20, T28, T29, T45, T48, T56, T60, T77, T78, T79 | Give `<paidia-tabs>` a `label` that says what its tabs choose. |
 | 1.3.2 Meaningful Sequence (A) | not tested | The toolbar, the code and the outputs are drawn in the order they are read in. | | Keep that order where you place the parts yourself. |
 | 1.3.3 Sensory Characteristics (A) | not tested | The playground's texts name a control by its word, never by its place or shape. | | The same in your text: "press Run", not "the button on the left". |
 | 1.3.4 Orientation (AA) | not tested | Nothing depends on how the screen is turned. | | |
@@ -157,3 +157,6 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T70 | `tests/drawn-page.spec.ts` | what moves by itself for more than five seconds has a Pause button, which no style covers | three |
 | T75 | `tests/trace.spec.ts` | …: a slider goes through the steps and marks the code | three |
 | T76 | `tests/trace.spec.ts` | a page's own trace: tables, the title as text, steps not sent, and a height that only grows | three |
+| T77 | `tests/fixed.spec.ts` | …: the fixed parts are lines of the document, numbered through, and the value is the reader's alone | three |
+| T78 | `tests/fixed.spec.ts` | an error, a hover and the problems are there, and the number is the line the reader sees | Chromium |
+| T79 | `tests/fixed.spec.ts` | …: two named blocks, one before and one after the code, in reading order | three |

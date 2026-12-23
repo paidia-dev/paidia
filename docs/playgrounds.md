@@ -153,6 +153,26 @@ in a child `<template data-prelude>` (folded, shown on request) or `<template da
 marked `prelude` or `setup` before a playground fence does the same. `paidia compose` prints the
 document a host sends for a playground's hidden parts.
 
+### Fixed code around the reader's
+
+`shown="prelude after"` (a site's own attribute) or the flag `data-shown` on `<template data-prelude>`
+and `<template data-after>` shows those parts unfolded and read-only in one block with the reader's
+code: the prelude before it, the text after the code below it. The reader's text stays the document:
+storage, the share link, `code`, Reset, hints and the solution never hold a fixed part. Copy copies the
+reader's code; a selection with the keys copies what is selected. In Markdown, a fence marked
+`prelude shown` or `after shown` before a playground does the same (D197).
+
+- On `basic` and `full` the prelude is lines of the editor, numbered through to the code, which typing,
+  paste, completion, Format and Rename cannot change. The text after the code is the last lines of
+  the same document, numbered on: the language server's errors, hover and definitions are there as
+  in any line, and the list of problems (Ctrl+Shift+M) names the line the reader sees. Ctrl+End goes to
+  the end of the code; Select all selects the code.
+- On `plain` and `none`, and without a script or in print, each part is a block of the code's own look
+  above or below it. A screen reader finds each as a group, "Fixed code before yours" and "Fixed code after
+  yours" (the blocks of a page without a script have no name).
+- A run's error in a fixed part is listed with the line the reader sees; linking it to the code
+  (hovering it) does not reach the text after the code.
+
 ## Files beside the code
 
 Files that the code uses, such as a header, a module or data, go in children `<template
