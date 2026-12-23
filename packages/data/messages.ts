@@ -82,6 +82,12 @@ export interface Messages {
   copyOutput: string;
   /** What a copy button says for about two seconds after it copied, and a screen reader hears. @max 14 */
   copied: string;
+  /** Button that gives the reader a link to the page with their code in it, for a site that offers it. @max 14 */
+  share: string;
+  /** What that button says for about two seconds after it put the link on the clipboard, and a screen reader hears. @max 24 */
+  linkCopied: string;
+  /** What that button says instead when the link would be too long to send: nothing was copied. @max 24 */
+  linkTooLong: string;
   /** Button that saves the program as a ZIP file with the files of its project. @max 16 */
   download: string;
   /** Button that makes the playground fill the browser's window. @max 14 */

@@ -356,7 +356,7 @@ test("reset, a share link, outputs and output() read and reset an element", asyn
   await page.evaluate(() => (document.getElementById("a") as El).run());
   expect(await read()).toMatchObject({ kinds: ["text/plain", "text/x-ansi"], status: "ok" });
 
-  // A share link names the element's `share` and pre-fills it with the code.
+  // A share link names the element's `id` and pre-fills it with the code.
   const link = await page.evaluate(async () => {
     const pg = await (document.getElementById("a") as El).ready;
     return (await pg.feature("share")).shareLink();

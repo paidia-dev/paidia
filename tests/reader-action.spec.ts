@@ -672,4 +672,50 @@ test.describe("a control that acts on the page (D153)", () => {
     if (chromium)
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('echo "a"');
   });
+
+  test("Share copies a link that opens the reader's code, which then runs nothing by itself (D191)", {
+    tag: "@cross-browser",
+  }, async ({ page, context, browserName }) => {
+    if (browserName === "chromium")
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openPage(page, `${SITE}/reader.html`);
+    const a = page.locator("#a");
+    await a.evaluate((el) => {
+      el.setAttribute("toolbar", "run share");
+      document.querySelector("main")?.append(document.createElement("textarea"));
+    });
+    await a.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" shared");
+    const share = a.locator('[part="share"]');
+    await expect(share).toHaveAccessibleName("Share");
+    const width = (await share.boundingBox())?.width;
+    // A script's press gives nothing.
+    await share.evaluate((el) => (el as HTMLElement).click());
+    await page.waitForTimeout(300);
+    await expect(share).toHaveAccessibleName("Share");
+    await share.click();
+    await expect(share).toHaveAccessibleName("Link copied");
+    expect((await share.boundingBox())?.width).toBe(width);
+    await page.locator("textarea").focus();
+    await page.keyboard.press("ControlOrMeta+v");
+    const link = await page.locator("textarea").inputValue();
+    expect(link).toMatch(/\/reader\.html#pg\.a=[A-Za-z0-9_-]+$/);
+
+    const other = await context.newPage();
+    await openPage(other, link);
+    await expect(other.locator("#a .cm-content")).toContainText('echo "a" shared');
+    await expect(other.locator("#b .cm-content")).toContainText('echo "b"');
+    const provenance = other
+      .locator("#a")
+      .evaluate(
+        (el) => (el as unknown as { playground: { provenance: string } }).playground.provenance,
+      );
+    expect(await provenance).toBe("foreign");
+    expect(await other.locator("iframe").count()).toBe(0);
+
+    // No link, no button.
+    await a.evaluate((el) => el.removeAttribute("share"));
+    await expect(share).toHaveCount(0);
+  });
 });

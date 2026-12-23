@@ -87,6 +87,9 @@ output says so. [browsers.md](browsers.md) lists what degrades where.
 editor's accessible name), `start="edit"` or `start="focus"` to start the language and its server on the
 reader's first edit or focus, without waiting for Run, or `storage="indexeddb"` or `storage="local"`
 (localStorage) to keep the reader's edits in this browser, or `share` to let a link carry the code.
+The `share` control in `toolbar="run stop reset share"` gives the reader that link; one longer than
+8000 characters is not given ("Link too long"), since mail and chat programs cut it. It carries the
+code, the standard input and the options the reader chose, not the arguments or the files beside the code.
 The element's `id` names it for both: its link is `#pg.<id>=…`, and its edits are kept under the
 page's address and `#<id>`. Give each an `id` where a page has more than one. `storage-key` is for a
 site that has to keep the keys it has. A share link or a stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,

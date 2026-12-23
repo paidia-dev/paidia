@@ -196,6 +196,7 @@ function coreSlices(me: Parts): CoreSlices {
       code: me.model.code,
       provenance: me.document.provenance,
       canUndoReset: me.document.beforeReset !== undefined,
+      share: me.options.share === true,
       setup: me.document.setup,
       prelude: me.document.prelude,
       tests: me.document.tests,

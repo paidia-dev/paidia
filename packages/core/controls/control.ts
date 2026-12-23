@@ -74,6 +74,8 @@ export type ControlSnapshot = Pick<
   readonly editorRung?: PlaygroundSnapshot["editorRung"] | undefined;
   /** What the language server answers; none on a model without the `lsp` feature. */
   readonly capabilities?: PlaygroundSnapshot["capabilities"] | undefined;
+  /** A link may carry the code (`share`, D191). */
+  readonly share?: boolean | undefined;
   /** There is a Reset to take back (D171). */
   readonly canUndoReset?: boolean | undefined;
   /** The exercise's hints and solution (D172); none where the page wrote none. */
@@ -145,7 +147,8 @@ export interface Control {
    * The press, with the reader's event. Presses never reject: a run's failure is the
    * output's status, not the press's. A press that did what it names may say so (`{ said:
    * "copied" }`, a key of `says`): the control's `state` then reads it as `acknowledged`, and the
-   * playground's live region says it once (D143). A press that failed or did nothing says nothing.
+   * playground's live region says it once (D143). A press that failed or did nothing says nothing,
+   * or why, where the reader can change it (Share's "Link too long").
    */
   press?(
     pg: PlaygroundCore,
@@ -166,7 +169,7 @@ export interface Control {
 }
 
 /**
- * What a press says when it did what it names: one key of the catalogue, or of the site's words
+ * What a press says when it is over: one key of the catalogue, or of the site's words
  * (`registerMessages`), never a text of its own.
  */
 export interface PressResult {
@@ -668,6 +671,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
     pinned: Object.keys(pg.snapshot.pinned ?? {}),
     steps: language?.steps,
     session: pg.snapshot.session,
+    share: pg.snapshot.share,
     canUndoReset: pg.snapshot.canUndoReset,
     history: pg.snapshot.history,
     editorRung: pg.snapshot.editorRung,

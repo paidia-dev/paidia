@@ -209,11 +209,12 @@ a link ([sandbox.md](sandbox.md#programs-from-elsewhere)):
 
 `Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts the
 code on the clipboard, or an output's text for `<paidia-control name="copy" output="…">`, and says
-"Copied" for about 2 s; `Download` saves a ZIP of the
+"Copied" for about 2 s; `Share`, where the playground has `share`, copies a link to the page with
+the reader's code in it, or opens a phone's share sheet; `Download` saves a ZIP of the
 code and the package's project files, named after the element's `title`; `Expand` fills the window
 with the playground and puts it back ([playgrounds.md](playgrounds.md)). Name them in `toolbar`,
-or press them from any button with `command="--copy"`, `--download` or `--expand`: every control is a
-command, `command="--<name>"`, and a site's control is one if its definition says `command: true`.
+or press them from any button with `command="--copy"`, `--share`, `--download` or `--expand`: every
+control is a command, `command="--<name>"`, and a site's control is one if its definition says `command: true`.
 One whose press starts the workers says `starts: true`, as Run does: the pointer or the focus on it
 fetches the engine's code first (D141). Download is not there for
 a package from outside the site's sources.
@@ -222,7 +223,7 @@ A site that draws its own buttons in script reads the toolbar's logic from `@pai
 label, its download size, when it is disabled or busy, and what a press does, each one
 definition the toolbar uses too (D116). A press passes the reader's event on, and
 `isReaderPress(event)` says whether it is the reader's press by the kernel's rule (trusted, seen
-as it was dispatched, younger than 5 s; never a script's `click()` or a forged object): Copy,
+as it was dispatched, younger than 5 s; never a script's `click()` or a forged object): Copy, Share,
 Download and Expand ask it, and so can a control of the site's own that acts on the page (D153). A press
 may say a key back (`{ said: "copied" }`), one its definition lists in `says`: `state` reads it
 for about 2 s, and `acknowledgement(pg)` and `onAcknowledgement(pg, listener)` let a live region
@@ -233,7 +234,7 @@ import { control, defineControl, isReaderPress, loadControl } from "@paidia/core
 
 const button = document.querySelector("#my-run");  // <button id="my-run" type="button">
 const run = control(pg, "run");     // also stop, reset, keymap, edit, examples
-// The others load first: copy, download, expand, format, rename, code-actions, pin, reset-session,
+// The others load first: copy, share, download, expand, format, rename, code-actions, pin, reset-session,
 // rerun-session, undo-reset, undo, redo.
 await loadControl("copy");
 const draw = () => {
@@ -250,9 +251,9 @@ draw();
 button.onclick = (event) => run.press(event);
 defineControl({ name: "acme.submit", state: () => ({ label: "Submit" }), press: (pg) => send(pg.code) });
 defineControl({
-  name: "acme.link",
-  state: () => ({ label: "Copy link" }),
-  press: (pg, event) => (isReaderPress(event) ? navigator.clipboard.writeText(location.href) : undefined),
+  name: "acme.print",
+  state: () => ({ label: "Print" }),
+  press: (pg, event) => (isReaderPress(event) ? print() : undefined),
 });
 ```
 

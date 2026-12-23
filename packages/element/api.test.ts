@@ -145,6 +145,7 @@ describe("the elements' documented API", () => {
     "hint",
     "solution",
     "copy",
+    "share",
     "download",
     "expand",
     "step-back",

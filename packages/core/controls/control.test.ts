@@ -69,9 +69,9 @@ const LAZY = [
   "redo",
   "undo-reset",
 ];
-/** The built-in controls these tests read at once: every one but Copy and Download. */
+/** The built-in controls these tests read at once: every one but Copy, Download and Share. */
 const LOADED = CONTROLS.map((row) => row.name).filter(
-  (name) => !["copy", "download"].includes(name),
+  (name) => !["copy", "download", "share"].includes(name),
 );
 beforeAll(async () => {
   for (const name of LAZY) await loadControl(name);
@@ -140,6 +140,7 @@ describe("the built-in definitions", () => {
       "reset",
       "reset-session",
       "run",
+      "share",
       "solution",
       "step",
       "step-back",
@@ -914,6 +915,69 @@ describe("Copy and Download, which load on demand", () => {
     expect(control(pg, "copy").state(t).label).toBe("Copy");
     await control(pg, "copy").press(press);
     expect(writeText).toHaveBeenLastCalledWith("code");
+    vi.unstubAllGlobals();
+  });
+
+  test("Share gives the link that carries the code: copied, in the sheet of a phone, or not when it is too long (D191)", async () => {
+    const share = await loadControl("share");
+    expect(share?.state(snap(), t).hidden).toBe(true);
+    expect(share?.state(snap({ share: true }), t)).toEqual({ label: "Share" });
+    let link = "https://site.example/page#pg=x";
+    const { pg } = fakePlayground({ snapshot: snap({ share: true }) });
+    Object.assign(pg, { feature: async () => ({ shareLink: async () => link }) });
+    const copied: string[] = [];
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        readonly items: Record<string, Promise<Blob>>;
+        constructor(items: Record<string, Promise<Blob>>) {
+          this.items = items;
+        }
+      },
+    );
+    const sheet = vi.fn(async (_: ShareData) => {});
+    vi.stubGlobal("navigator", {
+      share: sheet,
+      clipboard: {
+        // As a browser does: what the item stands for is awaited, and its error is the clipboard's own.
+        write: async ([item]: { items: Record<string, Promise<Blob>> }[]) => {
+          const blob = await item?.items["text/plain"]?.catch(() => undefined);
+          if (!blob) throw new DOMException("no data", "NotAllowedError");
+          copied.push(await blob.text());
+        },
+      },
+    });
+    let coarse = false;
+    vi.stubGlobal("matchMedia", () => ({ matches: coarse }));
+    vi.stubGlobal("document", { title: "The page" });
+    const label = async (event?: Event) => {
+      await control(pg, "share").press(event);
+      return control(pg, "share").state(t).label;
+    };
+    expect(await label()).toBe("Share");
+    expect(await label(new Event("click"))).toBe("Share");
+    expect(copied).toEqual([]);
+    expect(await label(PRESS)).toBe("Link copied");
+    expect(copied).toEqual([link]);
+    link += "x".repeat(8000);
+    expect(await label(PRESS)).toBe("Link too long");
+    expect(copied).toHaveLength(1);
+
+    link = "https://site.example/page#pg=y";
+    coarse = true;
+    const phone = fakePlayground({ snapshot: snap({ share: true }) }).pg;
+    Object.assign(phone, { feature: async () => ({ shareLink: async () => link }) });
+    await control(phone, "share").press(PRESS);
+    expect(sheet).toHaveBeenLastCalledWith({ title: "The page", url: link });
+    // Closed by the reader: nothing is copied. Refused by the browser: the link is copied.
+    for (const [name, count] of [
+      ["AbortError", 1],
+      ["NotAllowedError", 2],
+    ] as const) {
+      sheet.mockRejectedValueOnce(new DOMException("", name));
+      await control(phone, "share").press(PRESS);
+      expect(copied, name).toHaveLength(count);
+    }
     vi.unstubAllGlobals();
   });
 

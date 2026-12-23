@@ -780,6 +780,14 @@ export const MODULES = {
     entry: "core/controls/download.ts",
     reach: "page",
   },
+  "control-share": {
+    holds: "the Share control (D191): the link that carries the code, copied or in the share sheet",
+    by: ['`share` in a toolbar, `<paidia-control name="share">`, `command="--share"`'],
+    loads: "use",
+    needs: ["playground"],
+    entry: "core/controls/share-link.ts",
+    reach: "page",
+  },
   "control-exercise": {
     holds: "the Hint and Solution controls of an exercise (D172, D130)",
     by: [

@@ -299,6 +299,8 @@ export interface ModelSnapshot {
   readonly editorRung: EditorRung;
   /** The editor's key bindings, when the site named them. */
   readonly keymap: Keymap | undefined;
+  /** A link may carry the code: the `share` option. */
+  readonly share: boolean;
   /** The site asked for long lines to wrap: the `wrap` option. */
   readonly wrap: boolean;
   /** The words `disable` names: the editor features and server requests turned off. */

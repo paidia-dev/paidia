@@ -198,6 +198,7 @@ export const CONTROLS: readonly ControlRow[] = freeze([
   reset,
   { name: "reset-session", load: () => import("./session-reset.ts").then((m) => m.resetSession) },
   run,
+  { name: "share", load: () => import("./share-link.ts").then((m) => m.share) },
   { name: "solution", load: () => import("./exercise.ts").then((m) => m.solution) },
   // Their keys only where the package steps (D95).
   {

@@ -163,6 +163,8 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   "reset-session":
     "Resets the playground's session (`session`, D98): the next run starts a fresh environment.",
   run: "Runs, as the Run button: the `run` outputs, else the `demand` ones; a package with neither activates. The one command that names the reader's act: another admits no foreign document unless the button pressed carries `data-pg-act`.",
+  share:
+    'Makes the link that carries the code (`share`, D191) and copies it, or opens the system\'s share sheet where a finger is the pointer; nothing without `share`. The playground\'s live region says "Link copied" or "Link too long" once.',
   solution:
     "Opens the exercise's solution, or closes it (D172); nothing where the page wrote none.",
   step: 'Checks one more step of the code (a sentence, a tactic), for a package that steps (D95); nothing for another. On a foreign document it steps only on a press that names `activate`: the toolbar\'s button, a `<paidia-control>`, or a button with `data-pg-act="activate"`; never on a key.',
@@ -620,6 +622,12 @@ export const API: ElementApi[] = [
       ),
       m("download-label", "", "Download's label."),
       m(
+        "share",
+        "",
+        'The Share button, where the page names `share` in `toolbar` and the playground has `share` (D191). After a press it says "Link copied" or "Link too long" for about 2 s, in the room its label keeps.',
+      ),
+      m("share-label", "", "Share's label."),
+      m(
         "expand",
         "",
         "The Expand button, where the page names `expand` in `toolbar`, and in every toolbar while the playground fills the window: then it says Leave full window (D173).",
@@ -801,6 +809,8 @@ export const API: ElementApi[] = [
       m("solution-label", "", "Replaces Solution's label."),
       m("copy-icon", "", "An icon before Copy's label."),
       m("copy-label", "", "Replaces Copy's label."),
+      m("share-icon", "", "An icon before Share's label."),
+      m("share-label", "", "Replaces Share's label."),
       m("download-icon", "", "An icon before Download's label."),
       m("download-label", "", "Replaces Download's label."),
       m("expand-icon", "", "An icon before Expand's label."),
