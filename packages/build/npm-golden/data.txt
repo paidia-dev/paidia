@@ -19,6 +19,7 @@ long-table.js
 markdown.js
 messages-base.js
 messages.js
+note-text.js
 notes.js
 numeral.js
 one-line.js

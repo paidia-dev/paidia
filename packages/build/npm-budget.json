@@ -1,7 +1,7 @@
 {
   "core": {
-    "packed": 2412544,
-    "unpacked": 8411136
+    "packed": 2464768,
+    "unpacked": 8588288
   },
   "react": {
     "packed": 30720,
@@ -13,7 +13,7 @@
   },
   "vue": {
     "packed": 40960,
-    "unpacked": 166912
+    "unpacked": 167936
   },
   "svelte": {
     "packed": 30720,
@@ -32,16 +32,16 @@
     "unpacked": 39936
   },
   "protocol": {
-    "packed": 114688,
-    "unpacked": 536576
+    "packed": 118784,
+    "unpacked": 561152
   },
   "worker": {
-    "packed": 24576,
-    "unpacked": 75776
+    "packed": 29696,
+    "unpacked": 93184
   },
   "data": {
-    "packed": 84992,
-    "unpacked": 274432
+    "packed": 87040,
+    "unpacked": 283648
   },
   "remote": {
     "packed": 73728,

@@ -2,6 +2,7 @@ LICENSES/Apache-2.0.txt
 LICENSES/MIT.txt
 README.md
 REUSE.toml
+canvas.js
 file.js
 index.js
 package.json

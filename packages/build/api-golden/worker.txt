@@ -1,8 +1,26 @@
 export .	{"types":"./index.d.ts","default":"./index.js"}
-name . ActionContext	interface ActionContext extends Omit<ProduceContext, "trigger" | "range" | "context" | "files" | "after" | "firstLine" | "stdin" | "argv" | "options" | "session" | "input"> { }
+name . ActionContext	interface ActionContext extends Omit<ProduceContext, "trigger" | "range" | "context" | "files" | "after" | "firstLine" | "stdin" | "argv" | "options" | "session" | "input" | "canvas"> { }
 name . ActionContext.action	action: string;
 name . ActionContext.args	args: unknown;
 name . ActionContext.item	item: string;
+name . Canvas	interface Canvas { }
+name . Canvas.animate	animate(draw: (time: number) => unknown): Promise<void>;
+name . Canvas.context	readonly context: OffscreenCanvasRenderingContext2D;
+name . Canvas.describe	describe(alt: string): void;
+name . Canvas.frame	frame(): Promise<number | null>;
+name . Canvas.height	readonly height: number;
+name . Canvas.listen	listen(handler: (event: CanvasInput) => void): void;
+name . Canvas.live	readonly live: boolean;
+name . Canvas.ratio	readonly ratio: number;
+name . Canvas.scheme	readonly scheme: "light" | "dark";
+name . Canvas.surface	readonly surface: OffscreenCanvas;
+name . Canvas.width	readonly width: number;
+name . CanvasOptions	interface CanvasOptions { }
+name . CanvasOptions.alt	alt: string;
+name . CanvasOptions.height	height: number;
+name . CanvasOptions.keys	keys?: boolean;
+name . CanvasOptions.pointer	pointer?: boolean;
+name . CanvasOptions.width	width: number;
 name . CompletionItem	interface CompletionItem { }
 name . CompletionItem.additionalTextEdits	additionalTextEdits?: {}[];
 name . CompletionItem.additionalTextEdits.newText	newText: string;
@@ -58,6 +76,7 @@ name . ProduceContext	interface ProduceContext { }
 name . ProduceContext.after	after?: string;
 name . ProduceContext.args	args?: unknown;
 name . ProduceContext.argv	argv?: string[];
+name . ProduceContext.canvas	canvas(options: CanvasOptions): Promise<Canvas | undefined>;
 name . ProduceContext.context	context: ContextFile[];
 name . ProduceContext.document	document: Document;
 name . ProduceContext.emit	emit(items: Item[]): boolean;

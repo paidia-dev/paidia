@@ -58,6 +58,7 @@ catalogue $lang	key
 catalogue @dir	key
 catalogue @name	key
 catalogue activate	key
+catalogue canvasKeys	key
 catalogue check	key
 catalogue codeActions	key
 catalogue compareNone	key
@@ -138,6 +139,7 @@ catalogue modControl	key
 catalogue needsRenderer	key
 catalogue noGoals	key
 catalogue noVariant	key
+catalogue noteN	key
 catalogue nothingToShow	key
 catalogue nothingYet	key
 catalogue outdated	key

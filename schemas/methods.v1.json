@@ -44,6 +44,7 @@
                                   "application/vnd.playground.trace+json",
                                   "application/vnd.playground.file+json",
                                   "application/mathml+xml",
+                                  "application/vnd.playground.canvas+json",
                                   "image/svg+xml",
                                   "image/png",
                                   "image/jpeg",
@@ -498,6 +499,263 @@
       "required": [
         "params",
         "result"
+      ]
+    },
+    "playground/canvas": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              ]
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4000
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4000
+            },
+            "alt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "keys": {
+              "type": "boolean"
+            },
+            "pointer": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "request",
+            "width",
+            "height",
+            "alt"
+          ]
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "ratio": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 16
+            },
+            "scheme": {
+              "enum": [
+                "light",
+                "dark"
+              ]
+            },
+            "held": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ratio",
+            "scheme",
+            "held"
+          ]
+        }
+      },
+      "required": [
+        "params",
+        "result"
+      ]
+    },
+    "playground/canvasState": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              ]
+            },
+            "alt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "held": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "request",
+            "alt",
+            "held"
+          ]
+        }
+      },
+      "required": [
+        "params"
+      ]
+    },
+    "playground/canvasEvents": {
+      "type": "object",
+      "properties": {
+        "params": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              ]
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "key"
+                      },
+                      "key": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "code": {
+                        "type": "string",
+                        "maxLength": 32
+                      },
+                      "down": {
+                        "type": "boolean"
+                      },
+                      "repeat": {
+                        "type": "boolean"
+                      },
+                      "shift": {
+                        "type": "boolean"
+                      },
+                      "ctrl": {
+                        "type": "boolean"
+                      },
+                      "alt": {
+                        "type": "boolean"
+                      },
+                      "meta": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key",
+                      "code",
+                      "down",
+                      "repeat",
+                      "shift",
+                      "ctrl",
+                      "alt",
+                      "meta"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "pointer"
+                      },
+                      "x": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 4000
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 4000
+                      },
+                      "buttons": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 31
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "x",
+                      "y",
+                      "buttons"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "view"
+                      },
+                      "ratio": {
+                        "type": "number",
+                        "minimum": 0.01,
+                        "maximum": 16
+                      },
+                      "scheme": {
+                        "enum": [
+                          "light",
+                          "dark"
+                        ]
+                      },
+                      "held": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "ratio",
+                      "scheme",
+                      "held"
+                    ]
+                  }
+                ]
+              },
+              "maxItems": 64
+            }
+          },
+          "required": [
+            "request",
+            "events"
+          ]
+        }
+      },
+      "required": [
+        "params"
       ]
     },
     "playground/step": {
@@ -2230,6 +2488,9 @@
     "playground/reset",
     "playground/release",
     "playground/input",
+    "playground/canvas",
+    "playground/canvasState",
+    "playground/canvasEvents",
     "playground/step",
     "playground/inspect",
     "playground/viewRange",

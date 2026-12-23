@@ -822,6 +822,9 @@ The methods of outputs, printed from `packages/protocol/methods.ts` (each has it
 | `playground/items` | worker | notification | `outputs` | none |
 | `playground/progress` | worker | notification | `outputs` | none |
 | `playground/input` | worker | request | `outputs` | `input`, named by the host |
+| `playground/canvas` | worker | request | `outputs` | `canvas`, named by the host |
+| `playground/canvasState` | worker | notification | `outputs` | `canvas`, named by the host |
+| `playground/canvasEvents` | host | notification | `outputs` | `canvas`, named by the host |
 | `playground/step` | host | request | `outputs` | `steps`, named by the worker |
 | `playground/inspect` | host | request | `outputs` | `inspect`, named by the worker |
 | `playground/viewRange` | host | notification | `outputs` | `viewRange`, named by the worker |

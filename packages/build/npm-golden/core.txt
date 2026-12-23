@@ -8,6 +8,7 @@ cdn/element/argv-HASH.js
 cdn/element/arranged-HASH.js
 cdn/element/autorun-HASH.js
 cdn/element/bands-HASH.js
+cdn/element/canvas-HASH.js
 cdn/element/capable-HASH.js
 cdn/element/catalogue-check-HASH.js
 cdn/element/cells-HASH.js
@@ -89,6 +90,7 @@ cdn/element/marks-sheet-HASH.js
 cdn/element/marks.editor-HASH.js
 cdn/element/marks.lines-HASH.js
 cdn/element/notes-HASH.js
+cdn/element/notes.button-HASH.js
 cdn/element/notes.editor-HASH.js
 cdn/element/output-HASH.js
 cdn/element/pane-HASH.js
@@ -113,6 +115,7 @@ cdn/element/remote-HASH.js
 cdn/element/remote-notice-HASH.js
 cdn/element/rolldown.runtime-HASH.js
 cdn/element/sandbox-autorun-HASH.js
+cdn/element/sandbox-canvas-HASH.js
 cdn/element/sandbox-markup-HASH.js
 cdn/element/sandbox-network-HASH.js
 cdn/element/sandbox-renderers-HASH.js
@@ -141,6 +144,7 @@ cdn/element/titles-read-HASH.js
 cdn/element/undo-redo-HASH.js
 cdn/element/undo-reset-HASH.js
 cdn/element/upgrade-HASH.js
+cdn/element/view-canvas-HASH.js
 cdn/element/view-code-HASH.js
 cdn/element/view-diagnostics-HASH.js
 cdn/element/view-file-HASH.js
@@ -171,6 +175,7 @@ cdn/mapped/argv-HASH.js
 cdn/mapped/arranged-HASH.js
 cdn/mapped/autorun-HASH.js
 cdn/mapped/bands-HASH.js
+cdn/mapped/canvas-HASH.js
 cdn/mapped/capable-HASH.js
 cdn/mapped/catalogue-check-HASH.js
 cdn/mapped/cells-HASH.js
@@ -252,6 +257,7 @@ cdn/mapped/marks-sheet-HASH.js
 cdn/mapped/marks.editor-HASH.js
 cdn/mapped/marks.lines-HASH.js
 cdn/mapped/notes-HASH.js
+cdn/mapped/notes.button-HASH.js
 cdn/mapped/notes.editor-HASH.js
 cdn/mapped/output-HASH.js
 cdn/mapped/pane-HASH.js
@@ -275,6 +281,7 @@ cdn/mapped/remote-HASH.js
 cdn/mapped/remote-notice-HASH.js
 cdn/mapped/rolldown.runtime-HASH.js
 cdn/mapped/sandbox-autorun-HASH.js
+cdn/mapped/sandbox-canvas-HASH.js
 cdn/mapped/sandbox-markup-HASH.js
 cdn/mapped/sandbox-network-HASH.js
 cdn/mapped/sandbox-renderers-HASH.js
@@ -302,6 +309,7 @@ cdn/mapped/titles-read-HASH.js
 cdn/mapped/undo-redo-HASH.js
 cdn/mapped/undo-reset-HASH.js
 cdn/mapped/upgrade-HASH.js
+cdn/mapped/view-canvas-HASH.js
 cdn/mapped/view-code-HASH.js
 cdn/mapped/view-diagnostics-HASH.js
 cdn/mapped/view-file-HASH.js
@@ -437,6 +445,7 @@ dist/core/escape.js
 dist/core/facade.js
 dist/core/features/argv.js
 dist/core/features/autorun.js
+dist/core/features/canvas.js
 dist/core/features/cells.js
 dist/core/features/checks.js
 dist/core/features/degradations.js
@@ -453,6 +462,8 @@ dist/core/features/marks.css.js
 dist/core/features/marks.editor.js
 dist/core/features/marks.js
 dist/core/features/marks.lines.js
+dist/core/features/notes.button.css.js
+dist/core/features/notes.button.js
 dist/core/features/notes.css.js
 dist/core/features/notes.editor.js
 dist/core/features/notes.js
@@ -526,6 +537,7 @@ dist/data/locale-chain.js
 dist/data/markdown.js
 dist/data/messages-base.js
 dist/data/messages.js
+dist/data/note-text.js
 dist/data/notes.js
 dist/data/numeral.js
 dist/data/one-line.js
@@ -578,6 +590,7 @@ dist/frame/settle.js
 dist/frame/world.js
 dist/headers/index.js
 dist/kernel/admit.js
+dist/kernel/canvas-host.js
 dist/kernel/catalog.js
 dist/kernel/catalogue-check.js
 dist/kernel/channel.js
@@ -631,6 +644,10 @@ dist/markdown/vite.js
 dist/sandbox/autorun/build.js
 dist/sandbox/autorun/page.js
 dist/sandbox/autorun/validate.js
+dist/sandbox/canvas/build.js
+dist/sandbox/canvas/frame.js
+dist/sandbox/canvas/page.js
+dist/sandbox/canvas/validate.js
 dist/sandbox/frame/copies.js
 dist/sandbox/frame/policy.js
 dist/sandbox/index.js
@@ -687,9 +704,11 @@ dist/view/items/host.js
 dist/view/items/links.js
 dist/view/items/long-table.css.js
 dist/view/items/long-table.js
+dist/view/items/motion-row.js
 dist/view/items/rare.js
 dist/view/items/site.js
 dist/view/items/table.js
+dist/view/items/view-canvas.js
 dist/view/items/view-code.js
 dist/view/items/view-diagnostics.js
 dist/view/items/view-file.css.js

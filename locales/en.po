@@ -181,12 +181,12 @@ msgstr "Copied"
 msgid "share"
 msgstr "Share"
 
-#. What that button says for about two seconds after it put the link on the clipboard, and a screen reader hears.
+#. What the Share button says for about two seconds after it put a link to the code on the clipboard, and a screen reader hears.
 #, max-length:24
 msgid "linkCopied"
 msgstr "Link copied"
 
-#. What that button says instead when the link would be too long to send: nothing was copied.
+#. What the Share button says instead when the link to the code would be too long to send: nothing was copied.
 #, max-length:24
 msgid "linkTooLong"
 msgstr "Link too long"
@@ -196,12 +196,12 @@ msgstr "Link too long"
 msgid "download"
 msgstr "Download"
 
-#. Button that makes the playground fill the browser's window.
+#. Button that makes the playground fill the browser's window; nothing folded is opened.
 #, max-length:14
 msgid "expand"
 msgstr "Expand"
 
-#. The same button while the playground fills the window: it puts it back in its place in the page.
+#. The Expand button while the playground fills the browser's window: it puts the playground back in its place in the page.
 #, max-length:28
 msgid "expandLeave"
 msgstr "Leave full window"
@@ -256,7 +256,7 @@ msgstr "JavaScript fallback"
 msgid "missingFeatures"
 msgstr "This browser lacks {features}"
 
-#. Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"). "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser.
+#. Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"); keep a word or a sign between the two. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser.
 #, max-length:75, placeholders:"{features}":"{name}", python-brace-format
 msgid "degraded"
 msgstr "Here {name} runs without {features}."
@@ -461,7 +461,7 @@ msgstr "Stopped."
 msgid "outputTooLong"
 msgstr "Stopped: the output was too long."
 
-#. A run ended before it was done, since the program of another playground on the page had to be ended with its engine.
+#. A run ended before it was done, since the program of another playground on the page had to be ended with its engine. It names no button: the reader may have pressed Run, Check or Refresh.
 #, max-length:80
 msgid "engineRestarted"
 msgstr "The engine was restarted. Run it again."
@@ -526,7 +526,7 @@ msgstr "Nothing to show."
 msgid "outdated"
 msgstr "This output may be out of date."
 
-#. Below what a program printed: how long its run took, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s".
+#. Below what a program printed: how long its run took, which is over, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s".
 #, max-length:60, placeholders:"{time}", python-brace-format
 msgid "finishedIn"
 msgstr "Finished in {time}"
@@ -618,10 +618,10 @@ msgstr "Back"
 msgid "traceNext"
 msgstr "Next"
 
-#. Said where the steps of a run end, when the run has more steps than were sent. A sentence.
+#. Said where the steps of a run end, when the run has more steps than the page got. A sentence.
 #, max-length:60
 msgid "traceMore"
-msgstr "More steps were not sent."
+msgstr "The run has more steps than these."
 
 #. Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers.
 #, max-length:70, placeholders:"{count}":"{total}", python-brace-format
@@ -638,12 +638,17 @@ msgstr "A program from outside this site made this file."
 msgid "pauseMotion"
 msgstr "Pause motion"
 
-#. Name of a slider above such a web page, which makes the page narrower, as on a phone.
+#. Name of a slider above a web page that a program made and the output shows: it makes that page narrower, as on a phone.
 #, max-length:20
 msgid "pageWidth"
 msgstr "Page width"
 
-#. Beside that slider, and what a screen reader hears of it: {n} is the width in pixels ("480 px").
+#. Above a moving picture that a program draws and the reader controls with the keyboard, a small game say. Selected: it has the focus, after a click or with Tab. Escape is the key.
+#, max-length:90
+msgid "canvasKeys"
+msgstr "Keys control the picture while it is selected; Escape leaves it."
+
+#. Beside the slider for a page's width, and what a screen reader hears of it: {n} is the width in pixels ("480 px").
 #, max-length:12, placeholders:"{n}", python-brace-format
 msgid "pixels"
 msgstr "{n} px"
@@ -765,6 +770,11 @@ msgstr "{mod}+Enter runs the code."
 msgid "lineNote"
 msgstr "Line {line}: {text}."
 
+#. Name of the numbered button at the end of a line of code that its author wrote a note on, and of the note it opens; {n} is the number on the button.
+#, max-length:30, placeholders:"{n}", python-brace-format
+msgid "noteN"
+msgstr "Note {n}"
+
 #. The Control key's name.
 #, max-length:14
 msgid "modControl"
@@ -788,7 +798,7 @@ msgstr "This language has no language server."
 #. What a screen reader hears when the type at the cursor is asked for and the language server says nothing of that place.
 #, max-length:40
 msgid "hoverNothing"
-msgstr "Nothing to say here."
+msgstr "No information here."
 
 #. What a screen reader hears when the type at the cursor is asked for while the language server starts.
 #, max-length:65
@@ -845,17 +855,17 @@ msgstr "No code actions here"
 msgid "phraseError"
 msgstr "Error: {text}"
 
-#. The same for a warning.
+#. Said when the cursor goes to a warning in the code: {text} is the compiler's own text (screen readers).
 #, max-length:40, placeholders:"{text}", python-brace-format
 msgid "phraseWarning"
 msgstr "Warning: {text}"
 
-#. The same for a piece of information.
+#. Said when the cursor goes to a piece of information about the code: {text} is the compiler's own text (screen readers).
 #, max-length:40, placeholders:"{text}", python-brace-format
 msgid "phraseInformation"
 msgstr "Information: {text}"
 
-#. The same for a hint.
+#. Said when the cursor goes to a hint about the code, the mildest kind: {text} is the compiler's own text (screen readers).
 #, max-length:40, placeholders:"{text}", python-brace-format
 msgid "phraseHint"
 msgstr "Hint: {text}"
@@ -875,12 +885,12 @@ msgstr "No problems"
 msgid "phraseFind"
 msgstr "Find"
 
-#. The editor's own phrase: the button that goes to the next match of the search.
+#. The editor's own phrase: the button that goes to the next match of the search; the word agrees with that for a match.
 #, max-length:24
 msgid "phraseNext"
 msgstr "next"
 
-#. The editor's own phrase: the button that goes to the match before.
+#. The editor's own phrase: the button that goes to the match before; the word agrees with that for a match.
 #, max-length:24
 msgid "phrasePrevious"
 msgstr "previous"

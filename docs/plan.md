@@ -218,5 +218,7 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D200](decisions/D200.md). The light editor stays a text field (2026-12-23)
 - [D201](decisions/D201.md). The editor knows what the earlier cells of a session define (2026-12-23)
 - [D202](decisions/D202.md). A drawn web page: whole, in place, and the reader's (2026-12-23)
+- [D203](decisions/D203.md). A running program draws on a canvas (2026-12-23)
 - [D204](decisions/D204.md). A site's own labels lie over a shipped translation (2026-12-23)
 - [D205](decisions/D205.md). A language package's titles are in the page's language, and a site may say others (2026-12-23)
+- [D206](decisions/D206.md). An author's notes on single lines: `@note:` (2026-12-23)

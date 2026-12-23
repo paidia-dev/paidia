@@ -728,6 +728,31 @@
         "alt"
       ]
     },
+    "application/vnd.playground.canvas+json": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4000
+        },
+        "alt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "alt"
+      ]
+    },
     "image/svg+xml": {
       "type": "string"
     },
@@ -829,6 +854,7 @@
     "application/vnd.playground.trace+json",
     "application/vnd.playground.file+json",
     "application/mathml+xml",
+    "application/vnd.playground.canvas+json",
     "image/svg+xml",
     "image/png",
     "image/jpeg",

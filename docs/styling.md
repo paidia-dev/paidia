@@ -831,11 +831,11 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `copyOutput` | `Copy output` | Button that copies an output's text to the clipboard, for a site that offers it. |
 | `copied` | `Copied` | What a copy button says for about two seconds after it copied, and a screen reader hears. |
 | `share` | `Share` | Button that gives the reader a link to the page with their code in it, for a site that offers it. |
-| `linkCopied` | `Link copied` | What that button says for about two seconds after it put the link on the clipboard, and a screen reader hears. |
-| `linkTooLong` | `Link too long` | What that button says instead when the link would be too long to send: nothing was copied. |
+| `linkCopied` | `Link copied` | What the Share button says for about two seconds after it put a link to the code on the clipboard, and a screen reader hears. |
+| `linkTooLong` | `Link too long` | What the Share button says instead when the link to the code would be too long to send: nothing was copied. |
 | `download` | `Download` | Button that saves a file: the program and the files of its project as a ZIP file, or what the program made. |
-| `expand` | `Expand` | Button that makes the playground fill the browser's window. |
-| `expandLeave` | `Leave full window` | The same button while the playground fills the window: it puts it back in its place in the page. |
+| `expand` | `Expand` | Button that makes the playground fill the browser's window; nothing folded is opened. |
+| `expandLeave` | `Leave full window` | The Expand button while the playground fills the browser's window: it puts the playground back in its place in the page. |
 | `inputStdin` | `Input` | Label of the text field that holds what the program reads from its standard input. |
 | `inputArgv` | `Arguments` | Label of the field for the program's command-line arguments. |
 | `inputWaiting` | `Waiting for input` | Name of the line a running program waits on while the reader types it, for a screen reader. |
@@ -846,7 +846,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `inputCannotPause` | `Here a program cannot pause for input: type it before Run.` | Note under the standard-input field: here a program cannot pause to ask for input, so the reader types it before Run. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. |
 | `jsFallback` | `JavaScript fallback` | Note: the engine runs as plain JavaScript because this browser lacks something. |
 | `missingFeatures` | `This browser lacks {features}` | Tooltip of that note: {features} is a list of browser features. |
-| `degraded` | `Here {name} runs without {features}.` | Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"). "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. |
+| `degraded` | `Here {name} runs without {features}.` | Note above an output when the build of the language that runs here lacks features a better build has: {name} is the language, {features} a list of the package's own feature names ("input"); keep a word or a sign between the two. "Here" names no cause: the page, its settings or the browser may be why, so do not blame the browser. |
 | `variantLacks` | `Here {name} runs a build that lacks:` | Note above an output, before a list: here a build of the language runs that lacks what a better build has, and the list after it gives what it lacks in the package's own words ("one core"), which are not translated: {name} is the language. "Here" names no cause: the page, its settings or the browser may be why the better build does not run, so do not blame the browser. |
 | `outputsLabel` | `Outputs` | Name of the row of tabs, one per output, and of a frame that shows one: the word for a program's outputs, not "tabs". |
 | `filesLabel` | `Files beside the code` | Name of the row above the code with one button per file the program uses beside the code; a button shows that file's text. |
@@ -887,7 +887,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `couldNotRunWhy` | `Could not run: {message}` | The same with the reason: {message} is what went wrong. |
 | `stopped` | `Stopped.` | The reader stopped a run. |
 | `outputTooLong` | `Stopped: the output was too long.` | A run was stopped because it printed too much, as a loop that prints without end does. What it printed until then stays below. |
-| `engineRestarted` | `The engine was restarted. Run it again.` | A run ended before it was done, since the program of another playground on the page had to be ended with its engine. |
+| `engineRestarted` | `The engine was restarted. Run it again.` | A run ended before it was done, since the program of another playground on the page had to be ended with its engine. It names no button: the reader may have pressed Run, Check or Refresh. |
 | `srRunning` | `Running…` | What a screen reader hears while a run is in progress. |
 | `srTimedOut` | `Stopped: it ran too long.` | What a screen reader hears when a run was stopped for taking too long. |
 | `srError` | `Finished with an error.` | What a screen reader hears when a run ended with an error. |
@@ -900,7 +900,7 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `pressCheck` | `Press Check.` | Shown in the place of an exercise's test results while Check has not run them yet: it names the button of `check`. |
 | `nothingToShow` | `Nothing to show.` | Shown in the place of a part of a program's result, such as its figures or its error messages, when a run gave none. It is no failure. |
 | `outdated` | `This output may be out of date.` | Note above what an output shows, once the code, or what earlier runs defined, is no longer what it came from. |
-| `finishedIn` | `Finished in {time}` | Below what a program printed: how long its run took, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". |
+| `finishedIn` | `Finished in {time}` | Below what a program printed: how long its run took, which is over, on a site that shows it. `{time}` is a duration, such as "38 ms", "1.2 s" or "1 min 5 s". |
 | `errorStream` | `Error output:` | Said by a screen reader before what a program wrote to its error stream (stderr), which the page shows with a line beside it. |
 | `layingOutGraph` | `Laying out the graph…` | Shown while a graph is laid out. |
 | `downloadSvg` | `Download SVG` | Button that saves a graph as an image file. |
@@ -919,12 +919,13 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `traceStep` | `Step {n} of {total}` | The place of a step among the steps of a run: {n} is its number, {total} how many there are. Numbers. |
 | `traceBack` | `Back` | Button that goes to the step before the one shown. |
 | `traceNext` | `Next` | Button that goes to the step after the one shown. |
-| `traceMore` | `More steps were not sent.` | Said where the steps of a run end, when the run has more steps than were sent. A sentence. |
+| `traceMore` | `The run has more steps than these.` | Said where the steps of a run end, when the run has more steps than the page got. A sentence. |
 | `traceShown` | `Showing the first {count} of {total} steps.` | Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers. |
 | `fileFromOutside` | `A program from outside this site made this file.` | Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). |
 | `pauseMotion` | `Pause motion` | Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. |
-| `pageWidth` | `Page width` | Name of a slider above such a web page, which makes the page narrower, as on a phone. |
-| `pixels` | `{n} px` | Beside that slider, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). |
+| `pageWidth` | `Page width` | Name of a slider above a web page that a program made and the output shows: it makes that page narrower, as on a phone. |
+| `canvasKeys` | `Keys control the picture while it is selected; Escape leaves it.` | Above a moving picture that a program draws and the reader controls with the keyboard, a small game say. Selected: it has the focus, after a click or with Tab. Escape is the key. |
+| `pixels` | `{n} px` | Beside the slider for a page's width, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). |
 | `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. |
 | `compareWaiting` | `Nothing to compare yet: run both outputs, or pin a result and run again.` | Shown in a pane that compares two outputs while one of them has no result yet. |
 | `comparePinned` | `Pinned` | The name of the result a reader pinned, in the pane that compares an output with it. |
@@ -949,11 +950,12 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `keysSearch` | `{mod}+F searches the code.` | Instruction: the key that opens the search in the code. {mod} is the name of the modifier key. |
 | `keysRun` | `{mod}+Enter runs the code.` | Instruction: {mod} is the name of the modifier key. |
 | `lineNote` | `Line {line}: {text}.` | Read with the code field: a note the page wrote on a line of the code (D96). {line} is the line's number, {text} the note, ending without a full stop. |
+| `noteN` | `Note {n}` | Name of the numbered button at the end of a line of code that its author wrote a note on, and of the note it opens; {n} is the number on the button. |
 | `modControl` | `Control` | The Control key's name. |
 | `modCommand` | `Command` | The Command key's name (Apple keyboards). |
 | `nothingYet` | `Nothing yet: the language server is not running.` | What a screen reader hears when the type at the cursor is asked for and the language server is not running. |
 | `hoverNoServer` | `This language has no language server.` | What a screen reader hears when the type at the cursor is asked for in a language that has no language server. |
-| `hoverNothing` | `Nothing to say here.` | What a screen reader hears when the type at the cursor is asked for and the language server says nothing of that place. |
+| `hoverNothing` | `No information here.` | What a screen reader hears when the type at the cursor is asked for and the language server says nothing of that place. |
 | `hoverServerStarting` | `The language server is starting.` | What a screen reader hears when the type at the cursor is asked for while the language server starts. |
 | `phraseControlCharacter` | `Control character` | The editor's own phrase for a control character it shows as a symbol (a screen reader names it). |
 | `phraseCompletions` | `Completions` | The editor's own phrase: the name of the list of completions (screen readers). |
@@ -965,14 +967,14 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `phraseCodeActions` | `Code actions` | The editor's own phrase: the name of the list of fixes and refactorings the language server offers (screen readers). |
 | `phraseNoCodeActions` | `No code actions here` | The editor's own phrase: said when the language server offers no fix at the cursor. |
 | `phraseError` | `Error: {text}` | Said when the cursor goes to an error in the code: {text} is the compiler's own text (screen readers). |
-| `phraseWarning` | `Warning: {text}` | The same for a warning. |
-| `phraseInformation` | `Information: {text}` | The same for a piece of information. |
-| `phraseHint` | `Hint: {text}` | The same for a hint. |
+| `phraseWarning` | `Warning: {text}` | Said when the cursor goes to a warning in the code: {text} is the compiler's own text (screen readers). |
+| `phraseInformation` | `Information: {text}` | Said when the cursor goes to a piece of information about the code: {text} is the compiler's own text (screen readers). |
+| `phraseHint` | `Hint: {text}` | Said when the cursor goes to a hint about the code, the mildest kind: {text} is the compiler's own text (screen readers). |
 | `phraseProblems` | `Problems` | The editor's own phrase: the name of the list of errors and warnings in the code (screen readers). |
 | `phraseNoProblems` | `No problems` | The editor's own phrase: the list's only line when the code has no error or warning; also said when the reader asks for the next one. |
 | `phraseFind` | `Find` | The editor's own phrase: the field for the text to search for in the code. |
-| `phraseNext` | `next` | The editor's own phrase: the button that goes to the next match of the search. |
-| `phrasePrevious` | `previous` | The editor's own phrase: the button that goes to the match before. |
+| `phraseNext` | `next` | The editor's own phrase: the button that goes to the next match of the search; the word agrees with that for a match. |
+| `phrasePrevious` | `previous` | The editor's own phrase: the button that goes to the match before; the word agrees with that for a match. |
 | `phraseMatchCase` | `match case` | The editor's own phrase: a check box of the search: capital and small letters differ. |
 | `phraseRegexp` | `regexp` | The editor's own phrase: a check box of the search: the text is a regular expression. |
 | `phraseByWord` | `by word` | The editor's own phrase: a check box of the search: whole words only. |

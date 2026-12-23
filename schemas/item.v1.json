@@ -30,6 +30,7 @@
             "application/vnd.playground.trace+json",
             "application/vnd.playground.file+json",
             "application/mathml+xml",
+            "application/vnd.playground.canvas+json",
             "image/svg+xml",
             "image/png",
             "image/jpeg",

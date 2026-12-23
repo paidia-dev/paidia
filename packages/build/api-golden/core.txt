@@ -84,6 +84,10 @@ internal AutorunFacts.provenances	readonly provenances: readonly string[];
 internal AutorunFacts.text	readonly text: string;
 internal CallResult	type CallResult<T extends CallType> = Infer<Table[T]["result"]>;
 internal CallType	type CallType = { [K in EmbedType]: Table[K] extends { result: Schema<unknown>; } ? K : never; }[EmbedType];
+internal CanvasFrame	interface CanvasFrame { }
+internal CanvasFrame.read	read(said: unknown): CanvasSaid | undefined;
+internal CanvasFrame.source	source(): string;
+internal CanvasSaid	type CanvasSaid = { readonly type: "canvas"; readonly canvas: OffscreenCanvas; } | { readonly type: "input"; readonly events: CanvasInput[]; } | { readonly type: "leave"; };
 internal Channel	interface Channel { }
 internal Channel.send	send(message: string): void;
 internal Channel.subscribe	subscribe(handler: (message: string) => void): void;
@@ -109,7 +113,7 @@ internal EMBED_EVENTS.input	input: Schema<{}>;
 internal EMBED_EVENTS.input.value	value: string;
 internal EMBED_EVENTS.output	output: Schema<{}>;
 internal EMBED_EVENTS.output.output	output: string;
-internal EMBED_EVENTS.output.status	status: "ok" | "error" | "timeout" | "cancelled" | "idle" | "failed" | "running";
+internal EMBED_EVENTS.output.status	status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "failed" | "running";
 internal EMBED_MESSAGES	const EMBED_MESSAGES: {}
 internal EMBED_MESSAGES.error	readonly error: {};
 internal EMBED_MESSAGES.error.from	readonly from: "page";
@@ -120,7 +124,7 @@ internal EMBED_MESSAGES.error.message.message	message: string;
 internal EMBED_MESSAGES.error.message.type	type: "error";
 internal EMBED_MESSAGES.event	readonly event: {};
 internal EMBED_MESSAGES.event.from	readonly from: "page";
-internal EMBED_MESSAGES.event.message	readonly message: Schema<{ type: "event"; id: number; name: "input"; detail: { value: string; }; } | { type: "event"; id: number; name: "output"; detail: { output: string; status: "ok" | "error" | "timeout" | "cancelled" | "idle" | "failed" | "running"; }; }>;
+internal EMBED_MESSAGES.event.message	readonly message: Schema<{ type: "event"; id: number; name: "input"; detail: { value: string; }; } | { type: "event"; id: number; name: "output"; detail: { output: string; status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "failed" | "running"; }; }>;
 internal EMBED_MESSAGES.getCode	readonly getCode: {};
 internal EMBED_MESSAGES.getCode.from	readonly from: "parent";
 internal EMBED_MESSAGES.getCode.message	readonly message: Schema<{}>;
@@ -150,7 +154,7 @@ internal EMBED_MESSAGES.run.result.outputs	outputs: Record<string, {}>;
 internal EMBED_MESSAGES.run.result.outputs.error	error?: {};
 internal EMBED_MESSAGES.run.result.outputs.error.code	code: string;
 internal EMBED_MESSAGES.run.result.outputs.error.message	message: string;
-internal EMBED_MESSAGES.run.result.outputs.status	status: "ok" | "error" | "timeout" | "cancelled" | "idle" | "failed" | "running";
+internal EMBED_MESSAGES.run.result.outputs.status	status: "error" | "ok" | "timeout" | "cancelled" | "idle" | "failed" | "running";
 internal EMBED_MESSAGES.setCode	readonly setCode: {};
 internal EMBED_MESSAGES.setCode.from	readonly from: "parent";
 internal EMBED_MESSAGES.setCode.message	readonly message: Schema<{}>;
@@ -195,6 +199,7 @@ internal ItemView.update	update(item: Item): void;
 internal KeyOf	type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
 internal Launched	interface Launched { }
 internal Launched.bound	bound?: (run: RunBound) => void;
+internal Launched.canvas	canvas?: (id: number, canvas: OffscreenCanvas) => void;
 internal Launched.channel	channel: Channel;
 internal Launched.interrupt	interrupt?: (id: number) => void;
 internal Launched.onFailed	onFailed(handler: (message: string) => void): void;
@@ -238,6 +243,7 @@ internal Node (@paidia/core/remark remarkPlaygrounds).type	type: string;
 internal Node (@paidia/core/remark remarkPlaygrounds).value	value?: string;
 internal PageHooks	interface PageHooks { }
 internal PageHooks.autorun	autorun?: Autorun;
+internal PageHooks.canvas	canvas?: CanvasFrame;
 internal PageHooks.isolated	isolated?: FrameOpener;
 internal PageHooks.launcher	launcher?(inner: FrameOpener): FrameOpener;
 internal PageHooks.markup	markup?: MarkupText;
@@ -323,6 +329,10 @@ name . Band	interface Band { }
 name . Band.n	readonly n: number;
 name . Band.range	readonly range: Range;
 name . By	type By = Event | { readonly nativeEvent: Event; } | "host" | ReaderToken | AutorunToken;
+name . CanvasApi	interface CanvasApi { }
+name . CanvasApi.take	take(output: string, item: string | undefined): TakenCanvas | undefined;
+name . CanvasOption	interface CanvasOption { }
+name . CanvasOption.canvas	canvas?: "off" | "on";
 name . Capabilities	interface Capabilities { }
 name . Capabilities.codeActions	codeActions: boolean;
 name . Capabilities.completion	completion: boolean;
@@ -564,10 +574,11 @@ name . Feature	interface Feature<Api = unknown> { }
 name . Feature.install	install(host: FeatureHost): Api;
 name . Feature.name	readonly name: string;
 name . Feature.needs	readonly needs?: readonly Feature[];
-name . FeatureApis	interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { }
+name . FeatureApis	interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { } ; interface FeatureApis { }
 name . FeatureApis."input-live"	"input-live": InputLiveApi;
 name . FeatureApis.argv	argv: ArgvApi;
 name . FeatureApis.autorun	autorun: AutorunApi;
+name . FeatureApis.canvas	canvas: CanvasApi;
 name . FeatureApis.cells	cells: CellsApi;
 name . FeatureApis.checks	checks: ChecksApi;
 name . FeatureApis.degradations	degradations: DegradationsApi;
@@ -826,6 +837,59 @@ name . METHOD.cancelRequest.params	readonly params: import("@paidia/protocol").S
 name . METHOD.cancelRequest.params.id	id: number | string;
 name . METHOD.cancelRequest.role	readonly role: "every";
 name . METHOD.cancelRequest.sender	readonly sender: "kernel";
+name . METHOD.canvas	readonly canvas: {};
+name . METHOD.canvas.during	readonly during: readonly ["playground/produce"];
+name . METHOD.canvas.feature	readonly feature: {};
+name . METHOD.canvas.feature.name	readonly name: "canvas";
+name . METHOD.canvas.feature.side	readonly side: "host";
+name . METHOD.canvas.from	readonly from: "worker";
+name . METHOD.canvas.hands	readonly hands: true;
+name . METHOD.canvas.kind	readonly kind: "request";
+name . METHOD.canvas.limits	readonly limits: {};
+name . METHOD.canvas.limits.holdMs	readonly holdMs: number;
+name . METHOD.canvas.limits.pending	readonly pending: number;
+name . METHOD.canvas.name	readonly name: "playground/canvas";
+name . METHOD.canvas.params	readonly params: import("@paidia/protocol").Schema<{}>;
+name . METHOD.canvas.params.alt	alt: string;
+name . METHOD.canvas.params.height	height: number;
+name . METHOD.canvas.params.keys	keys?: boolean;
+name . METHOD.canvas.params.pointer	pointer?: boolean;
+name . METHOD.canvas.params.request	request: number | string;
+name . METHOD.canvas.params.width	width: number;
+name . METHOD.canvas.result	readonly result: import("@paidia/protocol").Schema<{}>;
+name . METHOD.canvas.result.held	held: boolean;
+name . METHOD.canvas.result.ratio	ratio: number;
+name . METHOD.canvas.result.scheme	scheme: "dark" | "light";
+name . METHOD.canvas.role	readonly role: "outputs";
+name . METHOD.canvasEvents	readonly canvasEvents: {};
+name . METHOD.canvasEvents.admits	readonly admits: "none";
+name . METHOD.canvasEvents.during	readonly during: readonly ["playground/produce"];
+name . METHOD.canvasEvents.feature	readonly feature: {};
+name . METHOD.canvasEvents.feature.name	readonly name: "canvas";
+name . METHOD.canvasEvents.feature.side	readonly side: "host";
+name . METHOD.canvasEvents.from	readonly from: "host";
+name . METHOD.canvasEvents.idle	readonly idle: "skip";
+name . METHOD.canvasEvents.kind	readonly kind: "notification";
+name . METHOD.canvasEvents.name	readonly name: "playground/canvasEvents";
+name . METHOD.canvasEvents.params	readonly params: import("@paidia/protocol").Schema<{}>;
+name . METHOD.canvasEvents.params.events	events: ({ ratio: number; scheme: "dark" | "light"; held: boolean; type: "view"; } | { shift: boolean; repeat: boolean; key: string; alt: boolean; code: string; type: "key"; down: boolean; ctrl: boolean; meta: boolean; } | { type: "pointer"; x: number; y: number; buttons: number; })[];
+name . METHOD.canvasEvents.params.request	request: number | string;
+name . METHOD.canvasEvents.role	readonly role: "outputs";
+name . METHOD.canvasState	readonly canvasState: {};
+name . METHOD.canvasState.during	readonly during: readonly ["playground/produce"];
+name . METHOD.canvasState.feature	readonly feature: {};
+name . METHOD.canvasState.feature.name	readonly name: "canvas";
+name . METHOD.canvasState.feature.side	readonly side: "host";
+name . METHOD.canvasState.from	readonly from: "worker";
+name . METHOD.canvasState.kind	readonly kind: "notification";
+name . METHOD.canvasState.limits	readonly limits: {};
+name . METHOD.canvasState.limits.perSecond	readonly perSecond: number;
+name . METHOD.canvasState.name	readonly name: "playground/canvasState";
+name . METHOD.canvasState.params	readonly params: import("@paidia/protocol").Schema<{}>;
+name . METHOD.canvasState.params.alt	alt: string;
+name . METHOD.canvasState.params.held	held: boolean;
+name . METHOD.canvasState.params.request	request: number | string;
+name . METHOD.canvasState.role	readonly role: "outputs";
 name . METHOD.checking	readonly checking: {};
 name . METHOD.checking.document	readonly document: (params: { readonly textDocument: { readonly uri: string; }; }) => string;
 name . METHOD.checking.feature	readonly feature: {};
@@ -1946,7 +2010,7 @@ name . RunProgress	interface RunProgress { }
 name . RunProgress.by	by?: RunInfo["by"];
 name . RunProgress.since	since?: number;
 name . RunProgress.step	step?: string;
-name . RunRequest	type RunRequest<P, R> = WorkerMethod<P, R> & { readonly kind: "request"; readonly during: readonly [ "playground/produce", ...string[] ]; readonly feature: { readonly side: "host"; readonly name: string; }; };
+name . RunRequest	type RunRequest<P, R> = WorkerMethod<P, R> & { readonly kind: "request"; readonly during: readonly [ "playground/produce", ...string[] ]; readonly feature: { readonly side: "host"; readonly name: string; }; readonly hands?: never; };
 name . RunServeContext	interface RunServeContext { }
 name . RunServeContext.kind	readonly kind: "reader" | "host" | "auto";
 name . RunServeContext.output	readonly output: string;
@@ -2035,7 +2099,18 @@ name . StorageEntry.meta	meta?: Record<string, unknown>;
 name . StorageEntry.updated	updated: string;
 name . StorageEntry.version	version?: string;
 name . StorageOption	type StorageOption = "none" | "local" | "session" | "indexeddb" | Storage;
-name . SwitchOptions	interface SwitchOptions extends NetworkOption, RenderersOption, AutorunOption, MarkupOption, ThreadsOption { }
+name . SwitchOptions	interface SwitchOptions extends NetworkOption, RenderersOption, AutorunOption, MarkupOption, ThreadsOption, CanvasOption { }
+name . TakenCanvas	interface TakenCanvas { }
+name . TakenCanvas.asked	readonly asked: {};
+name . TakenCanvas.asked.height	readonly height: number;
+name . TakenCanvas.asked.keys	readonly keys?: boolean;
+name . TakenCanvas.asked.pointer	readonly pointer?: boolean;
+name . TakenCanvas.asked.width	readonly width: number;
+name . TakenCanvas.give	give(canvas: OffscreenCanvas, view: CanvasView): boolean;
+name . TakenCanvas.leave	leave(): void;
+name . TakenCanvas.onOver	onOver(listener: () => void): void;
+name . TakenCanvas.over	readonly over: "whole" | "cut" | undefined;
+name . TakenCanvas.tell	tell(events: readonly CanvasEvent[]): void;
 name . TextChange	interface TextChange { }
 name . TextChange.from	from: number;
 name . TextChange.insert	insert: string;
@@ -2067,6 +2142,7 @@ name . addStyleSheet	function addStyleSheet(sheet: CSSStyleSheet | string): () =
 name . argvFeature	const argv: Feature<ArgvApi>
 name . autorunFeature	const autorun: Feature<AutorunApi>
 name . browserStorage	function browserStorage(name?: string): Storage;
+name . canvasFeature	const canvas: Feature<CanvasApi>
 name . catalog	function catalog(base?: string | URL): Catalog;
 name . cellsFeature	const cells: Feature<CellsApi>
 name . checksFeature	const checks: Feature<ChecksApi>
@@ -2450,6 +2526,7 @@ name ./data MessageKey	type MessageKey = KeyOf<keyof Messages>;
 name ./data MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
 name ./data Messages	interface Messages { }
 name ./data Messages.activate	activate: string;
+name ./data Messages.canvasKeys	canvasKeys: string;
 name ./data Messages.check	check: string;
 name ./data Messages.codeActions	codeActions: string;
 name ./data Messages.compareNone	compareNone: string;
@@ -2530,6 +2607,7 @@ name ./data Messages.modControl	modControl: string;
 name ./data Messages.needsRenderer	needsRenderer: string;
 name ./data Messages.noGoals	noGoals: string;
 name ./data Messages.noVariant	noVariant: string;
+name ./data Messages.noteN	noteN: string;
 name ./data Messages.nothingToShow	nothingToShow: string;
 name ./data Messages.nothingYet	nothingYet: string;
 name ./data Messages.outdated	outdated: string;
@@ -2661,14 +2739,17 @@ name ./data NotationError.new()	constructor(message: string, line: number);
 name ./data Note	interface Note { }
 name ./data Note.items	items?: string[] | undefined;
 name ./data Note.kind	kind: NoteKind;
+name ./data Note.part	part?: ShownPart | undefined;
 name ./data Note.range	range: Range;
 name ./data Note.text	text?: string | undefined;
-name ./data NoteKind	type NoteKind = "hover" | "completion" | "highlight" | "hidden" | "expect";
+name ./data NoteKind	type NoteKind = "hover" | "completion" | "highlight" | "hidden" | "expect" | "note";
 name ./data NoteRequest	interface NoteRequest { }
 name ./data NoteRequest.character	character: number;
-name ./data NoteRequest.kind	kind: "hover" | "completion" | "highlight";
+name ./data NoteRequest.kind	kind: "hover" | "completion" | "highlight" | "note";
 name ./data NoteRequest.length	length?: number;
 name ./data NoteRequest.line	line: number;
+name ./data NoteRequest.part	part?: ShownPart;
+name ./data NoteRequest.text	text?: string;
 name ./data OutputSnapshot	interface OutputSnapshot { }
 name ./data OutputSnapshot.code	code?: string;
 name ./data OutputSnapshot.documentHash	documentHash?: string;
@@ -2846,6 +2927,7 @@ name ./element MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, 
 name ./element Note	interface Note { }
 name ./element Note.items	items?: string[] | undefined;
 name ./element Note.kind	kind: NoteKind;
+name ./element Note.part	part?: ShownPart | undefined;
 name ./element Note.range	range: Range;
 name ./element Note.text	text?: string | undefined;
 name ./element OutputSnapshot	interface OutputSnapshot { }
@@ -3433,6 +3515,7 @@ name ./i18n MessageKey	type MessageKey = KeyOf<keyof Messages>;
 name ./i18n MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
 name ./i18n Messages	interface Messages { }
 name ./i18n Messages.activate	activate: string;
+name ./i18n Messages.canvasKeys	canvasKeys: string;
 name ./i18n Messages.check	check: string;
 name ./i18n Messages.codeActions	codeActions: string;
 name ./i18n Messages.compareNone	compareNone: string;
@@ -3513,6 +3596,7 @@ name ./i18n Messages.modControl	modControl: string;
 name ./i18n Messages.needsRenderer	needsRenderer: string;
 name ./i18n Messages.noGoals	noGoals: string;
 name ./i18n Messages.noVariant	noVariant: string;
+name ./i18n Messages.noteN	noteN: string;
 name ./i18n Messages.nothingToShow	nothingToShow: string;
 name ./i18n Messages.nothingYet	nothingYet: string;
 name ./i18n Messages.outdated	outdated: string;

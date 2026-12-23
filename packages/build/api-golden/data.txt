@@ -3,6 +3,7 @@ internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
 internal ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
 internal KeyOf	type KeyOf<K extends string> = Exclude<K, `${string}_${"one" | "other"}`> | PluralBase<K>;
 internal PluralBase	type PluralBase<K extends string> = K extends `${infer B}_${"one" | "other"}` ? B : never;
+internal ShownPart	type ShownPart = "after" | "prelude";
 internal Texts	type Texts = Readonly<Record<string, string | undefined>>;
 name . ALLOWABLE_FENCE_ATTRIBUTES	const ALLOWABLE_FENCE_ATTRIBUTES: readonly AllowableFenceAttribute[]
 name . ATTRIBUTES	const ATTRIBUTES: Attributes
@@ -102,6 +103,7 @@ name . MessageKey	type MessageKey = KeyOf<keyof Messages>;
 name . MessageOverrides	type MessageOverrides = Partial<Omit<Catalogue, "$lang" | "@name" | "@dir">>;
 name . Messages	interface Messages { }
 name . Messages.activate	activate: string;
+name . Messages.canvasKeys	canvasKeys: string;
 name . Messages.check	check: string;
 name . Messages.codeActions	codeActions: string;
 name . Messages.compareNone	compareNone: string;
@@ -182,6 +184,7 @@ name . Messages.modControl	modControl: string;
 name . Messages.needsRenderer	needsRenderer: string;
 name . Messages.noGoals	noGoals: string;
 name . Messages.noVariant	noVariant: string;
+name . Messages.noteN	noteN: string;
 name . Messages.nothingToShow	nothingToShow: string;
 name . Messages.nothingYet	nothingYet: string;
 name . Messages.outdated	outdated: string;
@@ -313,14 +316,17 @@ name . NotationError.new()	constructor(message: string, line: number);
 name . Note	interface Note { }
 name . Note.items	items?: string[] | undefined;
 name . Note.kind	kind: NoteKind;
+name . Note.part	part?: ShownPart | undefined;
 name . Note.range	range: Range;
 name . Note.text	text?: string | undefined;
-name . NoteKind	type NoteKind = "hover" | "completion" | "highlight" | "hidden" | "expect";
+name . NoteKind	type NoteKind = "hover" | "completion" | "highlight" | "hidden" | "expect" | "note";
 name . NoteRequest	interface NoteRequest { }
 name . NoteRequest.character	character: number;
-name . NoteRequest.kind	kind: "hover" | "completion" | "highlight";
+name . NoteRequest.kind	kind: "hover" | "completion" | "highlight" | "note";
 name . NoteRequest.length	length?: number;
 name . NoteRequest.line	line: number;
+name . NoteRequest.part	part?: ShownPart;
+name . NoteRequest.text	text?: string;
 name . OutputSnapshot	interface OutputSnapshot { }
 name . OutputSnapshot.code	code?: string;
 name . OutputSnapshot.documentHash	documentHash?: string;

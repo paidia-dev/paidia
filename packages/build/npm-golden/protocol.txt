@@ -4,6 +4,8 @@ README.md
 REUSE.toml
 ansi.js
 blobs.js
+canvas-item.js
+canvas.js
 compiled-grammar.js
 directory.js
 error.js

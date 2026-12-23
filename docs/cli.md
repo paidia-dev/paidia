@@ -318,6 +318,7 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 | `--autorun off` | The pages' `sandbox.autorun`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
 | `--markup text` | The pages' `sandbox.markup`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
 | `--threads off` | The pages' `sandbox.threads`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
+| `--canvas on` | The pages' `sandbox.canvas`, as `configure({ sandbox })` takes it (docs/sandbox.md). |
 | `--sandbox <json>` | Every switch's value as one JSON object, as `configure({ sandbox })` takes it, a default spelled out too (what `lib.mkPlaygrounds` passes, D134); not with a switch's flag. |
 | `--modules` | Also print, for each package, the modules of the elements a playground loads and their sizes (D124). |
 | `--json` | With --modules: print them as JSON. |
