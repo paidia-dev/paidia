@@ -63,6 +63,6 @@ title
 not taken as a value: attach autorun bands base chrome class compare consent controls data-x diff
                       dir disable follow-delay for frames hidden href integrity is keymap lang
                       language layout live load markers name notes onclick output part precompute
-                      preload readonly remote remotes run-timeout sandbox scope session share slot
-                      sources src srcdoc start storage storage-key style sync toolbar unstyled
+                      preload readonly remote remotes run-timeout sandbox scope session share shown
+                      slot sources src srcdoc start storage storage-key style sync toolbar unstyled
                       variant wrap

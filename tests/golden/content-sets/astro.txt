@@ -12,8 +12,10 @@ label?: string
 language: string
 markers?: string
 outputs?: unknown[]
+parts?: Partial<Record<"prelude" | "setup" | "after" | "tests" | "stdin" | "expected", string>> | undefined
 precompute?: boolean
 readonly?: boolean
+shown?: readonly ("prelude" | "after")[] | undefined
 tabs?: string
 title?: string
 wrap?: boolean

@@ -43,6 +43,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defaultJavaScriptRegexConstructor } from "@shikijs/engine-javascript";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
+import type { ShownPart } from "../data/attributes.ts";
 import {
   ALLOWABLE_FENCE_ATTRIBUTES,
   type AllowableFenceAttribute,
@@ -208,6 +209,8 @@ export type Languages = Map<
     grammar: string;
     /** The manifest's `editor.comments.line`: what a fence's notes are written in (D96). */
     comment: string | undefined;
+    /** The manifest's `document.terminator`, which a prelude that is shown ends with (D197). */
+    terminator: string | undefined;
     /**
      * `tabs="none"` for a package that declares no outputs: the static view then keeps no place for
      * tabs and a pane, which the mounted playground would take away (D80, D190).
@@ -226,13 +229,20 @@ export function load(dir: string): Languages {
     const manifest = JSON.parse(readFileSync(join(dir, entry.path, "manifest.json"), "utf8")) as {
       grammar: { path: string };
       editor?: { comments?: { line?: string } };
+      document?: { terminator?: string };
       outputs?: unknown[];
     };
     const grammar = JSON.parse(
       readFileSync(join(dir, entry.path, manifest.grammar.path), "utf8"),
     ) as Grammar;
     const tabs = manifest.outputs?.length === 0 ? ({ tabs: "none" } as const) : {};
-    return { entry, grammar, comment: manifest.editor?.comments?.line, tabs };
+    return {
+      entry,
+      grammar,
+      comment: manifest.editor?.comments?.line,
+      terminator: manifest.document?.terminator,
+      tabs,
+    };
   });
   // Build time, in Node: every grammar is translated, whatever compiled forms its package has (D121).
   const highlighter = new Highlighter(
@@ -240,13 +250,14 @@ export function load(dir: string): Languages {
     { translate: (p) => defaultJavaScriptRegexConstructor(p, { target: "auto" }) },
   );
   const languages: Languages = new Map();
-  for (const { entry, grammar, comment, tabs } of entries) {
+  for (const { entry, grammar, comment, terminator, tabs } of entries) {
     const language = {
       id: entry.id,
       name: entry.name ?? entry.id,
       highlighter,
       grammar: grammar.scopeName,
       comment,
+      terminator,
       tabs,
     };
     for (const name of [entry.id, ...entry.aliases]) languages.set(name, language);
@@ -303,6 +314,8 @@ export function blockExtra(
 /** The part fences before a playground: each hint, of any other role the last. */
 interface Waiting {
   readonly parts: NonNullable<StaticInput["parts"]>;
+  /** The parts whose fence had the word `shown` (D197). */
+  readonly shown: ShownPart[];
   readonly hints: string[];
   solution?: string;
 }
@@ -350,7 +363,14 @@ export class Document {
     fence.attributes = { ...extra.attributes, ...fence.attributes };
     if (extra.markers) fence.markers.push(...parseFence(extra.markers).markers);
     if (role) {
-      this.#wait(language.id, role, block.value ?? "");
+      const shown = fence.flags.includes("shown");
+      // The text after the code is the page's, hidden code that a run reads: only where it is shown
+      // (D197).
+      if (role === "after" && !shown)
+        console.warn(
+          `paidia: a ${lang} fence "after" is left out: it needs the word "shown", so that the text a run reads is the text the page shows`,
+        );
+      else this.#wait(language.id, role, block.value ?? "", shown);
       return "";
     }
     if (!fence.playground) return undefined;
@@ -398,6 +418,7 @@ export class Document {
         highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
         attributes: { ...more, ...(build.length > 0 ? { "data-build": build.join(" ") } : {}) },
         ...(notes && language.comment ? { notes: { comment: language.comment } } : {}),
+        ...(language.terminator ? { terminator: language.terminator } : {}),
       },
     );
     let out = html;
@@ -461,8 +482,10 @@ export class Document {
   }
 
   /** Keeps a part fence's text for the next playground of the language `id`. */
-  #wait(id: string, role: FenceRole, text: string): void {
-    const waiting = this.#pending.get(id) ?? { parts: {}, hints: [] };
+  #wait(id: string, role: FenceRole, text: string, shown: boolean): void {
+    const waiting = this.#pending.get(id) ?? { parts: {}, hints: [], shown: [] };
+    if (shown && (role === "prelude" || role === "after") && !waiting.shown.includes(role))
+      waiting.shown.push(role);
     if (role === "hint") waiting.hints.push(text);
     else if (role === "solution") waiting.solution = text;
     else waiting.parts[role] = text;
@@ -529,6 +552,7 @@ export class Fences {
       {
         base: this.base,
         highlight: (_, text) => language.highlighter.tokenize(language.grammar, text),
+        ...(language.terminator ? { terminator: language.terminator } : {}),
         ...options,
       },
     );

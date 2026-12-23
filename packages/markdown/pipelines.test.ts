@@ -131,6 +131,43 @@ const three = async (options: Given, markdown?: string) =>
     viaMarkdownIt(options, markdown),
   ] as const;
 
+describe("the text after the code, from a fence (D197)", () => {
+  /** Two playground fences, each after an `after` fence; the first has the word `shown`. */
+  const convert = async (shown: boolean) => {
+    const dir = await playgroundsDir();
+    const fences = new Fences({ dir, base: "/paidia/" });
+    const document = fences.document();
+    return [
+      document.convert({
+        lang: "echo",
+        meta: `after${shown ? " shown" : ""}`,
+        value: "echo SECRET",
+      }),
+      document.convert({ lang: "echo", meta: "playground", value: "echo mine" }),
+    ] as const;
+  };
+
+  test("a fence `after` with no `shown` is left out with a warning, and no template holds its text", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    const [gone, html] = await convert(false);
+    expect(gone).toBe("");
+    expect(html).not.toContain("SECRET");
+    expect(html).not.toContain("data-after");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"after" is left out'));
+  });
+
+  test("with `shown` the text is on the page and flagged, so that what a run reads is what the reader sees", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    const [gone, html] = await convert(true);
+    expect(gone).toBe("");
+    expect(html).toContain("<template data-after data-shown>echo SECRET</template>");
+    expect(html).toContain('<pre class="pg-static pg-fixed" data-part="after">');
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
 describe("the three pipelines", () => {
   test("a package with no outputs has no tabs, so its static view keeps no place for them (D190)", async () => {
     const dir = await playgroundsDir();

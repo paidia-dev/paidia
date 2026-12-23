@@ -144,6 +144,8 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
   its language class and those `data-pg-*`; `/regex/` markers never from an upgraded `<pre>`, a
   share link or storage. A `session` comes from a fence only where the site's build allows it,
   never from `upgrade()`, and foreign code never runs in the page's session (`:foreign`, D98).
+  Text that a run reads and the page does not show (`after`) comes from content only with the
+  build's `notes`; with `shown` it stands on the page, on every rung (D197).
   The static view renders only safe kinds as escaped text.
 - **Escape tests.** Every change to the frame or its policies keeps the Playwright escape
   tests (origin, cookies, storage, network, `parent`, `top`) passing in Chromium, Firefox

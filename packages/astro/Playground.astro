@@ -15,7 +15,7 @@
  */
 import config from "virtual:paidia";
 import { fencesFor } from "@paidia/core/fences";
-import type { StaticAttributes } from "@paidia/core/static";
+import type { StaticAttributes, StaticInput } from "@paidia/core/static";
 
 interface Props extends StaticAttributes {
   language: string;
@@ -23,14 +23,23 @@ interface Props extends StaticAttributes {
   markers?: string;
   editor?: "none" | "plain" | "basic" | "full";
   outputs?: unknown[];
+  /**
+   * The code before and after the reader's (`prelude`, `setup`, `after`, ...), as `renderStatic`
+   * takes it.
+   */
+  parts?: StaticInput["parts"];
+  /** The parts that stand unfolded and read-only beside the code (D197): `prelude` and `after`. */
+  shown?: StaticInput["shown"];
 }
-const { language, code, markers, outputs, ...attributes } = Astro.props;
+const { language, code, markers, outputs, parts, shown, ...attributes } = Astro.props;
 const fences = fencesFor(config);
 const html = fences.render({
   language,
   code,
   ...(markers === undefined ? {} : { markers }),
   ...(outputs === undefined ? {} : { outputs }),
+  ...(parts === undefined ? {} : { parts }),
+  ...(shown === undefined ? {} : { shown }),
   attributes,
 });
 const script = `${config.base}element/${fences.script}`;

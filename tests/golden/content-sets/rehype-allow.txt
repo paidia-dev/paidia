@@ -85,5 +85,5 @@ wrap
 not taken as a value: attach autorun bands base chrome class compare consent controls data-x diff
                       dir follow-delay for frames hidden href integrity is lang language layout load
                       name notes onclick output part precompute preload readonly remote remotes
-                      run-timeout sandbox scope share slot sources src srcdoc storage storage-key
-                      style sync unstyled variant
+                      run-timeout sandbox scope share shown slot sources src srcdoc storage
+                      storage-key style sync unstyled variant

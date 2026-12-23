@@ -34,13 +34,15 @@ export type Marker =
 
 /**
  * The roles of a fence that is not a playground itself: its text goes to the next one of its
- * language. The first four are parts of the program or its input (D49, D152); `hint` and `solution`
+ * language. The first five are parts of the program or its input (D49, D152; `after` is the text
+ * after the code, which a fence gives only with `shown`, D197); `hint` and `solution`
  * are the page's words to the reader, never part of the program (D172); `expected` is what the
  * program shows, which the site's build holds it to and takes out of the page (D195).
  */
 export const FENCE_ROLES = [
   "prelude",
   "setup",
+  "after",
   "tests",
   "stdin",
   "hint",

@@ -317,7 +317,11 @@ function playground(host: ElementNode, number: number, tree: number): PagePlaygr
   const setup = dedented("setup");
   const prelude = dedented("prelude");
   const notes = attributes.has("notes");
-  const after = notes ? template("after")?.text : undefined;
+  // The text after the code is read with `notes`, or where the page shows it (D197).
+  const shownAfter =
+    (attributes.get("shown") ?? "").split(/\s+/).includes("after") ||
+    childOf(host, "template", "data-after")?.attributes.has("data-shown") === true;
+  const after = notes || shownAfter ? template("after")?.text : undefined;
   const files = notes
     ? host.children.flatMap((c) => {
         if (!isElement(c) || c.tag !== "template") return [];
