@@ -315,6 +315,19 @@ describe.concurrent("the conformance kit", () => {
     );
   });
 
+  it("fails a file whose name a host would clean (D194)", async () => {
+    const file = { name: "out/world.txt", base64: "" };
+    const dir = await echo((s) =>
+      s.replace(
+        'kind: "text/plain", data: greeting',
+        `kind: "application/vnd.playground.file+json", data: ${JSON.stringify(file)}`,
+      ),
+    );
+    expect(report(await checkPackage(dir, options))).toMatch(
+      /FAIL server:js: run on world: .*file\+json has the name "out\/world\.txt": a host saves it as "world\.txt"/,
+    );
+  });
+
   it("fails a file changed after assembly, and an entry that throws", async () => {
     const dir = await echo((s) => `throw new Error("no luck");\n${s}`);
     await writeFile(join(dir, "data", "greeting.txt"), "changed");

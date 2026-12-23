@@ -114,6 +114,7 @@
   "needsRenderer": "Hierdie afvoer het 'n weergewer nodig wat die bladsy nie het nie ({kind}).",
   "couldNotDraw": "Hierdie afvoer kon nie geteken word nie: {message}",
   "imageTooLarge": "Beeld word nie gewys nie: te veel pixels.",
+  "fileFromOutside": "’n Program van buite hierdie werf het hierdie lêer gemaak.",
   "compareNone": "Geen verskille nie.",
   "compareWaiting": "Nog niks om te vergelyk nie: voer albei afvoere uit, of speld 'n resultaat vas en voer weer uit.",
   "comparePinned": "Vasgespeld",

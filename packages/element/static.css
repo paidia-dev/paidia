@@ -514,6 +514,17 @@
   .pg-static-output .pg-item-image[width] {
     height: auto;
   }
+  /* As tall as the row the pane draws, with its button. */
+  .pg-static-output .pg-item-file {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    min-height: var(--pg-control-height, var(--pgd-control-height));
+    overflow-wrap: anywhere;
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
   .pg-static-output .pg-note-line {
     margin: 0;
     color: var(--pg-muted, var(--pgd-muted));

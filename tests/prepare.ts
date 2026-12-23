@@ -915,6 +915,23 @@ await writeFile(
       },
       { base: "/" },
     ),
+    // The last, for its height: a file (D194).
+    renderStatic(
+      {
+        language: "echo",
+        code: 'echo "items"',
+        outputs: [
+          outputRun([
+            {
+              kind: "application/vnd.playground.file+json",
+              data: { name: "ahead.csv", base64: "" },
+            },
+          ]),
+        ],
+        attributes: { id: "items" },
+      },
+      { base: "/" },
+    ),
     "</main></body>",
     "</html>",
     "",

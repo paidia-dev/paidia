@@ -1077,6 +1077,7 @@ block of its own.
 | `application/vnd.playground.goals+json` | `{ goals: { name?, hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below), and the goal's name as text above them where the checker gives one (a case of an induction). At most 200 goals, 1000 hypotheses each, 64 names each, a goal's name of 1 to 256 characters (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAMES`, `MAX_HYPOTHESIS_NAME_LENGTH` and `MAX_GOAL_NAME_LENGTH` in `@paidia/protocol`). |
 | `image/svg+xml` | `string` | an image; its scripts never run. A `<title>` that is a child of the root is its text alternative, at most 300 characters of the first 65,536 of the file. `var(--pg-<name>)` (with an optional fallback) and `currentColor` take the page's values, so `fill="var(--pg-fg)"` follows the site's theme. Tokens: `fg`, `bg`, `muted`, `border`, `code-bg`, `accent`, `error`, `warning`, `ok`, `info`, `token-*`, `ansi-0`–`ansi-15`. |
 | `image/png`, `image/jpeg`, `image/webp` | `{ base64, alt, width?, height? }` | an image of pixels (below) |
+| `application/vnd.playground.file+json` | `{ name, base64 }` | a file the reader can save (below) |
 | `text/html` | `string` | only through a renderer you declare (§5.4) |
 | `application/vnd.<package>.<name>+json` (at most 128 characters, `MAX_VENDOR_KIND_LENGTH`) | anything | only through a renderer you declare (§5.4) |
 
@@ -1103,6 +1104,14 @@ box. Prefer SVG for what is drawn from shapes and text (a plot, a diagram): it i
 and follows the page's colours. A host that does not list a kind in `kinds` (§4.1) is sent
 `text/plain` instead.
 
+**Files for the reader (D194).** `base64` is the file, as an image's is: at most 12,582,912
+characters (`MAX_FILE_DATA_LENGTH`), 9 MiB of file. The host shows the name, the size and a button,
+and saves the file at the reader's press alone; it never opens or draws it. The name, 1 to 255
+characters, says what the file is, so end it as such files end (`.csv`, `.svg`): there is no media
+type beside it. A host cleans the name: it takes the last part of a path, drops control, direction
+and invisible characters, replaces what a file system refuses, and cuts at 80 characters. The
+conformance kit reports a name that a host would change.
+
 **Tags (D95).** `tags` on a `text/plain` or code item, and on each text of a goal, mark spans
 of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):
 `{ id, from, to }`, UTF-16 offsets into the text, `to` past `from`, `id` at most 256 characters.
@@ -1125,7 +1134,7 @@ search. The items' ops are applied first. Then:
 | verdicts | `ok name` and `FAIL name: message` |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
 | goals | for each goal, its name on a line if it has one, a line `names : type` for each hypothesis, `====`, the conclusion; a blank line between goals. Tags print as nothing. |
-| an image, HTML, a kind of your own | nothing |
+| an image, a file, HTML, a kind of your own | nothing |
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
@@ -1297,6 +1306,7 @@ none. Each later addition adds its row.
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
+| files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |

@@ -115,6 +115,7 @@
   "needsRenderer": "Cette sortie a besoin d’un moteur de rendu que la page n’a pas ({kind}).",
   "couldNotDraw": "Impossible d’afficher cette sortie : {message}",
   "imageTooLarge": "Image non affichée : trop de pixels.",
+  "fileFromOutside": "Un programme extérieur à ce site a créé ce fichier.",
   "compareNone": "Aucune différence.",
   "compareWaiting": "Rien à comparer pour l’instant : exécutez les deux sorties, ou épinglez un résultat et exécutez à nouveau.",
   "comparePinned": "Épinglé",

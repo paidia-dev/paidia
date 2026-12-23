@@ -240,6 +240,15 @@ export const MODULES = {
     entry: "view/items/view-image.ts",
     reach: "page",
   },
+  "view-file": {
+    holds:
+      "the view of a file a program hands the reader (D194): its name, cleaned, its size and a Download button",
+    by: ["a file item"],
+    loads: "item",
+    needs: ["playground"],
+    entry: "view/items/view-file.ts",
+    reach: "page",
+  },
   "view-frame": {
     holds:
       "the view of an item drawn by its renderer: the frame's host, `text/html`'s built-in renderer",
@@ -782,7 +791,8 @@ export const MODULES = {
     reach: "page",
   },
   "control-download": {
-    holds: "the Download control (D91): the project as a store-only ZIP (`zip.ts`, CRC-32)",
+    holds:
+      "the Download control (D91, D194): the project as a store-only ZIP (`zip.ts`, CRC-32), or what an output holds to save",
     by: ['`download` in a toolbar, `<paidia-control name="download">`, `command="--download"`'],
     loads: "use",
     needs: ["playground"],

@@ -47,7 +47,8 @@
       "kinds": [
         "text/plain",
         "text/x-ansi",
-        "image/png"
+        "image/png",
+        "application/vnd.playground.file+json"
       ],
       "takes": [
         "stdin",

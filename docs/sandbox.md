@@ -592,6 +592,10 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   leaves the page only when the reader presses the link, which shows its host.
 - **Words around a control.** A content author can place a control among misleading words; a
   press of it still runs only a contained program.
+- **A file the reader saves.** A program can put a file with a Download button in its output (D194).
+  Only the reader's press saves it, under a cleaned name and as bytes that no browser opens as a
+  page of your site, and a sentence below it says when the program came from outside the site. What
+  the file does once the reader opens it is out of the sandbox's reach.
 - **Your policy.** The page's own policy is yours: never add `'unsafe-eval'` or
   `'wasm-unsafe-eval'` to it; the frame's alone has them.
 

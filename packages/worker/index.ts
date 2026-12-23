@@ -59,6 +59,7 @@ import {
   validate,
 } from "../protocol/index.ts";
 import { deferred } from "../protocol/methods.ts";
+import { fileItem } from "./file.ts";
 import { printer, type Stream } from "./print.ts";
 
 export interface Document {
@@ -201,6 +202,13 @@ export interface ProduceContext {
    * 20,000 (§4.5). Like `emit`, it never throws, and gives `false` once the run is over.
    */
   print(stream: "stdout" | "stderr", text: string): boolean;
+  /**
+   * Hands the reader a file (docs/protocol.md §5.3, D194): `name` as it is saved, no path, and its
+   * content, a text in UTF-8. The host shows the name, the size and a Download button. An output that
+   * names the kind `application/vnd.playground.file+json` in its `kinds` may call it, where
+   * `host.kinds` has that kind; at most 9 MiB (`MAX_FILE_DATA_LENGTH`). Sent as `emit` sends an item.
+   */
+  file(name: string, content: string | ArrayBuffer | Uint8Array): boolean;
   /**
    * A step of the request begins, named as the reader would name it ("the
    * phrase at line 3"): the host's time limit applies to each step, and a
@@ -421,6 +429,7 @@ interface Run {
   /** What it may still send. */
   readonly left: Left;
   emit(items: Item[]): boolean;
+  file: ProduceContext["file"];
   print(stream: Stream, text: string): boolean;
   step(name: string): void;
   /** Sends what the run has printed, before it asks the reader. */
@@ -849,7 +858,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
     });
   if (completion) on(METHOD.completion, true, (params) => completion(doc(params), params.position));
   on(METHOD.produce, true, async (p, ctx) => {
-    const { emit, print, step, signal } = ctx;
+    const { emit, file, print, step, signal } = ctx;
     // The server's own output: not `constructor` or `toString` from Object.prototype.
     const outputs = server.produce;
     const run = outputs && Object.hasOwn(outputs, p.output) ? outputs[p.output] : undefined;
@@ -879,6 +888,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
       ...(p.session === undefined ? {} : { session: p.session }),
       host,
       emit,
+      file,
       print,
       step,
       signal,
@@ -888,7 +898,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
   });
   if (action)
     on(METHOD.action, true, async (p, ctx) => {
-      const { emit, print, step, signal } = ctx;
+      const { emit, file, print, step, signal } = ctx;
       const given: ActionContext = {
         document: doc(p),
         item: p.item,
@@ -896,6 +906,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
         args: p.args,
         host,
         emit,
+        file,
         print,
         step,
         signal,
@@ -996,6 +1007,7 @@ export function serve(server: Server, endpoint: Endpoint = scopeEndpoint()): Ser
           ended ??= stream(run, items);
           return goesOn();
         },
+        file: (name, content) => run.emit([fileItem(name, content)]),
         print: (to, text) => {
           if (goesOn()) prints.print(to, text);
           return goesOn();

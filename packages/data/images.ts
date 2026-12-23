@@ -8,6 +8,7 @@
  * SVG item can cost as much, and the bounds may change in any release.
  */
 import type { Item, KindData } from "../protocol/outputs.ts";
+import { bytesOf } from "./base64.ts";
 
 /** An image of pixels: its kind, the file's media type, and its data. */
 export type ImageKind = "image/png" | "image/jpeg" | "image/webp";
@@ -86,14 +87,6 @@ function jpeg(b: Uint8Array, view: DataView): ImageSize | undefined {
 }
 
 const READ = { "image/png": png, "image/webp": webp, "image/jpeg": jpeg };
-
-/** The bytes of a file in base64. */
-export function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
-  const text = atob(base64);
-  const bytes = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-  return bytes;
-}
 
 /** Characters of base64 to look in first: a header is at the start but for a JPEG's long metadata. */
 const START = 64 * 1024;

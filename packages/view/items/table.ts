@@ -49,6 +49,10 @@ export const ITEM_VIEWS: readonly ItemViewRow[] = [
   { kind: "image/jpeg", load: () => import("./view-image.ts").then((m) => m.default) },
   { kind: "image/webp", load: () => import("./view-image.ts").then((m) => m.default) },
   {
+    kind: "application/vnd.playground.file+json",
+    load: () => import("./view-file.ts").then((m) => m.default),
+  },
+  {
     kind: "application/vnd.playground.goals+json",
     load: () => import("./view-goals.ts").then((m) => m.default),
   },

@@ -222,6 +222,11 @@ const itemParts = (): Member[] => [
   m("item-graph", "", "A graph, drawn as SVG."),
   m("item-svg", "", "An SVG image."),
   m("item-image", "", "An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn."),
+  m(
+    "item-file",
+    "",
+    "A file the program hands the reader: its name, its size, Download (`action`).",
+  ),
   m("item-goals", "", "The goals of a proof (D95)."),
   m("goal", "", "One goal: its hypotheses, a rule and its conclusion."),
   m(

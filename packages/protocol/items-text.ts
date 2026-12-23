@@ -79,7 +79,7 @@ function printed(item: Item): string {
         )
         .join("");
     default:
-      // An image, HTML, or a package's own kind: no text form.
+      // An image, a file, HTML, or a package's own kind: no text form.
       return "";
   }
 }

@@ -94,6 +94,13 @@ describe("itemsToHtml", () => {
     expect(html).toContain('<li class="pg-kind-x"><span class="pg-tree-leaf">leaf&lt;</span></li>');
   });
 
+  test("a file is its name, cleaned, and nothing to press: the page that draws the item saves it", () => {
+    const data = { name: "../<b>\u202e.csv", base64: "YQ==" };
+    expect(itemsToHtml([{ kind: "application/vnd.playground.file+json", data }])).toBe(
+      '<p class="pg-item pg-item-file"><bdi>_b_.csv</bdi></p>',
+    );
+  });
+
   test("a verdict, a problem and the error stream are told in the words of the page's language", () => {
     const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
     const html = itemsToHtml(

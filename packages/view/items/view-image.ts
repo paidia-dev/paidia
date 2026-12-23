@@ -8,7 +8,8 @@
  * (`data/images.ts`): a file whose size it cannot read, and one with too many pixels, with a
  * sentence that says so.
  */
-import { bytesOf, type ImageSize, isImage, planImages } from "../../data/images.ts";
+import { bytesOf } from "../../data/base64.ts";
+import { type ImageSize, isImage, planImages } from "../../data/images.ts";
 import { h, set, setText } from "../dom.ts";
 import type { ItemViewFactory } from "./types.ts";
 

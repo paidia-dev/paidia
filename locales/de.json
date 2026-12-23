@@ -114,6 +114,7 @@
   "needsRenderer": "Diese Ausgabe braucht einen Renderer, den die Seite nicht hat ({kind}).",
   "couldNotDraw": "Diese Ausgabe konnte nicht dargestellt werden: {message}",
   "imageTooLarge": "Bild nicht angezeigt: zu viele Pixel.",
+  "fileFromOutside": "Ein Programm von außerhalb dieser Website hat diese Datei erstellt.",
   "compareNone": "Keine Unterschiede.",
   "compareWaiting": "Noch nichts zu vergleichen: Führen Sie beide Ausgaben aus oder heften Sie ein Ergebnis an und führen Sie erneut aus.",
   "comparePinned": "Angeheftet",

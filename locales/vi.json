@@ -113,6 +113,7 @@
   "needsRenderer": "Đầu ra này cần một trình hiển thị mà trang không có ({kind}).",
   "couldNotDraw": "Không vẽ được đầu ra này: {message}",
   "imageTooLarge": "Không hiển thị hình ảnh: quá nhiều điểm ảnh.",
+  "fileFromOutside": "Một chương trình từ bên ngoài trang web này đã tạo tệp này.",
   "compareNone": "Không có khác biệt.",
   "compareWaiting": "Chưa có gì để so sánh: hãy chạy cả hai đầu ra, hoặc ghim một kết quả rồi chạy lại.",
   "comparePinned": "Đã ghim",

@@ -344,6 +344,101 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
   });
 });
 
+/** Files a program hands the reader (D194), from the site's package and from a stranger's. */
+const FILES = [
+  "<!doctype html>",
+  '<html lang="en"><head><meta charset="utf-8"><title>files from a program</title>',
+  '<link rel="stylesheet" href="/element/static.css">',
+  '<script type="module" src="/element/define.js"></script></head>',
+  "<body><main>",
+  '<paidia-playground id="own" language="echo" base="/" title="My demo"><pre><code>file out/page.html\nimage dot</code></pre></paidia-playground>',
+  '<paidia-control id="all" for="own" name="download" output="run"></paidia-control>',
+  '<paidia-output for="own" output="lines"></paidia-output>',
+  '<paidia-control id="lines" for="own" name="download" output="lines"></paidia-control>',
+  '<paidia-playground id="alien" language="echo" base="/chat/paidia/"><pre><code>file ann\u202etxt.exe</code></pre></paidia-playground>',
+  "</main></body></html>",
+].join("\n");
+
+test("a program's file is a name, a size and a button; the reader's press alone saves it, as bytes, and a stranger's is called one (D194)", {
+  tag: "@cross-browser",
+}, async ({ page, context }) => {
+  // What the page gives the browser, and under which type.
+  await page.addInitScript(() => {
+    const types: string[] = [];
+    (window as unknown as { types: string[] }).types = types;
+    const { createObjectURL } = URL;
+    URL.createObjectURL = (blob: Blob) => {
+      types.push(blob.type);
+      return createObjectURL.call(URL, blob);
+    };
+  });
+  const types = () =>
+    page.evaluate(() => (window as unknown as { types: string[] }).types.splice(0));
+  const press = async (button: Locator) =>
+    (await Promise.all([page.waitForEvent("download"), button.click()]))[0];
+  await servePage(page, `${FULL}/program-files.html`, FILES);
+  await openPage(page, `${FULL}/program-files.html`);
+  const own = page.locator("#own");
+  const all = page.locator("#all button");
+  // Nothing to save yet.
+  await expect(all).toBeDisabled();
+  await own.locator(".pg-run").click();
+  const file = own.locator("[part=item-file]");
+  await expect(file).toHaveText("page.html13 BDownload");
+  const button = file.getByRole("button", { name: "Download page.html" });
+  await types();
+
+  // Neither a script's click nor a made event is the reader's: nothing is made of the file.
+  const saved: string[] = [];
+  const note = (download: Download) => saved.push(download.suggestedFilename());
+  page.on("download", note);
+  await button.evaluate(async (b: HTMLButtonElement) => {
+    b.click();
+    b.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await new Promise((done) => setTimeout(done, 500));
+  });
+  expect(await types()).toEqual([]);
+  expect(saved).toEqual([]);
+  page.off("download", note);
+
+  // The reader's is: a file of HTML is saved and not shown, and leaves the page as bytes.
+  const download = await press(button);
+  expect(download.suggestedFilename()).toBe("page.html");
+  expect(await readFile(await download.path(), "utf8")).toBe("made by echo\n");
+  expect(await types()).toEqual(["application/octet-stream"]);
+  expect(context.pages()).toHaveLength(1);
+  expect(page.url()).toBe(`${FULL}/program-files.html`);
+
+  // The control for an output saves what it holds: one thing as it is, several in one archive.
+  await expect(all).toBeEnabled();
+  const both = await press(all);
+  expect(both.suggestedFilename()).toBe("My-demo-run.zip");
+  const inside = await unzipped(both);
+  expect(Object.keys(inside)).toEqual(["page.html", "My-demo-run.png"]);
+  expect(inside["page.html"]).toBe("made by echo\n");
+  expect(inside["My-demo-run.png"]?.slice(1, 4)).toBe("PNG");
+  const table = await press(page.locator("#lines button"));
+  expect(table.suggestedFilename()).toBe("My-demo-lines.csv");
+  expect(await readFile(await table.path(), "utf8")).toBe(
+    "line\r\nfile out/page.html\r\nimage dot\r\n",
+  );
+  expect(new Set(await types())).toEqual(new Set(["application/octet-stream"]));
+
+  // A stranger's: the name reads as it is, and a sentence says whose file it is.
+  const alien = page.locator("#alien");
+  await alien.locator(".pg-run").click();
+  await expect(alien.locator("[part=item-file]")).toContainText(
+    /^anntxt\.exe13 BDownloadA program from outside this site made this file\.$/,
+  );
+  expect((await press(alien.getByRole("button", { name: /^Download/ }))).suggestedFilename()).toBe(
+    "anntxt.exe",
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+});
+
 /**
  * A running program asks the reader for a line (D97), over the degrade package's first variant:
  * a worker that asks until the end of input. The page gives this browser the probe it needs (JSPI

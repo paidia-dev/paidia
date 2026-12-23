@@ -132,14 +132,20 @@ export interface Tree {
  */
 export const MAX_IMAGE_DATA_LENGTH: number = 12 * 1024 * 1024;
 
+/** The longest `base64` of a file item (D194), in characters: as an image's, 9 MiB of file. */
+export const MAX_FILE_DATA_LENGTH: number = MAX_IMAGE_DATA_LENGTH;
+
 /** The largest `width` and `height` of an image item: its box in CSS pixels, not the file's own size. */
 export const MAX_IMAGE_BOX_SIDE: number = 65_535;
 
-/** A file in base64 that begins as a file of the kind `name` does: `signature`, as a pattern. */
-const imageFile = (name: string, signature: string): Schema<string> => {
+/**
+ * A file in base64, of at most `maxLength` characters. With `signature`, a pattern, it begins as a
+ * file of the kind `name` does.
+ */
+const base64File = (maxLength: number, name = "", signature = ""): Schema<string> => {
   const pattern = new RegExp(`^${signature}[A-Za-z0-9+/]*={0,2}$`);
   const begins = new RegExp(`^${signature}`);
-  const text = string({ maxLength: MAX_IMAGE_DATA_LENGTH });
+  const text = string({ maxLength });
   // Prints as a string of this pattern (`schema-json.ts`); a mistake is said in words.
   return make(
     "string",
@@ -153,7 +159,7 @@ const imageFile = (name: string, signature: string): Schema<string> => {
       issues.push({ path, message });
       return false;
     },
-    { pattern, maxLength: MAX_IMAGE_DATA_LENGTH },
+    { pattern, maxLength },
   );
 };
 
@@ -167,7 +173,7 @@ const boxSide = () => optional(number({ integer: true, minimum: 1, maximum: MAX_
 const raster = (name: string, signature: string) =>
   refine(
     object({
-      base64: imageFile(name, signature),
+      base64: base64File(MAX_IMAGE_DATA_LENGTH, name, signature),
       /** What the image shows, for a reader who does not see it; empty only for decoration. */
       alt: string(),
       width: boxSide(),
@@ -222,6 +228,14 @@ export const KINDS = Object.freeze({
   /** The goals of a proof (D95): hypotheses over a conclusion, each text with its tags (`goals.ts`). */
   [GOALS_KIND]: goals,
   [VERDICTS_KIND]: array(object({ name: string(), ok: boolean(), message: optional(string()) })),
+  /**
+   * A file the program hands the reader (D194), saved at their press alone. Its name says what it
+   * is: a media type beside it could say another thing.
+   */
+  "application/vnd.playground.file+json": object({
+    name: string({ minLength: 1, maxLength: 255 }),
+    base64: base64File(MAX_FILE_DATA_LENGTH),
+  }),
   "image/svg+xml": string(),
   // The signatures in base64: PNG's eight bytes; JPEG's FF D8 FF; WebP's "RIFF", any size, "WEBP".
   "image/png": raster("PNG", "iVBORw0KGg[o-r]"),

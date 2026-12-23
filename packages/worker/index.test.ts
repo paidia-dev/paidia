@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   MAX_CHECKING_RANGES,
+  MAX_FILE_DATA_LENGTH,
   MAX_GOALS,
   MAX_INSPECT_CONTENTS_LENGTH,
   MAX_MESSAGE_LENGTH,
@@ -273,6 +274,69 @@ describe("serve", () => {
       },
     });
     expect(threw).toEqual([]);
+  });
+
+  it("hands the reader a file in its place among the items, and ends a run with one too large (D194)", async () => {
+    const out: { id?: number; method?: string; params?: { items: Item[] }; error?: object }[] = [];
+    let receive: (text: string) => void = () => {};
+    const bytes = Uint8Array.from({ length: 100_000 }, (_, i) => i % 251);
+    const kinds = ["text/x-ansi", "application/vnd.playground.file+json"] as const;
+    serve(
+      {
+        name: "toy",
+        outputs: [{ id: "run", title: "Run", triggers: ["run"], kinds: [...kinds] }],
+        produce: {
+          run: ({ print, file }) => {
+            print("stdout", "before");
+            file("a.bin", bytes);
+            file("b.bin", bytes.subarray(2, 5));
+            file("c.bin", bytes.slice(0, 1).buffer);
+            file("d.txt", "né");
+            return "ok";
+          },
+          large: ({ file }) => {
+            file("large.bin", new Uint8Array((MAX_FILE_DATA_LENGTH / 4) * 3 + 1));
+            return "ok";
+          },
+        },
+      },
+      {
+        post: (m) => out.push(JSON.parse(m)),
+        listen: (h) => {
+          receive = h;
+        },
+      },
+    );
+    const send = (message: object) => receive(JSON.stringify({ jsonrpc: "2.0", ...message }));
+    send({ id: 1, method: "initialize", params: {} });
+    send({
+      method: "textDocument/didOpen",
+      params: { textDocument: { uri, languageId: "toy", version: 1, text: "" } },
+    });
+    for (const [id, output] of [
+      [2, "run"],
+      [3, "large"],
+    ])
+      send({
+        id,
+        method: "playground/produce",
+        params: { output, textDocument: { uri }, trigger: "run" },
+      });
+    await vi.waitFor(() => expect(out.some((m) => m.id === 3)).toBe(true));
+    const items = out.flatMap((m) =>
+      m.method === "playground/items" ? (m.params?.items ?? []) : [],
+    );
+    expect(items.map((item) => item.kind)).toEqual([kinds[0], ...Array(4).fill(kinds[1])]);
+    const files = items.slice(1).map((item) => item.data as { name: string; base64: string });
+    expect(files.map((f) => f.name)).toEqual(["a.bin", "b.bin", "c.bin", "d.txt"]);
+    const read = files.map((f) => Buffer.from(f.base64, "base64"));
+    expect(read[0]?.equals(bytes)).toBe(true);
+    expect([...(read[1] ?? [])]).toEqual([2, 3, 4]);
+    expect([...(read[2] ?? [])]).toEqual([0]);
+    expect(read[3]?.toString()).toBe("né");
+    expect(out.find((m) => m.id === 3)?.error).toMatchObject({
+      message: expect.stringContaining(`data.base64: longer than ${MAX_FILE_DATA_LENGTH}`),
+    });
   });
 
   it("calls a class's hover, completion and action as its methods", async () => {

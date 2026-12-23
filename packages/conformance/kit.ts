@@ -44,6 +44,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { decodeBlob } from "../data/encoding.ts";
+import { fileName } from "../data/file-name.ts";
 import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
@@ -60,6 +61,7 @@ import {
   formatIssues,
   type Id,
   type Item,
+  type KindData,
   l10nFile,
   itemsToText,
   type Manifest,
@@ -313,12 +315,21 @@ function scopesOf(node: unknown, found = new Set<string>()): Set<string> {
 }
 
 /**
- * The key by which an image of pixels names an address beside its file (docs/protocol.md §5.3): a
- * host ignores it, so the author who wrote it expects an image nobody will see.
+ * What a host makes of an item that its author does not expect (docs/protocol.md §5.3), in words: an
+ * address beside an image's file, which it ignores; a file's name, which it cleans.
  */
-function imageAddress(item: Item): string | undefined {
-  if (!["image/png", "image/jpeg", "image/webp"].includes(item.kind)) return undefined;
-  return ["src", "url", "href"].find((key) => Object.hasOwn(item.data as object, key));
+function itemMistake(item: Item): string | undefined {
+  if (["image/png", "image/jpeg", "image/webp"].includes(item.kind)) {
+    const address = ["src", "url", "href"].find((key) => Object.hasOwn(item.data as object, key));
+    if (address) return `has "${address}": a host fetches no image; send the file in "base64"`;
+  }
+  if (item.kind === "application/vnd.playground.file+json") {
+    const { name } = item.data as KindData<typeof item.kind>;
+    const saved = fileName(name);
+    if (saved !== name)
+      return `has the name ${JSON.stringify(name)}: a host saves it as ${JSON.stringify(saved)}`;
+  }
+  return undefined;
 }
 
 const TEXT_KINDS = new Set(["text/plain", "text/x-ansi", "application/vnd.playground.code+json"]);
@@ -1161,11 +1172,8 @@ async function checkVariant(
       }
       for (const item of items) {
         if (item.op === "clear") continue;
-        const address = imageAddress(item);
-        if (address)
-          throw new Error(
-            `an item of kind ${item.kind} has "${address}": a host fetches no image; send the file in "base64"`,
-          );
+        const mistake = itemMistake(item);
+        if (mistake) throw new Error(`an item of kind ${item.kind} ${mistake}`);
         if (!output.kinds.includes(item.kind))
           throw new Error(`an item of kind ${item.kind}, which ${output.id} does not declare`);
       }

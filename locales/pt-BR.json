@@ -115,6 +115,7 @@
   "needsRenderer": "Esta saída precisa de um renderizador que a página não tem ({kind}).",
   "couldNotDraw": "Não foi possível desenhar esta saída: {message}",
   "imageTooLarge": "Imagem não exibida: pixels demais.",
+  "fileFromOutside": "Um programa de fora deste site criou este arquivo.",
   "compareNone": "Nenhuma diferença.",
   "compareWaiting": "Nada para comparar ainda: execute as duas saídas ou fixe um resultado e execute de novo.",
   "comparePinned": "Fixado",

@@ -208,17 +208,23 @@ a link ([sandbox.md](sandbox.md#programs-from-elsewhere)):
 ```
 
 `Edit` makes read-only code editable, and from `editor="none"` loads the editor then. `Copy` puts
-the code on the clipboard, or an output's text for `<paidia-control name="copy" output="…">`, and
-says "Copied" for about 2 s; `Share`, where the playground has `share`, copies a link to the page with
-the reader's code in it, or opens a phone's share sheet; `Download` saves a ZIP of the code, the files your page put beside it
-and the package's project files, named after the element's `title`; `Expand` fills the window with
-the playground and puts it back; `Vim keys` and `Wrap lines` (`keymap`, `wrap`) are the reader's
-settings, which hold for every playground ([playgrounds.md](playgrounds.md)). Name them in `toolbar`, or press
-them from any button with `command="--copy"`, `--share`, `--download` or `--expand`: every
-control is a command, `command="--<name>"`, and a site's control is one if its definition says `command: true`.
-One whose press starts the workers says `starts: true`, as Run does: the pointer or the focus on it
-fetches the engine's code first (D141). Download is not there for a package from outside the site's
-sources.
+the code on the clipboard, or an output's text for `<paidia-control name="copy" output="…">` (a
+table as CSV), and says "Copied" for about 2 s; `Share`, where the playground has `share`, copies a
+link to the page with the reader's code in it, or opens a phone's share sheet; `Download` saves a ZIP
+of the code, the files your page put beside it and the package's project files, named after the
+element's `title`; `Expand` fills the window with the playground and puts it back; `Vim keys` and
+`Wrap lines` (`keymap`, `wrap`) are the reader's settings, which hold for every playground
+([playgrounds.md](playgrounds.md)). Name them in `toolbar`, or press them from any button with
+`command="--copy"`, `--share`, `--download` or `--expand`: every control is a command,
+`command="--<name>"`, and a site's control is one if its definition says `command: true`. One whose
+press starts the workers says `starts: true`, as Run does: the pointer or the focus on it fetches the
+engine's code first (D141). Download is not there for a package from outside the site's sources.
+
+`<paidia-control for="p" name="download" output="run">` saves what that output holds (or a part or a
+group, by its name): a file the program made, a figure, a table as CSV; several of them as one ZIP.
+Place it beside an output whose figures or tables readers want to keep. In the CSV, as in a copy, a
+text cell that a spreadsheet would run as a formula (it begins with `=`, `+`, `-` or `@`) has an
+apostrophe before it (D194).
 
 A site that draws its own buttons in script reads the toolbar's logic from `@paidia/core/controls`: Run's
 label, its download size, when it is disabled or busy, and what a press does, each one

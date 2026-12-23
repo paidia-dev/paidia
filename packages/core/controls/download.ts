@@ -7,11 +7,17 @@
  * directory and checked against the manifest's hashes. Of two files with one path the code is in
  * the archive, else the page's file: what a run takes.
  *
- * It is not there for a package from outside the site's sources: the page has no business making files
- * out of another site's package; nor for an output.
+ * One that stands for an output (`<paidia-control name="download" output="…">`), a part, a group or
+ * several names (D174) saves what that holds to save (`saved-items.ts`): files, images, tables. It is
+ * disabled while there is none, and where a stranger's program made them (D115) its name says so.
+ *
+ * Neither is there for a package from outside the site's sources: the page has no business making
+ * files out of another site's package. A file item of one has its own button, and its own sentence.
  */
 import type { Control } from "./control.ts";
 import { saveFile } from "../save.ts";
+import { foreignNamed, itemsNamed } from "./named-items.ts";
+import { savedItems, saves } from "./saved-items.ts";
 import { type ZipFile, zip } from "../zip.ts";
 
 const hex = (bytes: ArrayBuffer): string =>
@@ -34,14 +40,24 @@ const path = (name: string) =>
 
 export const download: Control = {
   name: "download",
-  messages: ["download"],
-  state: (s, t) =>
-    s.language === undefined || s.language.foreign || s.output !== undefined
-      ? { label: "", hidden: true }
-      : { label: t("download") },
+  messages: ["download", "fileFromOutside"],
+  state(s, t) {
+    if (s.language === undefined || s.language.foreign) return { label: "", hidden: true };
+    const label = t("download");
+    if (s.output === undefined) return { label };
+    if (!itemsNamed(s).some((items) => items.some(saves))) return { label, disabled: true };
+    return foreignNamed(s) ? { label, words: `${label}: ${t("fileFromOutside")}` } : { label };
+  },
   async press(pg, event, s) {
     const { language } = pg;
     if (!language || language.foreign) return;
+    if (s.output !== undefined) {
+      const items = itemsNamed(s);
+      const stem = [s.title, s.output].map(slug).filter(Boolean).join("-") || language.id;
+      if (items.some((list) => list.some(saves)))
+        await saveFile(event, () => savedItems(items, stem));
+      return;
+    }
     // Judged as the press is made: the files may take longer to come than a press is one.
     await saveFile(event, async () => {
       const entry = await pg.catalog.language(language.id);

@@ -114,6 +114,7 @@
   "needsRenderer": "Deze uitvoer heeft een renderer nodig die de pagina niet heeft ({kind}).",
   "couldNotDraw": "Deze uitvoer kon niet worden getekend: {message}",
   "imageTooLarge": "Afbeelding niet getoond: te veel pixels.",
+  "fileFromOutside": "Een programma van buiten deze site heeft dit bestand gemaakt.",
   "compareNone": "Geen verschillen.",
   "compareWaiting": "Nog niets te vergelijken: voer beide uit, of zet een resultaat vast en voer opnieuw uit.",
   "comparePinned": "Vastgezet",

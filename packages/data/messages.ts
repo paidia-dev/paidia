@@ -92,7 +92,7 @@ export interface Messages {
   linkCopied: string;
   /** What that button says instead when the link would be too long to send: nothing was copied. @max 24 */
   linkTooLong: string;
-  /** Button that saves the program as a ZIP file with the files of its project. @max 16 */
+  /** Button that saves a file: the program and the files of its project as a ZIP file, or what the program made. @max 16 */
   download: string;
   /** Button that makes the playground fill the browser's window. @max 14 */
   expand: string;
@@ -256,6 +256,8 @@ export interface Messages {
   couldNotDraw: string;
   /** Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels. */
   imageTooLarge: string;
+  /** Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). @max 70 */
+  fileFromOutside: string;
   /** Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. */
   compareNone: string;
   /** Shown in a pane that compares two outputs while one of them has no result yet. */

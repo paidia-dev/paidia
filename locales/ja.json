@@ -113,6 +113,7 @@
   "needsRenderer": "この出力には、ページにないレンダラーが必要です ({kind})。",
   "couldNotDraw": "この出力を描画できませんでした: {message}",
   "imageTooLarge": "画像は表示されません: ピクセル数が多すぎます。",
+  "fileFromOutside": "このファイルは、このサイト外のプログラムが作成したものです。",
   "compareNone": "差分はありません。",
   "compareWaiting": "まだ比較するものがありません。両方の出力を実行するか、結果をピン留めしてもう一度実行してください。",
   "comparePinned": "ピン留め済み",

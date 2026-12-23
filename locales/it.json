@@ -115,6 +115,7 @@
   "needsRenderer": "Questo output richiede un renderer che la pagina non ha ({kind}).",
   "couldNotDraw": "Impossibile disegnare questo output: {message}",
   "imageTooLarge": "Immagine non mostrata: troppi pixel.",
+  "fileFromOutside": "Un programma esterno a questo sito ha creato questo file.",
   "compareNone": "Nessuna differenza.",
   "compareWaiting": "Ancora niente da confrontare: esegui entrambi gli output, oppure fissa un risultato ed esegui di nuovo.",
   "comparePinned": "Fissato",

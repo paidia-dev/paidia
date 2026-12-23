@@ -14,11 +14,13 @@
  *   diagnostics       a list: place, severity, message
  *   verdicts          a list: ✓ or ✗, name, message
  *   PNG, JPEG, WebP   a line with its text alternative (never the image: it has no address)
+ *   file              a line with its name (never its content)
  *   SVG, HTML, others a line naming the kind (no markup is copied)
  */
 import type { Diagnostic, Item, KindData, Tree } from "../protocol/outputs.ts";
 import { applyItems } from "../protocol/items.ts";
 import { itemsToText } from "../protocol/items-text.ts";
+import { fileName } from "./file-name.ts";
 import type { ImageKind } from "./images.ts";
 
 /** A fence longer than any run of backticks in `text`. */
@@ -102,6 +104,10 @@ function one(item: Item): string {
     case "image/webp": {
       const { alt } = item.data as KindData<ImageKind>;
       return alt.trim() === "" ? "*(an image)*" : `*(an image: ${inline(alt)})*`;
+    }
+    case "application/vnd.playground.file+json": {
+      const { name } = item.data as KindData<"application/vnd.playground.file+json">;
+      return `*(a file: ${inline(fileName(name))})*`;
     }
     default:
       return `*(an output of kind ${inline(item.kind)})*`;

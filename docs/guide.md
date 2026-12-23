@@ -86,7 +86,7 @@ downloads, `l10n` for translated titles. The `initialize` params may name the ho
 (`input` among them, below) and carry the page's `locale`; list your own in `features` of your
 capability once you implement one. `serve()` does the bookkeeping: `ctx.stdin`, `ctx.argv`,
 `ctx.options` (defaults filled in), `ctx.files` and `ctx.after` (for a worker that names `files`),
-`ctx.host.features`, `ctx.host.kinds` (send a goals or image kind only when it is listed) and
+`ctx.host.features`, `ctx.host.kinds` (send a goals, image or file kind only when it is listed) and
 `ctx.host.locale`. The kit checks
 each addition you declare.
 
@@ -147,13 +147,14 @@ block the worker: wrap it with JSPI (`new WebAssembly.Suspending(() => ctx.input
 `jspi` on that variant, and give a variant without them after it, which reads `produce.stdin`:
 the page then asks for the input before Run (for an output that `takes` `stdin`).
 
-**Items** are typed: `text/x-ansi` (what a program prints, on stdout or stderr: pieces of one
-stream read as one text, protocol §5.3), `text/plain` (a text of its own), `code` (highlighted
-by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
+**Items** are typed: `text/x-ansi` (what a program prints, on stdout or stderr: pieces of one stream
+read as one text, protocol §5.3), `text/plain` (a text of its own), `code` (highlighted by a
+grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
 `application/vnd.playground.<name>+json`), `image/svg+xml`, and `image/png`, `image/jpeg` and
-`image/webp`. The host draws them in the page's style. Prefer them to a renderer of your own.
-Say which part of the code a thing is about, and the reader finds one from the other: `range` on a
-tree's or a graph's node, `mappings` on code, `ranges` beside a table's `rows` (protocol §5.3).
+`image/webp`, and a file for the reader (below). The host draws them in the page's style. Prefer
+them to a renderer of your own. Say which part of the code a thing is about, and the reader finds
+one from the other: `range` on a tree's or a graph's node, `mappings` on code, `ranges` beside a
+table's `rows` (protocol §5.3).
 
 **Images** (D168, protocol §5.3). Send a drawing as SVG: it can take the page's colours and stays
 sharp at any size. Send pixels (a photograph, a plot of very many points, what an image library
@@ -173,6 +174,13 @@ would not load.
 - An older host does not list these kinds: check `ctx.host.kinds`, and send `text/plain` where the
   kind is missing. An output that names an image kind in its `kinds` names `text/plain` too, and its
   package needs a host that knows the kind: an older one refuses the manifest.
+
+**Files for the reader** (D194, protocol §5.3). A program that makes something to keep, such as a
+data set, a generated source or a certificate, hands it over as a file: a name, its size and a
+Download button in the output. In TypeScript, `ctx.file("results.csv", text)` sends one where it is
+called (text, an `ArrayBuffer` or a `Uint8Array`, at most 9 MiB). For a program in your language,
+offer what its own library has: a file it writes to the working directory, say. Send a small part of
+the content as text too, for a reader who only reads. Check `ctx.host.kinds` as for an image.
 
 **Outputs, parts and groups** (D174, protocol §5.1). A site places each output where it wants, so
 declare what you produce as separately as it can be read:
@@ -227,10 +235,10 @@ templates import by path.
   `requests`, by method, with its capability in `capabilities`: `(params, signal, document)`, the
   document as the other functions get it. A definition in a library opens in the page if you give the
   file's text, and a completion may bring the import its name needs (`docs/protocol.md` §4.1.1).
-- A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and
-  `firstLine`, sends what the program prints with `print(stream, text)` and any other item with
-  `emit(items)`, announces steps with `step(name)`, and sees a cancel on `signal`. It returns a
-  status, or a status and items.
+- A produce function gets the `document`, the `trigger`, `range`, `context`, `args` and `firstLine`,
+  sends what the program prints with `print(stream, text)`, a file with `file(name, content)` and
+  any other item with `emit(items)`, announces steps with `step(name)`, and sees a cancel on
+  `signal`. It returns a status, or a status and items.
 - **What a program prints goes through `ctx.print("stdout", text)`** (or `"stderr"`), at each
   write, as it comes. Keep no buffer, set no timer, and do not wait for whole lines: the first
   writes are sent at once, so a program that prints and then hangs has shown its last lines, and

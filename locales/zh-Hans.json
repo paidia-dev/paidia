@@ -113,6 +113,7 @@
   "needsRenderer": "此输出需要页面所没有的渲染器（{kind}）。",
   "couldNotDraw": "无法绘制此输出：{message}",
   "imageTooLarge": "图像未显示：像素过多。",
+  "fileFromOutside": "此文件由本网站以外的程序生成。",
   "compareNone": "没有差异。",
   "compareWaiting": "暂无可比较的内容：请运行两个输出，或固定一个结果后再次运行。",
   "comparePinned": "已固定",

@@ -43,6 +43,7 @@ const items = HOSTILE.flatMap((text) => [
     kind: "application/vnd.playground.tree+json",
     data: { label: text, kind: text, children: [{ label: text }] },
   },
+  { kind: "application/vnd.playground.file+json", data: { name: text, base64: "" } },
   { kind: "text/html", data: text },
   { kind: "image/svg+xml", data: text },
 ]);
@@ -98,6 +99,8 @@ test("hostile item data stays inert in the page", { tag: "@cross-browser" }, asy
     "li",
     "details",
     "summary",
+    "p",
+    "bdi",
   ]);
   expect(found.elements.filter((tag) => !allowed.has(tag))).toEqual([]);
 });

@@ -1067,10 +1067,11 @@ test.describe("a playground is as tall with scripts off as once mounted (D80)", 
   };
   const LONG = ["long", "long-basic", "long-plain", "long-none"];
 
-  test("code wider than the box on every rung, an item that is a line feed, two outputs, a labelled line", {
+  test("code wider than the box on every rung, an item that is a line feed, two outputs, a labelled line, a file", {
     tag: "@cross-browser",
   }, async ({ browser }) => {
-    same(await heights(browser, 800), [...LONG, "feed", "two", "bar", "tabs", "marked"]);
+    const ids = [...LONG, "feed", "two", "bar", "tabs", "marked", "items"];
+    same(await heights(browser, 800), ids);
   });
 
   test("a precomputed output under the site's own interface tokens", {

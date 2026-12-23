@@ -1016,13 +1016,24 @@ describe("Copy and Download, which load on demand", () => {
     vi.unstubAllGlobals();
   });
 
-  test("Download is not there for a package from outside the site, nor for one output", async () => {
+  test("Download is not there for a package from outside the site; of an output it takes what can be saved, and says who made a stranger's (D194)", async () => {
     const download = await loadControl("download");
     expect(download?.state(snap(), t)).toEqual({ label: "Download" });
     const own = snap();
     const language = { ...(own.language as object), foreign: true } as ControlSnapshot["language"];
     expect(download?.state({ ...own, language }, t)?.hidden).toBe(true);
-    expect(download?.state(snap({ output: "run" }), t)?.hidden).toBe(true);
+    const of = (kind: string, more: object = {}) => {
+      const items = [{ kind, data: "" }];
+      const run = { snapshot: 1, output: "run", language: "echo", status: "ok", items, ...more };
+      return snap({ output: "run", outputs: { run } as never });
+    };
+    expect(download?.state(of("text/plain"), t)).toEqual({ label: "Download", disabled: true });
+    expect(download?.state(of("image/svg+xml"), t)).toEqual({ label: "Download" });
+    expect(download?.state(of("image/svg+xml", { foreign: true }), t)).toEqual({
+      label: "Download",
+      words: "Download: A program from outside this site made this file.",
+    });
+    expect(download?.state({ ...of("image/svg+xml"), language }, t)?.hidden).toBe(true);
   });
 
   test("Copy of a part, of several or of a group writes the text of what it stands for (D174)", async () => {
@@ -1036,6 +1047,22 @@ describe("Copy and Download, which load on demand", () => {
       await copy(name).press(PRESS);
     expect(writeText.mock.calls).toEqual([["ac"], ["b"], ["abc"], ["fine\nabc"]]);
     expect(copy("tree").state(t).disabled).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  test("Copy of an output writes a table as CSV (D194)", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await loadControl("copy");
+    const data = { columns: ["a"], rows: [["x, y"], ["=1"]] };
+    const items = [
+      { kind: "text/plain", data: "t\tu\n" },
+      { kind: "application/vnd.playground.table+json", data },
+    ];
+    const outputs = { run: { snapshot: 1, output: "run", language: "echo", status: "ok", items } };
+    const { pg } = fakePlayground({ snapshot: snap({ outputs: outputs as never }) });
+    await control(pg, "copy", () => ({ output: "run" })).press(PRESS);
+    expect(writeText).toHaveBeenCalledWith('t\tu\na\n"x, y"\n\'=1\n');
     vi.unstubAllGlobals();
   });
 

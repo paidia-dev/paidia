@@ -9,6 +9,7 @@
  * own kinds, draw nothing; a graph and goals draw as the text `itemsToText` gives (a goal's
  * tags as nothing). An image of pixels (D168) is an `<img>` of the file the caller wrote for it
  * (`imageUrl`), and its `alt` as text without one: the address is the caller's, never the item's.
+ * A file (D194) is its name: the page that draws the item saves it.
  * Item data is never put in markup: every string is escaped, and the classes
  * and attribute values the data would reach are cut to `[A-Za-z0-9_-]`.
  * The result is for an element's light DOM, and for a `<div>` of a page.
@@ -24,6 +25,7 @@ import {
   type Tree,
 } from "../protocol/outputs.ts";
 import type { LineMark, WordMark } from "./fence.ts";
+import { fileName } from "./file-name.ts";
 import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
 
 /** `&`, `<` and `>` as entities: for text between tags. */
@@ -287,6 +289,10 @@ function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undef
       // The box the page's view gives it: the item's, else the file's.
       const box = width === undefined || height === undefined ? plan.size : { width, height };
       return `<img class="pg-item pg-item-image" src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}" width="${box.width}" height="${box.height}">`;
+    }
+    case "application/vnd.playground.file+json": {
+      const { name } = item.data as KindData<"application/vnd.playground.file+json">;
+      return `<p class="pg-item pg-item-file"><bdi>${escapeText(fileName(name))}</bdi></p>`;
     }
     default:
       // SVG, HTML, or a package's own kind: a renderer frame draws it.

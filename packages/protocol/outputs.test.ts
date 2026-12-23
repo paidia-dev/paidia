@@ -5,6 +5,7 @@ import {
   checkRunInputs,
   defaultTimeout,
   MAX_IMAGE_BOX_SIDE,
+  MAX_FILE_DATA_LENGTH,
   MAX_IMAGE_DATA_LENGTH,
   outputDecl,
   produceParams,
@@ -198,6 +199,23 @@ describe("raster images (D168)", () => {
       expect(image(png, one)).toBe(
         "data: width and height go together: it has one without the other",
       );
+  });
+});
+
+describe("a file for the reader (D194)", () => {
+  const file = (data: object) =>
+    checkItem({ kind: "application/vnd.playground.file+json", data: { name: "a.csv", ...data } });
+
+  it("is a name and base64, an empty file too, and nothing longer than the limit", () => {
+    for (const base64 of ["", "YQ==", "YWI=", "A".repeat(MAX_FILE_DATA_LENGTH)])
+      expect(typeof file({ base64 })).toBe("object");
+    for (const base64 of [undefined, "YQ", "YQ==\n", "https://example.com/a.csv", "_-=="])
+      expect(typeof file({ base64 }), base64).toBe("string");
+    expect(file({ base64: "A".repeat(MAX_FILE_DATA_LENGTH + 4) })).toBe(
+      `data.base64: longer than ${MAX_FILE_DATA_LENGTH}`,
+    );
+    for (const name of ["", "x".repeat(256), 3])
+      expect(typeof file({ base64: "", name })).toBe("string");
   });
 });
 

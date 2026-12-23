@@ -42,7 +42,7 @@ that way, and no test would tell if it stopped. T1, T2 and so on are [the tests]
 | 2.3.1 Three Flashes or Below Threshold (A) | not tested | The playground draws nothing that flashes. A program can. | | Show no program that flashes. |
 | 2.4.3 Focus Order (A) | met | The list of problems, the search, a library's file and the full window give the focus back; a server's question takes it when a press raised it; Reset keeps it, and so does Run during a run, when a press does nothing. Stop gives it to Run as the run ends. | T3, T11, T16, T30, T31, T52 | A button of your own in `<paidia-control name="run">` is `disabled` during a run and loses the focus. So does a `<paidia-control name="stop">` that your sheet hides after the run. |
 | 2.4.4 Link Purpose (In Context) (A) | met | A problem's code that is a link names the host it opens. | T23, T24 | Give a cell that others build on a `label`: links to it show that text. |
-| 2.4.6 Headings and Labels (AA) | met | Buttons and fields are named for what they do, and the code's field after its language ("Python code"). | T6, T20 | Put a heading before a playground. Where a page has several, give each a `label`. |
+| 2.4.6 Headings and Labels (AA) | met | Buttons and fields are named for what they do, and the code's field after its language ("Python code"). The button of a program's file names the file. | T6, T20, T59 | Put a heading before a playground. Where a page has several, give each a `label`. |
 | 2.4.7 Focus Visible (AA) | met | A ring shows the focus, on the code's box, on each control and on each part of an output that takes it. | T4, T26, T43 | Keep the ring in a sheet of your own (`--pg-focus`). |
 | 2.4.11 Focus Not Obscured (Minimum) (AA) | not tested | A playground fixes nothing over the page. Filling the window, it keeps the focus inside (T10). | | A sticky header must not cover what has the focus (`scroll-padding`). |
 | 2.5.2 Pointer Cancellation (A) | met | A press counts when it is released on the button it began on. | T17 | |
@@ -146,3 +146,4 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T52 | `tests/session.spec.ts` | a completion brings its import, and a definition is gone to in the code and in a library (D187) | three |
 | T53 | `tests/exercise.spec.ts` | Check runs the page's tests and nothing else, says how many passed, and an edit takes it back (D193) | three |
 | T54 | `tests/exercise.spec.ts` | an output that live names runs again at the reader's pause after their press, never a link's program (D193) | three |
+| T59 | `tests/input.spec.ts` | a program's file is a name, a size and a button; the reader's press alone saves it, as bytes, and a stranger's is called one (D194) | three |
