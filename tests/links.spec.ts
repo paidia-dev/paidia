@@ -203,6 +203,20 @@ test("diagnostics and a table's rows link to their ranges, and the editor marks 
     await expect(mapped).toHaveText(["READY STEADY", "GO"]);
     await expect(el.locator(".pg-item-code .pg-map")).toHaveCount(3);
   });
+
+  await test.step("a row of a long table keeps its range on its page and in its place of the order (D194)", async () => {
+    const text = Array.from({ length: 120 }, (_, i) => `line ${i + 1}`).join("\n");
+    await runText(el, text);
+    const table = el.locator(".pg-item-table");
+    // As words: "no row", "row 1", "row 10", "row 100", "row 101" …
+    await table.getByRole("button", { name: "row", exact: true }).click();
+    // A press on the row scrolls to its line, and the pointer on it marks the line.
+    await table.getByRole("row", { name: "row 101", exact: true }).click();
+    await expect(linked(el)).toHaveText("line 101");
+    await el.getByRole("button", { name: "Next rows" }).click();
+    await table.getByRole("row", { name: "row 99", exact: true }).click();
+    await expect(linked(el)).toHaveText("line 99");
+  });
 });
 
 type Links = HTMLElement & {

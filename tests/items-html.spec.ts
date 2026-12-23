@@ -3,6 +3,7 @@
  * markup, and class names and attributes with quotes, stay inert when the HTML is parsed. And the
  * view of an image of pixels (D168): the browser decides what decodes and what box it has.
  */
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { itemsToHtml } from "../packages/data/items-html.ts";
 import { MAX_IMAGE_DATA_LENGTH } from "../packages/protocol/index.ts";
@@ -263,6 +264,93 @@ test("an image of pixels has its box before it decodes, its name, and its text w
   await show([]);
   await expect(page.getByRole("img")).toHaveCount(0);
   expect(await held()).toBe(0);
+});
+
+test("a long table is in pages and sorts by its heads, by pointer and by key; a short one has neither (D194)", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  await servePage(
+    page,
+    `${FULL}/long-table.html`,
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tables</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output></main></body></html>',
+  );
+  await openPage(page, `${FULL}/long-table.html`);
+  const el = page.locator("paidia-output");
+  const show = (columns: string[], rows: unknown[][]) =>
+    el.evaluate(
+      (e, data) => {
+        const kind = "application/vnd.playground.table+json";
+        (e as HTMLElement & { items: object[] }).items = [{ id: "t", kind, data }];
+      },
+      { columns, rows },
+    );
+  // 250 rows: numbers, one of them as text and one missing; words; numbers beside a word.
+  const rows = Array.from({ length: 250 }, (_, i) => {
+    const n = (i * 7) % 250;
+    return [n === 9 ? "9" : n === 8 ? null : n, `w${n}`, n === 5 ? "five" : n];
+  });
+  const column = (n: number) => el.locator(`tbody td:nth-child(${n})`);
+  const first = (n: number) =>
+    column(n).evaluateAll((cells) => cells.slice(0, 4).map((c) => c.textContent));
+  const head = (name: string) => el.getByRole("columnheader", { name, exact: true });
+
+  await show(["n", "word", "mixed", ""], rows.slice(0, 100));
+  await expect(el.locator("tbody tr")).toHaveCount(100);
+  await expect(el.getByRole("button")).toHaveCount(0);
+
+  await show(["n", "word", "mixed", ""], rows);
+  const status = el.getByRole("status");
+  await expect(status).toHaveText("Rows 1–100 of 250");
+  await expect(el.locator("tbody tr")).toHaveCount(100);
+  // A head without a name sorts nothing.
+  await expect(el.locator("th button")).toHaveCount(3);
+
+  // By key to the end, where the button keeps the focus and does no more.
+  const next = el.getByRole("button", { name: "Next rows" });
+  const previous = el.getByRole("button", { name: "Previous rows" });
+  await expect(previous).toBeDisabled();
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("Rows 101–200 of 250");
+  await page.keyboard.press("Space");
+  await expect(status).toHaveText("Rows 201–250 of 250");
+  await expect(el.locator("tbody tr")).toHaveCount(50);
+  await expect(next).toBeDisabled();
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("Rows 201–250 of 250");
+
+  // Numbers as numbers, the missing one last both ways; the third press gives the program's order.
+  await head("n").getByRole("button").click();
+  await expect(head("n")).toHaveAttribute("aria-sort", "ascending");
+  await expect(status).toHaveText("Rows 1–100 of 250");
+  expect(await first(1)).toEqual(["0", "1", "2", "3"]);
+  await page.keyboard.press("Enter");
+  await expect(head("n")).toHaveAttribute("aria-sort", "descending");
+  expect(await first(1)).toEqual(["249", "248", "247", "246"]);
+  for (let i = 0; i < 2; i++) await next.click();
+  await expect(column(1).last()).toHaveText("");
+  // What the reader chose stays when the program sends the table anew.
+  await show(["n", "word", "mixed", ""], rows.concat([[1000, "new", 0]]));
+  await expect(status).toHaveText("Rows 201–251 of 251");
+  for (let i = 0; i < 2; i++) await previous.click();
+  expect(await first(1)).toEqual(["1000", "249", "248", "247"]);
+  await head("n").getByRole("button").click();
+  await expect(el.locator("[aria-sort]")).toHaveCount(0);
+  expect(await first(1)).toEqual(["0", "7", "14", "21"]);
+  // A column with one word in it is sorted as words.
+  await head("mixed").getByRole("button").click();
+  expect(await first(3)).toEqual(["0", "0", "1", "10"]);
+
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+  // On paper: the rows that are shown, how many there are, the heads as words, and no button.
+  await page.emulateMedia({ media: "print" });
+  await expect(status).toBeVisible();
+  await expect(next).toBeHidden();
+  await expect(head("word").getByText("word")).toBeVisible();
 });
 
 test("what replaces an image keeps its place: no late event of the old file, no move to the old box", {

@@ -256,6 +256,12 @@ export interface Messages {
   couldNotDraw: string;
   /** Shown under the description of an image that the page leaves out: it, or the images of its output together, have too many pixels. */
   imageTooLarge: string;
+  /** Beside a long table, of which some rows are shown: {from} and {to} are the first and the last of them, {total} how many the table has. Numbers. @max 40 */
+  tableRows: string;
+  /** Button that shows the rows of a long table before those shown now. @max 20 */
+  tablePrevious: string;
+  /** Button that shows the rows of a long table after those shown now. @max 20 */
+  tableNext: string;
   /** Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). @max 70 */
   fileFromOutside: string;
   /** Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. */

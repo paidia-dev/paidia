@@ -190,6 +190,15 @@ export const MODULES = {
     entry: "view/items/rare.ts",
     reach: "page",
   },
+  "view-long-table": {
+    holds:
+      "what a table of more than 100 rows has beside them (D194): its pages and their buttons, the heads that sort",
+    by: ["a table item of more than 100 rows"],
+    loads: "item",
+    needs: ["view-rare"],
+    entry: "view/items/long-table.ts",
+    reach: "page",
+  },
   "view-tags": {
     holds:
       "tags on an item's text (D95): the view of a text item with tags, the tags of goals and code, their detail through `inspect`, the keys between them",

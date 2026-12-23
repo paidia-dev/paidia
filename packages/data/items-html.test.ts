@@ -101,6 +101,17 @@ describe("itemsToHtml", () => {
     );
   });
 
+  test("a long table is its first 100 rows, under how many there are (D194)", () => {
+    const table = (length: number) => ({
+      kind: "application/vnd.playground.table+json",
+      data: { columns: ["n"], rows: Array.from({ length }, (_, i) => [i]) },
+    });
+    const html = itemsToHtml([table(101)], { words: { tableRows: "<{from}–{to}/{total}>" } });
+    expect(html).toMatch(/^<p class="pg-table-bar">&lt;1–100\/101&gt;<\/p><table /);
+    expect(html.match(/<tr>/g)).toHaveLength(101);
+    expect(itemsToHtml([table(100)])).toMatch(/^<table /);
+  });
+
   test("a verdict, a problem and the error stream are told in the words of the page's language", () => {
     const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
     const html = itemsToHtml(

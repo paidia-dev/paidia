@@ -217,6 +217,11 @@ const itemParts = (): Member[] => [
   m("item-code", "", "A highlighted code item."),
   m("item-tree", "", "A tree."),
   m("item-table", "", "A table."),
+  m(
+    "table-pages",
+    "",
+    "The row above a table of more than 100 rows: which are shown, and the buttons to the others (`action`).",
+  ),
   m("item-diagnostics", "", "A list of diagnostics."),
   m("item-verdicts", "", "A list of verdicts."),
   m("item-graph", "", "A graph, drawn as SVG."),

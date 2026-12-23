@@ -1,27 +1,53 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * A table item (docs/protocol.md §5.3, docs/plan.md D126). A row with a range links to that part of
- * the document (D188): the whole row to the pointer, its first cell with a text to the keyboard. While it is wider than its place and
- * scrolls it is a tab stop, so that the arrow keys scroll it, named by its columns (D185).
+ * the document (D188): the whole row to the pointer, its first cell with a text to the keyboard. While
+ * it is wider than its place and scrolls it is a tab stop, so that the arrow keys scroll it, named by
+ * its columns (D185). One of more than `PAGE_ROWS` rows is in pages and sorts by its heads (D194):
+ * `long-table.ts`, a chunk of its own, which such a table is drawn with and not before, for its row of
+ * buttons lies above the table. Where the chunk cannot come, the table has all its rows.
  */
+import { PAGE_ROWS } from "../../data/long-table.ts";
 import { oneLine } from "../../data/one-line.ts";
-import type { KindData, Range } from "../../protocol/index.ts";
+import type { Range } from "../../protocol/index.ts";
 import { h, set } from "../dom.ts";
 import { createLinks } from "./links.ts";
+import type { LongTable, TableData } from "./long-table.ts";
 import type { ItemViewFactory } from "./types.ts";
 
-const view: ItemViewFactory = (host, _first, ctx) => {
+const LONG = { load: () => import("./long-table.ts").then((m) => m.longTable) };
+
+const isLong = (data: TableData) => data.rows.length > PAGE_ROWS;
+
+const view: ItemViewFactory = async (host, first, ctx) => {
+  /** What makes a table long: once one was, `null` where it could not come. */
+  let pages: Awaited<ReturnType<typeof LONG.load>> | null | undefined;
+  const loadPages = () =>
+    LONG.load().then(
+      (loaded) => {
+        pages = loaded;
+      },
+      () => {
+        pages = null;
+      },
+    );
+  if (isLong(first.data as TableData)) await loadPages();
   const links = createLinks(ctx);
-  let shown: unknown;
+  /** The table to draw, and the one drawn: another while the chunk of the first long one loads. */
+  let wanted: TableData | undefined;
+  let shown: TableData | undefined;
   let linked = false;
+  /** The rows drawn, by their places in the item. */
+  let drawn: readonly number[] = [];
+  let long: LongTable | undefined;
+  const body = h("tbody");
   const table = h("table", { class: "pg-item pg-item-table", part: "item-table" });
   host.replaceChildren(table);
-  let columns: readonly string[] = [];
   const observer = new ResizeObserver(() => {
     const scrolls = table.scrollWidth > table.clientWidth;
     const t = ctx.translator;
     set(table, "tabindex", scrolls && 0);
-    const name = oneLine(t.list(columns.filter(Boolean)));
+    const name = oneLine(t.list((shown?.columns ?? []).filter(Boolean)));
     set(table, "aria-label", scrolls && (name || t("outputsLabel")));
   });
   const row = (cells: readonly unknown[], range: Range | null | undefined) => {
@@ -33,27 +59,56 @@ const view: ItemViewFactory = (host, _first, ctx) => {
     if (range && control) links.add(tr, range, control);
     return tr;
   };
+  const draw = (places: readonly number[]) => {
+    drawn = places;
+    links.clear();
+    body.replaceChildren(
+      ...places.flatMap((i) => {
+        const cells = shown?.rows[i];
+        return cells ? [row(cells, shown?.ranges?.[i])] : [];
+      }),
+    );
+    links.refresh();
+    // Observed anew, it is measured when it is next laid out, though its box stays as it was.
+    observer.disconnect();
+    observer.observe(table);
+  };
+  const show = (data: TableData) => {
+    shown = data;
+    linked = !!ctx.linker;
+    table.replaceChildren(
+      h("thead", {}, h("tr", {}, ...data.columns.map((c) => h("th", { scope: "col" }, c)))),
+      body,
+    );
+    if (pages && isLong(data)) {
+      long ??= pages(table, draw);
+      long.update(data, ctx.translator);
+      table.before(long.bar);
+      return;
+    }
+    long?.bar.remove();
+    long = undefined;
+    draw(data.rows.map((_, i) => i));
+  };
   return {
     update(item) {
-      if (item.data === shown && linked === !!ctx.linker) return links.refresh();
-      shown = item.data;
+      const data = item.data as TableData;
+      if (data !== wanted) {
+        wanted = data;
+        if (pages !== undefined || !isLong(data)) show(data);
+        else void loadPages().then(() => wanted === data && show(data));
+        return;
+      }
+      if (data !== shown) return;
+      long?.update(data, ctx.translator);
+      if (linked === !!ctx.linker) return links.refresh();
       linked = !!ctx.linker;
-      const { rows, ranges, ...data } =
-        item.data as KindData<"application/vnd.playground.table+json">;
-      columns = data.columns;
-      links.clear();
-      table.replaceChildren(
-        h("thead", {}, h("tr", {}, ...columns.map((c) => h("th", { scope: "col" }, c)))),
-        h("tbody", {}, ...rows.map((cells, i) => row(cells, ranges?.[i]))),
-      );
-      links.refresh();
-      // Observed anew, it is measured when it is next laid out, though its box stays as it was.
-      observer.disconnect();
-      observer.observe(table);
+      draw(drawn);
     },
     destroy() {
+      wanted = undefined;
       observer.disconnect();
-      table.remove();
+      host.replaceChildren();
     },
   };
 };

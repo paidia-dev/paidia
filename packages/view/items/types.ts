@@ -49,7 +49,12 @@ export interface ItemView {
   destroy(): void;
 }
 
-export type ItemViewFactory = (host: HTMLElement, item: Item, ctx: ItemCtx) => ItemView;
+/** A view whose first item needs a chunk more gives a promise (a long table, D194). */
+export type ItemViewFactory = (
+  host: HTMLElement,
+  item: Item,
+  ctx: ItemCtx,
+) => ItemView | Promise<ItemView>;
 
 /**
  * What a view the site wrote reads (D124): what a built-in view reads but the catalogue and

@@ -514,7 +514,19 @@
   .pg-static-output .pg-item-image[width] {
     height: auto;
   }
-  /* As tall as the row the pane draws, with its button. */
+  /* As tall as the row the pane draws, with its buttons. */
+  .pg-static-output .pg-table-bar {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    margin: 0 0 var(--pg-space-1, var(--pgd-space-1));
+    min-height: var(--pg-control-height, var(--pgd-control-height));
+    color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
   .pg-static-output .pg-item-file {
     box-sizing: border-box;
     display: flex;

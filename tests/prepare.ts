@@ -915,13 +915,17 @@ await writeFile(
       },
       { base: "/" },
     ),
-    // The last, for its height: a file (D194).
+    // The last, for its height: a table of more than a page and a file (D194).
     renderStatic(
       {
         language: "echo",
         code: 'echo "items"',
         outputs: [
           outputRun([
+            {
+              kind: "application/vnd.playground.table+json",
+              data: { columns: ["n"], rows: Array.from({ length: 101 }, (_, i) => [i]) },
+            },
             {
               kind: "application/vnd.playground.file+json",
               data: { name: "ahead.csv", base64: "" },

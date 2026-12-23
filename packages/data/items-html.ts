@@ -27,6 +27,7 @@ import {
 import type { LineMark, WordMark } from "./fence.ts";
 import { fileName } from "./file-name.ts";
 import { type ImageKind, type ImagePlan, planImages } from "./images.ts";
+import { PAGE_ROWS } from "./long-table.ts";
 
 /** `&`, `<` and `>` as entities: for text between tags. */
 export const escapeText = (text: string): string =>
@@ -163,6 +164,8 @@ export interface ItemWords {
   errorStream: string;
   /** Under the `alt` of an image with too many pixels; none by default. */
   imageTooLarge: string;
+  /** Above the first 100 rows of a longer table: `{from}`, `{to}` and `{total}` are numbers; English by default. */
+  tableRows: string;
 }
 
 /** The file of an image of pixels (D168). */
@@ -204,6 +207,7 @@ const ENGLISH: ItemWords = {
   hint: "Hint:",
   errorStream: "Error output:",
   imageTooLarge: "",
+  tableRows: "Rows {from}–{to} of {total}",
 };
 const MAX_DEPTH = 64;
 
@@ -247,9 +251,22 @@ function itemHtml(item: Item, options: ItemsHtmlOptions, plan: ImagePlan | undef
     case "application/vnd.playground.table+json": {
       const { columns, rows } = item.data as KindData<"application/vnd.playground.table+json">;
       const cell = (c: unknown) => (c === null ? "" : escapeText(String(c)));
-      return `<table class="pg-item pg-item-table"><thead><tr>${columns
+      // The first page of a long one, as the pane draws it, and how many rows there are (D194).
+      const shown = rows.slice(0, PAGE_ROWS);
+      const [from, to, total] = [1, shown.length, rows.length].map(String) as [
+        string,
+        string,
+        string,
+      ];
+      const pages =
+        shown.length < rows.length
+          ? `<p class="pg-table-bar">${escapeText(
+              words.tableRows.replace("{from}", from).replace("{to}", to).replace("{total}", total),
+            )}</p>`
+          : "";
+      return `${pages}<table class="pg-item pg-item-table"><thead><tr>${columns
         .map((c) => `<th scope="col">${escapeText(c)}</th>`)
-        .join("")}</tr></thead><tbody>${rows
+        .join("")}</tr></thead><tbody>${shown
         .map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join("")}</tr>`)
         .join("")}</tbody></table>`;
     }

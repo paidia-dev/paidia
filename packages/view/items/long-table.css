@@ -1,0 +1,65 @@
+/*
+ * A table in pages (docs/plan.md D194): adopted with its chunk, after `playground.css` and in its
+ * cascade layer. The row above the table is as tall as its buttons, as the static copy keeps it.
+ */
+@layer paidia {
+  .pg-table-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pg-space-1, var(--pgd-space-1)) var(--pg-space-2, var(--pgd-space-2));
+    margin-bottom: var(--pg-space-1, var(--pgd-space-1));
+    min-height: var(--pg-control-height, var(--pgd-control-height));
+    color: var(--pg-muted, var(--pgd-muted));
+    font-size: var(--pg-font-size-ui, var(--pgd-font-size-ui));
+    font-variant-numeric: tabular-nums;
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+  .pg-table-bar > [role="status"] {
+    margin-inline-end: auto;
+  }
+  .pg-action[aria-disabled="true"] {
+    color: var(--pg-muted, var(--pgd-muted));
+    cursor: default;
+  }
+  /* A head that sorts keeps the box of one that does not, with room for its sign. */
+  .pg-table-sort {
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+    @media (pointer: coarse) {
+      min-height: 44px;
+    }
+    & > [aria-hidden] {
+      display: inline-block;
+      visibility: hidden;
+      margin-inline-start: 0.4em;
+      font-size: 0.7em;
+    }
+    &:hover {
+      color: var(--pg-fg, var(--pgd-fg));
+    }
+  }
+  [aria-sort] > .pg-table-sort {
+    color: var(--pg-fg, var(--pgd-fg));
+    & > [aria-hidden] {
+      visibility: visible;
+    }
+  }
+  [aria-sort="descending"] > .pg-table-sort > [aria-hidden] {
+    transform: rotate(180deg);
+  }
+  /* On paper a head is its words (D170): its button would go with every other. */
+  @media print {
+    .pg .pg-item-table .pg-table-sort {
+      display: inline;
+    }
+  }
+}
