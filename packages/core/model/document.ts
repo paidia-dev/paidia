@@ -25,7 +25,7 @@ import {
 import { type DocumentLayout, layoutFrom } from "../code-range.ts";
 import { lineFeeds } from "../dedent.ts";
 import type { EditorAdapter } from "../editor.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 import { foreignTexts } from "../foreign-texts.ts";
 import type { Provenance } from "../storage.ts";
 import { linesTrustChanged, needEditor, readOnly, remakeEditor } from "./editor-attach.ts";
@@ -78,7 +78,7 @@ export class DocumentState {
   tests: string | undefined;
   // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
   offCell: (() => void) | undefined;
-  declared: (PlaygroundCore | string)[];
+  declared: (Model | string)[];
   /** The site's script wrote the code: a stored or shared program never replaces it. */
   hostOwned = false;
   /** Who wrote the code (D105). */

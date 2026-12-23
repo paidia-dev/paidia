@@ -1,5 +1,5 @@
 /**
- * `<paidia-playground>`'s implementation (docs/plan.md D69): a `Playground`
+ * `<paidia-playground>`'s implementation (docs/plan.md D69): a `PlaygroundModel`
  * model made from the element's attributes and children, the plain-DOM view
  * (`packages/view`, D118) in a shadow root, and the model's events and state on
  * the element. Loaded by the shell when its `load` attribute says (shell.ts).
@@ -18,7 +18,7 @@ import {
   createPlayground,
   type EditorRung,
   type Live,
-  type Playground as Model,
+  type PlaygroundModel,
   type PlaygroundOptions,
   type PlaygroundUpdate,
   type StorageOption,
@@ -195,7 +195,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #indicator: "none" | "busy" | "failed" = "none";
   /** The view fills the window (D173). */
   #expanded = false;
-  #model: Model | undefined;
+  #model: PlaygroundModel | undefined;
   /** The `remake` rows' attributes the model was made with. */
   #made = "";
   #view: PlaygroundView | undefined;
@@ -222,8 +222,8 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   #storage: PgStorage | undefined;
   /** The last value of each attribute that was dropped, warned of once. */
   readonly #warned = new Map<string, string>();
-  #waiting: ((model: Model) => void)[] = [];
-  #queued: ((model: Model) => void)[] = [];
+  #waiting: ((model: PlaygroundModel) => void)[] = [];
+  #queued: ((model: PlaygroundModel) => void)[] = [];
   #messages: MessageOverrides | undefined;
   #editorExtensions: PlaygroundOptions["editorExtensions"];
   #exampleList: readonly { id: string; label: string; code: string }[] | undefined;
@@ -563,7 +563,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     });
   }
 
-  #make(): Model {
+  #make(): PlaygroundModel {
     const options = this.#options();
     const model = createPlayground(options);
     // The kept code comes back as it was: a share link's text stays foreign, never the page's
@@ -727,7 +727,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * The states of a proof a build wrote (D199): `<template data-states>` names the file, which the
    * `steps` feature fetches at the first press.
    */
-  #publishStates(model: Model): void {
+  #publishStates(model: PlaygroundModel): void {
     const template = this.#host.querySelector(":scope > template[data-states]");
     if (!(template instanceof HTMLTemplateElement)) return;
     try {
@@ -740,7 +740,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   /** Outputs computed at build time: snapshots, or the old `{ output: items }` record. */
-  #seedStored(model: Model, template: HTMLTemplateElement): void {
+  #seedStored(model: PlaygroundModel, template: HTMLTemplateElement): void {
     try {
       const data: unknown = JSON.parse(template.content.textContent ?? "");
       const language = languageOf(this.#host) ?? "";
@@ -766,7 +766,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
    * D137), and the element's own: `mounted` or `static`, the indicator's `busy` and `problem`,
    * `edited`.
    */
-  #sync(model: Model): void {
+  #sync(model: PlaygroundModel): void {
     // `mounted`: the shadow root draws; until then the page's own `<pre>` is the view (static.css).
     const wanted: string[] = [this.#view ? "mounted" : "static", ...model.snapshot.states];
     if (this.#indicator === "busy") wanted.push("busy");
@@ -778,13 +778,13 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#setForm(model.code);
   }
 
-  #whenModel(): Promise<Model> {
+  #whenModel(): Promise<PlaygroundModel> {
     return this.#model
       ? Promise.resolve(this.#model)
       : new Promise((resolve) => this.#waiting.push(resolve));
   }
 
-  #later(run: (model: Model) => void): void {
+  #later(run: (model: PlaygroundModel) => void): void {
     if (this.#model) run(this.#model);
     else this.#queued.push(run);
   }
@@ -835,7 +835,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     const host = this.#host;
     const coloured = colouredOf(host);
     const list = this.#exampleList ?? exampleTemplates(host);
-    const model = this.#model as Model;
+    const model = this.#model as PlaygroundModel;
     // Built-in names and a site's, drawn once defined (D124); the view warns of any other.
     const toolbar = this.#value("toolbar") ?? [];
     return {
@@ -890,7 +890,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   #mount(): void {
-    const model = this.#model as Model;
+    const model = this.#model as PlaygroundModel;
     const root = this.#host.shadowRoot ?? this.#host.attachShadow({ mode: "open" });
     adoptElementStyles(root, this.#host);
     // The editor's own `input` and `beforeinput` stop at the shadow root: the element's are the
@@ -921,7 +921,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */
-  #chosen(model: Model, example: { id: string; code: string }): void {
+  #chosen(model: PlaygroundModel, example: { id: string; code: string }): void {
     if (this.#give("storage") !== undefined) {
       void model
         .feature("storage")
@@ -967,7 +967,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     }, 0);
   }
 
-  #leave(model: Model): void {
+  #leave(model: PlaygroundModel): void {
     this.#unmount();
     model.detach();
     announce(this.#host, undefined);
@@ -1197,7 +1197,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     }
   }
 
-  get playground(): Model | undefined {
+  get playground(): PlaygroundModel | undefined {
     return this.#model;
   }
 
@@ -1242,20 +1242,24 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   /** The model, once the element has made it: the one of the moment, which a `remake` row replaces. */
-  get ready(): Promise<Model> {
+  get ready(): Promise<PlaygroundModel> {
     return this.#whenModel();
   }
 
-  run(...args: Parameters<Model["run"]>): Promise<Awaited<ReturnType<Model["run"]>>> {
+  run(
+    ...args: Parameters<PlaygroundModel["run"]>
+  ): Promise<Awaited<ReturnType<PlaygroundModel["run"]>>> {
     const [output, options] = args;
     return this.#whenModel().then((m) => m.run(output, options ?? {}));
   }
 
-  activate(...args: Parameters<Model["activate"]>): ReturnType<Model["activate"]> {
+  activate(
+    ...args: Parameters<PlaygroundModel["activate"]>
+  ): ReturnType<PlaygroundModel["activate"]> {
     return this.#whenModel().then((m) => m.activate(...args));
   }
 
-  reset(): ReturnType<Model["reset"]> {
+  reset(): ReturnType<PlaygroundModel["reset"]> {
     return this.#whenModel().then((m) => m.reset());
   }
 
@@ -1267,7 +1271,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     this.#later((m) => m.release());
   }
 
-  focus(options?: Parameters<Model["focus"]>[0]): void {
+  focus(options?: Parameters<PlaygroundModel["focus"]>[0]): void {
     this.#later((m) => m.focus(options));
   }
 }

@@ -22,15 +22,11 @@
 import type { MessageKey } from "../i18n.ts";
 import type { Control } from "./control.ts";
 import type { StepTo } from "../features/steps.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 
 const LOADING = ["loading", "starting"];
 
-function stepControl(
-  name: string,
-  message: MessageKey,
-  to: (pg: PlaygroundCore) => StepTo,
-): Control {
+function stepControl(name: string, message: MessageKey, to: (pg: Model) => StepTo): Control {
   return {
     name,
     messages: [message],

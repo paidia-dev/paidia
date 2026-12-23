@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, expectTypeOf, test, vi } from "vitest";
 import { createTranslator, type MessageKey } from "../i18n.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 import { english } from "../../data/messages.ts";
 import type * as ItemsText from "../../protocol/items-text.ts";
 import type * as Reader from "../../kernel/reader.ts";
@@ -482,7 +482,7 @@ function fakePlayground(over: Record<string, unknown> = {}) {
     ...over,
     // A playground's snapshot also holds what the pinned outputs are.
     snapshot: { pinned: {}, ...((over["snapshot"] as object | undefined) ?? snap()) },
-  } as unknown as PlaygroundCore;
+  } as unknown as Model;
   return { pg, calls, listeners };
 }
 
@@ -760,9 +760,7 @@ describe("keys", () => {
       if (row.key !== undefined)
         expect(before).toContainEqual(expect.objectContaining({ name: row.name, key: row.key }));
     // A row may say where its key presses it (`keyWhen`); `keyed()` carries it as `when`.
-    expectTypeOf<LazyControl["keyWhen"]>().toEqualTypeOf<
-      ((pg: PlaygroundCore) => boolean) | undefined
-    >();
+    expectTypeOf<LazyControl["keyWhen"]>().toEqualTypeOf<((pg: Model) => boolean) | undefined>();
     expectTypeOf<KeyedControl["when"]>().toEqualTypeOf<LazyControl["keyWhen"]>();
     const heard = vi.fn();
     const off = onKeyed(heard);
@@ -1089,7 +1087,7 @@ describe("Copy and Download, which load on demand", () => {
     const write = vi.fn();
     vi.stubGlobal("navigator", { clipboard: { writeText: write } });
     const copy = await loadControl("copy");
-    const pg = { code: "secret" } as unknown as PlaygroundCore;
+    const pg = { code: "secret" } as unknown as Model;
     await copy?.press?.(pg, undefined, snap());
     await copy?.press?.(pg, new Event("click"), snap());
     const items = [{ kind: "text/plain" as const, data: "out" }];

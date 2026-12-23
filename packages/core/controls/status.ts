@@ -5,7 +5,7 @@
  * translator to speak with; without one, the page's language.
  */
 import { createTranslator, resolveLanguage, type Translator } from "../i18n.ts";
-import type { Playground } from "../facade.ts";
+import type { PlaygroundModel } from "../facade.ts";
 import { runOutputs } from "../runs.ts";
 
 const pageLanguage = () => createTranslator(resolveLanguage());
@@ -27,7 +27,7 @@ export function formatSeconds(ms: number, t: Translator = pageLanguage()): strin
  * when all is well. The toolbar's indicator takes them as
  * its name (`playgroundActivity`); a failure is also written below the code.
  */
-export function playgroundStatus(pg: Playground, t: Translator = pageLanguage()): string {
+export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLanguage()): string {
   const state = pg.state;
   // Before the package names its language, whole sentences of their own (D103).
   const name = pg.language?.name;
@@ -68,7 +68,7 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
 
 /** What an output's status line says while it runs: the step, and after 5 s the time passed. */
 export function runningStatus(
-  pg: Playground,
+  pg: PlaygroundModel,
   output: string,
   now: number,
   t: Translator = pageLanguage(),
@@ -127,7 +127,7 @@ export const NO_ACTIVITY: Activity = { kind: "none", text: "" };
  * because it took too long (D208), in words; undefined when all is well.
  */
 export function playgroundFailure(
-  pg: Playground,
+  pg: PlaygroundModel,
   t: Translator = pageLanguage(),
 ): string | undefined {
   const { state } = pg;
@@ -143,7 +143,7 @@ export function playgroundFailure(
  * run has taken); else a run that failed or timed out; else nothing.
  */
 export function playgroundActivity(
-  pg: Playground,
+  pg: PlaygroundModel,
   now: number = Date.now(),
   t: Translator = pageLanguage(),
 ): Activity {
@@ -176,7 +176,7 @@ export function playgroundActivity(
 
 /** The same for one output on its own (`<paidia-output>`): its run in progress, or its failure. */
 export function outputActivity(
-  pg: Playground,
+  pg: PlaygroundModel,
   output: string,
   now: number = Date.now(),
   t: Translator = pageLanguage(),

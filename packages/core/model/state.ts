@@ -22,7 +22,7 @@ import { hasLanguageServer, remoteNow, remoteUnknown } from "./session.ts";
 import { fixedParts } from "./tokens.ts";
 import type {
   Phase,
-  PlaygroundCoreSnapshot,
+  ModelSnapshot,
   PlaygroundEventMap,
   PlaygroundState,
   RunProgress,
@@ -30,7 +30,7 @@ import type {
 
 /** A model's observable state: the store, the last state computed, the slices. */
 export class SnapshotState {
-  store!: Store<CoreSnapshot>;
+  store!: Store<ModelSnapshot>;
   everActive = false;
   current: PlaygroundState;
   /** The state the `playground-state` listeners were last told; none before the first `refresh()`. */
@@ -52,18 +52,12 @@ export class SnapshotState {
   }
 }
 
-/**
- * A model's snapshot (D117): the core's keys, and each built-in feature's once `use()` installed
- * it, so optional, as a site feature's are under `ext`. `PlaygroundCore`'s, by another name.
- */
-export type CoreSnapshot = PlaygroundCoreSnapshot;
-
 /** The keys of the snapshot one concern owns. */
 interface SnapshotSlice {
   /** Counts the changes of the keys. */
   version: number;
   /** The keys as they are now. */
-  readonly read: () => Partial<CoreSnapshot>;
+  readonly read: () => Partial<ModelSnapshot>;
 }
 
 interface FeatureSlice extends SnapshotSlice {
@@ -231,13 +225,13 @@ function coreSlices(me: Parts): CoreSlices {
 }
 
 /** Whether the editor's history has a step back and one forth. */
-function historyNow(me: Parts): CoreSnapshot["history"] {
+function historyNow(me: Parts): ModelSnapshot["history"] {
   const history = me.attach.editor?.history;
   return history && { undo: history.undoable, redo: history.redoable };
 }
 
 /** The outputs: one's snapshot is built again only if that output moved since (`outputMoved`). */
-function outputKeys(me: Parts): Pick<CoreSnapshot, "outputs" | "progress"> {
+function outputKeys(me: Parts): Pick<ModelSnapshot, "outputs" | "progress"> {
   // There is no store yet while the first snapshot is made.
   const last = me.state.store?.get().outputs;
   const ids = new Set<string>([...me.model.outputs.map((o) => o.id), ...me.outputs.outs.keys()]);
@@ -254,7 +248,7 @@ function outputKeys(me: Parts): Pick<CoreSnapshot, "outputs" | "progress"> {
 /** Makes the model's snapshot, once its parts are there; `empty`: the keys of features not installed yet. */
 export function startSnapshot(me: Parts, empty: object = {}): void {
   me.state.core = coreSlices(me);
-  me.state.store = createStore<CoreSnapshot>(
+  me.state.store = createStore<ModelSnapshot>(
     Object.assign({}, empty, ...Object.values(me.state.core).map((slice) => slice.read())),
   );
 }

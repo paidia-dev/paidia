@@ -31,10 +31,10 @@
 import type { ItemsDetail } from "../../data/snapshot.ts";
 import type { By } from "../../kernel/index.ts";
 import { keepsSession, METHOD, PlaygroundError } from "../../protocol/index.ts";
-import { type Cell, CELL, cellsOf, chainOf } from "../cells.ts";
+import { type Cell, CELL, cellOf, cellsOf, chainOf } from "../cells.ts";
 import { type CorePort, coreFeature } from "../model/core-port.ts";
 import type { DocumentPart, FeatureHost } from "../model/feature.ts";
-import type { Model } from "../model/model.ts";
+import type { Model } from "../facade.ts";
 import type { SessionKeys, SessionLost, SessionState } from "../model/types.ts";
 
 /** What `feature("session")` gives. */
@@ -136,7 +136,7 @@ export const session = coreFeature<SessionApi>({
   name: "session",
   install: (host: FeatureHost, core: CorePort): SessionApi => {
     const model = host.model;
-    const cell = model[CELL];
+    const cell = cellOf(model);
     const registry = host.options().cells ?? cellsOf();
     let env: Environment | undefined;
     /** What `env` is the environment of: the key in the registry, and the name the worker knows. */
@@ -204,7 +204,7 @@ export const session = coreFeature<SessionApi>({
       const builds = new Set(chainOf(cell, registry).cells);
       const before: DocumentPart[] = [];
       for (const m of ordered.slice(0, ordered.indexOf(me))) {
-        const c = m.model[CELL];
+        const c = cellOf(m.model);
         if (builds.has(c) || !keeping(m.model)) continue;
         before.push({
           name: c.id ?? c.label ?? "cell",

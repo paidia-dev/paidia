@@ -21,7 +21,8 @@ import { connectSrc } from "../../packages/sandbox/network/policy.ts";
 import { browserStorage } from "../../packages/core/storage.ts";
 import { createPlayground } from "../../packages/core/facade.ts";
 import { FEATURES } from "../../packages/core/features/table.ts";
-import { createModel, type Model } from "../../packages/core/model/model.ts";
+import type { Model } from "../../packages/core/facade.ts";
+import { createModel } from "../../packages/core/model/model.ts";
 import type { PlaygroundUpdate } from "../../packages/core/model/types.ts";
 import { createTranslator } from "../../packages/core/i18n.ts";
 import { mountPlayground } from "../../packages/view/playground.ts";
@@ -377,7 +378,7 @@ const harness = {
     playgrounds.set(host, pg);
     mountPlayground(element, pg, toolbar ? { toolbar } : {});
   },
-  /** Names the file of proof states a build wrote for the playground (`Playground.publish`, D199). */
+  /** Names the file of proof states a build wrote for the playground (`PlaygroundModel.publish`, D199). */
   publish(host: string, source: { states: 1; src: string; documentHash: string }) {
     playgrounds.get(host)?.publish(source);
   },
@@ -451,14 +452,14 @@ const harness = {
     );
     const pg = createPlayground({ language: id, code });
     let host: unknown;
-    (pg as unknown as Model).use({ name: "acme.wall", install: (given) => (host = given) });
+    pg.use({ name: "acme.wall", install: (given) => (host = given) });
     const ran = await pg.run("run");
     const region = regionContext(pg, () => createTranslator("en"));
     const roots: Record<string, unknown> = { connection: conn, model: pg, host, region };
     for (const row of FEATURES) roots[`feature(${row.name})`] = await pg.feature(row.name);
     // What an item view's `ctx.feature` gives (D152): each installed API that is frozen, a site's too.
-    (pg as unknown as Model).use({ name: "acme.open", install: () => ({ open: true }) });
-    (pg as unknown as Model).use({
+    pg.use({ name: "acme.open", install: () => ({ open: true }) });
+    pg.use({
       name: "acme.frozen",
       install: () => Object.freeze({ frozen: true }),
     });

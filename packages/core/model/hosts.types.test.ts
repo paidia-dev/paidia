@@ -21,7 +21,7 @@ import type { Control } from "../controls/control.ts";
 import type { EditorFeature } from "../editor.ts";
 import type { ATTRIBUTES, EDITOR_FEATURES, EditorFeature as Word } from "../../data/attributes.ts";
 import type { SessionFeature } from "../editor/index.ts";
-import type { createPlayground, Playground } from "../facade.ts";
+import type { createPlayground, PlaygroundModel } from "../facade.ts";
 import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
 import { FEATURES } from "../features/table.ts";
 import { lspFeature } from "../index.ts";
@@ -67,7 +67,7 @@ import type {
   Trigger,
 } from "./feature.ts";
 import type { HostsState } from "./hosts.ts";
-import type { Model } from "./model.ts";
+import type { Model } from "../facade.ts";
 import type { Parts } from "./parts.ts";
 import type {
   PlaygroundOptions,
@@ -89,7 +89,7 @@ declare module "@paidia/core" {
 
 describe("a site's augmentation of `@paidia/core`", () => {
   it("reaches emit, onEvent, addEventListener, feature() and a map built on the entry's", () => {
-    const site = async (host: FeatureHost, pg: Playground) => {
+    const site = async (host: FeatureHost, pg: PlaygroundModel) => {
       expectTypeOf(host.emit("acme.counted", { n: 1 })).toBeBoolean();
       // @ts-expect-error the detail is the declared one.
       host.emit("acme.counted", { n: "1" });
@@ -219,7 +219,7 @@ describe("a control's key and command", () => {
 
 describe("what a view and the element read of a playground", () => {
   it("a feature's API by its name, the snapshot's parts and states, every event", () => {
-    const read = async (pg: Playground, model: Model) => {
+    const read = async (pg: PlaygroundModel, model: Model) => {
       expectTypeOf(await pg.feature("marks")).toEqualTypeOf<FeatureApis["marks"]>();
       expectTypeOf(await model.feature("lsp")).toEqualTypeOf<FeatureApis["lsp"]>();
       expectTypeOf(pg.select((s) => s.states).get()).toEqualTypeOf<readonly string[]>();
@@ -268,7 +268,7 @@ describe("what a view and the element read of a playground", () => {
 
 describe("what a page changes on a live playground", () => {
   it("argv and inputs among the rest, by the options' own names", () => {
-    const change = (pg: Playground, model: Model) => {
+    const change = (pg: PlaygroundModel, model: Model) => {
       pg.update({ argv: "-v", inputs: ["stdin"], stdin: "42\n", followDelay: 250 });
       pg.update({ notes: [], after: "assert (f 1 = 2)", files: [{ name: "a.ml", text: "" }] });
       model.update({ inputs: true, editor: "plain", readOnly: true });

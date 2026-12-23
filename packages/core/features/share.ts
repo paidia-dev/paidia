@@ -55,7 +55,7 @@ export const share = coreFeature({
         if (!options.share) throw new Error("shareLink() needs the share option");
         await model.ready.catch(() => {});
         const program: Program = {
-          language: model.languageId ?? options.language,
+          language: model.language?.id ?? options.language,
           files: [{ name: "main", text: model.code }],
           // JSON drops it when there is none.
           input: model.installed("input")?.carried(),

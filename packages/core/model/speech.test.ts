@@ -6,7 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { configure } from "../../kernel/index.ts";
 import type { Manifest } from "../../protocol/index.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
-import { createModel, type Model } from "./model.ts";
+import type { Model } from "../facade.ts";
+import { createModel } from "./model.ts";
 import type { PlaygroundOptions } from "./types.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());

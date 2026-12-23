@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineState } from "../kernel/engine.ts";
 import { configure } from "../kernel/index.ts";
 import type { Manifest } from "../protocol/index.ts";
-import { createPlayground, type Playground } from "./facade.ts";
+import { createPlayground, type PlaygroundModel } from "./facade.ts";
 import type { FeatureHost } from "./model/feature.ts";
 import type { PlaygroundOptions } from "./model/types.ts";
 import type { FeatureDeclarations, Placement } from "../kernel/index.ts";
-import type { Model } from "./model/model.ts";
+import type { ModelCore } from "./model/model.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -14,7 +14,7 @@ vi.mock("../kernel/registry.ts", () => ({
   registry: (_base: unknown, scope: string) => fakes.get(scope),
 }));
 
-const playgrounds: Playground[] = [];
+const playgrounds: PlaygroundModel[] = [];
 afterEach(() => {
   for (const pg of playgrounds.splice(0)) pg.dispose();
   for (const key of [
@@ -36,7 +36,7 @@ let rigs = 0;
 function playground(
   language = "toy",
   more: Omit<PlaygroundOptions, "language"> = {},
-): Playground & Model {
+): PlaygroundModel & ModelCore {
   const engine = {
     state: { kind: "idle" } as EngineState,
     onState: () => () => {},
@@ -69,7 +69,7 @@ function playground(
   );
   const pg = createPlayground({ language, code: "a", scope, ...more });
   playgrounds.push(pg);
-  return pg as Playground & Model;
+  return pg as PlaygroundModel & ModelCore;
 }
 
 describe("the site's features (D124, D137)", () => {

@@ -17,7 +17,7 @@
  */
 import { base, shift } from "w3c-keyname";
 import { keyed, pressControl, strokeOf, typesOrMoves } from "../controls/control.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 
 /**
  * The key at `keyCode`, unshifted or shifted (US layout): w3c-keyname's tables (`base`, `shift`),
@@ -126,7 +126,7 @@ export function controlOf(
  * and says whether there was one; the editor then does nothing else with the key.
  */
 export const keyPresser =
-  (pg: PlaygroundCore) =>
+  (pg: Model) =>
   (event: KeyboardEvent): boolean => {
     const name = controlOf(event);
     // A key whose control does not apply here is the editor's.

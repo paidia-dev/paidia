@@ -3,7 +3,6 @@
  * engine of its own, opened at the default sandbox, never in the page's.
  */
 import { readerToken } from "../kernel/node.ts";
-import type { Model } from "./model/model.ts";
 import { Admission } from "../kernel/admit.ts";
 import type { By } from "../kernel/index.ts";
 import { type CorePort, coreFeature } from "./model/core-port.ts";
@@ -264,7 +263,7 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
         ),
       );
     };
-    const model = pg as unknown as Model;
+    const model = pg;
     // A site's feature hands on all it is given: a `by` if it had one, else the kind.
     model.use({
       name: "acme.pass",
@@ -327,7 +326,7 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
     // What each hook of a site's feature is given.
     const seen: unknown[] = [];
     // The facade is the model: a feature `configure({ features })` gives installs as this one does.
-    (pg as unknown as Model).use({
+    pg.use({
       name: "acme.look",
       install(host) {
         host.hold((start) => {
@@ -1083,7 +1082,7 @@ describe("line breaks (D38)", () => {
     pg.addEventListener("playground-change", (e) =>
       said.push((e as CustomEvent<{ code: string }>).detail.code),
     );
-    (pg as unknown as Model).use({
+    pg.use({
       name: "acme.log",
       install: (host: FeatureHost) => host.document.onCode((change) => void said.push(change.code)),
     });

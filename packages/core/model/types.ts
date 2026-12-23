@@ -34,7 +34,7 @@ import type { TextChange } from "../changes.ts";
 import type { EditorFeature, Keymap } from "../editor.ts";
 import type { Token } from "../highlight.ts";
 import type { Disposer, FeatureSlices } from "./feature.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
 import type { Provenance, Storage } from "../storage.ts";
 import type { Selection } from "../store.ts";
@@ -302,7 +302,7 @@ export type LoadMode = "visible" | "idle" | "click" | "eager";
  * outputs, and what a control reads of the package (D116, D117). The features own the other
  * keys (`PlaygroundSnapshot`).
  */
-export interface ModelSnapshot {
+export interface CoreKeys {
   /** Counts the changes of the snapshot. */
   readonly version: number;
   /**
@@ -553,7 +553,7 @@ export interface ChecksKeys {
  * (`Object.is`), and every part that did not change keeps its identity. The facade has every
  * key from the start, a feature's empty until it is installed (D117).
  */
-export type PlaygroundSnapshot = ModelSnapshot &
+export type PlaygroundSnapshot = CoreKeys &
   LspKeys &
   CellsKeys &
   MarksKeys &
@@ -568,11 +568,10 @@ export type PlaygroundSnapshot = ModelSnapshot &
   StepsKeys;
 
 /**
- * What a playground's snapshot holds whatever made it: the core's keys, and a feature's keys once
- * that feature is in (D117). A `Playground` has every key from the start (`PlaygroundSnapshot`).
+ * A bare model's snapshot (`Model`): the core's keys, and a feature's keys once that feature is in
+ * (D117). A `PlaygroundModel` has every key from the start (`PlaygroundSnapshot`).
  */
-export type PlaygroundCoreSnapshot = ModelSnapshot &
-  Partial<Omit<PlaygroundSnapshot, keyof ModelSnapshot>>;
+export type ModelSnapshot = CoreKeys & Partial<Omit<PlaygroundSnapshot, keyof CoreKeys>>;
 
 /**
  * A run: awaitable (it settles with the `RunResult`, as `run()` always did),
@@ -652,7 +651,7 @@ export interface PlaygroundOptions {
    * The cells whose documents come before this one's (D92): models, or ids looked up in `cells`.
    * Running this cell runs their code first, in dependency order, each once, in the one document.
    */
-  dependsOn?: readonly (PlaygroundCore | string)[];
+  dependsOn?: readonly (Model | string)[];
   /** The cells that `id` and `dependsOn` ids belong to (default: the page's; the element passes its root's). */
   cells?: Cells;
   /**

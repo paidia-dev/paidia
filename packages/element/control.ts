@@ -23,7 +23,7 @@ import {
   loadControl,
   playgroundActivity,
 } from "../core/controls/index.ts";
-import type { Playground as Model } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import { refreshStyles } from "../core/styles.ts";
 import { PRESS_MS, settings } from "../kernel/index.ts";
 import { type DrawnControl, drawControl } from "../view/controls.ts";
@@ -90,7 +90,7 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
   }
 
   /** The playground it is for: `playground`, `for`, else the one it is inside. */
-  protected override target(): Model | undefined {
+  protected override target(): PlaygroundModel | undefined {
     const found = super.target();
     if (found || this.explicit !== undefined || this.#attr("for")) return found;
     const inside = this.host.closest("paidia-playground");

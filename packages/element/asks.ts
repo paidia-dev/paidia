@@ -13,7 +13,7 @@
  * Part of the chunk of `<paidia-output>`: a page without one never loads it, and its playgrounds'
  * own views ask (`asker`, `view/regions.ts`).
  */
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import { askedBy } from "../core/runs.ts";
 import { type AskPlace, asker, type Question } from "../view/regions.ts";
 
@@ -44,7 +44,7 @@ interface Board {
   line?: Standing;
 }
 
-const boards = new WeakMap<Playground, Board>();
+const boards = new WeakMap<PlaygroundModel, Board>();
 /** The `<paidia-output>` each click went through. */
 const clicked = new WeakMap<object, OutputPlace>();
 
@@ -62,7 +62,7 @@ const aboutOf = (question: Question): unknown =>
   "prompt" in question ? question.run : question.asks;
 
 /** Puts a question somewhere: there is a pane at least. */
-function put(pg: Playground, { panes, own }: Board, question: Question): Standing {
+function put(pg: PlaygroundModel, { panes, own }: Board, question: Question): Standing {
   const pressed = clicked.get(askedBy.get(pg)?.by as Event);
   const ordered = [...panes].sort((a, b) =>
     a.host.compareDocumentPosition(b.host) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,

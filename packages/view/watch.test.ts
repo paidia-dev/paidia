@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineState } from "../kernel/engine.ts";
 import type { Item, Manifest } from "../protocol/index.ts";
 import type { EditorAdapter, EditorOptions } from "../core/editor.ts";
-import { createPlayground, type Playground } from "../core/facade.ts";
+import { createPlayground, type PlaygroundModel } from "../core/facade.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { createRegions, type ViewContext } from "./regions.ts";
 import { codeSlice, paneSlice, statusSlice, tabsSlice, toolbarSlice } from "./slices.ts";
@@ -88,13 +88,13 @@ class FakeEngine {
   }
 }
 
-const made: Playground[] = [];
+const made: PlaygroundModel[] = [];
 afterEach(() => {
   for (const pg of made.splice(0)) pg.dispose();
 });
 
 let rigs = 0;
-function rig(): Playground {
+function rig(): PlaygroundModel {
   const scope = `view-${++rigs}`;
   const language = fakeLanguage({ manifest: toy, engine: new FakeEngine() });
   fakes.set(
@@ -109,7 +109,7 @@ function rig(): Playground {
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 /** Each part's pick watched, and how many times each drew. */
-function parts(pg: Playground) {
+function parts(pg: PlaygroundModel) {
   const drawn = { toolbar: 0, code: 0, tabs: 0, status: 0, pane: 0, regions: 0 };
   const regions = createRegions(
     ["toolbar-end", "below-code", "output-start", "below-output"],

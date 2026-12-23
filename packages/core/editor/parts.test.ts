@@ -14,8 +14,9 @@ import type { Manifest } from "../../protocol/index.ts";
 import type { EditorAdapter, EditorOptions } from "../editor.ts";
 import { fakeLanguage, fakeRegistry } from "../kernel-fake.ts";
 import type { CodeLines, EditorContext, EditorPart, FeatureHost } from "../model/feature.ts";
-import type { Playground } from "../facade.ts";
-import { createModel, type Model } from "../model/model.ts";
+import type { PlaygroundModel } from "../facade.ts";
+import type { Model } from "../facade.ts";
+import { createModel } from "../model/model.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
 import { extender } from "./extend.ts";
 
@@ -273,8 +274,8 @@ describe("a feature's lines part (D152)", () => {
       },
     };
     const host = {} as HTMLElement;
-    // `Playground.attach` types `lines`; `Model.attach` passes them on untyped.
-    const attached = (model as unknown as Playground).attach(host, { lines: shown });
+    // `attach()` passes `lines` on.
+    const attached = (model as unknown as PlaygroundModel).attach(host, { lines: shown });
     // A part that comes after the first drawing waits for the editor (D182).
     const late: string[] = [];
     addPart(model, "acme.late", {
@@ -344,7 +345,7 @@ describe("a feature's lines part (D152)", () => {
       });
       const elements = [{ hidden: false }, { hidden: false }, { hidden: false }] as HTMLElement[];
       const shown = { elements: () => elements, onDraw: () => () => {} };
-      await (model as unknown as Playground).attach({} as HTMLElement, { lines: shown });
+      await (model as unknown as PlaygroundModel).attach({} as HTMLElement, { lines: shown });
       await vi.waitFor(() => expect(held).toBeDefined());
       /** How many lines are hidden now, on this rung. */
       const hiddenNow = () =>

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Type check only (`tsc`, in `lint`): each framework's model hook takes any model, a bare one from
-// `createModel()`, any `PlaygroundCore`, `createPlayground()`'s and an element's, and types the
+// `createModel()`, any `Model`, `createPlayground()`'s and an element's, and types the
 // slice by that model's snapshot (docs/plan.md D154): a bare model's has each feature's keys as
 // optional, the same type before and after `use()` (D117). Here, not beside each hook: a framework
 // package may not import `@paidia/core`, which a site's bare model comes from.
-import type { createModel, createPlayground, PlaygroundCore } from "../../core/index.ts";
+import type { createModel, createPlayground, Model } from "../../core/index.ts";
 import type { PaidiaPlaygroundElement } from "../../element/index.ts";
 import { expectTypeOf } from "vitest";
 import type { playgroundSignal as angularSignal } from "../angular/index.ts";
@@ -21,7 +21,7 @@ type Element = NonNullable<PaidiaPlaygroundElement["playground"]>;
 type SnapshotOf<M extends { getSnapshot(): unknown }> = ReturnType<M["getSnapshot"]>;
 
 declare const bare: Bare;
-declare const core: PlaygroundCore;
+declare const core: Model;
 declare const scripted: Scripted;
 declare const element: Element;
 
@@ -39,7 +39,7 @@ export function slices(): void {
   expectTypeOf(react(bare, (s) => s.phase)).toEqualTypeOf<SnapshotOf<Bare>["phase"] | undefined>();
   expectTypeOf(react(bare)).toEqualTypeOf<SnapshotOf<Bare> | undefined>();
   expectTypeOf(react(bare, (s) => s.diagnostics)).toEqualTypeOf<
-    SnapshotOf<PlaygroundCore>["diagnostics"] | undefined
+    SnapshotOf<Model>["diagnostics"] | undefined
   >();
   // @ts-expect-error: no feature has this key
   react(bare, (s) => s.nothing);
@@ -67,16 +67,16 @@ export function slices(): void {
   ).toEqualTypeOf<string | undefined>();
   expectTypeOf(angular(bare, (s) => s.code)()).toEqualTypeOf<string | undefined>();
   expectTypeOf(angular(bare, (s) => s.checked)()).toEqualTypeOf<
-    SnapshotOf<PlaygroundCore>["checked"] | undefined
+    SnapshotOf<Model>["checked"] | undefined
   >();
   // @ts-expect-error: no feature has this key
   angular(bare, (s) => s.nothing);
 
-  // Any `PlaygroundCore`: a feature's key is there once that feature is in, so it may be absent.
+  // Any `Model`: a feature's key is there once that feature is in, so it may be absent.
   expectTypeOf(react(core, (s) => s.diagnostics)).toEqualTypeOf<
-    SnapshotOf<PlaygroundCore>["diagnostics"] | undefined
+    SnapshotOf<Model>["diagnostics"] | undefined
   >();
-  expectTypeOf(svelte(() => core).current).toEqualTypeOf<SnapshotOf<PlaygroundCore> | undefined>();
+  expectTypeOf(svelte(() => core).current).toEqualTypeOf<SnapshotOf<Model> | undefined>();
 
   // `createPlayground()`'s and an element's: every feature's key from the start.
   for (const model of [scripted, element]) {

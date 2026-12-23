@@ -12,7 +12,7 @@ import { own } from "../protocol/freeze.ts";
 import type { OutputDecl, Range } from "../protocol/index.ts";
 import { array, formatIssues, type Issue, string } from "../protocol/schema.ts";
 import type { TextChange } from "./changes.ts";
-import type { EditorFactory, Keymap } from "./editor.ts";
+import type { EditorAdapter, EditorFactory, Keymap } from "./editor.ts";
 import type { Token } from "./highlight.ts";
 import { FEATURES, siteRows } from "./features/table.ts";
 import type {
@@ -20,8 +20,8 @@ import type {
   PlaygroundEventForwarder,
   PlaygroundEventListener,
 } from "./model/events.ts";
-import type { Disposer, FeatureApis } from "./model/feature.ts";
-import { FACADE, type Facade, Model } from "./model/model.ts";
+import type { Disposer, Feature, FeatureApis } from "./model/feature.ts";
+import { FACADE, type Facade, ModelCore } from "./model/model.ts";
 import type {} from "./features/lsp.ts";
 import type {} from "./features/share.ts";
 import type {} from "./features/examples.ts";
@@ -47,8 +47,8 @@ import type {
   Live,
   RunProgress,
   LoadMode,
+  CoreKeys,
   ModelSnapshot,
-  PlaygroundCoreSnapshot,
   OutputSnapshot,
   Phase,
   PlaygroundEventMap,
@@ -71,17 +71,17 @@ export { codeRangesOverlap } from "./code-range.ts";
 export * from "./model/types.ts";
 
 /**
- * What a model from `createModel()` and a `Playground` both are (D117, D138): the core's members
+ * What a model from `createModel()` and a `PlaygroundModel` both are (D117, D138): the core's members
  * and `feature()`, through which a feature's API is reached. A control's press gets one
- * (`Control.press`). A `Playground` adds every feature's snapshot keys from the start.
+ * (`Control.press`). A `PlaygroundModel` adds every feature's snapshot keys from the start.
  */
-export interface PlaygroundCore extends EventTarget {
+export interface Model extends EventTarget {
   readonly language: LanguageInfo | undefined;
   /** The package is loaded; rejects with a `PlaygroundError`. */
   readonly ready: Promise<void>;
   readonly state: PlaygroundState;
   /** Immutable; the same object until something changes. Also `getSnapshot()`. */
-  readonly snapshot: PlaygroundCoreSnapshot;
+  readonly snapshot: ModelSnapshot;
   readonly phase: Phase;
   readonly load: LoadMode;
   readonly outputs: readonly OutputDecl[];
@@ -123,7 +123,7 @@ export interface PlaygroundCore extends EventTarget {
    * this one's outputs stale. A cycle, a dependency in another language or an id with no cell
    * fails a run with `dependency-cycle`, `dependency-language` or `dependency-missing`.
    */
-  dependsOn: readonly (PlaygroundCore | string)[];
+  dependsOn: readonly (Model | string)[];
   /** Whether the reader cannot edit: `readOnly`, or the `none` rung, which implies it (D114). */
   readonly readOnly: boolean;
   /**
@@ -245,6 +245,17 @@ export interface PlaygroundCore extends EventTarget {
   setKeymap(keymap: Keymap): void;
   /** Changes what a page may change on a live playground: `storageKey` (loads that key's program), `share`, `start`, `label`, `runTimeout`, `readOnly`, `editor`, `disable`, `keymap`, `wrap`, `live`, `storage`, `preload`, `markers`, `bands`, `removed`, `argv`, `inputs`, `hints`, `solution`, `locale`. */
   update(changes: PlaygroundUpdate): void;
+  /**
+   * Installs `feature` in this playground, once (its `needs` first), and gives its API. A model from
+   * `createModel()` gets its features so. `configure({ features })` installs a site's own in every
+   * playground whose options or language ask for it, and loads its code then; `use()` is for a
+   * feature you have at hand, in this playground, now. Its name has a dot (`acme.grader`).
+   */
+  use<Api>(feature: Feature<Api>): Api;
+  /** The API of the feature `name` if it is installed; loads nothing. */
+  installed<N extends keyof FeatureApis>(name: N): FeatureApis[N] | undefined;
+  /** The editor, once made; undefined on `none`. CodeMirror's own is reached with `editorExtensions`. */
+  readonly editor: EditorAdapter | undefined;
   /** The API of the feature `name`, loading a built-in one first (`lsp`, `marks`, `storage`, …); a site's is the one it installed. */
   feature<N extends keyof FeatureApis>(name: N): Promise<FeatureApis[N]>;
   /** Hears every event the playground dispatches, its features' too; `false` cancels a cancelable one. */
@@ -262,9 +273,9 @@ export interface PlaygroundCore extends EventTarget {
    */
   readonly subscribe: (listener: () => void) => () => void;
   /** The snapshot now; one function for the model's life, as `subscribe` is. */
-  readonly getSnapshot: () => PlaygroundCoreSnapshot;
+  readonly getSnapshot: () => ModelSnapshot;
   /** One part of the snapshot, identical while that part does not change. */
-  select<T>(pick: (snapshot: PlaygroundCoreSnapshot) => T): Selection<T>;
+  select<T>(pick: (snapshot: ModelSnapshot) => T): Selection<T>;
   dispose(): void;
   addEventListener<K extends keyof PlaygroundEventMap>(
     type: K,
@@ -282,7 +293,7 @@ export interface PlaygroundCore extends EventTarget {
  * The playground of `createPlayground()`: the core, with every feature's snapshot keys from the
  * start, empty until the feature is in. A feature's methods are reached through `feature()`.
  */
-export interface Playground extends PlaygroundCore {
+export interface PlaygroundModel extends Model {
   /** Immutable; the same object until something changes. Also `getSnapshot()`. */
   readonly snapshot: PlaygroundSnapshot;
   readonly getSnapshot: () => PlaygroundSnapshot;
@@ -314,7 +325,7 @@ const EMPTY = {
  * The playground: the model core with the features' table and their snapshot keys, there from
  * the start, empty. Changes to a feature's options reach the feature.
  */
-class PlaygroundFacade extends Model implements Playground {
+class PlaygroundFacade extends ModelCore implements PlaygroundModel {
   readonly #ready: Promise<void>;
 
   /**
@@ -356,14 +367,14 @@ class PlaygroundFacade extends Model implements Playground {
   declare readonly getSnapshot: () => PlaygroundSnapshot;
 
   override select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T> {
-    return super.select(pick as (snapshot: ModelSnapshot) => T);
+    return super.select(pick as (snapshot: CoreKeys) => T);
   }
 
   // ---- cells
-  override get dependsOn(): readonly (PlaygroundCore | string)[] {
+  override get dependsOn(): readonly (Model | string)[] {
     return super.dependsOn;
   }
-  override set dependsOn(value: readonly (PlaygroundCore | string)[]) {
+  override set dependsOn(value: readonly (Model | string)[]) {
     super.dependsOn = value;
     if (value.length > 0) void this.feature("cells").catch(() => {});
   }
@@ -390,6 +401,6 @@ function named(options: PlaygroundOptions): PlaygroundOptions {
 }
 
 /** Makes a playground. Nothing is fetched until it is asked for, apart from the package's manifest and grammar. */
-export function createPlayground(options: PlaygroundOptions): Playground {
+export function createPlayground(options: PlaygroundOptions): PlaygroundModel {
   return new PlaygroundFacade(options);
 }

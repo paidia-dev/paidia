@@ -14,6 +14,15 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `by: "remote"` of a feature's `host.document.onCode()`; `by: "host"` of `playground-change` for text that an editor extension brought from elsewhere | `by: "foreign"` for both | none |
 | `applyChanges(changes, { as: "reader" })` | `applyChanges(changes, { provenance: "reader" })`; without it the text is foreign, as before (`as: "host"` said that) | `s/{ as: "reader" }/{ provenance: "reader" }/g` |
 
+**The model's types**
+
+| Before | Now | `sed` |
+|---|---|---|
+| the type `Playground` of `@paidia/core` | `PlaygroundModel`, as `@paidia/core/element` and the wrappers call it, whose `Playground` is a component | none: rename it where you import it from `@paidia/core` |
+| `PlaygroundCore`, what a control's press gets | `Model`, which is also what `createModel()` gives; it has `use()` and `installed()` | `s/\bPlaygroundCore\b/Model/g` |
+| `PlaygroundCoreSnapshot` and `CoreSnapshot`, a `Model`'s snapshot | `ModelSnapshot`. The type that had this name, the core's own keys alone, is no longer exported | `s/\bPlaygroundCoreSnapshot\b/ModelSnapshot/g; s/\bCoreSnapshot\b/ModelSnapshot/g` |
+| `Model` as a class, with `session`, `languageId` and `whenInstalled()` | a type: `createModel()` and `createPlayground()` make one. Those three are the framework's own | none |
+
 **The packages**
 
 A catalogue is a language's texts (`Catalogue`), and nothing else.
@@ -248,7 +257,7 @@ works as before.
 
 | Before | Now | `sed` |
 |---|---|---|
-| a control's `press(pg, event, snapshot)` got a `Playground` | it gets a `PlaygroundCore` (`paidia/core`): the core's members and `feature()`, which a model from `createModel()` is too. A feature's method is reached through `feature()`; a feature's snapshot key may be missing, and a control's `snapshot.capabilities` is missing on a model without `lsp` | `pg.format()` to `(await pg.feature("lsp")).format()`, `pg.pin(…)` to `(await pg.feature("diff")).pin(…)` |
+| a control's `press(pg, event, snapshot)` got a `Playground` | it gets a `Model` (`paidia/core`): the core's members and `feature()`, which a model from `createModel()` is too. A feature's method is reached through `feature()`; a feature's snapshot key may be missing, and a control's `snapshot.capabilities` is missing on a model without `lsp` | `pg.format()` to `(await pg.feature("lsp")).format()`, `pg.pin(…)` to `(await pg.feature("diff")).pin(…)` |
 | `EditorOptions.extensions`, the site's CodeMirror extensions given to `createEditor` | gone: the model extends `editorExtensions` into the editor through `extend()` | none: call `editor.extend(extensions)` after `createEditor` |
 | `EditorOptions.onRun(event)`, called on Ctrl/⌘+Enter (an editor of the site's own, `attach(host, { editor })`) | `EditorOptions.onKey(event)`, called with each `keydown`; `true` when the key pressed a control (`keyed()` of `paidia/controls`, Run's `Mod-Enter` among them) | none: call `options.onKey?.(event)` in the editor's `keydown` listener, and `event.preventDefault()` when it returns `true` |
 | `defineControl({ key })` took a key with no Ctrl, Alt or Meta (`a`, `Shift-x`, `Escape`, `Tab`) | it throws a `TypeError`: such a key types or moves in the editor, and no control takes it; F1 to F24 stay allowed | none: give the control a key with `Mod`, `Alt` or a function key |

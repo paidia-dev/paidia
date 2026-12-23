@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import { linkerFor } from "./linker.ts";
 
 /**
@@ -22,7 +22,7 @@ describe("an item's linker", () => {
       snapshot: { marked: [range], linked: [], hovered: undefined, bands: [] },
       toCodeRange: (r: unknown) => r,
       feature,
-    } as unknown as Playground;
+    } as unknown as PlaygroundModel;
     return { linker: linkerFor(pg, () => 0), feature, link, give: () => resolve({ link }) };
   }
 

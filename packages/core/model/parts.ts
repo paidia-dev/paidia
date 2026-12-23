@@ -8,7 +8,7 @@ import type { PackageIndex } from "../../kernel/index.ts";
 import type { DocumentState } from "./document.ts";
 import type { AttachState } from "./editor-attach.ts";
 import type { HostsState } from "./hosts.ts";
-import type { Model } from "./model.ts";
+import type { ModelCore } from "./model.ts";
 import type { OutputsState } from "./outputs.ts";
 import type { SessionState } from "./session.ts";
 import type { SnapshotState } from "./state.ts";
@@ -18,7 +18,7 @@ import type { PlaygroundOptions } from "./types.ts";
 /** What one model is made of: the argument every function of the model's modules takes first. */
 export interface Parts {
   /** The public object. A module calls a public member through it, so a subclass's override holds. */
-  readonly model: Model;
+  readonly model: ModelCore;
   readonly options: PlaygroundOptions;
   readonly packages: PackageIndex;
   readonly id: number;

@@ -20,7 +20,7 @@
  * Playwright `Page`, or anything with `evaluate` and `waitForFunction`
  * (`openPage`: with the members of `OpeningPage`).
  */
-import type { OutputSnapshot, Playground, PlaygroundState } from "../core/facade.ts";
+import type { OutputSnapshot, PlaygroundModel, PlaygroundState } from "../core/facade.ts";
 
 export {
   type Mode,
@@ -186,7 +186,7 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
       page.evaluate(async (sel: string) => {
         const el = document.querySelector(sel) as Host | null;
         if (!el) throw new Error(`no element matches ${sel}`);
-        const lsp = await ((await el["ready"]) as Playground).feature("lsp");
+        const lsp = await ((await el["ready"]) as PlaygroundModel).feature("lsp");
         return [...(await lsp.diagnosticsSettled())];
       }, selector),
     call,

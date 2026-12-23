@@ -2,7 +2,7 @@
 /**
  * A playground's view in plain DOM (docs/plan.md D10–D12, D69, D81, D106, D118):
  * `mountPlayground` draws the toolbar, the code, the output tabs and the live region that tells a
- * screen reader what happens, a face of the `Playground` model. No framework: `createElement`,
+ * screen reader what happens, a face of the `PlaygroundModel` model. No framework: `createElement`,
  * `setAttribute` and `textContent` (`dom.ts`), and the one HTML sink stays the kernel's.
  *
  * The view is parts (D140): the toolbar, the code, the tabs, the selected output's pane, the
@@ -28,7 +28,7 @@ import {
 import { type Expansion, offerExpansion } from "../core/controls/control.ts";
 import type { Token } from "../core/highlight.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
-import type { Playground, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
+import type { PlaygroundModel, PlaygroundSnapshot, StaticLines } from "../core/facade.ts";
 import { codeRows } from "../core/code-rows.ts";
 import { settings } from "../kernel/index.ts";
 import {
@@ -129,7 +129,7 @@ let nextId = 0;
 /** Draws `pg` into `container`, which the view owns. */
 export function mountPlayground(
   container: HTMLElement,
-  pg: Playground,
+  pg: PlaygroundModel,
   initial: PlaygroundViewOptions,
 ): PlaygroundView {
   let options = initial;

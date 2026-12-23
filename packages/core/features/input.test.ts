@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Manifest } from "../../protocol/index.ts";
 import { fakeRegistry } from "../kernel-fake.ts";
-import { createModel, type Model } from "../model/model.ts";
+import type { Model } from "../facade.ts";
+import { createModel } from "../model/model.ts";
 import type { InputKeys, PlaygroundOptions } from "../model/types.ts";
 import { decodeProgram, encodeProgram, type Program, type Storage } from "../storage.ts";
 import { storage } from "./stored.ts";

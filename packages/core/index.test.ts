@@ -125,7 +125,7 @@ describe("the types a public function takes or a callback receives are exported 
     expectTypeOf<Awaited<ReturnType<core.Storage["save"]>>>().toEqualTypeOf<core.StorageEntry>();
     expectTypeOf<Parameters<core.SessionApi["ran"]>[0]>().toEqualTypeOf<core.Cell>();
     expectTypeOf<ReturnType<core.DiffApi["diff"]>>().toEqualTypeOf<core.LineDiff>();
-    expectTypeOf<core.Model["snapshot"]>().toEqualTypeOf<core.CoreSnapshot>();
+    expectTypeOf<core.Model["snapshot"]>().toEqualTypeOf<core.ModelSnapshot>();
     expectTypeOf<NonNullable<core.SandboxOptions["consent"]>>().toEqualTypeOf<core.Consent>();
     expectTypeOf<element.Consent>().toEqualTypeOf<core.Consent>();
   });
@@ -138,9 +138,8 @@ describe("the types a public function takes or a callback receives are exported 
         : 2
         ? true
         : false;
-    expectTypeOf<Marked<core.Playground, "getSnapshot">>().toEqualTypeOf<true>();
-    expectTypeOf<Marked<core.PlaygroundCore, "getSnapshot">>().toEqualTypeOf<true>();
+    expectTypeOf<Marked<core.PlaygroundModel, "getSnapshot">>().toEqualTypeOf<true>();
     expectTypeOf<Marked<core.Model, "getSnapshot">>().toEqualTypeOf<true>();
-    expectTypeOf<Marked<core.PlaygroundCore, "subscribe">>().toEqualTypeOf<true>();
+    expectTypeOf<Marked<core.Model, "subscribe">>().toEqualTypeOf<true>();
   });
 });

@@ -22,7 +22,7 @@ import {
   unknown,
 } from "../../protocol/schema.ts";
 import { isMessageKey, type MessageKey, type RegisteredKey, type Translator } from "../i18n.ts";
-import type { Playground, PlaygroundCore, PlaygroundSnapshot } from "../facade.ts";
+import type { PlaygroundModel, Model, PlaygroundSnapshot } from "../facade.ts";
 import { CONTROLS, type ControlRow, type LazyControl } from "./builtin.ts";
 import { shownBy } from "./names.ts";
 
@@ -159,7 +159,7 @@ export interface Control {
    * or why, where the reader can change it (Share's "Link too long").
    */
   press?(
-    pg: PlaygroundCore,
+    pg: Model,
     event: Event | undefined,
     snapshot: ControlSnapshot,
   ): void | PressResult | Promise<void> | Promise<PressResult | undefined>;
@@ -198,7 +198,7 @@ export interface Acknowledgement {
 
 /** What a control's view reads besides its control. */
 export interface ControlViewContext {
-  readonly pg: Playground;
+  readonly pg: PlaygroundModel;
   /** The translator now (the language can change): read it at each draw. */
   translator(): Translator;
 }
@@ -290,7 +290,7 @@ export interface KeyedControl {
   /** In CodeMirror's notation: `Mod-Enter`. */
   readonly key: string;
   /** Whether the key presses it in this playground (`LazyControl.keyWhen`); absent: in every one. */
-  readonly when?: (pg: PlaygroundCore) => boolean;
+  readonly when?: (pg: Model) => boolean;
 }
 
 /** Every control with a key: the table's rows, then the site's in the order they were defined. */
@@ -527,9 +527,9 @@ interface Said {
   readonly listeners: Set<() => void>;
 }
 
-const saids = new WeakMap<PlaygroundCore, Said>();
+const saids = new WeakMap<Model, Said>();
 
-function saidOf(pg: PlaygroundCore): Said {
+function saidOf(pg: Model): Said {
   let said = saids.get(pg);
   if (!said) {
     said = { now: undefined, timer: undefined, listeners: new Set() };
@@ -557,12 +557,7 @@ const warnedSays = new Set<string>();
  * (`isMessageKey`) and the control lists in `says` says nothing; a key `says` leaves out is
  * warned about once per control.
  */
-function acknowledge(
-  pg: PlaygroundCore,
-  definition: Control,
-  output: string | undefined,
-  result: unknown,
-) {
+function acknowledge(pg: Model, definition: Control, output: string | undefined, result: unknown) {
   const said: unknown =
     typeof result === "object" && result !== null && Object.hasOwn(result, "said")
       ? (result as { said: unknown }).said
@@ -594,7 +589,7 @@ function acknowledge(
  * `ACKNOWLEDGED_MS` after it, whichever view drew the control. A live region says
  * `t(acknowledgement(pg).said)` when it begins, and nothing when it ends.
  */
-export function acknowledgement(pg: PlaygroundCore): Acknowledgement | undefined {
+export function acknowledgement(pg: Model): Acknowledgement | undefined {
   return saids.get(pg)?.now;
 }
 
@@ -605,7 +600,7 @@ export function acknowledgement(pg: PlaygroundCore): Acknowledgement | undefined
  * (D174), for a control that stands for one. A listener that throws is reported, and the others
  * still hear.
  */
-export function onAcknowledgement(pg: PlaygroundCore, listener: () => void): () => void {
+export function onAcknowledgement(pg: Model, listener: () => void): () => void {
   const s = saidOf(pg);
   s.listeners.add(listener);
   return () => s.listeners.delete(listener);
@@ -624,27 +619,27 @@ export interface Expansion {
   toggle(): Promise<void>;
 }
 
-const expansions = new WeakMap<PlaygroundCore, Expansion>();
-const expansionListeners = new WeakMap<PlaygroundCore, Set<() => void>>();
+const expansions = new WeakMap<Model, Expansion>();
+const expansionListeners = new WeakMap<Model, Set<() => void>>();
 
 /** The view of `pg` offers its expansion, or says that `expanded` changed: every control reads it again. */
-export function offerExpansion(pg: PlaygroundCore, expansion: Expansion): void {
+export function offerExpansion(pg: Model, expansion: Expansion): void {
   expansions.set(pg, expansion);
   tell(expansionListeners.get(pg) ?? new Set());
 }
 
 /** What the view of `pg` offers, if one does. */
-export const expansionOf = (pg: PlaygroundCore): Expansion | undefined => expansions.get(pg);
+export const expansionOf = (pg: Model): Expansion | undefined => expansions.get(pg);
 
 /** Calls `listener` at each `offerExpansion(pg)`; returns the way to stop. */
-function onExpansion(pg: PlaygroundCore, listener: () => void): () => void {
+function onExpansion(pg: Model, listener: () => void): () => void {
   const listeners = expansionListeners.get(pg) ?? new Set();
   expansionListeners.set(pg, listeners.add(listener));
   return () => listeners.delete(listener);
 }
 
 /** The snapshot a control reads: the model's, with what the view adds. */
-export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): ControlSnapshot {
+export function controlSnapshot(pg: Model, view: ViewFacts = {}): ControlSnapshot {
   const {
     phase,
     state,
@@ -702,11 +697,7 @@ export function controlSnapshot(pg: PlaygroundCore, view: ViewFacts = {}): Contr
  * followed. Reads go through the playground passed in, so a
  * tracked playground (`@paidia/solid`) makes a read in a reactive scope follow the model.
  */
-export function control(
-  pg: PlaygroundCore,
-  name: string,
-  view: () => ViewFacts = () => ({}),
-): BoundControl {
+export function control(pg: Model, name: string, view: () => ViewFacts = () => ({})): BoundControl {
   const definition = registry.get(name);
   if (!definition) throw new RangeError(`No control is named "${name}"`);
   const builtIn = isBuiltIn(name);
@@ -750,7 +741,7 @@ export function control(
 
 /** A `commandfor` button's press of a built-in control (D91): loads it if it is lazy, then presses it. */
 export async function pressControl(
-  pg: PlaygroundCore,
+  pg: Model,
   name: string,
   event: Event,
   facts: ViewFacts = {},

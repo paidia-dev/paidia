@@ -9,7 +9,7 @@ import { type OutputSnapshot, type OutputStatus, toStorable } from "../data/snap
 import { own } from "../protocol/freeze.ts";
 import { applyTextChanges, diffText, type TextChange } from "./changes.ts";
 import { lineFeeds } from "./dedent.ts";
-import type { PlaygroundCore } from "./facade.ts";
+import type { Model } from "./facade.ts";
 import type { Disposer } from "./model/feature.ts";
 
 /** What the binding uses of a `Y.Doc`. */
@@ -72,7 +72,7 @@ export interface SharedParts {
  *
  * The transactions made here have the playground as their origin.
  */
-export function bindShared(playground: PlaygroundCore, parts: SharedParts): Disposer {
+export function bindShared(playground: Model, parts: SharedParts): Disposer {
   const { code, outputs } = own(parts);
   if (!code && !outputs)
     throw new TypeError("bindShared(playground, { code, outputs }): expected one of the two");
@@ -94,7 +94,7 @@ function inDocument(type: SharedText | SharedMap, name: string): void {
 
 /** `type` with its changes told apart: `write` makes one of ours, `observe` hears the others until `signal`. */
 function changesOf<E>(
-  playground: PlaygroundCore,
+  playground: Model,
   type: {
     readonly doc: SharedDocument | null;
     observe(listener: (event: E) => void): void;
@@ -121,7 +121,7 @@ function changesOf<E>(
   };
 }
 
-function bindCode(playground: PlaygroundCore, text: SharedText, signal: AbortSignal): void {
+function bindCode(playground: Model, text: SharedText, signal: AbortSignal): void {
   const shared = changesOf(playground, text);
   /** The code when it and the text last were one: one that the site set, which no event tells, differs. */
   let agreed: string;
@@ -186,7 +186,7 @@ function textChanges(delta: SharedTextEvent["delta"]): TextChange[] {
 /** How a run ends that says something of the program: a stopped one, and an engine that failed, do not. */
 const RESULTS: readonly OutputStatus[] = ["ok", "error", "timeout"];
 
-function bindOutputs(playground: PlaygroundCore, map: SharedMap, signal: AbortSignal): void {
+function bindOutputs(playground: Model, map: SharedMap, signal: AbortSignal): void {
   const shared = changesOf(playground, map);
   /** Shows a result of the map, foreign whatever it says of itself: another page wrote it. */
   const show = (result: unknown) =>

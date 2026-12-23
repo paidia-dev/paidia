@@ -4,7 +4,7 @@ import { describe, expect, expectTypeOf, test } from "vitest";
 import { EDITOR_PART_NAMES } from "../core/editor.ts";
 import type { PlaygroundEventMap } from "../core/model/events.ts";
 import type { TextChange } from "../core/changes.ts";
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import { CONTROLS } from "../core/controls/builtin.ts";
 import { OUTPUT_STATUSES } from "../data/snapshot.ts";
 import { API, attributesOf, implemented, manifest, markdown, reflectedType } from "./api.ts";
@@ -104,7 +104,10 @@ describe("the elements' documented API", () => {
     >().toEqualTypeOf<true>();
     // A view hears its model, or `null`, never an element.
     expectTypeOf<
-      Same<PaidiaOutputEventMap["playground-bind"]["detail"], { playground: Playground | null }>
+      Same<
+        PaidiaOutputEventMap["playground-bind"]["detail"],
+        { playground: PlaygroundModel | null }
+      >
     >().toEqualTypeOf<true>();
   });
 

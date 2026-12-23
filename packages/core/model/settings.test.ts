@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type * as Config from "../../kernel/config.ts";
 import { configure } from "../../kernel/index.ts";
 import { remote } from "../features/remote.ts";
-import { createModel, type Model } from "./model.ts";
+import type { Model } from "../facade.ts";
+import { createModel } from "./model.ts";
 
 /** Who hears of `configure()` now. */
 const heard = vi.hoisted(() => new Set<() => void>());

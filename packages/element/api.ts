@@ -84,9 +84,9 @@ const PLAYGROUND_DOC =
 const viewPlayground = () =>
   m(
     "playground",
-    "Playground | undefined",
+    "PlaygroundModel | undefined",
     PLAYGROUND_DOC,
-    "Playground | Element | null | undefined",
+    "PlaygroundModel | Element | null | undefined",
   );
 
 /** What a value of each attribute type is, in the docs and the wrappers' props. */
@@ -421,12 +421,12 @@ export const API: ElementApi[] = [
       ),
       m(
         "playground",
-        "Playground | undefined",
+        "PlaygroundModel | undefined",
         'The model; undefined until the element has made it. Everything the element does not name is the model\'s: its `state`, `snapshot` (outputs, diagnostics, marks), `output(id)`, `applyChanges`, and its features (`feature("marks")`, `"lsp"`, `"share"`, `"storage"`, `"examples"`).',
       ),
       m(
         "ready",
-        "Promise<Playground>",
+        "Promise<PlaygroundModel>",
         "Resolves with the model once the element has made it, loading the element's code at once: `(await element.ready).feature(\"marks\")`. The model's own `ready` waits for its package. A change of a `remake` attribute makes a new model: read `ready` or `playground` again.",
       ),
       m("language", "string", "As the attribute."),
@@ -941,7 +941,11 @@ export const API: ElementApi[] = [
     ],
     methods: [],
     events: [
-      m("playground-bind", "{ playground: Playground | null }", "It found, or lost, its model."),
+      m(
+        "playground-bind",
+        "{ playground: PlaygroundModel | null }",
+        "It found, or lost, its model.",
+      ),
     ],
     states: [
       m("mounted", "", "The control is bound and drawn or wrapped."),
@@ -1048,7 +1052,11 @@ export const API: ElementApi[] = [
     ],
     methods: [],
     events: [
-      m("playground-bind", "{ playground: Playground | null }", "It found, or lost, its model."),
+      m(
+        "playground-bind",
+        "{ playground: PlaygroundModel | null }",
+        "It found, or lost, its model.",
+      ),
       m("playground-render", "{ width: number; height: number }", "Its content's size changed."),
     ],
     states: [

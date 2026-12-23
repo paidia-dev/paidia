@@ -87,9 +87,9 @@ export {
   type LoadMode,
   type Phase,
   PlaygroundError,
-  type Playground,
-  type PlaygroundCore,
-  type PlaygroundCoreSnapshot,
+  type PlaygroundModel,
+  type Model,
+  type ModelSnapshot,
   type PlaygroundOptions,
   type PlaygroundSnapshot,
   type PlaygroundState,
@@ -174,9 +174,9 @@ export type {
   InputKeys,
   InputKind,
   InputValues,
+  CoreKeys,
   LspKeys,
   MarksKeys,
-  ModelSnapshot,
   SessionKeys,
   SessionLost,
   SessionState,
@@ -204,7 +204,7 @@ export {
   steps as stepsFeature,
 } from "./features/steps.ts";
 export { type StorageApi, storage as storageFeature } from "./features/stored.ts";
-export { type CoreSnapshot, createModel, type Model } from "./model/model.ts";
+export { createModel } from "./model/model.ts";
 export { addStyleSheet, setDefaultStyles } from "./styles.ts";
 export {
   browserStorage,

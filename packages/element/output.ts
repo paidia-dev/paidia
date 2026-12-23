@@ -9,7 +9,7 @@
  * D191), through a view of its own (`view/items-view.ts`).
  */
 import { refreshStyles } from "../core/styles.ts";
-import type { Playground as Model } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
 import type { Item } from "../protocol/outputs.ts";
 import type { ArrangedPane } from "../view/arranged.ts";
@@ -150,7 +150,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
   }
 
   /** Shows what the page gave, with `model` for its buttons and links if there is one. */
-  #bindGiven(model: Model | undefined): void {
+  #bindGiven(model: PlaygroundModel | undefined): void {
     if (this.#items && model === this.bound) {
       this.#drawGiven();
       return;
@@ -208,10 +208,10 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
   }
 
   /** The model whose package is not known yet. */
-  #waiting: { model: Model; stop: () => void } | undefined;
+  #waiting: { model: PlaygroundModel; stop: () => void } | undefined;
 
   /** Binds again once `model` knows its package; nothing when no model is waited for. */
-  #awaitPackage(model: Model | undefined): void {
+  #awaitPackage(model: PlaygroundModel | undefined): void {
     if (this.#waiting?.model === model) return;
     this.#waiting?.stop();
     this.#waiting = undefined;
@@ -223,7 +223,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
   }
 
   /** This element is a place where `model` may ask, and no longer one for another. */
-  #join(model: Model | undefined): void {
+  #join(model: PlaygroundModel | undefined): void {
     if (this.#place?.of.pg === model) return;
     this.#place?.leave();
     this.#place = undefined;
@@ -297,7 +297,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
   }
 
   /** The toolbar's place, and the toolbar in it: a module of its own, loaded when the output has one. */
-  #drawToolbar(pg: Model, pane: Pane): void {
+  #drawToolbar(pg: PlaygroundModel, pane: Pane): void {
     // Only the loaded package says which outputs it has: until then the place is kept.
     const subject = pg.language && this.#subject;
     if (subject?.outputs.length === 0) this.#toolbarPlace.remove();
@@ -318,7 +318,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
     }
   }
 
-  #sync(pg: Model, pane: Pane): void {
+  #sync(pg: PlaygroundModel, pane: Pane): void {
     const { outputs = [], status } = this.#subject ?? {};
     const all = outputs.map((id) => pg.output(id));
     const wanted: string[] = ["bound", status?.() ?? all[0]?.status ?? "idle"];

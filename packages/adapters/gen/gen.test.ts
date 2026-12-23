@@ -62,7 +62,7 @@ describe("files printed from the elements' API (docs/plan.md D87)", () => {
     const row = { type: "string", live: "view" } as const;
     expect(() => attributeType({ ...row, type: "date" } as never)).toThrow("date");
     expect(() => liveSentence({ ...row, live: "later" } as never)).toThrow("later");
-    expect(() => tsType("Playground | Widget", newImports())).toThrow("Widget");
+    expect(() => tsType("PlaygroundModel | Widget", newImports())).toThrow("Widget");
   });
 
   test("editor data names every element and attribute, and offers a row's words", () => {

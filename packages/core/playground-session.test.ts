@@ -11,8 +11,7 @@ import { readerToken } from "../kernel/node.ts";
 import { echoServer, fake, type Handler } from "./lsp-fake.ts";
 import type { EditorAdapter } from "./editor.ts";
 import type { ServerSide } from "./features/lsp.editor.ts";
-import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
-import type { Model } from "./model/model.ts";
+import { createPlayground, type PlaygroundModel, type PlaygroundOptions } from "./facade.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 
 // The kernel's connection runs for real, over each rig's registry (by scope): the session
@@ -93,7 +92,7 @@ function rig(
   channel: Channel,
   manifest: Manifest,
   options: Partial<PlaygroundOptions> = {},
-): { pg: Playground; engine: Engine } {
+): { pg: PlaygroundModel; engine: Engine } {
   const engine = new Engine(channel);
   const language = fakeLanguage({ manifest, engine });
   const scope = `rig-${++rigs}`;
@@ -178,7 +177,7 @@ describe("the model on the session, over the echo package", () => {
     const echo = await echoServer();
     cleanups.push(() => echo.terminate());
     const { pg } = rig(echo.channel, echo.manifest, { code: "fine" });
-    (pg as unknown as Model).use({
+    pg.use({
       name: "acme.after",
       install: (host) => {
         host.document.contribute(() => ({
@@ -259,7 +258,7 @@ describe("the model's edits from the server", () => {
       cleanups.push(() => pg.dispose());
       return pg;
     });
-    const [pa, pb] = [a as Playground, b as Playground];
+    const [pa, pb] = [a as PlaygroundModel, b as PlaygroundModel];
     await Promise.all([pa.ready, pb.ready]);
     // Another's change makes B's text foreign; the reader never pressed for it, so its open is held back.
     pb.applyChanges([{ from: 0, to: 0, insert: "x" }]);

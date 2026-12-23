@@ -3,7 +3,7 @@ audience: sites
 kind: breaking
 ---
 
-A `Playground` reaches a feature's methods only through `feature(name)`:
+A playground reaches a feature's methods only through `feature(name)`:
 `(await pg.feature("lsp")).hover(at)` for the queries, `feature("marks")` for `mark()` and
 `link()`, `feature("diff")`, `feature("examples")`, `feature("storage")`, `feature("share")` and
 `feature("remote")` for the rest. `pg.diagnostics`, `capabilities`, `marked`, `linked`, `hovered`

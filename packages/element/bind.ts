@@ -4,22 +4,22 @@
  * `for`, an id in the view's own root. A `<paidia-playground>` announces its
  * model when it makes or drops one, and every view re-binds.
  */
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import { isModel } from "./early.ts";
 import { wake } from "./shell.ts";
 
-const models = new WeakMap<Element, Playground>();
+const models = new WeakMap<Element, PlaygroundModel>();
 const views = new Set<() => void>();
 
 /** A `<paidia-playground>` made, replaced or dropped its model. */
-export function announce(element: Element, model: Playground | undefined): void {
+export function announce(element: Element, model: PlaygroundModel | undefined): void {
   if (model) models.set(element, model);
   else models.delete(element);
   for (const rebind of [...views]) rebind();
 }
 
 /** The model of a `<paidia-playground>`, once it has one. */
-export function modelOf(element: Element): Playground | undefined {
+export function modelOf(element: Element): PlaygroundModel | undefined {
   return models.get(element);
 }
 
@@ -37,7 +37,7 @@ export function resolveTarget(
   view: HTMLElement,
   explicit: unknown,
   forId: string | null,
-): Playground | undefined {
+): PlaygroundModel | undefined {
   if (isModel(explicit)) return explicit;
   if (explicit instanceof Element) {
     // A view shown loads the playground it shows (D110).

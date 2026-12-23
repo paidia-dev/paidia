@@ -8,7 +8,7 @@ import * as Y from "yjs";
 import type { EngineState } from "../kernel/engine.ts";
 import type { Manifest } from "../protocol/index.ts";
 import { applyTextChanges, diffText } from "./changes.ts";
-import { createPlayground, type Playground } from "./facade.ts";
+import { createPlayground, type PlaygroundModel } from "./facade.ts";
 import { foreignTexts } from "./foreign-texts.ts";
 import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 import { bindShared, type SharedParts } from "./shared.ts";
@@ -80,7 +80,7 @@ class FakeEngine {
 }
 
 let pages = 0;
-const open: Playground[] = [];
+const open: PlaygroundModel[] = [];
 /** A page: its document, its engine and its playground, whose own code is `code`. */
 async function page(code = "own()", options: object = {}) {
   const doc = new Y.Doc();

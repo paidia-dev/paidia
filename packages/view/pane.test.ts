@@ -4,7 +4,7 @@
  * over a stand-in of the DOM: a tree of nodes with attributes. The browser specs draw whole panes.
  */
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import { createTranslator } from "../core/i18n.ts";
 import { configure } from "../kernel/index.ts";
 import type { Item } from "../protocol/index.ts";
@@ -95,7 +95,7 @@ function rig() {
     state: { stale: [], engine: "ready" },
     progressOf: () => ({ since: status === "running" ? since : undefined }),
     snapshot: { degraded: [], variant: undefined },
-  } as unknown as Playground;
+  } as unknown as PlaygroundModel;
   return {
     /** A new pane, as when its tab is selected, with the page's copy: whether that shows, and the pane's words. */
     open(only: Partial<Pick<PaneOptions, "chrome" | "items" | "timed" | "translator">> = {}) {

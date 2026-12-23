@@ -5,7 +5,7 @@
  * between them with the snapshot's `firstLine`, the line where the reader's code started in the
  * document the items came from.
  */
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { MarksApi } from "../core/features/marks.ts";
 import { rangeHas, rangesOverlap } from "../core/ranges.ts";
 import type { CodeRange } from "../data/snapshot.ts";
@@ -37,7 +37,7 @@ export interface Linker {
  * document. What is linked, marked and hovered is the `marks` feature's (D90): the first item that
  * reads or links ranges asks for it, so a page whose items have none never loads it.
  */
-export function linkerFor(pg: Playground, firstLine: () => number | undefined): Linker {
+export function linkerFor(pg: PlaygroundModel, firstLine: () => number | undefined): Linker {
   const base = (): number => firstLine() ?? pg.firstLine;
   const toDoc = (r: CodeRange): Range => ({
     start: { line: r.start.line + base(), character: r.start.character },

@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CodeRange } from "../../data/snapshot.ts";
 import { controlOf, keyPresser } from "../editor/keys.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 import { NO_CAPABILITIES } from "../queries/capabilities.ts";
 import { keyOf, loadControl } from "./control.ts";
 import type { ControlSnapshot } from "./control.ts";
@@ -49,7 +49,7 @@ function playground(stepping = true) {
     snapshot: { language: { steps: stepping } },
     selection: { from: 3, to: 7 } as CodeRange,
     feature,
-  } as unknown as PlaygroundCore;
+  } as unknown as Model;
   return { pg, steps, feature };
 }
 

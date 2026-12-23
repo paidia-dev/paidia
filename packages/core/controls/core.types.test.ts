@@ -1,13 +1,13 @@
 /**
- * What a control's press gets (docs/plan.md D116, D138): `PlaygroundCore`, which a model from
- * `createModel()` and a `Playground` both are; what a press may say back (D143). `tsc` checks
+ * What a control's press gets (docs/plan.md D116, D138): `Model`, which a model from
+ * `createModel()` and a `PlaygroundModel` both are; what a press may say back (D143). `tsc` checks
  * this file (`lint`); the functions below are never run.
  */
 import { describe, expectTypeOf, it } from "vitest";
-import type { Playground, PlaygroundCore, PlaygroundCoreSnapshot } from "../facade.ts";
+import type { PlaygroundModel, Model, ModelSnapshot } from "../facade.ts";
 import { type MessageKey, type RegisteredKey, registerMessages } from "../i18n.ts";
-import type { Model } from "../model/model.ts";
 import type { DiffKeys, LspKeys } from "../model/types.ts";
+import type { createModel } from "../model/model.ts";
 import {
   type ACKNOWLEDGED_MS,
   type Acknowledgement,
@@ -19,11 +19,11 @@ import {
   pressControl,
 } from "./index.ts";
 
-describe("PlaygroundCore", () => {
+describe("Model", () => {
   it("is what a model and a playground both are, and what a press gets", () => {
-    expectTypeOf<Model>().toMatchTypeOf<PlaygroundCore>();
-    expectTypeOf<Playground>().toMatchTypeOf<PlaygroundCore>();
-    expectTypeOf<Parameters<NonNullable<Control["press"]>>[0]>().toEqualTypeOf<PlaygroundCore>();
+    expectTypeOf<ReturnType<typeof createModel>>().toEqualTypeOf<Model>();
+    expectTypeOf<PlaygroundModel>().toMatchTypeOf<Model>();
+    expectTypeOf<Parameters<NonNullable<Control["press"]>>[0]>().toEqualTypeOf<Model>();
     const bare = (model: Model, event: Event) => {
       control(model, "run");
       return pressControl(model, "run", event);
@@ -32,16 +32,14 @@ describe("PlaygroundCore", () => {
   });
 
   it("reaches a feature's methods through feature(), and its snapshot keys may be missing", () => {
-    const press = async (pg: PlaygroundCore) => {
+    const press = async (pg: Model) => {
       // @ts-expect-error a feature's method is the playground's, not the core's.
       await pg.format();
       await (await pg.feature("lsp")).format();
     };
     expectTypeOf(press).returns.resolves.toBeVoid();
-    expectTypeOf<PlaygroundCoreSnapshot["pinned"]>().toEqualTypeOf<
-      DiffKeys["pinned"] | undefined
-    >();
-    expectTypeOf<PlaygroundCoreSnapshot["capabilities"]>().toEqualTypeOf<
+    expectTypeOf<ModelSnapshot["pinned"]>().toEqualTypeOf<DiffKeys["pinned"] | undefined>();
+    expectTypeOf<ModelSnapshot["capabilities"]>().toEqualTypeOf<
       LspKeys["capabilities"] | undefined
     >();
   });
@@ -83,7 +81,7 @@ describe("a press's acknowledgement", () => {
       MessageKey | RegisteredKey | undefined
     >();
     expectTypeOf<Acknowledgement["said"]>().toEqualTypeOf<MessageKey | RegisteredKey>();
-    expectTypeOf(acknowledgement).parameter(0).toEqualTypeOf<PlaygroundCore>();
+    expectTypeOf(acknowledgement).parameter(0).toEqualTypeOf<Model>();
     expectTypeOf(acknowledgement).returns.toEqualTypeOf<Acknowledgement | undefined>();
     expectTypeOf(onAcknowledgement).parameter(1).toEqualTypeOf<() => void>();
     expectTypeOf(onAcknowledgement).returns.toEqualTypeOf<() => void>();

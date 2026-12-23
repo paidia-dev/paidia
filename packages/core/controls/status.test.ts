@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createTranslator } from "../i18n.ts";
-import type { Playground } from "../facade.ts";
+import type { PlaygroundModel } from "../facade.ts";
 import { outputActivity, playgroundActivity, playgroundFailure } from "./status.ts";
 
 const t = createTranslator("en");
@@ -13,7 +13,13 @@ interface Fake {
   usesError?: { code: string; message: string };
 }
 /** Just enough of a playground for the status functions. */
-function fake({ state = {}, status = "idle", error, since, usesError }: Fake = {}): Playground {
+function fake({
+  state = {},
+  status = "idle",
+  error,
+  since,
+  usesError,
+}: Fake = {}): PlaygroundModel {
   return {
     state: { package: "loaded", engine: "ready", server: "none", running: [], ...state },
     language: { name: "Echo" },
@@ -21,7 +27,7 @@ function fake({ state = {}, status = "idle", error, since, usesError }: Fake = {
     outputs: [{ id: "run", triggers: ["run"] }],
     output: () => ({ status, items: [], ...(error ? { error } : {}) }),
     progressOf: () => (since === undefined ? {} : { since }),
-  } as unknown as Playground;
+  } as unknown as PlaygroundModel;
 }
 
 describe("the toolbar's activity", () => {

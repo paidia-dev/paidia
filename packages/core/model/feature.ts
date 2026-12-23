@@ -33,7 +33,7 @@ import type { TextChange } from "../changes.ts";
 import type { EditorFeature } from "../editor.ts";
 import type { Provenance } from "../storage.ts";
 import type { PlaygroundEvents } from "./events.ts";
-import type { Model } from "./model.ts";
+import type { Model } from "../facade.ts";
 import type { PlaygroundOptions, RunOptions } from "./types.ts";
 
 /** Undoes what a hook registered. */

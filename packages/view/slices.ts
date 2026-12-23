@@ -6,14 +6,14 @@
  * No DOM: the picks are tested on their own (`watch.test.ts`).
  */
 import { controlSnapshot, type ViewFacts } from "../core/controls/index.ts";
-import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
+import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
 import type { FixedPart, LanguageInfo } from "../core/model/types.ts";
 import type { Token } from "../core/highlight.ts";
 import type { Titled } from "../protocol/index.ts";
 
 /** The toolbar: the package's name, the cells it uses, the fallback note, and what its controls read. */
 export const toolbarSlice =
-  (pg: Playground, facts: () => ViewFacts) => (s: PlaygroundSnapshot) => ({
+  (pg: PlaygroundModel, facts: () => ViewFacts) => (s: PlaygroundSnapshot) => ({
     name: s.language?.name ?? "",
     examples: s.language?.examples,
     uses: s.uses,
@@ -49,7 +49,7 @@ export interface CodeSlice {
  */
 export const codeSlice =
   (
-    pg: Playground,
+    pg: PlaygroundModel,
     coloured: () => { code: string; tokens: readonly Token[] } | undefined,
   ): ((s: PlaygroundSnapshot) => CodeSlice | undefined) =>
   (s) => {

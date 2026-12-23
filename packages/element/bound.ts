@@ -4,7 +4,7 @@
  * again whenever a `<paidia-playground>` makes or drops a model; `playground-bind` when the model
  * shown changes; the `messages` property. Each view draws the model its own way.
  */
-import type { Playground as Model } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import { resolveTarget, watchModels } from "./bind.ts";
 import { fire, messagesOf } from "./common.ts";
@@ -13,12 +13,12 @@ export abstract class BoundView {
   protected readonly host: HTMLElement;
   protected readonly states: Set<string> | undefined;
   /** The model shown; undefined while none is found. */
-  protected bound: Model | undefined;
+  protected bound: PlaygroundModel | undefined;
   /** The `messages` property, checked. */
   protected overrides: MessageOverrides | undefined;
   #explicit: unknown;
   /** The model `playground-bind` last named: a view made again for it names it no second time. */
-  #announced: Model | undefined;
+  #announced: PlaygroundModel | undefined;
   #stopWatching: (() => void) | undefined;
 
   constructor(host: HTMLElement, states: Set<string> | undefined) {
@@ -39,12 +39,12 @@ export abstract class BoundView {
   }
 
   /** The model the view is for: its `playground` value, else the one `for` names in its root. */
-  protected target(): Model | undefined {
+  protected target(): PlaygroundModel | undefined {
     return resolveTarget(this.host, this.#explicit, this.host.getAttribute("for"));
   }
 
   /** `playground-bind`, when the model shown is another than the one last named. */
-  protected announce(model: Model | undefined): void {
+  protected announce(model: PlaygroundModel | undefined): void {
     if (model === this.#announced) return;
     this.#announced = model;
     fire(this.host, "playground-bind", { playground: model ?? null });
@@ -69,7 +69,7 @@ export abstract class BoundView {
 
   moved(): void {}
 
-  get playground(): Model | undefined {
+  get playground(): PlaygroundModel | undefined {
     return this.bound;
   }
 

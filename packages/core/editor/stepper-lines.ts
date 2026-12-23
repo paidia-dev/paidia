@@ -8,13 +8,12 @@
  * - Escape stays the field's (D120): on these rungs the reader leaves stepping with the controls.
  */
 import type { CodeLines, Disposer, FeatureHost, LinesContext } from "../model/feature.ts";
-import type { ModelSnapshot, StepsKeys } from "../model/types.ts";
+import type { CoreKeys, StepsKeys } from "../model/types.ts";
 import { addDefaultSheet, sheetOf } from "../styles.ts";
 import css from "./stepper.css?raw";
 
 /** The `steps` feature's keys of the snapshot: there once it is installed (D117), as its parts are. */
-export const stepsOf = (snapshot: ModelSnapshot): StepsKeys =>
-  snapshot as ModelSnapshot & StepsKeys;
+export const stepsOf = (snapshot: CoreKeys): StepsKeys => snapshot as CoreKeys & StepsKeys;
 
 let sheet: CSSStyleSheet | undefined;
 

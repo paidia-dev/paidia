@@ -10,6 +10,7 @@
  */
 import { dependencyOrder } from "../data/chain.ts";
 import { PlaygroundError } from "../protocol/index.ts";
+import type { Model } from "./facade.ts";
 
 /** What a cell shows of the cells it builds on. */
 export interface Use {
@@ -38,6 +39,9 @@ export interface Cell {
 
 /** The key under which a model gives itself, past a proxy. */
 export const CELL: unique symbol = Symbol("paidia.cell");
+
+/** The cell that a model of the core is, past a proxy. */
+export const cellOf = (model: Model): Cell => (model as Model & Cell)[CELL];
 
 /** The cells of one root: ids to cells. */
 export class Cells {

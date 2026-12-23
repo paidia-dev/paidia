@@ -16,7 +16,8 @@ import { type CorePort, coreFeature } from "./core-port.ts";
 import type { Feature, FeatureHost, RunServeContext } from "./feature.ts";
 import { lsp } from "../features/lsp.ts";
 import { remote } from "../features/remote.ts";
-import { createModel, type Model } from "./model.ts";
+import type { Model } from "../facade.ts";
+import { createModel, type ModelCore } from "./model.ts";
 import { textSince } from "./since.ts";
 import type { MarksKeys, PlaygroundOptions } from "./types.ts";
 
@@ -1035,7 +1036,7 @@ describe("a session's name (D145)", () => {
     expect(() => createModel({ language: "toy", variant: "eval" } as never)).toThrow(TypeError);
     const model = modelOf();
     expect(() => model.update({ session: "nb:foreign" })).toThrow(TypeError);
-    expect(model.session).toBeUndefined();
+    expect((model as ModelCore).session).toBeUndefined();
   });
 
   it("is never a feature's, nor what `Object.prototype` holds", async () => {

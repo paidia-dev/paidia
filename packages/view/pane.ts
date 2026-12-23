@@ -27,7 +27,7 @@
  */
 import { failureText, playgroundStatus, runningStatus } from "../core/controls/index.ts";
 import type { Translator } from "../core/i18n.ts";
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
 import { settings } from "../kernel/index.ts";
 import type { Item } from "../protocol/index.ts";
@@ -37,7 +37,7 @@ import { type Linker, linkerFor } from "./linker.ts";
 import { type AskPlace, createRegions, regionContext } from "./regions.ts";
 
 export interface PaneOptions {
-  pg: Playground;
+  pg: PlaygroundModel;
   output: string;
   translator(): Translator;
   role?: string;
@@ -70,8 +70,8 @@ export interface Pane {
 }
 
 /** The outputs that ran in the page, by playground: a pane is made anew each time its tab is selected. */
-const ranIn = new WeakMap<Playground, Set<string>>();
-export const hasRun = (pg: Playground, output: string): boolean =>
+const ranIn = new WeakMap<PlaygroundModel, Set<string>>();
+export const hasRun = (pg: PlaygroundModel, output: string): boolean =>
   ranIn.get(pg)?.has(output) === true;
 
 /** How long a run goes on before its pane says so in words, in ms (docs/plan.md D188). */

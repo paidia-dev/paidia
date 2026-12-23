@@ -229,7 +229,7 @@ export const storage = coreFeature({
 
     /** The reader's program as it is now. */
     const program = (): Program => ({
-      language: model.languageId ?? options.language,
+      language: model.language?.id ?? options.language,
       files: [{ name: "main", text: model.code }],
       input: model.installed("input")?.carried(),
       // Foreign text stays foreign through the reader's edits, also across a visit (D115).

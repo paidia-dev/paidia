@@ -4,7 +4,7 @@
  */
 import { dedent, lineFeeds } from "../core/dedent.ts";
 import type { Token } from "../core/highlight.ts";
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { Live } from "../core/model/types.ts";
 import { SHOWN_PARTS, type ShownPart } from "../data/attributes.ts";
 import type { SiblingFile } from "../data/notes.ts";
@@ -202,11 +202,11 @@ export function storageOf(value: string | null): "none" | "local" | "session" | 
 }
 
 /** Whether a value is a playground model. */
-export function isModel(value: unknown): value is Playground {
+export function isModel(value: unknown): value is PlaygroundModel {
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof (value as Playground).subscribe === "function" &&
-    typeof (value as Playground).run === "function"
+    typeof (value as PlaygroundModel).subscribe === "function" &&
+    typeof (value as PlaygroundModel).run === "function"
   );
 }

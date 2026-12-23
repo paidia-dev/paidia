@@ -14,7 +14,7 @@
  * none downloads nothing of it. An editor takes what the dependencies contribute a moment after
  * their last change, and a run at once: the model does that for every contribution.
  */
-import { type Cell, CELL, cellsOf, chainOf, type Use, usesOf } from "../cells.ts";
+import { type Cell, CELL, cellOf, cellsOf, chainOf, type Use, usesOf } from "../cells.ts";
 import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import { textSince } from "../model/since.ts";
@@ -52,7 +52,7 @@ export const cells = coreFeature({
     const model = host.model;
     const registry = host.options().cells ?? cellsOf();
     /** This model as the other cells read it. */
-    const self = model[CELL];
+    const self = cellOf(model);
     let offUses: (() => void)[] = [];
     /** What the dependencies contributed when last looked at; a change in it is a change of this cell. */
     let key = "";

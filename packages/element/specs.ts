@@ -8,7 +8,7 @@
 import type { MessageOverrides } from "../core/i18n.ts";
 import type {
   Live,
-  Playground as Model,
+  PlaygroundModel,
   PlaygroundOptions,
   RunResult,
   StorageOption,
@@ -65,14 +65,16 @@ import {
 import type { Check, ShellSpec, TypedSpec } from "./shell.ts";
 
 /** A method of the model the element forwards with nothing to return: it runs once the model is there. */
-type Queued<K extends keyof Model> = Model[K] extends (...args: infer A) => unknown
+type Queued<K extends keyof PlaygroundModel> = PlaygroundModel[K] extends (
+  ...args: infer A
+) => unknown
   ? (...args: A) => void
   : never;
 
 /** The members every view element has: the playground it shows, and its own words. */
 export interface BoundMembers {
   /** The model shown; set: a model, a `<paidia-playground>`, or nothing (`for` decides). */
-  get playground(): Model | undefined;
+  get playground(): PlaygroundModel | undefined;
   set playground(value: unknown);
   get messages(): MessageOverrides | undefined;
   set messages(value: unknown);
@@ -111,16 +113,16 @@ export interface PlaygroundMembers {
   set live(value: unknown);
   get storage(): StorageOption;
   set storage(value: unknown);
-  readonly playground: Model | undefined;
+  readonly playground: PlaygroundModel | undefined;
   get messages(): MessageOverrides | undefined;
   set messages(value: unknown);
   get editorExtensions(): PlaygroundOptions["editorExtensions"];
   set editorExtensions(value: unknown);
   get markers(): string | readonly Marker[];
   set markers(value: unknown);
-  readonly ready: Promise<Model>;
-  run: (...args: Parameters<Model["run"]>) => Promise<RunResult>;
-  activate: (...args: Parameters<Model["activate"]>) => Promise<void>;
+  readonly ready: Promise<PlaygroundModel>;
+  run: (...args: Parameters<PlaygroundModel["run"]>) => Promise<RunResult>;
+  activate: (...args: Parameters<PlaygroundModel["activate"]>) => Promise<void>;
   reset: () => Promise<void>;
   stop: Queued<"stop">;
   release: Queued<"release">;

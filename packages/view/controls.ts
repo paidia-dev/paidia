@@ -24,7 +24,7 @@ import {
   pressControl,
   type ViewFacts,
 } from "../core/controls/index.ts";
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { MessageKey, Translator } from "../core/i18n.ts";
 import { prepareEngine } from "../kernel/index.ts";
 import { h, set, setText, turning } from "./dom.ts";
@@ -36,7 +36,7 @@ import { holdPress } from "./press.ts";
  * package is in and only if it has one (the snapshot's `state.remote`). The returned function
  * unregisters it.
  */
-function nameRemoteHost(pg: Playground, element: Element): () => void {
+function nameRemoteHost(pg: PlaygroundModel, element: Element): () => void {
   let off: (() => void) | undefined;
   let gone = false;
   void pg.ready.then(
@@ -61,7 +61,7 @@ export interface ExampleEntry {
 }
 
 export interface ControlEnv {
-  pg: Playground;
+  pg: PlaygroundModel;
   /** The translator now: the language can change. */
   translator(): Translator;
   /** What only the view knows (`readOnly`, `examples`, `output`, `notice`, `title`). */
@@ -105,7 +105,7 @@ interface StandIn {
   label: MessageKey;
   /** Its name and tooltip. */
   words: MessageKey;
-  applies(pg: Playground): boolean;
+  applies(pg: PlaygroundModel): boolean;
 }
 
 /**

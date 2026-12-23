@@ -52,7 +52,7 @@ import type { TextChange } from "../changes.ts";
 import { codeRangeOf, firstLineOf, toCodeRange as toCode } from "../code-range.ts";
 import { lineFeeds } from "../dedent.ts";
 import type { EditorAdapter, EditorFactory, Keymap } from "../editor.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 import { foreignTexts } from "../foreign-texts.ts";
 import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
@@ -113,14 +113,7 @@ import type { Parts } from "./parts.ts";
 import { activate, connectEngine, language, preload, SessionState, unnameAll } from "./session.ts";
 import { trackSince } from "./since.ts";
 import { chooseLanguage, speak } from "./speech.ts";
-import {
-  type CoreSnapshot,
-  publish,
-  refresh,
-  SnapshotState,
-  startSnapshot,
-  touched,
-} from "./state.ts";
+import { publish, refresh, SnapshotState, startSnapshot, touched } from "./state.ts";
 import { TokensState, tokens } from "./tokens.ts";
 import type {
   EditorRung,
@@ -128,6 +121,7 @@ import type {
   Live,
   RunProgress,
   LoadMode,
+  ModelSnapshot,
   Phase,
   PlaygroundOptions,
   PlaygroundState,
@@ -138,9 +132,6 @@ import type {
 } from "./types.ts";
 
 let nextId = 0;
-
-/** What `Model.snapshot`, `getSnapshot()` and `select()` give. */
-export type { CoreSnapshot };
 
 /** A `session` option (D145): the page's own name. The colon is the model's, for `:foreign`. */
 const SESSION = SESSION_NAME;
@@ -157,22 +148,23 @@ function checkSession(value: unknown): void {
  * The playground's options as they are now (`FeatureHost.options()`), for the facade: a function,
  * not a member, so no script of the page reads them from the model.
  */
-export let optionsOf: (model: Model) => Readonly<PlaygroundOptions>;
+export let optionsOf: (model: ModelCore) => Readonly<PlaygroundOptions>;
 
-/** What a class built on `Model` installs from the start (`facade.ts`): its features' rows, and its snapshot's empty keys. */
+/** What a class built on `ModelCore` installs from the start (`facade.ts`): its features' rows, and its snapshot's empty keys. */
 export interface Facade {
   readonly rows: readonly LoadableFeature[];
   readonly empty: object;
 }
 
 /**
- * The static method of a class built on `Model` that gives its facade, read at each construction:
+ * The static method of a class built on `ModelCore` that gives its facade, read at each construction:
  * not a constructor parameter, so the model's public face takes its options alone. The core's
  * root does not export the key.
  */
 export const FACADE: unique symbol = Symbol("facade");
 
-export class Model extends EventTarget {
+/** The model: `Model` is its public face (`../facade.ts`), and only `createModel()` and the facade make one. */
+export class ModelCore extends EventTarget implements Model {
   readonly #m: Parts;
 
   constructor(given: PlaygroundOptions) {
@@ -306,13 +298,13 @@ export class Model extends EventTarget {
     this.#m.state.store.subscribe(listener);
 
   /** The same function for the model's life, so `useSyncExternalStore(pg.subscribe, pg.getSnapshot)` works. */
-  readonly getSnapshot = (): CoreSnapshot => this.#m.state.store.get();
+  readonly getSnapshot = (): ModelSnapshot => this.#m.state.store.get();
 
-  get snapshot(): CoreSnapshot {
+  get snapshot(): ModelSnapshot {
     return this.#m.state.store.get();
   }
 
-  select<T>(pick: (snapshot: CoreSnapshot) => T): Selection<T> {
+  select<T>(pick: (snapshot: ModelSnapshot) => T): Selection<T> {
     return this.#m.state.store.select(pick);
   }
 
@@ -403,7 +395,7 @@ export class Model extends EventTarget {
     return this.#m.session.conn?.package.manifest.id;
   }
 
-  get dependsOn(): readonly (PlaygroundCore | string)[] {
+  get dependsOn(): readonly (Model | string)[] {
     return this.#m.document.declared;
   }
 
@@ -412,7 +404,7 @@ export class Model extends EventTarget {
     return this.#m.options.session;
   }
 
-  set dependsOn(value: readonly (PlaygroundCore | string)[]) {
+  set dependsOn(value: readonly (Model | string)[]) {
     this.#m.document.declared = [...value];
     // The cells it builds on are what the `cells` feature follows.
     touched(this.#m);
@@ -643,7 +635,7 @@ export class Model extends EventTarget {
   /**
    * The editor goes into `host`; `defer` only says where, and it loads when first needed. `lines`
    * are those of the static code the page shows in `host` on `none` (D152), and `page` is where the
-   * playground is in the page (D205), as `Playground.attach`.
+   * playground is in the page (D205), as `Model.attach`.
    */
   attach(
     host: HTMLElement,
@@ -757,8 +749,8 @@ export class Model extends EventTarget {
 }
 
 if (typeof Symbol.dispose === "symbol")
-  Object.defineProperty(Model.prototype, Symbol.dispose, {
-    value(this: Model) {
+  Object.defineProperty(ModelCore.prototype, Symbol.dispose, {
+    value(this: ModelCore) {
       this.dispose();
     },
     configurable: true,
@@ -767,5 +759,5 @@ if (typeof Symbol.dispose === "symbol")
 
 /** Makes the model core: no feature is installed (`use()` installs one, D117). */
 export function createModel(options: PlaygroundOptions): Model {
-  return new Model(options);
+  return new ModelCore(options);
 }

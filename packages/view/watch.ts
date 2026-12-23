@@ -10,7 +10,7 @@
  * may also read what the snapshot does not carry and the model notifies about (the code's
  * tokens, which arrive with the highlighter).
  */
-import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
+import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
 import { share } from "../core/store.ts";
 
 /** Stops what made it. */
@@ -18,7 +18,7 @@ export type Disposer = () => void;
 
 /** Draws `pick`'s slice of `pg` with `apply`: now, then at each change of the slice. */
 export function watch<T>(
-  pg: Playground,
+  pg: PlaygroundModel,
   pick: (snapshot: PlaygroundSnapshot) => T,
   apply: (value: T) => void,
 ): Disposer {

@@ -12,8 +12,7 @@ import { paidiaControl, paidiaOutput, paidiaPlayground, paidiaTabs } from "../..
 
 /** A name of the API's documented types, the type it is, and where it comes from (a path from `packages/element/generated/`; none: printed in `elements.ts` itself). */
 const TYPES: Record<string, { name: string; from?: string }> = {
-  // The model's type; `Playground` is also the name of the wrappers' component.
-  Playground: { name: "PlaygroundModel", from: "../../core/index.ts" },
+  PlaygroundModel: { name: "PlaygroundModel", from: "../../core/index.ts" },
   PlaygroundState: { name: "PlaygroundState", from: "../../core/index.ts" },
   Diagnostic: { name: "Diagnostic", from: "../../core/index.ts" },
   Hover: { name: "Hover", from: "../../core/index.ts" },
@@ -84,9 +83,7 @@ export function importLines(imports: Imports, prefix: (path: string) => string):
   return [...imports.map]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([from, names]) => {
-      const list = [...names]
-        .sort()
-        .map((n) => (n === "PlaygroundModel" ? `Playground as ${n}` : n));
+      const list = [...names].sort();
       return `import type { ${list.join(", ")} } from "${prefix(from)}";`;
     })
     .join("\n");

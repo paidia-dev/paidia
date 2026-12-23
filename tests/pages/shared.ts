@@ -11,7 +11,7 @@ import * as Y from "yjs";
 import {
   configure,
   createPlayground,
-  type Playground,
+  type PlaygroundModel,
   type PlaygroundOptions,
 } from "../../packages/core/index.ts";
 import { bindShared } from "../../packages/core/shared.ts";
@@ -86,14 +86,14 @@ const extension = [
 const append = (view: EditorView, insert: string) =>
   view.dispatch({ changes: { from: view.state.doc.length, insert } });
 
-const made = new Map<string, { pg: Playground; theirs: Y.Doc; ran: string[] }>();
+const made = new Map<string, { pg: PlaygroundModel; theirs: Y.Doc; ran: string[] }>();
 
 /** Draws a playground in `#<id>`; `theirs` is the document that `write()` writes in. */
 async function draw(
   id: string,
   theirs: Y.Doc,
   options: Omit<PlaygroundOptions, "language">,
-): Promise<Playground> {
+): Promise<PlaygroundModel> {
   const pg = createPlayground({ language: "echo", ...options });
   const element = document.createElement("div");
   element.id = id;

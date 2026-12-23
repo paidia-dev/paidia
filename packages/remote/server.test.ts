@@ -9,7 +9,7 @@ import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { writeEngine } from "../build/engines.ts";
 import { checkPackage, report } from "../conformance/kit.ts";
 import { playgroundStatus } from "../core/controls/status.ts";
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import { createTranslator } from "../core/i18n.ts";
 import {
   type Before,
@@ -530,7 +530,7 @@ describe("limits", () => {
     // The page says the number as it comes: the only one who waits is first in the line.
     const page = {
       state: { package: "loaded", remote: { host: "h", status: "queued", queued: waiting.queued } },
-    } as unknown as Playground;
+    } as unknown as PlaygroundModel;
     expect(playgroundStatus(page, createTranslator("en"))).toContain("place 1");
     first.ws.close(1000);
     await first.closed;

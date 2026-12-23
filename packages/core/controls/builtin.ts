@@ -7,7 +7,7 @@
  * code is editable.
  */
 import { freeze } from "../../protocol/freeze.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 import { prefer } from "../preferences.ts";
 import { runOutputs as playgroundRuns } from "../runs.ts";
 import type { Control, ControlSnapshot, ControlState } from "./control.ts";
@@ -55,7 +55,7 @@ const refreshable = (s: ControlSnapshot) =>
  * a script) is the site's own call, which a foreign document refuses. A press for a name produces
  * every output it stands for, each once (D174).
  */
-const runPress = (pg: PlaygroundCore, event: Event | undefined, s: ControlSnapshot) =>
+const runPress = (pg: Model, event: Event | undefined, s: ControlSnapshot) =>
   // A name that stands for nothing is refused as an output's that is not there.
   pg.run(s.shown?.length ? named(s) : s.output, { by: event ?? "site" });
 
@@ -170,12 +170,12 @@ export interface LazyControl {
   /** The key that presses it (`Control.key`): known before its chunk is, so a keymap loads none. */
   readonly key?: string;
   /** Whether its key presses it in this playground; absent: in every one. Else the key is the editor's. */
-  readonly keyWhen?: (pg: PlaygroundCore) => boolean;
+  readonly keyWhen?: (pg: Model) => boolean;
   readonly load: () => Promise<Control>;
 }
 
 /** Whether the playground's package steps (D95): its manifest says so, before the feature is in. */
-const steps = (pg: PlaygroundCore) => pg.snapshot.language?.steps === true;
+const steps = (pg: Model) => pg.snapshot.language?.steps === true;
 
 /** A row of the table: the definition itself, or a lazy control's row. */
 export type ControlRow = Control | LazyControl;

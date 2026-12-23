@@ -88,6 +88,14 @@ pg.use(lspFeature).hover(0);
 pg.use(storageFeature);
 ```
 
+What `createPlayground()` gives, and an element holds as `playground`, is a `PlaygroundModel`, by that name in
+every package of the framework. It is a `Model`, what `createModel()` gives, with every built-in feature's keys
+in its snapshot from the start. So write a function that takes either with `Model`.
+
+`use(feature)` is on both. In a playground it installs a feature you have at hand, in that one, now. For a
+feature that each playground of a language or with an option should have, and whose code comes only then, register
+it with [`configure({ features })`](#a-sites-own-item-views-controls-and-features).
+
 The features `@paidia/core` exports, each as `<name>Feature` with its API type (`LspApi`, …): `argv`,
 `autorun`, `canvas`, `cells`, `checks`, `degradations`, `diff`, `examples`, `follow`, `hints`, `input`, `input-live`
 (`inputLiveFeature`), `lsp`, `marks`, `notes`, `preload`, `remote`, `session`, `share`, `steps` and
@@ -98,7 +106,7 @@ type-check. A bare model reads an option only once the feature that reads it is 
 (`snapshot.checks`) takes `checksFeature`, `followDelay`
 takes `followFeature`, `preload` takes `preloadFeature`; `features` (the
 site's, by name) is `createPlayground()`'s alone. A bare model's snapshot type has every
-built-in feature's keys as optional (`CoreSnapshot`, the same as `PlaygroundCoreSnapshot`):
+built-in feature's keys as optional (`ModelSnapshot`, beside a playground's `PlaygroundSnapshot`):
 `pg.snapshot.diagnostics` is there once `use(lspFeature)` installed `lsp`, `undefined` before.
 Each is a `Feature<Api>`:
 `use()` takes a feature with `install(host)` alone, and the core's own gets what only it may have

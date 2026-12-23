@@ -10,7 +10,7 @@
  * is said once, above them: one press that fails is one failure. "Press Run" is there once too, and
  * a section with nothing yet takes no room.
  */
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import { addDefaultSheet } from "../core/styles.ts";
 import type { OutputSnapshot } from "../data/snapshot.ts";
@@ -86,7 +86,7 @@ interface Named extends PaneSubject {
 }
 
 /** Reads `names` in `pg`'s package; none: what it shows first. */
-function read(pg: Playground, given: string, translator: () => Translator): Named {
+function read(pg: PlaygroundModel, given: string, translator: () => Translator): Named {
   const declared = () => pg.language ?? { outputs: [] };
   const names = given || (defaultTabs(declared())[0] ?? "");
   const { shown, unknown } = arrange(declared(), namesIn(names));

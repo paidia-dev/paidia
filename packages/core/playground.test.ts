@@ -15,7 +15,7 @@ import { control, loadControl } from "./controls/index.ts";
 import { createTranslator } from "./i18n.ts";
 import type { EngineState } from "../kernel/engine.ts";
 import type * as Reader from "../kernel/reader.ts";
-import { createPlayground, type Playground, type PlaygroundOptions } from "./facade.ts";
+import { createPlayground, type PlaygroundModel, type PlaygroundOptions } from "./facade.ts";
 import { configure } from "../kernel/config.ts";
 import { Timeout } from "../kernel/rpc.ts";
 import { askedBy } from "./runs.ts";
@@ -25,7 +25,7 @@ import { fakeLanguage, fakeRegistry } from "./kernel-fake.ts";
 import { languageFrom } from "./features/node-rig.ts";
 import { FEATURES } from "./features/table.ts";
 import type { FeatureHost } from "./model/feature.ts";
-import { createModel, type Model } from "./model/model.ts";
+import { createModel } from "./model/model.ts";
 
 /** Stands for the reader's press under Node (D115). */
 const reader = readerToken();
@@ -192,7 +192,7 @@ function manifest(extra: Partial<Manifest> = {}): Manifest {
 }
 
 interface Rig {
-  pg: Playground;
+  pg: PlaygroundModel;
   engine: FakeEngine;
   /** How many times the playground told the language the reader agreed to a remote (D93). */
   allowed(): number;
@@ -235,7 +235,7 @@ function rig(options: Partial<PlaygroundOptions> = {}, m: Manifest = manifest())
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 /** An editor the reader types into: `type()` tells the model, `hold()` keeps it in the editor. */
-async function typist(pg: Playground) {
+async function typist(pg: PlaygroundModel) {
   let text = "";
   let told: EditorOptions | undefined;
   const editor: Partial<EditorAdapter> = {
@@ -754,7 +754,7 @@ describe("the model: the editor ladder (D114)", () => {
 describe("the model: stale, live and the table of what runs when", () => {
   it("marks an output stale when the document changes, and only a live snapshot acts", async () => {
     const { pg, engine } = rig();
-    const detail = { current: undefined as never as Parameters<Playground["isLive"]>[0] };
+    const detail = { current: undefined as never as Parameters<PlaygroundModel["isLive"]>[0] };
     pg.addEventListener("playground-items", (e) => {
       if (e.detail.final) detail.current = e.detail;
     });
@@ -862,7 +862,7 @@ describe("the model: stale, live and the table of what runs when", () => {
     async (_end, options, error) => {
       const { pg, engine } = rig({ live: ["lines"], ...options });
       let host!: FeatureHost;
-      (pg as unknown as Model).use({ name: "acme.out", install: (given) => (host = given) });
+      pg.use({ name: "acme.out", install: (given) => (host = given) });
       engine.handler = (_p, _emit, signal) =>
         new Promise((_resolve, reject) => {
           if (error) reject(error);
@@ -1895,7 +1895,7 @@ describe("the model under a polluted Object.prototype (D109)", () => {
     expect(pg.provenance).toBe("foreign");
     pg.code = "mine";
     // A site's feature whose part does not say who wrote it; the facade is the model underneath.
-    (pg as unknown as Model).use({
+    pg.use({
       name: "acme.part",
       install: (host: FeatureHost) =>
         host.document.contribute(() => ({ before: [{ name: "x", code: "evil()" }] })),

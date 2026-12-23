@@ -12,7 +12,7 @@
  * with the reader's event, and a feature's API. No model, no connection, no setting.
  */
 import { loadControl, pressControl } from "../core/controls/index.ts";
-import type { Playground, PlaygroundSnapshot } from "../core/facade.ts";
+import type { PlaygroundModel, PlaygroundSnapshot } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import type { FeatureApis } from "../core/model/feature.ts";
 import type { Asking, InputValues, SessionState } from "../core/model/types.ts";
@@ -53,7 +53,7 @@ export type Question = RemoteQuestion | Asking;
 
 /** A place that may ask the reader something: a playground's own view, or a `<paidia-output>`. */
 export interface AskPlace {
-  readonly pg: Playground;
+  readonly pg: PlaygroundModel;
   /** The element the reader sees there; undefined while it shows no output. */
   shown(): Element | undefined;
   /** Draws its questions again. */
@@ -283,11 +283,11 @@ const sessionChip: RegionRow<SessionState> = {
 export const REGIONS = [files, hints, inputFields, inputLine, remoteNotice, sessionChip] as const;
 
 /** `ViewContext.key` of each playground. */
-const keys = new WeakMap<Playground, object>();
+const keys = new WeakMap<PlaygroundModel, object>();
 
 /** The context of a region of `pg`, speaking with `translator`; `draw`: see `ViewContext`. */
 export function regionContext(
-  pg: Playground,
+  pg: PlaygroundModel,
   translator: () => Translator,
   draw?: (control: string) => DrawnControl,
 ): ViewContext {

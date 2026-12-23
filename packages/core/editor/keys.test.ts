@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { defineControl } from "../controls/control.ts";
-import type { PlaygroundCore } from "../facade.ts";
+import type { Model } from "../facade.ts";
 import { createModel } from "../model/model.ts";
 import { controlOf, keyPresser, strokesOf } from "./keys.ts";
 
@@ -97,7 +97,7 @@ describe("a control's key", () => {
       state: () => ({ label: "P" }),
       press,
     });
-    const pg = { snapshot: {} } as unknown as PlaygroundCore;
+    const pg = { snapshot: {} } as unknown as Model;
     const event = keydown("*", 56, { ctrlKey: true, shiftKey: true });
     const onKey = keyPresser(pg);
     // Under Node the platform is no Mac's: Mod is Ctrl.
@@ -111,7 +111,7 @@ describe("a control's key", () => {
   it("presses a site's control and Run on a model from createModel(), which the press gets", async () => {
     const model = createModel({ language: "echo", code: 'echo "bare"' });
     const run = vi.spyOn(model, "run").mockResolvedValue(undefined as never);
-    const press = vi.fn((pg: PlaygroundCore, event: Event | undefined) => {
+    const press = vi.fn((pg: Model, event: Event | undefined) => {
       pg.run(undefined, { by: event ?? "site" });
     });
     defineControl({ name: "test.bare", key: "Alt-Shift-b", state: () => ({ label: "B" }), press });

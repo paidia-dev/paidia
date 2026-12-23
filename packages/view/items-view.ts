@@ -12,7 +12,7 @@
  * no scope and no playground: the package whose grammar and renderers draw it is the snapshot's
  * `language`, else `language`.
  */
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { MessageOverrides } from "../core/i18n.ts";
 import { type PackageIndex, packageIndex } from "../kernel/index.ts";
 import { type ItemsDetail, type OutputSnapshot, validateSnapshot } from "../data/snapshot.ts";
@@ -27,7 +27,7 @@ export interface ItemsViewProps {
   /** Plain items, when there is no snapshot. */
   items?: readonly unknown[] | undefined;
   /** The playground whose editor the items link to and whose runs their buttons act on. */
-  playground?: Playground | undefined;
+  playground?: PlaygroundModel | undefined;
   /** The output the buttons act on (default: the snapshot's). */
   output?: string | undefined;
   /** The package whose renderers draw the items, when the snapshot names none. */
@@ -72,7 +72,7 @@ export function mountItems(
   let content: { items: Item[]; snapshot?: OutputSnapshot } = { items: [] };
   let checkedFrom: { snapshot: unknown; items: unknown } | undefined;
   let linker: Linker | undefined;
-  let linkerFor_: { pg: Playground; linker: Linker } | undefined;
+  let linkerFor_: { pg: PlaygroundModel; linker: Linker } | undefined;
   const messages = createViewMessages();
   const pane = h("div", { part: "output", role: "group" });
   const root = h("div", { class: "pg pg-pane", part: "root" }, pane);

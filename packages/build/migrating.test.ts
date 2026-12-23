@@ -179,6 +179,10 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "sed -i 's/registry={/packages={/g'": [
     ["<ItemView registry={r} />", "<ItemView packages={r} />"],
   ],
+  "s/\\bPlaygroundCore\\b/Model/g": [["press(pg: PlaygroundCore)", "press(pg: Model)"]],
+  "s/\\bPlaygroundCoreSnapshot\\b/ModelSnapshot/g; s/\\bCoreSnapshot\\b/ModelSnapshot/g": [
+    ["(s: PlaygroundCoreSnapshot, t: CoreSnapshot)", "(s: ModelSnapshot, t: ModelSnapshot)"],
+  ],
   "s/\\bcatalog(/packageIndex(/g": [["catalog(base)", "packageIndex(base)"]],
   "s/\\.catalog\\b/.packages/g": [["pg.catalog", "pg.packages"]],
   "s/\\bCatalogView\\b/PackageIndex/g; s/\\bCatalogEntry\\b/PackageEntry/g": [

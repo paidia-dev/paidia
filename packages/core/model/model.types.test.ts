@@ -3,8 +3,8 @@
  * (`lint`); nothing in it reaches a model at run time.
  */
 import { describe, expectTypeOf, it } from "vitest";
-import type { createPlayground, Playground } from "../facade.ts";
-import type { createModel, Model } from "./model.ts";
+import type { createPlayground, Model, PlaygroundModel } from "../facade.ts";
+import type { createModel } from "./model.ts";
 import type { ControlSnapshot } from "../controls/index.ts";
 import type { EditorAdapter } from "../editor.ts";
 import type { Note, SiblingFile } from "../../data/notes.ts";
@@ -32,14 +32,21 @@ declare module "@paidia/core" {
 }
 
 describe("dependsOn", () => {
+  it("lets a playground take a feature, as a bare model does", () => {
+    const counter = (pg: PlaygroundModel) =>
+      pg.use({ name: "acme.counter", install: () => ({ count: (): number => 1 }) }).count();
+    expectTypeOf(counter).returns.toEqualTypeOf<number>();
+    expectTypeOf<PlaygroundModel["use"]>().toEqualTypeOf<Model["use"]>();
+  });
+
   it("takes a bare model from createModel() as well as a playground and an id", () => {
     type Earlier = NonNullable<PlaygroundOptions["dependsOn"]>[number];
     expectTypeOf<ReturnType<typeof createModel>>().toMatchTypeOf<Earlier>();
-    expectTypeOf<Playground>().toMatchTypeOf<Earlier>();
+    expectTypeOf<PlaygroundModel>().toMatchTypeOf<Earlier>();
     expectTypeOf<string>().toMatchTypeOf<Earlier>();
     // The option, the model's property and the playground's agree.
     expectTypeOf<Model["dependsOn"][number]>().toEqualTypeOf<Earlier>();
-    expectTypeOf<Playground["dependsOn"][number]>().toEqualTypeOf<Earlier>();
+    expectTypeOf<PlaygroundModel["dependsOn"][number]>().toEqualTypeOf<Earlier>();
   });
 });
 
@@ -100,7 +107,7 @@ describe("a Reset that can be undone (D171)", () => {
   it("is a method of both, a key of the snapshot, and what a control reads", () => {
     type Undo = (options?: { by?: By }) => Promise<boolean>;
     expectTypeOf<Model["undoReset"]>().toEqualTypeOf<Undo>();
-    expectTypeOf<Playground["undoReset"]>().toEqualTypeOf<Model["undoReset"]>();
+    expectTypeOf<PlaygroundModel["undoReset"]>().toEqualTypeOf<Model["undoReset"]>();
     expectTypeOf<Model["snapshot"]["canUndoReset"]>().toEqualTypeOf<boolean>();
     expectTypeOf<PlaygroundSnapshot["canUndoReset"]>().toEqualTypeOf<boolean>();
     expectTypeOf<ControlSnapshot["canUndoReset"]>().toEqualTypeOf<boolean | undefined>();
@@ -109,7 +116,7 @@ describe("a Reset that can be undone (D171)", () => {
   it("is apart from the editor's own steps, which an editor may have", () => {
     type History = { readonly undo: boolean; readonly redo: boolean } | undefined;
     expectTypeOf<Model["undo"]>().toEqualTypeOf<() => boolean>();
-    expectTypeOf<Playground["redo"]>().toEqualTypeOf<Model["undo"]>();
+    expectTypeOf<PlaygroundModel["redo"]>().toEqualTypeOf<Model["undo"]>();
     expectTypeOf<Model["snapshot"]["history"]>().toEqualTypeOf<History>();
     expectTypeOf<Pick<EditorAdapter, "history">>().toMatchTypeOf<{ readonly history?: object }>();
   });
@@ -139,7 +146,7 @@ describe("a script's playground (D152)", () => {
         after: "assert (f 1 = 2)",
         files: [{ name: "lib.ml", text: "let f x = x" }],
       });
-    expectTypeOf(make).returns.toEqualTypeOf<Playground>();
+    expectTypeOf(make).returns.toEqualTypeOf<PlaygroundModel>();
     expectTypeOf<PlaygroundOptions["features"]>().toEqualTypeOf<readonly string[] | undefined>();
   });
 
@@ -154,18 +161,18 @@ describe("a script's playground (D152)", () => {
   });
 
   it("hands the core the static code's lines on none; it makes the CodeLines (D152)", () => {
-    const show = (pg: Playground, host: HTMLElement, pre: HTMLElement) =>
+    const show = (pg: PlaygroundModel, host: HTMLElement, pre: HTMLElement) =>
       pg.attach(host, {
         defer: true,
         lines: { elements: () => [...pre.children] as HTMLElement[], onDraw: () => () => {} },
       });
     expectTypeOf(show).returns.toEqualTypeOf<Promise<void>>();
-    expectTypeOf<NonNullable<Parameters<Playground["attach"]>[1]>["lines"]>().toEqualTypeOf<
+    expectTypeOf<NonNullable<Parameters<PlaygroundModel["attach"]>[1]>["lines"]>().toEqualTypeOf<
       StaticLines | undefined
     >();
     // A bare model takes them as the playground does.
     expectTypeOf<Parameters<Model["attach"]>[1]>().toEqualTypeOf<
-      Parameters<Playground["attach"]>[1]
+      Parameters<PlaygroundModel["attach"]>[1]
     >();
     // A site's own editor supplies none: the core makes them from its own field.
     expectTypeOf<EditorAdapter>().not.toHaveProperty("lines");

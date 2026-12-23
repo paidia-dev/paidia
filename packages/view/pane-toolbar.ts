@@ -6,7 +6,7 @@
  * several outputs has the same one toolbar for all it shows (D174).
  */
 import { NO_ACTIVITY, onAcknowledgement, outputActivity } from "../core/controls/index.ts";
-import type { Playground } from "../core/facade.ts";
+import type { PlaygroundModel } from "../core/facade.ts";
 import type { Translator } from "../core/i18n.ts";
 import { type DrawnControl, drawControl, passFocus } from "./controls.ts";
 import { type Entry, h, keyedList, setText } from "./dom.ts";
@@ -30,7 +30,7 @@ export interface PaneSubject {
 }
 
 export function createPaneToolbar(
-  pg: Playground,
+  pg: PlaygroundModel,
   subject: PaneSubject,
   translator: () => Translator,
 ): PaneToolbar {
