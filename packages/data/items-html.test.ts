@@ -90,6 +90,11 @@ describe("itemsToHtml", () => {
     );
     expect(html).toContain('class="pg-ok"');
     expect(html).toContain('<pre class="pg-verdict-message">m&lt;</pre>');
+    const bad = { name: "adds", ok: false, expected: "4", got: "<0>" };
+    const kind = "application/vnd.playground.verdicts+json";
+    expect(itemsToHtml([{ kind, data: [bad] }], { words: { expected: "Erwartet:" } })).toContain(
+      '<dl class="pg-verdict-values"><dt>Erwartet:</dt><dd>4</dd><dt>Got:</dt><dd>&lt;0&gt;</dd></dl>',
+    );
     expect(html).toContain("<details open><summary>root</summary>");
     expect(html).toContain('<li class="pg-kind-x"><span class="pg-tree-leaf">leaf&lt;</span></li>');
   });

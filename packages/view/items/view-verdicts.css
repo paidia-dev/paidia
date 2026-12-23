@@ -20,4 +20,21 @@
     font: inherit;
     white-space: pre-wrap;
   }
+  .pg-verdict-values {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--pg-space-2, var(--pgd-space-2));
+    margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
+    padding-inline-start: 1.5em;
+    /* Beside its word whichever way the page reads; the value itself left to right, as code is (D81). */
+    dd {
+      justify-self: start;
+      max-width: 100%;
+      margin: 0;
+      direction: ltr;
+      unicode-bidi: isolate;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
 }

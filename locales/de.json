@@ -111,6 +111,8 @@
   "graphLabel_other": "Ein Graph mit {count} Knoten",
   "passed": "Bestanden:",
   "failed": "Gescheitert:",
+  "expected": "Erwartet:",
+  "got": "Erhalten:",
   "prelude": "Vorspann",
   "needsRenderer": "Diese Ausgabe braucht einen Renderer, den die Seite nicht hat ({kind}).",
   "couldNotDraw": "Diese Ausgabe konnte nicht dargestellt werden: {message}",

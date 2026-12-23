@@ -117,6 +117,21 @@ describe("items", () => {
     expect(itemsToText([{ kind, data: table, text: "one" }])).toBe("A\n1\n");
   });
 
+  it("prints why a verdict is bad: its message, what was expected and what came (D193)", () => {
+    const kind = "application/vnd.playground.verdicts+json";
+    const data = [
+      { name: "a", ok: true, expected: "1", got: "1" },
+      { name: "b", ok: false, expected: "4", got: "0" },
+      { name: "c", ok: false, message: "sum", expected: "4", got: "0" },
+      { name: "d", ok: false, got: "" },
+      { name: "e", ok: false },
+    ];
+    expect(itemsToText([{ kind, data }])).toBe(
+      "ok a\nFAIL b: expected 4, got 0\nFAIL c: sum: expected 4, got 0\nFAIL d: got \nFAIL e\n",
+    );
+    expect(ok({ kind, data: [{ name: "b", ok: false, expected: 4 }] })).toBe(false);
+  });
+
   it("lets a clear carry no data of its kind", () => {
     expect(ok({ kind: "text/plain", op: "clear", id: "progress", data: null })).toBe(true);
   });

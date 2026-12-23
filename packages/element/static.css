@@ -570,6 +570,24 @@
       font-weight: 500;
     }
   }
+  /* The values a test compared, as the pane has them (`view-verdicts.css`). */
+  .pg-static-output .pg-verdict-values {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--pg-space-2, var(--pgd-space-2));
+    margin: var(--pg-space-1, var(--pgd-space-1)) 0 0;
+    padding-inline-start: 1.5em;
+    /* Beside its word whichever way the page reads; the value itself left to right, as code is (D81). */
+    dd {
+      justify-self: start;
+      max-width: 100%;
+      margin: 0;
+      direction: ltr;
+      unicode-bidi: isolate;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
   /* Words for a screen reader alone, as in the pane (docs/plan.md D185). */
   .pg-static-output .pg-sr {
     position: absolute;

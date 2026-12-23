@@ -115,6 +115,8 @@
   "graphLabel_other": "رسم بياني من {count} عقدة",
   "passed": "نجح:",
   "failed": "فشل:",
+  "expected": "المتوقع:",
+  "got": "الناتج:",
   "prelude": "المقدمة",
   "needsRenderer": "يحتاج هذا المخرج إلى عارض لا تملكه الصفحة ({kind}).",
   "couldNotDraw": "تعذّر عرض هذا المخرج: {message}",

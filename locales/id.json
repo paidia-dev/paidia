@@ -110,6 +110,8 @@
   "graphLabel_other": "Graf dengan {count} simpul",
   "passed": "Lulus:",
   "failed": "Gagal:",
+  "expected": "Diharapkan:",
+  "got": "Diperoleh:",
   "prelude": "pendahuluan",
   "needsRenderer": "Output ini memerlukan renderer yang tidak dimiliki halaman ({kind}).",
   "couldNotDraw": "Output ini tidak dapat digambar: {message}",

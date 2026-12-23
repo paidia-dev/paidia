@@ -910,6 +910,8 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `graphLabel_other` | `A graph of {count} nodes` | Screen-reader name of a graph: {count} nodes. |
 | `passed` | `Passed:` | A test that passed, said before its name (screen readers). |
 | `failed` | `Failed:` | A test that failed, said before its name (screen readers). |
+| `expected` | `Expected:` | Before the value that a test expected, on the line above `got`: "Expected: 4". |
+| `got` | `Got:` | Before the value that came, on the line under `expected`: "Got: 0". |
 | `prelude` | `prelude` | The place of a message that is in the code shown before the reader's own. |
 | `needsRenderer` | `This output needs a renderer the page does not have ({kind}).` | An output of a kind the page cannot draw: {kind} is the kind (a MIME type). |
 | `couldNotDraw` | `This output could not be drawn: {message}` | Shown in an output's frame when its renderer failed: {message} is the renderer's error. |

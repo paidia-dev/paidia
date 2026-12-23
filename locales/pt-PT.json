@@ -112,6 +112,8 @@
   "graphLabel_other": "Um grafo de {count} nós",
   "passed": "Passou:",
   "failed": "Falhou:",
+  "expected": "Esperado:",
+  "got": "Obtido:",
   "prelude": "prelúdio",
   "needsRenderer": "Esta saída precisa de um renderizador que a página não tem ({kind}).",
   "couldNotDraw": "Não foi possível desenhar esta saída: {message}",

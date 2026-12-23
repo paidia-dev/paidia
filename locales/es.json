@@ -112,6 +112,8 @@
   "graphLabel_other": "Un grafo de {count} nodos",
   "passed": "Aprobado:",
   "failed": "Fallido:",
+  "expected": "Esperado:",
+  "got": "Obtenido:",
   "prelude": "preludio",
   "needsRenderer": "Esta salida necesita un renderizador que la página no tiene ({kind}).",
   "couldNotDraw": "No se pudo dibujar esta salida: {message}",

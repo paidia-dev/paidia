@@ -110,6 +110,8 @@
   "graphLabel_other": "노드 {count}개로 된 그래프",
   "passed": "통과:",
   "failed": "실패:",
+  "expected": "예상 값:",
+  "got": "실제 값:",
   "prelude": "프렐류드",
   "needsRenderer": "이 출력에는 페이지에 없는 렌더러가 필요합니다({kind}).",
   "couldNotDraw": "이 출력을 그리지 못했습니다: {message}",

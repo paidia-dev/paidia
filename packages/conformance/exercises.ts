@@ -21,8 +21,7 @@
  *
  * The document is composed as the host does (`composeChain`: setup and
  * prelude first, each closed by the manifest's terminator), `firstLine` says
- * where the code starts, and the tests go in `context` as a file of role
- * `tests`.
+ * where the code starts, and the tests go with the run.
  *
  * A cell or an exercise may build on other cells (D92, the page's `depends-on`):
  * a file `<cell file>.depends-on` beside a cell, or `depends-on` in an exercise's
@@ -55,7 +54,8 @@ import { hasProbe } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { type RemoteOptions, startRemoteWorker } from "./remote-host.ts";
-import { verdictsOf } from "./verdicts.ts";
+import { reasons } from "../protocol/items-text.ts";
+import { type Verdict, verdictsOf } from "./verdicts.ts";
 
 export type { RemoteOptions };
 
@@ -222,13 +222,19 @@ export function judgeGapTemplate(answer: Answer): string | undefined {
   return `does not run (status ${answer.status})${errors.length ? `: ${quote(errors)}` : ""}`;
 }
 
+/** A bad verdict's test, with why it is bad. */
+const named = (verdict: Verdict): string => {
+  const why = reasons(verdict).join(": ");
+  return why ? `${verdict.name} (${why})` : verdict.name;
+};
+
 /** Why a solution's answer is not "every check passes", or undefined. */
 export function judgeSolution(answer: Answer): string | undefined {
   const errors = problemsOf(answer.items, 1);
   const verdicts = verdictsOf(answer.items);
   const failing = verdicts.filter((v) => !v.ok);
   if (failing.length > 0)
-    return `fails ${failing.length} of ${verdicts.length} checks: ${quote(failing.map((v) => (v.message ? `${v.name} (${v.message})` : v.name)))}`;
+    return `fails ${failing.length} of ${verdicts.length} checks: ${quote(failing.map(named))}`;
   if (answer.status !== "ok")
     return `status ${answer.status}${errors.length ? `: ${quote(errors)}` : ""}`;
   if (verdicts.length === 0) return "the tests gave no verdict";

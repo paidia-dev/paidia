@@ -111,6 +111,8 @@
   "graphLabel_other": "{count} зангилаатай граф",
   "passed": "Амжилттай:",
   "failed": "Амжилтгүй:",
+  "expected": "Хүлээсэн:",
+  "got": "Гарсан:",
   "prelude": "оршил",
   "needsRenderer": "Энэ гаралтад хуудсанд байхгүй дүрслэгч хэрэгтэй ({kind}).",
   "couldNotDraw": "Энэ гаралтыг зурж чадсангүй: {message}",

@@ -111,6 +111,8 @@
   "graphLabel_other": "{count} düğümlü bir graf",
   "passed": "Başarılı:",
   "failed": "Başarısız:",
+  "expected": "Beklenen:",
+  "got": "Elde edilen:",
   "prelude": "ön kod",
   "needsRenderer": "Bu çıktı, sayfada olmayan bir görüntüleyici gerektiriyor ({kind}).",
   "couldNotDraw": "Bu çıktı çizilemedi: {message}",

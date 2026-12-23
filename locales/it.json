@@ -112,6 +112,8 @@
   "graphLabel_other": "Grafo con {count} nodi",
   "passed": "Superato:",
   "failed": "Fallito:",
+  "expected": "Atteso:",
+  "got": "Ottenuto:",
   "prelude": "preambolo",
   "needsRenderer": "Questo output richiede un renderer che la pagina non ha ({kind}).",
   "couldNotDraw": "Impossibile disegnare questo output: {message}",

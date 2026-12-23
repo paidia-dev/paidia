@@ -163,6 +163,9 @@ export interface ItemWords {
   /** Said before a verdict's name (screen readers); English by default. */
   passed: string;
   failed: string;
+  /** Before the value a test expected, and the one it got; English by default. */
+  expected: string;
+  got: string;
   /** Before a problem's message: how grave it is; English by default. */
   error: string;
   warning: string;
@@ -220,6 +223,8 @@ const SAID = ["error", "error", "warning", "information", "hint"] as const;
 const ENGLISH: ItemWords = {
   passed: "passed",
   failed: "failed",
+  expected: "Expected:",
+  got: "Got:",
   error: "Error:",
   warning: "Warning:",
   information: "Information:",
@@ -243,6 +248,19 @@ function treeHtml(node: Tree, depth: number): string {
   return `<li${cls}><details open><summary>${label}</summary><ul>${node.children
     .map((c) => treeHtml(c, depth + 1))
     .join("")}</ul></details></li>`;
+}
+
+/** What a test expected and what it got, each after its word. */
+function verdictValues(
+  v: KindData<"application/vnd.playground.verdicts+json">[number],
+  words: ItemWords,
+): string {
+  const rows = (["expected", "got"] as const).flatMap((key) =>
+    v[key] === undefined
+      ? []
+      : [`<dt>${escapeText(words[key])}</dt><dd>${escapeText(v[key])}</dd>`],
+  );
+  return rows.length === 0 ? "" : `<dl class="pg-verdict-values">${rows.join("")}</dl>`;
 }
 
 /** A formula from its tree (D194): its names and attributes are the lists' own, the rest is escaped. */
@@ -320,7 +338,7 @@ function itemHtml(
       )
         .map(
           (v) =>
-            `<li class="${v.ok ? "pg-ok" : "pg-fail"}"><span class="pg-verdict" aria-hidden="true">${v.ok ? "✓" : "✗"}</span><span class="pg-sr">${escapeText(v.ok ? words.passed : words.failed)}</span> ${escapeText(v.name)}${v.message ? `<pre class="pg-verdict-message">${preText(escapeText(v.message))}</pre>` : ""}</li>`,
+            `<li class="${v.ok ? "pg-ok" : "pg-fail"}"><span class="pg-verdict" aria-hidden="true">${v.ok ? "✓" : "✗"}</span><span class="pg-sr">${escapeText(v.ok ? words.passed : words.failed)}</span> ${escapeText(v.name)}${v.message ? `<pre class="pg-verdict-message">${preText(escapeText(v.message))}</pre>` : ""}${verdictValues(v, words)}</li>`,
         )
         .join("")}</ul>`;
     case "application/vnd.playground.tree+json":

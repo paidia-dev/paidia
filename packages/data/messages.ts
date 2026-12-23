@@ -250,6 +250,10 @@ export interface Messages {
   passed: string;
   /** A test that failed, said before its name (screen readers). @max 14 */
   failed: string;
+  /** Before the value that a test expected, on the line above `got`: "Expected: 4". @max 20 */
+  expected: string;
+  /** Before the value that came, on the line under `expected`: "Got: 0". @max 20 */
+  got: string;
   /** The place of a message that is in the code shown before the reader's own. @max 16 */
   prelude: string;
   /** An output of a kind the page cannot draw: {kind} is the kind (a MIME type). */

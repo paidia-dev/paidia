@@ -14,6 +14,19 @@ const SEVERITY = ["", "error", "warning", "info", "hint"] as const;
 /** A line of text, ended by a line break. */
 const line = (text: string) => (text.endsWith("\n") ? text : `${text}\n`);
 
+/** Why a verdict is bad: its message, and what was expected and what came. */
+export function reasons({
+  message,
+  expected,
+  got,
+}: KindData<"application/vnd.playground.verdicts+json">[number]): string[] {
+  const values = [
+    ...(expected === undefined ? [] : [`expected ${expected}`]),
+    ...(got === undefined ? [] : [`got ${got}`]),
+  ];
+  return [...(message ? [message] : []), ...(values.length > 0 ? [values.join(", ")] : [])];
+}
+
 /** One item as text (docs/protocol.md §5.3, "How items print"). */
 function printed(item: Item): string {
   switch (item.kind) {
@@ -87,9 +100,7 @@ function printed(item: Item): string {
         .join("");
     case "application/vnd.playground.verdicts+json":
       return (item.data as KindData<"application/vnd.playground.verdicts+json">)
-        .map((v) =>
-          v.ok ? `ok ${v.name}\n` : `FAIL ${v.name}${v.message ? `: ${v.message}` : ""}\n`,
-        )
+        .map((v) => (v.ok ? `ok ${v.name}\n` : `FAIL ${[v.name, ...reasons(v)].join(": ")}\n`))
         .join("");
     default:
       // An image, a file, HTML, a package's own kind or one of a later version: its `text`, if any.

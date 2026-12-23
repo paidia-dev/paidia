@@ -110,6 +110,8 @@
   "graphLabel_other": "包含 {count} 個節點的圖形",
   "passed": "通過：",
   "failed": "失敗：",
+  "expected": "預期：",
+  "got": "實際：",
   "prelude": "前置程式碼",
   "needsRenderer": "此輸出需要頁面所沒有的轉譯器（{kind}）。",
   "couldNotDraw": "無法繪製此輸出：{message}",

@@ -89,8 +89,12 @@ function verdict(line: string, { definitions }: Program) {
     return main && normalForm({ definitions, main });
   });
   const ok = left !== undefined && right !== undefined && deBruijn(left) === deBruijn(right);
-  const message = left ? `gives ${show(left)}` : `has no normal form within ${LIMIT} steps`;
-  return { name: line, ok, ...(ok ? {} : { message }) };
+  // The page names the two values in the reader's language (docs/protocol.md §5.3).
+  const why =
+    left && right
+      ? { expected: show(right), got: show(left) }
+      : { message: `has no normal form within ${LIMIT} steps` };
+  return { name: line, ok, ...(ok ? {} : why) };
 }
 
 function tree(

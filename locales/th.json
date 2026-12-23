@@ -110,6 +110,8 @@
   "graphLabel_other": "กราฟที่มี {count} โหนด",
   "passed": "ผ่าน:",
   "failed": "ไม่ผ่าน:",
+  "expected": "ที่คาดไว้:",
+  "got": "ที่ได้:",
   "prelude": "โค้ดนำ",
   "needsRenderer": "เอาต์พุตนี้ต้องใช้ตัวแสดงผลที่หน้านี้ไม่มี ({kind})",
   "couldNotDraw": "วาดเอาต์พุตนี้ไม่สำเร็จ: {message}",

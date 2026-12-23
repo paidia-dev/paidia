@@ -195,7 +195,10 @@ const raster = (name: string, signature: string) =>
         : "width and height go together: it has one without the other",
   );
 
-/** The kind of an item that answers tests: each by its name, whether it passed, and why not. */
+/**
+ * The kind of an item that answers tests: each by its name, whether it passed, and why not, as a
+ * `message` of its author or its runtime, as the value `expected` and the one it `got`, or as both.
+ */
 export const VERDICTS_KIND = "application/vnd.playground.verdicts+json";
 
 /** The kind of an item that is the steps of a run (D198). */
@@ -306,7 +309,16 @@ export const KINDS = Object.freeze({
   "application/vnd.playground.diagnostics+json": array(diagnostic),
   /** The goals of a proof (D95): hypotheses over a conclusion, each text with its tags (`goals.ts`). */
   [GOALS_KIND]: goals,
-  [VERDICTS_KIND]: array(object({ name: string(), ok: boolean(), message: optional(string()) })),
+  [VERDICTS_KIND]: array(
+    object({
+      name: string(),
+      ok: boolean(),
+      message: optional(string()),
+      /** The two values of a comparison, as the language writes them: the page names them in its language. */
+      expected: optional(string()),
+      got: optional(string()),
+    }),
+  ),
   /** The steps of a run, each with the items to show of it (D198). */
   [TRACE_KIND]: trace,
   /**

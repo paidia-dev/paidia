@@ -546,7 +546,7 @@ test("a long text is found, printed and copied whole", {
     await expect.poll(async () => (await pasted()).match(/.+/g)).toEqual(["one", "two", "three"]);
   });
 
-  await test.step("a verdict's message and dim text in an error keep their contrast (WCAG 1.4.3)", async () => {
+  await test.step("a verdict's message and values and dim text in an error keep their contrast (WCAG 1.4.3)", async () => {
     await page.evaluate(() => {
       const view = document.querySelector("paidia-output") as HTMLElement & { items: unknown[] };
       view.items = [
@@ -554,7 +554,7 @@ test("a long text is found, printed and copied whole", {
           kind: "application/vnd.playground.verdicts+json",
           data: [
             { name: "sorts", ok: true, message: "in 3 steps" },
-            { name: "keeps", ok: false, message: "expected 2" },
+            { name: "keeps", ok: false, message: "the sum", expected: "[2]", got: "[\n]" },
           ],
         },
         {
@@ -564,7 +564,8 @@ test("a long text is found, printed and copied whole", {
       ];
     });
     const items = page.locator("paidia-output");
-    await expect(items.locator(".pg-verdict-message")).toHaveText(["in 3 steps", "expected 2"]);
+    await expect(items.locator(".pg-verdict-message")).toHaveText(["in 3 steps", "the sum"]);
+    await expect(items.locator(".pg-verdict-values")).toHaveText("Expected:[2]Got:[ ]");
     await expect(items.locator(".pg-ansi-dim")).toHaveText("at line 3");
     const { violations } = await new AxeBuilder({ page })
       .include("paidia-output")

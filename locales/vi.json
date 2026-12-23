@@ -110,6 +110,8 @@
   "graphLabel_other": "Đồ thị có {count} nút",
   "passed": "Đạt:",
   "failed": "Không đạt:",
+  "expected": "Mong đợi:",
+  "got": "Nhận được:",
   "prelude": "Phần mở đầu",
   "needsRenderer": "Đầu ra này cần một trình hiển thị mà trang không có ({kind}).",
   "couldNotDraw": "Không vẽ được đầu ra này: {message}",

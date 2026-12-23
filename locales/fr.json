@@ -112,6 +112,8 @@
   "graphLabel_other": "Un graphe à {count} nœuds",
   "passed": "Réussi :",
   "failed": "Échoué :",
+  "expected": "Attendu :",
+  "got": "Obtenu :",
   "prelude": "prélude",
   "needsRenderer": "Cette sortie a besoin d’un moteur de rendu que la page n’a pas ({kind}).",
   "couldNotDraw": "Impossible d’afficher cette sortie : {message}",

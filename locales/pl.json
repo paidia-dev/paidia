@@ -113,6 +113,8 @@
   "graphLabel_other": "Graf z {count} węzła",
   "passed": "Zaliczony:",
   "failed": "Niezaliczony:",
+  "expected": "Oczekiwano:",
+  "got": "Otrzymano:",
   "prelude": "preludium",
   "needsRenderer": "Ten wynik wymaga renderera, którego strona nie ma ({kind}).",
   "couldNotDraw": "Nie udało się narysować tego wyniku: {message}",
