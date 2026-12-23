@@ -13,10 +13,11 @@
  * - It relays strings between page and worker, and says what happened to
  *   each worker. Every message from the page is checked (./messages.ts).
  * - It gathers what a run's worker prints and hands it on together, and stops a
- *   worker that sent more for a run than the page lets it (docs/plan.md D133),
- *   once it handed on the message that went past. The page counts the same and
- *   ends the run; but a page that draws after each message hardly gets to its
- *   own count while a loop posts one a line.
+ *   worker that sends more for a run than the page lets it (docs/plan.md D133).
+ *   The message that goes past is handed on: the page counts the same, ends the
+ *   run and tells the worker, which may stop by itself (D186). One that sends
+ *   more for that run is stopped here, for a page that draws after each message
+ *   hardly gets to its own count while a loop posts one a line.
  * - It stops a worker that sends more than `MAX_OTHERS` messages with no item, or
  *   fewer long ones, in a second (docs/plan.md D180): behind a loop of them, neither the page's word
  *   to stop it nor the reader's press gets its turn.
@@ -133,6 +134,8 @@ interface Left {
   /** Whether a list came for it, and whether the last one was empty and not the first. */
   begun: boolean;
   idle: boolean;
+  /** Whether it went past what it may send. */
+  over: boolean;
 }
 
 /** A policy that lets the frame compile WebAssembly: `wasm` and `eval`, not `plain`. */
@@ -575,8 +578,13 @@ export function serve(frame: Window): void {
       // A first empty list says that the run begins (docs/protocol.md §4.4): its first items wait for nothing.
       if (left.sent === 0 && !left.idle) running.handed = -Infinity;
       if (!past) return;
-      // The page ends the run by its own count, at that message. Where it counts less (an item
-      // that does not fit), it hears of a worker that failed.
+      // The page ends the run by its own count, at the message that goes past. A worker that sends
+      // more of it is stopped; where the page counts less (an item that does not fit), it hears of
+      // a worker that failed.
+      if (!left.over) {
+        left.over = true;
+        return;
+      }
       stop(id);
       tell({ type: "failed", worker: id, message: "it sent more for a run than it may" });
     };
@@ -606,9 +614,8 @@ export function serve(frame: Window): void {
         break;
       case "run": {
         const { items, lines, length } = data;
-        workers
-          .get(data.worker)
-          ?.runs.set(data.id, { items, lines, length, sent: 0, begun: false, idle: false });
+        const left = { items, lines, length, sent: 0, begun: false, idle: false, over: false };
+        workers.get(data.worker)?.runs.set(data.id, left);
         break;
       }
       case "send":

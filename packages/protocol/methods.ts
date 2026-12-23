@@ -81,7 +81,7 @@ export interface Limits {
   /**
    * A run: the most items it may print in all, the most lines that may end in their texts, and the
    * most characters of JSON their messages may have together, its answer among them. Past any, it
-   * fails (`output-too-long`) with its output cut there, and its worker is stopped.
+   * fails (`output-too-long`) with its output cut there, and its worker has a second to end it.
    */
   readonly runItems?: number;
   readonly runLines?: number;

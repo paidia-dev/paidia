@@ -20,7 +20,7 @@ import { Engine, type EngineOptions, type EngineState, MALFORMED_WARNINGS } from
 import { SUPERSEDED } from "./engine/rows.ts";
 import { FAILURES_BEFORE_PAUSE, STAYED_UP_MS, WORKER_START_MS } from "./engine/workers.ts";
 import { NODE_REQUIREMENTS, readerToken } from "./node.ts";
-import { GRACE_MS, STOP_MS } from "./peer.ts";
+import { STOP_MS } from "./peer.ts";
 import { Client, Timeout } from "./rpc.ts";
 import type { RequirementRows } from "./engine/requirements.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
@@ -1773,6 +1773,49 @@ describe("workers by role (D113)", () => {
       expect(await again).toMatchObject({ status: "ok" });
       expect(got).toHaveLength(kept.length);
     });
+
+    it("ends no other run when its program stops where the library says so (D186)", async () => {
+      let end = () => {};
+      const ended = new Promise<void>((resolve) => {
+        end = resolve;
+      });
+      const { log, launch } = launcher(() => ({
+        name: "toy",
+        outputs: manifest().outputs,
+        produce: {
+          run: async ({ document, print }) => {
+            if (document.text === "waits") await ended;
+            else while (print("stdout", "\n".repeat(50_000))) await settled();
+            end();
+            return "ok" as const;
+          },
+        },
+      }));
+      const engine = new Engine({ manifest: manifest(), base, launch, fetch: fetchFiles });
+      await engine.activate();
+      await engine.initialize({ capabilities: {} });
+      const other = "playground:///p2/main.toy";
+      for (const [its, text] of [
+        [uri, "prints"],
+        [other, "waits"],
+      ] as const)
+        engine.sync(METHOD.didOpen, {
+          textDocument: { uri: its, languageId: "toy", version: 1, text },
+        });
+      const limits = { timeoutMs: 60_000 };
+      const waits = engine.produce(
+        { ...run, textDocument: { uri: other } },
+        undefined,
+        undefined,
+        limits,
+      );
+      await expect(engine.produce(run, undefined, undefined, limits)).rejects.toMatchObject({
+        code: "output-too-long",
+      });
+      expect(await waits).toMatchObject({ status: "ok" });
+      expect(log.filter((line) => line.startsWith("start"))).toHaveLength(1);
+      engine.close();
+    });
   });
 
   it.each(["download", "ready", "initialize"] as const)(
@@ -2301,22 +2344,23 @@ describe("a run that is stopped, and those behind it (D180)", () => {
   );
 
   it.each([
-    ["reached its limit", "loop", "Timeout", []],
-    ["printed too much, in a new frame", "loop at length", "PlaygroundError", ["close"]],
+    ["reached its limit", "loop", "Timeout"],
+    ["printed too much", "loop at length", "PlaygroundError"],
   ])(
     "sends again what waited behind a run that %s, also at the fault that pauses the workers",
-    async (_, program, error, close) => {
+    async (_, program, error) => {
       const { engine, log, open, sent } = await inTurn();
       open(loop, program);
       for (let round = 1; round <= FAILURES_BEFORE_PAUSE; round++) {
         const { over } = await looping(engine, 200);
         const other = engine.call(METHOD.produce, params(uri), { timeoutMs: 100 });
-        await vi.advanceTimersByTimeAsync(200 + GRACE_MS);
+        await vi.advanceTimersByTimeAsync(100 + STOP_MS);
         expect(await over).toBe(error);
         expect(await other).toEqual({ status: "ok", items: [text("fine")] });
         expect(sent(uri)).toHaveLength(2 * round);
       }
-      expect(log.slice(0, 2 + close.length)).toEqual(["start", ...close, "start"]);
+      // In the same frame, as the loop said nothing past its end.
+      expect(log.slice(0, 2)).toEqual(["start", "start"]);
       expect(log.filter((line) => line === "start")).toHaveLength(FAILURES_BEFORE_PAUSE + 1);
       engine.close();
     },

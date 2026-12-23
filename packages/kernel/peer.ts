@@ -21,7 +21,7 @@
  * | its parameters do not fit | `InvalidParams` | reported, dropped |
  * | the handler failed, or its answer does not fit | `InternalError` | reported to the console |
  * | more than `perSecond` | | reported once; the newest kept, or with `heldBytes` all of them, handed on together the next second |
- * | more than `heldBytes` waiting, or than `runItems`, `runLines` or `runLength` in all | | the run it belongs to fails (`output-too-long`), its output cut there, and its worker counts as stuck; so does a cancelled run's, which still counts |
+ * | more than `heldBytes` waiting, or than `runItems`, `runLines` or `runLength` in all | | the run it belongs to is cancelled, its output cut there, and fails (`output-too-long`) once its worker ended it, within `STOP_MS`, as after Stop (D186). One that sends more of it counts as stuck at once. What a cancelled run sends counts too |
  */
 import {
   type Deferred,
@@ -93,10 +93,10 @@ export interface Sending {
   /** Who asks: for a message about this request, only their handlers and the engine's count. */
   readonly owner?: Owner | undefined;
   /**
-   * The worker did not answer the cancel within `GRACE_MS` of the limit, or in the time a cancelled
-   * run has, or it printed more than the request may: `why` the request failed. `stopped`: it was
-   * ended on purpose; `loud`: the worker said something of it after its cancel. Without this
-   * the request fails at the limit.
+   * The worker did not answer the cancel within `GRACE_MS` of the limit, or in the time that a run
+   * has which was cancelled or printed too much, or it went on printing past the bound: `why` the
+   * request failed. `stopped`: it was ended on purpose; `loud`: the worker said something of it
+   * after its cancel. Without this the request fails at the limit.
    */
   readonly stuck?:
     | ((why: Error, how: { readonly stopped: boolean; readonly loud: boolean }) => void)
@@ -135,7 +135,10 @@ export interface PeerOptions {
 /** How long a worker has to answer a cancel before it counts as stuck. */
 export const GRACE_MS = 250;
 
-/** How long a worker has to end a run that was stopped, from its turn on, before it counts as stuck (D180). */
+/**
+ * How long a worker has to end a run that was stopped or printed too much, from its turn on, before
+ * it counts as stuck (D180, D186).
+ */
 export const STOP_MS = 1000;
 
 /** What `read` makes of a worker's value. One it cannot follow (nested too deep) does not fit. */
@@ -418,7 +421,7 @@ interface Waiting {
   readonly notified: Sending["notified"];
   /** Counts what a message of `length` adds to the output; the error if that is past the bound. */
   past(row: Method, said: unknown, length: number): Error | undefined;
-  /** Fails with `error` at once, or as cancelled if it was, and stops the worker. */
+  /** It sent more than it may: it fails with `error` once its worker ended it, within `STOP_MS`. */
   cut(error: Error): void;
   /** The worker's answer, which `from` sent, its JSON of `length`. */
   answer(message: ResponseMessage, from?: Speaker, length?: number): void;
@@ -485,13 +488,24 @@ export class Peer {
     const tooLong = (why: string) =>
       new PlaygroundError("output-too-long", `${why}, so the output stops here`);
     const cut = (error: Error) => {
-      cancel();
-      fail(signal?.aborted ? aborted() : error);
-      options.stuck?.(error, { stopped, loud });
+      // It went on past the bound: it does not hear the page.
+      if (over) return stuck(error);
+      over = error;
+      if (!signal?.aborted) {
+        // What waited past a rate came before the cut.
+        for (const it of during.values()) it.pace?.flush();
+        cancel();
+        gone.abort();
+      }
+      clock.cap(STOP_MS);
     };
     const runs = row.admits === "run" ? (params as { output?: string }).output : undefined;
     let stopped = false;
     let loud = false;
+    /** It sent more than it may. */
+    let over: Error | undefined;
+    /** Why the page gave it up before its worker answered, if it did. */
+    const given = () => (signal?.aborted ? aborted() : over);
     const held = ({ name, limits }: Method) =>
       tooLong(
         `${name}: more than ${limits?.heldBytes} bytes waited past ${limits?.perSecond} in a second`,
@@ -554,6 +568,11 @@ export class Peer {
     const fail = (error: Error) => {
       if (settle()) reject(error);
     };
+    /** The worker did not end it in time. */
+    const stuck = (error: Error) => {
+      fail(error);
+      options.stuck?.(error, { stopped, loud });
+    };
     const abort = () => {
       const { held } = clock;
       cancel();
@@ -573,20 +592,12 @@ export class Peer {
         if (w.runs === runs && w.owner === owner && w.gone.signal.aborted) w.hurry();
     };
     const clock = new Clock(ms, () => {
-      // The page gave it up before: the worker had the rest of the limit to answer the cancel.
-      if (signal?.aborted) {
-        const error = aborted();
-        fail(error);
-        options.stuck?.(error, { stopped, loud });
-        return;
-      }
+      // The page gave it up before: the worker had its time to answer the cancel.
+      const why = given();
+      if (why) return stuck(why);
       cancel();
       if (!options.stuck) return fail(late());
-      grace = setTimeout(() => {
-        const error = late();
-        fail(error);
-        options.stuck?.(error, { stopped, loud });
-      }, GRACE_MS);
+      grace = setTimeout(() => stuck(late()), GRACE_MS);
     });
     const waiting: Waiting = {
       runs,
@@ -604,16 +615,17 @@ export class Peer {
       notified: options.notified,
       past,
       cut,
-      fail: (error) => fail(signal?.aborted ? aborted() : error),
+      fail: (error) => fail(given() ?? error),
       answer: ({ result: value, error }, from, more = 0) => {
         if (error && grace) return fail(late());
-        if (signal?.aborted) return fail(aborted());
+        const why = given();
+        if (why) return fail(why);
         if (error) return fail(new RpcError(error.code, error.message, error.data));
         const read = this.#result(row as Method, value, from);
         if (read instanceof Error) return fail(read);
-        const over = past(row as Method, read.value, more);
+        const long = past(row as Method, read.value, more);
         // It answered: nothing to stop.
-        if (over) return fail(over);
+        if (long) return fail(long);
         settle();
         resolve(read.value as R);
       },

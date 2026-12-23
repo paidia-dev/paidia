@@ -405,6 +405,8 @@ describe("what the peer sends", () => {
     print(1);
     stop.abort();
     print(runItems - 1);
+    // The message that goes past: the worker was told to end the run, and may (D186).
+    print(1);
     expect(stuck).not.toHaveBeenCalled();
     print(1);
     expect(stuck).toHaveBeenCalledExactlyOnceWith(
@@ -667,10 +669,10 @@ describe("what the peer serves", () => {
       says("playground/items", { request: flood.id, items: [text(`${n}`)] });
     const long = text("x".repeat(1024 * 1024));
     for (let n = 0; n < 17; n++) says("playground/items", { request: flood.id, items: [long] });
-    await failed;
     expect(items.length).toBeGreaterThan(1000);
     expect(items.length).toBeLessThan(1017);
     peer.receive(success(flood.id, { status: "ok", items: [] }));
+    await failed;
     vi.advanceTimersByTime(1000);
     expect(items.length).toBeLessThan(1017);
 
@@ -687,6 +689,7 @@ describe("what the peer serves", () => {
         items: [{ kind: "application/vnd.acme.deep+json", data: nested, text: "x" }],
       }),
     ).not.toThrow();
+    peer.receive(success(deep.id, { status: "ok", items: [] }));
     await cut;
   });
 

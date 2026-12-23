@@ -275,7 +275,7 @@ describe("the frame's count of a run (D133)", () => {
     return { ...frame, worker, handed, together };
   }
 
-  it("hands on the message that goes past, then stops the worker and says it failed", async () => {
+  it("hands on the message that goes past, and stops a worker that sends more", async () => {
     // No answer, so the page's run goes on, and the count with it.
     const malformed = [{ id: 1 }, { ...success(1, null), error: { code: 0, message: "" } }];
     const lines = { kind: "text/plain", data: "\n".repeat(6) };
@@ -283,6 +283,10 @@ describe("the frame's count of a run (D133)", () => {
       const { worker, heard, handed } = await running();
       const said = [items(1, 1), ...malformed.map((m) => JSON.stringify(m)), items(1, 1), past];
       for (const message of said) worker.say(message);
+      // The page tells the worker, which may end the run by itself (D186).
+      expect(worker.stopped).toBe(false);
+      said.push(items(1, 1));
+      worker.say(items(1, 1));
       expect(worker.stopped).toBe(true);
       // What the worker still had on its way goes nowhere.
       worker.say(items(1, 1));

@@ -8,12 +8,13 @@
  *   editor until the page reloads.
  * - **Outputs.** `produce` and `action` stream items, time out (cancel, wait
  *   250 ms, restart), and fail with `Timeout` when they do. One that prints past its bound (D133)
- *   fails with `output-too-long`, and the workers restart at once in a new frame: what a loop sent
- *   meanwhile waits in the old one, before any message that would stop it. A worker that
- *   announces its steps (`playground/progress`, D57) is timed per step. A cancelled one has the
- *   rest of its limit to end, and of its bound to print, or the workers restart too. The session
- *   batches document changes: `session.flush()` before `produce`, so the worker has the
- *   text the reader sees.
+ *   is cancelled and fails with `output-too-long`; its worker has `STOP_MS` to end it, and if it
+ *   prints on, the workers restart at once (D186). After a run that said something past its end they
+ *   restart in a new frame: what a loop sent meanwhile waits in the old one, before any message that
+ *   would stop it. A worker that announces its steps (`playground/progress`, D57) is timed per step.
+ *   A cancelled one has the rest of its limit to end, and of its bound to print, or the workers
+ *   restart too. The session batches document changes: `session.flush()` before `produce`, so the
+ *   worker has the text the reader sees.
  * - **A run that was stopped** (D180). One ended on purpose has `STOP_MS` to end, then the workers
  *   restart, and no fault is counted. A run the worker had not taken up when another run's end
  *   restarted it is sent again, as it was admitted; any other that waited ends with
@@ -208,7 +209,7 @@ export async function runRequest<P extends { output: string }>(
       if (me.state.kind !== "ready") return;
       const tooLong = why instanceof PlaygroundError && why.code === "output-too-long";
       // The frame hands on what a loop sent before the message that ends its worker: a new one (D133).
-      if (tooLong || (stopped && loud)) closeLauncher(me);
+      if (loud && (tooLong || stopped)) closeLauncher(me);
       if (stopped) void restartEngine(me, "a run did not end when it was stopped", true);
       else workersFaulted(me, tooLong ? "an output was too long" : "an output timed out", true);
     },

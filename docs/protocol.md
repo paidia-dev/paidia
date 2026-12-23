@@ -544,10 +544,12 @@ When the time is up, the host:
 3. if there is still no answer, terminates the package's workers and starts them again;
 4. replays `initialize` and every open document.
 
-A run that prints too much (§4.5) is ended the same way, without the wait, also when it was
-cancelled before. The sandbox frame counts the same and stops the worker at the bound. It also
-gathers a run's items for 40 ms, and longer the more there are (240 ms after 20,000), before it
-hands them to the page together; the first ones, the answer and every other message go at once.
+A run that prints too much (§4.5) gets `$/cancelRequest` too, and its worker has one second to end it. A
+worker that sends more items of that run is restarted at once. The sandbox frame counts the same, and
+stops such a worker itself.
+
+The sandbox frame gathers a run's items for 40 ms, and longer the more there are (240 ms after 20,000),
+before it hands them to the page together; the first ones, the answer and every other message go at once.
 
 A run that is cancelled is over for the reader at once, and its worker gets `$/cancelRequest`. Its
 steps start the time no more. How long the worker has to end it depends on who cancelled:
@@ -560,9 +562,8 @@ steps start the time no more. How long the worker has to end it depends on who c
 A worker that is still at it then is restarted as above, from step 3. After a run that was ended on purpose
 (the first row) that is no failure of the worker (below).
 
-**The runs behind it.** When the host restarts the workers because one run did not end or printed too
-much, the other runs that waited are sent again after the replay, with the same parameters and their
-time from the start. Not sent again is a run the worker had taken up: it said something of it, or said
+**The runs behind it.** When the host restarts the workers because one run did not end, the other runs
+that waited are sent again after the replay, with the same parameters and their time from the start. Not sent again is a run the worker had taken up: it said something of it, or said
 something of one sent after it or answered it. Nor is one that names a `session`, an item's action, a run whose document
 changed since, or any run on a page whose programs may reach a network. Those fail with
 `engine-restarted`, and the reader is told to run them again.
@@ -633,7 +634,7 @@ and judges each message a worker sends before it uses it.
 | a notification the host does not have, or whose parameters do not fit | drops it |
 | `playground/items` or `playground/progress` with a `request` that does not run: settled, cancelled, sent to another worker, or never sent | drops it (a cancelled run's items still count toward the bound below; one whose `request` is no number is also reported: every id a worker is sent is an integer) |
 | more than 1000 `playground/items` a second for one run | holds the rest and hands them on together in the next second, or before the run's answer; past 16 MiB held, ends the run as too much output does |
-| more than 20,000 items, 524,288 lines (the line breaks in the texts of `text/plain` and `text/x-ansi` items), or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, the message that went past the bound is not shown, and the package's workers are terminated at once and started again (§4.4, from step 3), unless it was the answer |
+| more than 20,000 items, 524,288 lines (the line breaks in the texts of `text/plain` and `text/x-ansi` items), or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, and the message that went past the bound is not shown. Unless it was the answer, the worker has a second to end the run (§4.4) |
 | more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
 | more than 5000 messages in a second that hold no item of a run (a `playground/items` with none counts too, but for a run's first), or values that are no string; a long one counts again for each 16 KiB | stops the worker, as one that failed (§4.4) |
 | more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input` | answers `InvalidRequest` (-32600) |
