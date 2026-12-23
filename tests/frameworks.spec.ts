@@ -25,7 +25,10 @@ const problems = (page: Page) => {
   // error handler prints it to the console, the other frameworks leave it to `pageerror`.
   // Firefox says "Layout was forced before the page was fully loaded" of a renderer frame (the
   // echo package's `rich` output draws `text/html` in one) that is still loading its sheet.
-  const benign = /ResizeObserver loop|Layout was forced before the page was fully loaded/;
+  // Its "scroll-linked positioning effect" is CodeMirror, which draws only the lines in view and
+  // moves its parts while a scroll's event is handled.
+  const benign =
+    /ResizeObserver loop|Layout was forced before the page was fully loaded|scroll-linked positioning effect/;
   page.on("console", (m) => {
     const text = m.text();
     if (benign.test(text) || PRELOAD_NOTICE.test(text)) return;
