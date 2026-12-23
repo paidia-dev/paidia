@@ -30,6 +30,7 @@ import {
   failure,
   formatIssues,
   hostNegotiation,
+  type Id,
   type Infer,
   type Item,
   isNotification,
@@ -86,6 +87,7 @@ import {
   serve,
 } from "./engine/rows.ts";
 import { Peer, type Sending } from "./peer.ts";
+import type { CanvasOver } from "./router.ts";
 import type { Launcher } from "./sandbox.ts";
 
 export type EngineState =
@@ -526,6 +528,11 @@ export class Engine {
   /** Sends a connection's notification; nothing while no worker of its role runs. */
   tell<P>(row: Method<P>, params: P): void {
     if (serves(this.#m, row as Method)) this.#m.peer.tell(row, params);
+  }
+
+  /** Hands a worker the canvas that the run `id` asked for (`METHOD.canvas`, D203), as `Router.canvas` does. */
+  canvas(id: Id, canvas: OffscreenCanvas, over: CanvasOver): boolean {
+    return this.#m.workers.generation.router?.canvas(id, canvas, over) === true;
   }
 
   /** Serves a worker's method for `owner`, until it is taken back; it outlives the workers. */

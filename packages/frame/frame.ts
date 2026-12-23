@@ -674,6 +674,14 @@ export function serve(frame: Window): void {
         interruptStopped(running);
         break;
       }
+      case "canvas": {
+        // For a run that goes on: one that is over has nobody to draw on it.
+        const { id, canvas } = data;
+        const running = workers.get(data.worker);
+        if (running?.runs.has(id))
+          running.control.postMessage({ type: "canvas", id, canvas }, [canvas]);
+        break;
+      }
       case "stop":
         stop(data.worker);
         break;

@@ -14,7 +14,9 @@
  *   restart in a new frame: what a loop sent meanwhile waits in the old one, before any message that
  *   would stop it. A worker that announces its steps (`playground/progress`, D57) is timed per step.
  *   A cancelled one has the rest of its limit to end, and of its bound to print, or the workers
- *   restart too. The session batches document changes: `session.flush()` before `produce`, so the
+ *   restart too. One that draws on a canvas has no end: its limit starts again with each picture it
+ *   says it drew, and stands still while it stands still itself, until the page wants pictures
+ *   again (D203). The session batches document changes: `session.flush()` before `produce`, so the
  *   worker has the text the reader sees.
  * - **A run that was stopped** (D180). One ended on purpose has `STOP_MS` to end, then the workers
  *   restart, and no fault is counted. A run the worker had not taken up when another run's end
@@ -214,7 +216,17 @@ export async function runRequest<P extends { output: string }>(
   const sending: Sending = {
     ...options,
     timeoutMs,
+    telling: (its, given) => {
+      if (its !== METHOD.canvasEvents) return;
+      const { events } = given as Infer<typeof METHOD.canvasEvents.params>;
+      if (events.some((e) => e.type === "view" && !e.held)) sent.still(false);
+    },
     notified: (its, given) => {
+      if (its === METHOD.canvasState) {
+        const { held } = given as Infer<typeof METHOD.canvasState.params>;
+        sent.still(held);
+        if (!held) sent.restart();
+      }
       if (its !== METHOD.progress) return given;
       const progress = given as Infer<typeof METHOD.progress.params>;
       step = progress.step.slice(0, 200);

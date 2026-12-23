@@ -310,6 +310,49 @@ describe("the router", () => {
     expect(told).toEqual([]);
   });
 
+  it("hands a canvas to the worker of the run it is for, once, and tells that worker alone what the reader does on it (D203)", async () => {
+    const [host, worker] = pair();
+    const heard: Message[] = [];
+    worker.subscribe((m) => heard.push(JSON.parse(m) as Message));
+    const canvas = vi.fn();
+    const router = new Router([
+      { id: "a", serves: ["outputs"], channel: host, canvas },
+      { id: "b", serves: ["lsp"], channel: pair()[0] },
+    ]);
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const given = {} as OffscreenCanvas;
+    const events = (id: string) =>
+      router.post(notification("playground/canvasEvents", { request: id, events: [] }));
+    router.post(request("other", "playground/inspect", {}));
+    router.post(request("run", "playground/produce", {}));
+    events("run");
+    events("other");
+    events("nobody");
+    await tick();
+    expect(heard.slice(2)).toEqual([
+      notification("playground/canvasEvents", { request: 2, events: [] }),
+      notification("playground/canvasEvents", { request: 1, events: [] }),
+    ]);
+    const over = vi.fn();
+    const give = (id: string) => router.canvas(id, given, over);
+    expect(["nobody", "other", "run", "run"].map(give)).toEqual([false, false, true, false]);
+    expect(canvas.mock.calls).toEqual([[2, given]]);
+    worker.send(JSON.stringify(success(2, { status: "ok" })));
+    await tick();
+    events("run");
+    await tick();
+    expect(heard).toHaveLength(4);
+    // The run is over once its worker has nothing else to do, or is gone.
+    expect(over).not.toHaveBeenCalled();
+    worker.send(JSON.stringify(success(1, {})));
+    await tick();
+    expect(over.mock.calls.splice(0)).toEqual([[false]]);
+    router.post(request("next", "playground/produce", {}));
+    expect(give("next")).toBe(true);
+    router.close();
+    expect(over.mock.calls).toEqual([[true]]);
+  });
+
   it("gives a worker's requests ids of its own, and returns the answer under the worker's id", async () => {
     const { router, lsp, out, heard, seen, say, tick } = setup();
     const toLsp = seen(lsp);

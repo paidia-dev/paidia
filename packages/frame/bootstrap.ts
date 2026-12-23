@@ -29,6 +29,9 @@
  * A lazy file (docs/plan.md D189) is asked for there too, by its path alone, once
  * while it is on its way: `file` with the path. The frame answers `file` with the
  * path and the Blob, or with a `message` that says why it did not come.
+ *
+ * The canvas of a run (docs/plan.md D203) comes there: `canvas` with the run's `id` and the
+ * `OffscreenCanvas`. The world gives it to whoever asks for that run's, before it came or after, once.
  */
 import type { installWorld as InstallWorld } from "./world.ts";
 
@@ -84,32 +87,50 @@ export function bootstrap(install: typeof InstallWorld): void {
     // The lazy files on their way, by path (D189): the world asks for each once at a time.
     const { lazy = [] } = boot as Boot;
     const coming = new Map<string, { come(file: Blob): void; not(why: Error): void }>();
-    if (Module || lazy.length > 0)
-      control.onmessage = (event: MessageEvent) => {
-        const said = (dataOf === undefined ? undefined : apply(dataOf, event, [])) as {
-          type?: unknown;
-          id?: unknown;
-          module?: unknown;
-          bytes?: unknown;
-          path?: unknown;
-          file?: unknown;
-          message?: unknown;
-        };
-        if (said?.type === "file") {
-          const asker = coming.get(said.path as string);
-          coming.delete(said.path as string);
-          if (said.file instanceof Blob) asker?.come(said.file);
-          else asker?.not(new Error(String(said.message)));
-          return;
-        }
-        const answer = typeof said?.id === "number" ? answers.get(said.id) : undefined;
-        if (said?.type !== "module" || answer === undefined) return;
-        answers.delete(said.id as number);
-        answer({
-          ...(Module && said.module instanceof Module ? { module: said.module } : {}),
-          ...(said.bytes instanceof ArrayBuffer ? { bytes: said.bytes } : {}),
-        });
+    // The canvases that nobody asked for yet, and who waits for one, by the run (D203).
+    const canvases = new Map<number, OffscreenCanvas>();
+    const drawers = new Map<number, (canvas: OffscreenCanvas) => void>();
+    control.onmessage = (event: MessageEvent) => {
+      const said = (dataOf === undefined ? undefined : apply(dataOf, event, [])) as {
+        type?: unknown;
+        id?: unknown;
+        module?: unknown;
+        bytes?: unknown;
+        path?: unknown;
+        file?: unknown;
+        canvas?: unknown;
+        message?: unknown;
       };
+      if (said?.type === "canvas") {
+        const id = said.id as number;
+        const drawer = drawers.get(id);
+        drawers.delete(id);
+        if (drawer) drawer(said.canvas as OffscreenCanvas);
+        else canvases.set(id, said.canvas as OffscreenCanvas);
+        return;
+      }
+      if (said?.type === "file") {
+        const asker = coming.get(said.path as string);
+        coming.delete(said.path as string);
+        if (said.file instanceof Blob) asker?.come(said.file);
+        else asker?.not(new Error(String(said.message)));
+        return;
+      }
+      const answer = typeof said?.id === "number" ? answers.get(said.id) : undefined;
+      if (said?.type !== "module" || answer === undefined) return;
+      answers.delete(said.id as number);
+      answer({
+        ...(Module && said.module instanceof Module ? { module: said.module } : {}),
+        ...(said.bytes instanceof ArrayBuffer ? { bytes: said.bytes } : {}),
+      });
+    };
+    const canvas = (request: number) =>
+      new Promise<OffscreenCanvas>((resolve) => {
+        const came = canvases.get(request);
+        canvases.delete(request);
+        if (came) resolve(came);
+        else drawers.set(request, resolve);
+      });
     const compiled = (
       of: { file: string } | { bytes: ArrayBuffer },
       options: WebAssembly.WebAssemblyCompileOptions | undefined,
@@ -165,6 +186,7 @@ export function bootstrap(install: typeof InstallWorld): void {
       ...(Module ? { compiled } : {}),
       ...(shares ? { threads: bootModule } : {}),
       ...(word ? { interrupt: word } : {}),
+      canvas,
       url: (path) => URL.createObjectURL(files.get(path) as Blob),
       ...(native ? { importScripts: (url: string) => native(url) } : {}),
       refused: (what) => say({ type: "refused", what }),

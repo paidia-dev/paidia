@@ -90,6 +90,8 @@ export interface Sending {
   readonly during?: readonly Serving[] | undefined;
   /** Sees each notification about this request before its handlers, and gives what they get. */
   readonly notified?: ((row: Method, params: unknown) => unknown) | undefined;
+  /** Sees each notification that the page sends about this request (`Method.during`), before it goes. */
+  readonly telling?: ((row: Method, params: unknown) => void) | undefined;
   /** Told how long the worker had the request, in ms, once it answered: `CallOptions.took` (D191). */
   readonly took?: ((ms: number) => void) | undefined;
   /** Who asks: for a message about this request, only their handlers and the engine's count. */
@@ -120,6 +122,11 @@ export interface Sent<R> {
   readonly result: Promise<R>;
   /** Its limit starts again. */
   restart(): void;
+  /**
+   * Whether its limit stands still, however long: the page wants nothing of it now (D203). It goes on
+   * once the page gives the request up, for its worker's time to end it.
+   */
+  still(on: boolean): void;
   /** For a run: something came for it, or for one sent after it, so the worker took it up (D180). */
   readonly taken: boolean;
 }
@@ -190,7 +197,7 @@ const aborted = () => new DOMException("cancelled", "AbortError");
 
 /**
  * A limit that begins once, can start again, and stands still while something waits: for the reader
- * (`hold`), or, as `waits` says, for a file of the worker's (D189).
+ * (`hold`, `still`), or, as `waits` says, for a file of the worker's (D189).
  */
 export class Clock {
   #ms: number | undefined;
@@ -202,11 +209,15 @@ export class Clock {
   /** When it last went on; undefined while it stands still. */
   #since: number | undefined;
   #hurried = false;
-  #holds = 0;
+  /** How many reasons it has to stand still, and since when it has any. */
+  #halts = 0;
+  #halted = 0;
   #over = false;
   /** How long holds may still stop it, all together: the first hold's `ms`, spent as they stand. */
   #budget: number | undefined;
-  #still = 0;
+  #holds = 0;
+  #held = 0;
+  #still = false;
   /** When it first began, later by all it stood still since. */
   #from: number | undefined;
 
@@ -222,13 +233,13 @@ export class Clock {
 
   /** Whether it stands still for the reader. */
   get held(): boolean {
-    return this.#holds > 0;
+    return this.#halts > 0;
   }
 
   /** How long it has gone, without what it stood still; undefined before it began. */
   get went(): number | undefined {
     if (this.#from === undefined) return undefined;
-    return (this.held ? this.#still : performance.now()) - this.#from;
+    return (this.held ? this.#halted : performance.now()) - this.#from;
   }
 
   begin(): void {
@@ -263,7 +274,7 @@ export class Clock {
   /** Goes on or stands still, as things are now. */
   look(): void {
     this.#stand();
-    if (this.#ms === undefined || !this.#begun || this.#over || this.#holds > 0) return;
+    if (this.#ms === undefined || !this.#begun || this.#over || this.held) return;
     if (!this.#hurried && this.#waits()) return;
     this.#since = performance.now();
     this.#timer = setTimeout(this.#up, this.#left);
@@ -276,6 +287,22 @@ export class Clock {
     this.#since = undefined;
   }
 
+  /** One reason more to stand still, or one less. */
+  #halt(by: 1 | -1): void {
+    const now = performance.now();
+    if (!this.held) this.#halted = now;
+    this.#halts += by;
+    if (!this.held && this.#from !== undefined) this.#from += now - this.#halted;
+    this.look();
+  }
+
+  /** Stands still while `on`, however long. */
+  still(on: boolean): void {
+    if (on === this.#still) return;
+    this.#still = on;
+    this.#halt(on ? 1 : -1);
+  }
+
   /**
    * Stands still until the function it returns is called, for at most `ms` in all its holds: a
    * request asked again holds only what is left (D145).
@@ -283,21 +310,18 @@ export class Clock {
   hold(ms: number): Disposer {
     const now = performance.now();
     this.#budget ??= ms;
-    const room = this.#budget - (this.#holds > 0 ? now - this.#still : 0);
+    const room = this.#budget - (this.#holds > 0 ? now - this.#held : 0);
     if (room <= 0) return () => {};
-    if (this.#holds++ === 0) this.#still = now;
-    this.look();
+    if (this.#holds++ === 0) this.#held = now;
+    this.#halt(1);
     let held = true;
     const go = () => {
       clearTimeout(most);
       if (!held) return;
       held = false;
-      if (--this.#holds === 0) {
-        const stood = performance.now() - this.#still;
-        this.#budget = (this.#budget ?? 0) - stood;
-        if (this.#from !== undefined) this.#from += stood;
-      }
-      this.look();
+      if (--this.#holds === 0)
+        this.#budget = (this.#budget ?? 0) - (performance.now() - this.#held);
+      this.#halt(-1);
     };
     const most = setTimeout(go, room);
     return go;
@@ -448,6 +472,7 @@ interface Waiting {
   readonly gone: AbortController;
   readonly clock: Clock;
   readonly notified: Sending["notified"];
+  readonly telling: Sending["telling"];
   /** Counts what a message of `length` adds to the output; the error if that is past the bound. */
   past(row: Method, said: unknown, length: number): Error | undefined;
   /** It sent more than it may: it fails with `error` once its worker ended it, within `STOP_MS`. */
@@ -645,6 +670,7 @@ export class Peer {
       gone,
       clock,
       notified: options.notified,
+      telling: options.telling,
       past,
       cut,
       fail: (error) => fail(given() ?? error),
@@ -665,6 +691,7 @@ export class Peer {
       },
     };
     this.#waiting.set(id, waiting);
+    gone.signal.addEventListener("abort", () => clock.still(false), { once: true });
     signal?.addEventListener("abort", abort, { once: true });
     try {
       this.#send(request(id, row.name, params));
@@ -680,6 +707,12 @@ export class Peer {
       result,
       restart: () => {
         if (!gone.signal.aborted) clock.restart();
+      },
+      still: (on) => {
+        if (gone.signal.aborted) return;
+        clock.still(on);
+        // The worker is free while this run stands still.
+        if (on && runs !== undefined) this.#turn();
       },
       get taken() {
         return waiting.taken;
@@ -740,10 +773,19 @@ export class Peer {
     }
   }
 
-  /** Sends a notification; nothing if the worker did not name its feature. */
+  /**
+   * Sends a notification; nothing if the side that has its feature did not name it, or if the request
+   * it belongs to is over.
+   */
   tell<P>(row: Method<P>, params: P): void {
     this.#own(row as Method, "host", "notification");
-    if (this.#negotiated(row as Method)) this.#send(notification(row.name, params));
+    if (!this.#negotiated(row as Method)) return;
+    if (row.during) {
+      const of = this.#waiting.get(own(Object(params) as { request: Id }).request);
+      if (!of || of.gone.signal.aborted || !row.during.includes(of.row.name)) return;
+      of.telling?.(row as Method, params);
+    }
+    this.#send(notification(row.name, params));
   }
 
   /** Serves a worker's method for `owner`, until it is taken back; one handler per row and owner. */

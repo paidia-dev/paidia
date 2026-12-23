@@ -10,7 +10,7 @@
  *                   Content-Security-Policy of the frame's own document (D105)
  *   parent → frame  { type: "connect", protocol: 1 }, with the port
  * Port messages:
- *   page → frame    start, run, send, interrupt, file, no-file, stop
+ *   page → frame    start, run, send, interrupt, canvas, file, no-file, stop
  *   frame → page    started, unavailable, failed, message, messages, refused, wants
  */
 import {
@@ -46,6 +46,12 @@ const run = object(
   { strict: true },
 );
 export type RunBound = Omit<Infer<typeof run>, "type" | "worker">;
+
+/** What the browser hands over of a canvas; one without the class hands none. */
+const canvas = instance(
+  (globalThis.OffscreenCanvas ?? class {}) as typeof OffscreenCanvas,
+  "OffscreenCanvas",
+);
 
 export const listening = object(
   {
@@ -93,6 +99,9 @@ export const toFrame = union([
   // Names a run of the worker that was stopped, by its id, and no value: the frame knows what it
   // stores, and stores it only once the worker computes that run.
   object({ type: literal("interrupt"), worker: workerId, id: count }, { strict: true }),
+  // The canvas that a run of the worker asked for (D203), handed over: what the worker draws on it
+  // goes to the frame that shows it.
+  object({ type: literal("canvas"), worker: workerId, id: count, canvas }, { strict: true }),
   // The lazy file the worker asked for (D189), or why it did not come.
   object(
     { type: literal("file"), worker: workerId, path: packagePath, file: instance(Blob, "Blob") },

@@ -187,6 +187,7 @@ describe("a connection (D111)", () => {
       "arriving",
       "autorun",
       "call",
+      "canvas",
       "close",
       "engineId",
       "failure",

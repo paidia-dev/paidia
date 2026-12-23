@@ -52,6 +52,8 @@ export interface WorldScope {
     starting(promise: PromiseLike<unknown>): void;
     /** The worker's interrupt word (docs/protocol.md §4.4); only where the frame gives one. */
     interrupt?: Int32Array;
+    /** The canvas the page handed over for a run, once (docs/protocol.md §5.2.2); only in the sandbox frame. */
+    canvas?(request: number): Promise<OffscreenCanvas>;
     /** Only in the conformance kit's Node world (docs/protocol.md §3.1). */
     node?: { getBuiltinModule(id: string): unknown };
   };
@@ -88,6 +90,8 @@ export interface WorldOptions {
   threads?: (url: string) => void;
   /** The word the frame writes to interrupt this worker (D165). */
   interrupt?: Int32Array;
+  /** The canvas that the page hands over for a run (D203). */
+  canvas?: (request: number) => Promise<OffscreenCanvas>;
   /**
    * The frame's compilation of one of the package's files (D161), named by its path or by bytes
    * that may be one (transferred to the frame, and given back), with the compile options: its
@@ -263,6 +267,7 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
       starting.push(promise);
     },
     ...(options.interrupt ? { interrupt: options.interrupt } : {}),
+    ...(options.canvas ? { canvas: options.canvas } : {}),
     ...(options.node ? { node: options.node } : {}),
   });
 

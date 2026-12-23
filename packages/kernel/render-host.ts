@@ -8,7 +8,9 @@
  * in it, whose navigations the frame's policy refuses. The page tells it
  * what is linked and marked now. `drawInFrame` is what a page calls (D111): it finds the
  * frame's document itself and takes the built-in renderer by name. That one, of `text/html`, is told
- * its page again whenever something of it changes, and says what the page needs to know (D202).
+ * its page again whenever something of it changes, and says what the page needs to know (D202). Like
+ * it, the frame of a program's canvas has a port of its own (`canvas-host.ts`, D203): both are the
+ * framework's modules, and a package's gets none.
  */
 import { type FrameTexts, listening } from "../frame/messages.ts";
 import { expectedPolicy, policyMatches } from "../sandbox/frame/policy.ts";
@@ -161,13 +163,25 @@ type Tokens = (names: readonly string[]) => Readonly<Record<string, string>>;
 export interface Drawing {
   close(): void;
   links(links: Links): void;
-  /** Asks for the `page` again and shows it in place of the one shown; a package's renderer has none. */
+  /** Asks for the `page` or the `state` again and shows it in place of the one shown; a package's renderer has none. */
   update(): void;
 }
 
-/** What draws the item: a package's renderer, or the built-in one of `text/html` (D202). */
+/** A module of the framework's own, which has a port to the page. */
+export interface OwnRenderer {
+  module: "own";
+  /** Its source: `render({ port, ...state }, element)`. The page sends the whole state again on the port. */
+  source: string;
+  /** What it draws now, asked for when the frame connects and at each `update()`. */
+  state: (tokens: Readonly<Record<string, string>>) => object;
+  /** Something came on the port: it is checked there. */
+  said: (data: unknown, iframe: HTMLIFrameElement) => void;
+}
+
+/** What draws the item: a package's renderer, the built-in one of `text/html` (D202), or another of ours. */
 type Renderer =
   | { module: Blob; data: unknown }
+  | OwnRenderer
   | {
       module: "built-in";
       /** The page now, asked for when the frame connects and at each `update()`. */
@@ -227,6 +241,29 @@ export function drawInFrame(
   };
 }
 
+/** The built-in renderer of `text/html` as a module with a port. `title`: the frame's name without the page's. */
+function htmlRenderer(
+  { page, onPage }: Extract<Renderer, { module: "built-in" }>,
+  title: string,
+): OwnRenderer {
+  return {
+    module: "own",
+    source: HTML_RENDERER,
+    state: (tokens): PageState => ({ ...page(), tokens }),
+    said: (data, iframe) => {
+      if (is(pageJump, data)) {
+        // Not past the frame: the document says where it is, and it is not the page's to follow.
+        iframe.style.scrollMarginTop = `${-Math.min(data.at, iframe.clientHeight)}px`;
+        iframe.scrollIntoView();
+        iframe.style.scrollMarginTop = "";
+      }
+      if (!is(pageFacts, data)) return;
+      iframe.setAttribute("title", oneLine(data.title) || title);
+      onPage?.(data);
+    },
+  };
+}
+
 /** Gives a renderer frame its document: served at a URL, or inline text (docs/plan.md D88). */
 async function documentOf(
   frame: { url: string } | { srcdoc: string },
@@ -249,14 +286,17 @@ function renderInFrame(
     fill: (iframe: HTMLIFrameElement) => void;
   },
 ): Drawing {
-  const { renderer } = options;
   const title = oneLine(options.title ?? "") || "Output";
+  const renderer =
+    options.renderer.module === "built-in"
+      ? htmlRenderer(options.renderer, title)
+      : options.renderer;
   const iframe = document.createElement("iframe");
   iframe.setAttribute("sandbox", "allow-scripts");
   iframe.setAttribute("title", title);
   iframe.className = "pg-render-frame";
-  // An empty frame is white, on a dark site too: a page is shown once it is drawn.
-  if (renderer.module === "built-in") iframe.style.visibility = "hidden";
+  // An empty frame is white, on a dark site too: ours is shown once it is drawn.
+  if (renderer.module === "own") iframe.style.visibility = "hidden";
   options.fill(iframe);
   // The frame's own document is its one load. The renderer runs one frame deeper and cannot
   // navigate this one, so another load is a navigation nothing of the framework makes: nothing
@@ -266,22 +306,22 @@ function renderInFrame(
     if (++loads < 2) return;
     window.removeEventListener("message", onWindow);
     port?.close();
-    pagePort?.close();
+    ownPort?.close();
     iframe.remove();
     options.onRemoved?.();
   });
   let port: MessagePort | undefined;
-  /** The built-in renderer's own port, and the page it was last told, as text. */
-  let pagePort: MessagePort | undefined;
+  /** The port of a renderer of ours, and the state it was last told, as text. */
+  let ownPort: MessagePort | undefined;
   let told = "";
   let latest: Links = { linked: [], marked: [] };
   let window0 = 0;
   let count = 0;
   const gate = heightGate();
-  /** The page as it is now, or nothing if that is what the renderer was last told. */
-  const page = (): PageState | undefined => {
-    if (renderer.module !== "built-in") return undefined;
-    const now = { ...renderer.page(), tokens: tokensOf(options.tokens) };
+  /** The state as it is now, or nothing if that is what the renderer was last told. */
+  const state = (): object | undefined => {
+    if (renderer.module !== "own") return undefined;
+    const now = renderer.state(tokensOf(options.tokens));
     const text = JSON.stringify(now);
     if (text === told) return undefined;
     told = text;
@@ -290,7 +330,7 @@ function renderInFrame(
   /** What the frame gets to draw, with what goes with it. */
   const drawing = () => {
     const type = "text/javascript";
-    if (renderer.module !== "built-in")
+    if (renderer.module !== "own")
       return {
         // After it, what keeps the height from following the frame's own.
         module: new Blob([renderer.module, "\n;", SETTLE], { type }),
@@ -299,21 +339,11 @@ function renderInFrame(
         transfer: [],
       };
     const { port1, port2 } = new MessageChannel();
-    pagePort = port1;
-    port1.onmessage = (e: MessageEvent) => {
-      if (is(pageJump, e.data)) {
-        // Not past the frame: the document says where it is, and it is not the page's to follow.
-        iframe.style.scrollMarginTop = `${-Math.min(e.data.at, iframe.clientHeight)}px`;
-        iframe.scrollIntoView();
-        iframe.style.scrollMarginTop = "";
-      }
-      if (!is(pageFacts, e.data)) return;
-      iframe.setAttribute("title", oneLine(e.data.title) || title);
-      renderer.onPage?.(e.data);
-    };
+    ownPort = port1;
+    port1.onmessage = (e: MessageEvent) => renderer.said(e.data, iframe);
     return {
-      module: new Blob([HTML_RENDERER], { type }),
-      data: { port: port2, ...page() },
+      module: new Blob([renderer.source], { type }),
+      data: { port: port2, ...state() },
       // They are in the page's state, and change with it.
       tokens: {},
       transfer: [port2],
@@ -362,13 +392,13 @@ function renderInFrame(
     close: () => {
       window.removeEventListener("message", onWindow);
       port?.close();
-      pagePort?.close();
+      ownPort?.close();
       iframe.remove();
     },
     update: () => {
-      const now = pagePort && page();
+      const now = ownPort && state();
       if (!now) return;
-      pagePort?.postMessage(now);
+      ownPort?.postMessage(now);
       // New content: its height is its own.
       gate.reset();
     },

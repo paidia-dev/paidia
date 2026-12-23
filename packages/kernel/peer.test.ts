@@ -364,6 +364,42 @@ describe("what the peer sends", () => {
     await over;
   });
 
+  it("counts no time while a run stands still, however long, and gives a stopped one its second (D203)", async () => {
+    const { peer, sent } = rig({ worker: ["canvas"], host: ["canvas"] });
+    const [stuck, telling, stop] = [vi.fn(), vi.fn(), new AbortController()];
+    const start = (options: object) =>
+      peer.call(METHOD.produce, run, { timeoutMs: 100, ...options });
+    const draws = start({ telling, stuck, signal: stop.signal });
+    vi.advanceTimersByTime(60);
+    draws.still(true);
+    vi.advanceTimersByTime(3_600_000);
+    // The worker is free for another run meanwhile, whose own time counts.
+    const next = expect(start({}).result).rejects.toThrow(Timeout);
+    vi.advanceTimersByTime(100);
+    await next;
+    // The limit goes on where it was, unless it starts again.
+    draws.still(false);
+    vi.advanceTimersByTime(39);
+    draws.restart();
+    vi.advanceTimersByTime(99);
+    draws.still(true);
+    const count = sent.length;
+    const params = { request: draws.id, events: [] };
+    peer.tell(METHOD.canvasEvents, params);
+    expect(telling).toHaveBeenCalledWith(METHOD.canvasEvents, params);
+    // A stopped run stands still no more: the worker is ended if it goes on.
+    stop.abort();
+    await expect(draws.result).rejects.toThrow();
+    peer.tell(METHOD.canvasEvents, params);
+    expect(sent.slice(count).map((m) => "method" in m && m.method)).toEqual([
+      "playground/canvasEvents",
+      "$/cancelRequest",
+    ]);
+    expect(stuck).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(STOP_MS);
+    expect(stuck).toHaveBeenCalledTimes(1);
+  });
+
   it("tells how long the worker had a run: from its turn, without the reader's time (D191)", async () => {
     const { peer, asks } = rig({ host: ["input"] });
     const took = vi.fn();

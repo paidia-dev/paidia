@@ -526,13 +526,14 @@ function inTime(mine: Generation, ready: Promise<void>, id: string): Promise<voi
 /** A worker of the manifest as the router sees it. */
 function routed(me: EngineParts, mine: Generation, i: number): RoutedWorker {
   const w = me.engine.manifest.workers[i] as Manifest["workers"][number];
-  const { channel, bound, interrupt } = mine.launched[i] as Launched;
+  const { channel, bound, interrupt, canvas } = mine.launched[i] as Launched;
   return {
     id: w.id,
     serves: w.serves,
     channel,
     ...(bound ? { bound } : {}),
     ...(interrupt ? { interrupt } : {}),
+    ...(canvas ? { canvas } : {}),
   };
 }
 

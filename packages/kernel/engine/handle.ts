@@ -27,6 +27,7 @@ import { own } from "../../protocol/freeze.ts";
 import {
   type DocumentContext,
   ErrorCodes,
+  type Id,
   type Infer,
   type Manifest,
   type METHOD,
@@ -36,6 +37,7 @@ import {
 } from "../../protocol/index.ts";
 import { freezeSandbox } from "../config.ts";
 import type { Arriving, Asking, Engine, EngineState } from "../engine.ts";
+import type { CanvasOver } from "../router.ts";
 import type { Ahead, Prepared } from "./ahead.ts";
 import { DocumentsState, trackDocument } from "./documents.ts";
 import type { Early } from "./early.ts";
@@ -219,6 +221,11 @@ export class EngineHandle {
   /** `Engine.tell`: nothing while no worker runs. */
   tell<P>(row: Method<P>, params: P): void {
     this.#engine?.tell(row, params);
+  }
+
+  /** `Engine.canvas`: no run asked for one before the engine was made. */
+  canvas(id: Id, canvas: OffscreenCanvas, over: CanvasOver): boolean {
+    return this.#engine?.canvas(id, canvas, over) === true;
   }
 
   /** `Engine.serve`; before the engine, kept for it, with the peer's checks. */

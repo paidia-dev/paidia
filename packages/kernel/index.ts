@@ -26,6 +26,7 @@ export {
 export type { FrameSource } from "./frames.ts";
 export type {
   AutorunOption,
+  CanvasOption,
   MarkupOption,
   NetworkOption,
   RenderersOption,
@@ -70,7 +71,8 @@ export type { Prepared } from "./engine/handle.ts";
 export { prepareEngine } from "./engine/load.ts";
 export type { GrammarSource } from "./grammar.ts";
 export { isReaderPress, PRESS_MS, pressBegan } from "./reader.ts";
-export { markupText } from "./switches.ts";
+export { canvasAllowed, markupText } from "./switches.ts";
+export { type CanvasLook, drawCanvas } from "./canvas-host.ts";
 export { type Drawing, drawInFrame } from "./render-host.ts";
 export {
   type Disposer,

@@ -31,6 +31,8 @@ export interface Launched {
   bound?: (run: RunBound) => void;
   /** Interrupts a worker started with `interrupt` once it computes the run `id`, which was stopped (D165). */
   interrupt?: (id: number) => void;
+  /** Hands the worker the canvas that its run `id` asked for (D203). None on a remote. */
+  canvas?: (id: number, canvas: OffscreenCanvas) => void;
   stop(): void;
 }
 
@@ -329,6 +331,8 @@ async function openFrameOnce(
         ready,
         refused,
         bound: (run) => port.postMessage({ type: "run", worker: id, ...run }),
+        canvas: (run, canvas) =>
+          port.postMessage({ type: "canvas", worker: id, id: run, canvas }, [canvas]),
         ...(interrupt
           ? { interrupt: (run) => port.postMessage({ type: "interrupt", worker: id, id: run }) }
           : {}),

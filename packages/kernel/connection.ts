@@ -31,8 +31,10 @@ import {
   contextKey,
   type DocumentContext,
   formatIssues,
+  type Id,
   type Infer,
   type Manifest,
+  MAX_CANVAS_PIXELS,
   MAX_MESSAGE_LENGTH,
   METHOD,
   type Method,
@@ -60,11 +62,13 @@ import {
 import type { CatalogEntry } from "./catalog.ts";
 import type { Autorun } from "../sandbox/switch.ts";
 import type { VariantOption } from "../data/variant.ts";
+import { canvasAllowed } from "./switches.ts";
 import { checkVariant, chooseRemote, defaultBase } from "./config.ts";
 import { nameHost, startReader } from "./reader.ts";
 import type { Arriving, Asking, EngineState } from "./engine.ts";
 import { type Allowed, allowedBy } from "./engine/requirements.ts";
 import { naming } from "./negotiation.ts";
+import type { CanvasOver } from "./router.ts";
 import {
   asTimeout,
   type Disposer,
@@ -200,6 +204,17 @@ export interface Connection extends Calls, Handshake {
      */
     names(element: Element, options?: { question?: boolean }): Disposer;
   };
+  /**
+   * Hands a run's worker the canvas it asked for (`METHOD.canvas`, D203), by the `request` it named:
+   * once for a run, an `OffscreenCanvas` of at most `MAX_CANVAS_PIXELS`; false for anything else, and
+   * once the run is over. `over` is told once its worker answered the run and has nothing else to do,
+   * or, as `cut`, ended with it: until then a read of the picture could wait for the program. Absent where no program draws on one: `sandbox.canvas` is off, the code or
+   * the package is foreign, or the outputs' worker runs on the site's remote. Such a connection
+   * serves no row whose answer goes with one, so its host names no feature `canvas`.
+   */
+  readonly canvas:
+    | ((request: Id, canvas: OffscreenCanvas, over: CanvasOver) => boolean)
+    | undefined;
   /** This connection's document. */
   readonly uri: string;
   readonly state: EngineState;
@@ -721,6 +736,23 @@ function connect(
     return read.value;
   };
 
+  /** `Connection.canvas`, where it is there. */
+  const giveCanvas = (request: Id, given: OffscreenCanvas, over: CanvasOver): boolean =>
+    !closed &&
+    typeof OffscreenCanvas === "function" &&
+    given instanceof OffscreenCanvas &&
+    given.width * given.height <= MAX_CANVAS_PIXELS &&
+    l.engine.canvas(request, given, over);
+  const canvas = () =>
+    foreignPackage || foreign || !canvasAllowed() || reachesRemote(["outputs"])
+      ? undefined
+      : giveCanvas;
+  /** Refuses to serve a request whose answer goes with a canvas where none is handed over. */
+  const handsOver = (row: Method): void => {
+    if (row.hands && !canvas())
+      throw new TypeError(`${row.name}: no program has a canvas on this connection`);
+  };
+
   /** What a request sends beside the document. */
   const sentBeside = (sent: unknown): readonly ContextFile[] =>
     own(Object(sent) as { context?: ContextFile[] }).context ?? [];
@@ -772,6 +804,7 @@ function connect(
     live();
     // A reason nobody gave is none, whatever another script put on `Object.prototype`.
     const { why, ...asking } = own(options);
+    for (const serving of asking.during ?? []) handsOver(serving.row);
     let given = params;
     if (row.admits !== "none") {
       if (!why) throw new TypeError(`${row.name} needs why: who asks, about which document`);
@@ -823,6 +856,7 @@ function connect(
 
   const on = <P, R>(row: WorkerMethod<P, R>, handler: Handler<P, R>): Disposer => {
     live();
+    handsOver(row as Method);
     const off = l.engine.serve(row, handler, owner);
     const dispose = () => {
       serves.delete(dispose);
@@ -857,6 +891,9 @@ function connect(
     },
     admission: admitting,
     remote,
+    get canvas() {
+      return canvas();
+    },
     uri,
     foreign,
     engineId,
