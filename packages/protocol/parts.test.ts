@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { toyManifest } from "./fixtures.ts";
-import { hostManifestSchema, type Manifest, manifestSchema } from "./manifest.ts";
+import { type Manifest, manifestSchema, type OutputGroup, readManifest } from "./manifest.ts";
 import { applyItems } from "./items.ts";
-import type { Item, OutputDecl, Stream } from "./outputs.ts";
+import type { Item, OutputDecl, OutputPart, Stream } from "./outputs.ts";
 import {
   arrange,
   defaultTabs,
-  MAX_GROUPS,
-  MAX_PARTS,
   nameOf,
   namesIn,
-  type OutputGroup,
-  type OutputPart,
   partItems,
   type Shown,
   tabsOf,
@@ -163,13 +159,12 @@ describe("parts and groups of outputs (D174)", () => {
   });
 
   it("are left out by a host that cannot read them, and the rest of the package is shown", () => {
-    const part = (n: number) => ({ id: `p${n}`, title: `Part ${n}`, kinds: [ANSI] });
     const [stdout, errors, figures] = run.parts as [OutputPart, OutputPart, OutputPart];
     const later = {
       ...manifest(
         [
           { ...run, parts: [stdout, { ...errors, stream: "log" }, { ...figures, name: "x" }] },
-          { ...run, id: "many", parts: Array.from({ length: MAX_PARTS + 1 }, (_, n) => part(n)) },
+          { ...run, id: "again", parts: run.parts },
           tree,
         ] as OutputDecl[],
         [
@@ -177,22 +172,17 @@ describe("parts and groups of outputs (D174)", () => {
           { ...both, id: "open", shows: ["run", "tree"], collapsed: true } as OutputGroup,
           { ...both, id: "one", shows: ["run"] },
           // An output keeps its name, as on a host that knows no groups.
-          { ...both, id: "tree", shows: ["run", "many"] },
-          ...Array.from({ length: MAX_GROUPS }, (_, n) => ({
-            ...both,
-            id: `g${n}`,
-            shows: ["run", "tree"],
-          })),
+          { ...both, id: "tree", shows: ["run", "again"] },
+          { ...both, id: "last", shows: ["run", "tree"] },
         ],
       ),
     };
-    const read = validate(hostManifestSchema, later);
+    const read = readManifest(later);
     if (!read.ok) throw new Error(formatIssues(read.issues));
     const known = (...names: string[]) =>
       names.filter((name) => arrange(read.value, [name]).unknown.length === 0);
     expect(known("run", "run.stdout", "run.errors", "run.figures")).toEqual(["run", "run.stdout"]);
-    expect(known("many.p0", `many.p${MAX_PARTS - 1}`, `many.p${MAX_PARTS}`)).toHaveLength(2);
-    expect(known("both", "open", "one", "g3", "g4")).toEqual(["one", "g3"]);
+    expect(known("both", "open", "one", "last")).toEqual(["one", "last"]);
     expect(arrange(read.value, ["tree"]).shown.map(nameOf)).toEqual(["tree"]);
     // Its author hears of each, by its place.
     const written = validate(manifestSchema, later);
@@ -200,8 +190,8 @@ describe("parts and groups of outputs (D174)", () => {
     for (const place of [
       "outputs[0].parts[1].stream: expected one of",
       "outputs[0].parts[2].name: unexpected key",
-      "outputs[1].parts: more than 16 items",
-      "groups: more than 8 items",
+      "groups[0].shows[0]: does not match",
+      "groups[1].collapsed: unexpected key",
     ])
       expect(issues).toContain(place);
   });
@@ -213,7 +203,6 @@ describe("parts and groups of outputs (D174)", () => {
     expect(parts(stdout, errors, figures)).toBeUndefined();
     expect(parts(stdout, errors, { ...figures, kinds: ["text/html"] })).toContain("no item fills");
     expect(parts(stdout, errors, { ...figures, stream: "stderr" })).toContain("names a stream");
-    expect(parts(stdout, errors, figures, { ...figures, id: "x", kinds: [] })).toContain("no kind");
     expect(parts(stdout, errors)).toContain("no part of output run takes image/svg+xml");
     expect(parts({ ...stdout, kinds: [ANSI] }, figures)).toContain(`takes ${ANSI} (stderr)`);
     const { stream: _, ...all } = stdout;

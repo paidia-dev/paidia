@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { toyManifest } from "./fixtures.ts";
 import {
   downloadSize,
-  hostManifestSchema,
   MAX_LACKS,
   MAX_LICENSE_LENGTH,
   MAX_REQUIRES,
   manifestSchema,
+  readManifest,
 } from "./manifest.ts";
 import { formatIssues, validate } from "./schema.ts";
 import { unknownKeys } from "./unknown-keys.ts";
@@ -87,7 +87,7 @@ describe("manifest", () => {
     expect(say(...outputs, { ...tests, kinds: ["text/plain"] })).toContain("do not list");
     expect(say(...outputs, { ...tests, tests: false })).toContain("tests");
     // A page draws a package that a later version may allow.
-    expect(validate(hostManifestSchema, { ...m, outputs: [tests, ...outputs] }).ok).toBe(true);
+    expect(readManifest({ ...m, outputs: [tests, ...outputs] }).ok).toBe(true);
   });
 
   it("accepts an example's input, arguments and files (D177, D179)", () => {
@@ -114,13 +114,6 @@ describe("manifest", () => {
     m.workers[0].variants[0].lacks = Array.from({ length: MAX_LACKS }, (_, i) => `lack ${i}`);
     m.workers[0].remote = { build: "a".repeat(64), features: ["steps"] };
     expect(check(m)).toBe("ok");
-  });
-
-  it("lets a host read a requirement it does not know, which a package may not name (D160)", () => {
-    const m = toyManifest() as Loose;
-    m.workers[0].variants[0].requires = ["gpu"];
-    expect(validate(hostManifestSchema, m).ok).toBe(true);
-    expect(check(m)).toContain('"gpu" is not a requirement');
   });
 
   it("keeps what a variant lacks to visible words of one line, a bidirectional run inside one (D160)", () => {
@@ -155,7 +148,7 @@ describe("manifest", () => {
   ])("refuses a variant with %s (D160)", (_, change, expected) => {
     const m = toyManifest() as Loose;
     change(m.workers[0].variants[0]);
-    expect(validate(hostManifestSchema, m).ok).toBe(false);
+    expect(readManifest(m).ok).toBe(false);
     expect(check(m)).toContain(expected);
   });
 
@@ -319,6 +312,7 @@ describe("manifest", () => {
     ["a trigger it does not know", (m: Loose) => (m.outputs[0].triggers = ["save"]), "triggers"],
     ["a timeout of none", (m: Loose) => (m.outputs[0].timeoutMs = 0), "timeoutMs"],
     ["a trigger-less output", (m: Loose) => (m.outputs[0].triggers = []), "at least one"],
+    ["an output of no kind", (m: Loose) => (m.outputs[0].kinds = []), "kinds is empty"],
     [
       "needs without demand",
       (m: Loose) => (m.outputs[0].needs = "selection"),

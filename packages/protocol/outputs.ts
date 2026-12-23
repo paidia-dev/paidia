@@ -32,7 +32,6 @@ import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } f
 import { freeze, member } from "./freeze.ts";
 import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
 import { FRAMEWORK_KIND_PREFIX, VENDOR_KIND, MAX_VENDOR_KIND_LENGTH } from "./kinds.ts";
-import type { OutputPart } from "./parts.ts";
 import {
   array,
   boolean,
@@ -79,15 +78,6 @@ export const diagnostic = object({
 export type Diagnostic = Infer<typeof diagnostic>;
 
 export const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
-
-/**
- * What a host asks of a part of an output and of a group (D174): a name and a title. The rest of
- * one it may not know, from a package written for a later version, so `parts.ts` reads it where it
- * is shown, and leaves out what it cannot read. `manifestSchema` holds an author to all of it.
- */
-export const namedList = array(
-  object({ id: outputId, title: string({ minLength: 1, maxLength: 64 }) }),
-);
 
 /**
  * A session's name as the worker hears it (D145): the page's name, with `:foreign` appended while
@@ -385,6 +375,30 @@ export const outputOption = refine(
 );
 export type OutputOption = Infer<typeof outputOption>;
 
+/** At most this many parts an output is cut into. */
+export const MAX_PARTS = 16;
+
+/**
+ * A part of an output (D174): the items of these kinds, under a name of their own. A page shows it
+ * alone as `<output>.<part>`; the program still runs once. A host leaves out a part with a key it
+ * does not know, which may cut by more than kind and stream.
+ */
+export const outputPart = refine(
+  object(
+    {
+      id: outputId,
+      /** Its name where it is shown alone. */
+      title: string({ minLength: 1, maxLength: 64 }),
+      kinds: array(kind),
+      /** Of the `text/x-ansi` items, only this stream's. */
+      stream: optional(oneOf(STREAMS)),
+    },
+    { strict: true },
+  ),
+  (part) => (part.kinds.length > 0 ? undefined : "kinds is empty: no item fills the part"),
+);
+export type OutputPart = Infer<typeof outputPart>;
+
 /** What a run may take up front (D84): the reader's input text, and the program's arguments. */
 export const TAKES = ["stdin", "argv"] as const;
 export type Takes = (typeof TAKES)[number];
@@ -419,9 +433,9 @@ export const outputDecl = refine(
     options: optional(array(outputOption, { maxItems: 8 })),
     /**
      * `cursor` (D84, with `needs`): the host produces it again while it is live
-     * and the cursor rests. A host that does not know it produces on demand.
+     * and the cursor rests.
      */
-    follow: optional(literal("cursor")),
+    follow: optional(oneOf(["cursor"] as const)),
     /**
      * The output keeps a session (D145): a run may name one (`produce.session`), and the worker
      * keeps what it defined there for the next run of the same name.
@@ -434,14 +448,14 @@ export const outputDecl = refine(
      */
     tests: optional(literal(true)),
     /**
-     * The output cut into parts a page can show apart (D174), as the package wrote them. A package's
-     * parts take each of `kinds` once (`manifestSchema`), so that all of them together are the
-     * whole output.
+     * The output cut into parts a page can show apart (D174). A package's parts take each of `kinds`
+     * once (`manifestSchema`), so that all of them together are the whole output.
      */
-    parts: optional(namedList as Schema<OutputPart[]>),
+    parts: optional(array(outputPart, { maxItems: MAX_PARTS })),
   }),
   (o) => {
     if (o.triggers.length === 0) return "triggers is empty: an output needs at least one";
+    if (o.kinds.length === 0) return "kinds is empty: an output needs at least one";
     if (o.needs !== undefined && !o.triggers.includes("demand"))
       return "needs belongs to a demand output: add demand to triggers";
     if (o.follow !== undefined && o.needs === undefined)

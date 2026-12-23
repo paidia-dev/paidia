@@ -9,6 +9,7 @@ import {
   type Method,
   PlaygroundError,
   type Policy,
+  readManifest,
 } from "../protocol/index.ts";
 import { type Server, serve } from "../worker/index.ts";
 import { pair } from "./channel.ts";
@@ -3257,6 +3258,52 @@ describe("a variant chosen by requirement (D160)", () => {
     expect(engine.failure).toMatchObject({ code: "no-variant" });
     expect(fetched).toEqual([]);
     expect(log).toEqual([]);
+  });
+
+  it("says that a package none of whose variants it can read needs a newer Paidia (D209)", async () => {
+    const later = manifest();
+    for (const variant of later.workers[0]?.variants ?? [])
+      Object.assign(variant, { policy: "wasm-gpu" });
+    const read = readManifest(later);
+    if (!read.ok) throw new Error("not read");
+    const { log, launch } = launcher(() => ({ name: "toy" }));
+    const engine = new Engine({ manifest: read.value, base, launch, missing: () => [] });
+    await expect(engine.activate()).rejects.toMatchObject({
+      code: "no-variant",
+      message: expect.stringContaining("Toy needs a newer Paidia: no variant of Toy runs here"),
+      requires: ['policy "wasm-gpu"'],
+    });
+    expect(log).toEqual([]);
+  });
+
+  it("never runs a variant it cannot read, also where its word is a requirement's that holds (D209)", async () => {
+    for (const later of [{ probes: ["threads"] }, { policy: "threads" }, { runtime: "threads" }]) {
+      const written = manifest();
+      Object.assign(written.workers[0]?.variants[0] ?? {}, later);
+      const read = readManifest(written);
+      if (!read.ok) throw new Error("not read");
+      const { log, launch } = launcher(() => ({ name: "toy" }));
+      const asked: boolean[] = [];
+      const engine = new Engine({
+        manifest: read.value,
+        base,
+        launch: async (policy, isolated) => {
+          asked.push(isolated);
+          return launch(policy);
+        },
+        fetch: fetchFiles,
+        missing: () => [],
+        isolation: { refused: () => undefined, probe: async () => undefined },
+      });
+      await engine.activate();
+      expect(engine.state).toMatchObject({
+        kind: "ready",
+        variant: 1,
+        skipped: [{ kind: "unmet" }],
+      });
+      expect(asked).toEqual([false]);
+      expect(log).toEqual(["open eval", "start server js/server.js js/server.js"]);
+    }
   });
 
   it("runs the first variant where every requirement holds (as under Node)", async () => {

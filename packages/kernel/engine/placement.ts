@@ -62,8 +62,8 @@ export interface Unmet {
 export const lets = (index: number, allowed: Allowed | undefined): boolean =>
   allowed === undefined || allowed.indices.includes(index);
 
-/** Why a word a later version may add never holds on this host (D160). */
-export const UNKNOWN_REQUIREMENT = "this host does not know the requirement";
+/** Why a variant that names a word of a later version never runs here (D209). */
+export const UNKNOWN_REQUIREMENT = "this version of Paidia does not know it";
 
 /** The row that judges `need`: only the table's own, never one a word reaches through the prototype. */
 export const rowOf = (rows: RequirementRows, need: string): RequirementRow | undefined =>

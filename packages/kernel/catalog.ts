@@ -14,7 +14,8 @@
  *   blobs/<sha256>.<ext>        each package's worker files
  *   <path>/manifest.json        each package, at the path the index names
  *
- * `index.json` is validated (`directoryIndex`): its paths stay inside its directory. The
+ * `index.json` and a manifest may be of a later version (`readable.ts`, D209). An index's paths stay
+ * inside its directory. The
  * frame documents a page opens are the elements' own (`releaseFrames`, the default base's
  * index), never those of the index that lists a package (D68).
  */
@@ -25,11 +26,11 @@ import {
   formatIssues,
   type IndexPackage,
   type Manifest,
-  hostManifestSchema,
   PlaygroundError,
-  validate,
+  readManifest,
 } from "../protocol/index.ts";
 import { freeze } from "../protocol/freeze.ts";
+import { readKnown } from "../protocol/readable.ts";
 import {
   configure,
   defaultBase,
@@ -250,7 +251,7 @@ export class Catalog {
 
   async #index(pin: string | undefined): Promise<DirectoryIndex> {
     const url = new URL("index.json", this.base);
-    const result = validate(directoryIndex, await this.#json(url, pin));
+    const result = readKnown(directoryIndex, await this.#json(url, pin));
     if (!result.ok)
       throw new PlaygroundError("package-invalid", `${url.href}: ${formatIssues(result.issues)}`, {
         url: url.href,
@@ -423,7 +424,7 @@ export class Catalog {
     const base = new URL(found.path.endsWith("/") ? found.path : `${found.path}/`, this.base);
     const manifestUrl = new URL("manifest.json", base);
     const loaded = await this.#manifest(manifestUrl, found.hash, pin !== undefined);
-    const result = validate(hostManifestSchema, loaded.json);
+    const result = readManifest(loaded.json);
     if (!result.ok)
       throw new PlaygroundError("package-invalid", `${found.id}: ${formatIssues(result.issues)}`, {
         url: manifestUrl.href,

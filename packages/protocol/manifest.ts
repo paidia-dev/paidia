@@ -6,13 +6,16 @@
  * reads it before anything else of the package, to highlight, to label the
  * activation button with the download, and to show the outputs' tabs.
  *
- * Additive changes keep `manifest: 1`: a host ignores keys it does not know.
+ * Additive changes keep `manifest: 1`: a host ignores a key it does not know, and leaves out what
+ * names a word it does not know, with only what depends on it (`readManifest`, D209).
  */
 import {
   array,
   boolean,
   type Infer,
-  make,
+  is,
+  type LeftOut,
+  literal,
   number,
   object,
   oneOf,
@@ -20,14 +23,16 @@ import {
   packagePath,
   record,
   refine,
+  type Result,
   type Schema,
   string,
   tuple,
 } from "./schema.ts";
-import { featureList, featureName, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
-import { filePath, namedList, outputDecl, ownKind, VERDICTS_KIND } from "./outputs.ts";
-import { MAX_GROUPS, MAX_PARTS, type OutputGroup, outputGroup, outputPart } from "./parts.ts";
+import { featureList, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
+import { member } from "./freeze.ts";
+import { filePath, outputDecl, outputId, ownKind, VERDICTS_KIND } from "./outputs.ts";
 import { arrangementProblem } from "./parts-check.ts";
+import { readKnown } from "./readable.ts";
 
 /**
  * The longest `license` of a manifest, in UTF-16 code units: room for the full SPDX expression of
@@ -62,17 +67,10 @@ export type Probe = (typeof PROBES)[number];
  * What a variant may need beyond WebAssembly's features (docs/plan.md D160): `threads`, workers
  * that share memory (`SharedArrayBuffer`, `Atomics.wait`), which only a cross-origin isolated
  * frame has. One list per kind of need: a WebAssembly feature is a probe, never a requirement.
- * The host judges each by feature, once, when the engine starts. A package names only these
- * (`manifestSchema`); a host reads any well-formed word and counts one it does not know as unmet
- * (`hostManifestSchema`), so that a package with a word a later version adds still runs its other
- * variants on an earlier host.
+ * The host judges each by feature, once, when the engine starts.
  */
 export const REQUIREMENTS = ["threads"] as const;
 export type Requirement = (typeof REQUIREMENTS)[number];
-
-/** Whether `word` is a requirement of this version's vocabulary. */
-const isRequirement = (word: string): word is Requirement =>
-  (REQUIREMENTS as readonly string[]).includes(word);
 
 /** At most this many requirements a variant names (`requires`). */
 export const MAX_REQUIRES = 8;
@@ -99,8 +97,7 @@ const lackWord = string({
  * The frame policies (D6): `wasm` allows compiling WebAssembly, `eval`
  * also evaluating JavaScript (a toplevel compiled by js_of_ocaml, a
  * compiler's JavaScript output), `plain` neither (a worker of plain
- * JavaScript). A host that does not know `plain` refuses the manifest, as
- * with an unknown `encoding`.
+ * JavaScript). A host never runs a variant whose policy it does not know.
  */
 export const POLICIES = ["wasm", "eval", "plain"] as const;
 export type Policy = (typeof POLICIES)[number];
@@ -193,14 +190,19 @@ export const variant = refine(
     runtime: oneOf(["wasm", "js"] as const),
     /** The worker's script; one of `files`. */
     entry: packagePath,
-    files: array(fileEntry, { maxItems: 4096 }),
-    probes: optional(array(oneOf(PROBES))),
+    files: array(fileEntry, { maxItems: 4096, whole: true }),
+    probes: optional(array(oneOf(PROBES), { whole: true })),
     /**
      * What the variant needs beyond its probes (D160): the host runs it only where each holds,
-     * and takes the next variant elsewhere. Each requirement once, at most `MAX_REQUIRES`; a word
-     * of `REQUIREMENTS` in a package, any well-formed one on a host (unmet if unknown).
+     * and takes the next variant elsewhere. Each requirement once, at most `MAX_REQUIRES`.
      */
-    requires: optional(array(featureName, { maxItems: MAX_REQUIRES, unique: true })),
+    requires: optional(
+      array(oneOf(REQUIREMENTS) as Schema<string>, {
+        maxItems: MAX_REQUIRES,
+        unique: true,
+        whole: true,
+      }),
+    ),
     /**
      * What this variant lacks beside the ones before it, in the package's own short words ("one
      * core", "no Domain.spawn"; D160): a reader shown the variant is shown them as they are, as a
@@ -235,6 +237,29 @@ export const variant = refine(
   },
 );
 export type Variant = Infer<typeof variant>;
+
+/**
+ * What keeps the place of a variant this version cannot read (D209), since a site names variants by
+ * their place: it has no file, and requires each word that this version does not know, so no host runs
+ * it. A requirement stands as it was written. Any other word stands with the key it was under
+ * (`policy "wasm-gpu"`), which is a requirement in no version: a later one may call a probe or a
+ * policy as this one calls a requirement. Never a variant of a weaker policy.
+ */
+const unreadVariant = (left: readonly LeftOut[], given: unknown): Variant => {
+  const features = member(given, "features");
+  const requires = left.map(({ path, word }) => {
+    const key = path.replace(/\[\d+\]/g, "");
+    return key === "requires" ? word : `${key} ${JSON.stringify(word)}`;
+  });
+  return {
+    runtime: "js",
+    entry: "unread",
+    files: [],
+    policy: "plain",
+    requires: [...new Set(requires)],
+    ...(is(featureList(16), features) ? { features } : {}),
+  };
+};
 
 export const SERVES = ["lsp", "outputs"] as const;
 
@@ -273,7 +298,7 @@ export const workerDecl = refine(
      * In order of preference: the first whose requirements hold and whose probes pass is used
      * (D8, D160). Empty only with `remote`: a worker that runs nowhere but on a remote.
      */
-    variants: array(variant, { maxItems: 8 }),
+    variants: array(variant, { maxItems: 8, standIn: unreadVariant }),
     remote: optional(remoteDecl),
   }),
   (w) =>
@@ -319,16 +344,37 @@ export type ProjectDecl = Infer<typeof projectDecl>;
 /** At most this many outputs a package declares. */
 const MAX_OUTPUTS = 32;
 
-const bracketPair = tuple([string({ maxLength: 8 }), string({ maxLength: 8 })]);
+/** At most this many groups a package offers, and outputs one shows. */
+export const MAX_GROUPS = 8;
+export const MAX_SHOWS = 16;
+
+/** What a group shows: an output, by its id. A later version may name more (`run.stdout`). */
+const shownName = refine(outputId, () => undefined, { word: true });
 
 /**
- * A manifest as a host reads it (D2): what every page, frame and remote validates before using a
- * package. A requirement it does not know rules out only its variant (D160), and a part or a group
- * it cannot read is only left out (D174).
+ * Outputs shown together under one name (D174), one below the other: what a page gets with one
+ * element. In the playground's tabs a group stands in place of the outputs it shows
+ * (`defaultTabs`), so a package declares one only where that is its best first view. A host leaves
+ * out a group with a key it does not know.
  */
-export const hostManifestSchema = refine(
+export const outputGroup = object(
+  {
+    /** Shares the outputs' namespace: `output="<id>"` names one or the other. */
+    id: outputId,
+    title: string({ minLength: 1, maxLength: 64 }),
+    /** Ids of outputs, in the order they are drawn. */
+    shows: array(shownName, { maxItems: MAX_SHOWS, unique: true, whole: true }),
+  },
+  { strict: true },
+);
+export type OutputGroup = Infer<typeof outputGroup>;
+
+const bracketPair = tuple([string({ maxLength: 8 }), string({ maxLength: 8 })]);
+
+/** A manifest without what only its author is told (`manifestSchema`): what a host reads one by. */
+const written = refine(
   object({
-    manifest: number({ integer: true, minimum: 1, maximum: 1 }) as Schema<1>,
+    manifest: literal(1),
     id: identifier,
     name: string({ minLength: 1, maxLength: 64 }),
     version: string({ minLength: 1, maxLength: 64 }),
@@ -393,8 +439,8 @@ export const hostManifestSchema = refine(
     ),
     workers: array(workerDecl, { maxItems: 8 }),
     outputs: array(outputDecl, { maxItems: MAX_OUTPUTS }),
-    /** Outputs that one name shows together (D174), as the package wrote them. */
-    groups: optional(namedList as Schema<OutputGroup[]>),
+    /** Outputs that one name shows together (D174). */
+    groups: optional(array(outputGroup, { maxItems: MAX_GROUPS })),
     examples: array(
       object({
         name: string({ minLength: 1, maxLength: 100 }),
@@ -485,20 +531,23 @@ export const hostManifestSchema = refine(
   },
 );
 
-export type Manifest = Infer<typeof hostManifestSchema>;
+export type Manifest = Infer<typeof written>;
 
 /**
- * What a package must write where a host asks less: `host`'s own check, then the object with these
- * keys in place of its own, which is what it prints as.
+ * A manifest as a host reads it (D209): what every page and remote reads before using a package. It
+ * may be older than the package, so what names a word it does not know is left out with only what
+ * depends on it (`readKnown`), and the rest is held to the schema. A group keeps the outputs that are
+ * left, and an output its name: a group of the same id is none (D174). A manifest of which nothing is
+ * left, or of a later version, needs a newer Paidia, and the issue says so.
  */
-function stricter<T>(host: Schema<T>, keys: Record<string, Schema<unknown>>): Schema<T> {
-  const [shape, options] = host.args as [typeof keys, { strict?: boolean }];
-  const own = object({ ...shape, ...keys }, options);
-  return make<T>(
-    host.kind,
-    (value, path, issues) => host.check(value, path, issues) && own.check(value, path, issues),
-    ...own.args,
-  );
+export function readManifest(value: unknown): Result<Manifest> {
+  const read = readKnown(written, value);
+  if (!read.ok || !read.value.groups) return read;
+  const outputs = new Set(read.value.outputs.map((o) => o.id));
+  const groups = read.value.groups
+    .map((g) => ({ ...g, shows: g.shows.filter((id) => outputs.has(id)) }))
+    .filter((g) => g.shows.length > 0 && !outputs.has(g.id));
+  return { ok: true, value: { ...read.value, groups } };
 }
 
 /**
@@ -519,33 +568,16 @@ function testsProblem({ outputs }: Manifest): string | undefined {
     : undefined;
 }
 
-function authored(): Schema<Manifest> {
-  const output = stricter(outputDecl, {
-    parts: optional(array(outputPart, { maxItems: MAX_PARTS })),
-  });
-  const manifest = stricter(hostManifestSchema, {
-    outputs: array(output, { maxItems: MAX_OUTPUTS }),
-    groups: optional(array(outputGroup, { maxItems: MAX_GROUPS })),
-  });
-  return refine(manifest, (m) => {
-    for (const w of m.workers)
-      for (const v of w.variants) {
-        const unknown = v.requires?.find((need) => !isRequirement(need));
-        if (unknown !== undefined)
-          return `worker ${w.id}: ${JSON.stringify(unknown)} is not a requirement (${REQUIREMENTS.join(", ")})`;
-      }
-    return testsProblem(m) ?? arrangementProblem(m);
-  });
-}
-
 /**
- * A manifest as a package must be written (D2): the host's schema, each requirement one of
- * `REQUIREMENTS` (D160), and each part and group one this version reads, which hold together
- * (`arrangementProblem`, D174). `assemble`, the conformance kit and the build tools refuse a package
- * against it, so that its author hears of a misspelt word. Marked pure: no page checks a package
- * so, and none downloads it.
+ * A manifest as a package must be written (D2): every word one that this version knows, and the
+ * parts, groups and tests such that they hold together (`arrangementProblem`, D174, D193).
+ * `assemble`, the conformance kit and the build tools refuse a package against it, so that its author
+ * hears of a misspelt word. Marked pure: no page checks a package so, and none downloads it.
  */
-export const manifestSchema: Schema<Manifest> = /* @__PURE__ */ authored();
+export const manifestSchema: Schema<Manifest> = /* @__PURE__ */ refine(
+  written,
+  (m) => testsProblem(m) ?? arrangementProblem(m),
+);
 
 /** What the reader would download for a variant, compressed. */
 export const downloadSize = (v: Variant): number =>

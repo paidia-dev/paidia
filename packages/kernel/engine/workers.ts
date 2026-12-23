@@ -57,7 +57,7 @@ import { fallbackFields, fetchFiles } from "./files.ts";
 import { Generation, Restarted, until } from "./generation.ts";
 import { lazyFiles } from "./lazy.ts";
 import { type EngineParts, setState } from "./parts.ts";
-import { detectUnmet, reasonOf, runsIsolated } from "./judge.ts";
+import { detectUnmet, needsNewer, reasonOf, runsIsolated } from "./judge.ts";
 import { chooseVariant, fallbackOf, missingHere, placementOf, takenByRemote } from "./placement.ts";
 import { requirementFacts } from "./requirements.ts";
 import { startGoes } from "./starts.ts";
@@ -341,9 +341,11 @@ async function judgeVariants(me: EngineParts, mine: Generation): Promise<void> {
     ...new Set(choice.skipped.flatMap((s) => (s.kind === "unmet" ? s.requires : []))),
   ];
   const reasons = choice.skipped.map((s) => reasonOf(s, unmet));
+  const { name } = engine.manifest;
+  const newer = needsNewer(choice.skipped, unmet) ? `${name} needs a newer Paidia: ` : "";
   me.files.noVariant = new PlaygroundError(
     "no-variant",
-    `no variant of ${engine.manifest.name} runs here (${reasons.join("; ")}), and no remote takes its workers`,
+    `${newer}no variant of ${name} runs here (${reasons.join("; ")}), and no remote takes its workers`,
     { requires },
   );
 }

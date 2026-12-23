@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * What a package's parts and groups must hold together (docs/plan.md D174), which `manifestSchema`
- * asks of a package's author. A host does not ask: it draws what it can read (`parts.ts`), and a
- * name it does not know as nothing.
+ * asks of a package's author. A host does not ask: it draws what it reads (`readManifest`).
  */
 import type { Manifest } from "./manifest.ts";
 import type { OutputDecl } from "./outputs.ts";
@@ -31,7 +30,6 @@ function partsProblem(o: OutputDecl): string | undefined {
     const stray = part.kinds.find((k) => !o.kinds.includes(k));
     if (stray !== undefined)
       return `part ${name} takes ${stray}, which output ${o.id} does not list: no item fills it`;
-    if (part.kinds.length === 0) return `part ${name} takes no kind: no item fills it`;
     if (part.stream !== undefined && !part.kinds.includes(ANSI))
       return `part ${name} names a stream, but takes no ${ANSI}`;
     for (const cut of cuts(part.kinds, part.stream)) {

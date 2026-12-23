@@ -12,7 +12,7 @@ import {
   type Variant,
   variantCount,
 } from "../../protocol/index.ts";
-import { knownUnmet, lets, rowOf, type Unmet } from "./placement.ts";
+import { knownUnmet, lets, rowOf, UNKNOWN_REQUIREMENT, type Unmet } from "./placement.ts";
 import {
   REQUIREMENT_ROWS,
   type RequirementFacts,
@@ -83,6 +83,14 @@ export const runsIsolated = (
   rows: RequirementRows = REQUIREMENT_ROWS,
 ): boolean =>
   variants.some((v) => requiresOf(v).some((need) => rowOf(rows, need)?.isolated === true));
+
+/** Whether each variant passed over names a word this version does not know: a newer Paidia may run one (D209). */
+export const needsNewer = (skipped: readonly SkippedVariant[], unmet: Unmet): boolean =>
+  skipped.length > 0 &&
+  skipped.every(
+    (s) =>
+      s.kind === "unmet" && s.requires.some((n) => unmet.requirement(n) === UNKNOWN_REQUIREMENT),
+  );
 
 /** Why a variant was passed over, for a developer: what is missing, or whose option left it out. */
 export const reasonOf = (skipped: SkippedVariant, { variants }: Unmet): string =>

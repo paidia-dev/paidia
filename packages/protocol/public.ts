@@ -86,6 +86,7 @@ export {
   type Manifest,
   MAX_LICENSE_LENGTH,
   manifestSchema,
+  type OutputGroup,
   type PartEntry,
   type Policy,
   type Probe,
@@ -133,6 +134,7 @@ export {
   MAX_TRACE_STEPS,
   type OutputDecl,
   type OutputOption,
+  type OutputPart,
   PROTOCOL_VERSION,
   type ProduceParams,
   type ProduceResult,
@@ -144,7 +146,7 @@ export {
   type Tree,
   type Trigger,
 } from "./outputs.ts";
-export { type OutputGroup, type OutputPart, partItems } from "./parts.ts";
+export { partItems } from "./parts.ts";
 export {
   CloseCodes,
   type CloseWord,

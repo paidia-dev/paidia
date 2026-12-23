@@ -30,6 +30,11 @@ export interface Schema<T> {
   check(value: unknown, path: string, issues: Issue[]): boolean;
   /** What the schema was made from (its constructor's arguments), for `schema-json.ts`. */
   readonly args: readonly unknown[];
+  /** Of a schema with a rule of its own (`refine`): what it checks before the rule, and the rule. */
+  readonly base?: Schema<unknown>;
+  readonly rule?: (value: never) => string | undefined;
+  /** A rule over single words, which a later version may widen as it does a closed list (`readable.ts`). */
+  readonly word?: true;
   /** Phantom: carries T for `Infer`. */
   readonly _type?: T;
 }
@@ -179,10 +184,26 @@ export function unknown(): Schema<unknown> {
   return make("unknown", () => true);
 }
 
-/** An array of `item`: at most `maxItems`, and with `unique` no item twice (compared by `===`). */
+/** A word that a reader left out (`readable.ts`), and where it stood in what it was read from. */
+export interface LeftOut {
+  readonly path: string;
+  readonly word: string;
+}
+
+/**
+ * An array of `item`: at most `maxItems`, and with `unique` no item twice (compared by `===`). The
+ * other two are for a reader that leaves out what it does not know (`readable.ts`): with `whole` the
+ * list counts only with every item; `standIn` makes what keeps the place of one left out, from the
+ * words it named, each with its place in the item, and the item as it was given.
+ */
 export function array<T>(
   item: Schema<T>,
-  options: { maxItems?: number; unique?: boolean } = {},
+  options: {
+    maxItems?: number;
+    unique?: boolean;
+    whole?: boolean;
+    standIn?: (left: readonly LeftOut[], given: unknown) => T;
+  } = {},
 ): Schema<T[]> {
   return make(
     "array",
@@ -227,7 +248,8 @@ export type InferObject<S extends Shape> = Simplify<
   { [K in RequiredKeys<S>]: Infer<S[K]> } & { [K in OptionalKeys<S>]?: Infer<S[K]> }
 >;
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+/** Whether a value is an object of keys alone: no array, and of no class. */
+export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" &&
   value !== null &&
   !Array.isArray(value) &&
@@ -296,19 +318,27 @@ export function record<T>(item: Schema<T>): Schema<Record<string, T>> {
   );
 }
 
-/** A schema checked by a predicate besides its base; for cross-field rules. It prints as its base. */
-export function refine<T>(base: Schema<T>, predicate: (value: T) => string | undefined): Schema<T> {
-  return make(
+/**
+ * A schema checked by a rule besides its base; for cross-field rules. It prints as its base. With
+ * `word`, the values are words, and a later version may allow what the rule refuses now.
+ */
+export function refine<T>(
+  base: Schema<T>,
+  rule: (value: T) => string | undefined,
+  options: { word?: true } = {},
+): Schema<T> {
+  const made = make<T>(
     base.kind,
     (value, path, issues) => {
       if (!base.check(value, path, issues)) return false;
-      const problem = predicate(value as T);
+      const problem = rule(value as T);
       if (problem === undefined) return true;
       issues.push({ path, message: problem });
       return false;
     },
     ...base.args,
   );
+  return Object.freeze({ ...made, ...options, base, rule });
 }
 
 export function literal<const T extends string | number | boolean | null>(expected: T): Schema<T> {

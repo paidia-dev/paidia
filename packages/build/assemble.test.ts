@@ -277,6 +277,6 @@ describe("assemble's requirements", () => {
     const first = source.workers[0]?.variants[0];
     if (!first) throw new Error("the echo fixture has a variant");
     first.requires = ["gpu"];
-    await expect(assemble(dir, source)).rejects.toThrow(/"gpu" is not a requirement/);
+    await expect(assemble(dir, source)).rejects.toThrow(/requires\[0\]: expected one of threads/);
   });
 });

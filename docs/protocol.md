@@ -94,8 +94,9 @@ and checks that the decoded size equals `decoded`.
 
 ## 2. The manifest
 
-Schema `schemas/manifest.v1.json`. A host ignores keys it does not know, so a field can be
-added without a new version.
+Schema `schemas/manifest.v1.json`. A package is held to it word by word, so that its author hears
+of a mistake. A host may be older than a package, so it ignores a key it does not know, and leaves
+out what names a word it does not know, with only what depends on it (§7).
 
 | Field | Meaning |
 |---|---|
@@ -176,10 +177,7 @@ added without a new version.
     first declares that the one it runs lacks (docs/plan.md D94).
   - `requires?`: what the variant needs of the page beyond WebAssembly, from a list that grows
     with this protocol: `threads` (SharedArrayBuffer and workers that share it, which only a
-    cross-origin isolated frame has). Each at most once, at most 8. A package names only the
-    list's words: the conformance kit and `assemble` refuse another. A host takes any word of a
-    feature name's form and counts one it does not know as unmet: that variant is passed over, and
-    the others run. `threads` holds in a browser only for the site's own packages, where the frame can be
+    cross-origin isolated frame has). Each at most once, at most 8. `threads` holds in a browser only for the site's own packages, where the frame can be
     isolated (docs/sandbox.md, "Threads"), never for foreign code: a package lists a variant without
     it after the one that needs it. In such a frame `new Worker(url, { type: "module" })` starts a module
     of the package, and `new URL(path, import.meta.url)` names a file beside the module, as an
@@ -200,7 +198,10 @@ added without a new version.
     - `eval` if it also evaluates JavaScript at run time (a js_of_ocaml toplevel, a compiler
       whose output is JavaScript);
     - `plain` if it does neither: plain JavaScript, in a frame that allows no WebAssembly and
-      no eval. A host that does not know `plain` refuses the manifest.
+      no eval.
+
+A host passes over a variant that names a probe, a requirement, a runtime, a policy or an
+encoding it does not know (§7), and never runs it at another policy.
 
 ### 3.1 The worker's world
 
@@ -763,7 +764,7 @@ sent, or a foreign change held back until the reader's press, is not one).
 | `replaces?` | ids this output had before. A host that holds snapshots stored under one of them maps them to this output; ids the manifest lists as `retired` are dropped. Neither may be a declared id. |
 | `takes?` | `["stdin"]`, `["argv"]` or both: the output reads the reader's input text, and the program's arguments. The host sends `produce.stdin` and `produce.argv` only to an output that lists them (§5.2). |
 | `options?` | the reader's choices for this output, at most 8: `{ id, title, values: { id, title }[], default? }`. `values` has two to sixteen entries, ids `[a-z][a-z0-9-]*` (at most 32 characters), none twice; `default` is one of them (default: the first). The host shows each as a choice and sends the chosen value as `produce.options[id]` (§5.2); the worker gets the default when the host sends none. |
-| `follow?` | `"cursor"`, for an output with `needs`: while it is live, the host produces it again when the cursor rests, as for a demand output that moves. A host that does not know it produces on demand, as before. An output with `follow` and no `needs` is refused. |
+| `follow?` | `"cursor"`, for an output with `needs`: while it is live, the host produces it again when the cursor rests, as for a demand output that moves. An output with `follow` and no `needs` is refused. |
 | `session?` | `true`: the output keeps a session, an environment that lasts from one run to the next while the page names it (a notebook's cells, a toplevel). The host sends `produce.session` only to such an output (§5.2). |
 | `tests?` | `true`: the output answers the page's tests (the context role `tests`, §5.2) with items of the verdicts kind (§5.3), which it lists in `kinds`. It has the trigger `run`. The host's Run leaves it out, and its Check produces every such output and nothing else (below). |
 | `parts?` | the output cut into parts a page can show apart, at most 16: `{ id, title, kinds, stream? }[]` (below) |
@@ -798,9 +799,8 @@ groups: [{ id: "result", title: "Result", shows: ["check", "run"] }],
   live (below), and the Run beside it produces them all.
 - `assemble` and the kit refuse a part no item can fill, a kind in no part or in two, a group of
   fewer than two outputs, of one that is not declared or of two with input fields (`takes`,
-  `options`), and one whose id is taken. A host leaves out a part or a group it cannot read (a key
-  or a `stream` it does not know, one past the limits) and shows the rest of the package; one that
-  does not know `parts` or `groups` shows each output in its tab.
+  `options`), and one whose id is taken. A host leaves out a part or a group with a key or a
+  `stream` it does not know, and shows the rest of the package.
 
 **Tests.** An exercise is passed when every output with `tests` ended with the status `ok` and at
 least one verdict, and all its verdicts have `ok: true`. The rest is not passed: a run with no verdict (a
@@ -1418,8 +1418,27 @@ colours, if your server offers them.
 
 ## 7. Versioning
 
-- **This is version 1.** Optional fields and new kinds or probes may be added within it; a
-  host ignores what it does not know.
+- **This is version 1.** Optional fields and new words may be added within it.
+- **A host leaves out what it does not know, and only what depends on it** (D209). It ignores a key it
+  does not know. For a word of a manifest:
+  - in a list (`triggers`, `kinds`, `takes`, `serves`), the word leaves the list. An output with no
+    trigger or no kind left is not shown;
+  - what a variant needs (a probe, a requirement, its runtime, its policy, a file's encoding): the
+    variant is passed over, as one whose requirement is not met, and the report names the word
+    (`policy "wasm-gpu"`). It keeps its place in the list, since a site names variants by their
+    place, and never runs at a policy the host knows;
+  - any other (`needs`, `follow`, `session`, `tests`, an example's `status`): what has the key is
+    left out, the output or the example;
+  - in a part or a group a key too, which may cut by more than this version knows: the part or the
+    group is left out.
+
+  A package with nothing left that runs, and one with a later `manifest`, "needs a newer Paidia": the
+  page's error says so. A value that is no word (a number for a title) is a mistake, and the manifest is
+  refused, unless it is in what is left out: a new word may come with keys of another form (a runtime
+  with no `entry`). `index.json` is read the same way.
+- **A worker is sent nothing it did not declare.** A new part of a message changes what a program
+  means, so a worker that skipped it would run another program: the host sends one only to a
+  package that names it, in its manifest or in its `features` (§4.1).
 - **Every union and record is open.** A list of words (an item kind, a trigger, a status, a
   probe, a policy, a role, an error code, a feature) or of keys may gain a member in version 1,
   and in a minor release of `@paidia/protocol` and `@paidia/worker`: their TypeScript unions name
@@ -1439,8 +1458,7 @@ colours, if your server offers them.
   TypeScript names, so a wire version 2 is a new major of both, and a new major of both is not a
   new wire. A language package pins `^1` of them for the names it imports, and its manifest says
   `manifest: 1` for the wire.
-- **Added within version 1 (D67), each optional:** the `plain` policy (§3: a host that does not
-  know it refuses the manifest, as with an unknown `encoding`); `outputs[].replaces` and
+- **Added within version 1 (D67), each optional:** the `plain` policy (§3); `outputs[].replaces` and
   `retired` (§5.1); `languageId`; `document.terminator` (§4.2); `examples[].expectedOutputs`
   and the examples' `setup`, `prelude`, `tests`, `stdin` and `argv` (D177); `files[].lazy`. A
   host ignores what it does not know, and an older host runs a package with them except for what
@@ -1498,14 +1516,14 @@ none. Each later addition adds its row.
 | tests | `outputs[].tests?: true` (§5.1) | declared | ignores it: Run produces the output with the others, and a page hears of no result | declares none: no Check, and no result |
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
-| images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
+| images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none | sends none |
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
-| a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. As for the images of pixels, it refuses a package that names the kind | asks for none |
+| a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. Lists no such kind, so is sent none | asks for none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |
-| variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |
+| variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before |
 
 ## 8. The wire to a remote
 

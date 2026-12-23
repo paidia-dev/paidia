@@ -1,5 +1,11 @@
 # Migrating
 
+## Words of a later version (D209)
+
+| Before | Now | `sed` |
+|---|---|---|
+| a manifest with an output whose `kinds` is empty was accepted | it is refused: list the kinds the output gives | none |
+
 ## One feature for the files beside the code (D179)
 
 These hold for a package whose runs read files beside the reader's code. `paidia check` fails one that still names `files`.

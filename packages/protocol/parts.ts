@@ -5,56 +5,12 @@
  * kit, so that each reads a name the same way. A page whose package has no groups and that names
  * whole outputs only does not load it.
  *
- * A host checks of a part and of a group only that each has a name (`namedList`). What this version
- * cannot read of them, from a package written for a later one, is left out here: a key or a cut it
- * does not know, and those past the limits. The rest of the package is shown.
+ * What this version cannot read of a part or of a group is gone from the manifest before it comes
+ * here (`readManifest`).
  */
 import { applyItems } from "./items.ts";
-import { type Item, kind, outputId, STREAMS } from "./outputs.ts";
-import { array, type Infer, is, object, oneOf, optional, type Schema, string } from "./schema.ts";
-
-/** At most this many parts an output is cut into. */
-export const MAX_PARTS = 16;
-
-/** At most this many groups a package offers, and outputs one shows. */
-export const MAX_GROUPS = 8;
-export const MAX_SHOWS = 16;
-
-const title = /* @__PURE__ */ string({ minLength: 1, maxLength: 64 });
-
-/**
- * A part of an output (D174): the items of these kinds, under a name of their own. A page shows it
- * alone as `<output>.<part>`; the program still runs once.
- */
-export const outputPart = /* @__PURE__ */ object(
-  {
-    id: outputId,
-    /** Its name where it is shown alone. */
-    title,
-    kinds: /* @__PURE__ */ array(kind),
-    /** Of the `text/x-ansi` items, only this stream's. */
-    stream: /* @__PURE__ */ optional(/* @__PURE__ */ oneOf(STREAMS)),
-  },
-  { strict: true },
-);
-export type OutputPart = Infer<typeof outputPart>;
-
-/**
- * Outputs shown together under one name (D174), one below the other: what a page gets with one
- * element. In the playground's tabs a group stands in place of the outputs it shows
- * (`defaultTabs`), so a package declares one only where that is its best first view.
- */
-export const outputGroup = /* @__PURE__ */ object(
-  {
-    /** Shares the outputs' namespace: `output="<id>"` names one or the other. */
-    id: outputId,
-    title,
-    /** Ids of outputs, in the order they are drawn. */
-    shows: /* @__PURE__ */ array(outputId, { maxItems: MAX_SHOWS, unique: true }),
-  },
-  { strict: true },
-);
-export type OutputGroup = Infer<typeof outputGroup>;
+import type { OutputGroup } from "./manifest.ts";
+import type { Item, OutputPart } from "./outputs.ts";
 
 /** The declarations a name is read against: a manifest, or what a page knows of one. */
 export interface Arranged {
@@ -83,36 +39,18 @@ export interface Arrangement {
   readonly unknown: readonly string[];
 }
 
-/** What of a package's list this version reads: of the first `max`, the first of each id that fits. */
-const readable = <T extends { readonly id: string }>(
-  schema: Schema<T>,
-  max: number,
-  list: readonly T[] = [],
-): T[] =>
-  list
-    .slice(0, max)
-    .filter((one) => is(schema, one))
-    .filter((one, index, read) => read.findIndex((o) => o.id === one.id) === index);
-
-/** The groups this version reads. An output keeps its name: a group of the same id is none. */
-const groupsOf = (declared: Arranged): OutputGroup[] =>
-  readable(outputGroup, MAX_GROUPS, declared.groups).filter(
-    (group) => !declared.outputs.some((o) => o.id === group.id),
-  );
-
 /**
  * Reads names, in order: an output's id, `<output>.<part>`, or a group's id, which stands for the
  * outputs it shows. An output named twice is shown once, at its first place, with the parts of
  * both; its parts together keep the run's order. An output named whole is whole.
  */
 export function arrange(declared: Arranged, names: readonly string[]): Arrangement {
-  const groups = groupsOf(declared);
   const shown = new Map<string, OutputPart[] | undefined>();
   const unknown: string[] = [];
-  for (const name of names.flatMap((n) => groups.find((g) => g.id === n)?.shows ?? [n])) {
+  for (const name of names.flatMap((n) => declared.groups?.find((g) => g.id === n)?.shows ?? [n])) {
     const [id = "", part, ...more] = name.split(".");
     const output = declared.outputs.find((o) => o.id === id);
-    const cut = readable(outputPart, MAX_PARTS, output?.parts).find((p) => p.id === part);
+    const cut = output?.parts?.find((p) => p.id === part);
     if (!output || (part !== undefined && !cut) || more.length > 0) unknown.push(name);
     else if (!cut) shown.set(id, undefined);
     else if (!shown.has(id)) shown.set(id, [cut]);
@@ -158,8 +96,7 @@ function gained(before: Item, after: Item | undefined): Item[] | undefined {
  * goes on. What was shown stays, and only what came since is read and added to it.
  */
 function reader(parts: readonly OutputPart[]): Shown["items"] {
-  const known = parts.filter((part) => is(outputPart, part));
-  const taken = (item: Item) => known.some((part) => takesItem(part, item));
+  const taken = (item: Item) => parts.some((part) => takesItem(part, item));
   let read: readonly Item[] = [];
   let shown: readonly Item[] = [];
   return (all) => {
@@ -202,10 +139,8 @@ export interface Titled extends Arranged {
 }
 
 /** The groups that stand at this output's place: it is the first they show, in the package's order. */
-const groupsAt = (declared: Arranged, id: string): OutputGroup[] =>
-  groupsOf(declared).filter(
-    ({ shows }) => declared.outputs.find((o) => shows.includes(o.id))?.id === id,
-  );
+const groupsAt = ({ outputs, groups = [] }: Arranged, id: string): OutputGroup[] =>
+  groups.filter(({ shows }) => outputs.find((o) => shows.includes(o.id))?.id === id);
 
 /**
  * The tabs of a playground that names none, and what a pane that names none shows first: the
@@ -213,7 +148,7 @@ const groupsAt = (declared: Arranged, id: string): OutputGroup[] =>
  * of the outputs it shows.
  */
 export function defaultTabs(declared: Arranged): string[] {
-  const grouped = new Set(groupsOf(declared).flatMap((g) => g.shows));
+  const grouped = new Set(declared.groups?.flatMap((g) => g.shows));
   return declared.outputs.flatMap(({ id }) => [
     ...groupsAt(declared, id).map((g) => g.id),
     ...(grouped.has(id) ? [] : [id]),
@@ -230,7 +165,7 @@ export function tabsOf(declared: Titled, wanted: readonly string[]): OutputTab[]
     .flatMap((o): OutputTab[] => [
       ...groupsAt(declared, o.id),
       o,
-      ...readable(outputPart, MAX_PARTS, o.parts).map((part) => ({
+      ...(o.parts ?? []).map((part) => ({
         id: `${o.id}.${part.id}`,
         title: part.title,
       })),
