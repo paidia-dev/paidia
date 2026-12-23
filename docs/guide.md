@@ -104,7 +104,10 @@ run to the next, as a toplevel or a notebook does. A run that continues one carr
 `produce.session`, an opaque name (`[A-Za-z0-9][\w.:-]{0,79}`; one that ends in `:foreign`
 holds code from outside the page, apart from the page's own). It evaluates in that environment
 the context file of role `document` when there is one, else the whole document: the text the
-session has not run yet. Make the environment on its first run; a run without a name, and every
+session has not run yet. The open document of a cell of a session also holds the earlier cells
+of the session (D201), for hover, completion and diagnostics, and any run, of an output that keeps
+a session or not, is sent the context `document` without them: evaluate that text when there is
+one (`serve()` does). Make the environment on its first run; a run without a name, and every
 `change` run, is fresh. `playground/reset { session? }` (answer `null`) forgets that session, or
 every one when none is named or the params are absent; `playground/release { refs, sessions? }`
 forgets the sessions no playground names any more. In TypeScript, `serve()` gives the run

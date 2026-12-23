@@ -179,6 +179,15 @@ declare `session`: a run sees what earlier runs defined, and a chip at the end o
 [elements.md](elements.md) has the rules). For a program that must give the same result whatever
 the reader ran before, prefer `depends-on` alone.
 
+In the editor, a playground of a session also knows what the earlier playgrounds of the session on
+the page define, whether or not they ran: its language server reads them before its own text, so
+a name they define has no mark of being unknown, and hover and completion know it (D201). An edit
+of an earlier one reaches it; nothing starts for that, and a run sends none of it. A playground
+that `depends-on` names is read once, as its dependency. This holds for a language that has an
+output that declares `session`, and within one environment: a playground whose code came from a
+share link runs in an environment of its own and is read by none. The build's `notes` step reads
+the same document.
+
 ### A notebook with its results in the page
 
 `precompute` marks a playground whose results are computed when the site builds

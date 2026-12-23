@@ -841,8 +841,9 @@ result: { status: "ok" | "error"; items?: Item[] }
   - a `prelude` runs before the document, and the reader sees it;
   - a `setup` runs before the document, and the reader does not see it;
   - `tests` run after the document, for a `check` output;
-  - a `document` is the text a run in a session evaluates in place of the document: what the
-    session has not run yet (see **Sessions** below);
+  - a `document` is the text a run evaluates in place of the document: what the session has
+    not run yet, and without the earlier cells of the page's session that the document holds for
+    reading only (see **Sessions** below);
   - a `file` is a file beside the reader's code (`name` is its path; the earlier files come
     first, and the document is the last file), and an `after` is the hidden text that follows
     the code (already in the document, §4.2). Both are sent only to a worker that names the
@@ -881,7 +882,12 @@ result: { status: "ok" | "error"; items?: Item[] }
   when it is sent, else the whole document, and the worker makes the session on its first run.
   The host sends the context `document` with the parts that did not run in that session yet, and
   `firstLine` then counts in that text. A run without one, and every `change` run, is fresh.
-  `reset` and `release` forget sessions, and a restart of the worker (§4.4) loses them: the
+  The document the server holds for a cell of a session also has the earlier cells of that
+  session on the page, before the cell's own text (D201), so that its hover, completion and
+  diagnostics know their names; no run evaluates them, and a run of any output, with a session
+  or without, is sent the context `document` without them. A worker that evaluates the open
+  document for an output that keeps no session must evaluate the context `document` when there
+  is one. `reset` and `release` forget sessions, and a restart of the worker (§4.4) loses them: the
   host's next run starts a new one. In `serve()`, a run gets `ctx.session` and the context
   `document` as its text, and the server's `reset(session?)` and `release(refs, sessions)` get
   the names.
