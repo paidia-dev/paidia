@@ -80,7 +80,9 @@
     "vite": "8.4.4",
     "vitest": "5.1.2",
     "vue": "3.5.47",
-    "ws": "8.23.3"
+    "ws": "8.23.3",
+    "y-codemirror.next": "0.3.6",
+    "yjs": "13.6.33"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",
