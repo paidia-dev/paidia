@@ -56,6 +56,16 @@ describe("composeChain (D92)", () => {
     expect(composeChain([{ code: "x", after: "y" }]).text).toBe("x\ny\n");
   });
 
+  it("puts a cell that is only read after the dependencies, counted in the lines before the code (D201)", () => {
+    const doc = composeChain([
+      { code: "r", reading: true },
+      { code: "u" },
+      { setup: "s", code: "c" },
+    ]);
+    expect(doc.text).toBe("u\nr\ns\nc");
+    expect(doc).toMatchObject({ usesEnd: 2, usesLines: 2, firstLine: 3, codeStart: 6 });
+  });
+
   it("leaves out a dependency with no text", () => {
     expect(
       composeChain([{ code: "" }, { code: "c" }], { document: { terminator: ";;" } }).text,

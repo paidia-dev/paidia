@@ -26,13 +26,15 @@ import {
 /** One cell of a chain: its document's parts and the hidden text after its code (D152). */
 export interface ChainPart extends DocumentParts {
   after?: string | undefined;
+  /** An earlier cell of the same session, read and never run (D201): hidden, after the used cells. */
+  reading?: boolean | undefined;
 }
 
 /** A chain's document: `composeDocument`'s, with where the dependencies' part ends. */
 export interface ChainDocument extends ComposedDocument {
-  /** The offset where the dependencies' documents end and the cell's own start (0 without any). */
+  /** The offset where the dependencies' documents end (0 without any). */
   usesEnd: number;
-  /** The lines the dependencies' documents take, terminators included. */
+  /** The lines before the cell's own setup: the dependencies' documents and the cells read (D201), terminators included. */
   usesLines: number;
   /** The offset where the cell's code ends and its `after` text starts (the text's length without one). */
   codeEnd: number;
@@ -61,8 +63,22 @@ function ownDocument(part: ChainPart, manifest?: DocumentRules): string {
  * text left out. This is what the editor folds (`Prefix.uses`).
  */
 export function usedDocuments(parts: readonly ChainPart[], manifest?: DocumentRules): string[] {
+  return documentsOf(parts, false, manifest);
+}
+
+/** The documents of the cells read (D201): the earlier cells of the session, as `usedDocuments` has them. */
+export function readDocuments(parts: readonly ChainPart[], manifest?: DocumentRules): string[] {
+  return documentsOf(parts, true, manifest);
+}
+
+function documentsOf(
+  parts: readonly ChainPart[],
+  reading: boolean,
+  manifest?: DocumentRules,
+): string[] {
   return parts
     .slice(0, -1)
+    .filter((p) => (p.reading === true) === reading)
     .map((p) => ownDocument(p, manifest).replace(/\n$/, ""))
     .filter((text) => text !== "");
 }
@@ -76,16 +92,17 @@ export function composeChain(parts: readonly ChainPart[], manifest?: DocumentRul
   const own = parts[parts.length - 1] ?? { code: "" };
   const terminator = manifest?.document?.terminator;
   const uses = usedDocuments(parts, manifest);
-  const layout = prefixLayout({ uses, ...(terminator ? { terminator } : {}) });
+  const reads = readDocuments(parts, manifest);
+  const layout = prefixLayout({ uses, reads, ...(terminator ? { terminator } : {}) });
   const doc = composeDocument(own, manifest);
   const codeEnd = layout.end + doc.text.length;
   return {
     text: layout.text + doc.text + suffixOf(own.after, terminator),
-    firstLine: layout.usesLines + doc.firstLine,
+    firstLine: layout.usesLines + layout.readsLines + doc.firstLine,
     codeStart: layout.end + doc.codeStart,
     codeEnd,
-    usesEnd: layout.end,
-    usesLines: layout.usesLines,
+    usesEnd: layout.usesEnd,
+    usesLines: layout.usesLines + layout.readsLines,
   };
 }
 

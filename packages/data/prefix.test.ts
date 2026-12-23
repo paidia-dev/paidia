@@ -11,8 +11,21 @@ describe("a playground's prefix", () => {
       setupEnd: 6,
       end: 8,
       usesLines: 0,
+      readsLines: 0,
       setupLines: 2,
       preludeLines: 1,
+    });
+  });
+
+  it("puts the cells read after the used ones and before the setup, in the hidden part (D201)", () => {
+    const layout = prefixLayout({ uses: ["u"], reads: ["r1", "r2\nr3"], setup: "s", prelude: "p" });
+    expect(layout.text).toBe("u\nr1\nr2\nr3\ns\np\n");
+    expect(layout).toMatchObject({
+      usesEnd: 2,
+      setupEnd: 13,
+      end: 15,
+      usesLines: 1,
+      readsLines: 3,
     });
   });
 

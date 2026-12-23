@@ -23,6 +23,12 @@ export interface Prefix {
    * closed by the terminator: before the setup, folded like the prelude.
    */
   uses?: readonly string[];
+  /**
+   * The documents of the earlier cells of the same session (D201), in order, each closed by the
+   * terminator: after `uses`, before the setup, never shown. The language server reads them; no
+   * run sends them.
+   */
+  reads?: readonly string[];
   /** Before the prelude, never shown. */
   setup?: string;
   /** Before the code, folded; the reader may unfold it. */
@@ -34,14 +40,16 @@ export interface Prefix {
 export interface PrefixLayout {
   /** The prefix's text: each part, its terminator line if any, and a line break after each. */
   text: string;
-  /** Where the used cells' documents end and the setup starts (0 without any). */
+  /** Where the used cells' documents end and the hidden part starts (0 without any). */
   usesEnd: number;
-  /** Where the setup ends and the prelude starts (`usesEnd` without a setup). */
+  /** Where the hidden part, the cells read and the setup, ends and the prelude starts (`usesEnd` without one). */
   setupEnd: number;
   /** Where the code starts (the prefix's length). */
   end: number;
   /** Lines the used cells' documents take, their terminators included. */
   usesLines: number;
+  /** Lines the cells read take, their terminators included. */
+  readsLines: number;
   /** Lines the setup takes, its terminator included. */
   setupLines: number;
   /** Lines the prelude takes, its terminator included. */
@@ -59,14 +67,17 @@ function part(text: string | undefined, terminator: string | undefined): string 
 /** The prefix's text and where its parts end. An empty part is left out. */
 export function prefixLayout(prefix: Prefix = {}): PrefixLayout {
   const uses = (prefix.uses ?? []).map((u) => part(u, prefix.terminator)).join("");
+  const reads = (prefix.reads ?? []).map((u) => part(u, prefix.terminator)).join("");
   const setup = part(prefix.setup, prefix.terminator);
   const prelude = part(prefix.prelude, prefix.terminator);
+  const hidden = uses.length + reads.length + setup.length;
   return {
-    text: uses + setup + prelude,
+    text: uses + reads + setup + prelude,
     usesEnd: uses.length,
-    setupEnd: uses.length + setup.length,
-    end: uses.length + setup.length + prelude.length,
+    setupEnd: hidden,
+    end: hidden + prelude.length,
     usesLines: uses === "" ? 0 : lines(uses) - 1,
+    readsLines: reads === "" ? 0 : lines(reads) - 1,
     setupLines: setup === "" ? 0 : lines(setup) - 1,
     preludeLines: prelude === "" ? 0 : lines(prelude) - 1,
   };
