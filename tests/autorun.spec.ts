@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { refusalTable, sharePayload } from "./escape-table.ts";
-import { AUTORUN_FULL, FULL, NONE, servePage } from "./sites.ts";
+import { AUTORUN_FULL, FULL, NONE, servePage, openPage } from "./sites.ts";
 
 const table = refusalTable();
 
@@ -96,10 +96,10 @@ test("a marked block runs once when near, the next after it, and the others show
       (document.getElementById("edited") as HTMLElement).textContent = 'echo "mirrored"';
     });
   });
-  await page.goto(`${FULL}/autorun.html`);
+  await openPage(page, `${FULL}/autorun.html`);
   const link = await sharePayload(page, "echo", 'echo "from the link"');
   await page.goto("about:blank");
-  await page.goto(`${FULL}/autorun.html#pg.shared=${link}`);
+  await openPage(page, `${FULL}/autorun.html#pg.shared=${link}`);
 
   // The last marked block of the first screen runs: every decision before it has been made, as they
   // are made one at a time in document order.
@@ -150,7 +150,7 @@ test("Save-Data shows Run and runs nothing", { tag: "@cross-browser" }, async ({
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "connection", { value: { saveData: true } });
   });
-  await page.goto(`${FULL}/autorun.html`);
+  await openPage(page, `${FULL}/autorun.html`);
   await expect(page.locator("#first .pg-run")).toBeVisible();
   // Nothing happens to wait for: give the observers and the package's load their time.
   await page.waitForTimeout(1500);
@@ -164,7 +164,7 @@ test("a directory built with autorun off shows Run for every mark", {
   await watch(page);
   const failures: string[] = [];
   page.on("pageerror", (error) => failures.push(error.message));
-  await page.goto(`${AUTORUN_FULL}/autorun.html`);
+  await openPage(page, `${AUTORUN_FULL}/autorun.html`);
   await expect(page.locator("#first .pg-run")).toBeVisible();
   await page.waitForTimeout(1500);
   row("sandbox.autorun off", await outcome(page, "first", true));
@@ -206,7 +206,7 @@ async function ahead(page: Page, origin: string, script: string) {
       "</main></body></html>",
     ].join("\n"),
   );
-  await page.goto(`${origin}/ahead.html`);
+  await openPage(page, `${origin}/ahead.html`);
   await expect.poll(() => files.length).toBeGreaterThan(0);
   const told = () => page.evaluate(() => (window as unknown as { __told: string[] }).__told);
   if (origin === FULL) await expect.poll(told).toContain("start");
@@ -293,7 +293,7 @@ for (const [waits, hidden] of [
       if (!free) await new Promise<void>((resolve) => files.push(resolve));
       await route.continue();
     });
-    await page.goto(`${NONE}/ahead.html`);
+    await openPage(page, `${NONE}/ahead.html`);
     await expect(page.locator("#other .pg-run")).toBeVisible();
     await expect.poll(() => files.length).toBe(1);
     files[0]?.();

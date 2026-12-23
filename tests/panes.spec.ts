@@ -13,7 +13,7 @@ import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 test("panes show a playground's outputs wherever they are, and run from their own button", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/panes.html`);
+  await openPage(page, `${FULL}/panes.html`);
   const p = page.locator("#p");
   const out = page.locator("#out");
   const lines = page.locator("#lines");
@@ -66,7 +66,7 @@ test("panes show a playground's outputs wherever they are, and run from their ow
 });
 
 test("a pane is styled on its own, and follows its playground out and back", async ({ page }) => {
-  await page.goto(`${FULL}/panes.html`);
+  await openPage(page, `${FULL}/panes.html`);
   const out = page.locator("#out");
   await expect(out.locator(".pg-pane-title")).toHaveText("Output");
 
@@ -91,7 +91,7 @@ test("a pane is styled on its own, and follows its playground out and back", asy
 });
 
 test("outputs lists the tabs a playground shows", async ({ page }) => {
-  await page.goto(`${FULL}/panes.html`);
+  await openPage(page, `${FULL}/panes.html`);
   const q = page.locator("#q");
   await expect(q.locator(".pg-tab")).toHaveText(["Output", "Graph"]);
   await q.locator(".pg-run").click();
@@ -103,7 +103,7 @@ test("outputs lists the tabs a playground shows", async ({ page }) => {
 test("tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its tab", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/panes.html`);
+  await openPage(page, `${FULL}/panes.html`);
   const q = page.locator("#q");
   await q.evaluate((e) => e.setAttribute("tabs", "all"));
   const tabs = q.locator(".pg-tab");
@@ -155,7 +155,7 @@ test("a renderer frame gets the page's tokens where its item is shown, each at m
       '<body><main><paidia-playground id="p" language="echo" base="/"><pre><code>echo "t"</code></pre></paidia-playground></main></body></html>',
     ].join("\n"),
   );
-  await page.goto(`${FULL}/tokens-test.html`);
+  await openPage(page, `${FULL}/tokens-test.html`);
   const p = page.locator("#p");
   await p.locator(".pg-run").click();
   await expect(p.locator(".pg-output")).toContainText("echo");
@@ -176,7 +176,7 @@ test("a renderer frame gets the page's tokens where its item is shown, each at m
 test("a renderer frame gets only the reader's own text values, and none if the reader throws", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/`);
+  await openPage(page, `${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const seen = await page.evaluate(() => window.harness.tokenFrames());
   // The list of names is the kernel's: a reader that pushes to it throws, and changes nothing.
@@ -675,7 +675,7 @@ test("every pane says itself that its run failed or was stopped, and one a run l
       pane("whole", "run"),
     ),
   );
-  await page.goto(`${FULL}/parts-fail.html`);
+  await openPage(page, `${FULL}/parts-fail.html`);
   const panes = page.locator("paidia-output .pg-output");
   const press = async (code: string) => {
     await page.locator("#p").evaluate((e, text) => {
@@ -922,7 +922,7 @@ test("a playground's tabs hold a group in place of its outputs, and take the nam
   page,
 }) => {
   await servePage(page, `${FULL}/tabs-test.html`, partsPage("out hello\nfig teal", ""));
-  await page.goto(`${FULL}/tabs-test.html`);
+  await openPage(page, `${FULL}/tabs-test.html`);
   const p = page.locator("#p");
   await expect(p.locator(".pg-tab")).toHaveText(["Result", "Lines"]);
   await p.locator(".pg-run").click();
@@ -956,7 +956,7 @@ test("a page that names whole outputs has them as before parts and groups (D174)
       '</pre><template data-outputs>{"run":[{"kind":"text/x-ansi","data":{"stream":"stderr","text":"kept"}}]}</template></paidia-playground>',
     ),
   );
-  await page.goto(`${FULL}/whole-test.html`);
+  await openPage(page, `${FULL}/whole-test.html`);
   const p = page.locator("#p");
   await expect(p.locator(".pg-tab")).toHaveText(["Verdict", "Output"]);
   const pane = page.locator("#whole .pg-output");
@@ -1004,7 +1004,7 @@ test("a part compares with the same part of the pinned result; a group is shown,
       '<paidia-control id="pin" for="p" name="pin" output="run.stderr"></paidia-control>',
     ),
   );
-  await page.goto(`${FULL}/compare-test.html`);
+  await openPage(page, `${FULL}/compare-test.html`);
   await page.locator("#p .pg-run").click();
   await expect(page.locator("#group")).toContainText("same");
   await page.locator("#pin").getByRole("button").click();

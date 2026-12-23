@@ -184,7 +184,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
   for (const [path, body] of Object.entries(pages))
     await servePage(page, `${server.url}${path}`, body);
 
-  await page.goto(`${server.url}/tt-marks.html`);
+  await openPage(page, `${server.url}/tt-marks.html`);
   test.skip(
     !(await page.evaluate(() => "trustedTypes" in window)),
     "this browser has no Trusted Types",
@@ -205,7 +205,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
   });
 
   await test.step("the input fields, Copy and Download", async () => {
-    await page.goto(`${server.url}/tt-input.html`);
+    await openPage(page, `${server.url}/tt-input.html`);
     const own = page.locator("#p");
     const fields = own.locator(".pg-input");
     await fields.getByLabel("Input").fill("|IN");
@@ -223,14 +223,14 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
   });
 
   await test.step("a static view with notes a build answered (D96)", async () => {
-    await page.goto(`${server.url}/static-notes.html`);
+    await openPage(page, `${server.url}/static-notes.html`);
     await expect(page.locator("#noted .pg-note-hover")).toHaveCount(1);
     await expect(page.locator("#noted .cm-editor")).toBeVisible();
     expect(await page.locator("#injected").count()).toBe(0);
   });
 
   await test.step("rename and code actions", async () => {
-    await page.goto(`${server.url}/tt-requests.html`);
+    await openPage(page, `${server.url}/tt-requests.html`);
     const r = page.locator("#r");
     await expect(r.locator(".cm-editor")).toBeVisible();
     await r.locator(".cm-content").click();
@@ -256,7 +256,7 @@ test("a page that enforces Trusted Types runs marks, compare, the input fields, 
   });
 
   await test.step("the goals view and a tag's Markdown detail (D95)", async () => {
-    await page.goto(`${server.url}/tt-steps.html`);
+    await openPage(page, `${server.url}/tt-steps.html`);
     const st = page.locator("#st");
     await st.getByRole("button", { name: "Step", exact: true }).click();
     await expect(st.locator(".pg-item-goals")).toContainText("n : nat");
@@ -328,7 +328,7 @@ test("a page whose trusted-types leaves out paidia-loader gets the error that na
       ].join("\n"),
     }),
   );
-  await page.goto(`${server.url}/tt-loader.html`);
+  await openPage(page, `${server.url}/tt-loader.html`);
   test.skip(
     !(await page.evaluate(() => "trustedTypes" in window)),
     "this browser has no Trusted Types",

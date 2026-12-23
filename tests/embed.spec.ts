@@ -29,6 +29,7 @@ import { extname, join, normalize } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { importMap } from "../packages/build/inline-scripts.ts";
 import { checkAttempts, escapeTable } from "./escape-table.ts";
+import { openPage } from "./sites.ts";
 
 const dir = process.env["E2E_EMBED"];
 test.skip(dir === undefined, "E2E_EMBED names the directory tests/embed-prepare.ts built");
@@ -282,7 +283,7 @@ test("the page loads the elements, a language and an inline frame from the CDN, 
   page,
 }) => {
   const url = register("basic", { language: "echo" });
-  await page.goto(url);
+  await openPage(page, url);
   const element = page.locator("#p");
   await element.locator(".pg-run").click();
   await expect(element.locator(".pg-output")).toContainText('hello, echo "hi"');
@@ -323,7 +324,7 @@ test("a page that enforces Trusted Types loads the files through the loader's po
     "echo",
     "require-trusted-types-for 'script'; trusted-types paidia paidia-loader",
   );
-  await page.goto(url);
+  await openPage(page, url);
   test.skip(
     !(await page.evaluate(() => "trustedTypes" in window)),
     "this browser has no Trusted Types",
@@ -340,7 +341,7 @@ test("a page that enforces Trusted Types loads the files through the loader's po
     language: "echo",
     csp: "require-trusted-types-for 'script'; trusted-types paidia paidia-loader",
   });
-  await page.goto(inline);
+  await openPage(page, inline);
   await page.locator("#p .pg-run").click();
   await expect(page.locator("#p .pg-output")).toContainText(/Trusted|Sink type|Worker|frame/i);
 });
@@ -356,7 +357,7 @@ test("`data-upgrade` turns a plain code block into a playground", async ({ page 
       '</head><body><pre><code class="language-echo">echo "up"</code></pre></body></html>',
     ].join("\n"),
   });
-  await page.goto(`${SITE}/upgrade`);
+  await openPage(page, `${SITE}/upgrade`);
   await expect(page.locator("paidia-playground")).toHaveCount(1);
   await page.locator("paidia-playground .pg-run").click();
   await expect(page.locator("paidia-playground .pg-output")).toContainText('hello, echo "up"');
@@ -373,7 +374,7 @@ test("several data-sources are merged, each pinned by its own hash", async ({ pa
       '<paidia-playground id="b" language="escape">go</paidia-playground></body></html>',
     ].join("\n"),
   });
-  await page.goto(`${SITE}/two`);
+  await openPage(page, `${SITE}/two`);
   await page.locator("#a .pg-run").click();
   await expect(page.locator("#a .pg-output")).toContainText('hello, echo "one"');
   await page.locator("#b .pg-run").click();
@@ -391,7 +392,7 @@ function firstImport(): { name: string; hash: string } {
 
 test("a tampered chunk of the first graph runs nothing and defines nothing", async ({ page }) => {
   tampered.set(`/mapped/${firstImport().name}`, PAYLOAD);
-  await page.goto(register("tamper-chunk", { language: "echo" }));
+  await openPage(page, register("tamper-chunk", { language: "echo" }));
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => customElements.get("paidia-playground") === undefined)).toBe(
     true,
@@ -401,7 +402,7 @@ test("a tampered chunk of the first graph runs nothing and defines nothing", asy
 
 test("a tampered lazy chunk is refused before it is fetched into the page", async ({ page }) => {
   tampered.set("/mapped/playground-", PAYLOAD);
-  await page.goto(register("tamper-lazy", { language: "echo" }));
+  await openPage(page, register("tamper-lazy", { language: "echo" }));
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => customElements.get("paidia-playground") !== undefined)).toBe(
     true,
@@ -412,7 +413,7 @@ test("a tampered lazy chunk is refused before it is fetched into the page", asyn
 
 test("a tampered index is refused: no package, no frame", async ({ page }) => {
   tampered.set("/echo/cdn/index.json", " ");
-  await page.goto(register("tamper-index", { language: "echo" }));
+  await openPage(page, register("tamper-index", { language: "echo" }));
   await page
     .locator("#p .pg-run")
     .click({ timeout: 5000 })
@@ -424,7 +425,7 @@ test("a tampered index is refused: no package, no frame", async ({ page }) => {
 
 test("a tampered frame document is refused: the frame is never made", async ({ page }) => {
   tampered.set("/paidia/cdn/frames/", "<!-- x -->");
-  await page.goto(register("tamper-frame", { language: "echo" }));
+  await openPage(page, register("tamper-frame", { language: "echo" }));
   await page.locator("#p .pg-run").click();
   await page.waitForTimeout(1500);
   expect(await page.locator("#p").textContent()).not.toContain("hello, ");
@@ -440,7 +441,7 @@ test("a strict page policy turns the inline frame into the error frame-policy", 
     language: "echo",
     csp: `default-src 'self'; script-src 'self' ${CDN} ${map().hash}; connect-src ${CDN}; style-src 'self'`,
   });
-  await page.goto(url);
+  await openPage(page, url);
   await page.locator("#p .pg-run").click();
   await expect
     .poll(() => messages.some((m) => /inline sandbox frame said nothing within 2 s/.test(m)), {
@@ -460,7 +461,7 @@ test("copied frame documents and frame-src 'self' fix it, set by the site's own 
     "echo",
     `default-src 'self'; script-src 'self' ${CDN} ${map().hash}; connect-src ${CDN}; style-src 'self'; frame-src 'self'`,
   );
-  await page.goto(url);
+  await openPage(page, url);
   await page.locator("#p .pg-run").click();
   await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
   expect(await page.locator("iframe").getAttribute("src")).toMatch(
@@ -470,7 +471,7 @@ test("copied frame documents and frame-src 'self' fix it, set by the site's own 
 
 test("about:srcdoc is not blocked by a frame-src policy", async ({ page }) => {
   const url = register("frame-src-none", { language: "echo", csp: "frame-src 'none'" });
-  await page.goto(url);
+  await openPage(page, url);
   await page.locator("#p .pg-run").click();
   await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
 });
@@ -504,7 +505,7 @@ for (const form of ["inline", "served"] as const) {
             code: "go",
             attributes: 'data-frames="inline"',
           });
-    await page.goto(url);
+    await openPage(page, url);
     await page.evaluate(() => {
       localStorage.setItem("secret", "1");
       sessionStorage.setItem("secret", "1");
@@ -523,7 +524,7 @@ for (const form of ["inline", "served"] as const) {
 test("a served frame document opened by itself does nothing", async ({ page }) => {
   const said: unknown[] = [];
   await page.exposeFunction("record", (m: unknown) => said.push(m));
-  await page.goto(`${SITE}/frames/wasm/${frameName("wasm")}`);
+  await openPage(page, `${SITE}/frames/wasm/${frameName("wasm")}`);
   await page.evaluate(() => {
     const port = new MessageChannel();
     port.port1.onmessage = (e) =>
@@ -566,7 +567,7 @@ test("the embed never opens a remote: not from an attribute, a script's data-*, 
       "</main></body></html>",
     ].join("\n"),
   });
-  await page.goto(`${SITE}/remote?remote=wss://evil.example/&pg-remote=run`);
+  await openPage(page, `${SITE}/remote?remote=wss://evil.example/&pg-remote=run`);
   // A message that tries to name or choose a remote.
   await page.evaluate(() => {
     window.postMessage({ remote: "wss://evil.example/", type: "configure", remotes: {} }, "*");
@@ -593,7 +594,8 @@ test("a second tag with embed.js's src configures nothing, wherever it is", asyn
   const messages = logged(page);
   const hits = await attacker(page);
   const planted = `<script type="module" src="${CDN}/paidia/cdn/embed.js" data-sources="${EVIL}/p/" data-frames="${EVIL}/f/"></script>`;
-  await page.goto(
+  await openPage(
+    page,
     pageOf(
       "second-tag",
       embedTag(`data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}"`),
@@ -611,7 +613,8 @@ test("a second tag with embed.js's src configures nothing, wherever it is", asyn
 test("embed.js's tag in the body configures nothing", async ({ page }) => {
   const messages = logged(page);
   const hits = await attacker(page);
-  await page.goto(
+  await openPage(
+    page,
     pageOf("body-tag", "", embedTag(`data-sources="${EVIL}/p/" data-frames="${EVIL}/f/"`)),
   );
   await expect
@@ -625,7 +628,8 @@ test("a <base> in the body moves no source: they resolve against the page's addr
   page,
 }) => {
   const hits = await attacker(page);
-  await page.goto(
+  await openPage(
+    page,
     pageOf(
       "base",
       embedTag(`data-sources="/cdn/echo/cdn/ ${indexIntegrity("echo")}" data-frames="inline"`),
@@ -646,7 +650,8 @@ for (const [what, frames] of Object.entries({
   test(`data-frames naming ${what} is left out: the frame is inline`, async ({ page }) => {
     const messages = logged(page);
     const hits = await attacker(page);
-    await page.goto(
+    await openPage(
+      page,
       register(`frames-url-${frames.length}`, {
         language: "echo",
         attributes: `data-frames="${frames}"`,
@@ -665,7 +670,7 @@ for (const [what, frames] of Object.entries({
 test("the guard refuses a lazy import of a URL no table lists, unless it is the page's own", async ({
   page,
 }) => {
-  await page.goto(register("guard", { language: "echo" }));
+  await openPage(page, register("guard", { language: "echo" }));
   await expect(page.locator("#p .pg-run")).toHaveCount(1);
   // A chunk asks the guard with the URL the page's import map gives its specifier.
   const outcomes = await page.evaluate(async (cdn) => {
@@ -709,7 +714,8 @@ for (const tamper of [false, true])
         'catch (error) { console.error("site: " + error.message); }',
       ].join("\n"),
     );
-    await page.goto(
+    await openPage(
+      page,
       pageOf(
         `two-loaders-${tamper}`,
         `${embedTag(`data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}"`)}<script type="module" src="/second.js"></script>`,
@@ -730,7 +736,7 @@ test("a second defineFrom() of the same define.js after a run sets the value in 
   page,
 }) => {
   const messages = logged(page);
-  await page.goto(siteScript("again", "echo"));
+  await openPage(page, siteScript("again", "echo"));
   const element = page.locator("#p");
   await element.locator(".pg-run").click();
   await expect(element.locator(".pg-output")).toContainText('hello, echo "hi"');
@@ -752,7 +758,7 @@ test("a second defineFrom() of the same define.js after a run sets the value in 
 
 test("entry() loads a file of the table checked, and refuses a changed one", async ({ page }) => {
   tampered.set("/mapped/highlight.js", PAYLOAD);
-  await page.goto(siteScript("entry", "echo"));
+  await openPage(page, siteScript("entry", "echo"));
   const found = await page.evaluate(
     async ([elements, integrity]) => {
       const { defineFrom } = await import("/loader.js" as string);
@@ -781,7 +787,7 @@ test("a base that redirects is loaded from where it leads, every lazy chunk chec
 }) => {
   redirects.set("/paidia@1/", "/paidia/");
   tampered.set("/mapped/playground-", PAYLOAD);
-  await page.goto(siteScript("redirected", "echo", undefined, `${CDN}/paidia@1/cdn/mapped/`));
+  await openPage(page, siteScript("redirected", "echo", undefined, `${CDN}/paidia@1/cdn/mapped/`));
   await expect
     .poll(() => page.evaluate(() => customElements.get("paidia-playground") !== undefined))
     .toBe(true);
@@ -792,7 +798,10 @@ test("a base that redirects is loaded from where it leads, every lazy chunk chec
 
 test("a redirecting base runs a playground", async ({ page }) => {
   redirects.set("/paidia@1/", "/paidia/");
-  await page.goto(siteScript("redirected-runs", "echo", undefined, `${CDN}/paidia@1/cdn/mapped/`));
+  await openPage(
+    page,
+    siteScript("redirected-runs", "echo", undefined, `${CDN}/paidia@1/cdn/mapped/`),
+  );
   await page.locator("#p .pg-run").click();
   await expect(page.locator("#p .pg-output")).toContainText('hello, echo "hi"');
 });
@@ -811,7 +820,7 @@ test("a define.js that a redirect moved is refused, and the kernel stays in load
 const { configure } = await import("${mappedDir()}define.js");
 configure({ base: "${CDN}/echo/cdn/", integrity: "${indexIntegrity("echo")}", frames: "inline" });`,
   );
-  await page.goto(url);
+  await openPage(page, url);
   await expect
     .poll(() => messages.find((m) => m.startsWith("site: ")))
     .toMatch(
@@ -852,7 +861,7 @@ async function movedToCopy(page: Page, name: string, scriptOnly: boolean): Promi
     if (!unchanged.has(`/moved/cdn/mapped/${file}`))
       tampered.set(`/moved/cdn/mapped/${file}`, PAYLOAD);
   tampered.set("/moved/cdn/frames/", PAYLOAD);
-  await page.goto(register(name, { language: "echo" }));
+  await openPage(page, register(name, { language: "echo" }));
   const element = page.locator("#p");
   await element.locator(".pg-run").click();
   await expect(element.locator(".pg-output")).toContainText('hello, echo "hi"');
@@ -880,7 +889,7 @@ test("a page without the import map loads nothing from the CDN and says which li
   tag: "@cross-browser",
 }, async ({ page }) => {
   const messages = logged(page);
-  await page.goto(register("no-map", { language: "echo", map: false }));
+  await openPage(page, register("no-map", { language: "echo", map: false }));
   await expect
     .poll(() => messages.find((m) => m.includes("no import map resolves")))
     .toContain(map().element);
@@ -895,7 +904,8 @@ test("a modulepreload of a chunk without the table's integrity stops the load", 
   const messages = logged(page);
   const { name } = firstImport();
   tampered.set(`/mapped/${name}`, PAYLOAD);
-  await page.goto(
+  await openPage(
+    page,
     pageOf(
       "preloaded",
       embedTag(`data-sources="${CDN}/echo/cdn/ ${indexIntegrity("echo")}"`),
@@ -926,7 +936,7 @@ test("measure: a modulepreload without integrity answers a later script that has
       "</head><body></body></html>",
     ].join("\n"),
   });
-  await page.goto(`${SITE}/measure-preload`);
+  await openPage(page, `${SITE}/measure-preload`);
   await page.waitForTimeout(500);
   const outcome = await page.evaluate(
     ({ url, hash }) =>

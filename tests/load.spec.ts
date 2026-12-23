@@ -6,7 +6,7 @@
  * server's origin, so the element and the echo fixture come from the built directory.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, serveFile, servePage } from "./sites.ts";
+import { FULL, serveFile, servePage, openPage } from "./sites.ts";
 
 const code = (text: string) => `<pre><code>${text}</code></pre>`;
 
@@ -30,7 +30,7 @@ async function open(page: Page, body: string): Promise<void> {
       `<body><main>${body}</main></body></html>`,
     ].join("\n"),
   );
-  await page.goto(`${FULL}/load-test.html`);
+  await openPage(page, `${FULL}/load-test.html`);
   await page.waitForFunction(() => customElements.get("paidia-playground") !== undefined);
 }
 

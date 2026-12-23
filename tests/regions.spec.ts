@@ -5,7 +5,7 @@
  * only: a foreign program's item of that kind gets the built-in drawing (D109, D124).
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, serveFile, servePage } from "./sites.ts";
+import { FULL, serveFile, servePage, openPage } from "./sites.ts";
 
 const PAGE = [
   "<!doctype html>",
@@ -33,7 +33,7 @@ test("a lazy control's and a region's chunks arrive late: the code's box stays w
     await held;
     await route.continue();
   });
-  await page.goto(`${FULL}/regions-test.html`);
+  await openPage(page, `${FULL}/regions-test.html`);
   const p = page.locator("#p");
   await expect(p.locator(".pg-toolbar")).toBeVisible();
   await expect.poll(() => [...holding].sort()).toEqual(["copy", "input-fields"]);
@@ -112,10 +112,10 @@ test("a foreign program's item of the site's kind never reaches the site's view"
     '<paidia-playground id="f" language="echo" base="/" share><pre><code>echo "page"</code></pre></paidia-playground>',
   );
   await servePage(page, `${FULL}/site-view-test.html`, html);
-  await page.goto(`${FULL}/site-view-test.html`);
+  await openPage(page, `${FULL}/site-view-test.html`);
   const link = await payload(page, 'echo "from the link"');
   await page.goto("about:blank");
-  await page.goto(`${FULL}/site-view-test.html#pg.f=${link}`);
+  await openPage(page, `${FULL}/site-view-test.html#pg.f=${link}`);
   // A press agrees only to the text it saw (D115): Run is pressed once the code is the one meant,
   // the link's after its chunk has read it.
   const rich = async (id: string, code: string) => {
@@ -150,7 +150,7 @@ test("a foreign program's output stays foreign once the site gives its own code,
     '<paidia-playground id="l" language="links" base="/"><pre><code>one</code></pre></paidia-playground>',
   );
   await servePage(page, `${FULL}/site-view-test.html`, html);
-  await page.goto(`${FULL}/site-view-test.html`);
+  await openPage(page, `${FULL}/site-view-test.html`);
   const l = page.locator("#l");
   type El = HTMLElement & {
     ready: Promise<{ loadText(text: string, options?: { provenance: "foreign" }): void }>;

@@ -38,6 +38,22 @@ const rules: Record<string, Rule> = {
       'const k = import.meta.glob<{ x: 1 }>("./*.ts", { eager: true });',
     ],
   },
+  "no-bare-goto": {
+    message: "Open a page with `openPage(page, url)`",
+    file: "tests/bare-goto.ts",
+    passes: [
+      "await openPage(page, url);",
+      `await openPage(page, \`\${FULL}/element.html\`, "commit");`,
+      'await page.goto("about:blank");',
+    ],
+    refused: [
+      "await page.goto(url);",
+      `await p.goto(\`\${FULL}/about:blank\`);`,
+      "const response = await page.goto(PAGE);",
+      'await page.goto(PAGE, { waitUntil: "commit" });',
+      'await other.page.goto("https://a.invalid/");',
+    ],
+  },
   "no-built-key": {
     message: "A key built from strings",
     file: "packages/view/built-key.ts",

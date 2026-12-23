@@ -7,7 +7,7 @@
  * (`tests/autorun.spec.ts`).
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, serveFile, servePage, shareLink } from "./sites.ts";
+import { FULL, serveFile, servePage, shareLink, openPage } from "./sites.ts";
 
 /**
  * Opens a page of the spec's own, whose script calls `configure` with `settings`; lists the package's
@@ -39,7 +39,7 @@ async function open(
       "</main></body></html>",
     ].join("\n"),
   );
-  await page.goto(`${FULL}/ahead.html${hash}`);
+  await openPage(page, `${FULL}/ahead.html${hash}`);
   return files;
 }
 const run = (page: Page, id: string) => page.locator(`#${id} .pg-run`);

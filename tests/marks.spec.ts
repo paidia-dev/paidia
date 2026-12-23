@@ -6,7 +6,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { RENDERERS_FULL } from "./sites.ts";
+import { RENDERERS_FULL, openPage } from "./sites.ts";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -14,7 +14,7 @@ test.describe("with scripts off", () => {
   test.use({ javaScriptEnabled: false });
 
   test("a marked line is drawn in the static view", { tag: "@cross-browser" }, async ({ page }) => {
-    await page.goto(`${RENDERERS_FULL}/marks.html`);
+    await openPage(page, `${RENDERERS_FULL}/marks.html`);
     const background = await page
       .locator("#mk .pg-line-ins")
       .evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -66,7 +66,7 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
     requestAnimationFrame(tick);
   });
   const editors = await hold(page, /\/element\/editor-[\w-]{8}\.js$/);
-  await page.goto(`${RENDERERS_FULL}/marks.html`);
+  await openPage(page, `${RENDERERS_FULL}/marks.html`);
   const mk = page.locator("#mk");
   const df = page.locator("#df");
 

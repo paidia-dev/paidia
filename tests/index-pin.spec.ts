@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 /** Each spelling of a pin that `configure()` keeps (`config.test.ts`), for `bytes`. */
 function spellings(bytes: Buffer): string[] {
@@ -20,7 +20,7 @@ function spellings(bytes: Buffer): string[] {
 test("a pin refuses other bytes in every spelling that is kept", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/static.html`);
+  await openPage(page, `${FULL}/static.html`);
   const bytes = await (await page.request.get(`${FULL}/index.json`)).body();
   const passes = (pins: string[]) =>
     page.evaluate(

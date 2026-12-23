@@ -7,7 +7,7 @@
  * ran, so the output says what ran.
  */
 import { expect, type Locator, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 /** The text the reader sees of the code: the editor's lines, or the blocks and the field. */
 const seen = (el: Locator) =>
@@ -17,7 +17,7 @@ for (const rung of ["full", "plain", "none"])
   test(`${rung}: only text that stands on the page is run`, { tag: "@cross-browser" }, async ({
     page,
   }) => {
-    await page.goto(`${FULL}/fixed-content.html`);
+    await openPage(page, `${FULL}/fixed-content.html`);
     const run = async (id: string) => {
       const el = page.locator(`#${id}`);
       await expect(el.locator(".pg-run")).toBeVisible();

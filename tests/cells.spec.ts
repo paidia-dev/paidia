@@ -13,7 +13,7 @@ const codeOf = (el: import("@playwright/test").Locator) =>
 test("a cell runs after its dependencies' documents, each once, and shows them folded", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/cells.html`);
+  await openPage(page, `${FULL}/cells.html`);
   const third = page.locator("#third");
   const content = third.locator(".cm-content");
 
@@ -52,7 +52,7 @@ test("a cell runs after its dependencies' documents, each once, and shows them f
 test("a change in a dependency marks the outputs stale, and runs nothing by itself", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/cells.html`);
+  await openPage(page, `${FULL}/cells.html`);
   const second = page.locator("#second");
   await second.locator(".pg-run").click();
   await expect(second.locator(".pg-output")).toContainText('echo "first"\necho "second"');
@@ -74,7 +74,7 @@ test("a change in a dependency marks the outputs stale, and runs nothing by itse
 });
 
 test("a cycle and an id with no cell fail a run with their error", async ({ page }) => {
-  await page.goto(`${FULL}/cells.html`);
+  await openPage(page, `${FULL}/cells.html`);
   const loop = page.locator("#loop-a");
   await expect(loop.locator("p[role=alert]")).toContainText("cells depend on each other");
   const lost = page.locator("#lost");
@@ -104,7 +104,7 @@ test("a cycle and an id with no cell fail a run with their error", async ({ page
 });
 
 test("outputs computed at build time follow the cells it builds on", async ({ page }) => {
-  await page.goto(`${FULL}/cells.html`);
+  await openPage(page, `${FULL}/cells.html`);
   const built = page.locator("#built");
   await expect(built.locator(".pg-output")).toContainText(
     'echo "setup of first"\necho "first"\necho "second"\necho "built"',
@@ -215,7 +215,7 @@ const boxIn = async (host: import("@playwright/test").Locator, selector: string)
   }, selector);
 
 test("the line of what a cell builds on and its error never move the code", async ({ page }) => {
-  await page.goto(`${FULL}/cells.html`);
+  await openPage(page, `${FULL}/cells.html`);
   const third = page.locator("#third");
   await expect(third.locator(".cm-content")).toBeVisible();
   // "Uses" is in the toolbar's own line: the editor starts right under a toolbar as high as
@@ -254,7 +254,7 @@ test("the line of what a cell builds on and its error never move the code", asyn
 test("a cell with depends-on keeps the toggle's line free before and after its editor mounts", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/cells.html`);
+  await openPage(page, `${FULL}/cells.html`);
   const lost = page.locator("#lost");
   // Where the code's first line is, from the element's top: the static code first, then the editor.
   const top = () =>
@@ -281,7 +281,7 @@ test("a cell with depends-on keeps the toggle's line free before and after its e
 test("a dependency's change updates a dependent's editor in place: undo, fold and code stay", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/cells.html`);
+  await openPage(page, `${FULL}/cells.html`);
   const third = page.locator("#third");
   const content = third.locator(".cm-content");
   await expect(third.locator(".pg-prelude-toggle")).toHaveText("▸ Prelude (4 lines)");

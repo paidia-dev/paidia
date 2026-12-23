@@ -4,12 +4,12 @@
  * their own. An engine is one sandbox frame.
  */
 import { expect, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 test("playgrounds of one scope share an engine, those of another have their own", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/scope.html`);
+  await openPage(page, `${FULL}/scope.html`);
   const run = async (id: string) => {
     const element = page.locator(`#${id}`);
     await element.locator(".pg-run").click();

@@ -71,7 +71,7 @@ test("fits a 320 px screen before and after a run, with every output open", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   test.skip(!hasPackage("lambda-template"), NO_LAMBDA);
-  await page.goto(`${FULL}/narrow.html`);
+  await openPage(page, `${FULL}/narrow.html`);
   const echo = page.locator("#echo");
   const lambda = page.locator("#lambda");
   await expect(lambda.locator(".pg-run")).toBeVisible();
@@ -212,7 +212,7 @@ test("the toolbar keeps its one row down to 240 px", { tag: "@cross-browser" }, 
         (e) => e.shadowRoot?.querySelector(".pg-toolbar")?.getBoundingClientRect().height ?? 0,
       );
   await page.setViewportSize({ width: 800, height: 640 });
-  await page.goto(`${FULL}/narrow.html`);
+  await openPage(page, `${FULL}/narrow.html`);
   await expect(page.locator("#lambda .pg-run")).toBeVisible();
   const row = await toolbar("echo");
   for (const width of [320, 280, 240]) {
@@ -401,7 +401,7 @@ test.describe("with a coarse pointer", () => {
   }) => {
     test.skip(browserName === "firefox", "Playwright's Firefox does not emulate touch");
     test.skip(!hasPackage("lambda-template"), NO_LAMBDA);
-    await page.goto(`${FULL}/narrow.html`);
+    await openPage(page, `${FULL}/narrow.html`);
     await expect(page.locator("#echo .pg-run")).toBeVisible();
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
     for (const control of await page.locator("button").all())
@@ -426,7 +426,7 @@ test.describe("on a page with a reset", () => {
       test("the element's static code does not push the page sideways", {
         tag: "@cross-browser",
       }, async ({ page }) => {
-        await page.goto(`${FULL}/reset.html`);
+        await openPage(page, `${FULL}/reset.html`);
         const code = page.locator("paidia-playground pre.pg-static");
         if (scripts) await expect(page.locator("#echo .pg-run")).toBeVisible();
         else {
@@ -444,7 +444,7 @@ test.describe("on a page with a reset", () => {
         tag: "@cross-browser",
       }, async ({ page }) => {
         test.skip(!process.env["E2E_CONSUMER"], "no consuming site (E2E_CONSUMER)");
-        await page.goto(`${SITE}/reset/`);
+        await openPage(page, `${SITE}/reset/`);
         if (scripts) await expect(page.locator(".pg-run")).toBeVisible();
         else await expect(page.locator("paidia-playground pre")).toBeVisible();
         expect(await overflow(page)).toBe(0);

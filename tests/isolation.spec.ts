@@ -20,7 +20,7 @@ import { buildFrames } from "../packages/frame/build.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
 import { checkAttempts, escapeRows, escapeTable, sharePayload } from "./escape-table.ts";
 import { serveIsolated } from "./isolated-server.ts";
-import { LISTED, UNLISTED } from "./sites.ts";
+import { LISTED, UNLISTED, openPage } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
 const ISOLATED = /^GET \/frame\/threads\//;
@@ -122,7 +122,7 @@ const isolatedFrame = (page: Page): Frame => {
 test("a variant that needs threads runs in an isolated frame, where the browser has one", {
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
-  await page.goto(`${site.url}/threads.html`);
+  await openPage(page, `${site.url}/threads.html`);
   site.requests();
   if (browserName !== "chromium") {
     expect(await run(page, "#t", SINGLE)).toMatchObject(
@@ -151,11 +151,11 @@ test("a variant that needs threads runs in an isolated frame, where the browser 
 test("foreign code runs the next variant in the default's frame, and no isolated one is fetched", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${site.url}/threads.html`);
+  await openPage(page, `${site.url}/threads.html`);
   const link = await sharePayload(page, "threads", "7");
   await page.goto("about:blank");
   site.requests();
-  await page.goto(`${site.url}/threads.html#pg.t=${link}`);
+  await openPage(page, `${site.url}/threads.html#pg.t=${link}`);
   await expect(page.locator("#t .cm-content")).toContainText("7");
   expect(await run(page, "#t", SINGLE)).toMatchObject(passedOver(/^threads: foreign code/));
   const log = site.requests();
@@ -166,7 +166,7 @@ test("foreign code runs the next variant in the default's frame, and no isolated
 test("a host that sends no headers runs the next variant, and the reason says so", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${bare.url}/threads.html`);
+  await openPage(page, `${bare.url}/threads.html`);
   expect(await run(page, "#t", SINGLE)).toMatchObject(
     passedOver(/the host sends no Document-Isolation-Policy header/),
   );
@@ -175,7 +175,7 @@ test("a host that sends no headers runs the next variant, and the reason says so
 test("on a page its site isolates whole, every browser runs the threads", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${whole.url}/threads.html`);
+  await openPage(page, `${whole.url}/threads.html`);
   expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(true);
   expect(await run(page, "#t", THREADED)).toMatchObject({ index: 0 });
 });
@@ -185,10 +185,10 @@ for (const form of ["escape", "inline"] as const)
     tag: "@cross-browser",
   }, async ({ page }) => {
     const at = `${whole.url}/${form}.html`;
-    await page.goto(at);
+    await openPage(page, at);
     const link = await sharePayload(page, "escape", `site=${whole.url}`);
     await page.goto("about:blank");
-    await page.goto(`${at}#pg.x=${link}`);
+    await openPage(page, `${at}#pg.x=${link}`);
     await expect(page.locator("#x .cm-content")).toContainText("site=");
     // An inline frame inherits the page's isolation: Firefox and WebKit would give the frame's
     // workers shared memory, in what may be the page's process.
@@ -203,7 +203,7 @@ for (const where of ["isolated by its own header", "on a page isolated whole"] a
   }, async ({ page, browserName }) => {
     const server = where === "on a page isolated whole" ? whole : site;
     const isolated = server === whole || browserName === "chromium";
-    await page.goto(`${server.url}/escape.html`);
+    await openPage(page, `${server.url}/escape.html`);
     // The CORS test server answers every origin, so only the frame's policy keeps it out of reach.
     const origins = `site=${server.url} listed=${LISTED} unlisted=${UNLISTED}`;
     await page.evaluate((text) => {

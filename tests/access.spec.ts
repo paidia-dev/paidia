@@ -382,7 +382,7 @@ test("while the search's code does not load, Ctrl/⌘+F is the browser's from th
 test("with Vim's keys, the editor describes neither Ctrl+I nor Ctrl+F, which are Vim's (D169)", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/access.html`);
+  await openPage(page, `${FULL}/access.html`);
   const keys = page.locator("#keys");
   const content = keys.locator(".cm-content");
   await expect(content).toHaveAccessibleDescription(/\+I reads .*F8 goes .*\+F searches/);

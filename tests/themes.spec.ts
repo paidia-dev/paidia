@@ -7,7 +7,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { hex } from "../packages/core/contrast.ts";
 import { PRESETS, presetValues, resolveAll } from "../packages/themes/theme.ts";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 const rgb = (value: string) => `rgb(${hex(value).join(", ")})`;
 const preset = (name: string) => {
@@ -21,7 +21,7 @@ const frame = (page: Page, id: string) => page.locator(`#${id} .pg`).first();
 
 test.describe("presets on a playground", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(`${FULL}/themes.html`);
+    await openPage(page, `${FULL}/themes.html`);
     await expect(page.locator("#themed .cm-content")).toContainText("themed");
   });
 
@@ -87,7 +87,7 @@ test.describe("the builder page", () => {
       if (m.type() === "error" || m.type() === "warning") problems.push(m.text());
     });
     page.on("pageerror", (e) => problems.push(e.message));
-    await page.goto(`${FULL}/theme-builder/`);
+    await openPage(page, `${FULL}/theme-builder/`);
     await expect(page.locator("html[data-ready]")).toHaveCount(1);
 
     expect(await page.evaluate(() => document.querySelectorAll("[style]").length)).toBe(0);

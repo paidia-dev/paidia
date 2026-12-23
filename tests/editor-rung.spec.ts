@@ -11,7 +11,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import type { ModuleName } from "../packages/element/modules.ts";
 import { requestsOf } from "./rows.ts";
-import { FULL, servePage } from "./sites.ts";
+import { FULL, servePage, openPage } from "./sites.ts";
 
 const BODY = 'echo "one"\n!wrong';
 
@@ -33,7 +33,7 @@ async function open(page: Page, attributes: string, body = BODY): Promise<string
       `<body><main><paidia-playground id="p" language="echo" base="/" ${attributes}><pre><code>${body}</code></pre></paidia-playground></main></body></html>`,
     ].join("\n"),
   );
-  await page.goto(`${FULL}/rung-test.html`);
+  await openPage(page, `${FULL}/rung-test.html`);
   await expect(page.locator("#p .pg-toolbar")).toBeVisible();
   return scripts;
 }
@@ -443,7 +443,7 @@ test("a site's control's key is not the reader's act: on a foreign document it r
       await open(page, `editor="${rung}" share`);
       const fragment = await link(page, "p", "echo from a link");
       await page.goto("about:blank");
-      await page.goto(`${FULL}/rung-test.html#${fragment}`);
+      await openPage(page, `${FULL}/rung-test.html#${fragment}`);
       const field = page.locator(rung === "plain" ? "#p textarea" : "#p .cm-content");
       await expect.poll(() => text(page)).toBe("echo from a link");
       await keyedControl(page, true);
@@ -493,7 +493,7 @@ test("a feature's lines part marks and hides lines on plain and none, and again 
     `${FULL}/lines.html`,
     '<!doctype html><html lang="en"><title>lines</title><link rel="stylesheet" href="/element/static.css"><main></main><script type="module" src="/lines.js"></script></html>',
   );
-  await page.goto(`${FULL}/lines.html`);
+  await openPage(page, `${FULL}/lines.html`);
   const p = page.locator("#p");
   const plain = async () => {
     await expect(p.locator(".pg-lines > .acme-first")).toHaveText('echo "one"');

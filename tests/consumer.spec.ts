@@ -8,7 +8,7 @@
  * Needs E2E_CONSUMER (the built site), which the `e2e-sites` check and the `e2e` command set.
  */
 import { expect, test } from "@playwright/test";
-import { SITE } from "./sites.ts";
+import { SITE, openPage } from "./sites.ts";
 
 test.skip(!process.env["E2E_CONSUMER"], "no consuming site (E2E_CONSUMER)");
 
@@ -30,7 +30,7 @@ test("a Solid island hydrates, runs, and takes its props", { tag: "@cross-browse
   page,
 }) => {
   const found = violations(page);
-  await page.goto(`${SITE}/`);
+  await openPage(page, `${SITE}/`);
   const island = page.locator("astro-island").first();
   await expect(island.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
   // keymap="vim" reached the editor.
@@ -59,7 +59,7 @@ test("a second island, hydrated later, runs; the first keeps the server's HTML",
 }, async ({ page }) => {
   const found = violations(page);
   await markServerHtml(page);
-  await page.goto(`${SITE}/`);
+  await openPage(page, `${SITE}/`);
   const first = page.locator("astro-island").first();
   await expect(first.locator(".pg-run")).toHaveText(/^Run \(/);
   expect(await keptServerHtml(first)).toBe(true);
@@ -76,7 +76,7 @@ test("a Markdown fence becomes a playground that runs", { tag: "@cross-browser" 
   page,
 }) => {
   const found = violations(page);
-  await page.goto(`${SITE}/fence/`);
+  await openPage(page, `${SITE}/fence/`);
   const element = page.locator("paidia-playground").first();
   await expect(element.locator(".pg-run")).toBeVisible();
   await element.locator(".pg-run").click();
@@ -88,7 +88,7 @@ test("a precompute fence shows outputs computed when the site was built", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   const found = violations(page);
-  await page.goto(`${SITE}/fence/`);
+  await openPage(page, `${SITE}/fence/`);
   const element = page.locator("paidia-playground").nth(1);
   await expect(element.locator(".pg-output")).toContainText('echo "computed at build time"');
   expect(await page.locator("iframe").count()).toBe(0);
@@ -99,7 +99,7 @@ test("neighbouring fences with the word tab are one group (D196)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   const found = violations(page);
-  await page.goto(`${SITE}/fence/`);
+  await openPage(page, `${SITE}/fence/`);
   const group = page.locator('paidia-tabs[label="Version"][sync="version"]');
   await expect(group.locator("> paidia-playground")).toHaveCount(2);
   await group.scrollIntoViewIfNeeded();
@@ -116,7 +116,7 @@ test.describe("an exercise written in Markdown (D172)", () => {
     tag: "@cross-browser",
   }, async ({ page }) => {
     const found = violations(page);
-    await page.goto(`${SITE}/fence/`);
+    await openPage(page, `${SITE}/fence/`);
     const element = page.locator("#exercise");
     await expect(element).toHaveAttribute("wrap");
     const hint = element.getByRole("button", { name: /^Hint/ });
@@ -135,7 +135,7 @@ test.describe("an exercise written in Markdown (D172)", () => {
     test.use({ javaScriptEnabled: false });
 
     test("shows its code and neither of them", { tag: "@cross-browser" }, async ({ page }) => {
-      await page.goto(`${SITE}/fence/`);
+      await openPage(page, `${SITE}/fence/`);
       await expect(page.locator("#exercise pre.pg-static")).toContainText("echo two");
       await expect(page.locator("body")).not.toContainText(help, { useInnerText: true });
     });
@@ -149,7 +149,7 @@ test.describe("the Astro component", () => {
     test("renders the static view at build time: code and marks", {
       tag: "@cross-browser",
     }, async ({ page }) => {
-      await page.goto(`${SITE}/component/`);
+      await openPage(page, `${SITE}/component/`);
       const element = page.locator("paidia-playground");
       await expect(element).toHaveAttribute("id", "comp");
       await expect(element.locator("pre.pg-static")).toContainText('echo "one"');
@@ -160,7 +160,7 @@ test.describe("the Astro component", () => {
 
   test("the element upgrades it and runs", { tag: "@cross-browser" }, async ({ page }) => {
     const found = violations(page);
-    await page.goto(`${SITE}/component/`);
+    await openPage(page, `${SITE}/component/`);
     const element = page.locator("paidia-playground");
     await expect(element.locator(".pg-run")).toBeVisible();
     await element.locator(".pg-run").click();

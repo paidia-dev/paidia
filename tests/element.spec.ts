@@ -793,7 +793,7 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
       '<form id="wf"><paidia-playground id="w" language="echo" base="/" load="eager"><pre><code>echo "w"</code></pre></paidia-playground></form><paidia-output id="wo" for="w" output="run" controls></paidia-output><paidia-control id="wc" for="w" name="run"></paidia-control>',
     ),
   );
-  await page.goto(`${SITE}/attributes.html`);
+  await openPage(page, `${SITE}/attributes.html`);
   const w = page.locator("#w");
   await expect(w.locator(".cm-content")).toContainText('echo "w"');
   await w.locator(".pg-run").click();
@@ -1240,7 +1240,7 @@ test.describe("disable", () => {
         '<paidia-playground id="r" language="checker" base="/" scope="r" start="focus" disable="rename folding" toolbar="format rename code-actions"><pre><code>let foo = 1\nfn {\n  foo\n}\nTODO later</code></pre></paidia-playground>',
       ),
     );
-    await page.goto(`${SITE}/disable.html`);
+    await openPage(page, `${SITE}/disable.html`);
     const r = page.locator("#r");
     await expect(r.locator(".cm-editor")).toBeVisible();
     await r.locator(".cm-content").click();

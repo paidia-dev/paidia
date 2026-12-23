@@ -14,7 +14,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { writeEngine } from "../packages/build/engines.ts";
 import { type EngineServer, startEngineServer } from "../packages/remote/testing.ts";
 import { refusalTable, sharePayload } from "./escape-table.ts";
-import { NONE, serveFile } from "./sites.ts";
+import { NONE, serveFile, openPage } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
 const cli = join(root, "packages", "build", "cli.ts");
@@ -83,7 +83,7 @@ async function open(
     },
     [url, consent],
   );
-  await page.goto(`${NONE}/${path}`);
+  await openPage(page, `${NONE}/${path}`);
   return sockets;
 }
 

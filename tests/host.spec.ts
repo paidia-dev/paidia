@@ -6,7 +6,7 @@
  * base with precompressed files.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 interface Logged {
   id: string;
@@ -86,7 +86,7 @@ async function relay(page: Page, a: string, b: string): Promise<void> {
 test("two elements stay in step through change events, without echo or a moved cursor", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${FULL}/host.html`);
+  await openPage(page, `${FULL}/host.html`);
   // Code set as a property is taken as it is: not dedented, the text not read.
   await make(page, [
     { id: "a", code: '  echo "a"\nline two' },
@@ -162,7 +162,7 @@ test("two elements stay in step through change events, without echo or a moved c
 test("run() and change-triggered outputs report items; remote changes trigger nothing", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/host.html`);
+  await openPage(page, `${FULL}/host.html`);
   await make(page, [
     { id: "a", code: 'echo "run"' },
     { id: "b", code: 'echo "run"' },
@@ -240,7 +240,7 @@ test("run() and change-triggered outputs report items; remote changes trigger no
 });
 
 test("a button sends its own action's args, though actions share an id", async ({ page }) => {
-  await page.goto(`${FULL}/host.html`);
+  await openPage(page, `${FULL}/host.html`);
   await make(page, [{ id: "a", code: 'echo "act"' }]);
   await page.evaluate(() => {
     const out = document.createElement("paidia-output");
@@ -273,7 +273,7 @@ test("a button sends its own action's args, though actions share an id", async (
 });
 
 test("seeded outputs show before and after loading, inert, with no event", async ({ page }) => {
-  await page.goto(`${FULL}/host.html`);
+  await openPage(page, `${FULL}/host.html`);
   const stored = [
     { kind: "text/plain", data: "stored before" },
     {
@@ -328,7 +328,7 @@ test("seeded outputs show before and after loading, inert, with no event", async
 });
 
 test("reset, a share link, outputs and output() read and reset an element", async ({ page }) => {
-  await page.goto(`${FULL}/host.html`);
+  await openPage(page, `${FULL}/host.html`);
   await make(page, [{ id: "a", code: 'echo "m"' }]);
   await expect(page.locator("#a .cm-content")).toHaveText('echo "m"');
   type El = HTMLElement & {
@@ -375,7 +375,7 @@ test("reset, a share link, outputs and output() read and reset an element", asyn
 test("activate() starts the engine and the editor's language server, and runs nothing (D54)", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/host.html`);
+  await openPage(page, `${FULL}/host.html`);
   // Called before the element connects: it waits for it.
   const done = page.evaluate(async () => {
     const el = document.createElement("paidia-playground") as HTMLElement & {
@@ -405,7 +405,7 @@ test("activate() starts the engine and the editor's language server, and runs no
 });
 
 test("runs under a nested base, from a precompressed directory", async ({ page }) => {
-  await page.goto(`${FULL}/nested.html`);
+  await openPage(page, `${FULL}/nested.html`);
   const el = page.locator("#nested");
   await expect(el.locator(".pg-run")).toHaveText(/^Run \(\d+ (B|kB)\)$/);
   await el.locator(".pg-run").click();

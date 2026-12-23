@@ -12,7 +12,7 @@
  * of the bootstrap's or the world's through a `Promise` it replaced.
  */
 import { expect, type Frame, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 const main = "playground:///wasm-restart/main.wasmrestart";
 const dying = "playground:///wasm-restart/die.wasmrestart";
@@ -64,7 +64,7 @@ test("a worker started again in its frame compiles none of its WebAssembly again
       return (post as (...args: unknown[]) => void).call(this, message, ...rest);
     } as typeof post;
   });
-  await page.goto(`${FULL}/`);
+  await openPage(page, `${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("wasm-restart"));
   expect((await page.evaluate(() => window.harness.activate("wasm-restart"))).kind).toBe("ready");
@@ -97,7 +97,7 @@ test("the package reaches no control port through what it replaces @cross-browse
   // The worker replaces `MessagePort.prototype.postMessage` and `MessageEvent.prototype.data`,
   // then makes its bootstrap send and receive on the control port: it sees no port. Then it
   // replaces `Promise`, which the bootstrap makes one of, and looks for who called it.
-  await page.goto(`${FULL}/`);
+  await openPage(page, `${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("wasm-restart"));
   expect((await page.evaluate(() => window.harness.activate("wasm-restart"))).kind).toBe("ready");

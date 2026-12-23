@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { FULL, servePage } from "./sites.ts";
+import { FULL, servePage, openPage } from "./sites.ts";
 
 /** Where the page fetches a file of the package: its blob, by the sha256 of its bytes. */
 const blob = (path: string) =>
@@ -26,7 +26,7 @@ async function open(page: Page, program: string): Promise<{ at: Locator; asked: 
     `${FULL}/lazy.html`,
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lazy</title><script type="module" src="/element/define.js"></script></head><body><main><h1>Lazy</h1><paidia-playground id="a" language="lazy" base="/">${program}</paidia-playground></main></body></html>`,
   );
-  await page.goto(`${FULL}/lazy.html`);
+  await openPage(page, `${FULL}/lazy.html`);
   const at = page.locator("#a");
   await expect(at.locator(".pg-run")).toBeEnabled();
   const asked: string[] = [];

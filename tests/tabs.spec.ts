@@ -233,7 +233,7 @@ test("without scripts and on paper each is there under its name; before the scri
     const off = await browser.newContext({ javaScriptEnabled: false });
     const still = await off.newPage();
     await serve(still, body);
-    await still.goto(PAGE);
+    await openPage(still, PAGE);
     expect(await names(still)).toEqual(['"Echo"', '"Second"']);
     await off.close();
   });
@@ -247,7 +247,7 @@ test("without scripts and on paper each is there under its name; before the scri
       await held;
       await route.continue();
     });
-    await page.goto(PAGE, { waitUntil: "commit" });
+    await openPage(page, PAGE, "commit");
     const one = page.locator("#one");
     await expect(one).toBeVisible();
     await expect(page.locator("#two")).toBeHidden();

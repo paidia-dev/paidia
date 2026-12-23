@@ -26,7 +26,7 @@ test("highlights, shows the server's diagnostics, runs on Mod+Enter, and breaks 
     )
       violations.push(text);
   });
-  await page.goto(`${SITE}/`);
+  await openPage(page, `${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("echo"));
   await page.evaluate((uri) => window.harness.editor("echo", uri, 'echo "hi"\n!wrong'), URI);
@@ -53,7 +53,7 @@ test("highlights, shows the server's diagnostics, runs on Mod+Enter, and breaks 
 test("a feature's editor part is in every editor the playground makes, once", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${SITE}/`);
+  await openPage(page, `${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.editorPart("echo", "parted", { editor: "basic" }));
   const mark = page.locator("#parted .test-part");
@@ -72,7 +72,7 @@ test("a feature's editor part is in every editor the playground makes, once", {
 });
 
 test("a server's Markdown is reduced to formatting and safe links", async ({ page }) => {
-  await page.goto(`${SITE}/`);
+  await openPage(page, `${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const clean = async (html: string) =>
     (await page.evaluate((h) => window.harness.toNodes(h), html)).html;
@@ -136,7 +136,7 @@ test("a server's Markdown is reduced to formatting and safe links", async ({ pag
 test("a link in a server's Markdown opens the address it shows, whatever the page's own (D115)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${SITE}/`);
+  await openPage(page, `${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   /** What a reader sees of a link to `href`, and where it goes from a page of each scheme. */
   const link = (href: string) =>
@@ -249,7 +249,7 @@ test("a link's host is drawn in its own order, whatever the server wrote before 
 test("the HTML sink's nodes parse again to the same tree, and hold only listed elements and attributes", async ({
   page,
 }) => {
-  await page.goto(`${SITE}/`);
+  await openPage(page, `${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await fc.assert(
     fc.asyncProperty(markup, async (input) => {
@@ -264,7 +264,7 @@ test("the HTML sink's nodes parse again to the same tree, and hold only listed e
 test("browser storage keeps programs, and of two saves from one version only one wins", async ({
   page,
 }) => {
-  await page.goto(`${SITE}/`);
+  await openPage(page, `${SITE}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const result = await page.evaluate(async () => {
     const storage = window.harness.browserStorage(`test-${crypto.randomUUID()}`);

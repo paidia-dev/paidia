@@ -11,7 +11,7 @@
  * `tests/sandbox.spec.ts` runs the same tables through the harness.
  */
 import { checkAttempts, escapeRows, escapeTable, sharePayload } from "./escape-table.ts";
-import { LISTED, NETWORK, NETWORK_FULL, NETWORK_NONE, UNLISTED } from "./sites.ts";
+import { LISTED, NETWORK, NETWORK_FULL, NETWORK_NONE, UNLISTED, openPage } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
 const SITES = { "full headers": NETWORK_FULL, "no headers": NETWORK_NONE } as const;
@@ -37,7 +37,7 @@ for (const [mode, site] of Object.entries(SITES)) {
       tag: "@cross-browser",
     }, async ({ page }) => {
       await seenByCors();
-      await page.goto(`${site}/network.html`);
+      await openPage(page, `${site}/network.html`);
       await requests(site);
       const reported = await rows(page, "#own");
       checkAttempts(reported, escapeTable("network"));
@@ -58,11 +58,11 @@ for (const [mode, site] of Object.entries(SITES)) {
     test("a share link's program runs at the default: nothing is reachable, in its own engine", {
       tag: "@cross-browser",
     }, async ({ page }) => {
-      await page.goto(`${site}/network.html`);
+      await openPage(page, `${site}/network.html`);
       const link = await payload(page, ORIGINS);
       await page.goto("about:blank");
       await seenByCors();
-      await page.goto(`${site}/network.html#pg.linked=${link}`);
+      await openPage(page, `${site}/network.html#pg.linked=${link}`);
       await expect(page.locator("#linked .cm-content")).toContainText("listed=");
       await requests(site);
       const reported = await rows(page, "#linked");
@@ -81,10 +81,10 @@ for (const [mode, site] of Object.entries(SITES)) {
     test("the page's own program keeps its list beside a foreign one, each in its own engine", {
       tag: "@cross-browser",
     }, async ({ page }) => {
-      await page.goto(`${site}/network.html`);
+      await openPage(page, `${site}/network.html`);
       const link = await payload(page, ORIGINS);
       await page.goto("about:blank");
-      await page.goto(`${site}/network.html#pg.linked=${link}`);
+      await openPage(page, `${site}/network.html#pg.linked=${link}`);
       await expect(page.locator("#linked .cm-content")).toContainText("listed=");
       await seenByCors();
       const foreign = await rows(page, "#linked");
@@ -128,7 +128,7 @@ for (const [mode, site] of Object.entries(SITES)) {
     test("a frame whose policy is not the engine's list is refused", {
       tag: "@cross-browser",
     }, async ({ page }) => {
-      await page.goto(`${site}/`);
+      await openPage(page, `${site}/`);
       await expect(page.locator("html[data-ready=true]")).toBeAttached();
       const index = (await (await fetch(`${site}/index.json`)).json()) as {
         frames: Record<string, string>;

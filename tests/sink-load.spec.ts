@@ -7,7 +7,7 @@
  */
 import { expect, type Page, test } from "@playwright/test";
 import { ROWS } from "./markup-rows.ts";
-import { FULL, NONE } from "./sites.ts";
+import { FULL, NONE, openPage } from "./sites.ts";
 
 /** The parts the page has requested, in order. */
 function partsOf(page: Page): string[] {
@@ -38,7 +38,7 @@ test("a server's Markdown loads the sink, and without it the words are text", {
       return { text, elements, words: parsed.textContent };
     });
   };
-  await page.goto(`${FULL}/markup.html`);
+  await openPage(page, `${FULL}/markup.html`);
   await page.locator("#row0 .pg-run").click();
   await expect(page.locator("#row0 .pg-output")).toContainText("from roles");
   expect(asked).toEqual([]);
@@ -89,7 +89,7 @@ test("an inline frame loads the sink, and without it has no document and starts 
   );
   const asked = partsOf(page);
   const p = page.locator("#p");
-  await page.goto(`${NONE}/inline.html`);
+  await openPage(page, `${NONE}/inline.html`);
   await p.locator(".pg-run").click();
   await expect(p.locator(".pg-output")).toContainText('hello, echo "hi"');
   expect(asked).toEqual(["html"]);
@@ -114,7 +114,7 @@ test("a frame that fails is diagnosed by a part loaded then, and without it the 
   const asked = partsOf(page);
   const row = page.locator("#row0");
   const failure = async () => {
-    await page.goto(`${FULL}/markup.html`);
+    await openPage(page, `${FULL}/markup.html`);
     await expect(row.locator(".pg-run")).toBeVisible();
     expect(asked).toEqual([]);
     await row.locator(".pg-run").click();

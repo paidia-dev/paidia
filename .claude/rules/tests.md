@@ -51,7 +51,9 @@ every feature works as `docs/plan.md` decides it.
   (its sheets and scripts as files, `serveFile`), never `route.fulfill` with a bare body, so it runs
   under the built pages' policy. A page that tests a policy of its own sets it in `headers`; a page
   on the no-headers server (`NONE`) or a hostile frame is served bare. Either says why beside it.
-- **A cross-browser test opens its first page with `openPage`** of `tests/sites.ts`, not
-  `page.goto`: WebKit on a loaded machine loses the first navigation to a page with
-  `Cross-Origin-Opener-Policy`, and the test hangs. A share link is `shareLink(id, code)`, built
+- **A spec opens its pages with `openPage`** of `tests/sites.ts`, not `page.goto` (a lint rule,
+  `biome-plugins/no-bare-goto.grit`): WebKit on a loaded machine loses a navigation to a page with
+  `Cross-Origin-Opener-Policy`, and the test hangs. A test of the navigation itself says so in a
+  `biome-ignore`. `page.reload()` has no such fault: a page that
+  comes again with the same header stays in its process. A share link is `shareLink(id, code)`, built
   in the test.

@@ -14,6 +14,7 @@ import {
   RENDERERS_FULL,
   RENDERERS_NONE,
   UNLISTED,
+  openPage,
 } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -43,7 +44,7 @@ async function open(page: Page, site: string) {
   await requests(site); // clear the log
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${site}/`);
+  await openPage(page, `${site}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   return errors;
 }
@@ -162,7 +163,7 @@ test("a working frame stays open after it has loaded", { tag: "@cross-browser" }
 }) => {
   // Chromium fires the frame's load event after its message: the check for a
   // refused frame must not close one that answered.
-  await page.goto(`${SITES["full headers"]}/`);
+  await openPage(page, `${SITES["full headers"]}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("echo"));
   await page.evaluate(() => window.harness.activate("echo"));
@@ -180,7 +181,7 @@ test("a frame refused by its headers fails at once, saying why", { tag: "@cross-
 }) => {
   // A page of the site, whose own policy says frame-ancestors 'none', stands in
   // for a frame document that a host served with the site's headers.
-  await page.goto(`${SITES["full headers"]}/`);
+  await openPage(page, `${SITES["full headers"]}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const { outcome, ms } = await page.evaluate(() => window.harness.frameAt("/element.html"));
   expect(outcome).toMatch(/X-Frame-Options: DENY.*frame-ancestors/);
@@ -190,7 +191,7 @@ test("a frame refused by its headers fails at once, saying why", { tag: "@cross-
 test("a frame whose policy is not its kind's is refused, and left unconnected (D105)", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${SITES["no headers"]}/`);
+  await openPage(page, `${SITES["no headers"]}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const { frames } = (await (await fetch(`${SITES["no headers"]}/index.json`)).json()) as {
     frames: Record<string, string>;
@@ -219,7 +220,7 @@ test("the frame document runs nothing when opened by itself", { tag: "@cross-bro
   };
   const said: unknown[] = [];
   await page.exposeFunction("record", (m: unknown) => said.push(m));
-  await page.goto(`${SITES["no headers"]}/${frames["eval"]}`);
+  await openPage(page, `${SITES["no headers"]}/${frames["eval"]}`);
   await page.evaluate(() => {
     const port = new MessageChannel();
     port.port1.onmessage = (e) =>

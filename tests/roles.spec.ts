@@ -18,7 +18,7 @@ async function open(page: Page): Promise<string[]> {
     if (new URL(response.url()).pathname.startsWith("/blobs/"))
       void response.text().then((text) => bodies.push(text));
   });
-  await page.goto(`${FULL}/`);
+  await openPage(page, `${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("roles"));
   return bodies;

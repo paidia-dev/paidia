@@ -207,7 +207,7 @@ test("an output's own toolbar has its place before it loads: what is below never
     await held;
     await route.continue();
   });
-  await page.goto(`${FULL}/indicator.html`);
+  await openPage(page, `${FULL}/indicator.html`);
   const pane = page.locator("#pane");
   await expect(pane.locator(".pg-output")).toBeVisible();
   // Every height of the pane from here on, in each frame.
@@ -333,7 +333,7 @@ test("a failure is words below the code and a cross on the indicator, and nothin
   page,
 }) => {
   await page.route("**/blobs/**", (route) => route.abort());
-  await page.goto(`${FULL}/indicator.html`);
+  await openPage(page, `${FULL}/indicator.html`);
   const a = page.locator("#a");
   await expect(a.locator(".cm-editor")).toBeVisible();
   const before = await boxes(page, "a");
@@ -363,7 +363,7 @@ test("a failure is words below the code and a cross on the indicator, and nothin
 });
 
 test("a fast download shows nothing at all", async ({ page }) => {
-  await page.goto(`${FULL}/indicator.html`);
+  await openPage(page, `${FULL}/indicator.html`);
   const a = page.locator("#a");
   await expect(a.locator(".pg-run")).toBeVisible();
   await expect(a.locator(".cm-editor")).toBeVisible();
@@ -388,7 +388,7 @@ test("a fast download shows nothing at all", async ({ page }) => {
 });
 
 test("reduced motion slows the turn instead of stopping it", async ({ page }) => {
-  await page.goto(`${FULL}/indicator.html`);
+  await openPage(page, `${FULL}/indicator.html`);
   await expect(page.locator("#a .pg-run")).toBeVisible();
   /** The turn's duration of a busy indicator of unknown size, drawn in the element's root. */
   const turn = () =>
@@ -413,7 +413,7 @@ test("reduced motion slows the turn instead of stopping it", async ({ page }) =>
 });
 
 test("a pane with controls has its own indicator, empty while idle", async ({ page }) => {
-  await page.goto(`${FULL}/indicator.html`);
+  await openPage(page, `${FULL}/indicator.html`);
   const pane = page.locator("#pane");
   await expect(pane.locator(".pg-pane-toolbar .pg-indicator")).toHaveAttribute(
     "data-state",
@@ -428,7 +428,7 @@ test("the static view and the mounted view lay the toolbar out the same", {
   const offset = async (scripts: boolean) => {
     const context = await browser.newContext({ javaScriptEnabled: scripts });
     const page = await context.newPage();
-    await page.goto(`${FULL}/indicator.html`);
+    await openPage(page, `${FULL}/indicator.html`);
     const found = await (scripts
       ? page
           .locator("#wrapped .cm-editor")
@@ -456,7 +456,7 @@ test("the static view and the mounted view lay the toolbar out the same", {
 
 test("the recipe: icon-only buttons, the site's colours, its own indicator", async ({ page }) => {
   await slowBlobs(page);
-  await page.goto(`${FULL}/recipe.html`);
+  await openPage(page, `${FULL}/recipe.html`);
   const site = page.locator("#site");
   await expect(site.locator(".cm-editor")).toBeVisible();
   // The slotted icon is not code.

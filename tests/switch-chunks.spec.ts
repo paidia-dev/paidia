@@ -11,7 +11,7 @@
 import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
-import { AUTORUN_FULL, FULL, NETWORK_FULL, RENDERERS_FULL } from "./sites.ts";
+import { AUTORUN_FULL, FULL, NETWORK_FULL, RENDERERS_FULL, openPage } from "./sites.ts";
 
 const dir = `${process.env["E2E_DIR"] ?? join(import.meta.dirname, "..", ".cache", "e2e")}-markup`;
 let markup: TestServer;
@@ -53,7 +53,7 @@ test("a page at the default loads no switch, before and after an engine and a se
   tag: "@cross-browser",
 }, async ({ page }) => {
   const asked = switchesOf(page);
-  await page.goto(`${FULL}/markup.html`);
+  await openPage(page, `${FULL}/markup.html`);
   await run(page.locator("#row0"), "from roles");
   expect(await hover(page.locator("#row0"))).not.toBe("");
   expect(asked).toEqual([]);
@@ -63,12 +63,12 @@ test("autorun loads for a playground that carries the mark, and never where the 
   tag: "@cross-browser",
 }, async ({ page }) => {
   const asked = switchesOf(page);
-  await page.goto(`${FULL}/autorun.html`);
+  await openPage(page, `${FULL}/autorun.html`);
   await expect(page.locator("#first .pg-output")).toContainText('echo "first"');
   expect(asked).toEqual(["autorun"]);
 
   asked.length = 0;
-  await page.goto(`${AUTORUN_FULL}/autorun.html`);
+  await openPage(page, `${AUTORUN_FULL}/autorun.html`);
   await run(page.locator("#first"), 'echo "first"');
   expect(asked).toEqual([]);
 });
@@ -81,7 +81,7 @@ for (const { id, url, at, output } of [
     tag: "@cross-browser",
   }, async ({ page }) => {
     const asked = switchesOf(page);
-    await page.goto(url);
+    await openPage(page, url);
     await expect(page.locator(`${at} .pg-run`)).toBeVisible();
     expect(asked).toEqual([]);
     await run(page.locator(at), output);
@@ -106,7 +106,7 @@ test("markup at text loads at the first Markdown answer, and without it there is
   tag: "@cross-browser",
 }, async ({ page }) => {
   const asked = switchesOf(page);
-  await page.goto(`${markup.url}/markup.html`);
+  await openPage(page, `${markup.url}/markup.html`);
   const row = page.locator("#row0");
   await run(row, "from roles");
   expect(asked).toEqual([]);

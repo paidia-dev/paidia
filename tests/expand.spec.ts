@@ -5,7 +5,7 @@
  * also when what goes is the playground (a dialog that closes around it, a rule that hides it).
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, serveFile, servePage } from "./sites.ts";
+import { FULL, serveFile, servePage, openPage } from "./sites.ts";
 
 /** What a page can put in the way: a sticky header over everything, an ancestor that clips and transforms. */
 const SHEET = `
@@ -40,7 +40,7 @@ async function open(
       `<p class="tall">After <button id="b" type="button">A button</button></p>${after}</main></body></html>`,
     ].join("\n"),
   );
-  await page.goto(`${FULL}/expand-test.html`);
+  await openPage(page, `${FULL}/expand-test.html`);
   await page.locator("#p").scrollIntoViewIfNeeded();
 }
 

@@ -7,7 +7,7 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, servePage } from "./sites.ts";
+import { FULL, servePage, openPage } from "./sites.ts";
 
 const page = (rung: string, files: boolean, script = true) =>
   [
@@ -47,7 +47,7 @@ for (const rung of ["plain", "none"])
   }, async ({ page: p }) => {
     // The static view, before the element is defined: the code's text starts below the row's place.
     await servePage(p, `${FULL}/files-static.html`, page(rung, true, false));
-    await p.goto(`${FULL}/files-static.html`);
+    await openPage(p, `${FULL}/files-static.html`);
     const pre = p.locator("#p > pre");
     const staticTop = await pre.evaluate(
       (el) => el.getBoundingClientRect().y + Number.parseFloat(getComputedStyle(el).borderTopWidth),
@@ -55,7 +55,7 @@ for (const rung of ["plain", "none"])
 
     const chunk = await holdChunk(p);
     await servePage(p, `${FULL}/files-test.html`, page(rung, true));
-    await p.goto(`${FULL}/files-test.html`);
+    await openPage(p, `${FULL}/files-test.html`);
     const el = p.locator("#p");
     // The first drawing of a fresh browser, which waits for the chunk of the notes too (D182).
     await expect(el.locator(".pg-toolbar")).toBeVisible({ timeout: 15_000 });
@@ -96,7 +96,7 @@ test("a playground without files fetches no region's chunk; basic draws them in 
   // Counted, not held: a fetch would show below.
   chunk.release();
   await servePage(p, `${FULL}/files-none.html`, page("plain", false));
-  await p.goto(`${FULL}/files-none.html`);
+  await openPage(p, `${FULL}/files-none.html`);
   await expect(p.locator("#p textarea")).toBeVisible();
   // The notes feature is in and read no files; nothing more is fetched after that.
   await expect
@@ -115,7 +115,7 @@ test("a playground without files fetches no region's chunk; basic draws them in 
   await expect(p.locator('#p [data-region="files"]')).toHaveCount(0);
 
   await servePage(p, `${FULL}/files-basic.html`, page("basic", true));
-  await p.goto(`${FULL}/files-basic.html`);
+  await openPage(p, `${FULL}/files-basic.html`);
   await expect(p.locator("#p .cm-editor details.pg-note-file summary")).toHaveText("lib.echo");
   await expect(p.locator('#p [data-region="files"]')).toHaveCount(0);
   expect(chunk.asked()).toBe(false);
@@ -134,7 +134,7 @@ test("full: the language server knows the files, and F12 opens the one a name is
       .replace("<template data-file", "<template data-setup>hidden</template><template data-file")
       .replace("lib.echo", name),
   );
-  await p.goto(`${FULL}/files-full.html`);
+  await openPage(p, `${FULL}/files-full.html`);
   const el = p.locator("#p");
   // Its name says the download too, once the language is known.
   await el.getByRole("button", { name: /^Run/ }).click();

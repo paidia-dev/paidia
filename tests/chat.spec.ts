@@ -8,7 +8,7 @@
  * tooltips' tokens.
  */
 import { expect, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 declare global {
   interface Window {
@@ -17,7 +17,7 @@ declare global {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(`${FULL}/chat.html`);
+  await openPage(page, `${FULL}/chat.html`);
   await page.evaluate(() => {
     window.chat = { events: [] };
     for (const id of ["echo"])

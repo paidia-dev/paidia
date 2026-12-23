@@ -12,7 +12,7 @@ import { createSocket } from "node:dgram";
 import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import { checkAttempts, escapeRows, escapeTable, sharePayload } from "./escape-table.ts";
-import { RENDERERS_FULL, RENDERERS_NONE } from "./sites.ts";
+import { RENDERERS_FULL, RENDERERS_NONE, openPage } from "./sites.ts";
 import { expect, type FrameLocator, type Page, test } from "@playwright/test";
 
 // The directory built for package renderers (tests/prepare.ts): the default build has none that run.
@@ -79,7 +79,7 @@ async function probe(
   const { only = "", item = "probe" } = options;
   const heard = await listeners();
   try {
-    await page.goto(`${site}/escape-renderer.html`);
+    await openPage(page, `${site}/escape-renderer.html`);
     await page.evaluate(
       ([udp, tcp, address, one, kind]) => {
         (document.getElementById("p") as HTMLElement & { value: string }).value =
@@ -238,7 +238,7 @@ const site = RENDERERS_FULL;
 test("a package's own renderer draws where the site says so, in a frame of its own", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${site}/renderers.html`);
+  await openPage(page, `${site}/renderers.html`);
   const rich = page.locator("#rich");
   await expect(rich.locator(".cm-content")).toBeVisible();
   await rich.locator(".pg-run").click();
@@ -256,10 +256,10 @@ test("a package's own renderer draws where the site says so, in a frame of its o
 test("foreign code on a page with package renderers runs at the default table", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${site}/renderers.html`);
+  await openPage(page, `${site}/renderers.html`);
   const link = await sharePayload(page, "escape", "go");
   await page.goto("about:blank");
-  await page.goto(`${site}/renderers.html#pg.linked=${link}`);
+  await openPage(page, `${site}/renderers.html#pg.linked=${link}`);
   await expect(page.locator("#linked .cm-content")).toContainText("go");
   checkAttempts(await escapeRows(page, "#linked"), escapeTable("frame"));
 });
@@ -267,10 +267,10 @@ test("foreign code on a page with package renderers runs at the default table", 
 test("foreign code's items reach only the built-in views and renderer, whatever `renderers` says", {
   tag: "@cross-browser",
 }, async ({ page }) => {
-  await page.goto(`${site}/renderers.html`);
+  await openPage(page, `${site}/renderers.html`);
   const link = await sharePayload(page, "echo", 'echo "foreign"');
   await page.goto("about:blank");
-  await page.goto(`${site}/renderers.html#pg.rich=${link}`);
+  await openPage(page, `${site}/renderers.html#pg.rich=${link}`);
   const rich = page.locator("#rich");
   await expect(rich.locator(".cm-content")).toContainText("foreign");
   await rich.locator(".pg-run").click();

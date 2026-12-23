@@ -7,7 +7,7 @@
  * `allowRemote`, `autorun`, admission or the core's port.
  */
 import { expect, test } from "@playwright/test";
-import { FRAMEWORKS, FULL } from "./sites.ts";
+import { FRAMEWORKS, FULL, openPage } from "./sites.ts";
 
 /**
  * Everything of the wall reachable from each root, by path. Runs in the page, so it holds all it
@@ -81,7 +81,7 @@ test("a connection, a model, a feature's host, every feature's API, a region's c
     if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
       Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
   });
-  await page.goto(`${FULL}/`);
+  await openPage(page, `${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   const wall = await page.evaluateHandle(() => window.harness.wall("echo", 'echo "wall"'));
   const found = await wall.evaluate(walk);
@@ -126,7 +126,7 @@ test("an element's playground and a site's feature on it reach nothing of the wa
   tag: "@cross-browser",
 }, async ({ page }) => {
   test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
-  await page.goto(`${FRAMEWORKS}/ext/`);
+  await openPage(page, `${FRAMEWORKS}/ext/`);
   await expect(page.locator("html")).toHaveAttribute("data-ready", "");
   await page.locator("paidia-control[for=marked] button").click();
   await expect(page.locator("paidia-output[for=marked] .acme-item")).toHaveCount(1);

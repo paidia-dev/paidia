@@ -12,7 +12,7 @@
  * the real one with the frames replaced; its package and blobs are the real files.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, NONE } from "./sites.ts";
+import { FULL, NONE, openPage } from "./sites.ts";
 
 const SITES = { "full headers": FULL, "no headers": NONE };
 
@@ -72,7 +72,7 @@ async function release(page: Page, site: string): Promise<string[]> {
 
 /** A playground of the echo package from `base`, on the host page. */
 async function playground(page: Page, site: string, base: string): Promise<void> {
-  await page.goto(`${site}/host.html`);
+  await openPage(page, `${site}/host.html`);
   await page.evaluate((base) => {
     const element = document.createElement("paidia-playground");
     element.id = "p";

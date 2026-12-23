@@ -9,7 +9,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { playground } from "../packages/testing/index.ts";
 import { checkAttempts, escapeRows, escapeTable } from "./escape-table.ts";
-import { FRAMEWORKS } from "./sites.ts";
+import { FRAMEWORKS, openPage } from "./sites.ts";
 
 test.skip(!process.env["E2E_FRAMEWORKS"], "no wrapper site (E2E_FRAMEWORKS)");
 
@@ -35,7 +35,7 @@ test("a bundle of the model, the elements and the site's CodeMirror holds one of
   page.on("response", (r) => {
     if (r.url().includes("/assets/") && !scripts.has(r.url())) scripts.set(r.url(), r.text());
   });
-  await page.goto(`${FRAMEWORKS}/bundle/`);
+  await openPage(page, `${FRAMEWORKS}/bundle/`);
 
   await test.step("the model runs", async () => {
     await expect(page.locator("#model")).toHaveText("ok");
@@ -74,7 +74,7 @@ for (const [name, path] of [
   test(`${name}: a hostile package cannot get out (the default's table)`, {
     tag: "@cross-browser",
   }, async ({ page }) => {
-    await page.goto(`${FRAMEWORKS}/${path}/`);
+    await openPage(page, `${FRAMEWORKS}/${path}/`);
     await page.evaluate(() => customElements.whenDefined("paidia-playground"));
     await page.evaluate(() => {
       const element = document.createElement("paidia-playground");
@@ -99,7 +99,7 @@ test("a second copy on the page does not start, and the first runs on", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   const said = consoleOf(page);
-  await page.goto(`${FRAMEWORKS}/two-copies/`);
+  await openPage(page, `${FRAMEWORKS}/two-copies/`);
   const first = playground(page, "#first");
   await page.locator("#first .pg-run").click();
   expect(await first.settled("run")).toMatchObject({ status: "ok" });
@@ -121,7 +121,7 @@ test("a wrapper from npm beside a script tag uses the elements the page has", {
   tag: "@cross-browser",
 }, async ({ page }) => {
   const said = consoleOf(page);
-  await page.goto(`${FRAMEWORKS}/tag-and-wrapper/`);
+  await openPage(page, `${FRAMEWORKS}/tag-and-wrapper/`);
   await page.locator("#lesson .pg-run").click();
   expect(await playground(page, "#lesson").settled("run")).toMatchObject({ status: "ok" });
   await expect(page.locator("#phase")).not.toHaveText("none");

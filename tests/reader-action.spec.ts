@@ -351,7 +351,7 @@ test.describe("a document from a link", () => {
     tag: "@cross-browser",
   }, async ({ page }) => {
     // The focus comes before the kernel's listeners or after them, as the browser has it.
-    await page.goto(`${SITE}/reader.html#site-act`);
+    await openPage(page, `${SITE}/reader.html#site-act`);
     await expect(page.locator("#site-act")).toBeFocused();
     // It loads near the viewport (D110); a text that is not the page's, as a stored one is.
     await page.locator("#a").scrollIntoViewIfNeeded();

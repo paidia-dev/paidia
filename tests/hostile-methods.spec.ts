@@ -15,6 +15,7 @@ import { assemble } from "../packages/build/assemble.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { buildFrames } from "../packages/frame/build.ts";
 import { startTestServer, type TestServer } from "../packages/testing/serve.ts";
+import { openPage } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
 let dir: string;
@@ -75,7 +76,7 @@ const WAYS = {
 
 /** A page with the playground `#a` on the hostile package, its model and package loaded. */
 async function hostilePage(page: Page): Promise<void> {
-  await page.goto(`${server.url}/page.html`);
+  await openPage(page, `${server.url}/page.html`);
   await page.evaluate(async () => {
     const el = document.createElement("paidia-playground") as HTMLElement as El;
     el.id = "a";

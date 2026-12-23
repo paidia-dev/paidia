@@ -8,7 +8,7 @@
  * so is one that the reader's undo, or the site itself, brought back after the site's own text took
  * its place.
  */
-import { FULL, NETWORK_FULL, serveFile, servePage } from "./sites.ts";
+import { FULL, NETWORK_FULL, serveFile, servePage, openPage } from "./sites.ts";
 import { expect, type Page, test } from "@playwright/test";
 
 const SITES = { "a default page": FULL, "a page with sandbox.network": NETWORK_FULL } as const;
@@ -58,7 +58,7 @@ for (const [mode, site] of Object.entries(SITES)) {
         if (path.startsWith("/chat/paidia/") && path.endsWith(".tmLanguage.json"))
           grammars.push(path);
       });
-      await page.goto(`${site}/provenance.html`);
+      await openPage(page, `${site}/provenance.html`);
       await expect(page.locator("#alt .pg-toolbar")).toBeVisible();
       await page.locator("#alt .pg-run").click();
       await expect(page.locator("#alt .pg-output")).toContainText('echo "alt"');
@@ -75,10 +75,10 @@ for (const [mode, site] of Object.entries(SITES)) {
     test("a cell that builds on a foreign cell is foreign: a press admits it, in an engine of its own", {
       tag: "@cross-browser",
     }, async ({ page }) => {
-      await page.goto(`${site}/provenance.html`);
+      await openPage(page, `${site}/provenance.html`);
       const link = await payload(page, 'echo "from the link"');
       await page.goto("about:blank");
-      await page.goto(`${site}/provenance.html#pg.fc=${link}`);
+      await openPage(page, `${site}/provenance.html#pg.fc=${link}`);
       await expect(page.locator("#fc .cm-content")).toContainText("from the link");
       await expect(page.locator("#pc .pg-toolbar")).toBeVisible();
       // The site's own call is refused: the chain's most foreign part decides.
@@ -109,10 +109,10 @@ test("a link's text the reader edited is stored foreign: after a reload without 
 }, async ({ page }) => {
   // Tall enough for every playground of the page to be seen, so each asks for its editor.
   await page.setViewportSize({ width: 1280, height: 2400 });
-  await page.goto(`${FULL}/provenance.html`);
+  await openPage(page, `${FULL}/provenance.html`);
   const link = await payload(page, 'echo "from the link"');
   await page.goto("about:blank");
-  await page.goto(`${FULL}/provenance.html#pg.kept=${link}`);
+  await openPage(page, `${FULL}/provenance.html#pg.kept=${link}`);
   const editor = page.locator("#kept .cm-content");
   await expect(editor).toContainText("from the link");
   await editor.click();
@@ -122,7 +122,7 @@ test("a link's text the reader edited is stored foreign: after a reload without 
   await expect.poll(stored).toContain("again");
   expect(JSON.parse(await stored())).toMatchObject({ provenance: "foreign" });
   await page.goto("about:blank");
-  await page.goto(`${FULL}/provenance.html`);
+  await openPage(page, `${FULL}/provenance.html`);
   await expect(editor).toContainText('echo "from the link" again');
   expect(await siteRun(page, "kept")).toBe("foreign-code");
   expect(await frames(page)).toEqual([]);
@@ -172,7 +172,7 @@ for (const rung of ["full", "plain"])
       await page.keyboard.type("1");
       await press("ControlOrMeta+z");
     };
-    await page.goto(url);
+    await openPage(page, url);
     // A redo is not typing: what the reader admitted by their press does not carry to its text.
     // WebKit's field has no redo left after a run.
     if (rung === "plain" && browserName !== "webkit") {
@@ -187,7 +187,7 @@ for (const rung of ["full", "plain"])
     }
     const link = await payload(page, 'echo "from the link"');
     await page.goto("about:blank");
-    await page.goto(`${url}#pg.p=${link}`);
+    await openPage(page, `${url}#pg.p=${link}`);
     await expect.poll(() => now()).toBe('foreign: echo "from the link"');
     if (rung === "full") {
       // Reset is a step of the editor's own; it empties a field's history.
@@ -220,7 +220,7 @@ for (const rung of ["full", "plain"])
       .poll(() => page.evaluate(() => localStorage.getItem("paidia:undo") ?? ""))
       .toContain('"provenance":"foreign"');
     await page.goto("about:blank");
-    await page.goto(url);
+    await openPage(page, url);
     await expect.poll(() => now()).toMatch(/^foreign: .*echo "from the link"$/);
     expect(await siteRun(page, "p")).toBe("foreign-code");
     expect(await frames(page)).toEqual([]);
@@ -264,10 +264,10 @@ test("a link's text that the site sets again stays foreign over another language
   // With a line break at the end, as most programs have.
   const theirs = 'echo "from the link"\n';
   await page.clock.install();
-  await page.goto(url);
+  await openPage(page, url);
   const link = await payload(page, theirs);
   await page.goto("about:blank");
-  await page.goto(`${url}#pg.p=${link}`);
+  await openPage(page, `${url}#pg.p=${link}`);
   await expect.poll(() => now()).toBe(`foreign: ${theirs}`);
 
   await test.step("a tab in another language, and back", async () => {
@@ -368,7 +368,7 @@ test("every Run of a site's own that the docs draw runs a document from a link o
 }, async ({ page }) => {
   await serveFile(page, `${FULL}/own-run.js`, "text/javascript", OWN_RUN_SCRIPT);
   await servePage(page, `${FULL}/own-run.html`, OWN_RUN);
-  await page.goto(`${FULL}/own-run.html`);
+  await openPage(page, `${FULL}/own-run.html`);
   const p = page.locator("#p");
   await expect(p.locator(".pg-toolbar")).toBeVisible();
   const buttons = {

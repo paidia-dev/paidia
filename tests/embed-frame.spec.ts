@@ -21,6 +21,7 @@ import { join } from "node:path";
 import { expect, type Frame, type Page, test } from "@playwright/test";
 import { serveDirectory, toNodeHandler } from "../packages/serve/index.ts";
 import { checkAttempts, escapeTable } from "./escape-table.ts";
+import { openPage } from "./sites.ts";
 
 const dir = process.env["E2E_EMBED"];
 test.skip(dir === undefined, "E2E_EMBED names the directory tests/embed-prepare.ts built");
@@ -149,7 +150,7 @@ interface Options {
  * frame's window posts is kept in `window.said`, and each event in `window.events`.
  */
 async function framed(page: Page, options: Options = {}): Promise<Frame> {
-  await page.goto(`${A}/`);
+  await openPage(page, `${A}/`);
   await expect(page.locator("body[data-ready]")).toHaveCount(1);
   await page.evaluate(
     ([page, { language = "echo", code = 'echo "hi"' }]) => {
@@ -412,7 +413,7 @@ test("a framing page with an opaque origin gets one warning and no error; the pa
       console.log(`unhandled rejection: ${String(e.reason)}`),
     ),
   );
-  await page.goto(`${A}/`);
+  await openPage(page, `${A}/`);
   const bare = `${B}/bare/embed/`;
   // A `data:` frame: the opaque origin a sandboxed frame has too, but the frames in it are not
   // sandboxed with it, so the embed page loads.
@@ -458,7 +459,7 @@ test("the page configures nothing from its fragment @cross-browser", async ({ pa
   ]) {
     // A new document each: a change of the fragment alone loads none.
     await page.goto("about:blank");
-    await page.goto(`${PAGE}#${fragment}`);
+    await openPage(page, `${PAGE}#${fragment}`);
     await expect(page.locator("paidia-playground")).toHaveCount(0);
   }
   expect(messages.filter((m) => /fragment is refused/.test(m))).toHaveLength(3);
@@ -468,7 +469,7 @@ test("the page configures nothing from its fragment @cross-browser", async ({ pa
 test("a page that redirects to another origin fails ready and every call, with origin @cross-browser", async ({
   page,
 }) => {
-  await page.goto(`${A}/`);
+  await openPage(page, `${A}/`);
   await expect(page.locator("body[data-ready]")).toHaveCount(1);
   const codes = await page.evaluate(async (moved) => {
     const w = window as unknown as {
@@ -494,7 +495,7 @@ test("its header lets the origin it names frame it, and no other @cross-browser"
   expect(policy).toMatch(new RegExp(`; frame-ancestors ${A}$`));
   expect(policy).not.toMatch(/unsafe|sandbox/);
   // On C, the browser refuses to show it: the page never says ready.
-  await page.goto(`${C}/`);
+  await openPage(page, `${C}/`);
   await expect(page.locator("body[data-ready]")).toHaveCount(1);
   await page.evaluate((page) => {
     const w = window as unknown as { embedFrame(t: string, o: object): unknown; pg: unknown };

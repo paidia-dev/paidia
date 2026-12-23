@@ -6,13 +6,13 @@
  * a feature; a completion's import and the definitions a click or F12 goes to (D187).
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, servePage } from "./sites.ts";
+import { FULL, servePage, openPage } from "./sites.ts";
 
 test("the editor shows diagnostics, hover, completion, signature help, tokens and hints", async ({
   page,
   browserName,
 }) => {
-  await page.goto(`${FULL}/`);
+  await openPage(page, `${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("echo"));
   await page.evaluate(() =>
@@ -84,7 +84,7 @@ test("the editor shows diagnostics, hover, completion, signature help, tokens an
 test("session: a reader's page reaches the session's hover through the harness, and Run sees the typed text", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/`);
+  await openPage(page, `${FULL}/`);
   await expect(page.locator("html[data-ready=true]")).toBeAttached();
   await page.evaluate(() => window.harness.load("echo"));
   await page.evaluate(() => window.harness.editor("echo", "playground:///s2/main.echo", "abc"));
@@ -115,7 +115,7 @@ async function requestsPage(page: Page, attributes = ""): Promise<void> {
       "</main></body></html>",
     ].join("\n"),
   );
-  await page.goto(`${FULL}/requests.html`);
+  await openPage(page, `${FULL}/requests.html`);
 }
 
 test("the server's format, highlights, folding, references, rename and code actions, by key and by control (D94)", async ({
@@ -308,7 +308,7 @@ test("a browser that runs the fallback variant is told what it lacks, once, belo
       "</main></body></html>",
     ].join("\n"),
   );
-  await page.goto(`${FULL}/degrade.html`);
+  await openPage(page, `${FULL}/degrade.html`);
   const d = page.locator("#d");
   await expect(d.locator(".cm-editor")).toBeVisible();
   await expect(d.locator(".pg-note-line")).toHaveCount(0);

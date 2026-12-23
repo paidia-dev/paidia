@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { FULL, openPage } from "./sites.ts";
 
 test("a precomputed playground shows its outputs before anything runs", async ({ page }) => {
-  await page.goto(`${FULL}/precomputed.html`);
+  await openPage(page, `${FULL}/precomputed.html`);
   const el = page.locator("#pre");
   // The code is the element's text; the template's JSON is no part of it.
   await expect(el.locator(".cm-content")).toHaveText('echo "ahead"');
@@ -102,7 +102,7 @@ test("the page's copy stays when the view of its image cannot load, until a run"
     refused++;
     return route.abort();
   });
-  await page.goto(`${FULL}/precomputed.html`);
+  await openPage(page, `${FULL}/precomputed.html`);
   await expect(page.locator("#picture .cm-content")).toHaveText("image a blue box");
   await expect.poll(() => refused).toBeGreaterThan(0);
   const copy = page.locator('#picture img[src^="paidia-images/"]');

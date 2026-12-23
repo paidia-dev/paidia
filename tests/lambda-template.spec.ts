@@ -7,7 +7,7 @@
  * `e2e-prepared` derivation and the `e2e` command set. Without one, its test is skipped.
  */
 import { expect, test } from "@playwright/test";
-import { FULL, hasPackage } from "./sites.ts";
+import { FULL, hasPackage, openPage } from "./sites.ts";
 
 const CODE = "id = \\x. x;\ntwo = \\f. \\x. f (f x);\ntwo id";
 
@@ -20,7 +20,7 @@ for (const id of ["lambda-template", "lambda-template-rust"]) {
       `the ${id} package is not in the e2e directory (PLAYGROUND_PACKAGES)`,
     );
     const uri = `playground:///${id}/main.lam`;
-    await page.goto(`${FULL}/`);
+    await openPage(page, `${FULL}/`);
     await expect(page.locator("html[data-ready=true]")).toBeAttached();
     await page.evaluate((id) => window.harness.load(id), id);
     await page.evaluate((id) => window.harness.activate(id), id);

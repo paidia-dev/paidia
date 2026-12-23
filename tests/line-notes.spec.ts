@@ -257,7 +257,7 @@ test.describe("with no script", () => {
   test("the numbers stand at the lines and the texts are a list below the code", {
     tag: "@cross-browser",
   }, async ({ page }) => {
-    await page.goto(`${FULL}/line-notes-static.html`);
+    await openPage(page, `${FULL}/line-notes-static.html`);
     for (const id of RUNGS) {
       const el = page.locator(`#${id}`);
       const list = el.getByRole("list");

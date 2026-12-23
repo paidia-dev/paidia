@@ -30,7 +30,7 @@ test.describe("with scripts off", () => {
   test("the code of each form is on the page, in a frame with the toolbar's place", {
     tag: "@cross-browser",
   }, async ({ page }) => {
-    await page.goto(`${FULL}/static.html`);
+    await openPage(page, `${FULL}/static.html`);
     for (const [selector, text] of [
       ["#wrap pre", 'echo "static one"'],
       ["#classed pre", 'echo "static three"'],
@@ -60,7 +60,7 @@ test("notes a build answered show as boxes, their text drawn, the code's text un
 }, async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto(`${FULL}/static-notes.html`);
+  await openPage(page, `${FULL}/static-notes.html`);
   const box = page.locator("#noted .pg-note-hover");
   await expect(box).toBeVisible();
   // The answer is text in an attribute, drawn by the sheet: no element of its markup is made.
@@ -127,7 +127,7 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
     await held;
     await route.continue();
   });
-  await page.goto(`${FULL}/static.html`);
+  await openPage(page, `${FULL}/static.html`);
   await expect(page.locator("paidia-playground:state(mounted)")).toHaveCount(FORMS.length);
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -151,7 +151,7 @@ test("nothing moves from the static view to the live editor", { tag: "@cross-bro
 });
 
 test("the live editor shows each form's code, and a class names the language", async ({ page }) => {
-  await page.goto(`${FULL}/static.html`);
+  await openPage(page, `${FULL}/static.html`);
   await expect(page.locator("#wrap .cm-content")).toContainText('echo "static one"');
   // The newline a generator ends a block with is not a line of the program.
   expect(
@@ -171,7 +171,7 @@ test("the live editor shows each form's code, and a class names the language", a
 });
 
 test("an element never changes the page's nodes", async ({ page }) => {
-  await page.goto(`${FULL}/static.html`);
+  await openPage(page, `${FULL}/static.html`);
   await expect(page.locator("#wrap .cm-editor")).toBeVisible();
   const before = await page.evaluate(() => document.getElementById("wrap")?.innerHTML);
   await page.locator("#wrap .cm-content").click();
@@ -183,7 +183,7 @@ test("an element never changes the page's nodes", async ({ page }) => {
 test("data-upgrade wraps a block and takes only what the allowlist names", async ({ page }) => {
   const requested: string[] = [];
   page.on("request", (request) => requested.push(request.url()));
-  await page.goto(`${FULL}/upgrade.html`);
+  await openPage(page, `${FULL}/upgrade.html`);
   const first = page.locator("paidia-playground", { has: page.locator("#plain") });
   await expect(first.locator(".cm-editor")).toBeVisible();
   await expect(first.locator(".cm-content")).toContainText('echo "upgraded"');
@@ -234,7 +234,7 @@ test("data-upgrade is read only from the one script in <head>", async ({ page })
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.goto(`${FULL}/upgrade-body.html`);
+  await openPage(page, `${FULL}/upgrade-body.html`);
   await expect.poll(() => errors.join("\n")).toMatch(/data-upgrade is read from exactly one/);
   await page.waitForTimeout(300);
   expect(await page.locator("paidia-playground").count()).toBe(0);
@@ -246,7 +246,7 @@ test("data-upgrade is read only from the one script in <head>", async ({ page })
 test("upgrade() reads a selector and options, skips what it did before, and is a promise", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/host.html`);
+  await openPage(page, `${FULL}/host.html`);
   // A stranger's block joins no session of the site's (D98): `data-pg-session` is never read.
   const result = await page.evaluate(async () => {
     document
@@ -356,7 +356,7 @@ test("a hostile fence and a hostile <pre> give the element only the names the pr
       `${FULL}/hostile-fence.html`,
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fence</title><link rel="stylesheet" href="/element/static.css"></head><body><main>${html}</main></body></html>`,
     );
-    await page.goto(`${FULL}/hostile-fence.html`);
+    await openPage(page, `${FULL}/hostile-fence.html`);
     // Loaded: the element made its model (its `editor` may be `none`).
     await expect
       .poll(() =>
@@ -381,7 +381,7 @@ test("a hostile fence and a hostile <pre> give the element only the names the pr
           ` data-pg-${n}="${(block.taken.get(n) ?? "/evil.js").replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"`,
       )
       .join("");
-    await page.goto(`${FULL}/host.html`);
+    await openPage(page, `${FULL}/host.html`);
     const made = await page.evaluate(async (data) => {
       const main = document.querySelector("main") as HTMLElement;
       main.insertAdjacentHTML(
@@ -407,7 +407,7 @@ test.describe("with scripts off, an output a build wrote", () => {
   test("scrolls a wide table and breaks a long word, and cuts neither (D188)", {
     tag: "@cross-browser",
   }, async ({ page }) => {
-    await page.goto(`${FULL}/static-outputs.html`);
+    await openPage(page, `${FULL}/static-outputs.html`);
     const copy = page.locator("#filled > .pg-static-output");
     const inside = (selector: string) =>
       copy
@@ -427,7 +427,7 @@ test("an output a build wrote stays visible when the element mounts, and nothing
   tag: "@cross-browser",
 }, async ({ page, browserName }) => {
   await watchPositions(page, ["after-built", "after-filled", "after-grouped"]);
-  await page.goto(`${FULL}/static-outputs.html`);
+  await openPage(page, `${FULL}/static-outputs.html`);
   const element = page.locator("#built");
   // With scripts still to load, the copy is on the page after the code, marks included.
   await expect(element.locator("mark.pg-line-mark")).toContainText('echo "two"');
@@ -465,7 +465,7 @@ test("an output a build wrote stays visible when the element mounts, and nothing
 test("a page under idiomorph keeps the reader's edits, takes the site's new text, and is observed (D128)", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/morph.html`);
+  await openPage(page, `${FULL}/morph.html`);
   const first = page.locator("#m1");
   await expect(first.locator(".cm-editor")).toBeVisible();
   const morph = (html: string) =>

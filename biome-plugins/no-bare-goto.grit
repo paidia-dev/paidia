@@ -1,0 +1,10 @@
+language js
+
+// A browser test opens its pages with `openPage` (packages/testing, by tests/sites.ts): WebKit on a
+// loaded machine can lose a navigation to a page with `Cross-Origin-Opener-Policy`, and `page.goto`
+// then waits until the test times out. `about:blank` has no such header. A test of the navigation
+// itself (its response, its failure) keeps `page.goto` with a `biome-ignore` that says so.
+or { `$page.goto($url)`, `$page.goto($url, $_)` } as $goto where {
+  ! $url <: `"about:blank"`,
+  register_diagnostic(span = $goto, message = "Open a page with `openPage(page, url)` of tests/sites.ts: WebKit can lose the navigation of `page.goto`, and the test hangs. For \"commit\", `openPage(page, url, \"commit\")`.", severity = "error")
+}

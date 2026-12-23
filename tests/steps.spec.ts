@@ -8,7 +8,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { drawnHosts } from "./drawn-hosts.ts";
-import { FULL, servePage } from "./sites.ts";
+import { FULL, servePage, openPage } from "./sites.ts";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -24,7 +24,7 @@ async function open(page: Page, body: string): Promise<void> {
     `<body><main>${body}</main></body></html>`,
   ].join("\n");
   await servePage(page, `${FULL}/steps.html`, html);
-  await page.goto(`${FULL}/steps.html`);
+  await openPage(page, `${FULL}/steps.html`);
 }
 
 /** The end of the checked code, an offset of the reader's code; null while nobody steps. */

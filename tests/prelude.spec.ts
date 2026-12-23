@@ -7,12 +7,12 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 test("a setup and a prelude run before the code, folded and read-only, out of the code", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/prelude.html`);
+  await openPage(page, `${FULL}/prelude.html`);
   const el = page.locator("#pre");
   const content = el.locator(".cm-content");
 

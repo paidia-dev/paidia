@@ -80,6 +80,10 @@
       "includes": ["packages/**/*.test.ts", "tests/**/*.ts", "biome-plugins/*.test.ts"]
     },
     {
+      "path": "./biome-plugins/no-bare-goto.grit",
+      "includes": ["tests/**"]
+    },
+    {
       "path": "./biome-plugins/no-html-sink.grit",
       "includes": [
         "**",

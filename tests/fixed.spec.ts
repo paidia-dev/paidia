@@ -7,7 +7,7 @@
  */
 import { inflateSync } from "node:zlib";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 const CODE = 'echo "yours"\n!wrong';
 const FIXED = ['echo "head"', "!bad", 'echo "tail"', "!worse"];
@@ -58,7 +58,7 @@ test.describe("on CodeMirror", () => {
     test(`${rung}: the fixed parts are lines of the document, numbered through, and the value is the reader's alone`, {
       tag: "@cross-browser",
     }, async ({ page }) => {
-      await page.goto(`${FULL}/fixed.html`);
+      await openPage(page, `${FULL}/fixed.html`);
       const el = page.locator(`#${rung}`);
       const content = el.locator(".cm-content");
       await expect(content).toBeVisible();
@@ -82,7 +82,7 @@ test.describe("on CodeMirror", () => {
   test("nothing the reader does changes a fixed part, and the code is theirs alone", {
     tag: "@cross-browser",
   }, async ({ page }) => {
-    await page.goto(`${FULL}/fixed.html`);
+    await openPage(page, `${FULL}/fixed.html`);
     const el = page.locator("#full");
     const content = el.locator(".cm-content");
     await expect(content).toBeVisible();
@@ -182,7 +182,7 @@ test.describe("on CodeMirror", () => {
   });
 
   test("an empty code has a line of its own between the fixed parts", async ({ page }) => {
-    await page.goto(`${FULL}/fixed.html`);
+    await openPage(page, `${FULL}/fixed.html`);
     const el = page.locator("#full");
     await expect(el.locator(".cm-content")).toBeVisible();
     await el.locator(".cm-content .cm-line").nth(3).click();
@@ -196,7 +196,7 @@ test.describe("on CodeMirror", () => {
   test("an error, a hover and the problems are there, and the number is the line the reader sees", async ({
     page,
   }) => {
-    await page.goto(`${FULL}/fixed.html`);
+    await openPage(page, `${FULL}/fixed.html`);
     const el = page.locator("#full");
     const content = el.locator(".cm-content");
     await expect(content).toBeVisible();
@@ -238,7 +238,7 @@ test.describe("on CodeMirror", () => {
   });
 
   test("go to definition goes to a fixed line, and from one", async ({ page }) => {
-    await page.goto(`${FULL}/fixed-definition.html`);
+    await openPage(page, `${FULL}/fixed-definition.html`);
     const el = page.locator("#full");
     const content = el.locator(".cm-content");
     await el.locator(".pg-run").click();
@@ -252,7 +252,7 @@ test.describe("on CodeMirror", () => {
   });
 
   test("the fixed ground is the same on the editor and on the drawn code", async ({ page }) => {
-    await page.goto(`${FULL}/fixed.html`);
+    await openPage(page, `${FULL}/fixed.html`);
     await expect(page.locator("#full .cm-content")).toBeVisible();
     const fixed = await paint(page, "#full .cm-line.pg-fixed-line");
     const code = await paint(page, "#full .cm-line:not(.pg-fixed-line)");
@@ -266,7 +266,7 @@ test.describe("on CodeMirror", () => {
 test("a prelude that comes after the editor is fixed, not folded; it changes and goes", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/fixed-later.html`);
+  await openPage(page, `${FULL}/fixed-later.html`);
   const el = page.locator("#later");
   await expect(el.locator(".cm-content")).toBeVisible();
   const model = (prelude: string | undefined) =>
@@ -312,7 +312,7 @@ test.describe("without CodeMirror", () => {
     test(`${rung}: two named blocks, one before and one after the code, in reading order`, {
       tag: "@cross-browser",
     }, async ({ page }) => {
-      await page.goto(`${FULL}/fixed.html`);
+      await openPage(page, `${FULL}/fixed.html`);
       const el = page.locator(`#${rung}`);
       const before = el.locator(".pg pre.pg-fixed-before");
       const after = el.locator(".pg pre.pg-fixed-after");
@@ -344,7 +344,7 @@ test.describe("without CodeMirror", () => {
 
 test("a narrow page does not scroll sideways", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`${FULL}/fixed.html`);
+  await openPage(page, `${FULL}/fixed.html`);
   await expect(page.locator("#full .cm-content")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
@@ -353,7 +353,7 @@ test("dark: the fixed ground differs from the code's and is the same, in the edi
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto(`${FULL}/fixed.html`);
+  await openPage(page, `${FULL}/fixed.html`);
   await expect(page.locator("#full .cm-content")).toBeVisible();
   const fixed = await paint(page, "#full .cm-line.pg-fixed-line");
   expect(alike(fixed, await paint(page, "#none .pg pre.pg-fixed"))).toBe(true);
@@ -365,7 +365,7 @@ test.describe("with no script", () => {
   test("the page has the code and both fixed blocks, on screen and in print", {
     tag: "@cross-browser",
   }, async ({ page }) => {
-    await page.goto(`${FULL}/fixed-static.html`);
+    await openPage(page, `${FULL}/fixed-static.html`);
     const blocks = page.locator("pre.pg-fixed");
     await expect(blocks).toHaveCount(2);
     await expect(blocks.first()).toContainText('echo "head"');
@@ -420,7 +420,7 @@ test("nothing moves, and each part starts where it was drawn, when the editor co
     await held;
     await route.continue();
   });
-  await page.goto(`${FULL}/fixed-sizes.html`);
+  await openPage(page, `${FULL}/fixed-sizes.html`);
   await expect(page.locator("paidia-playground:state(mounted)")).toHaveCount(SIZES.length);
   /** Where the first character of each part is: the drawn blocks, or the editor's lines. */
   const places = (live: boolean) =>

@@ -112,7 +112,7 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
         }),
       );
     });
-    await page.goto(`${FULL}/input-off.html`);
+    await openPage(page, `${FULL}/input-off.html`);
     const off = page.locator("#off");
     // The stored program is foreign: a press admits it only once it is there to see (D115).
     await expect(off.locator(".cm-content")).toContainText("stored");
@@ -143,7 +143,7 @@ test("stdin, argv and options reach the run; copy and download act on a press, a
     };
     requestAnimationFrame(frame);
   });
-  await page.goto(`${FULL}/input-test.html`);
+  await openPage(page, `${FULL}/input-test.html`);
   const own = page.locator("#p");
   await expect(own.locator(".pg-toolbar")).toBeVisible();
   // Copy of an output that has no text yet cannot be pressed (D143).
@@ -466,7 +466,7 @@ test("a program that asks gets the reader's lines and the end of input; Stop end
     if (typeof (WebAssembly as unknown as { Suspending?: unknown }).Suspending !== "function")
       Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
   });
-  await page.goto(`${FULL}/live-input.html`);
+  await openPage(page, `${FULL}/live-input.html`);
   const own = page.locator("#p");
   const ask = own.locator(".pg-ask");
   const field = ask.getByLabel("Name?");
@@ -708,7 +708,7 @@ test.describe("a package with two outputs", () => {
     page,
   }) => {
     await shim(page);
-    await page.goto(`${server.url}/page.html`);
+    await openPage(page, `${server.url}/page.html`);
     const two = page.locator("#two");
     await expect(two.getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
     // A script runs the second output while the first is selected.

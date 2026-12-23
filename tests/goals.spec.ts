@@ -41,7 +41,7 @@ test("a step is answered from the published states with no engine; an edit leave
   tag: "@cross-browser",
 }, async ({ page }) => {
   const seen = watching(page);
-  await page.goto(`${FULL}/goals/`);
+  await openPage(page, `${FULL}/goals/`);
   const g = page.locator("#g");
   const step = g.getByRole("button", { name: "Step", exact: true });
   await expect(step).toBeEnabled();
@@ -89,7 +89,7 @@ test("states of another origin are not read, and with no engine an edited proof 
     await route.fulfill({ response, body });
   });
   const seen = watching(page);
-  await page.goto(`${FULL}/goals/`);
+  await openPage(page, `${FULL}/goals/`);
   const g = page.locator("#g");
   await g.getByRole("button", { name: "Step", exact: true }).click();
   // The engine answers: it is the only one that can.
@@ -102,7 +102,7 @@ test("a proof with no engine to answer after an edit says what the reader has", 
   page,
 }) => {
   await page.route("**/blobs/**", (route) => route.abort());
-  await page.goto(`${FULL}/goals/`);
+  await openPage(page, `${FULL}/goals/`);
   const g = page.locator("#g");
   const step = g.getByRole("button", { name: "Step", exact: true });
   await step.click();
@@ -121,7 +121,7 @@ test("a language that runs on a remote only shows its proof on a site with none,
   const seen = watching(page);
   const asked: string[] = [];
   page.on("dialog", (dialog) => asked.push(dialog.message()));
-  await page.goto(`${FULL}/goals-remote/`);
+  await openPage(page, `${FULL}/goals-remote/`);
   const g = page.locator("#g");
   const step = g.getByRole("button", { name: "Step", exact: true });
   await expect(step).toBeEnabled();

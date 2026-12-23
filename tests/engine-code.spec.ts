@@ -6,7 +6,7 @@
  * The pages are the spec's own and the harness's, on the full-headers server's origin.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL, servePage } from "./sites.ts";
+import { FULL, servePage, openPage } from "./sites.ts";
 
 /** The engine's chunk, by its name less the hash. */
 const isEngine = (path: string) => /\/start-[\w-]{8}\.js$/.test(path);
@@ -29,7 +29,7 @@ async function open(page: Page): Promise<{ paths: string[]; sockets: string[] }>
       '<pre><code>echo "a"</code></pre></paidia-playground></main></body></html>',
     ].join("\n"),
   );
-  await page.goto(`${FULL}/engine-code.html`);
+  await openPage(page, `${FULL}/engine-code.html`);
   await expect(page.locator("#a .pg-run")).toBeEnabled();
   return { paths, sockets };
 }
@@ -75,7 +75,7 @@ test("a press on Run admits a foreign text though the engine's code takes 6 s", 
 }, async ({ page }) => {
   // Tall enough for every playground of the page to be seen, so each asks for its editor.
   await page.setViewportSize({ width: 1280, height: 2400 });
-  await page.goto(`${FULL}/provenance.html`);
+  await openPage(page, `${FULL}/provenance.html`);
   const link = await payload(page, 'echo "from the link"');
   await page.goto("about:blank");
   // The chunk outlives the press's 5 s: the press must have been judged before it was asked for.
@@ -83,7 +83,7 @@ test("a press on Run admits a foreign text though the engine's code takes 6 s", 
     await new Promise((resolve) => setTimeout(resolve, 6_000));
     await route.continue();
   });
-  await page.goto(`${FULL}/provenance.html#pg.kept=${link}`);
+  await openPage(page, `${FULL}/provenance.html#pg.kept=${link}`);
   const kept = page.locator("#kept");
   await expect(kept.locator(".cm-content")).toContainText("from the link");
   await kept.locator(".pg-run").click();

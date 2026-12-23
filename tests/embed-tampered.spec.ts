@@ -14,6 +14,7 @@ import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { importMap } from "../packages/build/inline-scripts.ts";
+import { openPage } from "./sites.ts";
 
 const dir = process.env["E2E_EMBED"];
 test.skip(dir === undefined, "E2E_EMBED names the directory tests/embed-prepare.ts built");
@@ -141,7 +142,7 @@ async function open(page: Page, names: string[], loader: boolean, runs = true): 
     '<paidia-playground id="p" language="echo" autorun storage="local" inputs>echo "hi"</paidia-playground>',
     "</main></body></html>",
   ].join("\n");
-  await page.goto(SITE);
+  await openPage(page, SITE);
   if (runs) await page.locator("#p .pg-tab", { hasText: "Lines" }).click();
 }
 

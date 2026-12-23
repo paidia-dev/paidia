@@ -155,7 +155,7 @@ test("a site that says single runs the variant without threads, in the default's
   });
   for (const name of ["configured", "late", "single", "misspelt", "list"]) {
     threaded.requests();
-    await page.goto(`${threaded.url}/${name}.html`);
+    await openPage(page, `${threaded.url}/${name}.html`);
     await expect(page.locator("html[data-configured]")).toBeAttached();
     await v.locator(".pg-run").click();
     await expect(v.locator(".pg-output"), name).toContainText("one worker counted");
@@ -179,14 +179,14 @@ test("a site that says single runs the variant without threads, in the default's
 test("a site that says threads gives foreign code none, and nothing in their place", async ({
   page,
 }) => {
-  await page.goto(`${threaded.url}/threads.html`);
+  await openPage(page, `${threaded.url}/threads.html`);
   const v = page.locator("#v");
   await v.locator(".pg-run").click();
   await expect(v.locator(".pg-output")).toContainText("two workers counted");
   const link = await sharePayload(page, "threads", "7");
   await page.goto("about:blank");
   threaded.requests();
-  await page.goto(`${threaded.url}/threads.html#pg.v=${link}`);
+  await openPage(page, `${threaded.url}/threads.html#pg.v=${link}`);
   await expect(v.locator(".cm-content")).toContainText("7");
   await v.locator(".pg-run").click();
   await expect(v.locator(".pg-output")).toContainText("This language cannot run here.");

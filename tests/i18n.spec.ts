@@ -21,7 +21,7 @@ test("English by default, German from an ancestor's lang, fetched from the direc
   });
   const asked: string[] = [];
   page.on("request", (r) => asked.push(new URL(r.url()).pathname));
-  await page.goto(`${FULL}/i18n.html`);
+  await openPage(page, `${FULL}/i18n.html`);
 
   await expect(page.locator("#page .pg-run")).toHaveText(/^Run \(\d+ [kK]?B\)$/);
   await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
@@ -47,7 +47,7 @@ test("English by default, German from an ancestor's lang, fetched from the direc
 test("the element's own lang wins, a switch of <html lang> re-renders, and messages override one element", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/i18n.html`);
+  await openPage(page, `${FULL}/i18n.html`);
   await test.step("the element's own lang wins; no catalogue is English", async () => {
     await expect(page.locator("#own .pg-run")).toHaveText(/^Run \(\d+ [kK]?B\)$/);
     await page.locator("#own").evaluate((el) => el.setAttribute("lang", "de"));
@@ -87,13 +87,13 @@ test("the element's own lang wins, a switch of <html lang> re-renders, and messa
 test("never the browser's language", async ({ browser }) => {
   const context = await browser.newContext({ locale: "de-DE" });
   const page = await context.newPage();
-  await page.goto(`${FULL}/i18n.html`);
+  await openPage(page, `${FULL}/i18n.html`);
   await expect(page.locator("#page .pg-reset")).toHaveAccessibleName("Reset");
   await context.close();
 });
 
 test("right to left: the chrome follows dir, the code stays left to right", async ({ page }) => {
-  await page.goto(`${FULL}/i18n.html`);
+  await openPage(page, `${FULL}/i18n.html`);
   const ar = page.locator("#ar");
   // The pseudo catalogue writes the English texts in Arabic letters.
   await expect(ar.locator(".pg-reset")).toHaveAccessibleName(/^\p{Script=Arabic}+$/u);
@@ -117,7 +117,7 @@ test("right to left: the chrome follows dir, the code stays left to right", asyn
 });
 
 test("a screen reader hears the status in the page's language", async ({ page }) => {
-  await page.goto(`${FULL}/i18n.html`);
+  await openPage(page, `${FULL}/i18n.html`);
   await page.locator("#de .pg-run").click();
   await expect(page.locator("#de [role=status]").first()).toHaveText("Fertig.");
   await page.locator("#page .pg-run").click();
@@ -127,7 +127,7 @@ test("a screen reader hears the status in the page's language", async ({ page })
 test("the texts' own language: lang and dir only where it differs from the page's", async ({
   page,
 }) => {
-  await page.goto(`${FULL}/i18n.html`);
+  await openPage(page, `${FULL}/i18n.html`);
   const attrs = (id: string) =>
     page
       .locator(`#${id} .pg`)
@@ -336,7 +336,7 @@ for (const [id, pattern] of [
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto(`${FULL}/i18n.html`);
+      await openPage(page, `${FULL}/i18n.html`);
       const el = page.locator(`#${id}`);
       await expect(el.locator(".pg-run")).toHaveText(pattern);
       await expect(el.locator(".pg-reset")).toHaveAccessibleName(pattern);
@@ -364,7 +364,7 @@ for (const lang of shipped)
     >;
     const text = (key: string) => catalogue[key] ?? `(no ${key})`;
     await page.setViewportSize({ width: 420, height: 800 });
-    await page.goto(`${FULL}/fit-${lang}.html`);
+    await openPage(page, `${FULL}/fit-${lang}.html`);
     const main = page.locator("#fit");
     const steps = page.locator("#fit-steps");
     const server = page.locator("#fit-server");

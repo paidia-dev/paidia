@@ -8,7 +8,7 @@
  * look and keep what function needs.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage } from "./sites.ts";
 
 const make = (page: Page, id: string, attributes: Record<string, string> = {}) =>
   page.evaluate(
@@ -25,7 +25,7 @@ const make = (page: Page, id: string, attributes: Record<string, string> = {}) =
   );
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(`${FULL}/host.html`);
+  await openPage(page, `${FULL}/host.html`);
 });
 
 test("an added sheet reaches existing and later playgrounds, the editor's root too", async ({
