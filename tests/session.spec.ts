@@ -176,6 +176,18 @@ test("the server's format, highlights, folding, references, rename and code acti
   await page.keyboard.press("Enter");
   await expect.poll(value).toContain("DONE later");
 
+  // Signature help: of two signatures the key goes to the other, which stays while the call is typed.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("\nfoo(");
+  const signature = r.locator(".cm-lsp-signature-tooltip");
+  await expect(signature).toHaveText("1/2call(one)With one.");
+  await page.keyboard.press("ControlOrMeta+Shift+ArrowDown");
+  await expect(signature).toHaveText("2/2call(one, two)With two.");
+  await page.keyboard.type("a");
+  await page.waitForTimeout(300); // the server is asked again
+  await expect(signature).toHaveText("2/2call(one, two)With two.");
+  await page.keyboard.press("Escape");
+
   // Format, by its control: the trailing spaces go. The control is the reader's press, a server's edit, not typing.
   await r.locator("button[part='format']").click();
   await expect.poll(value).toMatch(/^let bar = 1\n/);

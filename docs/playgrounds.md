@@ -73,7 +73,9 @@ server's. Where one worker does both, both are there after Run. To have the serv
 other places in a ring (`--pg-highlight-read`, and a thicker one, `--pg-highlight-write`, where the
 name is written), Ctrl-Shift-[ and ] fold and unfold by
 the server's ranges, F2 asks for a new name, Shift-F12 lists the references, Ctrl-. the code actions and
-Shift-Alt-F formats (the selection, when the server formats a range). The toolbar names `format`,
+Shift-Alt-F formats (the selection, when the server formats a range). A call being typed shows its
+signature, and Ctrl/⌘-Shift-Space shows it again; of several it says which one it shows, and
+Ctrl/⌘-Shift-Down and Up go to the others (D187). The toolbar names `format`,
 `rename` and `code-actions` draw the same as buttons (`toolbar="run format rename"`): they are not
 there when the package has no server or the server cannot do it, cannot be pressed until the language
 runs, and refuse in a read-only editor; either way the toolbar keeps its line. A press starts a server

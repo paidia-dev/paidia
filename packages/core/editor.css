@@ -461,6 +461,10 @@
 .cm-editor .cm-lsp-signature-tooltip {
   font-family: var(--pg-tooltip-font, var(--pgd-tooltip-font));
 }
+.cm-editor .cm-lsp-signature-count {
+  color: var(--pg-muted, var(--pgd-muted));
+  margin-inline-end: 1ch;
+}
 .cm-editor .cm-tooltip :is(code, pre),
 .cm-editor .cm-tooltip-autocomplete > ul {
   font-family: var(--pg-font-mono, var(--pgd-font-mono));

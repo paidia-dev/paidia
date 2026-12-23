@@ -1,8 +1,8 @@
 // A check-only language for the browser tests: diagnostics, no outputs. Any
 // line with "TODO" is flagged, and offers a fix. A word of lowercase letters is a name:
 // `let name` writes it, any other use reads it. A line that ends with "{" folds to its "}".
-// The server also formats (trailing spaces go), renames and lists references. Written
-// without this repo's libraries.
+// The server also formats (trailing spaces go), renames and lists references. A call has two
+// signatures, whatever is called. Written without this repo's libraries.
 var documents = {};
 function send(m) {
   postMessage(JSON.stringify(m));
@@ -76,6 +76,7 @@ addEventListener("message", function (event) {
           codeActionProvider: true,
           documentFormattingProvider: true,
           documentRangeFormattingProvider: true,
+          signatureHelpProvider: { triggerCharacters: ["("] },
         },
         serverInfo: { name: "checker" },
       },
@@ -110,6 +111,15 @@ addEventListener("message", function (event) {
     changes[uri] = edits;
     return respond(m, target ? { changes: changes } : null);
   }
+  if (m.method === "textDocument/signatureHelp")
+    return respond(m, {
+      signatures: [
+        { label: "call(one)", documentation: "With one.", parameters: [{ label: "one" }] },
+        { label: "call(one, two)", documentation: "With two.", parameters: [{ label: "one" }, { label: "two" }] },
+      ],
+      activeSignature: 0,
+      activeParameter: 0,
+    });
   if (m.method === "textDocument/foldingRange") {
     var open = [];
     var ranges = [];

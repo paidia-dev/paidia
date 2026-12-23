@@ -2,11 +2,12 @@
  * The session's signature help in the editor (docs/plan.md D85): a tooltip
  * over the call being typed, opened by the server's trigger characters and by
  * Control or Command+Shift+Space, kept current while the cursor moves, closed
- * by Escape.
+ * by Escape. Of several signatures it shows one and says which of how many; Control or
+ * Command+Shift+Down and Up go to the others, and the one gone to stays while its call is typed (D187).
  */
 import { Prec, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import {
-  type EditorView,
+  EditorView,
   keymap,
   showTooltip,
   type Tooltip,
@@ -15,12 +16,16 @@ import {
 } from "@codemirror/view";
 import { render } from "../queries/markup.ts";
 import type { SignatureAnswer } from "../queries/shape.ts";
-import { linkOf, positionOf } from "./link.ts";
+import { linkOf, positionOf, type SessionLink } from "./link.ts";
 
 interface Shown {
   pos: number;
   answer: SignatureAnswer;
-  /** The active signature's documentation as nodes made safe (D111); copied into each tooltip. */
+  /** Which of the answer's signatures is shown. */
+  index: number;
+  /** The label of the one the reader went to. */
+  chosen?: string | undefined;
+  /** The shown signature's documentation as nodes made safe (D111); copied into each tooltip. */
   documentation: DocumentFragment | null;
 }
 
@@ -45,10 +50,17 @@ const shownField = StateField.define<Shown | null>({
         create: () => {
           const dom = document.createElement("div");
           dom.className = "cm-lsp-signature-tooltip";
-          const signature = shown.answer.signatures[shown.answer.activeSignature];
+          const { signatures } = shown.answer;
+          const signature = signatures[shown.index];
           if (!signature) return { dom };
           const line = document.createElement("div");
           line.className = "cm-lsp-signature";
+          if (signatures.length > 1) {
+            const count = document.createElement("span");
+            count.className = "cm-lsp-signature-count";
+            count.textContent = `${shown.index + 1}/${signatures.length}`;
+            line.append(count);
+          }
           const active =
             signature.parameters[signature.activeParameter ?? shown.answer.activeParameter];
           const label = signature.label;
@@ -66,7 +78,7 @@ const shownField = StateField.define<Shown | null>({
             strong.className = "cm-lsp-active-parameter";
             strong.textContent = label.slice(range[0], range[1]);
             line.append(strong, label.slice(range[1]));
-          } else line.textContent = label;
+          } else line.append(label);
           dom.append(line);
           if (shown.documentation?.hasChildNodes()) {
             const docs = document.createElement("div");
@@ -79,6 +91,39 @@ const shownField = StateField.define<Shown | null>({
       };
     }),
 });
+
+/** `shown` with the documentation of its signature. */
+async function documented(link: SessionLink, shown: Shown): Promise<Shown> {
+  const said = shown.answer.signatures[shown.index]?.documentation;
+  if (!said) return shown;
+  const { nodes } = await render([said], link.session.foreignMarkup());
+  return { ...shown, documentation: nodes };
+}
+
+/** Which signature of `answer` to show: the one the reader went to, while the server names it, else the server's. */
+export function signatureShown(answer: SignatureAnswer, chosen: string | undefined): number {
+  const index = answer.signatures.findIndex((s) => s.label === chosen);
+  return index < 0 ? answer.activeSignature : index;
+}
+
+/** Shows the signature `by` places on, round the end; not taken where there is one alone. */
+const goBy = (by: 1 | -1) => (view: EditorView) => {
+  const shown = view.state.field(shownField);
+  const link = linkOf(view);
+  const count = shown?.answer.signatures.length ?? 0;
+  if (!shown || !link || count < 2) return false;
+  const index = (shown.index + by + count) % count;
+  const chosen = shown.answer.signatures[index]?.label;
+  const next: Shown = { ...shown, index, chosen, documentation: null };
+  view.dispatch({
+    effects: [show.of(next), EditorView.announce.of(`${index + 1}/${count} ${chosen}`)],
+  });
+  void documented(link, next).then((whole) => {
+    if (whole !== next && view.state.field(shownField, false) === next)
+      view.dispatch({ effects: show.of(whole) });
+  });
+  return true;
+};
 
 /** Asks for the signature at the cursor and shows it (or closes the tooltip). */
 async function ask(
@@ -97,12 +142,17 @@ async function ask(
     if (view.state.field(shownField)) view.dispatch({ effects: show.of(null) });
     return false;
   }
-  const active = answer.signatures[answer.activeSignature];
-  const documentation = active?.documentation
-    ? (await render([active.documentation], link.session.foreignMarkup())).nodes
-    : null;
+  const chosen = view.state.field(shownField)?.chosen;
+  const index = signatureShown(answer, chosen);
+  const shown = await documented(link, {
+    pos: current,
+    answer,
+    index,
+    chosen,
+    documentation: null,
+  });
   view.dispatch({
-    effects: show.of({ pos: Math.min(current, view.state.doc.length), answer, documentation }),
+    effects: show.of({ ...shown, pos: Math.min(current, view.state.doc.length) }),
   });
   return true;
 }
@@ -155,9 +205,11 @@ export const signatureExtension = [
       },
     },
   ]),
-  // Before the editor's own Escape (which leaves the editor): this one only closes the tooltip.
+  // Before the editor's own keys: Escape only closes the tooltip and does not leave the editor.
   Prec.highest(
     keymap.of([
+      { key: "Mod-Shift-ArrowDown", run: goBy(1) },
+      { key: "Mod-Shift-ArrowUp", run: goBy(-1) },
       {
         key: "Escape",
         run: (view) => {

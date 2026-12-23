@@ -1,7 +1,7 @@
 import { closeBrackets, insertBracket } from "@codemirror/autocomplete";
 import { EditorState, type Transaction } from "@codemirror/state";
 import { expect, test } from "vitest";
-import { typedTrigger } from "./signature.ts";
+import { signatureShown, typedTrigger } from "./signature.ts";
 
 const state = EditorState.create({
   doc: "f",
@@ -18,4 +18,18 @@ test("a typed `(` asks for the signature, also with the bracket that closes it",
   expect(typedTrigger(typed, ["(", ","])).toBe(",");
   const pasted = state.update({ changes: { from: 1, insert: "(1" }, selection: { anchor: 3 } });
   expect(typedTrigger(pasted, ["(", ","])).toBeUndefined();
+});
+
+test("the signature the reader went to stays while the server names it, then the server's is shown (D187)", () => {
+  const answer = {
+    signatures: [
+      { label: "f(a)", parameters: [] },
+      { label: "f(a, b)", parameters: [] },
+    ],
+    activeSignature: 0,
+    activeParameter: 0,
+  };
+  expect([undefined, "f(a, b)", "g(a)"].map((chosen) => signatureShown(answer, chosen))).toEqual([
+    0, 1, 0,
+  ]);
 });
