@@ -19,7 +19,9 @@
  *   `setWrap`, D170): the selection, the scroll position and the history stay.
  * - **Remote changes** (`applyRemote`, D37) are transactions marked
  *   `Transaction.remote`, outside the undo history; the selection maps
- *   through them. `onLocalChange` reports every other change.
+ *   through them. A change that does not show it is the reader's (`editor/own-edits.ts`, D192), as
+ *   one that a site's extension brings from a collaborator, is reported as remote too.
+ *   `onLocalChange` reports every other change.
  */
 import {
   createTranslator,
@@ -90,6 +92,7 @@ import type { Diagnostic, Position, Range } from "../protocol/index.ts";
 import { checkChanges, diffText, type TextChange } from "./changes.ts";
 import { type ExtensionSlot, extender } from "./editor/extend.ts";
 import { historyMark } from "./editor/history.ts";
+import { ownEdits } from "./editor/own-edits.ts";
 import {
   problemsAtCursor,
   problemsExtension,
@@ -450,15 +453,16 @@ export interface EditorOptions {
    */
   onKey?: (event: KeyboardEvent) => boolean;
   /**
-   * After each update that changed the code; `remote` when only remote changes did. A change
-   * that `applyRemote`, `applyLocal` or `setText` makes is reported before that call returns:
-   * the model names who made it only then, and takes a later report for a remote one.
+   * After each update that changed the code; `remote` unless every change in it was the reader's or
+   * one of `applyLocal`, `setText` and `insert`. A change that `applyRemote`, `applyLocal` or
+   * `setText` makes is reported before that call returns: the model names who made it only then.
+   * A `remote` one that none of them made is somebody else's text, and makes the code foreign (D192).
    */
   onChange?: (text: string, remote: boolean) => void;
   /** The prefix changed in place (`setPrefix`): the offset in the document where the code starts now. */
   onPrefix?: (codeStart: number) => void;
   /**
-   * Each local transaction that changed the code: its changes, against the
+   * Each change of the code in an update that is not `remote`: its changes, against the
    * code before it (offsets in the code, not the document), and the code after it. `typed`: the
    * reader's own typing, pasting or deleting (not undo, redo, a format, a completion or a fix).
    * `history`: a step of the editor's undo history, back or forth, that may bring back what the
@@ -797,6 +801,7 @@ export function createEditor(options: EditorOptions): Editor {
   /** The search's chunk did not load. */
   let noSearch = false;
   const mark = historyMark();
+  const own = ownEdits();
   const kept = keptPlace(options.host);
   // A class on the code itself: WebKit does not apply a rule on what is beside its slot to one made before.
   const drawn = options.host.querySelector(":scope > .pg-static");
@@ -893,28 +898,30 @@ export function createEditor(options: EditorOptions): Editor {
           ...historyKeymap,
           indentWithTab,
         ]),
+        own.extension,
         EditorView.updateListener.of((u) => {
-          let remote = true;
-          for (const tr of u.transactions) {
-            const crossed = mark.crossed(tr);
-            if (!tr.docChanged || tr.annotation(Transaction.remote)) continue;
-            remote = false;
-            if (!options.onLocalChange) continue;
+          const steps = u.transactions
+            .map((tr) => ({ tr, crossed: mark.crossed(tr), whose: own.whose(tr) }))
+            .filter(({ tr }) => tr.docChanged);
+          if (steps.length === 0) return;
+          const remote = steps.some(({ whose }) => whose === undefined);
+          for (const { tr, crossed, whose } of remote ? [] : steps) {
             const changes: TextChange[] = [];
             tr.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
               changes.push({ from: from - start, to: to - start, insert: inserted.toString() });
             });
-            options.onLocalChange(
+            options.onLocalChange?.(
               changes,
               code(tr.newDoc),
               tr.isUserEvent("input.type") ||
                 tr.isUserEvent("input.paste") ||
                 tr.isUserEvent("input.drop") ||
                 tr.isUserEvent("delete"),
-              crossed,
+              // A command that does not name itself may be another history's undo (a shared text's).
+              crossed || whose === "pressed",
             );
           }
-          if (u.docChanged) options.onChange?.(code(u.state.doc), remote);
+          options.onChange?.(code(u.state.doc), remote);
         }),
         EditorView.domEventHandlers({
           keydown: (event, view) => {
@@ -1098,6 +1105,7 @@ export function createEditor(options: EditorOptions): Editor {
           })),
           // A step of its own, not one with what was typed just before it (D171).
           annotations: isolateHistory.of("full"),
+          userEvent: "input",
         });
     },
     get prefixLines() {

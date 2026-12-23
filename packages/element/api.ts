@@ -461,7 +461,7 @@ export const API: ElementApi[] = [
       m(
         "playground-change",
         '{ changes: Change[]; value: string; by: "reader" | "host" }',
-        "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script and a form's reset are yours.",
+        "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) are `host`.",
       ),
       m(
         "input",
@@ -1347,7 +1347,9 @@ Features see the public model only (\`FeatureHost\`), whose interface is stable 
 array or a lazy import of a module whose default export or \`extensions\` are them, and the
 \`editorExtensions\` property of a playground adds its own. They come after the editor's own, whose
 keys and marks keep their precedence: a keymap that takes one of
-[the editor's keys](playgrounds.md#the-editor) needs CodeMirror's \`Prec.high\`. A bundler must give the
+[the editor's keys](playgrounds.md#the-editor) needs CodeMirror's \`Prec.high\`. An edit that an extension
+makes by itself makes the code foreign unless it names a \`userEvent\`
+([sandbox.md](sandbox.md#programs-from-elsewhere)). A bundler must give the
 site and Paidia one copy of \`@codemirror/state\` and \`@codemirror/view\`; a failed load leaves the
 editor without them.
 

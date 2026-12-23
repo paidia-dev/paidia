@@ -550,3 +550,10 @@ el.addEventListener("playground-items", ({ detail }) => {
 | on `change`, the items of a run's answer took the place of what the run had streamed | they follow it, as on any trigger | none: answer with what was not streamed, or with no items |
 | `applyItems()` kept each `text/x-ansi` item | it joins the ones that only print, on the same stream | none: give an item an `id` to keep it apart |
 | `paidia check` compared the status of an example only where the example has `expected` | it compares every example's | none: an example whose Run answers `error` says so, `"status": "error"`. It has one `status` for all the outputs Run produces, so a program for which they answer differently cannot be an example |
+
+## Whose an edit in the editor is (D192)
+
+| Before | Now | `sed` |
+|---|---|---|
+| every edit that a CodeMirror extension of the site's made was the reader's, unless marked `Transaction.remote` | it is the reader's if it names a `userEvent` or is made while the reader's key or press in the editor is handled. Any other makes the code foreign, which runs after the reader's press only | none: give an edit that an extension makes for the reader later, or by itself, a `userEvent` (`view.dispatch({ changes, userEvent: "input.format" })`) |
+| an edit marked `Transaction.remote`, or that an editor of the site's own reported as `remote`, left `provenance` as it was, and no event told of it | it makes the code foreign, and `playground-change` tells of it with `by: "host"` | none |

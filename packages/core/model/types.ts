@@ -664,7 +664,9 @@ export interface PlaygroundOptions {
   /**
    * CodeMirror extensions for this playground's editor, after the site's `configure({
    * editorExtensions })` (D124): an array, or a lazy import of a module whose default export or
-   * `extensions` are them. The `basic` and `full` rungs only.
+   * `extensions` are them. The `basic` and `full` rungs only. An edit one makes is the reader's if
+   * it names a CodeMirror `userEvent` or answers their key or press at once; any other makes the
+   * code foreign (D192).
    */
   editorExtensions?: EditorExtensionsSource;
   /**

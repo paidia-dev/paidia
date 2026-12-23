@@ -931,6 +931,24 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
     pg.dispose();
   });
 
+  it("is one too that the editor reports as remote with nobody's call behind it (D192)", async () => {
+    const { pg, editor } = await made(false);
+    const heard: unknown[] = [];
+    pg.addEventListener("playground-change", ({ detail }) =>
+      heard.push([pg.provenance, detail.by, detail.code]),
+    );
+    editor.change("ok(1)", "typed");
+    await expect(pg.run()).resolves.toMatchObject({ outputs: { run: { status: "ok" } } });
+    editor.change("ok(1) evil()", "remote");
+    expect(pg.code).toBe("ok(1) evil()");
+    expect(heard).toEqual([
+      ["page", "reader", "ok(1)"],
+      ["foreign", "host", "ok(1) evil()"],
+    ]);
+    await expect(pg.run()).rejects.toEqual(refused);
+    pg.dispose();
+  });
+
   it("leaves a document that was never foreign the reader's", async () => {
     const { pg, editor } = await made(false);
     editor.change("mine()", "typed");

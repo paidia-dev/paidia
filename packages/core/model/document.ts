@@ -201,6 +201,17 @@ export function provenanceIs(me: Parts, provenance: Provenance): void {
   touched(me);
 }
 
+/**
+ * Somebody else's text is in the code, which is `code` now or in a moment (D105): the site's
+ * `applyChanges()`, or an editor whose change does not show it is the reader's (D192).
+ */
+function othersWrote(me: Parts, code: string): void {
+  me.document.hostOwned = true;
+  foreignTexts.add(code, me.document.remoteWriter);
+  provenanceIs(me, "foreign");
+  me.session.conn?.admission.dropCarry();
+}
+
 /** The last Reset stands (D171): the reader edited, a run starts, or something else set the code. */
 export function resetStands(me: Parts): void {
   if (!me.document.beforeReset) return;
@@ -625,12 +636,7 @@ export function applyChanges(
   }
   me.document.hostOwned = true;
   const next = applyTextChanges(me.document.code, changes);
-  // A remote change is somebody else's text in the code (D105).
-  if (changes.length > 0) {
-    foreignTexts.add(next, me.document.remoteWriter);
-    provenanceIs(me, "foreign");
-    me.session.conn?.admission.dropCarry();
-  }
+  if (changes.length > 0) othersWrote(me, next);
   setCode(me, "remote", next, (editor) => editor.applyRemote(changes));
 }
 
@@ -648,7 +654,7 @@ export async function insertText(
   }
 }
 
-/** A change the reader (or `insertText`) made: storage, the live outputs, `start`, the event. */
+/** Tells the page of a change that is not its own write: the reader's, `insertText()`'s, text from elsewhere. */
 export function localChange(
   me: Parts,
   changes: TextChange[],
@@ -678,10 +684,14 @@ function madeFrom(code: string, changes: readonly TextChange[]): string | undefi
 /**
  * The editor's text changed: the document takes it, and says who wrote it. The caller tells the
  * listeners (`touched`) once what follows an edit has started (`followEdit`, `./outputs.ts`).
- * `remote`: only remote changes made it (the model's own, or the prefix's, which leaves the code).
+ * `remote`: not the reader's edit: a write of the model's, the prefix's, which leaves the code, or
+ * text from elsewhere, which an extension of the site's or the site's own editor put there (D192).
+ * The page hears of that one, as of what `insertText()` writes: a value it bound to the code follows.
  */
 export function codeChanged(me: Parts, code: string, remote: boolean): void {
   const was = me.document.code;
+  const elsewhere = remote && me.document.setBy === undefined && code !== was;
+  if (elsewhere) othersWrote(me, code);
   me.document.code = code;
   const { made } = me.document;
   me.document.made = undefined;
@@ -695,6 +705,10 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   if (set !== undefined || remote) {
     // The code set whole (`setCode`): its listeners hear it once, as the setter's.
     if (code !== was) codeIs(me, code, set ?? "remote", "model");
+    if (elsewhere) {
+      localChange(me, diffText(was, code), code, "host");
+      me.document.made = undefined;
+    }
     return;
   }
   me.document.edited = true;

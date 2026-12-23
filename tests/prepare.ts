@@ -7,7 +7,8 @@
  * `chat/paidia/` is a second playgrounds directory, assembled by
  * `site.ts` under that nested base, precompressed, with the echo package
  * (`nested.html`). `host.html` has the element's script and an empty main,
- * for tests that make elements themselves.
+ * for tests that make elements themselves. `shared.html` is the page of
+ * `shared.spec.ts` (tests/pages/shared.ts), with its bundled script.
  *
  * Built language packages (from Nix, with their manifests) come from
  * `PLAYGROUND_PACKAGES`: a directory whose every subdirectory is a package,
@@ -48,7 +49,7 @@ import { buildFrames } from "../packages/frame/build.ts";
 import { buildThemeBuilder } from "../packages/themes/builder/build.ts";
 import { customValues, themeCss } from "../packages/themes/theme.ts";
 import { ROWS } from "./markup-rows.ts";
-import { buildHarness } from "./pages/build.ts";
+import { buildHarness, buildShared } from "./pages/build.ts";
 import { LISTED, NETWORK, NETWORK_FULL, UNLISTED } from "./sites.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -1473,6 +1474,7 @@ const markupPage = (script: string) =>
 await writeFile(join(out, "markup.html"), markupPage("/element/define.js"));
 
 await buildHarness(out);
+await buildShared(out);
 
 // The same packages, built for a network list (D105): one switch lowered, the renderers the
 // default's built-in ones (D119; the renderers have a build of their own below).

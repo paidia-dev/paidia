@@ -65,7 +65,7 @@ where its code came from, and the snapshot says it (`provenance`):
 |---|---|
 | `page` | the page's: an attribute, a template, a `<pre>`, `code` set by the site's script |
 | `reader` | the reader's: typed over the page's code, or stored by the reader |
-| `foreign` | from a link, another user, a collaborator or the framed embed's parent |
+| `foreign` | from a link, another user, a collaborator, an edit in the editor that does not show it is the reader's, or the framed embed's parent |
 
 A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
 builds on. It stays foreign until `reset()` or until the site gives it other text: `code = …`
@@ -98,10 +98,21 @@ none of these is `typed`. It has `markHistory()` only if it can count its steps 
 and says `history` of each one it cannot count: joined with one from before the mark, dropped by a
 trimmed history, rebased on a change from outside, or of a second undo stack. Give each playground
 an editor with an empty history: one reused from another playground brings its steps along. Another
-writer's text goes in through `applyChanges`: a change that your editor reports as `remote` by itself
-does not make the code foreign. An editor with the optional `history` (is there a step
+writer's text goes in through `applyChanges`; a change that your editor reports as `remote` by itself
+makes the code foreign too. An editor with the optional `history` (is there a step
 back or forth, and the steps) gets the Undo and Redo buttons a page names; a step they take is told as
 any other.
+
+**What counts as the reader's edit** (D192). An edit that a CodeMirror extension of yours makes is the
+reader's in two cases. Any other is text from elsewhere, as `applyChanges()` brings it: the code is
+foreign, and `playground-change` says `by: "host"`.
+
+- It names a `userEvent`, as CodeMirror's typing, completion, search and nearly all its commands do.
+- It is made while the editor handles the reader's own key, press, paste, cut or drop.
+
+An extension that edits later, in a timer, after a request or in answer to another edit, names the user
+event if the edit is the reader's: `view.dispatch({ changes, userEvent: "input.format" })`. One that
+brings other people's edits, as `yCollab` of `y-codemirror.next` does, names none.
 
 What a foreign document printed stays foreign when the site then gives other code: the output's
 snapshot says `foreign: true` until another run fills it, also in a copy your site stores and gives
@@ -582,9 +593,9 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
 ## Residual risks
 
 - **An editor extension is the page.** A CodeMirror extension from `configure({ editorExtensions })`
-  runs as the page's script and can mark its own edit as the reader's typing (CodeMirror's
-  `userEvent`), so after the reader's first press on a foreign document it can carry the
-  admission to text it wrote.
+  runs as the page's script and can mark any edit as the reader's typing (CodeMirror's
+  `userEvent`). One that marks other people's edits so makes their text the reader's, which your
+  script's `run()` and the outputs that follow the code run without a press.
 - **A feature of the core's own is known by identity, in the page's realm.** Only the features the
   core made get the core's port; any script of the page can import the module that makes one by
   its file's URL. The identity is a wall of the API, not of the realm: a script that runs on the
