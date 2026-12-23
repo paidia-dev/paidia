@@ -30,7 +30,9 @@ checks their hashes and hands them to the sandbox frame.
 In a built directory (docs/plan.md D68) the worker files are not under the package's path: each
 is `blobs/<sha256>.<ext>` beside `index.json`, named by the hash of the stored bytes (a part by
 its own; a `.mjs` file ends in `.js`, whose type every server knows), and the host fetches it from there. `index.json` lists the packages, `frames` and
-`blobs`; a package's path holds the manifest, grammar and examples. Every path in it is
+`blobs`; a package's path holds its other files (the manifest, grammar and examples) and is named by
+their content. A file of a package whose name begins with a dot is left out of the directory: a web
+server may read it as its settings. So a manifest names no such file: the build fails if one does. Every path in `index.json` is
 relative and stays inside its directory (no scheme, no leading `/`, no `.` or `..` segment): a
 host refuses an index with another (D51). A host opens only its own elements' frame documents,
 never the `frames` of a package's index (D68). `isolatedFrames` lists the documents for variants that

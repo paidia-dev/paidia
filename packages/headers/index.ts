@@ -16,9 +16,10 @@
  *   toHeadersFile(rules)     Cloudflare (Pages and Workers static assets) and Netlify `_headers`
  *   toNginx(rules)           `location` blocks
  *   toCaddy(rules)           a `header` block per path
- *   toApache(rules)          an `<If>` block per path, for an `.htaccess`
+ *   toApache(rules)          an `<If>` block per path
  *   toJson(rules)            `[{ path, name, value }]`, for a server framework's own settings
- *   renderFor(host, data, o) the file for one host: the page's policy as a comment, then the rules
+ *   renderFor(host, data, o) the file for one host: the page's policy as a comment, Apache's file
+ *                            handler (`APACHE_FILES`), then the rules
  *   mergeCsp(policy, adds)   a page's CSP with the additions merged in
  *
  * A host that sends no headers (`none`) gets no file: its pages and frames
@@ -888,11 +889,12 @@ function apachePath(pattern: string): string {
 }
 
 /**
- * Apache: an `<If>` block per rule, for an `.htaccess` in the directory (or the site's
- * configuration), with mod_headers and `AllowOverride FileInfo`. Apache applies `<If>` after every
+ * Apache: an `<If>` block per rule, for the directory's `.htaccess` or the site's configuration, with
+ * mod_headers (and `AllowOverride FileInfo` for the `.htaccess`). Apache applies `<If>` after every
  * other section, so these win over a site's own `Header`. It keeps two lists of headers and sends both,
  * so a name is taken out of the plain one and set in the `always` one, which error answers carry
- * too: one value is sent, whichever list the site used.
+ * too: one value is sent, whichever list the site used. The rules set headers alone: what keeps a site's
+ * handlers away from the directory is `APACHE_FILES`, which `renderFor` writes.
  */
 export function toApache(list: Rule[]): string {
   return list
@@ -935,13 +937,37 @@ export function toJson(list: Rule[]): string {
 export const HOSTS = ["cloudflare", "netlify", "nginx", "caddy", "apache", "none"] as const;
 export type Host = (typeof HOSTS)[number];
 
-/** Each host's file as the build names it in the directory's `headers/`, and how its rules are written. */
-const FILES: Record<Exclude<Host, "none">, { file: string; write: (list: Rule[]) => string }> = {
+/**
+ * Apache's own handler for every file of the directory whose `.htaccess` holds this. A site's handler for a
+ * name (PHP's for `.php`, a CGI script's) would otherwise run a package's file of that name on the server,
+ * where a page only reads it. It goes by the directory, not by the request's path as the rules do: a
+ * server may give one directory several addresses. An `<If>` in a `<FilesMatch>` comes after the site's
+ * `<FilesMatch>`, `<Location>` and `<If>`, and after an `<If>` in the site's `<FilesMatch>`.
+ * docs/hosts.md says what a file in the directory cannot undo.
+ */
+const APACHE_FILES = `# Every file here is sent as it is, whatever program the site runs for its name. Only for the .htaccess of
+# this directory: in the site's configuration it would switch such programs off for the whole site.
+<FilesMatch "">
+    <If "true">
+        SetHandler default-handler
+    </If>
+</FilesMatch>
+
+`;
+
+/**
+ * Each host's file as the build names it in the directory's `headers/`, how its rules are written, and
+ * what stands before them (`first`).
+ */
+const FILES: Record<
+  Exclude<Host, "none">,
+  { file: string; write: (list: Rule[]) => string; first?: string }
+> = {
   cloudflare: { file: "_headers", write: toHeadersFile },
   netlify: { file: "_headers", write: toHeadersFile },
   nginx: { file: "nginx.conf", write: toNginx },
   caddy: { file: "Caddyfile", write: toCaddy },
-  apache: { file: "htaccess", write: toApache },
+  apache: { file: "htaccess", write: toApache, first: APACHE_FILES },
 };
 
 /**
@@ -962,16 +988,17 @@ export const headerFiles = (): [file: string, host: Host][] => [
 
 /**
  * One host's file for a directory served as `options` say: the policy its pages need, as a comment
- * (`pagePolicy`: the file's rules are for the directory alone), then the rules (`rulesFor`). The
- * empty string for `none`.
+ * (`pagePolicy`: the file's rules are for the directory alone), for Apache the handler of its files, then
+ * the rules (`rulesFor`). The empty string for `none`.
  */
 export function renderFor(host: Host, data: HeadersData, options: RenderOptions): string {
   if (host === "none") return "";
+  const { first = "", write } = FILES[host];
   return [
     "# For the playgrounds directory. The site's own headers send each page with a playground a",
     `# policy that allows at least this (docs/hosts.md, "The page's policy"):`,
     `#   Content-Security-Policy: ${pagePolicy(data.page)}`,
     "",
-    FILES[host].write(rulesFor(data, options)),
+    first + write(rulesFor(data, options)),
   ].join("\n");
 }

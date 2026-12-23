@@ -42,7 +42,9 @@
 #               packages/headers/golden/literal/ served by each on loopback: each sends every
 #               value as it is, under a base with a `%` escape (D75); and the rendered files
 #               served beside a site's own headers: at a path of each rule the rule's
-#               headers, once, and none of the site's that the rule takes away (D190)
+#               headers, once, and none of the site's that the rule takes away (D190); and by
+#               each on a site that runs PHP, a package's `.php' file as the file it is, by Apache at
+#               a second address of the folder too
 #   workflows   actionlint (with shellcheck) and zizmor (offline, the pedantic persona) over
 #               .github/workflows/: no finding, or one suppressed in place with its reason (D102)
 #
@@ -332,8 +334,9 @@ in
               cp $golden/nginx.conf $golden/Caddyfile site/paidia/headers/
               fence nginx 1 2 site-block.conf
               fence nginx 2 2 proxy.conf
-              fence caddyfile 1 2 site-block.caddy
-              fence caddyfile 2 2 proxy.caddy
+              fence caddyfile 1 3 site-block.caddy
+              fence caddyfile 2 3 php.caddy
+              fence caddyfile 3 3 proxy.caddy
               fence apache 1 1 site-block.httpd
               # The steps of "Deploying", for a first and a second version: at the reload the new rules
               # and hashed files are live, and no index that needs them before.
@@ -363,7 +366,7 @@ in
               { cat site.nginx site-block.conf; echo '}'; } > nginx.conf
               nginx -t -p "$PWD/nginx" -c "$PWD/nginx.conf"
               caddy validate --config site-block.caddy --adapter caddyfile
-              for part in proxy.caddy $golden/Caddyfile $golden/Caddyfile-precompressed; do
+              for part in proxy.caddy php.caddy $golden/Caddyfile $golden/Caddyfile-precompressed; do
                 { echo ':8080 {'; cat "$part"; echo '}'; } > Caddyfile
                 caddy validate --config Caddyfile --adapter caddyfile
               done
@@ -374,6 +377,8 @@ in
               printf 'add_header %s always;\n' "Content-Security-Policy \"default-src 'self'\"" \
                 'Cross-Origin-Resource-Policy same-site' 'Cross-Origin-Embedder-Policy require-corp' \
                 'Document-Isolation-Policy isolate-and-require-corp' 'Cache-Control no-store' > site.conf
+              # As a site sets up PHP, with no PHP behind it (Caddy: php.caddy; Apache: below).
+              echo 'location ~ \.php$ { return 503; }' >> site.conf
               printf 'header {\n\t%s\n\t%s\n\t%s\n\t%s\n\t%s\n}\n' "Content-Security-Policy \"default-src 'self'\"" \
                 'Cross-Origin-Resource-Policy same-site' 'Cross-Origin-Embedder-Policy require-corp' \
                 'Document-Isolation-Policy isolate-and-require-corp' 'Cache-Control no-store' > site.caddy
@@ -381,19 +386,20 @@ in
                 "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$lit" "$PWD" "$PWD" "$golden" > literal.conf
               nginx -T -p "$PWD/nginx" -c "$PWD/literal.conf" > /dev/null
               nginx -p "$PWD/nginx" -c "$PWD/literal.conf" & nginx=$!
-              printf '{\n\tadmin off\n\tauto_https off\n}\nhttp://127.0.0.1:8082 {\n\troot * %s/www\n\timport %s/Caddyfile\n\tfile_server\n}\nhttp://127.0.0.1:8084 {\n\troot * %s/www\n\timport %s/site.caddy\n\timport %s/Caddyfile\n\tfile_server\n}\n' \
-                "$PWD" "$lit" "$PWD" "$PWD" "$golden" > Literal.caddy
+              printf '{\n\tadmin off\n\tauto_https off\n}\nhttp://127.0.0.1:8082 {\n\troot * %s/www\n\timport %s/Caddyfile\n\tfile_server\n}\nhttp://127.0.0.1:8084 {\n\troot * %s/www\n\timport %s/site.caddy\n\timport %s/Caddyfile\n\timport %s/php.caddy\n\tfile_server\n}\n' \
+                "$PWD" "$lit" "$PWD" "$PWD" "$golden" "$PWD" > Literal.caddy
               caddy adapt --config Literal.caddy --adapter caddyfile > /dev/null
               caddy run --config Literal.caddy --adapter caddyfile 2> caddy.log & caddy=$!
               # Apache reads the files as each directory's .htaccess, under the block of docs/hosts.md
-              # (8085 the literal rows, 8086 beside a site's headers in both of its tables).
+              # (8085 the literal rows, 8086 beside a site's headers in both of its tables, where the
+              # folder has a second address, /~me/).
               cp -r www www-literal
               cp $lit/htaccess www-literal/.htaccess
-              cp $golden/htaccess www/.htaccess
+              mkdir www/paidia && cp $golden/htaccess www/paidia/.htaccess
               {
                 printf 'ServerRoot "%s"\nServerName localhost\nPidFile %s/httpd.pid\nDefaultRuntimeDir %s\nErrorLog /dev/stderr\n' \
                   ${pkgs.apacheHttpd} "$PWD" "$PWD"
-                for module in mpm_event unixd authz_core headers filter deflate; do
+                for module in mpm_event unixd authz_core headers filter deflate proxy proxy_fcgi alias; do
                   echo "LoadModule ''${module}_module modules/mod_$module.so"
                 done
                 sed "s,$PWD/site,$PWD/www-literal," site-block.httpd
@@ -403,6 +409,8 @@ in
                 printf 'Header %s\n' 'set Cross-Origin-Resource-Policy same-site' \
                   'always set Cross-Origin-Embedder-Policy require-corp' \
                   'set Document-Isolation-Policy isolate-and-require-corp' 'set Cache-Control no-store'
+                printf 'Alias "/~me" "%s/www"\n' "$PWD"
+                printf '<FilesMatch "\\.php$">\n<If "-f %%{REQUEST_FILENAME}">\n  SetHandler "proxy:fcgi://127.0.0.1:9"\n</If>\n</FilesMatch>\n'
                 echo '</VirtualHost>'
               } > httpd.conf
               httpd -t -f "$PWD/httpd.conf"
@@ -425,6 +433,18 @@ in
                 done
               done < patterns
               [ -s patterns ]
+              # A site that runs PHP hands its own file to PHP, and sends a package's file of such a
+              # name as it is: nginx by the rules, Apache by its .htaccess, also at the folder's second
+              # address, Caddy by the lines of docs/hosts.md.
+              echo '<?php echo "ran";' > www/site.php
+              for at in 8083 8084 8086 8086/~me; do
+                curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:$at/site.php" | grep -qx '50[23]'
+                for path in /paidia/packages/echo.0123456789ab/examples/hello.php /paidia/blobs/0123.php; do
+                  mkdir -p "www$(dirname "$path")" && cp www/site.php "www$path"
+                  curl -sS "http://127.0.0.1:$at$path" | cmp - www/site.php ||
+                    { echo "$at does not send $path as the file it is" >&2; fail=1; }
+                done
+              done
               kill $nginx $caddy $httpd
               for port in 8081 8082 8085; do
                 while IFS= read -r line; do

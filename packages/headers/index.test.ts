@@ -171,7 +171,9 @@ describe("headers", () => {
     golden("_headers", toHeadersFile(fixture));
     golden("nginx.conf", toNginx(fixture));
     golden("Caddyfile", toCaddy(fixture));
-    golden("htaccess", toApache(fixture));
+    // As the directory holds it: with the handler of its files, which the rules alone do not name.
+    golden("htaccess", renderFor("apache", data, { base: "/paidia" }));
+    expect(toApache(fixture)).not.toContain("SetHandler");
     golden("headers.json", toJson(fixture));
   });
 

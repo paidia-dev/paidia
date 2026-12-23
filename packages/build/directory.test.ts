@@ -1,8 +1,20 @@
 import { createHash } from "node:crypto";
-import { chmod, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  lstat,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { MODULES } from "../element/modules.ts";
 import { patternMatches, SERVER_FILES, validateHeadersData } from "../headers/index.ts";
 import { blobName, type DirectoryIndex, type Manifest, validateIndex } from "../protocol/index.ts";
@@ -104,6 +116,116 @@ describe("a playgrounds directory", () => {
       ]),
     );
     expect(fixed.some((name) => name.includes(chunk))).toBe(false);
+  });
+
+  it("names a package's directory by every file in it, an example's text too", async () => {
+    const pkg = await echoPackage();
+    const pathOf = async () => {
+      const dir = await echoDirectory({ packages: [pkg] });
+      return validateIndex(JSON.parse(await read(join(dir, "index.json")))).packages[0]?.path;
+    };
+    const first = await pathOf();
+    expect(await pathOf()).toBe(first);
+    const example = join(pkg, "examples", "world.echo");
+    await writeFile(example, `${await read(example)}more\n`);
+    expect(await pathOf()).not.toBe(first);
+  });
+
+  it("takes no file from a package that a web server may read as its settings, and none outside its place", async () => {
+    const said = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => said.mockRestore());
+    const pkg = await echoPackage();
+    await writeFile(join(pkg, "examples", ".htaccess"), "Header unset Content-Security-Policy\n");
+    const packaged = await echoDirectory({ packages: [pkg] });
+    expect(String(said.mock.calls)).toContain("echo: examples/.htaccess is left out");
+
+    // The same planted in a built directory, as a package from npm is one.
+    const index = JSON.parse(await read(join(packaged, "index.json"))) as DirectoryIndex;
+    const [entry] = index.packages;
+    if (entry === undefined) throw new Error("no package");
+    await writeFile(join(packaged, entry.path, ".user.ini"), "x");
+    const built = await echoDirectory({ packages: [packaged] });
+    const dotted = async (dir: string) =>
+      (await readdir(dir, { recursive: true })).filter((path) => /(?:^|\/)\./.test(path));
+    expect(await dotted(packaged)).toHaveLength(1);
+    expect(await dotted(built)).toEqual([]);
+
+    // An index that would put its files over the elements', or a title's where Apache looks; a
+    // directory under another id than its manifest's; one that its files no longer name.
+    const titles = { path: "packages/titles/echo/.htaccess", hash: "0".repeat(64) };
+    const other = entry.path.replace("echo.", "other.");
+    await cp(join(packaged, entry.path), join(packaged, other), { recursive: true });
+    const refused = async (change: object, error: RegExp) => {
+      const packages = [{ ...entry, ...change }];
+      await writeFile(join(packaged, "index.json"), JSON.stringify({ ...index, packages }));
+      await expect(echoDirectory({ packages: [packaged] }), String(error)).rejects.toThrow(error);
+    };
+    await refused({ path: "element/" }, /echo is not at element\/: no manifest\.json there/);
+    await refused(
+      { l10n: { de: titles } },
+      /the titles of echo in de are at packages\/titles\/echo\/\.htaccess, not at /,
+    );
+    await refused({ id: "other", path: other }, /other at packages\/other\.\w+\/ is not echo at /);
+    // A blob that is not the file its name says.
+    const manifest = JSON.parse(
+      await read(join(packaged, entry.path, "manifest.json")),
+    ) as Manifest;
+    const [file] = manifest.workers.flatMap((w) => w.variants.flatMap((v) => v.files));
+    const blob = join(packaged, "blobs", blobName(file?.hash ?? "", file?.path ?? ""));
+    const stored = await readFile(blob);
+    await writeFile(blob, "// changed");
+    await refused({}, /echo: \S+ is not the file the manifest lists/);
+    await writeFile(blob, stored);
+    await writeFile(join(packaged, entry.path, "more.txt"), "x");
+    await refused(
+      {},
+      /echo at packages\/echo\.\w+\/ is not echo at packages\/echo\.[0-9a-f]{12}\//,
+    );
+  });
+
+  it("takes a package from a precompressed directory without what the build wrote there", async () => {
+    const pkg = await echoPackage();
+    // The package's own: one beside the file it holds compressed, one with no such file.
+    for (const name of ["table.json", "table.json.gz", "words.txt.gz"])
+      await writeFile(join(pkg, name), name.repeat(100));
+    const plain = await echoDirectory({ packages: [pkg] });
+    const inPackages = async (dir: string) =>
+      (await readdir(join(dir, "packages"), { recursive: true })).sort();
+    expect(await inPackages(await echoDirectory({ packages: [plain] }))).toEqual(
+      await inPackages(plain),
+    );
+
+    await rm(join(pkg, "table.json.gz"));
+    const names = await inPackages(await echoDirectory({ packages: [pkg] }));
+    const compressed = await echoDirectory({ packages: [pkg], precompress: true });
+    expect(await inPackages(compressed)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/\/manifest\.json\.br$/)]),
+    );
+    expect(await inPackages(await echoDirectory({ packages: [compressed] }))).toEqual(names);
+    expect(names).toEqual(expect.arrayContaining([expect.stringMatching(/\/words\.txt\.gz$/)]));
+  });
+
+  it("fails for a file that the manifest names and a site cannot hold", async () => {
+    const pkg = await echoPackage();
+    const manifest = join(pkg, "manifest.json");
+    await rename(join(pkg, "examples", "world.echo"), join(pkg, "examples", ".world.echo"));
+    await writeFile(
+      manifest,
+      (await read(manifest)).replace("examples/world.echo", "examples/.world.echo"),
+    );
+    await expect(echoDirectory({ packages: [pkg] })).rejects.toThrow(
+      /echo: the manifest names examples\/\.world\.echo, .* begins with a dot/,
+    );
+  });
+
+  it("copies the elements' files where it is given a link to their directory", async () => {
+    const element = await mkdtemp(join(tmpdir(), "element-"));
+    await writeFile(join(element, "define.js"), "");
+    const link = join(await mkdtemp(join(tmpdir(), "link-")), "element");
+    await symlink(element, link);
+    const dir = await echoDirectory({ element: link });
+    expect((await lstat(join(dir, "element"))).isDirectory()).toBe(true);
+    expect(await read(join(dir, "fixed-names.txt"))).toContain("/element/define.js\n");
   });
 
   it("takes no file of the elements that has a name of its own for a hashed one", () => {

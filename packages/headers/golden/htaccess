@@ -1,3 +1,15 @@
+# For the playgrounds directory. The site's own headers send each page with a playground a
+# policy that allows at least this (docs/hosts.md, "The page's policy"):
+#   Content-Security-Policy: script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' blob:
+
+# Every file here is sent as it is, whatever program the site runs for its name. Only for the .htaccess of
+# this directory: in the site's configuration it would switch such programs off for the whole site.
+<FilesMatch "">
+    <If "true">
+        SetHandler default-handler
+    </If>
+</FilesMatch>
+
 <If "%{REQUEST_URI} -strmatch '/paidia/frame/wasm/*'">
     Header unset Cross-Origin-Embedder-Policy
     Header always unset Cross-Origin-Embedder-Policy

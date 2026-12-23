@@ -8,8 +8,8 @@
  *   blobs/<sha256>.<ext>         every worker file and part, once, immutable; and each message
  *                                catalogue (D81, D103), `.js`: those the framework ships, with the
  *                                site's own texts over them (D204), listed in index.json by tag
- *   packages/<id>.<hash>/…       each package without its worker files: manifest,
- *                                grammar, renderers, examples (named by the manifest's hash)
+ *   packages/<id>.<hash>/…       each package without its worker files: manifest, grammar,
+ *                                renderers, examples (named by the hash of them all)
  *   packages/titles/<id>/<tag>.<hash>.json   a package's titles in a language with the site's own
  *                                over them (D205, `titles.ts`), only with `titles`
  *   frame/<policy>/<hash>.html   from packages/frame/build.ts
@@ -29,11 +29,18 @@
  * serves precompressed files (Caddy's `precompressed`, nginx's `gzip_static` and
  * `brotli_static`); the headers enable that for Caddy and nginx.
  *
+ * A file or directory of a package whose name begins with a dot is left out, with a note: a web server
+ * may read it as its own settings (Apache's `.htaccess`, PHP's `.user.ini`), and those would be the
+ * package's word on the site's origin. One that the manifest names is an error: a page would ask for it.
+ *
  * A package may also come from npm (D88): a directory with `cdn/index.json` (a language's
  * npm package, `packages/build/npm-language.ts`) or an `index.json` itself, which is a built
  * directory of one or more packages. Its index is validated (its paths stay inside it), its
- * package directories and the blobs they list are copied as they are, and its entries join
- * the site's index. Its frame documents are not copied: the site's are the framework's.
+ * package directories and the blobs they list are copied as they are, and its entries join the site's
+ * index. A package directory is one only under the id of its manifest and the name this build gives its
+ * files (`packages/<id>.<hash>/`), and a blob or a file of titles only if it is the file its hash says.
+ * What `precompress` wrote there is left out. Its frame documents are not copied: the site's are the
+ * framework's.
  *
  * With a `network` list (D105) it also holds a frame document per worker policy made for that
  * list, `frame/network/<policy>/<hash>.html`, whose policy adds `connect-src <list>`; the
@@ -48,7 +55,7 @@
  */
 import { createHash } from "node:crypto";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { brotliCompress, constants, gzip } from "node:zlib";
@@ -82,7 +89,7 @@ import {
 } from "../protocol/index.ts";
 import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
-import { writeTitles } from "./titles.ts";
+import { titlesPath, writeTitles } from "./titles.ts";
 
 /** What a directory is made of, its sandbox apart. */
 export interface DirectoryOptions {
@@ -137,6 +144,18 @@ export interface SiteOptions extends DirectoryOptions, SwitchOptions {}
 const COMPRESSIBLE = /\.(js|mjs|json|wasm|html|css|svg|txt|map)(\.part\d+)?$/i;
 
 const [brotli, gzipped] = [promisify(brotliCompress), promisify(gzip)];
+
+/** The files among `paths` that `precompress` may have written beside another of them. */
+const siblingsIn = (paths: readonly string[]): string[] => {
+  const all = new Set(paths);
+  return paths.filter((path) => {
+    const file = path.replace(/\.(?:br|gz)$/, "");
+    return file !== path && all.has(file) && COMPRESSIBLE.test(file);
+  });
+};
+
+const sha256 = (data: string | Uint8Array): string =>
+  createHash("sha256").update(data).digest("hex");
 
 /** Every file under `dir`, as paths relative to it. */
 async function files(dir: string): Promise<string[]> {
@@ -354,12 +373,88 @@ export async function writeMessages(
     const problems = checkCatalogue(catalogue);
     if (problems.length > 0) throw new Error(`${file}: ${problems.join("; ")}`);
     const text = `export default ${JSON.stringify(catalogue)};\n`;
-    const hash = createHash("sha256").update(text).digest("hex");
+    const hash = sha256(text);
     const path = `blobs/${hash}.js`;
     await writeFile(join(out, path), text);
     listed.push([$lang, { path, hash }]);
   }
   return Object.fromEntries(listed.sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** Whether a name on the path begins with a dot, so that a web server may read it as its settings. */
+const hasDotName = (path: string): boolean => /(?:^|\/)\./.test(path);
+
+/** Every string in a JSON value. */
+const stringsOf = (value: unknown): string[] =>
+  typeof value === "string"
+    ? [value]
+    : value !== null && typeof value === "object"
+      ? Object.values(value).flatMap(stringsOf)
+      : [];
+
+/**
+ * The files of a package in `dir` that a site gets, as paths in it, sorted: all but `except` and those
+ * with a dot name, which a note lists. An error where the manifest names one of those, in any of its
+ * strings: a page would ask for the file and not find it.
+ */
+async function packageFiles(
+  manifest: Manifest,
+  dir: string,
+  except: ReadonlySet<string> = new Set(),
+): Promise<string[]> {
+  const named = stringsOf(manifest).filter((name) => !except.has(name));
+  const found: string[] = [];
+  // By `stat`: `renamePackage` links its files (modules/engine-lib.nix).
+  const walk = async (path: string): Promise<void> => {
+    if (except.has(path)) return;
+    if (hasDotName(path)) {
+      const asked = named.find((name) => name === path || name.startsWith(`${path}/`));
+      if (asked !== undefined)
+        throw new Error(
+          `${manifest.id}: the manifest names ${asked}, which no site gets: a web server may read a file whose name begins with a dot as its settings. Give it another name`,
+        );
+      console.warn(
+        `note: ${manifest.id}: ${path} is left out: a web server may read a file whose name begins with a dot as its settings`,
+      );
+    } else if ((await stat(join(dir, path))).isDirectory())
+      for (const name of await readdir(join(dir, path)))
+        await walk(path === "" ? name : `${path}/${name}`);
+    else found.push(path);
+  };
+  await walk("");
+  return found.sort();
+}
+
+/**
+ * Where a site holds the package `id`, whose files are those at `paths` of `dir`: a directory named by
+ * the hash of their paths and contents. The manifest's own would not do: it says nothing of an
+ * example's text, and a browser keeps the directory's files for a year.
+ */
+async function directoryOf(id: string, dir: string, paths: readonly string[]): Promise<string> {
+  const all = createHash("sha256");
+  for (const path of paths) all.update(`${path} ${sha256(await readFile(join(dir, path)))}\n`);
+  return `packages/${id}.${all.digest("hex").slice(0, 12)}/`;
+}
+
+/**
+ * Stores the file at `source` as the blob of a piece of the package `id`, once. An error unless it is
+ * the file the manifest lists: a blob's name is its hash, and a browser keeps it for a year.
+ */
+async function storeBlob(
+  id: string,
+  piece: { path: string; file: string; hash: string },
+  source: string,
+  out: string,
+): Promise<void> {
+  if (sha256(await readFile(source)) !== piece.hash)
+    throw new Error(`${id}: ${piece.path} is not the file the manifest lists (sha256 differs)`);
+  const target = join(out, "blobs", blobName(piece.hash, piece.file));
+  if (!(await stat(target).catch(() => undefined))) await copyFile(source, target);
+}
+
+/** Copies the files at `paths` from `dir` to `to`. */
+async function copyFiles(dir: string, to: string, paths: readonly string[]): Promise<void> {
+  for (const path of paths) await cp(join(dir, path), join(to, path), { dereference: true });
 }
 
 type FrameEntries = Record<"wasm" | "eval" | "plain" | "render", { path: string; header: string }>;
@@ -372,7 +467,7 @@ type FrameEntries = Record<"wasm" | "eval" | "plain" | "render", { path: string;
 export async function copyFrames(dir: string, out: string): Promise<FrameEntries> {
   const listed = join(dir, "frames.json");
   if (await stat(listed).catch(() => undefined)) {
-    await cp(join(dir, "frame"), join(out, "frame"), { recursive: true });
+    await cp(join(dir, "frame"), join(out, "frame"), { recursive: true, dereference: true });
     return JSON.parse(await readFile(listed, "utf8")) as FrameEntries;
   }
   const entries: Partial<FrameEntries> = {};
@@ -424,24 +519,52 @@ async function addBuilt(
   const read: Manifest[] = [];
   for (const entry of index.packages) {
     const path = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
-    await cp(join(root, path), join(out, path), { recursive: true, dereference: true });
-    // Its titles, where another site's build laid some over the package's (D205).
-    for (const titles of Object.values(entry.l10n ?? {})) {
-      await mkdir(dirname(join(out, titles.path)), { recursive: true });
-      await copyFile(join(root, titles.path), join(out, titles.path));
-    }
-    const text = await readFile(join(root, path, "manifest.json"), "utf8");
+    const from = join(root, path);
+    const text = await readFile(join(from, "manifest.json"), "utf8").catch(() => undefined);
+    if (text === undefined)
+      throw new Error(`${root}/index.json: ${entry.id} is not at ${path}: no manifest.json there`);
     const result = validate(manifestSchema, JSON.parse(text));
     if (!result.ok) throw new Error(`${root}/${path}: ${formatIssues(result.issues)}`);
-    const differ = aliasesDiffer(entry, result.value);
-    if (differ) throw new Error(`${root}/${path}: ${differ}`);
-    read.push(result.value);
-    for (const piece of pieces(result.value)) {
-      const name = blobName(piece.hash, piece.file);
-      const target = join(out, "blobs", name);
-      if (!(await stat(target).catch(() => undefined)))
-        await copyFile(join(root, index.blobs, name), target);
+    const manifest = result.value;
+    // Where this build would put it, and under no other name: another path could be the elements'
+    // (`element/`), and a directory that its files do not name is kept by a browser when they change.
+    let kept = await packageFiles(manifest, from);
+    let place = await directoryOf(manifest.id, from, kept);
+    // `precompress` writes its files after the directory got its name. Only the name tells them from a
+    // package's own `<file>.gz`, which it counts.
+    const siblings = siblingsIn(kept);
+    if (path !== place && siblings.length > 0) {
+      kept = kept.filter((file) => !siblings.includes(file));
+      place = await directoryOf(manifest.id, from, kept);
     }
+    if (entry.id !== manifest.id || path !== place)
+      throw new Error(
+        `${root}/index.json: ${entry.id} at ${path} is not ${manifest.id} at ${place}, as its manifest and its files name it`,
+      );
+    const differ = aliasesDiffer(entry, manifest);
+    if (differ) throw new Error(`${root}/${path}: ${differ}`);
+    await copyFiles(from, join(out, path), kept);
+    // Its titles, where another site's build laid some over the package's (D205).
+    for (const [tag, titles] of Object.entries(entry.l10n ?? {})) {
+      const named = titlesPath(entry.id, tag, titles.hash);
+      if (titles.path !== named)
+        throw new Error(
+          `${root}/index.json: the titles of ${entry.id} in ${tag} are at ${titles.path}, not at ${named}, as their hash names them`,
+        );
+      const text = await readFile(join(root, named));
+      if (sha256(text) !== titles.hash)
+        throw new Error(`${root}/${named} is not the file the index lists (sha256 differs)`);
+      await mkdir(dirname(join(out, named)), { recursive: true });
+      await writeFile(join(out, named), text);
+    }
+    read.push(manifest);
+    for (const piece of pieces(manifest))
+      await storeBlob(
+        manifest.id,
+        piece,
+        join(root, index.blobs, blobName(piece.hash, piece.file)),
+        out,
+      );
   }
   return { added: index.packages, read };
 }
@@ -464,7 +587,8 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
       "embedPage: the framed embed's page needs the elements (element) and runs at the default sandbox (no sandbox setting)",
     );
   if (options.element) {
-    await cp(options.element, join(out, "element"), { recursive: true });
+    // The files, also where `element` or one of them is a link: a deploy copies files.
+    await cp(options.element, join(out, "element"), { recursive: true, dereference: true });
     if (switches.record) {
       // A copy from the Nix store keeps its read-only directory.
       await chmod(join(out, "element"), 0o755);
@@ -499,31 +623,15 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
     checkNames([...entries, manifest]);
     manifests.push(manifest);
     const stored = pieces(manifest);
-    const hash = createHash("sha256").update(text).digest("hex").slice(0, 12);
-    const path = `packages/${manifest.id}.${hash}/`;
+    // The worker files go to `blobs/`, not into the package's directory, which its files name.
     const worker = new Set(stored.map((p) => p.path));
-    // Dereferencing: `renamePackage` links its files (modules/engine-lib.nix).
-    // The worker files go to `blobs/`, not into the package's directory.
-    await cp(dir, join(out, path), {
-      recursive: true,
-      dereference: true,
-      filter: (source) => !worker.has(relative(dir, source).split(sep).join("/")),
-    });
-    for (const piece of stored) {
-      const source = join(dir, piece.path);
-      const digest = createHash("sha256")
-        .update(await readFile(source))
-        .digest("hex");
-      if (digest !== piece.hash)
-        throw new Error(
-          `${manifest.id}: ${piece.path} is not the file the manifest lists (sha256 differs)`,
-        );
-      const target = join(out, "blobs", blobName(piece.hash, piece.file));
-      if (!(await stat(target).catch(() => undefined))) await copyFile(source, target);
-    }
+    const kept = await packageFiles(manifest, dir, worker);
+    const path = await directoryOf(manifest.id, dir, kept);
+    await copyFiles(dir, join(out, path), kept);
+    for (const piece of stored) await storeBlob(manifest.id, piece, join(dir, piece.path), out);
     entries.push({
       ...indexEntry(manifest, path),
-      hash: createHash("sha256").update(text).digest("hex"),
+      hash: sha256(text),
     });
     for (const note of notesOn(manifest, sandbox)) console.warn(`note: ${note}`);
   }

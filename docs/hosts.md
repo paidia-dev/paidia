@@ -169,6 +169,14 @@ behind `reverse_proxy` set it. In a directory built with `--precompress` the rul
 `.gz` beside each file. `paidia headers --host caddy` refuses a header value with `{` or `}` (a
 placeholder, which no escape keeps out of a value) or with a backslash before a quote or at its end.
 
+**A site that runs PHP** passes every path that ends in `.php` to it, and the examples of the PHP
+language package are such files: your server would run them. Leave the directory out:
+
+```caddyfile
+@site not path /paidia/*
+php_fastcgi @site unix//run/php/php-fpm.sock
+```
+
 ## Apache
 
 ```sh
@@ -195,6 +203,21 @@ into an `.htaccess` at the top of the site. `--precompress` changes nothing for 
 
 Apache obeys an `.htaccess` in any directory. So the build takes no file from a language package whose
 name begins with a dot, and `verify` fails a playgrounds directory that holds another one.
+
+A language package may hold a file whose name your server runs: the examples of PHP end in `.php`. The
+`.htaccess` begins with Apache's own file handler for the whole directory. So such a file is sent as the
+text it is, whatever handler your site gives its name (`SetHandler`, `AddHandler`) and by whatever
+address it is asked for, if the folder has several. Leave that block out where you copy the rules into the
+site's configuration: there it would switch PHP off for the whole site.
+
+A file in the directory cannot undo four things. Where your site has one, take the directory out of it:
+
+| The site's configuration has | Add |
+|---|---|
+| `ProxyPassMatch` for such names, as older setups of PHP-FPM do | `ProxyPassMatch "/paidia/" !` before it |
+| `RewriteRule` with the flag `H=` for such names | `RewriteCond %{REQUEST_URI} !/paidia/` before it |
+| `SetHandler` in an `<If>` that is in a `<Location>` | `&& %{REQUEST_URI} !~ m#/paidia/#` to the condition of the `<If>` |
+| server-side includes by `AddOutputFilter INCLUDES` | `Options -Includes` in a `<Directory "/srv/site/paidia">` |
 
 ## Hosts without headers (GitHub Pages)
 

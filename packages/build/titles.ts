@@ -17,6 +17,10 @@ import { type L10nFile, l10nFile, l10nSchema } from "../protocol/l10n.ts";
 import type { Schema } from "../protocol/schema.ts";
 import { listedTags } from "./listed-tags.ts";
 
+/** Where a built directory holds the titles of the package `id` in the language `tag`: named by their sha256. */
+export const titlesPath = (id: string, tag: string, hash: string): string =>
+  `packages/titles/${id}/${tag}.${hash.slice(0, 12)}.json`;
+
 async function read(file: string, schema: Schema<L10nFile>): Promise<L10nFile> {
   const result = validate(schema, JSON.parse(await readFile(file, "utf8")) as unknown);
   if (!result.ok) throw new Error(`${file}: ${formatIssues(result.issues)}`);
@@ -92,8 +96,7 @@ export async function writeTitles(
           async ([tag, path]) => [tag, await read(join(out, path), l10nFile)] as const,
         ),
       );
-      const at = `packages/titles/${entry.id}`;
-      await mkdir(join(out, at), { recursive: true });
+      await mkdir(join(out, "packages", "titles", entry.id), { recursive: true });
       const tags = listedTags([...words, ...own].map(([tag]) => tag));
       const files = tags.map(async ({ tag, given }) => {
         if (tag === undefined)
@@ -102,7 +105,7 @@ export async function writeTitles(
           );
         const text = `${JSON.stringify(laid(filesFor([words, own], tag)))}\n`;
         const hash = createHash("sha256").update(text).digest("hex");
-        const path = `${at}/${tag}.${hash.slice(0, 12)}.json`;
+        const path = titlesPath(entry.id, tag, hash);
         await writeFile(join(out, path), text);
         return [tag, { path, hash }] as const;
       });

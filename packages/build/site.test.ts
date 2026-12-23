@@ -218,6 +218,9 @@ describe("a site's own titles (D205)", () => {
     const { fr } = (await readIndex(dir)).packages[0]?.l10n ?? {};
     await writeFile(join(dir, fr?.path ?? ""), "{}");
     expect(await verified()).toContainEqual(["titles of echo fr", false]);
+    await expect(echoDirectory({ packages: [dir] })).rejects.toThrow(
+      /titles\/echo\/fr\.\w+\.json is not the file the index lists/,
+    );
     expect(path).toMatch(/^packages\/echo\./);
   });
 

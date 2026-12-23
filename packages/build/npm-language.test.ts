@@ -53,7 +53,6 @@ describe("a language as an npm package", () => {
     expect(index.packages.map((p) => p.id)).toEqual(["echo"]);
     const entry = index.packages[0];
     expect(entry?.hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(entry?.path).toContain(entry?.hash?.slice(0, 12));
     expect(index.frames["wasm"]).toBe("frame/wasm/0123456789ab.html");
     await expect(stat(join(out, "cdn", "headers.json"))).rejects.toThrow();
     expect((await readdir(join(out, "cdn", "blobs"))).length).toBeGreaterThan(0);
