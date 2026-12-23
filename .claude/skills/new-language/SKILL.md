@@ -73,6 +73,8 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 6. If a program of the language can wait (a timer, an `await`), give the kit one as the option `waits`,
    unless an example does. Runs at the same time must not mix: give each its own state, or begin
    one when the one before has ended (`docs/guide.md` §2).
+6. Mark a file of some MB that most programs do without `{ "path": …, "lazy": true }`: the page downloads it
+   at the worker's first `fetch` of it (`docs/guide.md` §3).
 
 ## 4. Build and check
 

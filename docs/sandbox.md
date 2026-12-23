@@ -581,6 +581,10 @@ and the site's `run()` of it waits for the reader. No switch uses `allow-same-or
   scope on a page, so a program can read the other playgrounds' text in that engine; foreign
   documents share the foreign engine. It cannot send it anywhere. A site that shows many users'
   programs gives each user's entry a `scope` of its own.
+- **Which lazy files a program needs.** A program can choose which of its package's lazy files the page
+  fetches, and when, and the server that holds them sees it: each file once for an engine (again
+  only after it failed), at its own address, with no content of the reader's in the request. A foreign package has
+  none (D189).
 - **A site package's grammar runs on the page's thread.** Tokenizing a line stops after 500 ms. A
   foreign package has no grammar.
 - **Processor and memory.** The watchdog and the limits end a run; until then a program uses the

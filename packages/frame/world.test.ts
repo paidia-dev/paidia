@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { installWorld, type WorldScope } from "./world.ts";
+import { installWorld, type WorldOptions, type WorldScope } from "./world.ts";
 
 /** A worker scope as `installWorld` sees it, and what the world refused. */
-function world(files: Record<string, string> = { "a.txt": "A" }) {
+function world(files: Record<string, string> = { "a.txt": "A" }, lazy?: WorldOptions["lazy"]) {
   const refused: string[] = [];
   const scope = {
     addEventListener: () => {},
@@ -13,6 +13,7 @@ function world(files: Record<string, string> = { "a.txt": "A" }) {
     files: new Map(Object.entries(files).map(([path, text]) => [path, new Blob([text])])),
     url: (path) => `blob:test/${path}`,
     refused: (what) => refused.push(what),
+    ...(lazy ? { lazy } : {}),
   });
   return { scope, started, refused };
 }
@@ -25,6 +26,39 @@ describe("the worker's world", () => {
     expect(await (await scope.fetch("blob:test/a.txt")).text()).toBe("A");
     await expect(scope.fetch("https://example.org/")).rejects.toThrow(TypeError);
     expect(refused).toEqual(["https://example.org/"]);
+  });
+
+  it("gets a lazy file when the worker fetches it, once for all who ask, and asks again after a failure (D189)", async () => {
+    const asked: string[] = [];
+    let answer: (path: string) => Promise<Blob> = () =>
+      Promise.reject(new Error("b.txt: HTTP 500"));
+    const { scope, refused } = world(
+      { "a.txt": "A" },
+      {
+        paths: ["b.txt"],
+        get: (path) => {
+          asked.push(path);
+          return answer(path);
+        },
+      },
+    );
+    const { playground } = scope;
+    expect(playground?.files).toEqual(["a.txt", "b.txt"]);
+    expect(() => playground?.url("b.txt")).toThrow(
+      'lazy file, which is there once `fetch("b.txt")`',
+    );
+    expect(asked).toEqual([]);
+    const failed = await scope.fetch("b.txt").catch((error: unknown) => error);
+    expect(failed).toBeInstanceOf(TypeError);
+    expect(String(failed)).toContain("b.txt: HTTP 500");
+    answer = async () => new Blob(["B"]);
+    const both = await Promise.all([scope.fetch("b.txt"), scope.fetch("./b.txt")]);
+    expect(await Promise.all(both.map((r) => r.text()))).toEqual(["B", "B"]);
+    // From then on it is a file like any other.
+    expect(playground?.url("b.txt")).toBe("blob:test/b.txt");
+    expect(await (await scope.fetch("blob:test/b.txt")).text()).toBe("B");
+    expect(asked).toEqual(["b.txt", "b.txt"]);
+    expect(refused).toEqual([]);
   });
 
   it("is started at once when the entry waits for nothing", async () => {

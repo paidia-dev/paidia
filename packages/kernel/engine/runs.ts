@@ -5,7 +5,8 @@
  * - **Language-server watchdog** (D50). An editor request the workers leave
  *   unanswered for `languageTimeoutMs` (60 s) restarts them: a check that
  *   never ends (a macro, a splice, a slow document) would otherwise hold the
- *   editor until the page reloads.
+ *   editor until the page reloads. While the worker waits for a file of its own, the time stands
+ *   still (D189).
  * - **Outputs.** `produce` and `action` stream items, time out (cancel, wait
  *   250 ms, restart), and fail with `Timeout` when they do. One that prints past its bound (D133)
  *   is cancelled and fails with `output-too-long`; its worker has `STOP_MS` to end it, and if it
@@ -38,8 +39,8 @@ import {
   type Trigger,
 } from "../../protocol/index.ts";
 import type { Asking } from "../engine.ts";
-import type { Sending, Sent } from "../peer.ts";
-import { RpcError, Timeout } from "./rows.ts";
+import { Clock, type Sending, type Sent } from "../peer.ts";
+import { RpcError, rowOf, Timeout } from "./rows.ts";
 import { Restarted, until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
 import { closeLauncher, NOT_RUNNING, restartEngine, serves, workersFaulted } from "./workers.ts";
@@ -51,22 +52,37 @@ const rolesOf = ({ role }: Method): readonly Role[] => (role === "every" ? ROLES
 export class RunsState {
   /** The requests in flight of the clients on `channel`, answered with an error if the workers restart. */
   readonly pending = new Set<Id>();
-  /** The watchdog's timer for each of those requests (D50). */
-  readonly watch = new Map<Id, ReturnType<typeof setTimeout>>();
+  /** The watchdog for each of those requests (D50). */
+  readonly watch = new Map<Id, Clock>();
+
+  /** The request `id` was answered. */
+  answered(id: Id): void {
+    this.watch.get(id)?.stop();
+    this.watch.delete(id);
+  }
+
+  /** No request waits any more: the workers stopped. */
+  over(): void {
+    for (const id of [...this.watch.keys()]) this.answered(id);
+  }
 }
 
 /** Restarts the workers if they leave request `id` unanswered too long. */
 export function watchRequest(me: EngineParts, id: Id, method: string): void {
   const ms = me.options.languageTimeoutMs ?? 60_000;
-  me.runs.watch.set(
-    id,
-    setTimeout(() => {
+  const role = rowOf(method)?.role ?? "lsp";
+  const clock = new Clock(
+    ms,
+    () => {
       me.runs.watch.delete(id);
       // A fault of the workers, counted as a crash is (D147).
       if (me.state.kind === "ready")
         workersFaulted(me, `the language server did not answer ${method} within ${ms / 1000} s`);
-    }, ms),
+    },
+    () => me.peer.waits(role),
   );
+  me.runs.watch.set(id, clock);
+  clock.begin();
 }
 
 export async function callWorkers<P, R>(
@@ -234,9 +250,11 @@ export async function runRequest<P extends { output: string }>(
     options.admit?.();
   };
   for (;;) {
-    sent = await onceRunning(me, row as Method, { ...options, admit }, () =>
-      me.peer.call(row, params, sending),
-    );
+    sent = await onceRunning(me, row as Method, { ...options, admit }, () => {
+      // A lazy file that did not come is asked for again (D189).
+      me.files.missed.clear();
+      return me.peer.call(row, params, sending);
+    });
     try {
       const { status, items = [] } = await sent.result;
       return { status, items };

@@ -290,6 +290,20 @@ Before your entry runs, the frame's bootstrap gives the worker its world:
 - `self.playground.starting(promise)` holds readiness, if your loader finishes
   asynchronously.
 
+**A large file that few programs need** (a part of the standard library, a macro's compiler) can come
+later: list it as `{ "path": "lib/net.pack", "lazy": true }` in `source.json`, and leave the worker's
+`fetch("lib/net.pack")` where it is needed. The page downloads it at the first `fetch`, once, and
+shows that. Run's label no longer counts it.
+
+- Find out what the program needs before a compiler that reads synchronously starts, from its
+  imports, say.
+- Keep no promise that was rejected, as in a cache of loaded files: the reader's next run should ask again.
+- `importScripts`, `playground.url` and `new Worker` need the file there: `await fetch(path)` first.
+- `paidia check` prints what is downloaded at the start and what is lazy, and gives a worker a lazy file only
+  when it asks. The echo package (`packages/conformance/fixtures/echo/server.js`) has a small one.
+
+[protocol.md](protocol.md#31-the-workers-world) has the rest (§3.1, "Lazy files").
+
 `self.location` is a `blob:` URL. Never build a file's URL from it.
 
 ## 4. A grammar
@@ -813,5 +827,6 @@ engines directory) or `--remote <url>` (with `--secret-file`).
       `.svg`, `.txt`, `.map`) when that saves 10 %, and the host decodes it, so the worker reads
       the original bytes. Data gzip barely shrinks is left alone.
       To keep a file as it is, give it one of those extensions.
+- [ ] A file of some MB that most programs do without is `lazy` ("Your files").
 - [ ] Every file's licence is compatible with the sites that will serve it, and `license` in
       `source.json` names each licence a file of the package is under.

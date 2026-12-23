@@ -27,7 +27,9 @@ export function startNodeWorker(dir: string, variant: Variant): NodeWorker {
   const worker = new Worker(new URL(`./node-worker${extension}`, import.meta.url), {
     workerData: {
       dir,
-      files: variant.files.map((f) => f.path),
+      files: variant.files.filter((f) => !f.lazy).map((f) => f.path),
+      // Read when the worker asks, as a page fetches them (D189).
+      lazy: variant.files.filter((f) => f.lazy).map((f) => f.path),
       // A file stored in parts is joined from them, and an encoded one decoded, as the engine does.
       parts: Object.fromEntries(
         variant.files.flatMap((f) => (f.parts ? [[f.path, f.parts.map((p) => p.path)]] : [])),
@@ -124,8 +126,8 @@ export interface NodeLauncher extends Launcher {
 export function nodeLauncher(dir: string, manifest: Manifest): NodeLauncher {
   const ending = new Set<Promise<void>>();
   return {
-    start(id, entry, _module, files): Launched {
-      const paths = Object.keys(files);
+    start(id, entry, _module, files, { lazy } = {}): Launched {
+      const paths = [...Object.keys(files), ...(lazy?.paths ?? [])];
       const variant = manifest.workers
         .flatMap((w) => w.variants)
         .find(

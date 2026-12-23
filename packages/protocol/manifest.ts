@@ -161,7 +161,7 @@ export const fileEntry = refine(
     /**
      * The host fetches, checks and hands the file over when the worker first
      * asks for it, not at start (an interface pack a compiler reads on
-     * demand). A host that does not know `lazy` loads it at start.
+     * demand; D189). A host that does not know `lazy` loads it at start.
      */
     lazy: optional(boolean()),
   }),
@@ -228,6 +228,8 @@ export const variant = refine(
       return `entry ${v.entry} is stored in parts; a worker's script must be whole`;
     if (v.files.some((f) => f.path === v.entry && f.encoding))
       return `entry ${v.entry} is encoded; a worker's script must be stored as it is`;
+    if (v.files.some((f) => f.path === v.entry && f.lazy))
+      return `entry ${v.entry} is lazy; a worker's script must be there at the start`;
     return undefined;
   },
 );

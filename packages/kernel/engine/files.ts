@@ -6,6 +6,8 @@
  * - **Once each.** A piece two files share, and a file two workers list, are fetched once, by hash.
  * - **Ahead of a start** (D175). What the page fetched before the first start is taken from there
  *   (`./ahead.ts`), the piece on its way included; the start fetches the rest.
+ * - **A lazy file, when its worker asks** (D189). No start fetches it; `./lazy.ts` brings it by the same
+ *   way, so it is fetched once for the engine's workers and every restart.
  */
 
 import { decodeBlob } from "../../data/encoding.ts";
@@ -48,6 +50,8 @@ export class FilesState {
   readonly listeners = new Set<() => void>();
   /** What the page fetched ahead of the first start (D175). */
   ahead: Ahead | undefined;
+  /** The lazy files that did not come, each with why and when (D189): not asked for again at once. */
+  readonly missed = new Map<string, { readonly error: unknown; readonly at: number }>();
 }
 
 /** What a ready state says of the variant beside its index: why it is not the first, and what was passed over. */
@@ -63,12 +67,16 @@ export function fallbackFields(me: EngineParts): {
   };
 }
 
+/** What tells a file by what is stored: two entries with the same key are one Blob. */
+export const keyOf = (f: FileEntry): string =>
+  `${f.encoding ?? ""}:${f.decoded ?? ""}:${extensionOf(f.path)}:${storedPieces(f)
+    .map((p) => p.hash)
+    .join(",")}`;
+
 /**
- * The files of the variant at `index` for the `wanted` workers that run here, `{}` for the
- * others (they run on the remote, which holds the package, or are not wanted). Each stored
- * piece is fetched once, by hash, whichever file or worker lists it, and a file already
- * fetched for another worker is not fetched again (D113). One on its way for a start that ended
- * is waited for. With `report` the state says that they load.
+ * The files of the variant at `index` for the `wanted` workers that run here, but for the lazy ones
+ * (D189), and `{}` for the others (they run on the remote, which holds the package, or are not
+ * wanted). With `report` the state says that they load.
  */
 export async function fetchFiles(
   me: EngineParts,
@@ -77,19 +85,35 @@ export async function fetchFiles(
   wanted: number[],
   report: boolean,
 ): Promise<Record<string, Blob>[]> {
-  const variants = variantsAt(me.engine.manifest, index).map((v, i) =>
-    wanted.includes(i) && !placement[i] ? v : undefined,
+  const files = variantsAt(me.engine.manifest, index).map((v, i) =>
+    v && wanted.includes(i) && !placement[i] ? v.files.filter((f) => !f.lazy) : [],
   );
-  const key = (f: FileEntry) =>
-    `${f.encoding ?? ""}:${f.decoded ?? ""}:${extensionOf(f.path)}:${storedPieces(f)
-      .map((p) => p.hash)
-      .join(",")}`;
+  me.files.ahead?.end(index);
+  const blobs = bring(me, files.flat(), report);
+  return Promise.all(
+    files.map(async (its) => {
+      const entries = its.map(async (f) => [f.path, await blobs(f)] as const);
+      return Object.fromEntries(await Promise.all(entries));
+    }),
+  );
+}
+
+/**
+ * Fetches those of `files` that are not here; returns what gives the Blob of each. Each stored
+ * piece is fetched once, by hash, whichever file or worker lists it, and a file already
+ * fetched for another worker is not fetched again (D113). One on its way for a start that ended
+ * is waited for. With `report` the state says that they load.
+ */
+export function bring(
+  me: EngineParts,
+  files: readonly FileEntry[],
+  report = false,
+): (file: FileEntry) => Promise<Blob> {
   const todo = new Map<string, FileEntry>();
-  for (const v of variants)
-    for (const f of v?.files ?? []) {
-      const k = key(f);
-      if (!me.files.fileBlobs.has(k) && !todo.has(k)) todo.set(k, f);
-    }
+  for (const f of files) {
+    const k = keyOf(f);
+    if (!me.files.fileBlobs.has(k) && !todo.has(k)) todo.set(k, f);
+  }
   const doFetch = me.options.fetch ?? ((url: URL) => fetch(url));
   // The pieces of the files still to fetch, each once.
   const pieces = new Map<string, Promise<ArrayBuffer | Blob>>();
@@ -104,9 +128,8 @@ export async function fetchFiles(
   const moved = () => {
     for (const h of [...me.files.listeners]) h();
   };
-  if (report && variants.some((v) => v?.files.some((f) => arriving.has(key(f))))) tell();
+  if (report && files.some((f) => arriving.has(keyOf(f)))) tell();
   else if (todo.size > 0) moved();
-  me.files.ahead?.end(index);
   const piece = (file: FileEntry, part: Piece): Promise<ArrayBuffer | Blob> => {
     let pending = pieces.get(part.hash);
     if (!pending) {
@@ -134,17 +157,9 @@ export async function fetchFiles(
       if (me.files.fileBlobs.get(k) === made) me.files.fileBlobs.delete(k);
     });
   }
-  return Promise.all(
-    variants.map(async (variant) => {
-      if (!variant) return {};
-      const entries = await Promise.all(
-        variant.files.map(
-          async (file) => [file.path, await me.files.fileBlobs.get(key(file))] as const,
-        ),
-      );
-      return Object.fromEntries(entries) as Record<string, Blob>;
-    }),
-  );
+  // Taken now: one that fails leaves `fileBlobs`, and rejects for whoever waits for it.
+  const blobs = new Map(files.map((f) => [f, me.files.fileBlobs.get(keyOf(f)) as Promise<Blob>]));
+  return (file) => blobs.get(file) as Promise<Blob>;
 }
 
 /**

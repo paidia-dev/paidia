@@ -1,7 +1,7 @@
 /**
  * The world a package's worker runs in (docs/protocol.md §3.1), installed
- * before its entry: `fetch` of its own files and nothing else, `importScripts`
- * of its own scripts, `self.playground.{files,url,starting}`, its first
+ * before its entry: `fetch` of its own files and nothing else, a lazy one once
+ * it is asked for (docs/plan.md D189), `importScripts` of its own scripts, `self.playground.{files,url,starting}`, its first
  * messages kept until it listens, and, in the sandbox frame, the frame's
  * compiled WebAssembly for the package's files (docs/plan.md D161); where
  * workers share memory, what an Emscripten `-pthread` build starts its threads
@@ -58,8 +58,13 @@ export interface WorldScope {
 }
 
 export interface WorldOptions {
-  /** The package's files, by path. */
+  /** The package's files, by path; a lazy one from when it came. */
   files: Map<string, Blob>;
+  /**
+   * The files that come when the worker first fetches them (D189): their paths, and what gets
+   * one. `get` rejects with why it did not come; the next `fetch` asks again.
+   */
+  lazy?: { readonly paths: readonly string[]; get(path: string): Promise<Blob> };
   /** A URL a loader may fetch or import for a file: a blob: URL in the browser. */
   url(path: string): string;
   /** The platform's own importScripts, for URLs from `url`. */
@@ -114,6 +119,38 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
   };
   const byUrl = new Map<string, string>();
   for (const path of files.keys()) byUrl.set(urlOf(path), path);
+  /** The sizes of the files that are here: only bytes of one are asked of the frame (below). */
+  const sizes = new Set([...files.values()].map((blob) => blob.size));
+
+  const lazy = new Set(options.lazy?.paths);
+  /** The lazy files on their way: whoever asks for one meanwhile waits for the same. */
+  const coming = new Map<string, Promise<Blob>>();
+  const come = (path: string): Promise<Blob> => {
+    let file = coming.get(path);
+    if (file === undefined) {
+      file = (options.lazy as NonNullable<WorldOptions["lazy"]>).get(path).then(
+        (blob) => {
+          coming.delete(path);
+          files.set(path, blob);
+          sizes.add(blob.size);
+          byUrl.set(urlOf(path), path);
+          return blob;
+        },
+        (error: unknown) => {
+          coming.delete(path);
+          // As a request that failed: the platform's `fetch` rejects with a TypeError.
+          throw new TypeError(error instanceof Error ? error.message : String(error));
+        },
+      );
+      coming.set(path, file);
+    }
+    return file;
+  };
+  /** What a file that is not here is not good for: `use` cannot wait for it. */
+  const notHere = (use: string, path: string) =>
+    new TypeError(
+      `${use}: ${path} is a lazy file, which is there once \`fetch("${path}")\` resolved`,
+    );
 
   /** A package path for whatever the worker asked for, or undefined. */
   const resolve = (input: unknown): string | undefined => {
@@ -128,7 +165,7 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     const known = byUrl.get(raw);
     if (known !== undefined) return known;
     const path = raw.replace(/^\.\//, "");
-    return files.has(path) ? path : undefined;
+    return files.has(path) || lazy.has(path) ? path : undefined;
   };
 
   const types: Record<string, string> = {
@@ -168,10 +205,16 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
     }
   };
 
+  const answer = (path: string, blob: Blob): Response => {
+    const type = types[path.slice(path.lastIndexOf(".") + 1)] ?? "application/octet-stream";
+    const response = new Made(blob, { headers: { "Content-Type": type } });
+    held.set(response, path);
+    return response;
+  };
+
   scope.fetch = (input: unknown, init?: unknown) => {
     const path = resolve(input);
-    const blob = path === undefined ? undefined : files.get(path);
-    if (path === undefined || blob === undefined) {
+    if (path === undefined) {
       const href = remote(input);
       if (href !== undefined) {
         // No cookies, no referrer, whatever the program asked: the origin gets the request alone.
@@ -186,10 +229,10 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
       options.refused(String(input instanceof URL ? input.href : input));
       return Promise.reject(new TypeError("a playground's worker fetches only its own files"));
     }
-    const type = types[path.slice(path.lastIndexOf(".") + 1)] ?? "application/octet-stream";
-    const response = new Made(blob, { headers: { "Content-Type": type } });
-    held.set(response, path);
-    return Promise.resolve(response);
+    const blob = files.get(path);
+    return blob === undefined
+      ? come(path).then((file) => answer(path, file))
+      : Promise.resolve(answer(path, blob));
   };
 
   const platformImport = options.importScripts;
@@ -201,15 +244,19 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
           options.refused(r);
           throw new TypeError(`importScripts: ${r} is not one of the package's files`);
         }
+        if (!files.has(path)) throw notHere("importScripts", path);
         platformImport(urlOf(path));
       }
     };
   }
 
   scope.playground = Object.freeze({
-    files: Object.freeze([...files.keys()]),
+    files: Object.freeze([...files.keys(), ...lazy]),
     url: (path: string) => {
-      if (!files.has(path)) throw new TypeError(`${path} is not one of the package's files`);
+      if (!files.has(path)) {
+        if (lazy.has(path)) throw notHere("playground.url", path);
+        throw new TypeError(`${path} is not one of the package's files`);
+      }
       return urlOf(path);
     },
     starting: (promise: PromiseLike<unknown>) => {
@@ -261,6 +308,7 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
       construct(target, args, newTarget) {
         const [input, given] = args as [unknown, WorkerOptions | undefined];
         const path = resolve(input);
+        if (path !== undefined && !files.has(path)) throw notHere("new Worker", path);
         const url = path === undefined ? String(input) : urlOf(path);
         // Only a `blob:` URL: the frame's policy refuses any other, as it did.
         const booted = given?.type === "module" && url.startsWith("blob:");
@@ -317,7 +365,6 @@ export function installWorld(scope: WorldScope, options: WorldOptions): () => Pr
         },
       });
     }
-    const sizes = new Set([...files.values()].map((blob) => blob.size));
     /** The options as the platform reads them (a WebIDL dictionary); throws where it would. */
     const read = (given: unknown): CompileOptions | undefined => {
       if (given === undefined || given === null) return undefined;

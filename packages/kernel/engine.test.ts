@@ -82,7 +82,7 @@ function launcher(server: () => Server, unavailable: string[] = [], failStarts: 
   const make = (policy: string): Launcher => {
     log.push(`open ${policy}`);
     return {
-      start(id, entry, _module, files, interrupt) {
+      start(id, entry, _module, files, { interrupt } = {}) {
         const word = interrupt ? " with an interrupt word" : "";
         log.push(`start ${id} ${entry} ${Object.keys(files).join(",")}${word}`);
         const [host, worker] = pair();

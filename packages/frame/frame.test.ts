@@ -152,7 +152,13 @@ function connectedFrame(policy: string) {
     });
   let asked = 0;
   /** What the frame told the page. */
-  const heard: { type: string; worker: string; message?: string; messages?: string[] }[] = [];
+  const heard: {
+    type: string;
+    worker: string;
+    message?: string;
+    messages?: string[];
+    path?: string;
+  }[] = [];
   page.port1.onmessage = (event: MessageEvent) => heard.push(event.data);
   return {
     heard,
@@ -248,6 +254,42 @@ describe("the frame's compiled WebAssembly (D161)", () => {
     expect(await frame.ask(boot.control, answerWasm(42))).toBeNull();
     expect(await frame.ask(boot.control, "answer.wasm")).toBeNull();
     expect(compile).not.toHaveBeenCalled();
+  });
+});
+
+describe("a worker's lazy files (D189)", () => {
+  it("asks the page for one the worker's start named, once until it answers, and for nothing else", async () => {
+    const frame = connectedFrame(WASM_POLICY);
+    const lazy = ["std.wasm", "late.txt"];
+    const { control } = await frame.start("one", { "worker.js": new Uint8Array() }, { lazy });
+    await frame.start("two", { "worker.js": new Uint8Array() }, { lazy: ["theirs.txt"] });
+    /** The bootstrap's own words, and what it hears. */
+    const answers: { type: string; path: string; file?: Blob; message?: string }[] = [];
+    control.onmessage = (event: MessageEvent) => {
+      if (event.data.type === "file") answers.push(event.data);
+    };
+    const ask = (...paths: unknown[]) => {
+      for (const path of paths) control.postMessage({ type: "file", path });
+    };
+    const wanted = () => frame.heard.filter((m) => m.type === "wants").map((m) => m.path);
+    ask("theirs.txt", "worker.js", "none.txt", "../std.wasm", "https://p.invalid/std.wasm", 7);
+    control.postMessage({ type: "file", path: "late.txt", url: "https://p.invalid/" });
+    ask("std.wasm", "std.wasm", "late.txt");
+    await vi.waitFor(() => expect(wanted()).toEqual(["std.wasm", "late.txt"]));
+
+    // The page's answer goes to the worker that asked; one nobody waits for goes nowhere.
+    const file = new Blob([answerWasm(42)]);
+    frame.tell({ type: "file", worker: "one", path: "none.txt", file });
+    frame.tell({ type: "no-file", worker: "one", path: "late.txt", message: "HTTP 500" });
+    frame.tell({ type: "file", worker: "one", path: "std.wasm", file });
+    frame.tell({ type: "file", worker: "one", path: "std.wasm", file });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    expect(answers[0]).toEqual({ type: "file", path: "late.txt", message: "HTTP 500" });
+    expect(answers[1]).toMatchObject({ path: "std.wasm", file: { size: 39 } });
+    // It is a file of the worker's now: the frame compiles it. One that failed may be asked for again.
+    expect(answerOf(await frame.ask(control, "std.wasm"))).toBe(42);
+    ask("std.wasm", "late.txt");
+    await vi.waitFor(() => expect(wanted()).toEqual(["std.wasm", "late.txt", "late.txt"]));
   });
 });
 

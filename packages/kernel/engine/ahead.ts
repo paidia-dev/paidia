@@ -137,7 +137,10 @@ export class Ahead {
     freed();
   }
 
-  /** The stored pieces of the variant at `index`, by hash: every worker's, or the `wanted` ones'. */
+  /**
+   * The stored pieces a start of the variant at `index` fetches, by hash: every worker's, or the
+   * `wanted` ones'. A lazy file comes when its worker asks, never ahead (D189).
+   */
   #pieces(
     index: number,
     wanted?: readonly number[],
@@ -145,7 +148,7 @@ export class Ahead {
     const pieces = new Map<string, { file: FileEntry; piece: Piece }>();
     for (const [i, variant] of variantsAt(this.#from.manifest, index).entries())
       if (variant && (wanted?.includes(i) ?? true))
-        for (const file of variant.files)
+        for (const file of variant.files.filter((f) => !f.lazy))
           for (const piece of piecesOf(file)) pieces.set(piece.hash, { file, piece });
     return pieces;
   }

@@ -236,7 +236,9 @@ export function indexEntry(manifest: Manifest, path: string): IndexPackage {
       probes: [...new Set(chosen.flatMap((v) => v?.probes ?? []))],
       bytes: all.bytes,
       runBytes: all.runBytes,
-      roles: Object.fromEntries(served.map((role) => [role, roleBytes(manifest, i, [role]).bytes])),
+      roles: Object.fromEntries(
+        served.map((role) => [role, roleBytes(manifest, i, [role]).runBytes]),
+      ),
     };
   });
   return {

@@ -305,7 +305,7 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
    * empty directory under `/frames/`. `fits`: a fetch with an `integrity` gets the file, else the
    * browser's refusal.
    */
-  const serveAt = (options: { bare?: boolean; fits: boolean }) =>
+  const serveAt = (options: { bare?: boolean; fits: boolean }, manifest = manifestText) =>
     vi.stubGlobal("fetch", async (url: URL, init?: RequestInit) => {
       if (init?.integrity !== undefined && !options.fits) throw new TypeError("integrity mismatch");
       if (url.pathname === "/frames/index.json") return Response.json({ ...index(), packages: [] });
@@ -314,10 +314,10 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
         const [toy] = listed.packages;
         return Response.json({
           ...listed,
-          packages: [{ ...toy, ...(options.bare ? {} : { hash: sha(manifestText) }) }],
+          packages: [{ ...toy, ...(options.bare ? {} : { hash: sha(manifest) }) }],
         });
       }
-      if (url.pathname.endsWith("manifest.json")) return new Response(manifestText);
+      if (url.pathname.endsWith("manifest.json")) return new Response(manifest);
       if (url.pathname.includes("/blobs/")) return new Response(workerFile);
       return new Response("no", { status: 404 });
     });
@@ -448,6 +448,24 @@ describe("a package under a pin (D51, D88, D109 row 19)", () => {
       { indices: [1], said: "single" },
       { indices: [0, 1], said: "auto" },
     ]);
+  });
+
+  it("fetches a foreign package's lazy files with its others, and counts them in its size (D189)", async () => {
+    const { registry, pinned } = await page();
+    pinned();
+    const own = `"files":[`;
+    const lazy = JSON.stringify({ path: "l", hash: sha("l"), bytes: 5, compressed: 5, lazy: true });
+    serveAt({ fits: true }, manifestText.replace(own, `${own}${lazy},`));
+    for (const [dir, provenance, bytes] of [
+      ["pg", "site", 1],
+      ["other", "foreign", 6],
+    ] as const) {
+      const language = await registry(`https://pin.test/${dir}/`).language("toy");
+      expect(language.provenance).toBe(provenance);
+      expect(language.engine.downloadOf(["outputs"]).bytes).toBe(bytes);
+      const files = language.engine.manifest.workers[0]?.variants[0]?.files ?? [];
+      expect(files.some((f) => f.lazy)).toBe(provenance === "site");
+    }
   });
 
   it("starts no engine from a read made before configure() pinned the directory, unless the pin fits", async () => {

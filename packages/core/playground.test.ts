@@ -2360,8 +2360,12 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     });
     come();
     await vi.waitFor(() => expect(pg.state.server).toBe("ready"));
-    // Of other files (another playground's, on the same engine) this one says nothing.
+    // Of other files (another playground's, on the same engine) this one says nothing; of a lazy one
+    // that its server waits for, it does (D189).
     expect(pg.state.progress).toBeUndefined();
+    Object.assign(engine, { arriving: { loaded: 50, total: 200, waiting: ["lsp"] } });
+    pg.update({ wrap: true });
+    expect(pg.state.progress).toEqual({ loaded: 50, total: 200 });
   });
 
   it("focus before the first Run starts nothing; that Run brings the server too, and does not wait for it", async () => {

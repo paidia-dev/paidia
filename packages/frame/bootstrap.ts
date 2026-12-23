@@ -25,12 +25,18 @@
  * port: `module` with a number, the compile options, and either the file's
  * path or bytes that may be one (transferred). The frame answers `module`
  * with the number, its Module or `null`, and the bytes given back.
+ *
+ * A lazy file (docs/plan.md D189) is asked for there too, by its path alone, once
+ * while it is on its way: `file` with the path. The frame answers `file` with the
+ * path and the Blob, or with a `message` that says why it did not come.
  */
 import type { installWorld as InstallWorld } from "./world.ts";
 
 export interface Boot {
   type: "boot";
   files: Record<string, Blob>;
+  /** The paths of the files that come once they are asked for (D189). */
+  lazy?: readonly string[];
   entry: string;
   module: boolean;
   control: MessagePort;
@@ -75,19 +81,32 @@ export function bootstrap(install: typeof InstallWorld): void {
     type Answer = { module?: WebAssembly.Module; bytes?: ArrayBuffer };
     const answers = new Map<number, (answer: Answer) => void>();
     const Module = (boot as Boot).compiles ? WebAssembly.Module : undefined;
-    if (Module)
+    // The lazy files on their way, by path (D189): the world asks for each once at a time.
+    const { lazy = [] } = boot as Boot;
+    const coming = new Map<string, { come(file: Blob): void; not(why: Error): void }>();
+    if (Module || lazy.length > 0)
       control.onmessage = (event: MessageEvent) => {
         const said = (dataOf === undefined ? undefined : apply(dataOf, event, [])) as {
           type?: unknown;
           id?: unknown;
           module?: unknown;
           bytes?: unknown;
+          path?: unknown;
+          file?: unknown;
+          message?: unknown;
         };
+        if (said?.type === "file") {
+          const asker = coming.get(said.path as string);
+          coming.delete(said.path as string);
+          if (said.file instanceof Blob) asker?.come(said.file);
+          else asker?.not(new Error(String(said.message)));
+          return;
+        }
         const answer = typeof said?.id === "number" ? answers.get(said.id) : undefined;
         if (said?.type !== "module" || answer === undefined) return;
         answers.delete(said.id as number);
         answer({
-          ...(said.module instanceof Module ? { module: said.module } : {}),
+          ...(Module && said.module instanceof Module ? { module: said.module } : {}),
           ...(said.bytes instanceof ArrayBuffer ? { bytes: said.bytes } : {}),
         });
       };
@@ -104,6 +123,11 @@ export function bootstrap(install: typeof InstallWorld): void {
       );
       return answer;
     };
+    const get = (path: string) =>
+      new Promise<Blob>((come, not) => {
+        coming.set(path, { come, not });
+        post({ type: "file", path }, []);
+      });
 
     /**
      * The classic worker that stands for a module worker: it keeps the messages that come while the
@@ -136,6 +160,7 @@ export function bootstrap(install: typeof InstallWorld): void {
     const native = scope.importScripts?.bind(scope);
     const started = install(scope, {
       files,
+      ...(lazy.length > 0 ? { lazy: { paths: lazy, get } } : {}),
       network: (boot as Boot).network ?? [],
       ...(Module ? { compiled } : {}),
       ...(shares ? { threads: bootModule } : {}),

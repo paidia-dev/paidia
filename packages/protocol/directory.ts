@@ -64,11 +64,11 @@ export const indexPackage = object({
       probes: array(string()),
       /** The compressed size of every file of the variant, a file two workers list counted once (D113). */
       bytes: number({ integer: true, minimum: 0 }),
-      /** The part of it fetched before the first Run: the files not marked `lazy`. */
+      /** The part of it fetched before the first Run: the files not marked `lazy`. The rest comes when a program needs it (D189). */
       runBytes: number({ integer: true, minimum: 0 }),
       /**
-       * What each role downloads (D113), by the roles some worker serves: the compressed size of
-       * the files of the workers that role needs, each file once. A package whose one worker
+       * What each role downloads at its start (D113), by the roles some worker serves: the
+       * compressed size of the files of the workers that role needs, each once and no `lazy` one. A package whose one worker
        * serves both roles names the same number twice. An index built before D113 has none.
        */
       roles: optional(

@@ -189,7 +189,8 @@ export function firstPlacement(
 
 /**
  * What the reader downloads for `roles` (D113): the workers that run here only, each file counted
- * once. Run's label says the `outputs` role's, or both when the editor has a server. With no
+ * once, and no lazy one, which comes only if a program needs it (D189). Run's label says the
+ * `outputs` role's, or both when the editor has a server. With no
  * variant that runs here, nothing. The files of a worker that the page fetched `ahead` (D175) are
  * not counted, nor those that another worker shares with it.
  */
@@ -205,7 +206,7 @@ export function downloadOf(
   const wanted = workersFor(manifest, roles).filter((i) => variants[i] && !placement[i]);
   const local = wanted.flatMap((i) => variants[i] ?? []);
   const bytesOf = (some: (worker: number) => boolean) =>
-    roleBytes(manifest, variant, roles, (i) => !wanted.includes(i) || !some(i)).bytes;
+    roleBytes(manifest, variant, roles, (i) => !wanted.includes(i) || !some(i)).runBytes;
   return {
     variant,
     runtime: local.length === 0 ? "remote" : local.map((v) => v.runtime).join("+"),

@@ -405,6 +405,39 @@ describe("what the peer sends", () => {
     expect(stuck).toHaveBeenCalledTimes(1);
   });
 
+  it("counts no time while the worker waits for a file of its own, but a stopped run's (D189)", async () => {
+    const { peer } = rig();
+    const stuck = vi.fn();
+    const stop = new AbortController();
+    const hover = { textDocument: { uri }, position: { line: 0, character: 0 } };
+    const other = peer.call(METHOD.hover, hover, { timeoutMs: 100 });
+    const slow = expect(other.result).rejects.toThrow(Timeout);
+    const waits = peer.call(METHOD.produce, run, { timeoutMs: 100, stuck, signal: stop.signal });
+    waits.result.catch(() => {});
+    vi.advanceTimersByTime(60);
+    const came = [peer.wait(["outputs"]), peer.wait(["outputs"])] as const;
+    // One sent meanwhile stands still too; a request to another worker does not.
+    const later = peer.call(METHOD.reset, undefined, { timeoutMs: 30 });
+    vi.advanceTimersByTime(5000);
+    await slow;
+    came[0]();
+    vi.advanceTimersByTime(5000);
+    came[1]();
+    vi.advanceTimersByTime(29);
+    peer.receive(success(later.id, null));
+    vi.advanceTimersByTime(10 + GRACE_MS);
+    expect(stuck).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(stuck).toHaveBeenCalledTimes(1);
+
+    const stopped = peer.call(METHOD.produce, run, { stuck, signal: stop.signal });
+    stopped.result.catch(() => {});
+    peer.wait(["outputs"]);
+    stop.abort();
+    vi.advanceTimersByTime(STOP_MS);
+    expect(stuck).toHaveBeenCalledTimes(2);
+  });
+
   it("counts what a cancelled request prints, and stops its worker past the bound (D133)", async () => {
     const { peer, says } = rig();
     const stuck = vi.fn();

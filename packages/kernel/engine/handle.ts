@@ -35,7 +35,7 @@ import {
   type Role,
 } from "../../protocol/index.ts";
 import { freezeSandbox } from "../config.ts";
-import type { Asking, Engine, EngineState } from "../engine.ts";
+import type { Arriving, Asking, Engine, EngineState } from "../engine.ts";
 import type { Ahead, Prepared } from "./ahead.ts";
 import { DocumentsState, trackDocument } from "./documents.ts";
 import type { Early } from "./early.ts";
@@ -176,7 +176,7 @@ export class EngineHandle {
   }
 
   /** The files on their way (`Engine.arriving`); those that come ahead of a start are not told (D175). */
-  get arriving(): { loaded: number; total: number } | undefined {
+  get arriving(): Arriving | undefined {
     return this.#engine?.arriving;
   }
 

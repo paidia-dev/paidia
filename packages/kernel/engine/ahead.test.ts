@@ -17,7 +17,10 @@ const piece = (name: string, bytes = name.length) => ({
   compressed: bytes,
 });
 
-/** A package whose first variant's two workers share a file; the second worker's other one is in parts. */
+/**
+ * A package whose first variant's two workers share a file; the second worker's other one is in parts.
+ * The first worker's lazy one is never fetched ahead (D189).
+ */
 const manifest = (id: string, bytes?: number): Manifest => ({
   manifest: 1,
   id,
@@ -34,7 +37,11 @@ const manifest = (id: string, bytes?: number): Manifest => ({
         {
           runtime: "wasm",
           entry: `${id}-run`,
-          files: [piece(`${id}-run`, bytes), piece(`${id}-both`)],
+          files: [
+            piece(`${id}-run`, bytes),
+            { ...piece(`${id}-lazy`), lazy: true },
+            piece(`${id}-both`),
+          ],
           policy: "wasm",
         },
         { runtime: "js", entry: `${id}-js`, files: [piece(`${id}-js`)], policy: "eval" },

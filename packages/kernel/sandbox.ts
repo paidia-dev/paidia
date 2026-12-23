@@ -34,19 +34,37 @@ export interface Launched {
   stop(): void;
 }
 
+/** The files of a worker that come when it first asks for them (D189). */
+export interface LazyFiles {
+  /** Their paths: all it may ask for. */
+  readonly paths: readonly string[];
+  /** The file at one of `paths`; rejects with why it did not come. */
+  get(path: string): Promise<Blob>;
+}
+
+/** What a start may say beside the worker's script and its files. */
+export interface StartOptions {
+  /** The worker reads an interrupt word, and the frame is isolated (D165). */
+  readonly interrupt?: boolean;
+  readonly lazy?: LazyFiles;
+}
+
 export interface Launcher {
-  /** `interrupt`: the worker reads an interrupt word, and the frame is isolated (D165). */
   start(
     id: string,
     entry: string,
     module: boolean,
     files: Record<string, Blob>,
-    interrupt?: boolean,
+    options?: StartOptions,
   ): Launched;
   close(): void;
 }
 
 export class FrameError extends Error {}
+
+/** Why a file did not come, as the frame takes a text. */
+const whyNot = (error: unknown): string =>
+  (error instanceof Error ? error.message : String(error)).slice(0, 2000);
 
 /** How many refused requests a launched worker remembers. */
 const MAX_REFUSED = 100;
@@ -216,6 +234,8 @@ async function openFrameOnce(
     unavailable(message: string): void;
     failed(message: string): void;
     refused: string[];
+    /** The worker asks for the file at `path`. */
+    wants(path: string): void;
   }
   const workers = new Map<string, Running>();
 
@@ -248,11 +268,14 @@ async function openFrameOnce(
         // A worker can repeat a refused request without end: keep the first few.
         if (worker.refused.length < MAX_REFUSED) worker.refused.push(message.what.slice(0, 500));
         break;
+      case "wants":
+        worker.wants(message.path);
+        break;
     }
   };
 
   return {
-    start(id, entry, module, files, interrupt = false) {
+    start(id, entry, module, files, { interrupt = false, lazy } = {}) {
       const listeners = new Listeners();
       const refused: string[] = [];
       const failedHandlers: ((message: string) => void)[] = [];
@@ -261,6 +284,11 @@ async function openFrameOnce(
         settle = { resolve, reject };
       });
       ready.catch(() => {});
+      /**
+       * The lazy files on their way to the frame, each asked for once meanwhile. The frame holds to the
+       * worker's list too, and the page takes no word for it.
+       */
+      const coming = new Set<string>();
       const running: Running = {
         listeners,
         refused,
@@ -269,10 +297,29 @@ async function openFrameOnce(
         failed: (m) => {
           for (const h of failedHandlers) h(m);
         },
+        wants: (path) => {
+          if (!lazy?.paths.includes(path) || coming.has(path)) return;
+          coming.add(path);
+          const answer = (said: object) => {
+            coming.delete(path);
+            if (workers.get(id) === running) port.postMessage({ worker: id, path, ...said });
+          };
+          lazy.get(path).then(
+            (file) => answer({ type: "file", file }),
+            (error: unknown) => answer({ type: "no-file", message: whyNot(error) }),
+          );
+        },
       };
       workers.set(id, running);
-      const start = { type: "start", worker: id, entry, module, files };
-      port.postMessage(interrupt ? { ...start, interrupt } : start);
+      port.postMessage({
+        type: "start",
+        worker: id,
+        entry,
+        module,
+        files,
+        ...(lazy ? { lazy: [...lazy.paths] } : {}),
+        ...(interrupt ? { interrupt } : {}),
+      });
       return {
         channel: {
           send: (message) => port.postMessage({ type: "send", worker: id, message }),

@@ -60,7 +60,7 @@ import type { Autorun } from "../sandbox/switch.ts";
 import type { VariantOption } from "../data/variant.ts";
 import { checkVariant, chooseRemote, defaultBase } from "./config.ts";
 import { nameHost, startReader } from "./reader.ts";
-import type { Asking, EngineState } from "./engine.ts";
+import type { Arriving, Asking, EngineState } from "./engine.ts";
 import { type Allowed, allowedBy } from "./engine/requirements.ts";
 import { naming } from "./negotiation.ts";
 import {
@@ -227,13 +227,13 @@ export interface Connection extends Calls, Handshake {
    */
   preload(stage: PreloadStage, roles: readonly Role[], there: () => boolean): Promise<Prepared>;
   /**
-   * The engine's files on their way, as stored bytes: what came, of what was asked for. For a role
-   * that joins while the engine is ready (D178); `state` says it of a first start.
+   * The engine's files on their way while it is ready: for a role that joins (D178), or lazy ones,
+   * with the roles whose workers wait for one (D189); `state` says it of a first start.
    */
-  readonly arriving: Readonly<{ loaded: number; total: number }> | undefined;
+  readonly arriving: Arriving | undefined;
   /**
    * `handler` is called when `package.downloadOf` or `arriving` changed though the state did not:
-   * files came ahead of a start, or for a role that joins.
+   * files came ahead of a start, for a role that joins, or because a worker asked for one.
    */
   onDownload(handler: () => void): () => void;
   /**

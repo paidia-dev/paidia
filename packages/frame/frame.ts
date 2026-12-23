@@ -29,6 +29,9 @@
  *   and keeps each Module under the sha256 of its bytes for as long as the
  *   frame lives (docs/plan.md D161): a worker started again compiles nothing
  *   twice. One frame serves one engine (D113), so no package reaches another's.
+ * - It passes a worker's request for a lazy file on to the page (docs/plan.md D189): only for a path
+ *   that the worker's start named as lazy, once until the page answers, and never again once the
+ *   file came.
  */
 import { linesIn } from "../protocol/items.ts";
 import { isResponse } from "../protocol/jsonrpc.ts";
@@ -64,6 +67,12 @@ const WORKER_SOURCE = `"use strict";\n(${bootstrap.toString()})(${installWorld.t
 
 /** A request's number on a worker's control port: its bootstrap counts them. */
 const askId = number({ integer: true, minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+
+/** A request for one of the worker's lazy files (D189), by its path. */
+const fileAsk = object(
+  { type: literal("file"), path: string({ maxLength: 4096 }) },
+  { strict: true },
+);
 
 /** Any request for a Module: each is answered, with `null` when the frame cannot serve it. */
 const moduleAsk = object({ type: literal("module"), id: askId });
@@ -157,12 +166,16 @@ interface Compiling {
 
 interface Running {
   worker: Worker;
+  /** The frame's end of the port its bootstrap talks on. */
+  control: MessagePort;
   ready: boolean;
   url: string;
   /** The files the worker got, by path: the only bytes the frame compiles for it. */
   paths: Map<string, Blob>;
   /** The same, each once. */
   files: Blob[];
+  /** Its lazy files that did not come yet, by path: whether the page was asked for one (D189). */
+  lazy: Map<string, boolean>;
   /**
    * The files the frame compiles or compiled for it, each once per options: the options' key,
    * the Module (undefined when it did not compile), and when it is filed.
@@ -480,6 +493,7 @@ export function serve(frame: Window): void {
     entry: string,
     module: boolean,
     files: Record<string, Blob>,
+    lazy: readonly string[] = [],
     interrupt = false,
   ) => {
     stop(id);
@@ -492,12 +506,15 @@ export function serve(frame: Window): void {
       tell({ type: "unavailable", worker: id, message: String(error) });
       return;
     }
+    const { port1: control, port2 } = new MessageChannel();
     const running: Running = {
       worker,
+      control,
       ready: false,
       url,
       paths: new Map(Object.entries(files)),
       files: [...new Set(Object.values(files))],
+      lazy: new Map(lazy.map((path) => [path, false])),
       tried: new Map(),
       hashes: new Map(),
       asking: 0,
@@ -527,8 +544,7 @@ export function serve(frame: Window): void {
             ),
           );
     }
-    const control = new MessageChannel();
-    control.port1.onmessage = (event: MessageEvent) => {
+    control.onmessage = (event: MessageEvent) => {
       if (workers.get(id) !== running || floods(id, running)) return;
       const said = event.data as {
         type?: unknown;
@@ -536,8 +552,13 @@ export function serve(frame: Window): void {
         what?: unknown;
         word?: unknown;
       };
-      if (said.type === "module") void onAsk(running, event.data, control.port1);
-      else if (said.type === "interrupt") {
+      if (said.type === "module") void onAsk(running, event.data, control);
+      else if (is(fileAsk, event.data)) {
+        const { path } = event.data;
+        if (running.lazy.get(path) !== false) return;
+        running.lazy.set(path, true);
+        tell({ type: "wants", worker: id, path });
+      } else if (said.type === "interrupt") {
         if (interrupt && isWord(said.word)) running.word ??= said.word;
       } else if (said.type === "ready") {
         running.ready = true;
@@ -600,8 +621,18 @@ export function serve(frame: Window): void {
       }
     };
     worker.postMessage(
-      { type: "boot", files, entry, module, network, compiles, interrupt, control: control.port2 },
-      [control.port2],
+      {
+        type: "boot",
+        files,
+        lazy,
+        entry,
+        module,
+        network,
+        compiles,
+        interrupt,
+        control: port2,
+      },
+      [port2],
     );
   };
 
@@ -610,8 +641,23 @@ export function serve(frame: Window): void {
     if (!is(toFrame, data)) return;
     switch (data.type) {
       case "start":
-        start(data.worker, data.entry, data.module, data.files, data.interrupt);
+        start(data.worker, data.entry, data.module, data.files, data.lazy, data.interrupt);
         break;
+      case "file":
+      case "no-file": {
+        const running = workers.get(data.worker);
+        // Only what the worker waits for: one started again meanwhile asks for itself.
+        if (running?.lazy.get(data.path) !== true) break;
+        if (data.type === "no-file") running.lazy.set(data.path, false);
+        else {
+          running.lazy.delete(data.path);
+          running.paths.set(data.path, data.file);
+          running.files.push(data.file);
+        }
+        const answer = data.type === "file" ? { file: data.file } : { message: data.message };
+        running.control.postMessage({ type: "file", path: data.path, ...answer });
+        break;
+      }
       case "run": {
         const { items, lines, length } = data;
         const left = { items, lines, length, sent: 0, begun: false, idle: false, over: false };

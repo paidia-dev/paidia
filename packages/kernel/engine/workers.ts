@@ -56,6 +56,7 @@ import type { Launched, Launcher } from "../sandbox.ts";
 import { openDocuments } from "./documents.ts";
 import { fallbackFields, fetchFiles } from "./files.ts";
 import { Generation, Restarted, until } from "./generation.ts";
+import { lazyFiles } from "./lazy.ts";
 import { type EngineParts, setState } from "./parts.ts";
 import { detectUnmet, reasonOf, runsIsolated } from "./judge.ts";
 import { chooseVariant, fallbackOf, missingHere, placementOf, takenByRemote } from "./placement.ts";
@@ -432,16 +433,22 @@ async function startWorkers(
   for (const i of wanted) {
     if (mine.launched[i]) continue;
     const w = me.engine.manifest.workers[i] as Manifest["workers"][number];
+    if (placement[i]) {
+      mine.launched[i] = (me.workers.remoteLauncher as Launcher).start(w.id, "", false, {});
+      continue;
+    }
     const v = variants[i] as Variant;
-    mine.launched[i] = placement[i]
-      ? (me.workers.remoteLauncher as Launcher).start(w.id, "", false, {})
-      : (me.workers.launcher as Launcher).start(
-          w.id,
-          v.entry,
-          v.module ?? false,
-          files[i] ?? {},
-          isolated && v.features?.includes(INTERRUPT),
-        );
+    const lazy = lazyFiles(me, mine, i);
+    mine.launched[i] = (me.workers.launcher as Launcher).start(
+      w.id,
+      v.entry,
+      v.module ?? false,
+      files[i] ?? {},
+      {
+        ...(isolated && v.features?.includes(INTERRUPT) ? { interrupt: true } : {}),
+        ...(lazy ? { lazy } : {}),
+      },
+    );
   }
   const launched = wanted.map((i) => mine.launched[i] as Launched);
   const ready = launched.map((l, k) => {
@@ -584,10 +591,7 @@ function receive(me: EngineParts, message: Message, from?: Speaker, length?: num
   const clients = me.workers.listeners.size > 0;
   // A request the peer has no handler for is left to a client that may have one.
   const left = clients && isRequest(message) && !me.peer.serves(message.method);
-  if (isResponse(message) && message.id !== null) {
-    clearTimeout(me.runs.watch.get(message.id));
-    me.runs.watch.delete(message.id);
-  }
+  if (isResponse(message) && message.id !== null) me.runs.answered(message.id);
   if (!left && me.peer.receive(message, from, length) && !isNotification(message)) return;
   if (isResponse(message) && message.id !== null) {
     if (message.id === me.workers.initializeId && "result" in message) {
@@ -672,8 +676,7 @@ function stopWorkers(me: EngineParts, reason: Error): Generation {
       JSON.stringify(failure(id, ErrorCodes.ContentModified, reason.message)),
     );
   me.runs.pending.clear();
-  for (const timer of me.runs.watch.values()) clearTimeout(timer);
-  me.runs.watch.clear();
+  me.runs.over();
   return mine;
 }
 
@@ -752,8 +755,7 @@ export function serves(me: EngineParts, row: Method): boolean {
 }
 
 export function closeEngine(me: EngineParts): void {
-  for (const timer of me.runs.watch.values()) clearTimeout(timer);
-  me.runs.watch.clear();
+  me.runs.over();
   const reason = new Error("the connection closed");
   nextGeneration(me, reason);
   me.workers.ran.clear();

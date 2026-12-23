@@ -7,8 +7,8 @@
  * the kit, which fails the package on it. An error or a rejection that nothing catches is an event
  * the worker may take, as in a browser; one it leaves is reported, and ends the worker.
  *
- * workerData: { dir, files: string[], parts: { [file]: its parts' paths },
- * encodings: { [file]: how it is stored }, entry, module }.
+ * workerData: { dir, files: string[], lazy: string[] (read when the worker asks), parts: { [file]:
+ * its parts' paths }, encodings: { [file]: how it is stored }, entry, module }.
  */
 import { openAsBlob, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,9 +18,10 @@ import { parentPort, workerData } from "node:worker_threads";
 import { decodeBlob } from "../data/encoding.ts";
 import { installWorld, type WorldScope } from "../frame/world.ts";
 
-const { dir, files, parts, encodings, entry, module } = workerData as {
+const { dir, files, lazy, parts, encodings, entry, module } = workerData as {
   dir: string;
   files: string[];
+  lazy: string[];
   encodings: Record<string, "gzip">;
   parts: Record<string, string[]>;
   entry: string;
@@ -82,20 +83,22 @@ WebAssembly.compileStreaming = async (source, options) =>
 WebAssembly.instantiateStreaming = async (source, imports, options) =>
   WebAssembly.instantiate(await whole(source), imports, options);
 
-const blobs = new Map<string, Blob>();
-for (const path of files) {
+const read = async (path: string): Promise<Blob> => {
   const pieces = parts[path];
   const stored = pieces
     ? new Blob(await Promise.all(pieces.map((p) => openAsBlob(join(dir, p)))))
     : await openAsBlob(join(dir, path));
   const encoding = encodings[path];
   // The worker gets the decoded file under its own path, as in a browser.
-  blobs.set(path, encoding ? await decodeBlob(stored, encoding, "") : stored);
-}
+  return encoding ? decodeBlob(stored, encoding, "") : stored;
+};
+const blobs = new Map<string, Blob>();
+for (const path of files) blobs.set(path, await read(path));
 const urlOf = (path: string) => pathToFileURL(join(dir, path)).href;
 
 const started = installWorld(scope, {
   files: blobs,
+  ...(lazy.length > 0 ? { lazy: { paths: lazy, get: read } } : {}),
   url: urlOf,
   importScripts: (url) => {
     const path = decodeURIComponent(new URL(url).pathname);

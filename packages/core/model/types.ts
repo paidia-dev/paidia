@@ -183,7 +183,10 @@ export interface PlaygroundState {
    * answered.
    */
   server: "none" | "off" | "starting" | "ready" | "failed";
-  /** While `engine` is `loading`, and while the files of a language server that is `starting` come (D178). */
+  /**
+   * While `engine` is `loading`, while the files of a language server that is `starting` come (D178),
+   * and while a run or the server waits for a lazy file (D189).
+   */
   progress?: { loaded: number; total: number };
   variant?: { runtime: "wasm" | "js"; fallback?: Fallback };
   /** Output ids. */

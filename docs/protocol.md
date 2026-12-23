@@ -150,11 +150,10 @@ added without a new version.
 - **A variant** has these fields:
   - `runtime`: `wasm` or `js`.
   - `entry`: the worker script.
-  - `files`: everything the worker may read, the entry included. A file with `lazy: true`
-    is fetched, checked and handed to the worker when it first asks for it, not at start (an
-    interface pack a compiler reads on demand). A host that does not know `lazy`, or does not
-    act on it, loads it at start; the worker sees no difference. This repository's host still
-    loads it at start. In the source spec that `assemble` reads, a file is its path, or
+  - `files`: everything the worker may read, the entry included. A file with `lazy: true` (never
+    the entry) is one that few programs need: it comes when the worker first fetches it
+    (§3.1, "Lazy files"). A host that does not know `lazy` loads it at start, and the worker sees no
+    difference. In the source spec that `assemble` reads, a file is its path, or
     `{ "path": …, "lazy": true }`.
   - `module?`: a module worker, instead of classic. Chromium does not start a module
     worker from the frame's `blob:` URL (Firefox and WebKit do), so prefer a classic script:
@@ -233,6 +232,20 @@ The frame's origin is opaque, and its policy allows no request.
 
   `self.location` and `import.meta.url` are `blob:` URLs. Never build a file's URL from
   them; use `fetch(path)` or `playground.url(path)`.
+- **Lazy files** (D189). `fetch(path)` of a file your variant marks `lazy` resolves once the page has
+  fetched and checked it: a second `fetch` finds it there, also after a restart. The page fetches
+  nothing else for you: any other path, an address or another worker's file is answered as if it
+  were not marked.
+  - It is no file for a function that cannot wait: `importScripts(path)`, `playground.url(path)` and `new
+    Worker(path)` throw until a `fetch` of it resolved. `playground.files` names it from the start.
+    A compiler that reads files synchronously needs it fetched before the compilation starts.
+  - One that does not come rejects with a `TypeError` that names it. Let the run fail with that
+    message, and keep no rejected promise: the next run's `fetch` tries again. Within a run, and
+    for 30 s without one, the same failure is the answer.
+  - While you wait, the run's limit and the language server's stand still (§4.4), and the page shows the
+    download.
+  - Mark none that every program needs, or that your worker asks for as it starts: the reader is told a
+    size without it. A foreign package's are all fetched at start.
 - **Compiled once.** Where the frame's policy allows WebAssembly, `WebAssembly.compile`,
   `instantiate`, `compileStreaming` and `instantiateStreaming` give the bytes of one of your files
   a Module the frame compiled from that file, and keeps for as long as it lives: a worker
@@ -551,7 +564,8 @@ The host times every `playground/produce` and `playground/action` request:
 A worker that announces its steps (`playground/progress`, §5.2) gets the limit for each step:
 every notice starts the time again. While the host answers a request the worker sent during the
 run (`playground/input`), the time stops, for at most ten minutes in all across the run's
-requests; a site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`) does not stop.
+requests. It also stops while the worker waits for a lazy file (§3.1), unless the run was cancelled. A
+site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`) stops for neither.
 That ceiling can end a run sooner; it never extends `timeoutMs`, which only the `timeout` that the page
 gives one `run()` replaces.
 
@@ -596,8 +610,8 @@ another. The reader then cannot stop that other one before the first one's time 
 may start twice. `serve()` says it for you.
 
 The editor's requests (hover, completion, semantic tokens and the rest) are timed too: one
-left unanswered for 60 s restarts the workers the same way, so a check that never ends
-cannot hold the editor.
+left unanswered for 60 s, not counting the wait for a lazy file, restarts the workers the same way,
+so a check that never ends cannot hold the editor.
 
 A worker that computes without yielding cannot see a cancel, and that is fine: the restart
 is the cancel, unless it reads an interrupt word (below). Keep nothing a reader would miss in a worker's memory beyond what replay

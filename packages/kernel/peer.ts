@@ -188,14 +188,20 @@ export const misfit = (row: Method, value: unknown, issues: readonly Issue[]): s
 
 const aborted = () => new DOMException("cancelled", "AbortError");
 
-/** A limit that begins once, can start again, and stands still while something waits. */
-class Clock {
+/**
+ * A limit that begins once, can start again, and stands still while something waits: for the reader
+ * (`hold`), or, as `waits` says, for a file of the worker's (D189).
+ */
+export class Clock {
   #ms: number | undefined;
   readonly #up: () => void;
+  readonly #waits: () => boolean;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #begun = false;
   #left: number;
-  #since = 0;
+  /** When it last went on; undefined while it stands still. */
+  #since: number | undefined;
+  #hurried = false;
   #holds = 0;
   #over = false;
   /** How long holds may still stop it, all together: the first hold's `ms`, spent as they stand. */
@@ -204,8 +210,9 @@ class Clock {
   /** When it first began, later by all it stood still since. */
   #from: number | undefined;
 
-  constructor(ms: number | undefined, up: () => void) {
+  constructor(ms: number | undefined, up: () => void, waits: () => boolean) {
     this.#ms = ms;
+    this.#waits = waits;
     this.#left = ms ?? Infinity;
     this.#up = () => {
       this.#over = true;
@@ -213,7 +220,7 @@ class Clock {
     };
   }
 
-  /** Whether it stands still. */
+  /** Whether it stands still for the reader. */
   get held(): boolean {
     return this.#holds > 0;
   }
@@ -228,34 +235,45 @@ class Clock {
     if (this.#begun) return;
     this.#begun = true;
     this.#from ??= performance.now();
-    this.#run();
+    this.look();
   }
 
   restart(): void {
     this.#begun = true;
+    this.#since = undefined;
     this.#left = this.#ms ?? Infinity;
-    this.#run();
+    this.look();
   }
 
   /** What is left waits for the next `begin()`. */
   pause(): void {
     this.#begun = false;
-    clearTimeout(this.#timer);
+    this.look();
   }
 
-  /** At most `ms` are left: from now on, or from its beginning. */
+  /** At most `ms` are left, from now on or from its beginning, and it waits for no file any more. */
   cap(ms: number): void {
-    if (this.#begun && !this.held) this.#left -= performance.now() - this.#since;
+    this.#hurried = true;
+    this.#stand();
     this.#left = Math.min(this.#left, ms);
     this.#ms = Math.min(this.#ms ?? ms, ms);
-    this.#run();
+    this.look();
   }
 
-  #run(): void {
-    clearTimeout(this.#timer);
+  /** Goes on or stands still, as things are now. */
+  look(): void {
+    this.#stand();
     if (this.#ms === undefined || !this.#begun || this.#over || this.#holds > 0) return;
+    if (!this.#hurried && this.#waits()) return;
     this.#since = performance.now();
     this.#timer = setTimeout(this.#up, this.#left);
+  }
+
+  /** Stands still, with what is left. */
+  #stand(): void {
+    clearTimeout(this.#timer);
+    if (this.#since !== undefined) this.#left -= performance.now() - this.#since;
+    this.#since = undefined;
   }
 
   /**
@@ -267,11 +285,8 @@ class Clock {
     this.#budget ??= ms;
     const room = this.#budget - (this.#holds > 0 ? now - this.#still : 0);
     if (room <= 0) return () => {};
-    if (this.#holds++ === 0) {
-      this.#left -= now - this.#since;
-      this.#still = now;
-    }
-    this.#run();
+    if (this.#holds++ === 0) this.#still = now;
+    this.look();
     let held = true;
     const go = () => {
       clearTimeout(most);
@@ -282,7 +297,7 @@ class Clock {
         this.#budget = (this.#budget ?? 0) - stood;
         if (this.#from !== undefined) this.#from += stood;
       }
-      this.#run();
+      this.look();
     };
     const most = setTimeout(go, room);
     return go;
@@ -290,7 +305,7 @@ class Clock {
 
   stop(): void {
     this.#over = true;
-    clearTimeout(this.#timer);
+    this.#stand();
   }
 }
 
@@ -465,6 +480,8 @@ export class Peer {
   readonly #answering = new Map<Id, Answering>();
   /** The rows that came faster than their rate, each reported once. */
   readonly #fast = new Set<Method>();
+  /** The roles of each worker that waits for one of its files (D189), once for each file. */
+  readonly #files = new Set<{ readonly roles: readonly Role[] }>();
 
   constructor(options: PeerOptions) {
     this.#options = own(options);
@@ -605,14 +622,15 @@ export class Peer {
       for (const w of this.#waiting.values())
         if (w.runs === runs && w.owner === owner && w.gone.signal.aborted) w.hurry();
     };
-    const clock = new Clock(ms, () => {
+    const up = () => {
       // The page gave it up before: the worker had its time to answer the cancel.
       const why = given();
       if (why) return stuck(why);
       cancel();
       if (!options.stuck) return fail(late());
       grace = setTimeout(() => stuck(late()), GRACE_MS);
-    });
+    };
+    const clock = new Clock(ms, up, () => this.waits(row.role));
     const waiting: Waiting = {
       runs,
       taken: false,
@@ -679,6 +697,28 @@ export class Peer {
       clock.begin();
       if (!clock.held) return;
     }
+  }
+
+  /** Whether a worker that answers for `role` waits for one of its files. */
+  waits(role: Method["role"]): boolean {
+    return [...this.#files].some(({ roles }) => role === "every" || roles.includes(role));
+  }
+
+  /**
+   * A worker that answers for `roles` waits for a file that the page fetches (D189): until the
+   * function it returns is called, the limits of what such a worker was asked stand still, but for
+   * a run that was stopped (D180).
+   */
+  wait(roles: readonly Role[]): Disposer {
+    const waits = { roles };
+    const look = () => {
+      for (const { clock } of this.#waiting.values()) clock.look();
+    };
+    this.#files.add(waits);
+    look();
+    return () => {
+      if (this.#files.delete(waits)) look();
+    };
   }
 
   /**

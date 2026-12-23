@@ -10,8 +10,8 @@
  *                   Content-Security-Policy of the frame's own document (D105)
  *   parent → frame  { type: "connect", protocol: 1 }, with the port
  * Port messages:
- *   page → frame    start, run, send, interrupt, stop
- *   frame → page    started, unavailable, failed, message, messages, refused
+ *   page → frame    start, run, send, interrupt, file, no-file, stop
+ *   frame → page    started, unavailable, failed, message, messages, refused, wants
  */
 import {
   array,
@@ -81,6 +81,8 @@ export const toFrame = union([
       entry: packagePath,
       module: boolean(),
       files: record(instance(Blob, "Blob")),
+      // The worker's lazy files (docs/plan.md D189): all it may ask for by `wants`.
+      lazy: optional(array(packagePath)),
       // The worker reads an interrupt word (docs/plan.md D165): said only to an isolated frame.
       interrupt: optional(literal(true)),
     },
@@ -91,6 +93,15 @@ export const toFrame = union([
   // Names a run of the worker that was stopped, by its id, and no value: the frame knows what it
   // stores, and stores it only once the worker computes that run.
   object({ type: literal("interrupt"), worker: workerId, id: count }, { strict: true }),
+  // The lazy file the worker asked for (D189), or why it did not come.
+  object(
+    { type: literal("file"), worker: workerId, path: packagePath, file: instance(Blob, "Blob") },
+    { strict: true },
+  ),
+  object(
+    { type: literal("no-file"), worker: workerId, path: packagePath, message: text },
+    { strict: true },
+  ),
   object({ type: literal("stop"), worker: workerId }, { strict: true }),
 ]);
 export type ToFrame = Infer<typeof toFrame>;
@@ -103,6 +114,8 @@ export const fromFrame = union([
   // What the worker said since the last one, in order, each a `message` of its own (D133).
   object({ type: literal("messages"), worker: workerId, messages: array(text) }, { strict: true }),
   object({ type: literal("refused"), worker: workerId, what: text }, { strict: true }),
+  // The worker asks for one of the lazy files its start named, by its path alone (D189).
+  object({ type: literal("wants"), worker: workerId, path: packagePath }, { strict: true }),
 ]);
 export type FromFrame = Infer<typeof fromFrame>;
 

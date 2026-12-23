@@ -24,7 +24,8 @@ import {
   useRendererGate,
 } from "./catalog.ts";
 import { PlaygroundError } from "../protocol/error.ts";
-import { own } from "../protocol/freeze.ts";
+import { freeze, own } from "../protocol/freeze.ts";
+import type { Manifest } from "../protocol/index.ts";
 import { mintAutorun } from "./admit.ts";
 import type { FrameOpener } from "../sandbox/switch.ts";
 import { type RemoteSettings, sandboxSettings, siteVariants } from "./config.ts";
@@ -79,6 +80,22 @@ const ISOLATION: Isolation = Object.freeze({
       (error: unknown) => (error instanceof Error ? error.message : String(error)),
     ),
 });
+
+/**
+ * `manifest` with no file lazy (D189): a start fetches them all. For a package from elsewhere: which
+ * lazy files a program asks for would tell the server that holds them, its author's, of the reader's text.
+ */
+const withNoneLazy = (manifest: Manifest): Manifest =>
+  freeze({
+    ...manifest,
+    workers: manifest.workers.map((w) => ({
+      ...w,
+      variants: w.variants.map((v) => ({
+        ...v,
+        files: v.files.map(({ lazy: _, ...file }) => file),
+      })),
+    })),
+  });
 
 /** A package as a registry knows it: the catalog's entry and its engine, made when first read. */
 export interface Language extends CatalogEntry {
@@ -267,7 +284,7 @@ export class Registry {
     const { blobs } = entry.index;
     const root = new URL(".", entry.root);
     const files = {
-      manifest,
+      manifest: entry.provenance === "foreign" ? withNoneLazy(manifest) : manifest,
       base,
       ...(blobs === undefined ? {} : { blobs: new URL(blobs, root) }),
     };

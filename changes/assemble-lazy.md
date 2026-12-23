@@ -3,6 +3,7 @@ audience: languages
 kind: feature
 ---
 
-`assemble` (and `mkLanguage`) takes a file of a variant as `{ "path": …, "lazy": true }` beside a
-plain path, so a package can mark a file its worker reads only on demand; the path may hold a `*`. The mark is
-for hosts to come: this version still fetches such a file at start.
+A file of a variant can be lazy: `{ "path": …, "lazy": true }` beside a plain path in what `assemble` (and
+`mkLanguage`) takes; the path may hold a `*`. The page downloads it when the worker first fetches it, not
+before the first run, and Run's label does not count it. The worker's `fetch` waits for the file, the run's
+time limit stands still meanwhile, and the page shows the download (`docs/guide.md`, "Your files").

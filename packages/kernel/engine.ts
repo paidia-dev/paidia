@@ -174,6 +174,14 @@ export interface EngineOptions {
   remote?: EngineRemote;
 }
 
+/** Files on their way, as stored bytes: what came, of what was asked for. */
+export interface Arriving {
+  readonly loaded: number;
+  readonly total: number;
+  /** The roles whose workers wait for a lazy file of theirs (D189); absent while none does. */
+  readonly waiting?: readonly Role[];
+}
+
 /** What a caller may say about one request's limits. */
 export interface RunLimits {
   /** The limit per request or per announced step, in ms (default: the output's own). */
@@ -322,13 +330,18 @@ export class Engine {
     );
   }
 
-  /** The files on their way, as stored bytes: what came, of what was asked for; none while none is. */
-  get arriving(): { loaded: number; total: number } | undefined {
+  /** The files on their way; none while none is. */
+  get arriving(): Arriving | undefined {
     const { arriving, progress } = this.#m.files;
-    return arriving.size > 0 ? { ...progress } : undefined;
+    if (arriving.size === 0) return undefined;
+    const waiting = ROLES.filter((role) => this.#peer.waits(role));
+    return { ...progress, ...(waiting.length > 0 ? { waiting } : {}) };
   }
 
-  /** `handler` is called when `arriving` changed though the state did not: a role joins a ready engine. */
+  /**
+   * `handler` is called when `arriving` changed though the state did not: a role joins a ready
+   * engine, or a worker asked for a lazy file (D189).
+   */
   onArriving(handler: () => void): () => void {
     this.#m.files.listeners.add(handler);
     return () => this.#m.files.listeners.delete(handler);

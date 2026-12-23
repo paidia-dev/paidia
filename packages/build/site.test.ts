@@ -177,7 +177,7 @@ describe("a package's index entry (D113)", () => {
     expect(one.variants[0]).toMatchObject({
       bytes: 100,
       runBytes: 10,
-      roles: { outputs: 100, lsp: 100 },
+      roles: { outputs: 10, lsp: 10 },
     });
     const checkOnly = indexEntry(
       manifest([worker("s", ["lsp"], [file("s.js", 1, 10)])]),

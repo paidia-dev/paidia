@@ -10,7 +10,7 @@
  */
 
 import type { OutputSnapshot } from "../../data/snapshot.ts";
-import type { PlaygroundError } from "../../protocol/index.ts";
+import type { PlaygroundError, Role } from "../../protocol/index.ts";
 import { createStore, type Store, share } from "../store.ts";
 import { trackText } from "./document.ts";
 import { editorRung, readOnly } from "./editor-attach.ts";
@@ -98,13 +98,16 @@ function computeState(me: Parts): PlaygroundState {
   );
   const remote = me.hosts.remote?.(remoteNow(me));
   const server = serverNow(me);
-  // The server's own files, on an engine that runs already (D178).
-  const progress =
-    engine?.kind === "loading"
-      ? { loaded: engine.loaded, total: engine.total }
-      : engine?.kind === "ready" && server === "starting"
-        ? l?.arriving
-        : undefined;
+  // On an engine that runs already: the files of a server that joins it (D178), or a lazy one that
+  // this playground's run or its server waits for (D189).
+  const { arriving } = l ?? {};
+  const waits = (role: Role) => arriving?.waiting?.includes(role) === true;
+  const its =
+    server === "starting" ||
+    (server === "ready" && waits("lsp")) ||
+    (me.outputs.running.size > 0 && waits("outputs"));
+  const files = engine?.kind === "loading" ? engine : engine?.kind === "ready" && its && arriving;
+  const progress = files ? { loaded: files.loaded, total: files.total } : undefined;
   const variant =
     engine?.kind === "ready" && l
       ? ({

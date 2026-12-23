@@ -203,10 +203,14 @@ describe("manifest", () => {
       expect(check(m)).toContain("share a path");
     });
 
-    it("rejects an entry stored in parts", () => {
+    it("rejects an entry stored in parts, and a lazy one (D189)", () => {
       const m = parted();
       m.workers[0].variants[0].entry = "wasm/server.wasm";
       expect(check(m)).toContain("must be whole");
+      const { files, entry } = m.workers[0].variants[0];
+      Object.assign(files[1], { parts: undefined, lazy: true });
+      expect(entry).toBe(files[1].path);
+      expect(check(m)).toContain("must be there at the start");
     });
   });
 

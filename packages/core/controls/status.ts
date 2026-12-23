@@ -38,7 +38,7 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
   const failed = state.engine === "failed" || state.server === "failed";
   if (failed && remote?.status === "refused" && remote.retrySeconds !== undefined)
     return t("remoteMaintenance", { host: remote.host, seconds: t.number(remote.retrySeconds) });
-  // The engine's files, or those of a language server that joins it (D178).
+  // The engine's files, those of a language server that joins it (D178), or a lazy one (D189).
   const { progress } = state;
   if (state.engine === "loading" || progress) {
     if (!progress || progress.total <= 0)
