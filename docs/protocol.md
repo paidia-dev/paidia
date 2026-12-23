@@ -53,7 +53,12 @@ not part of a package): an object from a language tag (`de`, `pt-BR`) to `{ path
 file is `export default` followed by one JSON object and `;`: a flat record from a key to a
 text, with `$lang` its language and optionally `@name` and `@dir` (`Messages` in `packages/data/messages.ts`; a key it lacks is
 English). The host reads the file as text, checks the hash, parses the JSON and never runs it.
-A package is not involved: the host's words are the site's, a package's titles its manifest's.
+A package is not involved: the host's words are the site's.
+
+A package's entry there may list `l10n`, from a language tag to `{ path, hash }`, `path` relative to `index.json`:
+the package's titles with the site's own over them (D205; `paidia site --titles`), files in the shape of the
+manifest's `l10n` (§2). A host reads these in place of the manifest's. The first tag it looks for that is listed has all
+that the directory holds for the language.
 
 **No file in the built package is larger than 16 MiB** unless `--part-bytes` (or `mkLanguage`'s
 `partBytes`) says another size; none a site serves is larger than 25 MiB (26 214 400 bytes).
@@ -110,7 +115,7 @@ added without a new version.
 | `examples` | `{ name, path, expected?, expectedOutputs?, status?, setup?, prelude?, tests?, files?, stdin?, argv? }`. The conformance kit runs each and compares the text (text, ANSI and code items) of every output that runs on Run, in order, with `expected`; each output's printed text (`itemsToText`, §5.3), whatever its triggers, with its file in `expectedOutputs` (`{ <output id>: path }`); and each Run output's status with `status` (default `ok`; `error` for an example that shows an error), whether or not the example has an expected text. `setup`, `prelude` and `tests` are the example's hidden parts, as a page gives its own: the kit composes the document as a host does (§4.2) and sends `firstLine` and the tests. `files` is a list of `{ path, source }`: a file of the package that is beside the example's code under `path`, sent as a page's file is (§4.2, §5.2). `stdin` (a file) and `argv` (a list of strings) are the input and the arguments it runs with, sent to each output that `takes` them (§5.2); a page shows the code alone. |
 | `renderers?` | `{ kind, module, hash? }` for each kind of your own (§5.4); `hash` as for the grammar |
 | `project?` | `{ main?, files? }`: what a reader downloads as the project. `main` names the file the reader's code is saved as (default: `main` and the first extension). Each of `files` is `{ path, source, hash? }`: a file of the package, saved under `path` (a `Cargo.toml` beside the code). At most 256, no path twice, none equal to `main`. `assemble` writes each `hash` (sha256, hex). Never `setup` or `tests`: the page's author hid them. |
-| `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } }, parts?: { <part id>: string } } }, groups?: { <group id>: string }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language when it shows the package; a missing string stays English. What a program or compiler prints is never translated. |
+| `l10n?` | `{ <language tag>: { path, hash? } }`: translated strings, one JSON file of the package for each language (at most 64). The file is `{ name?, description?, outputs?: { <output id>: { title?, options?: { <option id>: { title?, values?: { <value id>: string } } }, parts?: { <part id>: string } } }, groups?: { <group id>: string }, examples?: { <example name>: string } }`, schema `schemas/l10n.v1.json`. A host reads the file for its page's language before it shows the package, and no other: the closest tag first (`de-AT`, then `de`), each string looked up by itself. A missing or empty string stays the manifest's. Ids are never translated: a host stores and compares them. What a program or compiler prints is never translated. A site may lay its own strings over the file's (§1, `l10n` of `index.json`). |
 
 ## 3. Workers
 
@@ -1375,6 +1380,7 @@ none. Each later addition adds its row.
 | follow the cursor | `outputs[].follow?: "cursor"` (§5.1) | declared | produces on demand, as before | ignores it |
 | project | manifest `project?` (§2) | declared | offers no project files | ignores it |
 | translations | manifest `l10n?` and its files (§2) | declared | shows English | ignores it |
+| a site's titles | `index.json` entries' `l10n?` (§1) | declared | shows the package's own | not involved |
 | variant features | `variants[].features?` (§3) | declared | ignores it | ignores it |
 | wire `.2` | the subprotocol `paidia-remote.2`; `hello.limits?`, `welcome.limits.memoryMiB?`, `cpuSeconds?`; close 4503 `maintenance` (§8.4) | the subprotocol, offered beside `.1` | speaks `.1` | speaks `.1` |
 | manifest hash | `index.json` entries' `hash?`, the sha256 of `manifest.json` (§1) | declared | does not check the manifest | has none: the host reads the manifest unchecked, as before |

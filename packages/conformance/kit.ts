@@ -46,6 +46,7 @@ import { isDeepStrictEqual } from "node:util";
 import { decodeBlob } from "../data/encoding.ts";
 import { fileName } from "../data/file-name.ts";
 import { parseFormula } from "../data/formula.ts";
+import { strayTitles } from "../data/titles.ts";
 import { translate } from "../core/highlight-translate.ts";
 import { type Grammar, Highlighter } from "../core/highlight.ts";
 import { sampleText, verifyCompiled } from "../build/grammar-compile.ts";
@@ -680,30 +681,7 @@ async function checkTranslations(
       note(check, false, formatIssues(result.issues));
       continue;
     }
-    const problems: string[] = [];
-    for (const [id, o] of Object.entries(result.value.outputs ?? {})) {
-      const decl = manifest.outputs.find((d) => d.id === id);
-      if (!decl) {
-        problems.push(`output ${id} is not declared`);
-        continue;
-      }
-      for (const [optionId, option] of Object.entries(o.options ?? {})) {
-        const declared = decl.options?.find((x) => x.id === optionId);
-        if (!declared) problems.push(`output ${id} has no option ${optionId}`);
-        else
-          for (const value of Object.keys(option.values ?? {}))
-            if (!declared.values.some((v) => v.id === value))
-              problems.push(`option ${optionId} of ${id} has no value ${value}`);
-      }
-      for (const part of Object.keys(o.parts ?? {}))
-        if (!decl.parts?.some((p) => p.id === part))
-          problems.push(`output ${id} has no part ${part}`);
-    }
-    for (const id of Object.keys(result.value.groups ?? {}))
-      if (!manifest.groups?.some((g) => g.id === id)) problems.push(`group ${id} is not declared`);
-    for (const name of Object.keys(result.value.examples ?? {}))
-      if (!manifest.examples.some((e) => e.name === name))
-        problems.push(`example ${JSON.stringify(name)} is not declared`);
+    const problems = strayTitles(manifest, result.value);
     note(check, problems.length === 0, problems.length === 0 ? undefined : problems.join("; "));
   }
 }

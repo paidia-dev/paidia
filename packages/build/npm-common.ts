@@ -395,7 +395,7 @@ export const coreRange = (repo: Repo) => `^${repo.paidia.version}`;
  * by that one name), `worker/index.ts` is `@paidia/worker`. `undefined` for any other module.
  */
 export function scopedName(path: string): string | undefined {
-  const [, part, file] = /^(protocol|worker)\/([a-z-]+)\.(?:js|ts)$/.exec(path) ?? [];
+  const [, part, file] = /^(protocol|worker)\/([a-z0-9-]+)\.(?:js|ts)$/.exec(path) ?? [];
   if (part === "protocol") return file === "public" ? names.protocol : `${names.protocol}/internal`;
   return part === "worker" && file === "index" ? names.worker : undefined;
 }
@@ -407,7 +407,7 @@ export function scopedName(path: string): string | undefined {
  */
 export function rewriteImports(source: string): string {
   return source.replace(
-    /(["'])(?:\.\.?\/)+((?:protocol|worker)\/[a-z-]+\.(?:js|ts))\1/g,
+    /(["'])(?:\.\.?\/)+((?:protocol|worker)\/[a-z0-9-]+\.(?:js|ts))\1/g,
     (all, quote: string, path: string) => {
       const name = scopedName(path);
       return name === undefined ? all : `${quote}${name}${quote}`;

@@ -3,7 +3,8 @@
  * Which catalogues speak a language, and in which order a text is looked up in them
  * (docs/plan.md D103, D204). The tags come from CLDR's rules (`localeChain`). The page asks it at
  * run time (`packages/core/i18n.ts`), and `paidia site` when it lays a site's own words over the
- * shipped catalogues (`packages/build/site.ts`), so both follow one rule.
+ * shipped catalogues (`packages/build/site.ts`), so both follow one rule. The titles of a language
+ * package follow it too (`titles.ts`, D205).
  */
 
 /** Language subtags that CLDR names otherwise. */
@@ -96,3 +97,14 @@ export function cataloguesFor<T extends { readonly $lang: string }>(
   const other = (catalogue: T) => Number(!sameLanguage(catalogue.$lang, tag));
   return found.sort((a, b) => other(a) - other(b));
 }
+
+/** Of `files` by language tag, those that speak `tag`, the closest first, each with its tag. */
+export const filesThatSpeak = <F extends object>(
+  files: Readonly<Record<string, F>>,
+  tag: string,
+): (F & { readonly $lang: string })[] => {
+  const byKey = Object.entries(files).map(
+    ([$lang, file]) => [localeKey($lang), { ...file, $lang }] as const,
+  );
+  return cataloguesFor([new Map(byKey)], tag);
+};

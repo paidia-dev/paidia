@@ -67,11 +67,11 @@ export {
   success,
 } from "./jsonrpc.ts";
 export { MAX_VENDOR_KIND_LENGTH } from "./kinds.ts";
+export type { L10nFile } from "./l10n.ts";
 export {
   downloadSize,
   type Encoding,
   type FileEntry,
-  type L10nFile,
   type Manifest,
   MAX_LICENSE_LENGTH,
   manifestSchema,

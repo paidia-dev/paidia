@@ -316,34 +316,6 @@ export const projectDecl = refine(
 );
 export type ProjectDecl = Infer<typeof projectDecl>;
 
-/** A translated catalogue's file, JSON (D84): the strings of the manifest the package's reader sees. */
-export const l10nFile = object({
-  name: optional(string({ maxLength: 64 })),
-  description: optional(string({ maxLength: 500 })),
-  /** By output id: its title, its options' titles and values', and its parts' titles. */
-  outputs: optional(
-    record(
-      object({
-        title: optional(string({ maxLength: 64 })),
-        options: optional(
-          record(
-            object({
-              title: optional(string({ maxLength: 64 })),
-              values: optional(record(string({ maxLength: 64 }))),
-            }),
-          ),
-        ),
-        parts: optional(record(string({ maxLength: 64 }))),
-      }),
-    ),
-  ),
-  /** By group id: its title. */
-  groups: optional(record(string({ maxLength: 64 }))),
-  /** By the example's name in the manifest. */
-  examples: optional(record(string({ maxLength: 100 }))),
-});
-export type L10nFile = Infer<typeof l10nFile>;
-
 /** At most this many outputs a package declares. */
 const MAX_OUTPUTS = 32;
 
@@ -483,7 +455,7 @@ export const hostManifestSchema = refine(
     project: optional(projectDecl),
     /**
      * Translated names and titles by locale (D84): `path` is a JSON file of
-     * the package (`l10nFile`), fetched when its locale is wanted.
+     * the package (`l10nFile`), which a page in that language fetches (D205).
      */
     l10n: optional(record(object({ path: packagePath, hash: optional(sha256Field) }))),
     /** SPDX expression for the package's contents; the frame credits it. */

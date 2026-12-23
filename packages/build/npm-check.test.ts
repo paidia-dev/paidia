@@ -66,6 +66,12 @@ describe("rewriteImports", () => {
       "export * from '@paidia/protocol/internal';",
     );
     expect(rewriteImports('import("../worker/index.js")')).toBe('import("@paidia/worker")');
+    // Every module of the layer, whatever its name: the core's package holds none of them.
+    for (const file of readdirSync(join(root, "packages", "protocol")))
+      if (/^(?!.*\.test\.ts$).*\.ts$/.test(file) && file !== "public.ts")
+        expect(rewriteImports(`import "../protocol/${file}";`)).toBe(
+          'import "@paidia/protocol/internal";',
+        );
   });
 
   it("leaves every other import as it is", () => {

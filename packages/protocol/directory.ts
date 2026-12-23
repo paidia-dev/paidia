@@ -8,8 +8,8 @@
  * for engines that run on a server the site operates (D71): a validator
  * accepts and ignores them, so a directory built for that still loads here.
  *
- * `blobs`, a package's `path` and a catalogue's `path` must stay inside the
- * directory (`directoryPath`): a page resolves them against `index.json`, and an
+ * `blobs`, a package's `path` and the `path` of a catalogue or of a file of titles must
+ * stay inside the directory (`directoryPath`): a page resolves them against `index.json`, and an
  * absolute URL or a `..` would fetch another directory's files (D51). `frames`
  * are read only from the elements' own directory, never from a package's
  * (D68), so their shape here is a string.
@@ -39,6 +39,9 @@ export const directoryPath = string({
   maxLength: 512,
 });
 
+/** Files by language tag, each with its sha256. */
+const listedFiles = record(object({ path: directoryPath, hash: string({ minLength: 1 }) }));
+
 export const indexPackage = object({
   id: string({ minLength: 1 }),
   name: string({ minLength: 1 }),
@@ -50,6 +53,12 @@ export const indexPackage = object({
   // The manifest's `MAX_LICENSE_LENGTH`, written out: this module imports only `schema.ts`, so the
   // index's chunk holds no manifest code. A test holds the two equal.
   license: string({ minLength: 1, maxLength: 1024 }),
+  /**
+   * The package's titles in other languages with the site's own over them (D205), by language tag,
+   * when `paidia site --titles` made the directory: the files that a page reads in place of the
+   * manifest's `l10n`.
+   */
+  l10n: optional(listedFiles),
   outputs: array(
     object({
       id: string({ minLength: 1 }),
@@ -112,14 +121,7 @@ export const directoryIndex = object({
    * The message catalogues (D81), by language tag: `messages/<tag>.js`, each an
    * `export default` of one JSON object, with the sha256 of the file.
    */
-  messages: optional(
-    record(
-      object({
-        path: directoryPath,
-        hash: string({ minLength: 1 }),
-      }),
-    ),
-  ),
+  messages: optional(listedFiles),
   /**
    * The sandbox the build was given (D105), as data: a page compares it with its own
    * `configure({ sandbox })` and never adopts it. Absent for the default. `frames` are the

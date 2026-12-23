@@ -8,7 +8,8 @@
  * file each, and `methods.v1.json` holds every other.
  */
 import { compiledGrammarSchema } from "./compiled-grammar.ts";
-import { l10nFile, manifestSchema } from "./manifest.ts";
+import { l10nFile } from "./l10n.ts";
+import { manifestSchema } from "./manifest.ts";
 import { METHOD, type Method } from "./methods.ts";
 import {
   clientCapability,
