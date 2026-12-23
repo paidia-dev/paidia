@@ -17,6 +17,7 @@
  */
 import { own } from "../protocol/freeze.ts";
 import { type AutorunOption, autorun } from "./autorun/validate.ts";
+import { type CanvasOption, canvas } from "./canvas/validate.ts";
 import { type MarkupOption, markup } from "./markup/validate.ts";
 import { type NetworkOption, network } from "./network/validate.ts";
 import { type RenderersOption, renderers } from "./renderers/validate.ts";
@@ -24,10 +25,17 @@ import type { Hook, SwitchRules } from "./switch.ts";
 import { type ThreadsOption, threads } from "./threads/validate.ts";
 
 /** The keys of each switch, which `SwitchOptions` joins: named here for the public types. */
-export type { AutorunOption, MarkupOption, NetworkOption, RenderersOption, ThreadsOption };
+export type {
+  AutorunOption,
+  CanvasOption,
+  MarkupOption,
+  NetworkOption,
+  RenderersOption,
+  ThreadsOption,
+};
 
 /** Every switch's rules, in the order their values are shown and recorded. */
-export const RULES = Object.freeze([network, renderers, autorun, markup, threads] as const);
+export const RULES = Object.freeze([network, renderers, autorun, markup, threads, canvas] as const);
 
 /**
  * The switches' keys, as `configure({ sandbox })` and the build's options take them: a key left
@@ -38,7 +46,8 @@ export interface SwitchOptions
     RenderersOption,
     AutorunOption,
     MarkupOption,
-    ThreadsOption {}
+    ThreadsOption,
+    CanvasOption {}
 
 declare const values: unique symbol;
 

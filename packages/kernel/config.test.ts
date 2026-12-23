@@ -34,6 +34,7 @@ const DEFAULT = {
   autorun: "marked",
   markup: "html",
   threads: "auto",
+  canvas: "off",
   consent: "notice",
 };
 
@@ -284,6 +285,7 @@ describe("configure({ sandbox }) (D105)", () => {
         autorun: "marked",
         markup: "html",
         threads: "auto",
+        canvas: "off",
       },
     });
     expect(sandboxSettings()).toEqual(DEFAULT);

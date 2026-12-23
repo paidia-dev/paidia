@@ -176,7 +176,7 @@ behaviour is D105's, and these lines hold. A site that sets `sandbox` changes on
 The design is `docs/decisions/D105.md`, amended by `D108.md` and `D109.md` there (levels became switches, each a directory
 of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key are gone); the page for a site's author is
 `docs/sandbox.md`. Waves 1 and 2 built the groundwork, the default and the `network` and
-`renderers`, `autorun` and `markup` switches, D160 `threads`; `frameSite` is not built. `markup` (D122) has a page chunk, `markup/page.ts`, which shows a server's Markdown as text; the default page asks the kernel and loads nothing. `autorun` (D123) is
+`renderers`, `autorun` and `markup` switches, D160 `threads`, D203 `canvas`; `frameSite` is not built. `markup` (D122) has a page chunk, `markup/page.ts`, which shows a server's Markdown as text; the default page asks the kernel and loads nothing. `autorun` (D123) is
   the page's own code starting itself: its admission is the kernel's internal `AutorunToken`, never a public `by`.
 - `network` is exact origins validated by `sandbox/network/validate.ts` (never `*`); the
   frames for a list are separate documents (`frame/network/`) and the default's stay, for
@@ -187,6 +187,11 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
   needs them. It opens the isolated frame and proves shared memory in a worker there, never by the
   frame's flag or the browser's name. `kernel/registry.ts` refuses it for foreign code,
   `kernel/switches.ts` beside `network`. Its table runs in `tests/isolation.spec.ts`.
+- `canvas` (D203) is `"off"` by default. `canvas/frame.ts` is the only code in the frame that shows a
+  program's canvas, and `canvas/page.ts` reads what that frame says: a canvas, input, or that the reader
+  left. `kernel/connection.ts` hands the canvas on (`Connection.canvas`), never for foreign code or a
+  remote. A new kind of input, or a message with pixels or text for the page, needs the author's approval.
+  Its table runs in `tests/canvas.spec.ts`.
 - The switches and their exact deltas are D105's and D108's; nothing else changes with a
   switch.
 - With every switch: no `allow-same-origin`; renderers and `text/html` in sandboxed frames; both

@@ -9,6 +9,7 @@
  * them (`checks.sandbox-default` holds that no chunk imports one statically). The list and its rows are frozen and nothing adds to it at run time.
  */
 import { autorun } from "./autorun/validate.ts";
+import { canvas } from "./canvas/validate.ts";
 import { markup } from "./markup/validate.ts";
 import { network } from "./network/validate.ts";
 import { renderers } from "./renderers/validate.ts";
@@ -24,4 +25,5 @@ export const SWITCHES = Object.freeze([
   row({ rules: autorun, load: () => import("./autorun/page.ts") }),
   row({ rules: markup, load: () => import("./markup/page.ts") }),
   row({ rules: threads, load: () => import("./threads/page.ts") }),
+  row({ rules: canvas, load: () => import("./canvas/page.ts") }),
 ] as const);

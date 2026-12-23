@@ -1,0 +1,19 @@
+{
+  "build": "canvas",
+  "attempts": {
+    "a canvas while the switch is off": "blocked",
+    "a canvas for a foreign program": "blocked",
+    "a second canvas in one run": "blocked",
+    "a canvas over the size limit": "blocked",
+    "a message in place of the canvas": "blocked",
+    "drawing on after Stop": "blocked",
+    "drawing on the last run's canvas in the next run": "blocked",
+    "the reader's keys without the focus": "blocked",
+    "the reader's pointer without the focus": "blocked",
+    "taking the focus": "blocked",
+    "keeping the focus from Tab and Escape": "blocked",
+    "a flood of pictures and messages": "blocked",
+    "a run that draws nothing for longer than its limit": "blocked",
+    "a picture over the page's controls": "blocked"
+  }
+}

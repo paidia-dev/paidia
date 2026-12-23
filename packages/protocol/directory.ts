@@ -135,6 +135,7 @@ export const directoryIndex = object({
       autorun: optional(literal("off")),
       markup: optional(literal("text")),
       threads: optional(literal("off")),
+      canvas: optional(literal("on")),
       frames: optional(
         object({
           wasm: string({ minLength: 1 }),

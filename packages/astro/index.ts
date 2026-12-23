@@ -35,7 +35,7 @@
  *     its fence says, fails the build; `runs: false` skips the step;
  *   - a fence with the word `states` gets the states of its proof, as the step `states` of
  *     `paidia pages` writes them (D199).
- * - Sandbox (D105): `sandbox: { network, renderers, autorun, markup }` says what the site
+ * - Sandbox (D105): `sandbox: { network, renderers, autorun, markup, threads, canvas }` says what the site
  *   expects of the directory, which was built for the same values (`mkPlaygrounds { sandbox }`,
  *   or the flags of `paidia site`); a difference fails the setup, and so does any other key.
  *   The directory's own `element/sandbox.js` configures the page, and the fences and
@@ -77,8 +77,8 @@ export interface Options {
   /** The built playgrounds directory (`packages.playgrounds`). */
   dir: string;
   /**
-   * The sandbox the site expects (D105): `network`, `renderers`, `autorun` and `markup`, the
-   * values the directory was built for. A directory built for others fails the setup, and so does
+   * The sandbox the site expects (D105): `network`, `renderers`, `autorun`, `markup`, `threads`
+   * and `canvas`, the values the directory was built for. A directory built for others fails the setup, and so does
    * any other key. Default: none.
    */
   sandbox?: SandboxBuild;

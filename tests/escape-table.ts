@@ -62,6 +62,20 @@ export interface MarkupTable {
 export const markupTable = (): MarkupTable =>
   JSON.parse(readFileSync(join(root, "markup", "expected.json"), "utf8")) as MarkupTable;
 
+/**
+ * The canvas switch's table (`packages/sandbox/canvas/expected.json`, D203): what a program tries
+ * through a canvas on a site built with `canvas: "on"`, and through the lack of one elsewhere.
+ * `tests/canvas.spec.ts` runs it in three browsers; `a message in place of the canvas`, which only the
+ * framework's own code in the frame could send, `packages/sandbox/canvas/page.test.ts`.
+ */
+export interface CanvasTable {
+  build: "canvas";
+  attempts: Record<string, "blocked">;
+}
+
+export const canvasTable = (): CanvasTable =>
+  JSON.parse(readFileSync(join(root, "canvas", "expected.json"), "utf8")) as CanvasTable;
+
 export interface EscapeTable {
   /** Which build of the test directory the table describes (default `default`). */
   build?: Build;

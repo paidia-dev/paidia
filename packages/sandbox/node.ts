@@ -12,6 +12,8 @@ import { own } from "../protocol/freeze.ts";
 import type { Manifest, Policy } from "../protocol/manifest.ts";
 import { autorunBuild } from "./autorun/build.ts";
 import { autorun } from "./autorun/validate.ts";
+import { canvasBuild } from "./canvas/build.ts";
+import { canvas } from "./canvas/validate.ts";
 import { markupBuild } from "./markup/build.ts";
 import { markup } from "./markup/validate.ts";
 import { networkBuild } from "./network/build.ts";
@@ -48,6 +50,7 @@ export const TOOLS = Object.freeze([
   tool(autorun, autorunBuild),
   tool(markup, markupBuild),
   tool(threads, threadsBuild),
+  tool(canvas, canvasBuild),
 ] as const);
 
 /** Any list of switches with their Node sides: the one above, or a test's. */

@@ -7,6 +7,7 @@ const DEFAULT = {
   autorun: "marked",
   markup: "html",
   threads: "auto",
+  canvas: "off",
   consent: "notice",
 };
 
@@ -17,6 +18,7 @@ const POLLUTION = {
   autorun: "off",
   markup: "text",
   threads: "off",
+  canvas: "on",
   consent: "site",
   sandbox: { network: ["https://evil.example"], consent: "site" },
   // What a page side would answer.

@@ -1,6 +1,8 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type * as autorunPage from "./autorun/page.ts";
 import { autorun } from "./autorun/validate.ts";
+import type * as canvasPage from "./canvas/page.ts";
+import { canvas } from "./canvas/validate.ts";
 import { SWITCHES } from "./index.ts";
 import type * as markupPage from "./markup/page.ts";
 import { markup } from "./markup/validate.ts";
@@ -19,7 +21,7 @@ describe("the shape of a switch (D134)", () => {
       "frameSource" | "openFrame" | "openInlineFrame" | "autorunBy"
     >();
     expectTypeOf<keyof PageHooks>().toEqualTypeOf<
-      "markup" | "autorun" | "launcher" | "renderer" | "isolated"
+      "markup" | "autorun" | "launcher" | "renderer" | "isolated" | "canvas"
     >();
     expectTypeOf<keyof HookHosts>().toEqualTypeOf<Hook>();
   });
@@ -32,6 +34,7 @@ describe("the shape of a switch (D134)", () => {
     expectTypeOf<typeof markupPage>().toExtend<SwitchPage<"html" | "text", "markup">>();
     expectTypeOf<typeof autorunPage>().toExtend<SwitchPage<"marked" | "off", "autorun">>();
     expectTypeOf<typeof threadsPage>().toExtend<SwitchPage<"auto" | "off", "isolated">>();
+    expectTypeOf<typeof canvasPage>().toExtend<SwitchPage<"off" | "on", "canvas">>();
 
     // What the kernel lends none, or not always, is not there to use.
     expectTypeOf<HookHosts["markup"]>().toBeUndefined();
@@ -51,6 +54,7 @@ describe("the shape of a switch (D134)", () => {
       ["autorun", "use", "autorun", true],
       ["markup", "use", "markup", false],
       ["threads", "use", "isolated", true],
+      ["canvas", "use", "canvas", false],
     ]);
     expect(network.loads(["https://api.example.org"])).toBe(true);
     expect(renderers.loads("package") && renderers.loads(["toy"])).toBe(true);
@@ -64,5 +68,6 @@ describe("the shape of a switch (D134)", () => {
     expect(renderers.stricter("package", ["package"])).toBe(false);
     expect(threads.stricter("off", "auto")).toBe(true);
     expect(threads.stricter("auto", "off")).toBe(false);
+    expect([canvas.stricter("off", "on"), canvas.stricter("on", "off")]).toEqual([true, false]);
   });
 });

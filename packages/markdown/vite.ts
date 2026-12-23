@@ -9,7 +9,7 @@
  *   import paidia from "@paidia/core/vite";
  *   export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
  *
- * `sandbox: { network, renderers, autorun, markup }` (D105) says what the site expects of the
+ * `sandbox: { network, renderers, autorun, markup, threads, canvas }` (D105) says what the site expects of the
  * directory, which was built for the same values (`mkPlaygrounds { sandbox }`, or the flags of
  * `paidia site`): a difference fails the build, and so does any other key. A page loads the
  * directory's `element/sandbox.js` in place of `define.js`; it configures the page with the
@@ -28,8 +28,8 @@ export interface ViteOptions {
   /** The built playgrounds directory. */
   dir: string;
   /**
-   * The sandbox the site expects (D105): `network`, `renderers`, `autorun` and `markup`, the
-   * values the directory was built for. Default: none.
+   * The sandbox the site expects (D105): `network`, `renderers`, `autorun`, `markup`, `threads`
+   * and `canvas`, the values the directory was built for. Default: none.
    */
   sandbox?: SandboxBuild;
   /** Where the site serves it (default `/paidia/`, below Vite's own `base`). */

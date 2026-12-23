@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SWITCHES } from "./index.ts";
 import { validateAutorun } from "./autorun/validate.ts";
+import { validateCanvas } from "./canvas/validate.ts";
 import { validateMarkup } from "./markup/validate.ts";
 import { validateNetwork } from "./network/validate.ts";
 import { validateRenderers } from "./renderers/validate.ts";
@@ -47,13 +48,14 @@ describe("the switches as directories (D119)", () => {
       for (const name of ["validate.ts", "build.ts", "expected.json"])
         expect(holds(id, name), `${id}/${name}`).toBe(true);
     expect(holds("frame", "expected.json")).toBe(true);
-    // Five switches, and nothing adds one (.claude/rules/sandbox.md). The three lists are of the same.
+    // Six switches, and nothing adds one (.claude/rules/sandbox.md). The three lists are of the same.
     expect(RULES.map((s) => s.id)).toEqual([
       "network",
       "renderers",
       "autorun",
       "markup",
       "threads",
+      "canvas",
     ]);
     for (const list of [SWITCHES, TOOLS]) {
       expect(list).toHaveLength(RULES.length);
@@ -109,5 +111,7 @@ describe("the switches as directories (D119)", () => {
     expect(validateMarkup("text")).toBe("text");
     expect(() => validateThreads("on")).toThrow(TypeError);
     expect(validateThreads("off")).toBe("off");
+    expect(() => validateCanvas(true)).toThrow(TypeError);
+    expect(validateCanvas("on")).toBe("on");
   });
 });

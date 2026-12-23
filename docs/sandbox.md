@@ -205,7 +205,7 @@ change it: a page that shows other people's Markdown or merges third parties' in
 otherwise lower its own sandbox. The call is validated (a bad value or an unknown key is a `TypeError` naming it)
 and frozen at the first admitted start, before the engine's code loads (D141), or before that when an
 engine is started ahead, or files are downloaded ahead of a variant that needs threads (D175): a later
-call may only make a setting stricter (a shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `threads: "off"`, which the build
+call may only make a setting stricter (a shorter `network` list, fewer `renderers`, `autorun: "off"`, `markup: "text"`, `threads: "off"`, `canvas: "off"`, which the build
 must have been given too, else the next engine is a `sandbox-mismatch`; `consent` toward `"ask"`,
 which no build records), and any other change throws `sandbox-frozen`. A shorter `network`
 applies from the next engine (one that runs keeps its frame's list until it stops), and so does
@@ -227,6 +227,7 @@ The setting holds these keys:
 | `autorun` | `"marked"` (default), `"off"` | `"marked"`: a playground the page marks `autorun` runs by itself, under the rules in "Autorun". `"off"`: every mark is refused, for a site that takes markup from strangers, and no engine is started ahead of the reader. `false` is gone. |
 | `markup` | `"html"` (default), `"text"` | `"html"`: a language server's Markdown (hover, completion, signature help) becomes nodes in the one sanitiser. `"text"`: it is shown as the Markdown text it is, for every package, and the Markdown renderer is never downloaded. See "Markup". |
 | `threads` | `"auto"` (default), `"off"` | `"auto"`: a package's variant that needs threads runs where its frame can be isolated. `"off"`: no frame is isolated, and the package's next variant runs. See "Threads". |
+| `canvas` | `"off"` (default), `"on"` | `"off"`: no program has a canvas, and a package shows a still picture. `"on"`: your own programs may draw on one while they run, and read the reader's keys and pointer while it has the focus. See "Canvas". |
 
 No setting is read from the page's URL: `?pg-lsp=session` once chose a language-server client, and
 there is one client now (D114).
@@ -462,6 +463,44 @@ so that `index.json` records it; a page and a build that disagree fail with `san
 After the first engine a call may still change `"html"` to `"text"`, and never back. The default
 page's frames, headers and escape table are the same with either value.
 
+## Canvas
+
+```ts
+configure({ sandbox: { canvas: "on" } });
+```
+
+Your own programs (provenance `page` and `reader`, in packages of your own site) may then draw on a
+canvas for as long as they run: a pendulum, a sort bar by bar, a game. The program stays in its worker,
+which Stop ends. The canvas is in a frame of its own, `sandbox="allow-scripts"` with an opaque origin,
+in which only the framework's code runs. The page checks the size of the canvas (at most 4000 units a
+side) and hands it from that frame to the worker once; pixels go from the program to the frame, and the
+page has no way to read them.
+
+- **What the program learns.** The keys and the pointer, only while the reader has the focus on the
+  canvas, with a ring around it that shows so; how sharp to draw; whether the page is light or dark; and whether
+  it is seen. No clipboard, no text of an input method, nothing typed or pointed at elsewhere.
+- **Where that could go.** Nowhere by default. With a `network` list, a program that has the reader's
+  keys can send them to the listed origins: whoever types into the canvas types to the program.
+- **The focus is the reader's.** The frame never takes it. Tab leaves the canvas in the page's order, and
+  Escape puts the focus on the canvas's Pause button.
+- **How long it runs.** Until Stop, another Run or Reset. A program that draws nothing for the output's
+  time limit is ended as any other; a site's own `run-timeout` still ends each run. In Firefox, one that
+  answers Stop and computes on by itself right after can hold your page once, for up to ten seconds.
+- **When it stands still.** While the reader pauses it, does not see it, or asks for reduced motion and has
+  not started it. The program is told so and its clock stops; one that computes on all the same uses the
+  processor until its limit ends it, as any program does.
+- **Never for code from elsewhere.** Foreign code, a foreign package and a program on a remote have none,
+  whatever the setting. They show a still picture, as every program does while the setting is `"off"`; on a
+  remote, where nothing draws, its description.
+- **Its memory.** A program can make its canvas larger than the page agreed to. A worker can make one
+  of any size without this setting too: what a program uses of the reader's memory ends with its worker.
+
+The frames, the headers and the policies are the default's; `packages/sandbox/canvas/expected.json`
+lists what a program tries through a canvas, and `tests/canvas.spec.ts` runs it in three browsers. Build the
+directory with `paidia site --canvas on` (or `mkPlaygrounds { sandbox = { canvas = "on"; }; }`); a page
+and a build that disagree fail with `sandbox-mismatch`. A canvas that shows goes on when the setting is
+made `"off"`; the next run has none.
+
 ## Trusted Types
 
 A page may enforce Trusted Types (`require-trusted-types-for 'script'`): the browser then refuses
@@ -574,7 +613,7 @@ checks, and its table `expected.json`, run in three browsers (the escape tables 
 `renderers` with full headers and none). The page side is a chunk loaded through the loader's
 guard, only for a value that needs it: `network` and `renderers` before an engine, which does
 not start if the chunk fails to load; `markup` at the first Markdown answer; `autorun`, whose default `"marked"` needs it, at the
-first playground that carries the mark. A page that sets nothing and marks nothing downloads none.
+first playground that carries the mark; `canvas` at the first program that asks for one. A page that sets nothing and marks nothing downloads none.
 
 Whatever the switches, code from a link or another user runs at the default, with no network,
 and the site's `run()` of it waits for the reader. No switch uses `allow-same-origin`.

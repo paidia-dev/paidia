@@ -24,6 +24,7 @@
 import type { By } from "../kernel/admit.ts";
 import type { FrameSource, FrameVariant, Release } from "../kernel/frames.ts";
 import type { Launched, Launcher } from "../kernel/sandbox.ts";
+import type { CanvasInput } from "../protocol/canvas.ts";
 import type { Finding } from "../protocol/finding.ts";
 import type { Manifest, Policy } from "../protocol/manifest.ts";
 
@@ -90,6 +91,49 @@ export type MarkupText = (parts: readonly { readonly value: string }[]) => {
   html: string;
 };
 
+/** What the page wants of the frame that shows a canvas: all of it, each time (D203). */
+export interface CanvasShown {
+  /** Its size, in its own units, and how many pixels of the screen each has. */
+  readonly width: number;
+  readonly height: number;
+  readonly ratio: number;
+  /** What it shows, in words, and how the reader leaves it. */
+  readonly alt: string;
+  readonly hint: string;
+  /** What of the reader's the program reads. */
+  readonly keys: boolean;
+  readonly pointer: boolean;
+  /** The colours around it: the scheme, the colour behind the output, and the ring of the focus. */
+  readonly scheme: "light" | "dark";
+  readonly ground?: string | undefined;
+  readonly accent?: string | undefined;
+  /** The room around it for that ring, in CSS pixels. */
+  readonly ring: number;
+  /** It stands still: nothing the reader does goes to the program. */
+  readonly held: boolean;
+  /**
+   * The program is done with the canvas, so its last picture stays: `whole`, its worker has nothing to
+   * do; `cut`, its worker ended with the run, and may have taken the picture.
+   */
+  readonly over?: "whole" | "cut" | undefined;
+}
+
+/** What that frame says. */
+export type CanvasSaid =
+  | { readonly type: "canvas"; readonly canvas: OffscreenCanvas }
+  /** What the reader did on it since the last message: only while it had the focus. */
+  | { readonly type: "input"; readonly events: CanvasInput[] }
+  /** The reader pressed Escape. */
+  | { readonly type: "leave" };
+
+/** What shows a program's canvas (the canvas switch, D203). */
+export interface CanvasFrame {
+  /** The source of the module that the frame runs: `render({ port, …CanvasShown }, element)`. */
+  source(): string;
+  /** What the frame said on that port, checked; none for anything else. */
+  read(said: unknown): CanvasSaid | undefined;
+}
+
 /**
  * What a switch's `page.ts` hands the kernel. Each hook is a function, or an object whose own
  * members are functions: an answer with anything else for its switch's hook is a failed load.
@@ -108,6 +152,8 @@ export interface PageHooks {
    * switch, D160); rejects, saying why, where none does. Never asked for foreign code.
    */
   isolated?: FrameOpener;
+  /** Shows the canvas that a program of the site's own code draws on (never asked for foreign code). */
+  canvas?: CanvasFrame;
 }
 
 /** A member of `PageHooks`: a place where the kernel asks a switch's page side. */
@@ -124,6 +170,7 @@ export interface HookHosts {
   launcher: PageHost;
   renderer: PageHost | undefined;
   isolated: PageHost;
+  canvas: undefined;
 }
 
 /** A switch's `validate.ts`: all of it but its page side, with no `import()`. */

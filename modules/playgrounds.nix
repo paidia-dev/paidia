@@ -49,7 +49,7 @@
 #       module can add its libraries beside a site's own.
 #         paidia.base = null;      (or where the site serves them: also renders headers/)
 #         paidia.precompress = false;
-#         paidia.sandbox = { network = [ ]; renderers = null; autorun = null; markup = null; threads = null; };   (D105)
+#         paidia.sandbox = { network = [ ]; renderers = null; autorun = null; markup = null; threads = null; canvas = null; };   (D105)
 #         paidia.site = <a built site>;   (optional)
 #         paidia.host = "cloudflare";
 #       gives packages.playgrounds and checks.playgrounds, and with `site'
@@ -284,6 +284,16 @@ let
                 );
                 default = null;
                 description = "`\"off\"` isolates no frame (D109 row 31, D160): a package's variant that needs threads does not run, and its next one does; `\"auto\"` or `null` (the default), it runs where the browser and the host allow it. The page's `configure({ sandbox: { threads } })` must say the same; `element/sandbox.js` does it.";
+              };
+              canvas = lib.mkOption {
+                type = lib.types.nullOr (
+                  lib.types.enum [
+                    "off"
+                    "on"
+                  ]
+                );
+                default = null;
+                description = "`\"on\"` lets a running program of the site's own code draw on a canvas and read the keys and the pointer of a reader who gives it the focus (D203); `\"off\"` or `null` (the default), none does. The page's `configure({ sandbox: { canvas } })` must say the same; `element/sandbox.js` does it.";
               };
               renderers = lib.mkOption {
                 type = lib.types.nullOr (

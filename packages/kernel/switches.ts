@@ -4,7 +4,8 @@
  * that gives that hook, a chunk loaded through the loader's guard when the switch says that the
  * page's value needs it (`loads`), once per switch and value. A value that needs none has no hook, so a
  * default page loads only autorun's, for the first playground that carries the mark (D123), and
- * threads', for the first engine with a variant that needs them (D160).
+ * threads', for the first engine with a variant that needs them (D160). Whether a program has a canvas
+ * is answered without the chunk (`canvasAllowed`, D203), which comes with the first one that asks.
  *
  * A switch of an engine's start (`at: "engine"`) loads before the engine: `networkHooks` waits for
  * all of them. A chunk that fails to load, or whose answer has no usable hook for its switch, fails
@@ -18,9 +19,10 @@ import { PlaygroundError } from "../protocol/error.ts";
 import { own } from "../protocol/freeze.ts";
 import type { Policy } from "../protocol/manifest.ts";
 import { SWITCHES } from "../sandbox/index.ts";
-import { type SwitchValues, switchValue } from "../sandbox/rules.ts";
+import { needsHook, type SwitchValues, switchValue } from "../sandbox/rules.ts";
 import type {
   Autorun,
+  CanvasFrame,
   Hook,
   HookHosts,
   Launcher,
@@ -166,6 +168,14 @@ export async function rendererAllowed(id: string): Promise<boolean> {
 /** How Markdown is shown as text, when a switch says so (D122); none when it is made into nodes. */
 export async function markupText(): Promise<MarkupText | undefined> {
   return (await ask("markup", undefined)).markup;
+}
+
+/** Whether a program of the site's own code may have a canvas (D203): the switch that shows one says so. */
+export const canvasAllowed = (): boolean => needsHook(sandboxSettings(), "canvas");
+
+/** What shows a program's canvas and reads what its frame says (D203); none while the switch is off. */
+export async function canvasFrame(): Promise<CanvasFrame | undefined> {
+  return (await ask("canvas", undefined)).canvas;
 }
 
 /**
