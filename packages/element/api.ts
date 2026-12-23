@@ -140,7 +140,7 @@ export function attributesOf<T extends AttributeTable>(
   });
 }
 
-/** What each built-in control's command does (`command="--<name>"`); every built-in control has one. */
+/** What each built-in control's command does (`command="--<name>"`); every built-in control that is pressed has one. */
 const COMMAND_DOC: Readonly<Record<string, string>> = {
   check:
     "Runs the page's tests of the exercise, as the Check button (D193); nothing where the page has none or the package answers none. On a foreign document, only on a press that names `run`: the toolbar's button, a `<paidia-control>`, or a button with `data-pg-act=\"run\"`.",
@@ -149,7 +149,6 @@ const COMMAND_DOC: Readonly<Record<string, string>> = {
   copy: 'Copies the code to the clipboard; the playground\'s live region then says "Copied" once, and its Copy button, if it draws one, says it for about 2 s.',
   download: "Saves the program as a ZIP file: the code and the project's files.",
   edit: 'Makes the code editable; with `editor="none"`, loads the editor then.',
-  examples: "Does nothing: the examples menu is a choice, not a press.",
   expand:
     'Fills the window with the playground, or puts it back in its place (D173); nothing with `chrome="none"`, which has no button to leave by.',
   format:
@@ -295,7 +294,7 @@ export const API: ElementApi[] = [
       preload:
         "What is made ready behind the page, before the reader presses anything: `files` (also `preload` alone) downloads the language; `engine` then starts it too and leaves it waiting, told nothing, so that Run answers at once. Every visitor pays for it, also one who never runs anything: `docs/sites.md#ready-before-the-reader-gets-there` says what it costs, when it begins and where not to use it. On a device with little memory, or with a touch screen alone, `engine` only downloads. `none`, the default, is for a playground of a page whose `configure({ defaults: { preload } })` asks for more. Any other word is `none`, with one console warning. Not read from content (docs/plan.md D175).",
       chrome: "`none` is the editor alone, with no toolbar, tabs or outputs.",
-      wrap: 'Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence\'s word `wrap` and a block\'s `data-pg-wrap` set it too. What the reader chose with the control `wrap` stands over it (D191).',
+      wrap: 'Long lines of the code wrap instead of scrolling, in the static view, before the editor is there and in the editor (`basic`, `full`); the line numbers stay with their lines. `editor="none"` and `"plain"` always wrap. Live: the editor keeps its selection and undo history (docs/plan.md D170). A fence\'s word `wrap` and a block\'s `data-pg-wrap` set it too. At the start, what the reader chose with the control `wrap` before stands over it; after that the later of the two holds (D191).',
       tabs: "The outputs the tabs show: `all` (default), `none`, or ids separated by spaces, of outputs, of their parts (`run.figures`) and of the package's groups, a tab each in the package's order. With `all`, a group stands in place of the outputs it shows (docs/plan.md D174).",
       live: "Which outputs follow the code: `shown` (default), `all`, `none`, or ids. An output that runs on Run follows only where its id is given, and after the reader's first press of it here: then it runs again when they pause in typing (docs/plan.md D193). Foreign code never does.",
       toolbar: `The toolbar's items, from the built-in controls' names (${CONTROL_NAMES}) and the names of the site's controls (\`defineControl\`, \`acme.submit\`), separated by spaces (default \`run stop reset\`, with \`check\` after \`run\` where the page has tests that the package answers (D193), and with a row of \`hint\` and \`solution\` below the code for an exercise that has them; the others only when named, and of an exercise these two then only when named). A site's control is drawn as a button with its label, state and press once it is defined, also when that is after the element mounted; its \`view\` is drawn only by \`<paidia-control>\`. Any other name is left out, with one console warning. \`format\`, \`rename\` and \`code-actions\` ask the language server: they are not there when the package has none or the server cannot do it, are there and cannot be pressed until the language runs, so the toolbar never changes its line (a press starts a server that waits for the reader to turn to the editor), and refuse in a read-only editor. \`step-back\`, \`step\` and \`step-to\` are for a package that checks in steps (D95): Alt+P, Alt+N and Alt+Enter press them in the editor (Alt+Enter alone on a Mac); for another package they are not there once it has loaded, and the keys stay the editor's. A step is a check: on a foreign document what follows it waits for the reader's Run. \`expand\` fills the window with the playground, over the page, and leaves it again (D173); while it does the toolbar has the button, named here or not.`,
@@ -304,7 +303,7 @@ export const API: ElementApi[] = [
       editor:
         "How much editor there is: `none` keeps the page's `<pre>` and downloads no editor (read-only is implied), `plain` is the browser's own text field (no colours while typing, no language server; a chunk of about 3 kB), `basic` is CodeMirror alone, `full` (the default) adds the language server's diagnostics, hover, completion and the rest, as a chunk of its own. Live: raising it loads what it needs then, lowering it keeps the text (docs/plan.md D114).",
       keymap:
-        "`vim` for Vim's key bindings; otherwise the default. What the reader chose with the control `keymap` stands over it (D191).",
+        "`vim` for Vim's key bindings; otherwise the default. At the start, what the reader chose with the control `keymap` before stands over it; after that the later of the two holds (D191).",
       start:
         "`edit` or `focus` starts the language and its server on the reader's first edit or focus, without waiting for Run.",
       label: "The accessible name of the editor.",
@@ -913,7 +912,10 @@ export const API: ElementApi[] = [
       m("wrap-label", "", "Replaces Wrap lines' label."),
     ],
     commands: [
-      ...CONTROLS.map((row) => m(`--${row.name}`, "", COMMAND_DOC[row.name] ?? "")),
+      // The examples' menu is a choice, not a press.
+      ...CONTROLS.filter((row) => row.name !== "examples").map((row) =>
+        m(`--${row.name}`, "", COMMAND_DOC[row.name] ?? ""),
+      ),
       m(
         "--<name>",
         "",
@@ -1064,7 +1066,7 @@ export const API: ElementApi[] = [
       m("playground-render", "{ width: number; height: number }", "Its content's size changed."),
     ],
     states: [
-      m("bound", "", "It has a model."),
+      m("mounted", "", "It has a model, and shows what it says."),
       ...OUTPUT_STATUSES.map((status) => m(status, "", OUTPUT_STATUS_DOC[status])),
       m("stale", "", "It shows an earlier version of the code."),
       m("seeded", "", "No run of its playground made what it shows: its buttons do nothing."),

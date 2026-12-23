@@ -20,7 +20,7 @@
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   }
   .pg-map.pg-marked {
-    background: var(--pg-marked, var(--pgd-marked));
+    background: var(--pg-pointed, var(--pgd-pointed));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
     text-decoration: underline dashed 2px var(--pg-accent, var(--pgd-accent));
   }

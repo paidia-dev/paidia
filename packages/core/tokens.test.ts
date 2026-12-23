@@ -127,7 +127,7 @@ describe("contrast", () => {
       Number(/ (\d+)%, transparent\)$/.exec(ALL.find((t) => t.name === name)?.light ?? "")?.[1]);
     expect(share("active-line")).toBe(5);
     expect(share("mark")).toBe(percent(MARK_SHARE));
-    const tints = ["marked", "linked", "checked", "ins", "del"];
+    const tints = ["pointed", "linked", "checked", "ins", "del"];
     for (const name of [...tints, ...ALL.map((t) => t.name).filter((n) => /^band-/.test(n))])
       expect(share(name), name).toBeLessThanOrEqual(percent(TINT_SHARE));
     expect(share("selection")).toBe(percent(SELECTION_SHARE));

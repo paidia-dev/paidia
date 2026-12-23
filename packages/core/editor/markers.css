@@ -13,7 +13,6 @@
   --pgd-cyan: var(--pgt-cyan, light-dark(#036e77, #65c9d4));
   --pgd-blue: var(--pgt-blue, light-dark(#2e61a0, #8ebaf4));
   --pgd-purple: var(--pgt-purple, light-dark(#704d94, #c5a8e9));
-  --pgd-muted: var(--pgt-muted, color-mix(in oklab, currentColor 70%, transparent));
   --pgd-mark: var(--pgt-mark, color-mix(in oklab, currentColor 6%, transparent));
   --pgd-ins: var(
     --pgt-ins,
@@ -92,6 +91,7 @@
       transparent
     )
   );
+  --pgd-muted: var(--pgt-muted, color-mix(in oklab, currentColor 70%, transparent));
   --pgd-radius: var(--pgt-radius, 8px);
   --pgd-radius-small: var(--pgt-radius-small, calc(var(--pg-radius, var(--pgd-radius, 8px)) / 4));
   --pgd-editor-padding-inline: var(--pgt-editor-padding-inline, 16px 16px);

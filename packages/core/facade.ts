@@ -5,6 +5,8 @@
  * loads it; a bundler that imports `createModel` instead holds the core and the features it names.
  */
 
+// `Symbol.dispose` in the published types, whatever `lib` a site compiles with.
+/// <reference lib="esnext.disposable" preserve="true" />
 import type { PreloadStage } from "../data/preload.ts";
 import type { StatesSource } from "../data/states.ts";
 import { type By, type PackageIndex, siteSettings } from "../kernel/index.ts";
@@ -267,7 +269,10 @@ export interface Model extends EventTarget {
   readonly getSnapshot: () => ModelSnapshot;
   /** One part of the snapshot, identical while that part does not change. */
   select<T>(pick: (snapshot: ModelSnapshot) => T): Selected<T>;
+  /** Takes the model off the page for good: its runs end, its editor goes and its engine is given up. */
   dispose(): void;
+  /** `dispose()` at the end of the block of `using pg = createPlayground(…)`, where the browser has `Symbol.dispose`. */
+  [Symbol.dispose](): void;
   addEventListener<K extends keyof PlaygroundEventMap>(
     type: K,
     listener: (event: PlaygroundEventMap[K]) => void,

@@ -62,8 +62,8 @@
       transparent
     )
   );
-  --pgd-marked: var(
-    --pgt-marked,
+  --pgd-pointed: var(
+    --pgt-pointed,
     color-mix(
       in oklab,
       var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%,
@@ -268,7 +268,7 @@
  * ground is a mark's.
  */
 .cm-editor .cm-selectionBackground {
-  background: var(--pg-marked, var(--pgd-marked));
+  background: var(--pg-pointed, var(--pgd-pointed));
 }
 .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
   background: var(--pg-selection, var(--pgd-selection));
@@ -309,7 +309,7 @@
 }
 /* A tint and a line below the text, solid or dashed as around a graph's node: the tint alone is too faint to tell. */
 .cm-editor .pg-marked {
-  background: var(--pg-marked, var(--pgd-marked));
+  background: var(--pg-pointed, var(--pgd-pointed));
   border-block-end: 2px dashed var(--pg-accent, var(--pgd-accent));
 }
 .cm-editor .pg-linked {

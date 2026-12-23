@@ -105,7 +105,7 @@ test("a method, a changed `load`, a view and a cell built on it load an element 
   // The view near the top loads the hidden playground it shows; the cell, the one it builds on.
   await expect.poll(() => loaded(page, "shown")).toBe(true);
   await expect
-    .poll(() => page.evaluate(() => document.getElementById("view")?.matches(":state(bound)")))
+    .poll(() => page.evaluate(() => document.getElementById("view")?.matches(":state(mounted)")))
     .toBe(true);
   await expect.poll(() => loaded(page, "base")).toBe(true);
   await page.waitForTimeout(500);

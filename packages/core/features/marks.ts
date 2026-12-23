@@ -24,7 +24,7 @@ import type { Band, MarksKeys, PlaygroundOptions } from "../model/types.ts";
 import type { MarksDrawer, MarksSide } from "./marks.editor.ts";
 import type { MarksLinesSide } from "./marks.lines.ts";
 
-/** What `feature("marks")` gives, and the facade's `mark()` and `link()` call. */
+/** What `feature("marks")` gives. */
 export interface MarksApi {
   /** Marks `ranges` (none clears them); `scroll` brings the first into view. */
   mark(ranges: readonly RangeInput[] | null, options?: { scroll?: boolean }): void;

@@ -73,6 +73,17 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-cyan` | `#036e77` | `#65c9d4` | Cyan: types. |
 | `--pg-blue` | `#2e61a0` | `#8ebaf4` | Blue: accent, links, functions. |
 | `--pg-purple` | `#704d94` | `#c5a8e9` | Purple: keywords. |
+| `--pg-mark` | `color-mix(in oklab, currentColor 6%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
+| `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
+| `--pg-del` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)` |  | Deleted lines and words (`del`, a `diff` fence). |
+| `--pg-band-1` | `color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Band 1: a source range that parts of an output map to (`bands`). |
+| `--pg-band-2` | `color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 8%, transparent)` |  | Band 2: a source range that parts of an output map to (`bands`). |
+| `--pg-band-3` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%, transparent)` |  | Band 3: a source range that parts of an output map to (`bands`). |
+| `--pg-band-4` | `color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 8%, transparent)` |  | Band 4: a source range that parts of an output map to (`bands`). |
+| `--pg-band-5` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%, transparent)` |  | Band 5: a source range that parts of an output map to (`bands`). |
+| `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 8%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
+| `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
+| `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 8%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
 | `--pg-bg` | `transparent` |  | Background of the frame. |
 | `--pg-fg` | `currentColor` |  | Text: the page's. |
 | `--pg-muted` | `color-mix(in oklab, currentColor 70%, transparent)` |  | Secondary text: status, placeholders, the language. |
@@ -92,18 +103,7 @@ information all change; set `--pg-accent` and only the accent does.
 | `--pg-ok` | `--pg-green` |  | Success. |
 | `--pg-info` | `--pg-blue` |  | Information. |
 | `--pg-linked` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 6%, transparent)` |  | Code linked to a hovered item. |
-| `--pg-marked` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Code marked by `mark()`. |
-| `--pg-mark` | `color-mix(in oklab, currentColor 6%, transparent)` |  | Lines and words the page marks in the code (`markers`). |
-| `--pg-ins` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%, transparent)` |  | Inserted lines and words (`ins`, a `diff` fence). |
-| `--pg-del` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)` |  | Deleted lines and words (`del`, a `diff` fence). |
-| `--pg-band-1` | `color-mix(in oklab, var(--pg-blue, var(--pgd-blue, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Band 1: a source range that parts of an output map to (`bands`). |
-| `--pg-band-2` | `color-mix(in oklab, var(--pg-orange, var(--pgd-orange, light-dark(#914b0e, #e7a77c))) 8%, transparent)` |  | Band 2: a source range that parts of an output map to (`bands`). |
-| `--pg-band-3` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 8%, transparent)` |  | Band 3: a source range that parts of an output map to (`bands`). |
-| `--pg-band-4` | `color-mix(in oklab, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9))) 8%, transparent)` |  | Band 4: a source range that parts of an output map to (`bands`). |
-| `--pg-band-5` | `color-mix(in oklab, var(--pg-yellow, var(--pgd-yellow, light-dark(#7a5b00, #d3b36e))) 8%, transparent)` |  | Band 5: a source range that parts of an output map to (`bands`). |
-| `--pg-band-6` | `color-mix(in oklab, var(--pg-cyan, var(--pgd-cyan, light-dark(#036e77, #65c9d4))) 8%, transparent)` |  | Band 6: a source range that parts of an output map to (`bands`). |
-| `--pg-band-7` | `color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 8%, transparent)` |  | Band 7: a source range that parts of an output map to (`bands`). |
-| `--pg-band-8` | `color-mix(in oklab, color-mix(in oklab, var(--pg-red, var(--pgd-red, light-dark(#97423e, #eea099))) 50%, var(--pg-purple, var(--pgd-purple, light-dark(#704d94, #c5a8e9)))) 8%, transparent)` |  | Band 8: a source range that parts of an output map to (`bands`). |
+| `--pg-pointed` | `color-mix(in oklab, var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%, transparent)` |  | Code the page's script points at (`mark()`). |
 | `--pg-checked` | `color-mix(in oklab, var(--pg-green, var(--pgd-green, light-dark(#23723b, #8bc997))) 7%, transparent)` |  | The code before the step position, checked by a language that checks in steps (D95). |
 | `--pg-highlight-read` | `--pg-accent` |  | The thin ring around other places that read the name at the cursor (the server's document highlights). |
 | `--pg-highlight-write` | `--pg-accent` |  | The thick ring around the places that write the name at the cursor (the server's document highlights). |
@@ -491,7 +491,8 @@ The classes in the sheets are the `.pg-*` names the markup carries (`.pg`, `.pg-
 `.pg-tab`, `.pg-output`, `.pg-item-table`, …; `playground.css` lists them, and a part that loads
 later brings its rules in a sheet of its own, in the same layer: the items but text and frames, the
 parts of them that link to the code, the session chip, the remote's question, the input fields, the
-line a waiting program asks on, marks and compare).
+line a waiting program asks on, marks and compare). The classes may change in a minor release; the parts
+(`::part()`) and the custom properties (`--pg-*`) do not.
 
 ### Starting from nothing
 

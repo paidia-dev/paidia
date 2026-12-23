@@ -22,13 +22,6 @@
     --pgd-green: var(--pgt-green, light-dark(#23723b, #8bc997));
     --pgd-blue: var(--pgt-blue, light-dark(#2e61a0, #8ebaf4));
     --pgd-purple: var(--pgt-purple, light-dark(#704d94, #c5a8e9));
-    --pgd-bg: var(--pgt-bg, transparent);
-    --pgd-fg: var(--pgt-fg, currentColor);
-    --pgd-muted: var(--pgt-muted, color-mix(in oklab, currentColor 70%, transparent));
-    --pgd-border: var(--pgt-border, color-mix(in oklab, currentColor 16%, transparent));
-    --pgd-code-bg: var(--pgt-code-bg, color-mix(in oklab, currentColor 4%, transparent));
-    --pgd-gutter: var(--pgt-gutter, color-mix(in oklab, currentColor 66%, transparent));
-    --pgd-info: var(--pgt-info, var(--pg-blue, var(--pgd-blue)));
     --pgd-mark: var(--pgt-mark, color-mix(in oklab, currentColor 6%, transparent));
     --pgd-ins: var(
       --pgt-ins,
@@ -46,6 +39,13 @@
         transparent
       )
     );
+    --pgd-bg: var(--pgt-bg, transparent);
+    --pgd-fg: var(--pgt-fg, currentColor);
+    --pgd-muted: var(--pgt-muted, color-mix(in oklab, currentColor 70%, transparent));
+    --pgd-border: var(--pgt-border, color-mix(in oklab, currentColor 16%, transparent));
+    --pgd-code-bg: var(--pgt-code-bg, color-mix(in oklab, currentColor 4%, transparent));
+    --pgd-gutter: var(--pgt-gutter, color-mix(in oklab, currentColor 66%, transparent));
+    --pgd-info: var(--pgt-info, var(--pg-blue, var(--pgd-blue)));
     --pgd-space-1: var(--pgt-space-1, 4px);
     --pgd-space-2: var(--pgt-space-2, 8px);
     --pgd-space-3: var(--pgt-space-3, 12px);

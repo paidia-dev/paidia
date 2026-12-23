@@ -730,12 +730,15 @@ export interface PlaygroundOptions {
    * the rung loads its chunk then, lowering it keeps the text.
    */
   editor?: EditorRung;
-  /** The editor's key bindings. What the reader chose with the control `keymap` stands over it (D191). */
+  /**
+   * The editor's key bindings. At the start, what the reader chose with the control `keymap` before
+   * stands over it; after that the later of the two holds (D191).
+   */
   keymap?: Keymap;
   /**
    * Long lines wrap in CodeMirror (`basic`, `full`) instead of scrolling; `none` and `plain` always
-   * wrap (D170). Live: the editor keeps its selection and history. What the reader chose with the
-   * control `wrap` stands over it (D191).
+   * wrap (D170). Live: the editor keeps its selection and history. At the start, what the reader
+   * chose with the control `wrap` before stands over it; after that the later of the two holds (D191).
    */
   wrap?: boolean;
   label?: string;

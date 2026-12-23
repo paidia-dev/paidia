@@ -192,7 +192,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
   #syncGiven(): void {
     const { snapshot } = this.#given ?? {};
     const wanted: string[] = snapshot ? [snapshot.status] : [];
-    if (this.bound) wanted.push("bound");
+    if (this.bound) wanted.push("mounted");
     if (snapshot && this.bound?.isStale(snapshot)) wanted.push("stale");
     if (this.items.length === 0) wanted.push("empty");
     else if (!this.#items?.live) wanted.push("seeded");
@@ -321,7 +321,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
   #sync(pg: PlaygroundModel, pane: Pane): void {
     const { outputs = [], status } = this.#subject ?? {};
     const all = outputs.map((id) => pg.output(id));
-    const wanted: string[] = ["bound", status?.() ?? all[0]?.status ?? "idle"];
+    const wanted: string[] = ["mounted", status?.() ?? all[0]?.status ?? "idle"];
     if (outputs.some((id) => pg.state.stale.includes(id))) wanted.push("stale");
     if (all.some((o) => o.items.length > 0 && !pg.isCurrent(o.output))) wanted.push("seeded");
     // A question is something to show, also before its chunk is in; the reader's Cancel empties it.

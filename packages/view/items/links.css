@@ -25,7 +25,7 @@
   summary.pg-marked,
   .pg-item-diagnostics li.pg-marked,
   tr.pg-marked {
-    background: var(--pg-marked, var(--pgd-marked));
+    background: var(--pg-pointed, var(--pgd-pointed));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   }
   /* The tint is too faint to tell alone: a line, solid when linked and dashed when marked, as in the code. */

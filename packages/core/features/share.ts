@@ -9,7 +9,7 @@
 import { coreFeature } from "../model/core-port.ts";
 import { decodeProgram, encodeProgram, type Program } from "../storage.ts";
 
-/** What `feature("share")` gives, and the facade's `shareLink()` calls. */
+/** What `feature("share")` gives. */
 export interface ShareApi {
   /** The page's address with this playground's code in its fragment. */
   shareLink(): Promise<string>;

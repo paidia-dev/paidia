@@ -181,9 +181,9 @@ export const TOKENS: Token[] = [
     doc: "Code linked to a hovered item.",
   },
   {
-    name: "marked",
+    name: "pointed",
     light: `color-mix(in oklab, ${ACCENT} ${percent(TINT_SHARE)}%, transparent)`,
-    doc: "Code marked by `mark()`.",
+    doc: "Code the page's script points at (`mark()`).",
   },
   {
     name: "checked",

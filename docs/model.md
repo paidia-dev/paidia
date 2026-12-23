@@ -24,6 +24,9 @@ const errors = pg.select((s) => s.diagnostics);      // one part, identical unti
 errors.subscribe(() => show(errors.get()));
 ```
 
+`pg.dispose()` takes the model off the page for good. Where it lives as long as a block, `using pg =
+createPlayground({ language: "ocaml", code })` does it at the block's end.
+
 `run.cancel()` and the `signal` given to `run()` end that run at once, and `pg.stop()` every run, as the Stop
 button does (`pg.stop("run")` one output's). If its worker has not ended it a second later, the worker is
 restarted. The engine stays for the next run. `pg.release()` gives it up: the engine stops, and frees its

@@ -27,6 +27,8 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | a control's snapshot (`ControlSnapshot`) had some of the model's keys | it has all of them, a site's feature's (`ext`) and `checks` too; its `language` is the whole `LanguageInfo`, and the type `ControlLanguage` is gone. `pinned` is still the pinned outputs' ids | none; a snapshot you build by hand in a test needs a cast |
 | the option `after` of `createPlayground()`, `createModel()` and `update()` | `afterCode`, as the element and the wrappers have it. A feature's `after` parts and a part fence `after` keep their name | none |
 | `el.notes = list`, which turned the notes on and dropped the list | it still does, and the console says to give the list as `noteList` | none |
+| `:state(bound)` of `<paidia-output>` | `:state(mounted)`, as the other elements | `s/:state(bound)/:state(mounted)/g` |
+| the token `--pg-marked`, the ground of what `mark()` points at | `--pg-pointed`; `--pg-mark` is the ground of the page's `markers` | `s/--pg-marked\b/--pg-pointed/g` |
 
 **The model's state**
 

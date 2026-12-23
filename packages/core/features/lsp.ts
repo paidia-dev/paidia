@@ -40,7 +40,7 @@ import type {
 } from "../model/types.ts";
 import type { ServerCommand, ServerSide } from "./lsp.editor.ts";
 
-/** What `loadFeature("lsp")` gives, and the facade's query methods call. */
+/** What `feature("lsp")` gives. */
 export interface LspApi {
   hover(at: number | Position, options?: { part?: "setup" | "prelude" }): Promise<Hover | null>;
   inlayHints(range?: RangeInput): Promise<InlayHint[]>;

@@ -559,7 +559,7 @@ export function run(me: Parts, outputs?: string | readonly string[], given: RunO
     );
   if ((options as { remote?: unknown }).remote !== undefined)
     throw new TypeError(
-      "run(output, { remote }) is gone: the reader agrees to send code to the remote with a press on a control that names its host (pg.nameRemoteHost)",
+      'run(output, { remote }) is gone: the reader agrees to send code to the remote with a press on a control that names its host ((await pg.feature("remote")).nameRemoteHost)',
     );
   const run: RunInfo = {
     id: `run-${++nextRun}`,

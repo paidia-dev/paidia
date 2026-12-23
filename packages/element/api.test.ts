@@ -188,10 +188,10 @@ describe("the elements' documented API", () => {
     for (const e of API) expect(e.parts.map((p) => p.name)).toContain("root");
   });
 
-  test("the commands table is each built-in control's command, then a site's", () => {
+  test("the commands table is each built-in control's command but the menu's, then a site's", () => {
     const playground = API.find((e) => e.tag === "paidia-playground");
     expect(playground?.commands.map((c) => c.name)).toEqual([
-      ...CONTROLS.map((row) => `--${row.name}`),
+      ...CONTROLS.map((row) => `--${row.name}`).filter((name) => name !== "--examples"),
       "--<name>",
     ]);
     for (const c of playground?.commands ?? []) expect(c.description).not.toBe("");
@@ -226,7 +226,7 @@ describe("the elements' documented API", () => {
       return found;
     };
     const output = sets("packages/element/output.ts");
-    // `<paidia-output>` also sets its output's status (`wanted = ["bound", snapshot.status]`).
+    // `<paidia-output>` also sets its output's status (`wanted = ["mounted", snapshot.status]`).
     for (const status of OUTPUT_STATUSES) output.add(status);
     const documented = (tag: string) =>
       sorted((API.find((e) => e.tag === tag)?.states ?? []).map((s) => s.name));

@@ -55,7 +55,8 @@ const NAMES: Record<keyof FeatureApis, true> = {
 };
 
 export async function reach(): Promise<readonly string[]> {
-  const pg = createPlayground({ language: "toy" });
+  // The published types bring `Symbol.dispose`: this project's `lib` does not name it.
+  using pg = createPlayground({ language: "toy" });
   const diff: DiffApi = await pg.feature("diff");
   const session: SessionApi = await pg.feature("session");
   await Promise.all(Object.keys(NAMES).map((name) => pg.feature(name as keyof FeatureApis)));

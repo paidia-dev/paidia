@@ -62,7 +62,7 @@ test("panes show a playground's outputs wherever they are, and run from their ow
   const pane = page.locator("#first");
   await expect(pane.locator(".pg-output")).toHaveAttribute("data-output", first ?? "");
   await expect(pane.locator(".pg-output")).toContainText('echo "pane" again');
-  expect(await pane.evaluate((e) => e.matches(":state(bound)"))).toBe(true);
+  expect(await pane.evaluate((e) => e.matches(":state(mounted)"))).toBe(true);
 });
 
 test("a pane is styled on its own, and follows its playground out and back", async ({ page }) => {
@@ -82,7 +82,7 @@ test("a pane is styled on its own, and follows its playground out and back", asy
     (window as unknown as { kept: Element | null }).kept = p;
   });
   await expect(out.locator(".pg-pane")).toHaveCount(0);
-  expect(await out.evaluate((e) => e.matches(":state(bound)"))).toBe(false);
+  expect(await out.evaluate((e) => e.matches(":state(mounted)"))).toBe(false);
   await page.evaluate(() => {
     const p = (window as unknown as { kept: Element }).kept;
     document.querySelector("main")?.append(p);

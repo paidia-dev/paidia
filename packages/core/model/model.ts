@@ -727,6 +727,8 @@ export class ModelCore extends EventTarget implements Model {
     refresh(this.#m, true);
     this.#m.state.store.dispose();
   }
+
+  declare [Symbol.dispose]: () => void;
 }
 
 if (typeof Symbol.dispose === "symbol")

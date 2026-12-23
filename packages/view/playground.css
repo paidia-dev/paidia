@@ -77,8 +77,8 @@
         transparent
       )
     );
-    --pgd-marked: var(
-      --pgt-marked,
+    --pgd-pointed: var(
+      --pgt-pointed,
       color-mix(
         in oklab,
         var(--pg-accent, var(--pgd-accent, light-dark(#2e61a0, #8ebaf4))) 8%,

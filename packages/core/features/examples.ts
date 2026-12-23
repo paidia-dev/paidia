@@ -13,7 +13,7 @@ export interface Example {
   code: string;
 }
 
-/** What `feature("examples")` gives, and the facade's `examples()` calls. */
+/** What `feature("examples")` gives. */
 export interface ExamplesApi {
   /** The package's examples; a failed fetch is tried again next time. */
   list(): Promise<Example[]>;

@@ -28,7 +28,7 @@ import {
 
 const SAVE_MS = 1000;
 
-/** What `feature("storage")` gives, and the facade's storage methods call. */
+/** What `feature("storage")` gives. */
 export interface StorageApi {
   /**
    * The playground's own key, whichever is open: its `storageKey`, else the page's path and query,

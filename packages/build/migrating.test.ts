@@ -215,6 +215,12 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "s/ --tabs / --tab-groups /": [
     ["paidia pages dist play --tabs Language", "paidia pages dist play --tab-groups Language"],
   ],
+  "s/:state(bound)/:state(mounted)/g": [
+    ["paidia-output:not(:state(bound)) {}", "paidia-output:not(:state(mounted)) {}"],
+  ],
+  "s/--pg-marked\\b/--pg-pointed/g": [
+    ["--pg-marked: gold; --pg-mark: tan;", "--pg-pointed: gold; --pg-mark: tan;"],
+  ],
   "s/\\bEditorFeature\\b/EditorAid/g": [["let f: EditorFeature;", "let f: EditorAid;"]],
   "s/\\bcatalog(/packageIndex(/g": [["catalog(base)", "packageIndex(base)"]],
   "s/\\.catalog\\b/.packages/g": [["pg.catalog", "pg.packages"]],

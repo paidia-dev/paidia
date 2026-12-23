@@ -177,6 +177,14 @@ describe("a script's playground (D152)", () => {
     expectTypeOf<EditorAdapter>().not.toHaveProperty("lines");
   });
 
+  it("a model lives as long as the block of `using` (this project's `lib` names no Symbol.dispose)", () => {
+    const code = (create: typeof createModel) => {
+      using model = create({ language: "toy" });
+      return model.code;
+    };
+    expectTypeOf(code).returns.toBeString();
+  });
+
   it("types a site feature's keys under its name, and no other name", () => {
     const read = (snapshot: PlaygroundSnapshot) => {
       expectTypeOf(snapshot.ext?.["acme.counter"]?.n).toEqualTypeOf<number | undefined>();
