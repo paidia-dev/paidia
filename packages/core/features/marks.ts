@@ -49,7 +49,7 @@ const LINES = { load: () => import("./marks.lines.ts").then((m) => m.marksLines)
 /** How many colours bands cycle through (`--pg-band-1` to `-8`). */
 export const BAND_COLOURS = 8;
 
-/** The source ranges an item's parts map to: its own, a code item's mappings, the nodes of a tree or a graph. */
+/** The source ranges an item's parts map to: its own, a code item's mappings, the nodes of a tree or a graph, a table's rows. */
 export function sourceRanges(item: Item): Range[] {
   const found: Range[] = [];
   if (item.source) found.push(item.source);
@@ -58,6 +58,8 @@ export function sourceRanges(item: Item): Range[] {
     for (const m of data["mappings"] as { to?: Range }[]) if (m.to) found.push(m.to);
   if (item.kind.endsWith("graph+json") && Array.isArray(data?.["nodes"]))
     for (const n of data["nodes"] as { range?: Range }[]) if (n.range) found.push(n.range);
+  if (item.kind.endsWith("table+json") && Array.isArray(data?.["ranges"]))
+    for (const r of data["ranges"] as (Range | null)[]) if (r) found.push(r);
   if (item.kind.endsWith("tree+json")) {
     const walk = (node: { range?: Range; children?: unknown[] } | undefined, depth: number) => {
       if (!node || depth > 64) return;

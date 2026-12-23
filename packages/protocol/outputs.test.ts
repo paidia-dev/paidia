@@ -60,6 +60,7 @@ describe("items", () => {
             [true, false],
             [null, 1],
           ],
+          ranges: [range, null],
         },
       }),
     ).toBe(true);
@@ -88,6 +89,11 @@ describe("items", () => {
     expect(
       ok({ kind: "application/vnd.playground.tree+json", data: { label: "a", children: [1] } }),
     ).toBe(false);
+    const table = { columns: ["A"], rows: [[1]] };
+    for (const ranges of [[1], [{ start: 1, end: 2 }], {}])
+      expect(
+        ok({ kind: "application/vnd.playground.table+json", data: { ...table, ranges } }),
+      ).toBe(false);
     expect(ok({ kind: "text/rtf", data: "" })).toBe(false);
     expect(ok({ kind: "application/x-evil", data: "" })).toBe(false);
   });

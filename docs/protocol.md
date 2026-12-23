@@ -995,7 +995,7 @@ interface Item {
 }
 ```
 
-An item's `source`, a mapping's `to` and a tree or graph node's `range` link the output to the
+An item's `source`, a mapping's `to`, a tree or graph node's `range` and a table's `ranges` link the output to the
 document: while the pointer is on that part of the output (or it has focus), the editor marks
 the range, and a click scrolls to it.
 
@@ -1025,7 +1025,7 @@ block of its own.
 | `application/vnd.playground.code+json` | `{ language, text, mappings? }` | code highlighted by that package's grammar (`language` is a package id or alias, or `text`). `mappings: { from, to }[]` pairs a range of `text` (`from`) with the document's range it came from (`to`); hovering one highlights the other. |
 | `application/vnd.playground.tree+json` | `{ label, kind?, range?, children? }` | a collapsible tree; a node's `range` highlights the document |
 | `application/vnd.playground.graph+json` | `{ nodes: { id, label, kind?, range? }[], edges: { from, to, label? }[], layout? }` | a graph that the host lays out (`layered`, `tree` or `force`); a node's `range` highlights the document. Self-loops are drawn. A line feed in a `label` starts a new line (D188): several lines start at the left and keep their spaces. Begin the first with the node's name, by which an edge names it in words. |
-| `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][] }` | a table |
+| `application/vnd.playground.table+json` | `{ columns: string[], rows: (string \| number \| boolean \| null)[][], ranges?: (Range \| null)[] }` | a table; `ranges` holds the part of the document each row is about, in the rows' order, `null` for a row about none (D188), and that row highlights it |
 | `application/vnd.playground.diagnostics+json` | LSP `Diagnostic[]` | a list linked to the editor, whose code underlines them; a `code` follows the message (below). Live diagnostics while typing still use `textDocument/publishDiagnostics`. |
 | `application/vnd.playground.verdicts+json` | `{ name, ok, message? }[]` | check results |
 | `application/vnd.playground.goals+json` | `{ goals: { name?, hypotheses: { names: string[], type: { text, tags? } }[], conclusion: { text, tags? } }[] }` | the goals of a proof: hypotheses over a conclusion, each text with its tags (below), and the goal's name as text above them where the checker gives one (a case of an induction). At most 200 goals, 1000 hypotheses each, 64 names each, a goal's name of 1 to 256 characters (`MAX_GOALS`, `MAX_HYPOTHESES`, `MAX_HYPOTHESIS_NAMES`, `MAX_HYPOTHESIS_NAME_LENGTH` and `MAX_GOAL_NAME_LENGTH` in `@paidia/protocol`). |
@@ -1250,6 +1250,7 @@ none. Each later addition adds its row.
 | a jail's process count | `remote.json` `workers[].limits.pids?` (§8.2) | declared | gives the jail its default count | states none: the jail gets the remote's default |
 | a page for a diagnostic's code | `codeDescription?: { href }` of a diagnostic, in `publishDiagnostics` and the diagnostics kind (§5.3) | LSP's capability `publishDiagnostics.codeDescriptionSupport`; in the kind, declared | shows the diagnostic without it | sends none |
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
+| places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |
 
 ## 8. The wire to a remote

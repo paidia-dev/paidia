@@ -40,6 +40,7 @@
         "application/vnd.playground.code+json",
         "application/vnd.playground.tree+json",
         "application/vnd.playground.graph+json",
+        "application/vnd.playground.table+json",
         "image/svg+xml",
         "application/vnd.playground.diagnostics+json",
         "text/plain",

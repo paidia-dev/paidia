@@ -4,6 +4,7 @@
 //   item's `source` the first line;
 // - a tree and a graph with a node per line (`range`), the graph with a
 //   rank-skipping edge and a self-loop;
+// - a table with a row per line, the last row of no place (`ranges`, D188);
 // - an SVG filled with the page's foreground colour, with a title;
 // - a diagnostic on the second line, whose code a page describes, and one on the fourth, whose
 //   description is no link, and one per line `!{…}`, whose JSON is what it adds (D169);
@@ -54,6 +55,22 @@ function items(text) {
     },
     { kind: "application/vnd.playground.graph+json", data: { nodes: nodes, edges: edges } },
     {
+      kind: "application/vnd.playground.table+json",
+      data: {
+        columns: ["", "row"],
+        rows: lines
+          .map(function (line, i) {
+            return [null, "row " + (i + 1)];
+          })
+          .concat([[null, "no row"]]),
+        ranges: lines
+          .map(function (line, i) {
+            return lineRange(i, line);
+          })
+          .concat([null]),
+      },
+    },
+    {
       kind: "image/svg+xml",
       data:
         '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><title>A square in the page\'s colour</title><rect width="20" height="20" fill="var(--pg-fg, #ff00ff)"/></svg>',
@@ -101,6 +118,7 @@ var OUTPUTS = [
       "application/vnd.playground.code+json",
       "application/vnd.playground.tree+json",
       "application/vnd.playground.graph+json",
+      "application/vnd.playground.table+json",
       "image/svg+xml",
       "application/vnd.playground.diagnostics+json",
       "text/plain",

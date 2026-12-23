@@ -1,6 +1,6 @@
 /**
  * Outputs that link to the document (docs/plan.md D39): a code item's
- * mappings both ways, an item's source, tree and graph nodes' ranges; a
+ * mappings both ways, an item's source, tree and graph nodes' ranges, a table's rows; a
  * graph's rank-skipping edge and self-loop drawn inside it; and an SVG in
  * the page's colours, again when the theme changes. The `links` test
  * package makes these outputs (tests/packages/links).
@@ -123,13 +123,13 @@ test("tree and graph nodes link to their ranges; the graph's edges stay inside i
   await expect(el.getByRole("img", { name: "A square in the page's colour" })).toHaveCount(1);
 });
 
-test("diagnostics link to their ranges, and the editor marks tree and graph nodes", async ({
+test("diagnostics and a table's rows link to their ranges, and the editor marks tree and graph nodes", async ({
   page,
 }) => {
   const el = await run(page);
   // A diagnostic, output → document.
   const diagnostic = el.locator(".pg-item-diagnostics li");
-  await expect(diagnostic).toHaveText("2:1 Warning: the second line L2");
+  await expect(diagnostic).toHaveText("2:1 Warning: the second line L2 (docs.links.test)");
   await pointer(diagnostic, "mouseenter");
   await expect(linked(el)).toHaveText("beta");
   await expect(linked(el)).toHaveCSS("border-block-end-style", "solid");
@@ -145,6 +145,15 @@ test("diagnostics link to their ranges, and the editor marks tree and graph node
   // A line tells it without a colour (WCAG 1.4.1).
   await expect(el.locator(".pg-tree-leaf.pg-linked")).toHaveCSS("outline-style", "solid");
   await expect(el.locator(".pg-graph-node.pg-linked")).toHaveText("gamma");
+  // A table's row whole, still a row to a screen reader (D188).
+  const row = el.locator("tr.pg-linked");
+  await expect(row).toHaveText("row 3");
+  await expect(row).toHaveCSS("outline-style", "solid");
+  await expect(el.getByRole("row", { name: /row/ }).locator("[role=button]")).toHaveText([
+    "row 1",
+    "row 2",
+    "row 3",
+  ]);
   await el
     .locator(".cm-line")
     .nth(1)
@@ -161,6 +170,7 @@ test("diagnostics link to their ranges, and the editor marks tree and graph node
       named("BETA"),
       // A leaf of the tree and a node of the graph.
       ...["beta", "beta"].map((name, i) => named(name).nth(i)),
+      named("row 2"),
       named("2:1 Warning: the second line"),
     ];
     for (const part of parts)

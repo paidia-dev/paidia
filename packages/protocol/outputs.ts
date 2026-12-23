@@ -212,6 +212,8 @@ export const KINDS = Object.freeze({
   "application/vnd.playground.table+json": object({
     columns: array(string()),
     rows: array(array(union([string(), number(), boolean(), literal(null)]))),
+    /** The part of the document each row is about, in the rows' order; `null` for a row about none (D188). */
+    ranges: optional(array(union([range, literal(null)]))),
   }),
   "application/vnd.playground.diagnostics+json": array(diagnostic),
   /** The goals of a proof (D95): hypotheses over a conclusion, each text with its tags (`goals.ts`). */

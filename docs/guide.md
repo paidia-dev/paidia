@@ -149,6 +149,8 @@ stream read as one text, protocol §5.3), `text/plain` (a text of its own), `cod
 by a grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
 `application/vnd.playground.<name>+json`), `image/svg+xml`, and `image/png`, `image/jpeg` and
 `image/webp`. The host draws them in the page's style. Prefer them to a renderer of your own.
+Say which part of the code a thing is about, and the reader finds one from the other: `range` on a
+tree's or a graph's node, `mappings` on code, `ranges` beside a table's `rows` (protocol §5.3).
 
 **Images** (D168, protocol §5.3). Send a drawing as SVG: it can take the page's colours and stays
 sharp at any size. Send pixels (a photograph, a plot of very many points, what an image library

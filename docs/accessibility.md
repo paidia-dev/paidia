@@ -134,7 +134,7 @@ A change to one of these changes the rows that name it. "Three" is Chromium, Fir
 | T40 | `packages/core/controls/control.test.ts` | refuses %s with a TypeError that names it | unit |
 | T41 | `tests/prelude.spec.ts` | a setup and a prelude run before the code, folded and read-only, out of the code | Chromium |
 | T42 | `packages/core/editor/markers.test.ts` | draws lines and words, and moves them with an edit | unit |
-| T43 | `tests/links.spec.ts` | diagnostics link to their ranges, and the editor marks tree and graph nodes | Chromium |
+| T43 | `tests/links.spec.ts` | diagnostics and a table's rows link to their ranges, and the editor marks tree and graph nodes | Chromium |
 | T44 | `packages/data/svg-title.test.ts` | reads the title that is the root's child, as text | unit |
 | T45 | `tests/panes.spec.ts` | a long text is found, printed and copied whole | three |
 | T46 | `tests/element.spec.ts` | draws HTML in a renderer frame, where scripts stay put; a package's own kind needs the site's say (D109) | three |

@@ -1075,7 +1075,9 @@
   summary.pg-linkable:focus-visible,
   summary.pg-linked,
   .pg-item-diagnostics li.pg-linkable:hover,
-  .pg-item-diagnostics li.pg-linked {
+  .pg-item-diagnostics li.pg-linked,
+  tr.pg-linkable:hover,
+  tr.pg-linked {
     background: var(--pg-linked, var(--pgd-linked));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   }
@@ -1091,7 +1093,8 @@
   .pg-map.pg-marked,
   .pg-tree-leaf.pg-marked,
   summary.pg-marked,
-  .pg-item-diagnostics li.pg-marked {
+  .pg-item-diagnostics li.pg-marked,
+  tr.pg-marked {
     background: var(--pg-marked, var(--pgd-marked));
     border-radius: var(--pg-radius-small, var(--pgd-radius-small));
   }
@@ -1099,11 +1102,15 @@
    * The tint is too faint to tell alone: a line, solid when linked and dashed when marked, as in the
    * code. A piece of code has it below, for a range is a piece for each colour of its syntax.
    */
-  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li).pg-marked {
+  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li, tr).pg-marked {
     outline: 1px dashed var(--pg-accent, var(--pgd-accent));
   }
-  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li).pg-linked {
+  :is(.pg-tree-leaf, summary, .pg-item-diagnostics li, tr).pg-linked {
     outline: 1px solid var(--pg-accent, var(--pgd-accent));
+  }
+  /* A table that scrolls cuts what lies outside it. */
+  tr:is(.pg-marked, .pg-linked) {
+    outline-offset: -1px;
   }
   .pg-map.pg-marked {
     text-decoration: underline dashed 2px var(--pg-accent, var(--pgd-accent));
