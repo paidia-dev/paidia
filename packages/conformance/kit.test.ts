@@ -879,7 +879,7 @@ describe.concurrent("the kit's checks of D67", () => {
       source.outputs[0] = {
         ...run,
         replaces: ["output"],
-        parts: [{ id: "all", title: "All", kinds: run.kinds }],
+        parts: [{ id: "whole", title: "All", kinds: run.kinds }],
       };
       source.groups = [{ id: "both", title: "Both", shows: [run.id, "graph"] }];
       return s;

@@ -262,7 +262,7 @@ describe("the cells of a session, computed at build time", () => {
 
   it("have the copy the element shows first, a group's or a part's, as a playground alone has (D174)", async () => {
     const echo = await keeping("echo", {
-      groups: [{ id: "all", title: "All", shows: ["run", "session"] }],
+      groups: [{ id: "both", title: "All", shows: ["run", "session"] }],
       parts: [
         { id: "text", title: "Text", kinds: ["text/plain", "text/x-ansi"] },
         { id: "pictures", title: "Pictures", kinds: ["image/png"] },
@@ -294,7 +294,7 @@ describe("the cells of a session, computed at build time", () => {
         ),
       ]);
     };
-    const group = ["all", "Output", "paidia-images", "Session"];
+    const group = ["both", "Output", "paidia-images", "Session"];
     expect(copies("a")[0]).toEqual(group);
     expect(copies("c")[0]).toEqual(group);
     expect(copies("b")).toEqual([]);

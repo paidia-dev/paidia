@@ -381,4 +381,17 @@ describe("manifest", () => {
     change(m);
     expect(check(m)).toContain(expected);
   });
+
+  it.each(["all", "none", "shown"])("refuses an output, a part and a group called %s", (id) => {
+    const one = { id, title: "One" };
+    const { outputs } = toyManifest() as Loose;
+    const [run, ...rest] = outputs;
+    const says = `${id} is a word of the page's own (\`tabs\`, \`live\`): give "One" another id`;
+    for (const change of [
+      { outputs: [run, ...rest, { ...run, ...one }] },
+      { outputs: [{ ...run, parts: [{ ...one, kinds: run.kinds }] }, ...rest] },
+      { groups: [{ ...one, shows: outputs.map((o: Loose) => o.id) }] },
+    ])
+      expect(check({ ...toyManifest(), ...change })).toContain(says);
+  });
 });

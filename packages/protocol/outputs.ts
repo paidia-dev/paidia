@@ -79,6 +79,10 @@ export type Diagnostic = Infer<typeof diagnostic>;
 
 export const outputId = string({ pattern: /^[a-z][a-z0-9-]{0,63}$/ });
 
+/** What `tabs` and `live` of a page say in place of an id: no output, part or group is called so (D174). */
+const PAGE_WORDS: readonly string[] = ["all", "none", "shown"];
+export const isPageWord = (id: string): boolean => PAGE_WORDS.includes(id);
+
 /**
  * A session's name as the worker hears it (D145): the page's name, with `:foreign` appended while
  * the code is foreign, so foreign code never shares the environment the page's code built.

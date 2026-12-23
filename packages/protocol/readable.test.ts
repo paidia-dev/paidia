@@ -247,6 +247,20 @@ describe("a manifest of a later version (D209)", () => {
     ]);
   });
 
+  it.each(["all", "none", "shown"])(
+    "leaves out an output, a part and a group called %s",
+    (word) => {
+      const m = full();
+      m.outputs[0].parts[0].id = word;
+      m.outputs[1].id = word;
+      m.groups[0].id = word;
+      const got = read(m);
+      expect(got.outputs.map((o) => o.id)).toEqual(["run", "check"]);
+      expect(got.outputs[0]?.parts?.map((p) => p.id)).toEqual(["err", "rest"]);
+      expect(got.groups).toEqual([]);
+    },
+  );
+
   it("needs a newer Paidia when its version is later, or no worker serves its outputs", () => {
     expect(issue({ ...full(), manifest: 2 })).toBe(
       '(root): needs a newer Paidia: this version does not know manifest "2"',

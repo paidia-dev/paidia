@@ -4,7 +4,7 @@
  * asks of a package's author. A host does not ask: it draws what it reads (`readManifest`).
  */
 import type { Manifest } from "./manifest.ts";
-import type { OutputDecl } from "./outputs.ts";
+import { isPageWord, type OutputDecl } from "./outputs.ts";
 
 const ANSI = "text/x-ansi";
 
@@ -48,11 +48,16 @@ function partsProblem(o: OutputDecl): string | undefined {
 const hasFields = (o: OutputDecl): boolean => Boolean(o.takes?.length || o.options?.length);
 
 /**
- * Why a package's parts and groups do not hold together: a part no item can fill, items in no part
- * or in two; a group with a name that is taken, of fewer than two outputs, of one the package does
- * not declare, or of two with input fields, which a page draws for one output of a tab.
+ * Why a package's outputs, parts and groups do not hold together: an id that is a page's
+ * word; a part no item can fill, items in no part or in two; a group with a name that is taken, of
+ * fewer than two outputs, of one the package does not declare, or of two with input fields, which a
+ * page draws for one output of a tab.
  */
 export function arrangementProblem(m: Manifest): string | undefined {
+  const ids = [...m.outputs, ...m.outputs.flatMap((o) => o.parts ?? []), ...(m.groups ?? [])];
+  const word = ids.find(({ id }) => isPageWord(id));
+  if (word)
+    return `${word.id} is a word of the page's own (\`tabs\`, \`live\`): give "${word.title}" another id`;
   for (const o of m.outputs) {
     const problem = partsProblem(o);
     if (problem !== undefined) return problem;

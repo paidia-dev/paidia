@@ -268,7 +268,7 @@ the reader's code it is about, which the editor marks while the step is shown. N
   output of `templates/typescript/src/server.ts`, which declares it and whose handler collects the steps of a
   reduction and ends with `traceItem(steps, more)`.
 
-**Outputs, parts and groups** (D174, protocol §5.1). A site places each output where it wants, so
+**Outputs, parts and groups** (D174, protocol §5.1). None is called `all`, `none` or `shown`, words of the page. A site places each output where it wants, so
 declare what you produce as separately as it can be read:
 
 1. **A distinct result is an output of its own:** a verdict, a proof, the generated code. A reader

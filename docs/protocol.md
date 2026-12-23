@@ -755,7 +755,7 @@ sent, or a foreign change held back until the reader's press, is not one).
 
 | Field | Meaning |
 |---|---|
-| `id` | `[a-z][a-z0-9-]*`, at most 64 characters. By convention, `run` is the program's output and `check` is exercises' verdicts (`tests`, below). |
+| `id` | `[a-z][a-z0-9-]*`, at most 64 characters. Not `all`, `none` or `shown`, which a page's `tabs` and `live` say in place of an id: this holds for parts and groups too. By convention, `run` is the program's output and `check` is exercises' verdicts (`tests`, below). |
 | `title` | the tab's label |
 | `triggers` | when the host asks for it; at least one. `run` (the Run button, which produces every output with this trigger but those with `tests`, in order), `change` (after a pause in typing), `demand` (when the reader asks, such as a selection's tree). The table below says what each does. |
 | `needs?` | for `demand`: `selection` or `position`, which is then sent as `range`. A manifest with `needs` and no `demand` trigger is refused. |

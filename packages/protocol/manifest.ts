@@ -31,7 +31,7 @@ import {
 } from "./schema.ts";
 import { featureList, isLocaleTag, RUN_INPUT_LIMITS } from "./features.ts";
 import { member } from "./freeze.ts";
-import { filePath, outputDecl, outputId, ownKind, VERDICTS_KIND } from "./outputs.ts";
+import { filePath, isPageWord, outputDecl, outputId, ownKind, VERDICTS_KIND } from "./outputs.ts";
 import { arrangementProblem } from "./parts-check.ts";
 import { readKnown } from "./readable.ts";
 
@@ -553,18 +553,26 @@ export type Manifest = Infer<typeof written>;
 /**
  * A manifest as a host reads it (D209): what every page and remote reads before using a package. It
  * may be older than the package, so what names a word it does not know is left out with only what
- * depends on it (`readKnown`), and the rest is held to the schema. A group keeps the outputs that are
- * left, and an output its name: a group of the same id is none (D174). A manifest of which nothing is
- * left, or of a later version, needs a newer Paidia, and the issue says so.
+ * depends on it (`readKnown`), as is an output, a part or a group with a page's word for its id
+ * (`isPageWord`), and the rest is held to the schema. A group keeps the outputs that are left, and an
+ * output its name: a group of the same id is none (D174). A manifest of which nothing is left, or of a
+ * later version, needs a newer Paidia, and the issue says so.
  */
 export function readManifest(value: unknown): Result<Manifest> {
   const read = readKnown(written, value);
-  if (!read.ok || !read.value.groups) return read;
-  const outputs = new Set(read.value.outputs.map((o) => o.id));
-  const groups = read.value.groups
-    .map((g) => ({ ...g, shows: g.shows.filter((id) => outputs.has(id)) }))
-    .filter((g) => g.shows.length > 0 && !outputs.has(g.id));
-  return { ok: true, value: { ...read.value, groups } };
+  if (!read.ok) return read;
+  const named = <T extends { id: string }>(those: readonly T[]) =>
+    those.filter(({ id }) => !isPageWord(id));
+  const outputs = named(read.value.outputs).map((o) =>
+    o.parts ? { ...o, parts: named(o.parts) } : o,
+  );
+  const ids = new Set(outputs.map((o) => o.id));
+  const groups =
+    read.value.groups &&
+    named(read.value.groups)
+      .map((g) => ({ ...g, shows: g.shows.filter((id) => ids.has(id)) }))
+      .filter((g) => g.shows.length > 0 && !ids.has(g.id));
+  return { ok: true, value: { ...read.value, outputs, ...(groups && { groups }) } };
 }
 
 /**
