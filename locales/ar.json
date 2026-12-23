@@ -150,6 +150,8 @@
   "markDeleted": "محذوف",
   "markMarked": "مميّز",
   "uses": "يستخدم:",
+  "fixedBefore": "شيفرة ثابتة قبل شيفرتك",
+  "fixedAfter": "شيفرة ثابتة بعد شيفرتك",
   "keysIndent": "Tab للمسافة البادئة؛ Escape ثم Tab للخروج من المحرر.",
   "keysIndentVim": "Tab للمسافة البادئة؛ Escape مرتين ثم Tab للخروج من المحرر.",
   "keysType": "{mod}+I يقرأ المشكلة أو النوع عند المؤشر.",

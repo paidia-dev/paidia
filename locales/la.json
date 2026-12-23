@@ -142,6 +142,8 @@
   "markDeleted": "deleta",
   "markMarked": "notata",
   "uses": "Adhibet:",
+  "fixedBefore": "Codex fixus ante tuum",
+  "fixedAfter": "Codex fixus post tuum",
   "keysIndent": "Tab spatium inserit; Escape, deinde Tab, editorium relinquit.",
   "keysIndentVim": "Tab spatium inserit; Escape bis, deinde Tab, editorium relinquit.",
   "keysType": "{mod}+I vitium vel typum ad cursorem recitat.",

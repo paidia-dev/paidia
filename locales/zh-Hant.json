@@ -140,6 +140,8 @@
   "markDeleted": "已刪除",
   "markMarked": "已標記",
   "uses": "相依於：",
+  "fixedBefore": "您的程式碼之前的固定程式碼",
+  "fixedAfter": "您的程式碼之後的固定程式碼",
   "keysIndent": "Tab 鍵縮排；先按 Esc 再按 Tab 可離開編輯器。",
   "keysIndentVim": "Tab 鍵縮排；按兩次 Esc 再按 Tab 可離開編輯器。",
   "keysType": "{mod}+I 讀出游標處的問題或型別。",

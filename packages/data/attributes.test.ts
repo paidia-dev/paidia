@@ -37,6 +37,7 @@ describe("what content may set", () => {
       "run-timeout",
       "scope",
       "share",
+      "shown",
       "storage",
       "storage-key",
       "unstyled",

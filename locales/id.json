@@ -140,6 +140,8 @@
   "markDeleted": "dihapus",
   "markMarked": "ditandai",
   "uses": "Menggunakan:",
+  "fixedBefore": "Kode tetap sebelum kode Anda",
+  "fixedAfter": "Kode tetap setelah kode Anda",
   "keysIndent": "Tab membuat indentasi; Escape, lalu Tab, keluar dari editor.",
   "keysIndentVim": "Tab membuat indentasi; Escape dua kali, lalu Tab, keluar dari editor.",
   "keysType": "{mod}+I membacakan masalah atau tipe di kursor.",

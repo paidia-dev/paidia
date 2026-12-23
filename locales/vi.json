@@ -140,6 +140,8 @@
   "markDeleted": "đã xóa",
   "markMarked": "đã đánh dấu",
   "uses": "Dựa trên:",
+  "fixedBefore": "Mã cố định trước mã của bạn",
+  "fixedAfter": "Mã cố định sau mã của bạn",
   "keysIndent": "Tab để thụt lề; nhấn Esc rồi Tab để rời trình soạn thảo.",
   "keysIndentVim": "Tab để thụt lề; nhấn Esc hai lần rồi Tab để rời trình soạn thảo.",
   "keysType": "{mod}+I đọc vấn đề hoặc kiểu tại con trỏ.",

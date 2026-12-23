@@ -142,6 +142,8 @@
   "markDeleted": "silindi",
   "markMarked": "işaretli",
   "uses": "Kullanır:",
+  "fixedBefore": "Kodunuzdan önceki sabit kod",
+  "fixedAfter": "Kodunuzdan sonraki sabit kod",
   "keysIndent": "Tab girinti ekler; önce Escape, sonra Tab düzenleyiciden çıkar.",
   "keysIndentVim": "Tab girinti ekler; iki kez Escape, sonra Tab düzenleyiciden çıkar.",
   "keysType": "{mod}+I imleçteki sorunu veya türü okur.",

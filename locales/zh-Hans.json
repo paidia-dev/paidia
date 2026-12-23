@@ -140,6 +140,8 @@
   "markDeleted": "已删除",
   "markMarked": "已标记",
   "uses": "依赖：",
+  "fixedBefore": "你的代码之前的固定代码",
+  "fixedAfter": "你的代码之后的固定代码",
   "keysIndent": "Tab 键缩进；先按 Esc 再按 Tab 可离开编辑器。",
   "keysIndentVim": "Tab 键缩进；按两次 Esc 再按 Tab 可离开编辑器。",
   "keysType": "{mod}+I 读出光标处的问题或类型。",

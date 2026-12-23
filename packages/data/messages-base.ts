@@ -168,6 +168,8 @@ export const english: Readonly<Messages> = Object.freeze({
   markDeleted: "deleted",
   markMarked: "marked",
   uses: "Uses:",
+  fixedBefore: "Fixed code before yours",
+  fixedAfter: "Fixed code after yours",
   keysIndent: "Tab indents; Escape, then Tab, leaves the editor.",
   keysIndentVim: "Tab indents; Escape twice, then Tab, leaves the editor.",
   keysType: "{mod}+I reads the problem or the type at the cursor.",

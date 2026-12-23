@@ -142,6 +142,8 @@
   "markDeleted": "borttagen",
   "markMarked": "markerad",
   "uses": "Använder:",
+  "fixedBefore": "Fast kod före din",
+  "fixedAfter": "Fast kod efter din",
   "keysIndent": "Tabb drar in; Escape och sedan Tabb lämnar editorn.",
   "keysIndentVim": "Tabb drar in; Escape två gånger och sedan Tabb lämnar editorn.",
   "keysType": "{mod}+I läser upp problemet eller typen vid markören.",

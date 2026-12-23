@@ -142,6 +142,8 @@
   "markDeleted": "geskrap",
   "markMarked": "gemerk",
   "uses": "Gebruik:",
+  "fixedBefore": "Vaste kode voor joune",
+  "fixedAfter": "Vaste kode ná joune",
   "keysIndent": "Tab spring in; Escape en dan Tab verlaat die redigeerder.",
   "keysIndentVim": "Tab spring in; Escape twee keer en dan Tab verlaat die redigeerder.",
   "keysType": "{mod}+I lees die probleem of die tipe by die wyser voor.",

@@ -314,6 +314,10 @@ export interface Messages {
   markMarked: string;
   /** Said before the links to the cells that this one builds on (D92), with its colon. @max 14 */
   uses: string;
+  /** Names the code that the page fixes before the reader's own (D197), which they cannot change (screen readers). @max 40 */
+  fixedBefore: string;
+  /** Names the code that the page fixes after the reader's own (D197), which they cannot change (screen readers). @max 40 */
+  fixedAfter: string;
   /** Instruction read with the code field: the keys that leave it. */
   keysIndent: string;
   /** The same while the editor has Vim's keys: the first Escape leaves Vim's insert mode, the second makes Tab leave. */

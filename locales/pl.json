@@ -146,6 +146,8 @@
   "markDeleted": "usunięto",
   "markMarked": "oznaczono",
   "uses": "Używa:",
+  "fixedBefore": "Stały kod przed twoim",
+  "fixedAfter": "Stały kod po twoim",
   "keysIndent": "Tab wstawia wcięcie; Escape, a potem Tab, opuszcza edytor.",
   "keysIndentVim": "Tab wstawia wcięcie; dwa razy Escape, a potem Tab, opuszcza edytor.",
   "keysType": "{mod}+I odczytuje problem lub typ przy kursorze.",

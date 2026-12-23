@@ -142,6 +142,8 @@
   "markDeleted": "eytt",
   "markMarked": "merkt",
   "uses": "Notar:",
+  "fixedBefore": "Fastur kóði á undan þínum",
+  "fixedAfter": "Fastur kóði á eftir þínum",
   "keysIndent": "Tab dregur inn; Escape og svo Tab fer úr ritlinum.",
   "keysIndentVim": "Tab dregur inn; Escape tvisvar og svo Tab fer úr ritlinum.",
   "keysType": "{mod}+I les upp vandamálið eða tagið við bendilinn.",

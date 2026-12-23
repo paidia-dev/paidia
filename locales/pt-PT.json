@@ -144,6 +144,8 @@
   "markDeleted": "eliminada",
   "markMarked": "marcada",
   "uses": "Usa:",
+  "fixedBefore": "Código fixo antes do seu",
+  "fixedAfter": "Código fixo depois do seu",
   "keysIndent": "Tab indenta; Escape e depois Tab saem do editor.",
   "keysIndentVim": "Tab indenta; Escape duas vezes e depois Tab saem do editor.",
   "keysType": "{mod}+I lê o problema ou o tipo no cursor.",

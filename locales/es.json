@@ -144,6 +144,8 @@
   "markDeleted": "eliminado",
   "markMarked": "marcado",
   "uses": "Usa:",
+  "fixedBefore": "Código fijo anterior",
+  "fixedAfter": "Código fijo posterior",
   "keysIndent": "Tab aplica sangría; Esc y luego Tab sale del editor.",
   "keysIndentVim": "Tab aplica sangría; Esc dos veces y luego Tab sale del editor.",
   "keysType": "{mod}+I lee el problema o el tipo en el cursor.",

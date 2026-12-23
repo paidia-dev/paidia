@@ -142,6 +142,8 @@
   "markDeleted": "gelöscht",
   "markMarked": "markiert",
   "uses": "Verwendet:",
+  "fixedBefore": "Vorgegebener Code davor",
+  "fixedAfter": "Vorgegebener Code danach",
   "keysIndent": "Tab rückt ein; Esc, dann Tab, verlässt den Editor.",
   "keysIndentVim": "Tab rückt ein; zweimal Esc, dann Tab, verlässt den Editor.",
   "keysType": "{mod}+I liest das Problem oder den Typ am Cursor vor.",

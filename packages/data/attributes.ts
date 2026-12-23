@@ -59,16 +59,23 @@ const FENCE_FLAG = { fence: "default", static: true } as const;
 const ALLOW = { fence: "allow" } as const;
 
 /**
- * What `disable` may name: the editor's features, the language server's requests and the
- * toolbar's buttons that ask for them. The one list: the model's `EditorFeature` and the
- * element's property read it.
- */
-/**
  * A session's name (docs/plan.md D98, D145): letters, digits, `.`, `_` and `-`, at most 64,
  * starting with a letter or digit. The model refuses another; the element drops it.
  */
 export const SESSION_NAME: RegExp = /^[A-Za-z0-9][\w.-]{0,63}$/;
 
+/**
+ * The parts of a program that can stand fixed beside the reader's code (D197): the words of
+ * `shown`, the text before the code that the page gives and the text after it.
+ */
+export const SHOWN_PARTS = ["prelude", "after"] as const;
+export type ShownPart = (typeof SHOWN_PARTS)[number];
+
+/**
+ * What `disable` may name: the editor's features, the language server's requests and the
+ * toolbar's buttons that ask for them. The one list: the model's `EditorFeature` and the
+ * element's property read it.
+ */
 export const EDITOR_FEATURES = [
   "semantic-tokens",
   "signature-help",
@@ -104,6 +111,7 @@ export type PlaygroundAttribute =
   | "wrap"
   | "diff"
   | "bands"
+  | "shown"
   | "precompute"
   | "markers"
   | "toolbar"
@@ -156,6 +164,10 @@ export const ATTRIBUTES = {
   wrap: { type: "boolean", live: "update", content: EVERYWHERE },
   diff: { type: "boolean", live: "remake", content: FENCE_FLAG },
   bands: { type: "boolean", live: "update", content: FENCE_FLAG },
+  // Which hidden parts stand unfolded and read-only beside the code (D197). A site's attribute: the
+  // page's content says it with the flag `data-shown` on the part's template, which only shows
+  // text.
+  shown: { type: "words", live: "update", values: SHOWN_PARTS },
   precompute: { type: "boolean", live: "view", content: FENCE_FLAG },
   markers: { type: "string", live: "update", content: EVERYWHERE },
   toolbar: { type: "words", live: "view", content: ALLOW },
