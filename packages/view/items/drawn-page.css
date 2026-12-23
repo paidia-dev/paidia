@@ -1,5 +1,6 @@
 /*
- * The row above a drawn page (docs/plan.md D202): the slider of its width and the Pause button.
+ * The row above a drawn page (docs/plan.md D202) and a program's canvas (D203): the slider of a page's
+ * width, how to leave a canvas, and the Pause button.
  * Adopted with its view's chunk, after `playground.css` and in its cascade layer.
  */
 @layer paidia {
@@ -22,6 +23,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--pg-space-2, var(--pgd-space-2));
+    color: var(--pg-muted, var(--pgd-muted));
+  }
+  .pg-page-hint {
     color: var(--pg-muted, var(--pgd-muted));
   }
   .pg-page-width > input {

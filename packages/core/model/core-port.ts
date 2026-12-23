@@ -14,7 +14,15 @@
 import type { PreloadStage } from "../../data/preload.ts";
 import type { StatesSource } from "../../data/states.ts";
 import type { By, EngineState, Prepared, RemoteFacts } from "../../kernel/index.ts";
-import type { Role } from "../../protocol/index.ts";
+import type {
+  CanvasEvent,
+  CanvasParams,
+  CanvasView,
+  Infer,
+  Item,
+  METHOD,
+  Role,
+} from "../../protocol/index.ts";
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
 import type { Provenance } from "../storage.ts";
 import type { Disposer, Feature, FeatureHost, StartQuestion } from "./feature.ts";
@@ -155,6 +163,35 @@ export interface ServerLink {
   foreign(): boolean;
 }
 
+/** A run that may draw on a canvas (`CorePort.canvas`, D203), as the feature that serves it knows it. */
+export interface CanvasRun {
+  readonly output: string;
+  /** The run's id, as the page sees it (`Run.id`). */
+  readonly run: string;
+  /** Puts an item among the run's own. */
+  show(item: Item): void;
+  /**
+   * Hands the run's worker the canvas it asked for, as the kernel allows it: once, within its size.
+   * `over` is told once the worker is done with the run, up to a second after a Stop; `cut`: the worker
+   * ended with it.
+   */
+  hand(canvas: OffscreenCanvas, over: (cut: boolean) => void): boolean;
+  /** Tells the worker what happened to the canvas. */
+  tell(events: readonly CanvasEvent[]): void;
+  /** Stops this run, as the reader's Stop does. */
+  stop(): void;
+}
+
+/** What the feature answers a run that may draw. */
+export interface CanvasServing {
+  /** The program asks for its canvas: how it is shown, once `CanvasRun.hand` gave it. */
+  asked(params: CanvasParams, signal: AbortSignal): Promise<CanvasView>;
+  /** What the program says of what it draws. */
+  said(state: Infer<typeof METHOD.canvasState.params>): void;
+  /** The run is over for the page: what the program says from now on is not shown. */
+  end(): void;
+}
+
 /** The reserved acts a feature of the core's own table may ask for. */
 export interface CorePort {
   /**
@@ -249,6 +286,12 @@ export interface CorePort {
    * holds the start back; admission still decides.
    */
   hold(question: (start: CoreStartQuestion) => boolean): Disposer;
+  /**
+   * Serves the canvas of each run whose connection hands one over (D203): never foreign code's, none on a
+   * remote, none while `sandbox.canvas` is off. While it is registered the host names `canvas` at
+   * `initialize`. One per model: a second is a `TypeError`.
+   */
+  canvas(serve: (run: CanvasRun) => CanvasServing): void;
 }
 
 /**

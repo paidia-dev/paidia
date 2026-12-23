@@ -200,6 +200,8 @@ export type RunRequest<P, R> = WorkerMethod<P, R> & {
   readonly kind: "request";
   readonly during: readonly ["playground/produce", ...string[]];
   readonly feature: { readonly side: "host"; readonly name: string };
+  /** Not one whose answer goes with an object (`playground/canvas`). */
+  readonly hands?: never;
 };
 
 /** What the handler of a run's request learns beside the parameters (`host.run.serve`). */

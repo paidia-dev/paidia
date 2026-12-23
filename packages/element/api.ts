@@ -260,11 +260,15 @@ const itemParts = (): Member[] => [
     "What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`).",
   ),
   m("item-compare", "", "The line diff of a pane that compares two outputs (`compare`)."),
-  m("item-custom", "", "A web page (`text/html`), or an item the language's renderer draws."),
+  m(
+    "item-custom",
+    "",
+    "A web page (`text/html`), a program's canvas, or an item the language's renderer draws.",
+  ),
   m(
     "page-controls",
     "",
-    "The row above a drawn web page (D202): the slider of its width and its Pause button (`action`), each while it has a use.",
+    "The row above a drawn web page (D202) or a program's canvas (D203): the slider of a page's width, when a canvas takes the keyboard and its Pause button (`action`), each while it has a use.",
   ),
   m("page-width", "", "The slider of a drawn web page's width, with its name and the width."),
   m("actions", "", "The row of an item's action buttons."),

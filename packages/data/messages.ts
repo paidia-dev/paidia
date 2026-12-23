@@ -278,6 +278,8 @@ export interface Messages {
   fileFromOutside: string;
   /** Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. @max 24 */
   pauseMotion: string;
+  /** Above a moving picture that a program draws and the reader controls with the keyboard, a small game say. Selected: it has the focus, after a click or with Tab. Escape is the key. @max 90 */
+  canvasKeys: string;
   /** Name of a slider above such a web page, which makes the page narrower, as on a phone. @max 20 */
   pageWidth: string;
   /** Beside that slider, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). @max 12 */

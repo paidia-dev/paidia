@@ -125,6 +125,7 @@
   "fileFromOutside": "Program dari luar situs ini membuat berkas ini.",
   "pauseMotion": "Jeda gerakan",
   "pageWidth": "Lebar halaman",
+  "canvasKeys": "Tombol mengendalikan gambar selama gambar dipilih; Escape keluar darinya.",
   "pixels": "{n} px",
   "compareNone": "Tidak ada perbedaan.",
   "compareWaiting": "Belum ada yang bisa dibandingkan: jalankan kedua output, atau sematkan hasil lalu jalankan lagi.",

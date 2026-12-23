@@ -126,6 +126,7 @@
   "fileFromOutside": "Forrit utan þessa vefsvæðis bjó til þessa skrá.",
   "pauseMotion": "Gera hlé á hreyfingu",
   "pageWidth": "Breidd síðu",
+  "canvasKeys": "Lyklar stýra myndinni á meðan hún er valin; Escape fer úr henni.",
   "pixels": "{n} px",
   "compareNone": "Enginn munur.",
   "compareWaiting": "Ekkert til að bera saman enn: keyrðu bæði úttökin, eða festu niðurstöðu og keyrðu aftur.",

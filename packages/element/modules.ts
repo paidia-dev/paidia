@@ -294,6 +294,15 @@ export const MODULES = {
     entry: "view/items/view-frame.ts",
     reach: "kernel",
   },
+  "view-canvas": {
+    holds:
+      "the view of a program's canvas (D203): the page's side of its frame, when it stands still, its words, and the way out of it",
+    by: ["the canvas of a running program, where the site turned `sandbox.canvas` on"],
+    loads: "item",
+    needs: ["view-frame"],
+    entry: "view/items/view-canvas.ts",
+    reach: "kernel",
+  },
   "site-view": {
     holds:
       "the views the site wrote (D124): the registry, the gate (schema, frozen copy, foreign items refused), the host in the element's light DOM, the narrow context, the guard around the view's calls",
@@ -756,6 +765,16 @@ export const MODULES = {
     entry: "core/features/argv.ts",
     reach: "page",
   },
+  canvas: {
+    holds: "the `canvas` feature (D203): a running program's canvas, from its request to its view",
+    by: [
+      "a package with an output that names the canvas's kind, once its connection is made, where the site turned `sandbox.canvas` on",
+    ],
+    loads: "near",
+    needs: ["playground"],
+    entry: "core/features/canvas.ts",
+    reach: "page",
+  },
   "input-live": {
     holds:
       "the `input-live` feature (D97): a running program's request for a line, `snapshot.asking`, `playground-ask`, `answer()`",
@@ -1078,6 +1097,15 @@ export const MODULES = {
     loads: "active",
     needs: ["playground"],
     entry: "sandbox/renderers/page.ts",
+    reach: "kernel",
+  },
+  "sandbox-canvas": {
+    holds:
+      "the `canvas` switch's page side (D203): what runs in the frame of a program's canvas, and the check of what that frame says",
+    by: ['a program that asks for a canvas, when `configure({ sandbox: { canvas: "on" } })`'],
+    loads: "item",
+    needs: ["playground"],
+    entry: "sandbox/canvas/page.ts",
     reach: "kernel",
   },
   "sandbox-markup": {

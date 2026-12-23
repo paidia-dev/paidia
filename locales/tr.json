@@ -126,6 +126,7 @@
   "fileFromOutside": "Bu dosyayı bu sitenin dışından bir program oluşturdu.",
   "pauseMotion": "Hareketi duraklat",
   "pageWidth": "Sayfa genişliği",
+  "canvasKeys": "Görüntü seçiliyken tuşlar onu denetler; Escape görüntüden çıkar.",
   "pixels": "{n} px",
   "compareNone": "Fark yok.",
   "compareWaiting": "Henüz karşılaştırılacak bir şey yok: iki çıktıyı da çalıştırın ya da bir sonucu sabitleyip yeniden çalıştırın.",

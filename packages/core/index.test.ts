@@ -17,6 +17,7 @@ const CORE_EXPORTS = [
   "argvFeature",
   "autorunFeature",
   "browserStorage",
+  "canvasFeature",
   "catalog",
   "cellsFeature",
   "checksFeature",

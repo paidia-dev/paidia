@@ -9,13 +9,14 @@
  */
 import { preloads } from "../../data/preload.ts";
 import {
+  canvasAllowed,
   type FeatureDeclarations,
   type Placement,
   settings,
   siteSettings,
 } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
-import { declaredFeatures, type Manifest } from "../../protocol/index.ts";
+import { CANVAS_KIND, declaredFeatures, type Manifest } from "../../protocol/index.ts";
 import { stepsIn, variantsAt } from "../../protocol/roles.ts";
 import type { Feature, FeatureApis } from "../model/feature.ts";
 import type { PlaygroundOptions } from "../model/types.ts";
@@ -89,6 +90,15 @@ export const FEATURES: readonly AnyFeatureRow[] = [
     // The page marked it `autorun` (D123): the only playgrounds that load it.
     when: { option: (o) => o.autorun !== undefined },
     load: () => import("./autorun.ts").then((m) => m.autorun),
+  },
+  {
+    name: "canvas",
+    // An output's program may draw on a canvas, and the site lets it (D203). In before the first
+    // start, so the host names `canvas` at `initialize`.
+    when: {
+      manifest: (m) => canvasAllowed() && m.outputs.some((o) => o.kinds.includes(CANVAS_KIND)),
+    },
+    load: () => import("./canvas.ts").then((m) => m.canvas),
   },
   {
     name: "cells",

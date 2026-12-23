@@ -128,6 +128,7 @@
   "fileFromOutside": "Ten plik utworzył program spoza tej strony.",
   "pauseMotion": "Wstrzymaj ruch",
   "pageWidth": "Szerokość strony",
+  "canvasKeys": "Klawisze sterują obrazem, gdy jest zaznaczony; Escape go opuszcza.",
   "pixels": "{n} px",
   "compareNone": "Brak różnic.",
   "compareWaiting": "Na razie nie ma czego porównać: uruchom oba albo przypnij wynik i uruchom ponownie.",

@@ -127,6 +127,7 @@
   "fileFromOutside": "Um programa de fora deste site criou este ficheiro.",
   "pauseMotion": "Pausar movimento",
   "pageWidth": "Largura da página",
+  "canvasKeys": "As teclas controlam a imagem enquanto está selecionada; Escape sai dela.",
   "pixels": "{n} px",
   "compareNone": "Sem diferenças.",
   "compareWaiting": "Ainda não há nada para comparar: execute as duas saídas ou fixe um resultado e execute de novo.",

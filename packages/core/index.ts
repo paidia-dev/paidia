@@ -32,6 +32,7 @@ export {
   type HandlerContext,
   type AutorunOption,
   type AutorunToken,
+  type CanvasOption,
   type CatalogView,
   type MarkupOption,
   type NetworkOption,
@@ -130,6 +131,7 @@ export type {
 } from "./model/feature.ts";
 export { type ArgvApi, argv as argvFeature } from "./features/argv.ts";
 export { type AutorunApi, autorun as autorunFeature } from "./features/autorun.ts";
+export { type CanvasApi, canvas as canvasFeature, type TakenCanvas } from "./features/canvas.ts";
 export { type CellsApi, cells as cellsFeature } from "./features/cells.ts";
 export { type ChecksApi, checks as checksFeature } from "./features/checks.ts";
 export {

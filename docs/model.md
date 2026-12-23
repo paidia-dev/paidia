@@ -84,7 +84,7 @@ pg.use(storageFeature);
 ```
 
 The features `@paidia/core` exports, each as `<name>Feature` with its API type (`LspApi`, …): `argv`,
-`autorun`, `cells`, `checks`, `degradations`, `diff`, `examples`, `follow`, `hints`, `input`, `input-live`
+`autorun`, `canvas`, `cells`, `checks`, `degradations`, `diff`, `examples`, `follow`, `hints`, `input`, `input-live`
 (`inputLiveFeature`), `lsp`, `marks`, `notes`, `preload`, `remote`, `session`, `share`, `steps` and
 `storage`.
 They are all of `FeatureApis`, so `await pg.feature("diff")` and `await pg.feature("session")`

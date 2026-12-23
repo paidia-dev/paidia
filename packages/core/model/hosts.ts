@@ -9,8 +9,10 @@
 import type { StatesSource } from "../../data/states.ts";
 import type { AutorunFacts, By, Connection } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
-import { METHOD, type Method } from "../../protocol/index.ts";
+import { METHOD, type Method, type WorkerMethod } from "../../protocol/index.ts";
 import {
+  type CanvasRun,
+  type CanvasServing,
   type CoreFeature,
   type CorePort,
   type CoreStartQuestion,
@@ -121,6 +123,8 @@ export class HostsState {
   remote: ((now: RemoteNow | undefined) => RemoteState | undefined) | undefined;
   /** The feature that holds the language server's session (`CorePort.server`). */
   server: ServerClient | undefined;
+  /** The feature that shows what a run draws (`CorePort.canvas`). */
+  canvas: ((run: CanvasRun) => CanvasServing) | undefined;
 
   constructor(rows: readonly LoadableFeature[] = []) {
     this.rows = new Map(rows.map((row) => [row.name, row]));
@@ -323,8 +327,41 @@ const runRequest = (row: Method): boolean =>
   ROWS.has(row) &&
   row.from === "worker" &&
   row.kind === "request" &&
+  !row.hands &&
   row.during?.includes(METHOD.produce.name) === true &&
   row.feature?.side === "host";
+
+/**
+ * While a feature serves a worker's request during runs, the row's feature is named at `initialize`
+ * too: on each connection that `may` serve it, a handler that refuses a request no run of this playground
+ * binds, with an error and never with text. Each run binds its own (`outputs.ts`).
+ */
+function refuses<P, R>(
+  me: Parts,
+  row: WorkerMethod<P, R>,
+  may: (conn: Connection) => boolean,
+): () => void {
+  let stop: (() => void) | undefined;
+  const bind = (conn: Connection) => {
+    stop?.();
+    stop = undefined;
+    if (!may(conn)) return;
+    try {
+      stop = conn.on(row, () => {
+        throw new Error(`${row.name}: no run of this playground waits for it`);
+      });
+    } catch (error) {
+      globalThis.reportError?.(error);
+    }
+  };
+  const unhook = hook(me.hosts.hooks.bind, bind);
+  if (me.session.conn) bind(me.session.conn);
+  return () => {
+    unhook();
+    stop?.();
+    stop = undefined;
+  };
+}
 
 /** Adds a hook to its set, as an entry of its own: the disposer takes out this one alone. */
 function hook<F>(set: Set<F>, entry: F): () => void {
@@ -399,27 +436,9 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
           its,
           handler as (params: unknown, context: RunServeContext) => unknown,
         );
-        // Each run binds the handler (`outputs.ts`). While it is installed, the row's feature is
-        // named at `initialize` too: on each connection, a handler that refuses a request no run
-        // of this playground binds, with an error and never with text.
-        let stop: (() => void) | undefined;
-        const bind = (conn: Connection) => {
-          stop?.();
-          try {
-            stop = conn.on(its, () => {
-              throw new Error(`${its.name}: no run of this playground waits for it`);
-            });
-          } catch (error) {
-            stop = undefined;
-            globalThis.reportError?.(error);
-          }
-        };
-        const unhook = hook(me.hosts.hooks.bind, bind);
-        if (me.session.conn) bind(me.session.conn);
+        const stop = refuses(me, its, () => true);
         return () => {
-          unhook();
-          stop?.();
-          stop = undefined;
+          stop();
           me.hosts.runServed.delete(its);
         };
       },
@@ -618,5 +637,10 @@ function port(me: Parts): CorePort {
     told: () => me.session.told,
     published: () => me.hosts.published,
     hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
+    canvas: (serve) => {
+      if (me.hosts.canvas) throw new TypeError("a feature shows what a run draws: one per model");
+      me.hosts.canvas = serve;
+      refuses(me, METHOD.canvas, (conn) => conn.canvas !== undefined);
+    },
   };
 }

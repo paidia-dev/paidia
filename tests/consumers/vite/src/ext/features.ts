@@ -16,6 +16,7 @@ import {
 const NAMES: Record<keyof FeatureApis, true> = {
   argv: true,
   autorun: true,
+  canvas: true,
   cells: true,
   checks: true,
   degradations: true,

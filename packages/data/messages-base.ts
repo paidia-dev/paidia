@@ -151,6 +151,7 @@ export const english: Readonly<Messages> = Object.freeze({
   fileFromOutside: "A program from outside this site made this file.",
   pauseMotion: "Pause motion",
   pageWidth: "Page width",
+  canvasKeys: "Keys control the picture while it is selected; Escape leaves it.",
   pixels: "{n} px",
   compareNone: "No differences.",
   compareWaiting: "Nothing to compare yet: run both outputs, or pin a result and run again.",

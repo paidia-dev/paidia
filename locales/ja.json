@@ -125,6 +125,7 @@
   "fileFromOutside": "このファイルは、このサイト外のプログラムが作成したものです。",
   "pauseMotion": "動きを一時停止",
   "pageWidth": "ページの幅",
+  "canvasKeys": "画像を選択している間はキーで操作できます。Escape で離れます。",
   "pixels": "{n} px",
   "compareNone": "差分はありません。",
   "compareWaiting": "まだ比較するものがありません。両方の出力を実行するか、結果をピン留めしてもう一度実行してください。",

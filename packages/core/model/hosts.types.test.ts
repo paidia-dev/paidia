@@ -29,6 +29,8 @@ import type * as core from "../index.ts";
 import type { LspLink } from "../lsp-session.ts";
 import type {
   AutorunGate,
+  CanvasRun,
+  CanvasServing,
   CoreFeature,
   CorePort,
   CoreStartQuestion,
@@ -497,6 +499,7 @@ describe("the core's own features", () => {
       prepare(stage: PreloadStage): Promise<Prepared>;
       onMove(leave: () => void, arrive: () => void): Disposer;
       hold(question: (start: CoreStartQuestion) => boolean): Disposer;
+      canvas(serve: (run: CanvasRun) => CanvasServing): void;
     }>();
     expectTypeOf<keyof CoreStartQuestion>().toEqualTypeOf<"kind" | "by" | "check">();
     expectTypeOf<CoreStartQuestion["by"]>().toEqualTypeOf<By | "auto">();

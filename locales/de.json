@@ -126,6 +126,7 @@
   "fileFromOutside": "Ein Programm von außerhalb dieser Website hat diese Datei erstellt.",
   "pauseMotion": "Bewegung anhalten",
   "pageWidth": "Seitenbreite",
+  "canvasKeys": "Tasten steuern das Bild, solange es ausgewählt ist; Esc verlässt es.",
   "pixels": "{n} px",
   "compareNone": "Keine Unterschiede.",
   "compareWaiting": "Noch nichts zu vergleichen: Führen Sie beide Ausgaben aus oder heften Sie ein Ergebnis an und führen Sie erneut aus.",

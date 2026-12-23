@@ -125,6 +125,7 @@
   "fileFromOutside": "此檔案由本網站以外的程式產生。",
   "pauseMotion": "暫停動畫",
   "pageWidth": "頁面寬度",
+  "canvasKeys": "選取圖片時可用按鍵控制；按 Esc 離開。",
   "pixels": "{n} 像素",
   "compareNone": "沒有差異。",
   "compareWaiting": "尚無可比較的內容：請執行兩個輸出，或釘選一個結果後再次執行。",

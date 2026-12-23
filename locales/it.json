@@ -127,6 +127,7 @@
   "fileFromOutside": "Un programma esterno a questo sito ha creato questo file.",
   "pauseMotion": "Sospendi il movimento",
   "pageWidth": "Larghezza pagina",
+  "canvasKeys": "I tasti controllano l'immagine finché è selezionata; Esc ne esce.",
   "pixels": "{n} px",
   "compareNone": "Nessuna differenza.",
   "compareWaiting": "Ancora niente da confrontare: esegui entrambi gli output, oppure fissa un risultato ed esegui di nuovo.",

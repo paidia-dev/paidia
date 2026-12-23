@@ -42,7 +42,7 @@ import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { fixedBlock } from "./fixed.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
-import { createPane, type Pane } from "./pane.ts";
+import { createPane, holdsFrame, type Pane } from "./pane.ts";
 import { type AskPlace, createRegions, type RegionPlace, regionContext } from "./regions.ts";
 import {
   type CodeSlice,
@@ -286,8 +286,12 @@ export function mountPlayground(
   // The regions (D140): the input fields of the selected output (D91), and what later rows add.
   const regions = createRegions(PLACES, regionContext(pg, t, draw), () => layout());
 
-  // The selected output's pane, and what it watches.
-  let pane: { id: string; view: Pane; off: Disposer } | undefined;
+  /** A pane, and what it watches. */
+  type OpenPane = { readonly id: string; readonly view: Pane; readonly off: Disposer };
+  /** The panes in place, in the order they came: the selected output's, and hidden ones (`leavePane`). */
+  const panes: OpenPane[] = [];
+  /** The selected output's pane. */
+  let pane: OpenPane | undefined;
 
   /** What the parts decided is shown below the code, for `layout()`. */
   const shown = {
@@ -664,13 +668,18 @@ export function mountPlayground(
   function drawPane(): void {
     const tab = current();
     if (!tab) {
-      dropPane();
+      dropPanes();
       layout();
       return;
     }
     const { id } = tab;
-    if (pane?.id !== id) {
-      dropPane();
+    if (pane?.id !== id) leavePane();
+    pane ??= panes.find((its) => its.id === id);
+    if (pane) {
+      pane.view.root.hidden = false;
+      set(pane.view.root, "id", panelId);
+      pane.view.update();
+    } else {
       const common = {
         pg,
         translator: t,
@@ -687,26 +696,51 @@ export function mountPlayground(
           : createPane({ ...common, output: id });
       // The pane drew itself when made: the watch draws it again at each change of its slice.
       let made = false;
+      let its: OpenPane | undefined;
       const off = watch(pg, paneSlice(shownIn()), () => {
         if (made) view.update();
         made = true;
+        // A newer run took the picture that a hidden pane was kept for.
+        if (its && its !== pane && !holdsFrame(view.root)) {
+          dropPane(its);
+          layout();
+        }
       });
-      pane = { id, view, off };
-    } else pane.view.update();
+      its = { id, view, off };
+      pane = its;
+      panes.push(its);
+    }
     layout();
   }
-  function dropPane(): void {
-    pane?.off();
-    pane?.view.destroy();
+  function dropPane(its: OpenPane): void {
+    panes.splice(panes.indexOf(its), 1);
+    its.off();
+    its.view.destroy();
+  }
+  function dropPanes(): void {
     pane = undefined;
+    for (const its of [...panes]) dropPane(its);
+  }
+  /** Another tab is selected: the pane goes, or is hidden while it has a program's canvas (D203). */
+  function leavePane(): void {
+    const its = pane;
+    pane = undefined;
+    if (!its) return;
+    if (holdsFrame(its.view.root)) {
+      its.view.root.hidden = true;
+      set(its.view.root, "id", undefined);
+    } else dropPane(its);
   }
 
-  /** Puts the parts' nodes under the root in order, moving only those out of place. */
+  /**
+   * Puts the parts' nodes under the root in order, moving only those out of place. What goes, goes
+   * first: a pane that moves loses the frames in it.
+   */
   function layout(): void {
     const below: (Node | undefined)[] = shown.held
       ? [copyTabs, copyPane]
       : shown.tabs.length > 0
-        ? [tabs.node, ...(pane?.view.nodes ?? [])]
+        ? [tabs.node, ...panes.flatMap((its) => its.view.nodes)]
         : [];
     const nodes = [
       sr,
@@ -723,11 +757,11 @@ export function mountPlayground(
     ].filter((n): n is Node => n !== undefined);
     // It scrolls by itself while the playground fills the window: reached with the keyboard.
     if (pane) set(pane.view.root, "tabindex", leave ? 0 : undefined);
+    for (const node of [...root.childNodes]) if (!nodes.includes(node)) node.remove();
     nodes.forEach((node, index) => {
       const at = root.childNodes[index];
       if (at !== node) root.insertBefore(node, at ?? null);
     });
-    while (root.childNodes.length > nodes.length) root.lastChild?.remove();
     // The toolbar's own end: after its controls and the note.
     for (const host of regions.hosts("toolbar-end"))
       if (host !== toolbar.lastChild) toolbar.append(host);
@@ -867,7 +901,7 @@ export function mountPlayground(
       indicator.destroy();
       controls.destroy();
       regions.destroy();
-      dropPane();
+      dropPanes();
       messages.destroy();
       container.replaceChildren();
     },

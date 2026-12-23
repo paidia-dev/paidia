@@ -125,6 +125,7 @@
   "fileFromOutside": "此文件由本网站以外的程序生成。",
   "pauseMotion": "暂停动画",
   "pageWidth": "页面宽度",
+  "canvasKeys": "选中图像时可用按键控制；按 Esc 离开。",
   "pixels": "{n} 像素",
   "compareNone": "没有差异。",
   "compareWaiting": "暂无可比较的内容：请运行两个输出，或固定一个结果后再次运行。",

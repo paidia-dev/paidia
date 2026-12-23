@@ -145,6 +145,9 @@ export function timeLine(
 /** Whether an item under `root` waits for its view (`item.ts`). */
 export const viewsWait = (root: HTMLElement): boolean => !!root.querySelector("[data-pg-waits]");
 
+/** Whether an item under `root` has a frame that cannot be made again (`items/view-canvas.ts`, D203). */
+export const holdsFrame = (root: HTMLElement): boolean => !!root.querySelector("[data-pg-holds]");
+
 /** The regions of a pane's start (D140), first in `root`; none without a place that asks. */
 export function startRegions(
   root: HTMLElement,

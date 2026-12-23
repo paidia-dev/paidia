@@ -16,6 +16,7 @@ import { type By, type Connection, isAutorun, SUPERSEDED, serve } from "../../ke
 import { type AskedBy, askedBy, runOutputs } from "../runs.ts";
 import {
   applyItems,
+  type Id,
   type Item,
   keepsSession,
   METHOD,
@@ -38,6 +39,7 @@ import {
   runDocument,
 } from "./document.ts";
 import { asError } from "./errors.ts";
+import type { CanvasServing } from "./core-port.ts";
 import type { RunInputs, Trigger } from "./feature.ts";
 import { installed } from "./hosts.ts";
 import type { Parts } from "./parts.ts";
@@ -826,7 +828,9 @@ async function produce(
     return finish(status, error);
   };
   const limit = options.timeout ?? undefined;
-  try {
+  /** What the run draws on, where a feature shows it (D203). */
+  let drawing: CanvasServing | undefined;
+  const run = async (): Promise<OutputSnapshot> => {
     const conn = await engineReady(
       me,
       limit ?? START_STEP_MS,
@@ -847,15 +851,39 @@ async function produce(
     // The kernel sends a foreign document to a foreign engine alone (D109 row 7), so the engine
     // the run goes to says whose code gives its items, whatever the document is when they come.
     foreign = conn.package.provenance === "foreign" || !conn.suits("page");
+    const print = (items: readonly Item[]) => {
+      if (printed.length === 0) queueMicrotask(tell);
+      for (const item of items) printed.push(item);
+    };
+    const { canvas } = conn;
+    /** The request of the run, as its messages name it. */
+    let request: Id = "";
+    drawing =
+      fresh && canvas
+        ? me.hosts.canvas?.({
+            output: id,
+            run: info.id,
+            show: (item) => print([item]),
+            hand: (given, over) => canvas(request, given, over),
+            tell: (events) => conn.tell(METHOD.canvasEvents, { request, events: [...events] }),
+            stop: () => controller.abort(stopped()),
+          })
+        : undefined;
     const during = [
-      serve(METHOD.items, ({ items }) => {
-        if (printed.length === 0) queueMicrotask(tell);
-        for (const item of items) printed.push(item);
-      }),
+      serve(METHOD.items, ({ items }) => print(items)),
       serve(METHOD.progress, ({ step }) => {
         state.step = step;
         touched(me);
       }),
+      ...(drawing
+        ? [
+            serve(METHOD.canvas, (params, { signal }) => {
+              request = params.request;
+              return (drawing as CanvasServing).asked(params, signal);
+            }),
+            serve(METHOD.canvasState, (state) => drawing?.said(state)),
+          ]
+        : []),
       // What the features answer while this run waits (`run.serve`, D145), bound to it; an
       // item's action asks none of them.
       ...(extra.action
@@ -948,9 +976,15 @@ async function produce(
         );
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     tell();
+    drawing?.end();
+    tell();
     show(me, id, result.items ?? [], first, foreign);
     return finish(result.status);
+  };
+  try {
+    return await run();
   } catch (error) {
+    drawing?.end();
     if (me.outputs.controllers.get(id) !== controller) {
       // A later run took its place: it owns the output now.
       return { ...snapshotOf(me, id), status: "cancelled" };
