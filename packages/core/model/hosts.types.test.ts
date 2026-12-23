@@ -18,9 +18,9 @@ import {
 } from "../../protocol/index.ts";
 import type { Cell } from "../cells.ts";
 import type { Control } from "../controls/control.ts";
-import type { EditorFeature } from "../editor.ts";
-import type { ATTRIBUTES, EDITOR_FEATURES, EditorFeature as Word } from "../../data/attributes.ts";
-import type { SessionFeature } from "../editor/index.ts";
+import type { EditorAid } from "../editor.ts";
+import type { ATTRIBUTES, EDITOR_AIDS, EditorAid as Word } from "../../data/attributes.ts";
+import type { SessionAid } from "../editor/index.ts";
 import type { createPlayground, PlaygroundModel } from "../facade.ts";
 import type { AnyFeatureRow, FeatureRow, FeatureWhen, Placement } from "../features/table.ts";
 import { FEATURES } from "../features/table.ts";
@@ -123,7 +123,7 @@ describe("the editor's extension point", () => {
     >();
     expectTypeOf<EditorContext>().toEqualTypeOf<{
       readonly codeStart: number;
-      readonly disabled: ReadonlySet<EditorFeature>;
+      readonly disabled: ReadonlySet<EditorAid>;
       readonly rung: "basic" | "full";
     }>();
     expectTypeOf<HostsState["editorParts"]>().toEqualTypeOf<Set<EditorPart>>();
@@ -169,7 +169,7 @@ describe("the editor's extension point", () => {
     expectTypeOf<CodeLines["elements"]>().returns.toEqualTypeOf<readonly HTMLElement[]>();
     expectTypeOf<LinesContext>().toEqualTypeOf<{
       readonly rung: "plain" | "none";
-      readonly disabled: ReadonlySet<EditorFeature>;
+      readonly disabled: ReadonlySet<EditorAid>;
     }>();
   });
 });
@@ -197,10 +197,10 @@ describe("what an item view asks of the playground that produced the item", () =
 describe("the words `disable` takes", () => {
   it("are one list: the attribute's values, the model's option, the session's and the feature's", () => {
     type Values = (typeof ATTRIBUTES.disable.values)[number];
-    expectTypeOf<Values>().toEqualTypeOf<(typeof EDITOR_FEATURES)[number]>();
-    expectTypeOf<EditorFeature>().toEqualTypeOf<Values>();
+    expectTypeOf<Values>().toEqualTypeOf<(typeof EDITOR_AIDS)[number]>();
+    expectTypeOf<EditorAid>().toEqualTypeOf<Values>();
     expectTypeOf<Word>().toEqualTypeOf<Values>();
-    expectTypeOf<SessionFeature>().toEqualTypeOf<Values>();
+    expectTypeOf<SessionAid>().toEqualTypeOf<Values>();
     expectTypeOf<NonNullable<PlaygroundOptions["disable"]>[number]>().toEqualTypeOf<Values>();
     expectTypeOf<EditorContext["disabled"]>().toEqualTypeOf<ReadonlySet<Values>>();
     expectTypeOf<PlaygroundSnapshot["disable"]>().toEqualTypeOf<readonly Values[]>();

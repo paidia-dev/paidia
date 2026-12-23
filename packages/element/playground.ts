@@ -9,7 +9,7 @@
  * change of an `update` row goes to the model's `update()`, of a `remake` row makes a new model
  * with the code as it is, of a `view` row draws the view again.
  */
-import type { EditorFeature } from "../core/editor.ts";
+import type { EditorAid } from "../core/editor.ts";
 import { cellsOf } from "../core/cells.ts";
 import { controlNamed, isBuiltIn, pressControl } from "../core/controls/index.ts";
 import { lineFeeds } from "../core/dedent.ts";
@@ -285,7 +285,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     start: (value) =>
       value === "edit" || value === "focus" || value === "run" ? value : undefined,
     disable: (list) => {
-      const known = (list ?? []).filter((w): w is EditorFeature => FEATURES.includes(w));
+      const known = (list ?? []).filter((w): w is EditorAid => FEATURES.includes(w));
       return known.length > 0 ? known : undefined;
     },
     // The attribute's words and the flags of the page's templates (D197): the hidden parts that

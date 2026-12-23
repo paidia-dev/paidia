@@ -593,8 +593,8 @@ export interface EditorDecorations {
   readonly removed?: readonly RemovedLine[];
 }
 
-/** What `disable` may name (docs/plan.md D69): the words of the attribute's row, `EDITOR_FEATURES`. */
-export type { EditorFeature } from "../data/attributes.ts";
+/** What `disable` may name (docs/plan.md D69): the words of the attribute's row, `EDITOR_AIDS`. */
+export type { EditorAid } from "../data/attributes.ts";
 
 /** Whether the last change of the text or the cursor was the reader's typing: a server that comes later asks (D178). */
 export const justTyped = StateField.define<boolean>({

@@ -122,7 +122,7 @@ export function mountItems(
       linker = linkerFor_.linker;
     } else linker = undefined;
     messages.configure({ overrides: props.messages, source: packages() });
-    const now = !!pg && !!snapshot && pg.isLive(snapshot);
+    const now = !!pg && !!snapshot && pg.isCurrent(snapshot);
     const changed = now !== live;
     live = now;
     set(pane, "class", props.chrome === "none" ? "pg-output pg-bare" : "pg-output");

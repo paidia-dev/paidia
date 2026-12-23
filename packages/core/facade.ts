@@ -57,7 +57,7 @@ import type {
 } from "./model/types.ts";
 import { NO_CAPABILITIES } from "./queries/capabilities.ts";
 import type { Provenance } from "./storage.ts";
-import type { Selection } from "./store.ts";
+import type { Selected } from "./store.ts";
 
 export type { Manifest, Probe } from "../protocol/index.ts";
 export { checkItem } from "../protocol/index.ts";
@@ -78,11 +78,6 @@ export interface Model extends EventTarget {
   readonly snapshot: ModelSnapshot;
   readonly load: LoadMode;
   readonly outputs: readonly OutputDecl[];
-  /**
-   * The features the package's worker named at `initialize` (D84);
-   * none until the server has started, and none for a package that names none.
-   */
-  readonly workerFeatures: readonly string[];
   readonly selection: CodeRange;
   /**
    * The code, with `\n` for each line break whatever the text given had (D38): a text set with
@@ -206,8 +201,8 @@ export interface Model extends EventTarget {
   redo(): boolean;
   /** Always answers: status `idle` before anything ran. */
   output(id: string): OutputSnapshot;
-  /** The playground's own current snapshot of that output, when `snapshot` is it and not stale. */
-  isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
+  /** Whether `snapshot` is what the playground's own latest run gave, on the code as it is. An output's id asks it of that output. */
+  isCurrent(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
   isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
   seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
   /**
@@ -271,7 +266,7 @@ export interface Model extends EventTarget {
   /** The snapshot now; one function for the model's life, as `subscribe` is. */
   readonly getSnapshot: () => ModelSnapshot;
   /** One part of the snapshot, identical while that part does not change. */
-  select<T>(pick: (snapshot: ModelSnapshot) => T): Selection<T>;
+  select<T>(pick: (snapshot: ModelSnapshot) => T): Selected<T>;
   dispose(): void;
   addEventListener<K extends keyof PlaygroundEventMap>(
     type: K,
@@ -294,7 +289,7 @@ export interface PlaygroundModel extends Model {
   readonly snapshot: PlaygroundSnapshot;
   readonly getSnapshot: () => PlaygroundSnapshot;
   /** One part of the snapshot, identical while that part does not change. */
-  select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T>;
+  select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selected<T>;
 }
 
 /** The snapshot keys of the features, empty until one is installed. */
@@ -362,7 +357,7 @@ class PlaygroundFacade extends ModelCore implements PlaygroundModel {
 
   declare readonly getSnapshot: () => PlaygroundSnapshot;
 
-  override select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selection<T> {
+  override select<T>(pick: (snapshot: PlaygroundSnapshot) => T): Selected<T> {
     return super.select(pick as (snapshot: CoreKeys) => T);
   }
 

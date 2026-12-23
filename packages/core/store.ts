@@ -17,7 +17,7 @@
  */
 
 /** A part of a snapshot, kept identical while it does not change. */
-export interface Selection<T> {
+export interface Selected<T> {
   get(): T;
   subscribe(listener: () => void): () => void;
 }
@@ -33,7 +33,7 @@ export interface Store<S extends { readonly version: number }> {
   /** Notifies without a commit. */
   touch(): void;
   readonly subscribe: (listener: () => void) => () => void;
-  select<T>(pick: (snapshot: S) => T): Selection<T>;
+  select<T>(pick: (snapshot: S) => T): Selected<T>;
   /** Drops every listener: nothing is notified afterwards. */
   dispose(): void;
 }
@@ -116,7 +116,7 @@ export function createStore<S extends { readonly version: number }>(
     },
     touch: schedule,
     subscribe,
-    select<T>(pick: (snapshot: S) => T): Selection<T> {
+    select<T>(pick: (snapshot: S) => T): Selected<T> {
       let from = current;
       let picked = pick(from);
       let value = picked;

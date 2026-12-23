@@ -59,7 +59,7 @@ export function follower(host: FeatureHost): Follower {
     const controller = new AbortController();
     asking = controller;
     for (const o of model.outputs) {
-      if (o.follow !== "cursor" || !model.isLive(o.id)) continue;
+      if (o.follow !== "cursor" || !model.isCurrent(o.id)) continue;
       void model
         .run(o.id, {
           ...(at === undefined ? {} : { range: { from: at, to: at } }),
@@ -99,10 +99,10 @@ export const follow = coreFeature({
   install: (host: FeatureHost): FollowApi => {
     const made = follower(host);
     const model = host.model;
-    // An output is produced again only while a run of it is live (`isLive`; a seeded one is
+    // An output is produced again only while a run of it is live (`isCurrent`; a seeded one is
     // not): the cursor matters from the first run on. Picked again at each change of the model.
     const ran = model.select(() =>
-      model.outputs.some((o) => o.follow === "cursor" && model.isLive(o.id)),
+      model.outputs.some((o) => o.follow === "cursor" && model.isCurrent(o.id)),
     );
     const attach = () => {
       if (!ran.get()) return;

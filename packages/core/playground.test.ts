@@ -467,19 +467,16 @@ describe("the model: running", () => {
     ]);
   });
 
-  it("gives the session the page's locale, and exposes the worker's features (D81, D84)", async () => {
+  it("gives the session the page's locale (D81)", async () => {
     const initializes = (engine: FakeEngine) =>
       engine.sent
         .map((text) => JSON.parse(text) as { method?: string; params?: { locale?: string } })
         .filter((m) => m.method === "initialize");
     const german = rig({ locale: "de" });
     const { pg, engine } = german;
-    expect(pg.workerFeatures).toEqual([]);
     await pg.run("run");
     expect(initializes(engine)).toHaveLength(1);
     expect(initializes(engine)[0]?.params?.locale).toBe("de");
-    engine.negotiated = { host: [], worker: ["steps"] };
-    expect(pg.workerFeatures).toEqual(["steps"]);
     const none = rig();
     await none.pg.run("run");
     expect(initializes(none.engine)[0]?.params).not.toHaveProperty("locale");
@@ -754,16 +751,16 @@ describe("the model: the editor ladder (D114)", () => {
 describe("the model: stale, live and the table of what runs when", () => {
   it("marks an output stale when the document changes, and only a live snapshot acts", async () => {
     const { pg, engine } = rig();
-    const detail = { current: undefined as never as Parameters<PlaygroundModel["isLive"]>[0] };
+    const detail = { current: undefined as never as Parameters<PlaygroundModel["isCurrent"]>[0] };
     pg.addEventListener("playground-items", (e) => {
       if (e.detail.final) detail.current = e.detail;
     });
     await pg.run("run");
-    expect(pg.isLive(detail.current)).toBe(true);
+    expect(pg.isCurrent(detail.current)).toBe(true);
     expect(pg.state.stale).toEqual([]);
     pg.code = "let x = 2";
     expect(pg.isStale(detail.current as object as never)).toBe(true);
-    expect(pg.isLive(detail.current)).toBe(false);
+    expect(pg.isCurrent(detail.current)).toBe(false);
     expect(pg.state.stale).toEqual(["run"]);
     await expect(pg.act("run", "i1", "go")).rejects.toMatchObject({ output: "run" });
     expect(engine.actions).toHaveLength(0);
@@ -811,7 +808,7 @@ describe("the model: stale, live and the table of what runs when", () => {
     expect(pg.output("run").items).toEqual([{ kind: "text/plain", data: "z" }]);
     expect(pg.output("gone").status).toBe("idle");
     expect(pg.output("missing").items).toEqual([]);
-    expect(pg.isLive(pg.output("run"))).toBe(false);
+    expect(pg.isCurrent(pg.output("run"))).toBe(false);
     await expect(pg.act("run", "i", "a")).rejects.toBeInstanceOf(PlaygroundError);
     expect(engine.actions).toHaveLength(0);
     // The same code: not stale. Other code: stale.
@@ -924,7 +921,7 @@ describe("the model: stale, live and the table of what runs when", () => {
     prints("old");
     await pg.run("lines");
     // What a run showed is its own: the seeded items, which act for nobody, are gone.
-    expect(pg.isLive("lines")).toBe(true);
+    expect(pg.isCurrent("lines")).toBe(true);
     prints("new");
     await pg.run("lines");
     expect(shown.splice(0)).toEqual([

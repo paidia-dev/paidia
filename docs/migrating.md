@@ -21,8 +21,10 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `detail.value` of the element's `playground-change` | `detail.code`, as on the model: `{ changes, code, by }`. `input` and `change`, a form field's own, are as before, and so is the text a wrapper's `onChange(value, detail)` gets first | none: `event.detail.value` to `event.detail.code` in those listeners |
 | `playground.onEvent((name, detail, init) => …)`, where `false` cancelled | `playground.onEvent((event) => …)`: a `CustomEvent`, with `type`, `detail`, `cancelable` and `preventDefault()` | none |
 | the types `PlaygroundEventArgs`, `PlaygroundEventInit`, `PlaygroundEventListener`, `PlaygroundEventDetailListener` and `PlaygroundEventForwarder` | gone; `PlaygroundEventMap` types an event by its name, for `addEventListener()` | none |
+| `playground.isLive(snapshot)`, which had nothing to do with `live` | `playground.isCurrent(snapshot)` | `s/pg\.isLive(/pg.isCurrent(/g` |
 | `playground.shown(output)`, said by a view that shows an output | `playground.showing(output)` | `s/\bpg\.shown(/pg.showing(/g` |
 | `ctx.translator` of an item view | `ctx.translator()`, as in a control's view: read it at each draw, since the language can change | `s/\bctx\.translator\b/ctx.translator()/g` |
+| a control's snapshot (`ControlSnapshot`) had some of the model's keys | it has all of them, a site's feature's (`ext`) and `checks` too; its `language` is the whole `LanguageInfo`, and the type `ControlLanguage` is gone. `pinned` is still the pinned outputs' ids | none; a snapshot you build by hand in a test needs a cast |
 
 **The model's state**
 
@@ -41,6 +43,9 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `PlaygroundCore`, what a control's press gets | `Model`, which is also what `createModel()` gives; it has `use()` and `installed()` | `s/\bPlaygroundCore\b/Model/g` |
 | `PlaygroundCoreSnapshot` and `CoreSnapshot`, a `Model`'s snapshot | `ModelSnapshot`. The type that had this name, the core's own keys alone, is no longer exported | `s/\bPlaygroundCoreSnapshot\b/ModelSnapshot/g; s/\bCoreSnapshot\b/ModelSnapshot/g` |
 | `Model` as a class, with `session`, `languageId` and `whenInstalled()` | a type: `createModel()` and `createPlayground()` make one. Those three are the framework's own | none |
+| `Selection<T>`, what `select()` gives | `Selected<T>`: `Selection` is the browser's, and `playground.selection` the editor's | none |
+| `EditorFeature`, a word of `disable`, and the list of them in `@paidia/data`, `EDITOR_FEATURES` | `EditorAid`, `EDITOR_AIDS`; a `Feature` is a part of the model, from `playground.feature(name)` | `s/\bEditorFeature\b/EditorAid/g` |
+| `playground.workerFeatures`, what the package's worker named | gone; a feature reads it, `host.package()?.negotiated.worker` | none |
 
 **The packages**
 
@@ -247,7 +252,7 @@ works as before.
 | `el.marked` | `el.playground?.snapshot.marked` | `s/el\.marked\b/el.playground?.snapshot.marked/g` |
 | `el.linked` | `el.playground?.snapshot.linked` | `s/el\.linked\b/el.playground?.snapshot.linked/g` |
 | `el.output(id)`, idle before the model | `el.playground?.output(id)`, or `(await el.ready).output(id)` | `s/el\.output(/el.playground?.output(/g` |
-| `el.isLive(output)`, false before the model | `(await el.ready).isLive(output)` | `s/el\.isLive(/(await el.ready).isLive(/g` |
+| `el.isLive(output)`, false before the model | `(await el.ready).isCurrent(output)` | `s/el\.isLive(/(await el.ready).isCurrent(/g` |
 | `el.isStale(snapshot)`, false before the model | `(await el.ready).isStale(snapshot)` | `s/el\.isStale(/(await el.ready).isStale(/g` |
 | `el.tokens()`, empty before the model | `(await el.ready).tokens()` | `s/el\.tokens(/(await el.ready).tokens(/g` |
 | `el.progressOf(id)` | `(await el.ready).progressOf(id)` | `s/el\.progressOf(/(await el.ready).progressOf(/g` |

@@ -12,14 +12,14 @@
  * Each names the act `activate`, as a step does (D95): what it asks the server is a check of the
  * code, so the reader's press admits a foreign text for a check, and never for a run (D115).
  */
-import type { EditorFeature } from "../../data/attributes.ts";
+import type { EditorAid } from "../../data/attributes.ts";
 import type { MessageKey } from "../i18n.ts";
 import type { FeatureApis } from "../model/feature.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
 import type { Control } from "./control.ts";
 
 function serverControl(
-  name: EditorFeature,
+  name: EditorAid,
   message: MessageKey,
   capability: keyof Capabilities,
   ask: (lsp: FeatureApis["lsp"]) => Promise<unknown>,

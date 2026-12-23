@@ -223,7 +223,7 @@ export function createPane(options: PaneOptions): Pane {
     translator: options.translator,
     linker: () => linker,
     stale: () => pg.state.stale.includes(output),
-    live: (item) => pg.isLive(output) && !!item.id,
+    live: (item) => pg.isCurrent(output) && !!item.id,
     act: (item, action, args, event) =>
       void pg.act(output, item.id ?? "", action, args, { by: event ?? "site" }).catch(() => {}),
     siteOwner: () => (foreign() ? undefined : options.owner),
@@ -295,7 +295,7 @@ export function createPane(options: PaneOptions): Pane {
     const typed = triggers.join() === "run" && pg.progressOf(output).by === "auto";
     set(root, "aria-live", typed ? "off" : "polite");
     // Seen running, or run while no pane showed it.
-    if (running || (none ? !idle : pg.isLive(output))) ran.add(output);
+    if (running || (none ? !idle : pg.isCurrent(output))) ran.add(output);
     regions.draw();
     set(
       root,

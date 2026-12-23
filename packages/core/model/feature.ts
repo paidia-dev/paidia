@@ -30,7 +30,7 @@ import type {
   WorkerMethod,
 } from "../../protocol/index.ts";
 import type { TextChange } from "../changes.ts";
-import type { EditorFeature } from "../editor.ts";
+import type { EditorAid } from "../editor.ts";
 import type { Provenance } from "../storage.ts";
 import type { PlaygroundEvents } from "./events.ts";
 import type { Model } from "../facade.ts";
@@ -238,7 +238,7 @@ export interface EditorContext {
   /** The offset in the editor's document where the reader's code starts (after the cells' text, setup and prelude). */
   readonly codeStart: number;
   /** The editor features the playground turned off (`disable`). */
-  readonly disabled: ReadonlySet<EditorFeature>;
+  readonly disabled: ReadonlySet<EditorAid>;
   /** The rung of the editor: a CodeMirror part exists on these two only. */
   readonly rung: "basic" | "full";
 }
@@ -283,7 +283,7 @@ export interface LinesContext {
    */
   readonly rung: "plain" | "none";
   /** The editor features the playground turned off (`disable`). */
-  readonly disabled: ReadonlySet<EditorFeature>;
+  readonly disabled: ReadonlySet<EditorAid>;
 }
 
 /** A feature's part of the editor, per rung. The model keeps it and applies it at every mount and every change of rung. */

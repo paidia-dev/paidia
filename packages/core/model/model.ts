@@ -58,7 +58,7 @@ import type {} from "../features/input.ts";
 import type { Token } from "../highlight.ts";
 import { onPreference, preferences } from "../preferences.ts";
 import type { Provenance } from "../storage.ts";
-import type { Selection } from "../store.ts";
+import type { Selected } from "../store.ts";
 import {
   applyChanges,
   type BeforeReset,
@@ -94,7 +94,7 @@ import {
   clearOutputs,
   invalidate,
   showing,
-  isLive,
+  isCurrent,
   isStale,
   OutputsState,
   produceDue,
@@ -278,10 +278,6 @@ export class ModelCore extends EventTarget implements Model {
     return this.#m.session.conn?.package.manifest.outputs ?? [];
   }
 
-  get workerFeatures(): readonly string[] {
-    return this.#m.session.conn?.negotiated.worker ?? [];
-  }
-
   get state(): PlaygroundState {
     return this.#m.state.current;
   }
@@ -298,7 +294,7 @@ export class ModelCore extends EventTarget implements Model {
     return this.#m.state.store.get();
   }
 
-  select<T>(pick: (snapshot: ModelSnapshot) => T): Selection<T> {
+  select<T>(pick: (snapshot: ModelSnapshot) => T): Selected<T> {
     return this.#m.state.store.select(pick);
   }
 
@@ -450,8 +446,8 @@ export class ModelCore extends EventTarget implements Model {
     return isStale(this.#m, snapshot);
   }
 
-  isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean {
-    return isLive(this.#m, snapshot);
+  isCurrent(snapshot: string | OutputSnapshot | ItemsDetail): boolean {
+    return isCurrent(this.#m, snapshot);
   }
 
   seed(given: OutputSnapshot | readonly OutputSnapshot[]): void {

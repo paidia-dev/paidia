@@ -142,7 +142,10 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
     ["el.linked", "el.playground?.snapshot.linked"],
   ],
   "s/el\\.output(/el.playground?.output(/g": [["el.output(id)", "el.playground?.output(id)"]],
-  "s/el\\.isLive(/(await el.ready).isLive(/g": [ready("isLive")],
+  "s/el\\.isLive(/(await el.ready).isCurrent(/g": [
+    ["el.isLive(id)", "(await el.ready).isCurrent(id)"],
+  ],
+  "s/pg\\.isLive(/pg.isCurrent(/g": [["pg.isLive(id)", "pg.isCurrent(id)"]],
   "s/el\\.isStale(/(await el.ready).isStale(/g": [ready("isStale")],
   "s/el\\.tokens(/(await el.ready).tokens(/g": [ready("tokens")],
   "s/el\\.progressOf(/(await el.ready).progressOf(/g": [ready("progressOf")],
@@ -196,6 +199,7 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "s/\\bPlaygroundCoreSnapshot\\b/ModelSnapshot/g; s/\\bCoreSnapshot\\b/ModelSnapshot/g": [
     ["(s: PlaygroundCoreSnapshot, t: CoreSnapshot)", "(s: ModelSnapshot, t: ModelSnapshot)"],
   ],
+  "s/\\bEditorFeature\\b/EditorAid/g": [["let f: EditorFeature;", "let f: EditorAid;"]],
   "s/\\bcatalog(/packageIndex(/g": [["catalog(base)", "packageIndex(base)"]],
   "s/\\.catalog\\b/.packages/g": [["pg.catalog", "pg.packages"]],
   "s/\\bCatalogView\\b/PackageIndex/g; s/\\bCatalogEntry\\b/PackageEntry/g": [

@@ -73,10 +73,10 @@ export type ShownPart = (typeof SHOWN_PARTS)[number];
 
 /**
  * What `disable` may name: the editor's features, the language server's requests and the
- * toolbar's buttons that ask for them. The one list: the model's `EditorFeature` and the
+ * toolbar's buttons that ask for them. The one list: the model's `EditorAid` and the
  * element's property read it.
  */
-export const EDITOR_FEATURES = [
+export const EDITOR_AIDS = [
   "semantic-tokens",
   "signature-help",
   "inlay-hints",
@@ -90,8 +90,8 @@ export const EDITOR_FEATURES = [
   "folding",
   "code-actions",
 ] as const;
-/** A word `disable` takes. */
-export type EditorFeature = (typeof EDITOR_FEATURES)[number];
+/** A word `disable` takes: something that the editor offers the reader. */
+export type EditorAid = (typeof EDITOR_AIDS)[number];
 const LOAD = ["visible", "idle", "click", "eager"] as const;
 const CHROME = ["full", "none"] as const;
 
@@ -174,7 +174,7 @@ export const ATTRIBUTES = {
   keymap: { type: "string", live: "update", values: ["default", "vim"], content: ALLOW },
   live: { type: "words", live: "update", content: ALLOW },
   start: { type: "string", live: "update", values: ["run", "edit", "focus"], content: ALLOW },
-  disable: { type: "words", live: "update", values: EDITOR_FEATURES, content: ALLOW },
+  disable: { type: "words", live: "update", values: EDITOR_AIDS, content: ALLOW },
   // A block that names the site's session joins its environment: only where the build allows it,
   // never from an upgraded `<pre>` (the author, 2026-12-16, D98).
   session: { type: "string", live: "update", content: ALLOW },

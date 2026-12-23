@@ -309,7 +309,7 @@ export const steps = coreFeature({
       if (seeded && at !== undefined) {
         seeded = false;
         for (const o of model.outputs) {
-          if (o.follow !== "cursor" || model.isLive(o.id)) continue;
+          if (o.follow !== "cursor" || model.isCurrent(o.id)) continue;
           void model.run(o.id, { range: { from: at, to: at }, by }).catch(() => {});
         }
       }

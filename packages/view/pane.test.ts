@@ -90,7 +90,7 @@ function rig() {
   const pg = {
     showing: () => () => {},
     output: () => ({ items: [...items], status, ms }),
-    isLive: () => false,
+    isCurrent: () => false,
     outputs: [{ id: "run", title: "Output", triggers: ["run"] }],
     state: { stale: [], engine: "ready" },
     progressOf: () => ({ since: status === "running" ? since : undefined }),

@@ -31,13 +31,13 @@ import {
 } from "../../protocol/index.ts";
 import type { Cells, Use } from "../cells.ts";
 import type { TextChange } from "../changes.ts";
-import type { EditorFeature, Keymap } from "../editor.ts";
+import type { EditorAid, Keymap } from "../editor.ts";
 import type { Token } from "../highlight.ts";
 import type { Disposer, FeatureSlices } from "./feature.ts";
 import type { Model } from "../facade.ts";
 import type { Capabilities } from "../queries/capabilities.ts";
 import type { Provenance, Storage } from "../storage.ts";
-import type { Selection } from "../store.ts";
+import type { Selected } from "../store.ts";
 
 export type {
   Checks,
@@ -47,7 +47,7 @@ export type {
   RangeInput,
   RunInfo,
   RunResult,
-  Selection,
+  Selected,
   Use,
 };
 export { PlaygroundError };
@@ -349,7 +349,7 @@ export interface CoreKeys {
   /** Long lines wrap: what the reader chose (D191), else the `wrap` option. */
   readonly wrap: boolean;
   /** The words `disable` names: the editor features and server requests turned off. */
-  readonly disable: readonly EditorFeature[];
+  readonly disable: readonly EditorAid[];
   /**
    * The parts that stand fixed beside the code (D197), with their text and colouring: the prelude
    * and the text after the code, each only if the page shows it and has one.
@@ -739,7 +739,7 @@ export interface PlaygroundOptions {
    */
   wrap?: boolean;
   label?: string;
-  disable?: readonly EditorFeature[];
+  disable?: readonly EditorAid[];
   /**
    * CodeMirror extensions for this playground's editor, after the site's `configure({
    * editorExtensions })` (D124): an array, or a lazy import of a module whose default export or

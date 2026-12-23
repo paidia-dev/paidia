@@ -473,7 +473,7 @@ export function isStale(me: Parts, snapshot: OutputSnapshot | ItemsDetail): bool
   return snapshot.code !== undefined && snapshot.code !== me.model.code;
 }
 
-export function isLive(me: Parts, snapshot: string | OutputSnapshot | ItemsDetail): boolean {
+export function isCurrent(me: Parts, snapshot: string | OutputSnapshot | ItemsDetail): boolean {
   if (typeof snapshot === "string") {
     const o = me.outputs.outs.get(snapshot);
     return !!o?.run && !o.seeded && !staleness(me, o);
@@ -1093,7 +1093,7 @@ export function act(
   // their agreement, as a press of Run does (D93); an autorun's output is none (D123).
   // Send presses the button again; once the code is another, whose output this is not, it runs that.
   const again = (by: Event) =>
-    isLive(me, output)
+    isCurrent(me, output)
       ? me.model.act(output, item, action, args, { by })
       : me.model.run(output, { by });
   if (conn && holds(me, conn, run.by, by, false, again))

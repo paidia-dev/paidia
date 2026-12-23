@@ -29,7 +29,7 @@ function fakeHost(options: { followDelay?: number } = {}) {
         { id: "run", follow: undefined },
         { id: "shown", follow: "cursor" },
       ],
-      isLive: (id: string) => id !== "shown",
+      isCurrent: (id: string) => id !== "shown",
       run: (output: string, o: { range?: unknown; signal: AbortSignal }) => {
         runs.push({ output, ...o });
         return Promise.resolve();
@@ -69,7 +69,7 @@ describe("the follow feature", () => {
     const listeners = new Set<() => void>();
     const parts: unknown[] = [];
     Object.assign(fake.host.model, {
-      isLive: (id: string) => id === "graph" && live,
+      isCurrent: (id: string) => id === "graph" && live,
       select: <T>(pick: (s: unknown) => T) => ({
         get: () => pick({}),
         subscribe: (listener: () => void) => {

@@ -323,7 +323,7 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
     const all = outputs.map((id) => pg.output(id));
     const wanted: string[] = ["bound", status?.() ?? all[0]?.status ?? "idle"];
     if (outputs.some((id) => pg.state.stale.includes(id))) wanted.push("stale");
-    if (all.some((o) => o.items.length > 0 && !pg.isLive(o.output))) wanted.push("seeded");
+    if (all.some((o) => o.items.length > 0 && !pg.isCurrent(o.output))) wanted.push("seeded");
     // A question is something to show, also before its chunk is in; the reader's Cancel empties it.
     const asking = this.#place?.of.asking && !this.#root?.querySelector(".pg-region:empty");
     if (pane.empty && !asking) wanted.push("empty");

@@ -56,7 +56,7 @@ export type { StatesSource } from "../data/states.ts";
 export type {
   EditorAdapter,
   EditorFactory,
-  EditorFeature,
+  EditorAid,
   EditorOptions,
   Keymap,
 } from "./editor.ts";
@@ -91,7 +91,7 @@ export {
   type RemoteState,
   type Run,
   type RunOptions,
-  type Selection,
+  type Selected,
   type StorageOption,
 } from "./facade.ts";
 export type {

@@ -6,7 +6,7 @@
  * entry is `../editor-lsp.ts`, loaded only when the playground has a server.
  */
 import type { Extension } from "@codemirror/state";
-import type { EditorFeature } from "../../data/attributes.ts";
+import type { EditorAid } from "../../data/attributes.ts";
 import { hoverReader } from "../editor.ts";
 import type { LspSession } from "../lsp-session.ts";
 import { actionsExtension } from "./actions.ts";
@@ -22,13 +22,13 @@ export { hoverTextAtCursor } from "./hover.ts";
 export { runCommand } from "./actions.ts";
 
 /** The features `disable` may name that the session's extensions draw: all of its words. */
-export type SessionFeature = EditorFeature;
+export type SessionAid = EditorAid;
 
 /** The extensions of an editor whose document the session owns; `codeStart` is where the reader's code begins. */
 export function sessionExtensions(
   session: LspSession,
   codeStart: number,
-  disable: ReadonlySet<EditorFeature>,
+  disable: ReadonlySet<EditorAid>,
 ): Extension {
   return [
     sessionSetup.of({ session, codeStart }),

@@ -8,7 +8,7 @@
  * one that reaches into hidden code (setup, prelude) refuses the whole.
  */
 import { type EditorView, keymap } from "@codemirror/view";
-import type { EditorFeature } from "../../data/attributes.ts";
+import type { EditorAid } from "../../data/attributes.ts";
 import { codeChanges } from "../queries/edits.ts";
 import type { TextEdit } from "../queries/shape.ts";
 import { definitionPointer, goToDefinition } from "./definition.ts";
@@ -71,8 +71,8 @@ async function ask(view: EditorView, command: Command): Promise<boolean> {
 export { ask as runCommand };
 
 /** The keys, but those `disable` names: `format`, `rename`, `references`, `code-actions` (D94). */
-export function actionsExtension(disable: ReadonlySet<EditorFeature>) {
-  const key = (name: EditorFeature, spec: string, run: (view: EditorView) => Promise<unknown>) =>
+export function actionsExtension(disable: ReadonlySet<EditorAid>) {
+  const key = (name: EditorAid, spec: string, run: (view: EditorView) => Promise<unknown>) =>
     disable.has(name)
       ? []
       : [
