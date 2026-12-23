@@ -140,7 +140,7 @@ code can be the element's text, a `<pre><code>` (the static view, [playgrounds.m
 `<template data-code>`.
 
 ```html
-<paidia-playground language="python" share="hello" storage="local">
+<paidia-playground id="hello" language="python" share storage="local">
   <pre><code>print("Hello")</code></pre>
 </paidia-playground>
 ```
@@ -281,8 +281,8 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
   reads while it runs asks for each line, unless the input field gave it text.
 - **Marks.** `markers`, `diff` and `bands` mark lines, words and ranges; `<paidia-output
   compare>` shows what changed.
-- **Kept and shared.** `storage` keeps the reader's edits in this browser; `share` names the
-  playground in share links.
+- **Kept and shared.** `storage` keeps the reader's edits in this browser, and `share` lets a link
+  carry the code. The element's `id` names it for both.
 - **Languages of the page.** Every word is a key of a catalogue; a playground speaks its own
   `lang`, else an ancestor's, else `<html lang>`.
 

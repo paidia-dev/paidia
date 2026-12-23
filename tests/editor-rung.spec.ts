@@ -440,7 +440,7 @@ test("a site's control's key is not the reader's act: on a foreign document it r
 }, async ({ page }) => {
   for (const rung of ["plain", "basic", "full"] as const)
     await test.step(rung, async () => {
-      await open(page, `editor="${rung}" share="p"`);
+      await open(page, `editor="${rung}" share`);
       const fragment = await link(page, "p", "echo from a link");
       await page.goto("about:blank");
       await page.goto(`${FULL}/rung-test.html#${fragment}`);

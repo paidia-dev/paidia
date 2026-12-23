@@ -567,7 +567,8 @@ export interface PlaygroundOptions {
   /** Tests run after the code, for a check output. */
   tests?: string;
   /**
-   * This playground's name as a cell (D92): the other cells of its `cells` find it by this id.
+   * This playground's name on the page (D191): in its share link (`share`), in the key its edits
+   * are kept under (`storage`), and as a cell (D92), by which the other cells of its `cells` find it.
    * Names are plain words (`[A-Za-z][\w-]*`); the last playground to take a name holds it.
    */
   id?: string;
@@ -618,10 +619,17 @@ export interface PlaygroundOptions {
    */
   preload?: Preload;
   live?: Live;
-  /** This playground's name in share links: `#pg.<share>=…` fills it. Without it, none. */
-  share?: string;
+  /**
+   * Whether a link can carry this playground's code: `#pg.<id>=…` in the page's address fills it,
+   * `#pg=…` where it has no `id`, and `feature("share")` makes such a link. Off by default.
+   */
+  share?: boolean;
   storage?: StorageOption;
-  /** Default `<pathname><search>#<share or id>`, which only the element knows: required with `storage`. */
+  /**
+   * The key the edits are kept under: by default the page's path and query, then `#<id>` where the
+   * playground has an `id` (D191). For a site that has to keep the keys it has, or moves a page; a
+   * page with several playgrounds gives each an `id`.
+   */
   storageKey?: string;
   /** What starts the engine besides Run (D61). */
   start?: "run" | "edit" | "focus";

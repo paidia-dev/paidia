@@ -329,7 +329,7 @@ const LIVE = [
   '<link rel="stylesheet" href="/element/static.css">',
   '<script type="module" src="/element/define.js"></script></head>',
   "<body><main>",
-  '<paidia-playground id="p" language="degrade" base="/" scope="line" inputs storage="local" share="p"><pre><code>Name?</code></pre></paidia-playground>',
+  '<paidia-playground id="p" language="degrade" base="/" scope="line" inputs storage="local" share><pre><code>Name?</code></pre></paidia-playground>',
   '<paidia-playground id="mine" language="degrade" base="/" scope="mine"><pre><code>Page?</code></pre></paidia-playground>',
   '<label>Elsewhere <input id="elsewhere"></label>',
   "</main></body></html>",
@@ -501,7 +501,7 @@ test("the line is asked for once: in the pane whose Run was pressed, else in one
   await servePage(
     page,
     `${FULL}/live-panes.html`,
-    LIVE.replace('share="p"', 'share="p" tabs="none"').replace(
+    LIVE.replace("share", 'share tabs="none"').replace(
       "<label>",
       `<details>${pane("closed")}</details>${pane("first")}${pane("second")}<label>`,
     ),

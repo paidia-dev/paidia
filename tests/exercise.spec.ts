@@ -269,7 +269,7 @@ test("a link's program stays foreign with the solution in it, and still runs on 
   page: p,
 }) => {
   const link = `#${shareLink("p", "echo from a link")}`;
-  const { el, code, solution, region } = await open(p, 'share="p"', HELP, link);
+  const { el, code, solution, region } = await open(p, "share", HELP, link);
   await expect(code).toContainText("echo from a link");
   await solution.click();
   await region.getByRole("button", { name: "Use the solution" }).click();
@@ -282,7 +282,7 @@ test("a link's program stays foreign with the solution in it, and still runs on 
 
 test("a long program from a link is not compared line by line", async ({ page: p }) => {
   const link = `#${shareLink("p", "\n".repeat(20_000))}`;
-  const { code, solution, region, diff } = await open(p, 'share="p"', HELP, link);
+  const { code, solution, region, diff } = await open(p, "share", HELP, link);
   await solution.click();
   await expect(diff.locator(".pg-diff-line")).toHaveText([/echo one$/, /echo 2$/]);
   await expect(diff.locator("ins, del")).toHaveCount(0);

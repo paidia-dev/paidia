@@ -109,7 +109,7 @@ test("a foreign program's item of the site's kind never reaches the site's view"
   // `f` takes a share link.
   const html = siteViewPage(
     '<paidia-playground id="own" language="echo" base="/"><pre><code>echo "own"</code></pre></paidia-playground>',
-    '<paidia-playground id="f" language="echo" base="/" share="f"><pre><code>echo "page"</code></pre></paidia-playground>',
+    '<paidia-playground id="f" language="echo" base="/" share><pre><code>echo "page"</code></pre></paidia-playground>',
   );
   await servePage(page, `${FULL}/site-view-test.html`, html);
   await page.goto(`${FULL}/site-view-test.html`);

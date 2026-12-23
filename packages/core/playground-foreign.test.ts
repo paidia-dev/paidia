@@ -153,7 +153,7 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
     await link("evil()");
     const engines: FakeEngine[] = [];
     const scope = scoped(fake("page", engines));
-    const pg = createPlayground({ language: "toy", code: "ok()", scope, share: "a" });
+    const pg = createPlayground({ language: "toy", code: "ok()", scope, id: "a", share: true });
     await pg.ready;
     await vi.waitFor(() => expect(pg.provenance).toBe("foreign"));
     expect(await output(pg)).toBe("page/foreign");
@@ -205,7 +205,8 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
       language: "toy",
       code: "ok()",
       scope: scoped(fake("page", engines)),
-      share: "a",
+      id: "a",
+      share: true,
     });
     await pg.ready;
     await vi.waitFor(() => expect(pg.provenance).toBe("foreign"));
@@ -222,13 +223,15 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
       language: "toy",
       code: "a()",
       scope: scoped(fake("a", engines)),
-      share: "a",
+      id: "a",
+      share: true,
     });
     const other = createPlayground({
       language: "toy",
       code: "b()",
       scope: scoped(fake("b", engines)),
-      share: "a",
+      id: "a",
+      share: true,
     });
     await Promise.all([pg.ready, other.ready]);
     await vi.waitFor(() =>
@@ -309,7 +312,8 @@ describe("foreign code in an engine of its own (D105, D115)", () => {
       language: "toy",
       code: "a()",
       scope: scoped(fake("a", engines)),
-      share: "a",
+      id: "a",
+      share: true,
     });
     await pg.ready;
     await vi.waitFor(() => expect(pg.provenance).toBe("foreign"));
@@ -427,7 +431,8 @@ describe("a stranger's text that the reader's undo brings back (D115)", () => {
       language: "toy",
       code: "ok()",
       scope: scoped(fake("page", [], language)),
-      share: "a",
+      id: "a",
+      share: true,
       storage: {
         ...noStorage(),
         load: async (key) =>
@@ -977,7 +982,8 @@ describe("line breaks (D38)", () => {
       language: "toy",
       code,
       scope: scoped(fake("page", [])),
-      share: "a",
+      id: "a",
+      share: true,
       storage: {
         ...noStorage(),
         load: async (key) =>
@@ -1058,7 +1064,7 @@ describe("line breaks (D38)", () => {
       pg.dispose();
       await link(theirs);
       const scope = scoped(fake("page", []));
-      const linked = createPlayground({ language: "toy", scope, share: "a" });
+      const linked = createPlayground({ language: "toy", scope, id: "a", share: true });
       await vi.waitFor(() => expect(linked.provenance).toBe("foreign"));
       expect(linked.code).toBe(held);
       linked.dispose();

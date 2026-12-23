@@ -14,6 +14,9 @@
 |---|---|---|
 | the control `diff`: `toolbar="run diff"`, `<paidia-control name="diff">`, `command="--diff"`, `::part(diff)`, `slot="diff-label"` | `pin` in each. The attribute `diff` and `feature("diff")` keep their name | none |
 | the controls `activate` and `refresh`, with their commands, parts and slots | `run`: it says Refresh for an output that is computed on demand alone, and Activate where the language has nothing to run. Their parts and slots are `run`, `run-label`, `run-icon`. `playground.activate()` is as before | none |
+| `share="x"` gave the name in the link and in the key of the kept edits | `share` is yes or no, and the element's `id` is the name of both: `id="x" share`. A link made before still opens where the `id` is what `share` was | none |
+| `createPlayground({ share: "x" })` | `{ id: "x", share: true }` | none |
+| `createPlayground({ storage })` without `storageKey` kept nothing | the edits are kept under the page's address and `#<id>`, as an element's are | none |
 
 ## The language server comes with the editor (D178)
 
@@ -309,7 +312,7 @@ more and warn nothing.
 |---|---|
 | `outputs="…"` on `<paidia-playground>` | `tabs="…"` |
 | `storage="browser"` | `storage="indexeddb"` |
-| `id="x"` as the share name | `share="x"` (`id` is an ordinary id) |
+| `id="x"`, which made a share link | `id="x" share`: `id` names the playground, `share` allows the link |
 | the storage key `<pathname>#<id>` moved to `<pathname><search>#<id>` on first read | not moved: set `storage-key` to the old value, or keep the reader's edits under it |
 | `el.seed(output, items)` | `el.seed(snapshot)`, a snapshot from `output(id)` or a build; since D139 `(await el.ready).seed(snapshot)` |
 | `el.run(output, args)` | `el.run(output, { args })` (a second argument is the options object) |

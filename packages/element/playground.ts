@@ -330,16 +330,11 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     remote: (value) => value || undefined,
     chrome: () => {},
     wrap: (on) => on,
-    share: (value) => value || undefined,
+    share: (on) => on,
     storage: (value) =>
       this.#storage ??
       (value === "local" || value === "session" || value === "indexeddb" ? value : undefined),
-    // The program a page may keep under another key, for each example.
-    storageKey: (value) => {
-      if (value) return value;
-      const name = this.#value("share") || this.#host.id || undefined;
-      return `${location.pathname}${location.search}${name ? `#${name}` : ""}`;
-    },
+    storageKey: (value) => value || undefined,
     runTimeout: (ms) => ms,
     followDelay: (ms) => ms,
     // The attached `<pre>`'s text is the page's; the next model watches it.
@@ -892,10 +887,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   /** An example chosen in the menu: kept under its own key where edits are kept, else replacing the code. */
   #chosen(model: Model, example: { id: string; code: string }): void {
     if (this.#give("storage") !== undefined) {
-      const key = this.#give("storageKey");
       void model
         .feature("storage")
-        .then((storage) => storage.openKey(`${key}:${example.id}`, example.code))
+        .then((storage) => storage.openKey(`${storage.key}:${example.id}`, example.code))
         .catch(() => {});
       return;
     }

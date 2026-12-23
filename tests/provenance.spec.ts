@@ -140,7 +140,7 @@ for (const rung of ["full", "plain"])
         "<!doctype html>",
         '<html lang="en"><head><meta charset="utf-8"><title>undo</title>',
         '<script type="module" src="/element/define.js"></script></head>',
-        `<body><main><paidia-playground id="p" language="echo" base="/" editor="${rung}" share="p" storage="local" storage-key="undo">`,
+        `<body><main><paidia-playground id="p" language="echo" base="/" editor="${rung}" share storage="local" storage-key="undo">`,
         '<pre><code>echo "ours"</code></pre></paidia-playground></main></body></html>',
       ].join("\n"),
     );
@@ -237,7 +237,7 @@ test("a link's text that the site sets again stays foreign over another language
       "<!doctype html>",
       '<html lang="en"><head><meta charset="utf-8"><title>tabs</title>',
       '<script type="module" src="/element/define.js"></script></head>',
-      '<body><main><paidia-playground id="p" language="echo" base="/" share="p">',
+      '<body><main><paidia-playground id="p" language="echo" base="/" share>',
       '<pre><code>echo "ours"</code></pre></paidia-playground></main></body></html>',
     ].join("\n"),
   );

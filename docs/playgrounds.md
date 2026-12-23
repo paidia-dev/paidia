@@ -89,9 +89,10 @@ output says so. [browsers.md](browsers.md) lists what degrades where.
 **Other attributes.** Add `keymap="vim"` for Vim's key bindings, `readonly`, `label` (the
 editor's accessible name), `start="edit"` or `start="focus"` to start the language and its server on the
 reader's first edit or focus, without waiting for Run, or `storage="indexeddb"` or `storage="local"`
-(localStorage) to keep the reader's edits in this browser (`storage-key` names them; by default
-the page and the `share` name); `share` also names the element in share links. A share link or a
-stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
+(localStorage) to keep the reader's edits in this browser, or `share` to let a link carry the code.
+The element's `id` names it for both: its link is `#pg.<id>=…`, and its edits are kept under the
+page's address and `#<id>`. Give each an `id` where a page has more than one. `storage-key` is for a
+site that has to keep the keys it has. A share link or a stored program never replaces the code of a read-only playground (`readonly`, or `editor="none"`,
 which implies it).
 
 **Reset** puts the page's code back, empties the input fields and the outputs, and forgets what
@@ -217,7 +218,7 @@ them after the reader's code and shows a verdict for each. In OCaml (a package o
 `paidia-dev/languages`):
 
 ```html
-<paidia-playground language="ocaml" share="double" storage="local" start="edit">
+<paidia-playground id="double" language="ocaml" share storage="local" start="edit">
   <template data-setup>let square x = x * x</template>
   <template data-tests>let () = Check.equal "double 2" ~expected:4 (fun () -> double 2)</template>
   let double x = (* your code *) 0

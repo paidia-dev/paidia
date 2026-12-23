@@ -278,9 +278,11 @@ export const API: ElementApi[] = [
         "The name of a session (docs/plan.md D98): playgrounds that share an engine (see `scope`) and have the same name run in one live environment of the worker, in the order the reader runs them, for the outputs that declare `session`: a run sees what earlier runs defined. A chip at the end of the toolbar says \"Session nb · 3 runs\", this playground's own run and whether its code changed since, with Reset session. A timeout, a crash or a Stop that had to restart the engine ends the environment: its outputs turn stale, the chip says why with Run all again, and the next run starts a fresh one. With `depends-on`, the cells of the session this one builds on run first, those not run there since their last edit, and a run sends only what the session has not run. Foreign code (a share link, another user's entry) runs in an environment of its own, never in the page's. A fence sets it only where the site's build allows it (`allow: [\"session\"]`), `upgrade()` never. Letters, digits, `.`, `_` and `-`, up to 64, starting with a letter or digit. Another name set as the property, or given to `createPlayground()`, is a `TypeError`; in markup the element drops it with one console warning and runs without a session. For a program that must give the same result whatever the reader ran before, prefer `depends-on` alone: it is deterministic and survives a restart.",
       notes:
         'The code carries notes (docs/fences.md "Notes", D96): the answers a build wrote (`paidia annotate`) in `<template data-notes>`, the text after the code in `<template data-after>` and the files beside it in `<template data-file="<path>">`. The static view and every editor show each answer as text in a box under its line (with `editor="plain"`, at the line\'s end) and hide the code\'s hidden spans (none while the document is foreign); a hover asks the language server again once it runs and 500 ms after the reader stops typing. The notes follow the reader\'s edits and are drawn only for the page\'s own code, not a stored or shared program. Run and the language server read the whole program: the hidden spans, the text after the code, and the files (Run for a package whose workers name `files`, the language server for one whose workers name `documentContext`, D179). An edit that touches a hidden span (enters it, crosses its edge, covers it or takes a line break beside it) is made whole and shows the span from then on. In CodeMirror the cursor steps over a hidden span, the gutter counts the lines shown, and the files are folded above the code; with `editor="plain"` or `"none"` a row above the code holds a button per file, which shows its text. A fence sets it only where the site\'s build allows it (`allow: ["notes"]`), `upgrade()` never.',
-      share: "A name under which `#<name>=…` in the address pre-fills this playground.",
+      share:
+        "A link can carry this playground's code: `#pg.<id>=…` in the page's address fills it (`#pg=…` where the element has no `id`), and `feature(\"share\")` makes such a link. A page with more than one gives each an `id`.",
       storage: "Where edits are kept: `none` (default), `local`, `session`, `indexeddb`.",
-      "storage-key": "The key edits are kept under; by default the page and the share name.",
+      "storage-key":
+        "The key edits are kept under, for a site that has to keep the keys it has. By default the page's path and query, then `#<id>` where the element has an `id`.",
       "run-timeout":
         "A ceiling for a whole run, in milliseconds. It can stop a run sooner than the package's own limit for the output (its `timeoutMs`), and never gives it longer. It counts from the press of Run, also while the run waits for another playground's.",
       "follow-delay":
@@ -408,7 +410,7 @@ export const API: ElementApi[] = [
       m("disable", "string", "As the `disable` attribute."),
       m("session", "string", "As the `session` attribute."),
       m("notes", "boolean", "As the `notes` attribute."),
-      m("share", "string", "As the `share` attribute."),
+      m("share", "boolean", "As the `share` attribute."),
       m("precompute", "boolean", "As the `precompute` attribute."),
       m("readOnly", "boolean", "As the `readonly` attribute."),
       m("editor", "string", "As the `editor` attribute."),

@@ -97,7 +97,7 @@ test("fetches nothing for content that names it, a program of someone else's or 
   const files = await open(
     page,
     [
-      '<paidia-playground id="shared" language="echo" base="/" share="shared" editor="plain" preload="engine">echo "page"</paidia-playground>',
+      '<paidia-playground id="shared" language="echo" base="/" share editor="plain" preload="engine">echo "page"</paidia-playground>',
       '<paidia-playground id="alien" language="echo" base="/chat/paidia/" editor="none" preload="engine">echo "alien"</paidia-playground>',
       '<paidia-playground id="off" language="echo" base="/" editor="none" preload="eager">echo "off"</paidia-playground>',
       '<pre data-pg-preload="engine" data-pg-editor="none"><code class="language-echo">echo "block"</code></pre>',

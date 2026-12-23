@@ -1,7 +1,7 @@
 /**
  * The `storage` feature (docs/plan.md D105, D117): the reader's edits are kept in the page's
  * `localStorage`, `sessionStorage` or IndexedDB, or in a `Storage` the site gives, under the
- * `storageKey`; the next visit starts from them. Each save says whose text it is, and a program
+ * playground's key: the page's address and `#<id>`, or its `storageKey`. The next visit starts from them. Each save says whose text it is, and a program
  * read from the store is the reader's own only where its entry says so (D115): foreign text the
  * reader edited is saved as foreign and comes back foreign. Edits are written a second after the
  * last one, and when the page is hidden or left.
@@ -11,7 +11,7 @@
  * newest wish, so nothing overtakes anything in a slow store. While another key opens, all of these
  * are about the one whose text the reader still sees.
  *
- * Loads with a playground that names a `storage` and a `storageKey`. A read-only playground
+ * Loads with a playground that names a `storage`. A read-only playground
  * ignores it: its code is always the site's text (D117).
  */
 import { own } from "../../protocol/freeze.ts";
@@ -29,6 +29,12 @@ const SAVE_MS = 1000;
 
 /** What `feature("storage")` gives, and the facade's storage methods call. */
 export interface StorageApi {
+  /**
+   * The playground's own key, whichever is open: its `storageKey`, else the page's path and query,
+   * then `#<id>` where it has an `id`. Undefined with neither (no page, as under Node.js): nothing
+   * is kept.
+   */
+  readonly key: string | undefined;
   /** Writes what the reader typed now, if anything is waiting. */
   flush(): Promise<void>;
   /** Forgets what is kept under the key. */
@@ -57,6 +63,13 @@ function storageOf(option: StorageOption | undefined): Storage | undefined {
   if (option === "session")
     return globalThis.sessionStorage ? webStorage({ store: globalThis.sessionStorage }) : undefined;
   return undefined;
+}
+
+/** The key of a playground's edits (`StorageApi.key`). */
+function keyOf(storageKey: string | undefined, id: string | undefined): string | undefined {
+  if (storageKey) return storageKey;
+  if (typeof location === "undefined") return undefined;
+  return `${location.pathname}${location.search}${id ? `#${id}` : ""}`;
 }
 
 /** What a Reset took from the store, and its undo gives back. */
@@ -171,8 +184,9 @@ export const storage = coreFeature({
     let store = storageOf(options.storage);
     /** The store is one of the framework's own (`local`, `session`, `indexeddb`): this reader's alone. */
     let ours = typeof options.storage === "string";
-    /** The key of the text the reader sees: the option's, or the one `openKey()` opened. */
-    let key = options.storageKey;
+    let ownKey = keyOf(options.storageKey, options.id);
+    /** The key of the text the reader sees: the playground's own, or the one `openKey()` opened. */
+    let key = ownKey;
     /** The key that opens, until its text is there. */
     let opening: { readonly key: string } | undefined;
     let places = new Map<string, Place>();
@@ -332,6 +346,9 @@ export const storage = coreFeature({
     watchPage();
 
     return {
+      get key() {
+        return ownKey;
+      },
       flush,
       clearStored: async () => void (await empty(place())),
       openKey,
@@ -344,7 +361,10 @@ export const storage = coreFeature({
           pageListeners = undefined;
           watchPage();
         }
-        if ("storageKey" in changes) void move(changes.storageKey);
+        if ("storageKey" in changes) {
+          ownKey = keyOf(changes.storageKey, options.id);
+          void move(ownKey);
+        }
       },
     };
   },

@@ -139,7 +139,7 @@ describe("the site's features (D124, D137)", () => {
     });
     const proto = Object.prototype as Record<string, unknown>;
     proto["autorun"] = { near: {}, hash: "x" };
-    proto["share"] = "a";
+    proto["share"] = true;
     proto["readOnly"] = true;
     // Nor a condition of a row (D153): a built-in one, or a site's feature that declares none.
     const condition = vi.fn(() => true);

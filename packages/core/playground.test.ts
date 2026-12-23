@@ -1123,6 +1123,24 @@ describe("the model: storage", () => {
     expect(pg.code).toBe("stored");
   });
 
+  it("keeps edits under the page's address and the playground's id, unless the site gives a key (D191)", async () => {
+    vi.stubGlobal("location", { href: "", pathname: "/a/", search: "?b=1", hash: "" });
+    try {
+      const { storage } = memory({ "/a/?b=1#x": "of x", "/a/?b=1": "the only one", k: "own key" });
+      const at = async (options: Partial<PlaygroundOptions>) => {
+        const { pg } = rig({ storage, ...options });
+        await pg.ready;
+        await settle();
+        return [pg.code, (await pg.feature("storage")).key];
+      };
+      expect(await at({ id: "x" })).toEqual(["of x", "/a/?b=1#x"]);
+      expect(await at({})).toEqual(["the only one", "/a/?b=1"]);
+      expect(await at({ id: "x", storageKey: "k" })).toEqual(["own key", "k"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("never replaces what the host wrote", async () => {
     const { storage } = memory({ k: "stored" });
     const { pg } = rig({ storage, storageKey: "k" });
@@ -1272,10 +1290,10 @@ describe("the model: storage", () => {
 });
 
 describe("the model: provenance and the site's run() of foreign code (D105)", () => {
-  const link = async (text: string) => {
+  const link = async (text: string, name = "pg.a") => {
     const { encodeProgram } = await import("./storage.ts");
     const packed = await encodeProgram({ language: "toy", files: [{ name: "main", text }] });
-    vi.stubGlobal("location", { href: "https://site.test/", hash: `#pg.a=${packed}` });
+    vi.stubGlobal("location", { href: "https://site.test/", hash: `#${name}=${packed}` });
   };
   const refused = expect.objectContaining({ code: "foreign-code" });
 
@@ -1290,7 +1308,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
 
   it("makes a share link's program foreign, and refuses the site's run until the reader runs it", async () => {
     await link("evil()");
-    const { pg, engine } = rig({ share: "a" });
+    const { pg, engine } = rig({ id: "a", share: true });
     await pg.ready;
     await vi.waitFor(() => expect(pg.code).toBe("evil()"));
     expect(pg.provenance).toBe("foreign");
@@ -1310,7 +1328,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
 
   it("waits for the link before the site's run, which then finds foreign code", async () => {
     await link("evil()");
-    const { pg, engine } = rig({ share: "a" });
+    const { pg, engine } = rig({ id: "a", share: true });
     // Called before the link is read: still refused.
     await expect(pg.run()).rejects.toEqual(refused);
     expect(engine.produced).toEqual([]);
@@ -1325,7 +1343,14 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
       await link("evil()");
       const { storage } = memory({ k: "stored" });
       const note = vi.spyOn(console, "info").mockImplementation(() => {});
-      const { pg } = rig({ share: "a", storage, storageKey: "k", ...readOnly, code: "site's" });
+      const { pg } = rig({
+        id: "a",
+        share: true,
+        storage,
+        storageKey: "k",
+        ...readOnly,
+        code: "site's",
+      });
       await pg.ready;
       await vi.waitFor(() => expect(note).toHaveBeenCalledTimes(1));
       await settle();
@@ -1336,9 +1361,31 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
     },
   );
 
+  it("finds its part of the link by its id, written as an address writes it, or as the page's only one (D191)", async () => {
+    for (const [name, id] of [
+      ["pg.a%20%26%20%C3%A9", "a & é"],
+      ["pg", undefined],
+    ] as const) {
+      await link("from a link", name);
+      const { pg } = rig({ ...(id ? { id } : {}), share: true });
+      const { pg: other } = rig({ id: "b", share: true });
+      const { pg: closed } = rig(id ? { id } : {});
+      await Promise.all([pg.ready, other.ready, closed.ready]);
+      await vi.waitFor(() => expect(pg.provenance).toBe("foreign"));
+      await settle();
+      expect([pg.code, other.provenance, closed.provenance]).toEqual([
+        "from a link",
+        "page",
+        "page",
+      ]);
+      const made = new URL(await (await pg.feature("share")).shareLink());
+      expect(made.hash.startsWith(`#${name}=`)).toBe(true);
+    }
+  });
+
   it("asks for the reader again when the foreign code changes after the reader ran it", async () => {
     await link("evil()");
-    const { pg } = rig({ share: "a" });
+    const { pg } = rig({ id: "a", share: true });
     await pg.ready;
     await vi.waitFor(() => expect(pg.code).toBe("evil()"));
     await pg.run(undefined, { by: reader });
@@ -1349,7 +1396,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
 
   it("keeps a foreign run's output foreign once the site gives its own code, until another run fills it", async () => {
     await link("evil()");
-    const { pg } = rig({ share: "a" });
+    const { pg } = rig({ id: "a", share: true });
     await pg.ready;
     await vi.waitFor(() => expect(pg.code).toBe("evil()"));
     await pg.run("run", { by: reader });
@@ -1374,7 +1421,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
 
   it("is sticky against the site's insertText and a stored copy, and ends with reset() or the site's code", async () => {
     await link("evil()");
-    const { pg } = rig({ share: "a", code: "start" });
+    const { pg } = rig({ id: "a", share: true, code: "start" });
     await pg.ready;
     await vi.waitFor(() => expect(pg.code).toBe("evil()"));
     await pg.insertText("x").catch(() => {});
@@ -1479,7 +1526,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
 
   it("does not count a link the site's code wrote over", async () => {
     await link("evil()");
-    const { pg } = rig({ share: "a" });
+    const { pg } = rig({ id: "a", share: true });
     pg.code = "site's";
     await pg.ready;
     await settle();
@@ -1489,7 +1536,7 @@ describe("the model: provenance and the site's run() of foreign code (D105)", ()
 
   it("starts no language server and no live output on foreign code before the reader's press (D115)", async () => {
     await link("evil()");
-    const { pg, engine } = rig({ share: "a", live: "all" });
+    const { pg, engine } = rig({ id: "a", share: true, live: "all" });
     await pg.ready;
     await vi.waitFor(() => expect(pg.code).toBe("evil()"));
     await expect(pg.activate()).rejects.toEqual(refused);

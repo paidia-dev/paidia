@@ -49,7 +49,7 @@ test.beforeAll(async () => {
       "<!doctype html>",
       `<html lang="en"><head><meta charset="utf-8"><title>${language}</title>`,
       `<script type="module" src="${script}"></script></head><body><main>`,
-      `<paidia-playground id="v" language="${language}" base="/" share="v"${attribute}>hello</paidia-playground>`,
+      `<paidia-playground id="v" language="${language}" base="/" share${attribute}>hello</paidia-playground>`,
       "</main></body></html>",
     ].join("\n");
   await writeFile(join(out, "both.html"), page("variants"));

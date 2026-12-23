@@ -61,7 +61,7 @@ test.beforeAll(async () => {
       `<html lang="en"><head><meta charset="utf-8"><title>${language}</title>`,
       '<link rel="icon" href="data:,">',
       '<script type="module" src="/element/define.js"></script></head><body><main>',
-      `<paidia-playground id="${id}" language="${language}" base="/" share="${id}">1</paidia-playground>`,
+      `<paidia-playground id="${id}" language="${language}" base="/" share>1</paidia-playground>`,
       "</main></body></html>",
     ].join("\n");
   await writeFile(join(out, "threads.html"), page("t", "threads"));

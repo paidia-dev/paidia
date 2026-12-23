@@ -881,7 +881,7 @@ export const MODULES = {
   },
   stored: {
     holds: "the `storage` feature (D117): the reader's edits kept in the page's storage",
-    by: ["a playground that names a `storage` and a `storageKey`"],
+    by: ["a playground that names a `storage`"],
     loads: "active",
     needs: ["playground", "storage-codec"],
     entry: "core/features/stored.ts",

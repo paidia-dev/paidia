@@ -262,7 +262,7 @@ describe("the input feature", () => {
         configurable: true,
         writable: true,
       });
-      const model = echoModel({ inputs: true, share: "a" });
+      const model = echoModel({ inputs: true, id: "a", share: true });
       model.use(input);
       model.use(share);
       await model.ready;

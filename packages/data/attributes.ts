@@ -182,7 +182,7 @@ export const ATTRIBUTES = {
   // data and memory, so the site's choice alone. No `content`, whatever a build allows a fence.
   preload: { type: "string", live: "update", values: PRELOADS },
   chrome: { type: "string", live: "view", values: CHROME },
-  share: { type: "string", live: "update" },
+  share: { type: "boolean", live: "update" },
   storage: {
     type: "string",
     live: "update",
