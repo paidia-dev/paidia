@@ -1050,7 +1050,7 @@ const SITE = command({
       type: "string",
       value: "<dir>",
       description:
-        "A directory of message catalogues, `<tag>.json` each (D81): added to the shipped ones, which the directory holds anyway, or in place of one of the same tag.",
+        "A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole catalogue (D204): they lie over the shipped catalogues, which the directory holds anyway.",
     },
     "embed-page": {
       type: "boolean",

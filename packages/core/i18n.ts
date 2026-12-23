@@ -9,12 +9,20 @@
  * else the nearest ancestor's (across shadow roots), else `<html lang>`, else
  * `en`. `navigator.language` is not read, so a server renders what the browser
  * will. A catalogue is found by CLDR's rules (`localeChain`): `zh-TW` is `zh-Hant-TW`,
- * `zh-Hant`, `zh-TW`, `zh`; then English, key by key. Catalogues are page-wide and
- * shared by copies of the library.
+ * `zh-Hant`, `zh-TW`, `zh`. A text is looked up key by key (D204): in the site's own words, in
+ * a catalogue the page registered, in the one that the built directory ships, then in English.
+ * All of them are page-wide and shared by copies of the library.
  *
  * A site's own feature says its words through the same translator (D136): `registerMessages`
  * takes them under a namespace, and a key of them has a dot, which no built-in key has.
  */
+import {
+  cataloguesFor,
+  localeChain,
+  localeKey,
+  partsOf,
+  sameLanguage,
+} from "../data/locale-chain.ts";
 import { english, intlLocale, type Texts, textOf } from "../data/messages-base.ts";
 import {
   type Catalogue,
@@ -27,8 +35,10 @@ import {
 } from "../data/messages.ts";
 import { settings } from "../kernel/index.ts";
 import { is, record, string, validate } from "../protocol/schema.ts";
+import { warnUnknownKeys } from "./message-keys.ts";
 
 export type { Catalogue, MessageKey, MessageOverrides, Messages };
+export { localeChain, sameLanguage };
 
 /** Values for a message's `{name}`s; numbers are formatted for the language. */
 export type Params = Readonly<Record<string, string | number>>;
@@ -76,8 +86,14 @@ interface Words {
   readonly keys: RegisteredMessages<string, string>;
 }
 
+/** The place in `State.layers` of the site's words, of a catalogue the page has, of a fetched one. */
+const WORDS = 0;
+const CATALOGUES = 1;
+const FETCHED = 2;
+
 interface State {
-  catalogues: Map<string, Catalogue>;
+  /** The built-in keys' texts by language; a layer lies over the ones after it (D204). */
+  readonly layers: readonly Map<string, Catalogue>[];
   words: Map<string, Words>;
   listeners: Set<() => void>;
 }
@@ -89,7 +105,7 @@ const seen = new WeakSet<object>();
 
 function state(): State {
   const g = globalThis as unknown as Record<symbol, State | undefined>;
-  g[KEY] ??= { catalogues: new Map(), words: new Map(), listeners: new Set() };
+  g[KEY] ??= { layers: [new Map(), new Map(), new Map()], words: new Map(), listeners: new Set() };
   const s = g[KEY];
   for (const catalogue of settings().messages) {
     if (seen.has(catalogue)) continue;
@@ -99,10 +115,22 @@ function state(): State {
   return s;
 }
 
-function register(s: State, catalogue: Catalogue): void {
+/**
+ * Lays a catalogue over what its layer has for the language, key by key. One of the page's that
+ * says its language's own name (`@name`), as every shipped one does, is a catalogue; one that
+ * does not is the site's words.
+ */
+function register(
+  s: State,
+  catalogue: Catalogue,
+  layer = catalogue?.["@name"] === undefined ? WORDS : CATALOGUES,
+): void {
   if (typeof catalogue?.$lang !== "string" || catalogue.$lang === "")
     throw new TypeError("a catalogue needs a $lang, such as 'de'");
-  s.catalogues.set(keyOf(catalogue.$lang), catalogue);
+  if (layer !== FETCHED) warnUnknownKeys(catalogue);
+  const texts = s.layers[layer] as Map<string, Catalogue>;
+  const key = localeKey(catalogue.$lang);
+  texts.set(key, { ...texts.get(key), ...catalogue });
   tell(s);
 }
 
@@ -110,13 +138,12 @@ function tell(s: State): void {
   for (const listener of [...s.listeners]) listener();
 }
 
-/** The key a tag is registered under: lower case, `_` as `-`. */
-const keyOf = (tag: string) => tag.toLowerCase().replaceAll("_", "-");
-
 /**
- * Adds a catalogue for its language, page-wide: every playground in that
- * language shows it. A second registration for the same language replaces the
- * first. Playgrounds on the page re-render.
+ * Adds texts for a language, page-wide: every playground in that language shows them. They may be
+ * a few words (`{ $lang: "de", run: "Los" }`) or a whole catalogue with its `@name`, such as
+ * `@paidia/core/locales/de`. Words lie over a catalogue, whichever is registered first, and both
+ * over the one the built directory ships; a key none has is English. Of two of a kind for one
+ * language the later wins, key by key. Playgrounds on the page re-render.
  */
 export function registerLocale(catalogue: Catalogue): void {
   register(state(), catalogue);
@@ -196,13 +223,13 @@ export function registerMessages<
     const { tag } = locale;
     if (tag === undefined) fail('locale.tag is missing: the language, such as "de"');
     if (!isTag(tag)) fail(`locale.tag: ${JSON.stringify(tag)} is not a language tag`);
-    if (keyOf(tag) === "en") fail("locale.tag: English is the second argument, not a locale");
+    if (localeKey(tag) === "en") fail("locale.tag: English is the second argument, not a locale");
     const texts = checked("locale.texts", textsOf("locale.texts", locale.texts), tag, own);
-    const before = words.locales.get(keyOf(tag));
+    const before = words.locales.get(localeKey(tag));
     if (before && !sameTexts(before, texts))
       fail(`locale.texts: "${tag}" is registered already, with other texts`);
     if (!before) {
-      words.locales.set(keyOf(tag), texts);
+      words.locales.set(localeKey(tag), texts);
       added = true;
     }
   }
@@ -254,9 +281,10 @@ const sameTexts = (a: Spoken, b: Spoken): boolean =>
   Object.keys(a).length === Object.keys(b).length &&
   Object.entries(a).every(([key, text]) => key === "$lang" || textOf(b, key) === text);
 
-/** The languages with a registered catalogue (English is built in and not listed). */
+/** The languages with registered texts, a site's own words too (English is built in and not listed). */
 export function registeredLocales(): string[] {
-  return [...state().catalogues.values()].map((c) => c.$lang);
+  const all = state().layers.flatMap((layer) => [...layer]);
+  return [...new Map(all.map(([key, catalogue]) => [key, catalogue.$lang])).values()];
 }
 
 /** Calls `listener` when a catalogue is registered; returns the way to stop. */
@@ -264,71 +292,6 @@ export function onLocales(listener: () => void): () => void {
   const s = state();
   s.listeners.add(listener);
   return () => s.listeners.delete(listener);
-}
-
-/** Language subtags that CLDR names otherwise. */
-const LANGUAGE_ALIASES: Record<string, string> = { no: "nb", iw: "he" };
-
-/** Regions whose Portuguese is `pt-PT`'s (CLDR's parent locales). */
-const PORTUGAL = new Set(["AO", "CH", "CV", "FR", "GQ", "GW", "LU", "MO", "MZ", "ST", "TL"]);
-
-/** CLDR's parent of a language-region, where it is not the language: `es-MX` is `es-419`. */
-function parentOf(language: string, region: string | undefined): string | undefined {
-  if (language === "es" && region && region !== "ES") return "es-419";
-  if (language === "pt" && region && PORTUGAL.has(region)) return "pt-PT";
-  if (language === "zh" && (region === "HK" || region === "MO")) return "zh-Hant";
-  return undefined;
-}
-
-/** A tag's language (renamed as CLDR does), script (found by `maximize()` where the tag has none) and region. */
-function partsOf(tag: string): { language: string; script?: string; region?: string } | undefined {
-  let locale: Intl.Locale;
-  try {
-    locale = new Intl.Locale(tag.replaceAll("_", "-"));
-  } catch {
-    return undefined;
-  }
-  const language = LANGUAGE_ALIASES[locale.language] ?? locale.language;
-  const { region } = locale;
-  const script =
-    locale.script ??
-    new Intl.Locale([language, region].filter(Boolean).join("-")).maximize().script;
-  return {
-    language,
-    ...(script ? { script } : {}),
-    ...(region ? { region } : {}),
-  };
-}
-
-/**
- * The tags a catalogue for `tag` may be registered under, closest first: with
- * `Intl.Locale.maximize()` finding the script (`zh-TW` is `zh-Hant-TW`), language-script-region,
- * language-script, language-region, CLDR's parent (`es-MX`: `es-419`), the language. A language
- * CLDR renames is renamed first (`no` is `nb`). Empty for a tag that is none.
- */
-export function localeChain(tag: string): string[] {
-  const parts = partsOf(tag);
-  if (!parts) return [];
-  const { language, script, region } = parts;
-  const chain = [
-    script && region ? `${language}-${script}-${region}` : undefined,
-    script ? `${language}-${script}` : undefined,
-    region ? `${language}-${region}` : undefined,
-    parentOf(language, region),
-    language,
-  ].filter((t): t is string => t !== undefined);
-  return [...new Set(chain)];
-}
-
-/** The language and script of a tag (`zh-Hant`, `pt-Latn`): what makes two tags one language. */
-function scriptLanguage(tag: string): string {
-  const parts = partsOf(tag);
-  return (parts ? [parts.language, parts.script].filter(Boolean).join("-") : tag).toLowerCase();
-}
-
-/** Whether two tags are one language and script, whatever their regions: `pt-BR` and `pt`. */
-export function sameLanguage(a: string, b: string): boolean {
-  return scriptLanguage(a) === scriptLanguage(b);
 }
 
 /** What the language resolution needs of a node: both elements and shadow roots have these. */
@@ -377,11 +340,6 @@ export function watchLanguage(node: Node, onChange: (language: string) => void):
   for (const n of lineage(node as NodeLike))
     observer.observe(n as Node, { attributes: true, attributeFilter: ["lang"] });
   return () => observer.disconnect();
-}
-
-/** What is registered for a language and its fallbacks, closest first. */
-function chainOf<T>(registered: ReadonlyMap<string, T>, tag: string): T[] {
-  return localeChain(tag).flatMap((t) => registered.get(keyOf(t)) ?? []);
 }
 
 /** The tag as `Intl` takes it; English when it is not a tag. */
@@ -460,6 +418,8 @@ type DurationFormatCtor = new (
 
 /** The texts one language has for the built-in keys, or for a namespace's. */
 interface Voice {
+  /** What is registered for the language, in the order a text is looked up. */
+  readonly texts: readonly Spoken[];
   /** The language the texts are in: the closest registered, else `en`. */
   readonly lang: string;
   /** The tag every `Intl` formatter takes. */
@@ -478,25 +438,27 @@ interface Voice {
 /** The voice of a language: `overrides` first, then what is registered for it, then English. */
 function voiceOf(
   tag: string,
-  registered: ReadonlyMap<string, Spoken>,
+  layers: readonly ReadonlyMap<string, Spoken>[],
   source: Texts,
   overrides: Texts = {},
 ): Voice {
-  const chain = chainOf(registered, tag);
-  const lang = chain[0]?.$lang ?? "en";
+  const texts = cataloguesFor(layers, tag);
+  const speaks = (t: string) => texts.some((given) => localeKey(given.$lang) === localeKey(t));
+  const lang = localeChain(tag).find(speaks) ?? "en";
   const asked = intlTag(tag);
   const locale = intlLocale(sameLanguage(asked, lang) ? asked : intlTag(lang));
   const plural = new Intl.PluralRules(locale);
   /** English only for an English language: another one asks for its own plural categories first. */
-  const first = [overrides, ...chain, ...(partsOf(tag)?.language === "en" ? [source] : [])];
+  const first = [overrides, ...texts, ...(partsOf(tag)?.language === "en" ? [source] : [])];
   const own = (key: string): string | undefined => {
-    for (const texts of first) {
-      const text = textOf(texts, key);
+    for (const given of first) {
+      const text = textOf(given, key);
       if (text !== undefined) return text;
     }
     return undefined;
   };
   return {
+    texts,
     lang,
     locale,
     own,
@@ -514,8 +476,8 @@ function voiceOf(
 }
 
 /**
- * A translator for a language. `overrides` (an element's `messages`) win over
- * the registered catalogues, which win over English.
+ * A translator for a language. `overrides` (an element's `messages`) win over the site's words,
+ * those over the language's catalogue, and that over English, key by key (D204).
  *
  * Every `Intl` formatter takes `locale`: the tag asked for when a catalogue speaks that
  * language (script included, region free), else the language of the texts, so English words
@@ -526,20 +488,17 @@ function voiceOf(
  * is the catalogue's text.
  */
 export function createTranslator(tag: string, overrides?: MessageOverrides): Translator {
-  const { catalogues } = state();
-  const voice = voiceOf(tag, catalogues, english, overrides);
+  const voice = voiceOf(tag, state().layers, english, overrides);
   const { lang, locale, own } = voice;
   /** Whether `Intl` speaks the texts' language, so that its words (a list's "and") join them. */
   const spoken = sameLanguage(locale, lang);
   const dir =
-    chainOf(catalogues, tag)
-      .map((c) => c["@dir"])
-      .find((d) => d === "ltr" || d === "rtl") ?? directionOf(lang);
+    voice.texts.map((c) => c["@dir"]).find((d) => d === "ltr" || d === "rtl") ?? directionOf(lang);
   const voices = new Map<string, Voice>();
   /** The voice of a key with a dot, whose namespace is registered. */
   const registeredVoice = (namespace: string): Voice | undefined => {
     const words = state().words.get(namespace);
-    const known = voices.get(namespace) ?? (words && voiceOf(tag, words.locales, words.english));
+    const known = voices.get(namespace) ?? (words && voiceOf(tag, [words.locales], words.english));
     if (known) voices.set(namespace, known);
     return known;
   };
@@ -624,22 +583,27 @@ export interface CatalogueSource {
 }
 
 /**
- * Loads and registers the catalogue for a language, or the closest one by `localeChain`,
- * from a built directory. Plain English (built in) and a language already registered are
- * not fetched; a regional English (`en-GB`, `en-XA`) may have a catalogue of its own, but
- * `en` itself is never asked for. A failure leaves English: a missing catalogue is not an error.
+ * Loads the catalogue for a language, or the closest one by `localeChain`, from a built directory,
+ * and lays it under all that the page registered. It is not fetched for plain English (built in),
+ * where it is there, or where the page's own texts have every key of the language. A regional
+ * English (`en-GB`, `en-XA`) may have a catalogue of its own, but `en` itself is never asked for.
+ * A failure leaves English: a missing catalogue is not an error.
  */
 export async function ensureLocale(tag: string, source: CatalogueSource): Promise<void> {
   const parts = partsOf(tag);
   if (parts?.language === "en" && !parts.region) return;
   const chain = localeChain(tag).filter((t) => t !== "en");
-  const found = state().catalogues;
-  if (chain.some((t) => found.has(keyOf(t)))) return;
+  const s = state();
+  const fetched = s.layers[FETCHED] as Map<string, Catalogue>;
+  const has = () => chain.some((t) => fetched.has(localeKey(t)));
+  if (has() || isWhole(cataloguesFor(s.layers, tag).filter((c) => sameLanguage(c.$lang, tag))))
+    return;
   for (const candidate of chain) {
     try {
       const catalogue = await source.messages(candidate);
       if (catalogue) {
-        registerLocale(catalogue);
+        // Another playground of the page may have asked for it too.
+        if (!has()) register(s, catalogue, FETCHED);
         return;
       }
     } catch {
@@ -648,10 +612,16 @@ export async function ensureLocale(tag: string, source: CatalogueSource): Promis
   }
 }
 
+/** Whether `texts` have every key together. Not every language has `_one`; each has `_other`. */
+const isWhole = (texts: readonly Texts[]): boolean =>
+  Object.keys(english).every((key) =>
+    texts.some((t) => textOf(t, key.replace(/_one$/, "_other")) !== undefined),
+  );
+
 /** Forgets every registered catalogue and every site's words (for tests). */
 export function clearLocales(): void {
   const s = state();
-  s.catalogues.clear();
+  for (const layer of s.layers) layer.clear();
   s.words.clear();
   tell(s);
 }

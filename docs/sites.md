@@ -303,7 +303,8 @@ Each is an attribute or a child of the element; [playgrounds.md](playgrounds.md)
 - **Kept and shared.** `storage` keeps the reader's edits in this browser, and `share` lets a link
   carry the code. The element's `id` names it for both.
 - **Languages of the page.** Every word is a key of a catalogue; a playground speaks its own
-  `lang`, else an ancestor's, else `<html lang>`.
+  `lang`, else an ancestor's, else `<html lang>`. A site may
+  [say any of them in its own words](styling.md#your-own-labels).
 
 From a script, the model does the same with no element ([model.md](model.md)).
 

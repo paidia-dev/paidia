@@ -582,6 +582,43 @@ Every word the view says (buttons, status lines, tooltips, what a screen reader 
 editor's own phrases) comes from a catalogue of strings (docs/plan.md D81, D103). English is built
 in. What a program or a compiler prints is not translated; a package's own titles are its manifest's.
 
+### Your own labels
+
+Say only what you change. The rest stays as it is: the shipped translation, or English
+(docs/plan.md D204).
+
+**One word on the whole page,** in each language you name:
+
+```js
+import { configure } from "@paidia/core/element/define"; // or from "/paidia/element/define.js"
+configure({ messages: { en: { run: "Go" }, de: { run: "Los" } } });
+```
+
+**One word on one playground,** whatever its language:
+
+```js
+document.querySelector("paidia-playground").messages = { run: "Go" };
+```
+
+**A whole language** that the framework does not have: copy `locales/en.json`, translate its texts,
+say the language in its first three entries, and register it.
+
+```js
+import { registerLocale } from "@paidia/core/i18n";
+import eo from "./eo.json"; // { "$lang": "eo", "@name": "Esperanto", "@dir": "ltr", "run": "Ruli", … }
+registerLocale(eo);
+```
+
+**Without a script,** for a directory that `paidia site` builds: `paidia site … --messages <dir>`, with a
+file for each language in `<dir>`. `de.json` is `{ "run": "Los" }`, or a whole catalogue. English is
+built in and not fetched, so its words go through `configure()`.
+
+The keys are in [the table below](#the-keys). A few texts name a button, such as `pressRun`
+("Press Run."): change them with it. `registerMessages()` is for the words of a control of your own
+([below](#words-of-your-own-controls)).
+
+### Languages and catalogues
+
 **Which language.** The element's own `lang`, else the nearest ancestor's (across shadow
 roots), else `<html lang>` (watched: a page that switches language re-renders its playgrounds,
 the editor's phrases included), else English. `navigator.language` is never read: the page
@@ -608,17 +645,30 @@ two different agents (docs/plan.md D103): `af`, `ar`, `de`, `el`, `es`, `fa`, `f
 | in its own bundle | `registerLocale(de)`, `de` imported from `@paidia/core/locales/de` |
 | from a CDN, with the import map | `configure({ messages: { de } })`, `de` imported from `@paidia/core/locales/de.js` |
 
-Register any other catalogue as an object.
+**Which text.** Each key is looked up by itself, and the first that has it wins:
 
-```js
-import { registerLocale } from "@paidia/core/i18n";
-import de from "./de.json"; // your catalogue: { $lang: "de", "@name": "Deutsch", "@dir": "ltr", run: "Ausführen", … }
-registerLocale(de); // the whole page, shared by copies of the library
-configure({ messages: { pt: { run: "Executar" } } }); // the same, from a bare object by tag
-document.querySelector("paidia-playground").messages = { run: "Los" }; // one element, partial
-```
+1. the element's own `messages`;
+2. your words, from `configure({ messages })` or `registerLocale()`;
+3. a catalogue that the page registered, by either call;
+4. the catalogue that the directory ships, with what `--messages` laid over it;
+5. English.
 
-**Your own words.** A control, a feature or an item view of your own (docs/elements.md,
+- **Words or a catalogue.** Texts with an `@name`, the language's own name, are a catalogue, as every
+  shipped one is; texts without it are your words. So it does not matter which comes first, and a
+  catalogue that arrives late does not take your words back. Of two of a kind the later wins, key by key.
+- **Regions.** Your words for a language reach all its regions: those for `pt` lie over the shipped
+  `pt-BR` and `pt-PT`. Where you have the key for `pt` and for `pt-BR`, a page in `pt-BR` says the
+  latter. They do not reach another script: words for `zh`, which is Simplified Chinese, leave `zh-TW` alone.
+- **Plurals.** Each form is a key: with `graphLabel_one` alone you change one form, and the others stay.
+- **A key that does not exist** (misspelt, or renamed in a newer version) is ignored, and the console
+  names it once. TypeScript refuses it, and with `--messages` it is an error.
+- **What is fetched.** The directory's catalogue, unless the texts of the page have every key.
+
+All copies of the library on a page share these texts.
+
+### Words of your own controls
+
+A control, a feature or an item view of your own (docs/elements.md,
 "Extending") says its words through the same translator, in the page's language:
 
 ```js
@@ -635,14 +685,19 @@ English comes first; each further language is one more call with the same Englis
 speaks none of them, or one lacks a text, the words are English. The texts follow the format below;
 one that breaks a rule, other words under a name that is taken and a key that does not exist throw
 a `TypeError` at the call. The same call again changes nothing, so a module may run twice, as a
-development server does. To change a built-in text, use `messages` or a catalogue instead.
+development server does. To change a built-in text, see [Your own labels](#your-own-labels).
+
+### Files and formats
 
 **From the built directory.** `paidia site` (and `assembleSite()`) writes each shipped catalogue
-but English as `messages/<tag>.js` and lists it, with its hash, in `index.json`; `--messages <dir>`
-(`assembleSite({ messages })`) adds each `<dir>/<tag>.json`, in place of a shipped one of its tag,
-and a directory with no catalogue is an error. A playground whose language has no registered
-catalogue fetches that file, checks the hash and registers it; the file is read as data, never
-run. `paidia verify` checks every listed catalogue.
+but English as `messages/<tag>.js` and lists it, with its hash, in `index.json`. `--messages <dir>`
+(`assembleSite({ messages })`) lays each `<dir>/<tag>.json` over them by the rules above, so your words
+are in the one file that a reader fetches: those for `pt` in the files of `pt-BR` and `pt-PT` too. A
+region that has no file of its own, such as `es-MX`, gets one: the shipped `es` with your words over it. An
+error: a directory with no catalogue, a text that breaks the format below, a tag that no page looks
+for, an `en.json` that says other words than the built-in ones. A playground fetches the file of its
+language, checks the hash and reads it as data, never run.
+`paidia verify` checks every listed catalogue.
 
 **Format.** A catalogue is a flat record from a key to a text (`Messages`, in
 `@paidia/core/data`). A text has `{name}` placeholders and no markup. A plural is a
@@ -700,7 +755,7 @@ each and fails when a toolbar text is cut off or sticks out, at a wide and a nar
 every shipped catalogue the same at the narrow width, with the stepping and language-server
 buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each row in three browsers.
 
-The keys:
+### The keys
 
 <!-- strings:begin -->
 | Key | English | Where and for whom |

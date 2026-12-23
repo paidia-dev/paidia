@@ -5,8 +5,8 @@
  * so one build serves under any path.
  *
  *   index.json                   version 2 (protocol/directory.ts): packages, frames, blobs
- *   messages/<tag>.js            a message catalogue (D81, D103): each the framework ships, and
- *                                the site's; listed in index.json with its hash
+ *   messages/<tag>.js            a message catalogue (D81, D103): each the framework ships, with the
+ *                                site's own texts over it (D204); listed in index.json with its hash
  *   blobs/<sha256>.<ext>         every worker file and part, once, immutable
  *   packages/<id>.<hash>/…       each package without its worker files: manifest,
  *                                grammar, renderers, examples (named by the manifest's hash)
@@ -61,7 +61,9 @@ import {
 } from "../headers/index.ts";
 import { buildForPackages, buildSwitches, notesOn, recordOf } from "../sandbox/node.ts";
 import { checkSwitches, type SwitchOptions, type SwitchValues } from "../sandbox/rules.ts";
-import { type Catalogue, checkCatalogue } from "../data/messages.ts";
+import { cataloguesFor, localeChain, localeKey, sameLanguage } from "../data/locale-chain.ts";
+import { type Catalogue, checkCatalogue, english, isMetaKey } from "../data/messages.ts";
+import type { Texts } from "../data/messages-base.ts";
 import {
   blobName,
   type DirectoryIndex,
@@ -92,8 +94,10 @@ export interface DirectoryOptions {
   /** Write `headers.json` and the headers for `base` (default true; a CDN package needs none). */
   headers?: boolean;
   /**
-   * A directory of message catalogues, `<tag>.json` each (D81): added to the ones the framework
-   * ships, or in place of one of the same tag. Each is checked; a directory with none is an error.
+   * A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole
+   * catalogue: they lie over the catalogues the framework ships, key by key (D204). Each file is
+   * checked; a directory with none is an error, as is one with other English texts, which are
+   * `configure({ messages })`'s to give.
    * `false`: no catalogue, for a language's npm package, whose site's directory has them.
    */
   messages?: string | false;
@@ -280,38 +284,65 @@ async function catalogueFiles(dir: string): Promise<Map<string, string>> {
   return new Map(names.map((name) => [name.slice(0, -".json".length), join(dir, name)]));
 }
 
+/** The catalogues of `files`, by the key of their tag; a file need not say its `$lang`. */
+async function readCatalogues(files: ReadonlyMap<string, string>): Promise<Map<string, Catalogue>> {
+  const read = [...files].map(async ([$lang, file]): Promise<[string, Catalogue]> => {
+    const catalogue = { $lang, ...(JSON.parse(await readFile(file, "utf8")) as object) };
+    if (localeKey(String(catalogue.$lang)) !== localeKey($lang))
+      throw new Error(`${file}: $lang is "${catalogue.$lang}", not "${$lang}"`);
+    return [localeKey($lang), catalogue];
+  });
+  return new Map(await Promise.all(read));
+}
+
 /**
  * Writes `messages/<tag>.js` for each catalogue the framework ships but English (built in), and
- * each `<tag>.json` in `dir`, which replaces a shipped one of its tag: `export default` of the
- * catalogue, so a bundler can import it and the page can read it as text. A `dir` with no
- * catalogue is an error. Returns the index's `messages` entries.
+ * for each language that `dir` has a `<tag>.json` for: `export default` of the catalogue, so a
+ * bundler can import it and the page can read it as text. The texts of `dir` lie over the shipped
+ * ones as they would on a page (`cataloguesFor`), so words for `pt` are in `pt-BR.js` too, and
+ * `es-MX.js` is the shipped `es` with the site's words. A page fetches one file for them all.
+ * Returns the index's `messages` entries.
  */
 export async function writeMessages(
   out: string,
   dir?: string,
 ): Promise<NonNullable<DirectoryIndex["messages"]>> {
-  const files = await catalogueFiles(SHIPPED);
-  files.delete("en");
-  if (dir !== undefined) {
-    const given = await catalogueFiles(dir);
-    if (given.size === 0) throw new Error(`${dir}: no message catalogue, <tag>.json, in it`);
-    for (const [tag, file] of given) files.set(tag, file);
+  const files = dir === undefined ? new Map<string, string>() : await catalogueFiles(dir);
+  if (dir !== undefined && files.size === 0)
+    throw new Error(`${dir}: no message catalogue, <tag>.json, in it`);
+  const [site, shipped] = await Promise.all([
+    readCatalogues(files),
+    readCatalogues(await catalogueFiles(SHIPPED)),
+  ]);
+  const own = Object.entries(site.get("en") ?? {});
+  if (own.some(([key, text]) => !isMetaKey(key) && (english as Texts)[key] !== text))
+    throw new Error(
+      `${files.get("en")}: English is built in, so no page fetches this file: give your English words with configure({ messages: { en: { … } } })`,
+    );
+  site.delete("en");
+  shipped.delete("en");
+  /** The tag a page looks for (`nb` for `no`), and the file whose mistakes it shows: the site's first. */
+  const tags = new Map<string, { tag: string; file: string }>();
+  for (const [key, { $lang }] of [...site, ...shipped]) {
+    const tag = localeChain($lang).find((t) => localeKey(t) === key);
+    const file = files.get($lang) ?? `${$lang}.json`;
+    if (tag === undefined)
+      throw new Error(`${file}: no page looks for "${$lang}": use a tag such as "de" or "pt-BR"`);
+    if (!tags.has(key)) tags.set(key, { tag, file });
   }
-  const listed: NonNullable<DirectoryIndex["messages"]> = {};
+  const listed: [string, { path: string; hash: string }][] = [];
   await mkdir(join(out, "messages"), { recursive: true });
-  for (const [tag, file] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const catalogue = JSON.parse(await readFile(file, "utf8")) as Catalogue;
+  for (const { tag: $lang, file } of tags.values()) {
+    const over = cataloguesFor([site, shipped], $lang).filter((c) => sameLanguage(c.$lang, $lang));
+    const catalogue = Object.assign({}, ...over.reverse(), { $lang }) as Catalogue;
     const problems = checkCatalogue(catalogue);
-    if (catalogue.$lang !== tag) problems.push(`$lang is "${catalogue.$lang}", not "${tag}"`);
     if (problems.length > 0) throw new Error(`${file}: ${problems.join("; ")}`);
     const text = `export default ${JSON.stringify(catalogue)};\n`;
-    await writeFile(join(out, "messages", `${tag}.js`), text);
-    listed[tag] = {
-      path: `messages/${tag}.js`,
-      hash: createHash("sha256").update(text).digest("hex"),
-    };
+    const path = `messages/${$lang}.js`;
+    await writeFile(join(out, path), text);
+    listed.push([$lang, { path, hash: createHash("sha256").update(text).digest("hex") }]);
   }
-  return listed;
+  return Object.fromEntries(listed.sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 type FrameEntries = Record<"wasm" | "eval" | "plain" | "render", { path: string; header: string }>;

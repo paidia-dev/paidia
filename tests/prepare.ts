@@ -143,7 +143,7 @@ if (built) {
 // The directory at the root, as `lib.mkPlaygrounds pkgs { packages; }` builds it: no base.
 // Message catalogues for the translation tests (D81, D103): every shipped one, which the directory
 // holds by default, and the two generated pseudo-locales, en-XA (accents, 40 % longer) and ar-XB
-// (right to left), as a site adds its own.
+// (right to left), as a site adds its own; and one word of a site's for Austria (D204), over the German.
 const shipped = (await readdir(join(root, "locales")))
   .filter((f) => f.endsWith(".json") && !f.includes(".notes.") && f !== "en.json")
   .map((f) => f.slice(0, -".json".length));
@@ -151,6 +151,7 @@ const catalogues = join(parts, "messages");
 await mkdir(catalogues, { recursive: true });
 for (const catalogue of [pseudoLatin(), pseudoRtl()])
   await writeFile(join(catalogues, `${catalogue.$lang}.json`), JSON.stringify(catalogue));
+await writeFile(join(catalogues, "de-AT.json"), JSON.stringify({ outputsLabel: "Ergebnisse" }));
 await assembleSite({ out, frames, element, packages: dirs, messages: catalogues });
 await writeFile(
   join(out, "element.html"),

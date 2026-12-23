@@ -5,6 +5,7 @@
  * for CSS (`:state(name)`).
  */
 import type { MessageOverrides } from "../core/i18n.ts";
+import { warnUnknownKeys } from "../core/message-keys.ts";
 import { isMetaKey } from "../data/messages-base.ts";
 import { adoptStyles, sheetOf } from "../core/styles.ts";
 import css from "../view/playground.css?raw";
@@ -74,14 +75,18 @@ export function setStates(states: Set<string> | undefined, wanted: Iterable<stri
 
 /**
  * What a page set as an element's `messages`: an object of texts. Anything else
- * (null, a non-object) clears it, and a value that is not a string is dropped.
+ * (null, a non-object) clears it, and a value that is not a string is dropped. The console
+ * names a key that does not exist.
  */
 export function messagesOf(value: unknown): MessageOverrides | undefined {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
   const texts = Object.entries(value).filter(
     ([key, text]) => !isMetaKey(key) && typeof text === "string",
   );
-  return texts.length > 0 ? (Object.fromEntries(texts) as MessageOverrides) : undefined;
+  if (texts.length === 0) return undefined;
+  const given = Object.fromEntries(texts) as MessageOverrides;
+  warnUnknownKeys(given);
+  return given;
 }
 
 /** The words of an attribute: `"run lines"` is `["run", "lines"]`. */

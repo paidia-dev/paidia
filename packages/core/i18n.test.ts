@@ -1,5 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, expectTypeOf, test, vi } from "vitest";
-import { catalogueWarnings, checkCatalogue, english, messageKeys } from "../data/messages.ts";
+import {
+  type Catalogue,
+  catalogueWarnings,
+  checkCatalogue,
+  english,
+  messageKeys,
+} from "../data/messages.ts";
 import { configure } from "../kernel/config.ts";
 import {
   clearLocales,
@@ -361,6 +369,9 @@ describe("localeChain", () => {
     expect(createTranslator("pt-AO")("run")).toBe("Executar");
     expect(createTranslator("pt-BR")("run")).toBe("Run");
     expect(createTranslator("no")("run")).toBe("Kjør");
+    // Registered by the name that CLDR changes, too.
+    registerLocale({ $lang: "no", stop: "Stans" });
+    expect(createTranslator("no-NO")("stop")).toBe("Stans");
   });
 
   test("a language with a catalogue of its own region wins over the parent", () => {
@@ -438,14 +449,85 @@ describe("registering", () => {
     expect(createTranslator("de")("run")).toBe("Los");
   });
 
-  test("is shared by copies of the library (a symbol on globalThis)", () => {
-    registerLocale(german);
-    const sym = Symbol.for("paidia.messages");
-    expect(
-      (globalThis as unknown as Record<symbol, { catalogues: Map<string, unknown> }>)[
-        sym
-      ]?.catalogues.has("de"),
-    ).toBe(true);
+  test("is shared by copies of the library", async () => {
+    registerLocale({ $lang: "de", run: "Los" });
+    vi.resetModules();
+    const copy = await import("./i18n.ts");
+    expect(copy.registerLocale).not.toBe(registerLocale);
+    copy.registerLocale(german);
+    for (const make of [createTranslator, copy.createTranslator])
+      expect([make("de")("run"), make("de")("reset")]).toEqual(["Los", "Zurücksetzen"]);
+  });
+});
+
+/** A catalogue the framework ships. */
+const shipped = (tag: string): Catalogue =>
+  JSON.parse(readFileSync(join(import.meta.dirname, "../../locales", `${tag}.json`), "utf8"));
+/** A built directory with these catalogues, and the tags it was asked for. */
+const directory = (...tags: string[]) => ({
+  messages: vi.fn(async (tag: string) => (tags.includes(tag) ? shipped(tag) : undefined)),
+});
+
+describe("a site's words over a catalogue", () => {
+  const words = {
+    "configure({ messages })": () => configure({ messages: { de: { run: "Los" } } }),
+    registerLocale: () => registerLocale({ $lang: "de", run: "Los" }),
+  };
+  const catalogue = {
+    "the built directory": () => ensureLocale("de", directory("de")),
+    "the page's bundle": () => registerLocale(shipped("de")),
+    "configure({ messages })": () => configure({ messages: { de: shipped("de") } }),
+  };
+  for (const [ours, say] of Object.entries(words))
+    for (const [theirs, load] of Object.entries(catalogue))
+      for (const first of ["words", "catalogue"])
+        test(`${ours} over the catalogue of ${theirs}, the ${first} first`, async () => {
+          for (const step of first === "words" ? [say, load] : [load, say]) await step();
+          const t = createTranslator("de");
+          expect([t("run"), t("stop"), t("reset")]).toEqual(["Los", "Stoppen", "Zurücksetzen"]);
+          expect(createTranslator("de", { run: "Go" })("run")).toBe("Go");
+        });
+
+  test("the later of two words for a key wins, and the others stay", () => {
+    registerLocale({ $lang: "de", run: "Los", stop: "Halt" });
+    configure({ messages: { de: { run: "Start" } } });
+    const t = createTranslator("de");
+    expect([t("run"), t("stop")]).toEqual(["Start", "Halt"]);
+  });
+
+  test("words for a language reach its regions, the closest tag first, but no other script", async () => {
+    const source = directory("pt-BR", "pt-PT", "zh-Hans", "zh-Hant");
+    registerLocale({ $lang: "pt", run: "Rodar", stop: "Chega" });
+    registerLocale({ $lang: "pt-BR", stop: "Basta" });
+    registerLocale({ $lang: "zh", run: "跑" });
+    for (const tag of ["pt-BR", "pt-PT", "zh-CN", "zh-TW"]) await ensureLocale(tag, source);
+    const said = (tag: string) => {
+      const t = createTranslator(tag);
+      return [t("run"), t("stop"), t("reset"), t.lang];
+    };
+    expect(said("pt-BR")).toEqual(["Rodar", "Basta", "Redefinir", "pt-BR"]);
+    expect(said("pt-PT")).toEqual(["Rodar", "Chega", shipped("pt-PT").reset, "pt-PT"]);
+    expect(said("zh-CN")).toEqual(["跑", "停止", "重置", "zh-Hans"]);
+    expect(said("zh-TW")).toEqual(["執行", "停止", "重設", "zh-Hant"]);
+  });
+
+  test("one form of a plural family changes alone", async () => {
+    registerLocale({ $lang: "de", graphLabel_one: "Ein einzelner Knoten" });
+    await ensureLocale("de", directory("de"));
+    const t = createTranslator("de");
+    expect(t("graphLabel", { count: 1 })).toBe("Ein einzelner Knoten");
+    expect(t("graphLabel", { count: 2 })).toBe("Ein Graph mit 2 Knoten");
+  });
+
+  test("a key no playground says is named in the console, once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const typo = { $lang: "ar", "@name": "x", graphLabel_few: "x", runn: "x" } as Catalogue;
+    registerLocale(typo);
+    registerLocale(typo);
+    expect(warn.mock.calls).toEqual([
+      ['paidia: messages: "runn" is no message\'s key, so it is ignored'],
+    ]);
+    warn.mockRestore();
   });
 });
 
@@ -637,6 +719,26 @@ describe("ensureLocale", () => {
     expect(createTranslator("pt-BR")("run")).toBe("Executar");
     await ensureLocale("pt-BR", source);
     expect(asked).toHaveLength(4);
+  });
+
+  test("fetches nothing where the page's own texts are whole, and what they lack where not", async () => {
+    const source = directory("de", "ja", "zh-Hant");
+    const { stop: _, ...part } = shipped("de");
+    registerLocale(shipped("ja")); // a language with one plural form
+    registerLocale(part as Catalogue);
+    registerLocale(shipped("zh-Hans"));
+    const heard = vi.fn();
+    const off = onLocales(heard);
+    await ensureLocale("ja", source);
+    expect(source.messages).not.toHaveBeenCalled();
+    // Two playgrounds ask, and the page draws once.
+    await Promise.all([ensureLocale("de", source), ensureLocale("de", source)]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(createTranslator("de")("stop")).toBe("Stoppen");
+    // Simplified words are no reason to leave Traditional out.
+    await ensureLocale("zh-TW", source);
+    expect(createTranslator("zh-TW")("run")).toBe("執行");
+    off();
   });
 
   test("does not fetch plain English, and leaves English on a failure", async () => {

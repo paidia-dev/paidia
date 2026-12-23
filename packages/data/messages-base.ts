@@ -231,3 +231,7 @@ export type Texts = Readonly<Record<string, string | undefined>>;
 /** The text under a key that is data, such as a plural family with its suffix; its own keys only. */
 export const textOf = (texts: Texts, key: string): string | undefined =>
   Object.hasOwn(texts, key) ? texts[key] : undefined;
+
+/** The English text a key of a catalogue translates: a plural category English lacks compares with `_other`. */
+export const englishFor = (source: Texts, key: string): string | undefined =>
+  textOf(source, key) ?? textOf(source, key.replace(/_[^_]*$/, "_other"));

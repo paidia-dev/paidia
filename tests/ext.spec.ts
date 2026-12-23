@@ -69,7 +69,7 @@ test("a third party's control, feature, item view and words work on a strict pag
     ).toBe(null);
   });
 
-  await test.step("the control says the site's own words, and the toolbar the shipped catalogue the page registered, in the page's language", async () => {
+  await test.step("the control says the site's own words, and the toolbar the shipped catalogue the page registered with a word of the site's, in the page's language", async () => {
     const html = page.locator("html");
     const button = page.locator("paidia-control[for=marked] button");
     const run = plain.locator(".pg-toolbar .pg-run");
@@ -80,6 +80,7 @@ test("a third party's control, feature, item view and words work on a strict pag
     await html.evaluate((el) => el.setAttribute("lang", "de"));
     await expect(button).toHaveText("Rufen");
     await expect(run).toContainText("Ausführen");
+    await expect(marked.locator(".pg-toolbar [part=reset]")).toHaveAccessibleName("Neu");
     // The registered catalogue, from the bundle: the directory's copy is not fetched.
     expect(fetched).toEqual([]);
     await html.evaluate((el) => el.setAttribute("lang", "en"));

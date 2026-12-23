@@ -2,14 +2,14 @@
  * The elements in other languages (docs/plan.md D81): the page's `lang`, an
  * ancestor's, a catalogue fetched from the built directory (German) and a
  * pseudo right-to-left one, a page that switches language, and an element's own
- * `messages`; whether every toolbar fits in the pseudo-locales and in every
- * shipped catalogue. Under the strict policy: a catalogue is read as data, so
+ * `messages`; a site's own words over a shipped catalogue (D204); whether every
+ * toolbar fits in the pseudo-locales and in every shipped catalogue. Under the strict policy: a catalogue is read as data, so
  * nothing breaks it.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { FULL } from "./sites.ts";
+import { FULL, openPage, serveFile, servePage } from "./sites.ts";
 
 test("English by default, German from an ancestor's lang, fetched from the directory", async ({
   page,
@@ -133,6 +133,31 @@ test("the texts' own language: lang and dir only where it differs from the page'
   // A language with no catalogue (`qaa`, reserved for local use): the texts are English, and say so.
   await expect(page.locator("#own .pg-run")).toHaveText(/^Run/);
   expect(await attrs("own")).toEqual(["en", "ltr"]);
+});
+
+test("a site's own words lie over the shipped catalogue, in a region of their language too", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+  await serveFile(
+    page,
+    `${FULL}/own-labels.js`,
+    "text/javascript",
+    'import { configure } from "/element/define.js";\nconfigure({ messages: { de: { run: "Los" } } });\n',
+  );
+  await servePage(
+    page,
+    `${FULL}/own-labels.html`,
+    '<!doctype html><html lang="de-AT"><head><meta charset="utf-8"><title>Own labels</title><script type="module" src="/own-labels.js"></script></head><body><main><paidia-playground id="own" toolbar="run reset" language="echo" base="/">echo "hi"</paidia-playground></main></body></html>',
+  );
+  await openPage(page, `${FULL}/own-labels.html`);
+  const own = page.locator("#own");
+  await expect(own.locator(".pg-reset")).toHaveAccessibleName("Zurücksetzen");
+  await expect(own.locator(".pg-run")).toHaveText(/^Los \(/);
+  // The word of the directory's `--messages`, in the one file the page fetches.
+  await expect(own.getByRole("tablist", { name: "Ergebnisse", exact: true })).toBeVisible();
+  expect(asked.filter((path) => path.startsWith("/messages/"))).toEqual(["/messages/de-AT.js"]);
 });
 
 /** Whether any text in a toolbar is cut off, or sticks out of it or the page. */

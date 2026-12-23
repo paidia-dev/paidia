@@ -60,20 +60,56 @@ describe("a site's message catalogues", () => {
     return { from, out };
   };
 
-  it("adds the site's, in place of a shipped one of its tag, as an export default with its hash", async () => {
+  it("lays the site's texts over the shipped ones of their language, in one file with its hash", async () => {
     const { from, out } = await prepare({
-      "de.json": { $lang: "de", run: "Los" },
+      "de.json": { run: "Los", graphLabel_one: "Ein Knoten" },
+      "pt.json": { $lang: "pt", run: "Rodar", stop: "Chega" },
+      "pt-BR.json": { run: "Vai" },
+      "es-MX.json": { run: "Correr" },
       "eo.json": { $lang: "eo", run: "Ruli" },
+      "no.json": { run: "Kjør" },
+      // The source file of a translator's directory: the built-in texts.
+      "en.json": { $lang: "en", run: "Run" },
     });
     const listed = await writeMessages(out, from);
-    const text = await readFile(join(out, "messages", "de.js"), "utf8");
-    expect(text).toBe('export default {"$lang":"de","run":"Los"};\n');
-    expect(listed["de"]).toEqual({
-      path: "messages/de.js",
-      hash: createHash("sha256").update(text).digest("hex"),
+    const read = async (tag: string) => {
+      const text = await readFile(join(out, "messages", `${tag}.js`), "utf8");
+      const hash = createHash("sha256").update(text).digest("hex");
+      expect(listed[tag]).toEqual({ path: `messages/${tag}.js`, hash });
+      return JSON.parse(text.slice("export default ".length, -2)) as Record<string, string>;
+    };
+    const shipped = async (tag: string) =>
+      JSON.parse(
+        await readFile(join(import.meta.dirname, "../../locales", `${tag}.json`), "utf8"),
+      ) as Record<string, string>;
+    expect(await read("de")).toEqual({
+      ...(await shipped("de")),
+      run: "Los",
+      graphLabel_one: "Ein Knoten",
     });
-    expect(Object.keys(listed)).toHaveLength(28);
-    expect(listed).toHaveProperty("eo");
+    // Words for a language are in its regions' files too, the closest first; a region that has no
+    // file of its own gets one, over its language's.
+    expect(await read("pt-PT")).toEqual({
+      ...(await shipped("pt-PT")),
+      run: "Rodar",
+      stop: "Chega",
+    });
+    expect(await read("pt-BR")).toEqual({
+      ...(await shipped("pt-BR")),
+      run: "Vai",
+      stop: "Chega",
+    });
+    expect(await read("es-MX")).toEqual({
+      ...(await shipped("es")),
+      $lang: "es-MX",
+      run: "Correr",
+    });
+    expect(await read("eo")).toEqual({ $lang: "eo", run: "Ruli" });
+    // The tag a page in Norwegian asks for.
+    expect(await read("nb")).toEqual({ $lang: "nb", run: "Kjør" });
+    expect(await read("fr")).toEqual(await shipped("fr"));
+    expect(Object.keys(listed)).toHaveLength(27 + 4);
+    expect(Object.keys(listed)).toEqual(Object.keys(listed).sort());
   });
 
   it("refuses a directory with no catalogue, one that is not sound, or whose language is not its file name", async () => {
@@ -82,7 +118,17 @@ describe("a site's message catalogues", () => {
       `${empty.from}: no message catalogue`,
     );
     const wrongKey = await prepare({ "de.json": { $lang: "de", nope: "x" } });
-    await expect(writeMessages(wrongKey.out, wrongKey.from)).rejects.toThrow(/nope: no such key/);
+    await expect(writeMessages(wrongKey.out, wrongKey.from)).rejects.toThrow(
+      `${wrongKey.from}/de.json: nope: no such key`,
+    );
+    const noTag = await prepare({ "de-1996.json": { run: "Los" } });
+    await expect(writeMessages(noTag.out, noTag.from)).rejects.toThrow(
+      `${noTag.from}/de-1996.json: no page looks for "de-1996"`,
+    );
+    const builtIn = await prepare({ "en.json": { run: "Go" } });
+    await expect(writeMessages(builtIn.out, builtIn.from)).rejects.toThrow(
+      /en\.json: English is built in.*configure\(\{ messages/,
+    );
     const wrongName = await prepare({ "fr.json": { $lang: "de" } });
     await expect(writeMessages(wrongName.out, wrongName.from)).rejects.toThrow(/not "fr"/);
     const placeholders = await prepare({ "de.json": { $lang: "de", downloadSize: "Ausführen" } });

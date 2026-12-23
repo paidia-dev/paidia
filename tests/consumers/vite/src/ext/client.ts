@@ -1,7 +1,7 @@
 // A third party's extensions on a strict page, written against the npm package's public entries
 // only: its own control (with a view of its own), its own item view and its own feature
 // (docs/plan.md D124), its own words in two languages (D136), a shipped catalogue registered
-// from the package (D103), and a playground's notes set from the script (D96). No framework, no
+// from the package (D103) under a word of its own (D204), and a playground's notes set from the script (D96). No framework, no
 // markup written as a string: the DOM is made with the DOM's own calls.
 import { createPlayground } from "@paidia/core";
 import { defineControl } from "@paidia/core/controls";
@@ -11,6 +11,7 @@ import { registerLocale, registerMessages } from "@paidia/core/i18n";
 import { schema } from "@paidia/core/items";
 import de from "@paidia/core/locales/de";
 
+registerLocale({ $lang: "de", reset: "Neu" });
 registerLocale(de);
 
 const words = registerMessages(

@@ -512,10 +512,11 @@ In Markdown, a word of the fence does it ([fences.md](fences.md#tabs)); each wra
 
 Every word of the controls and messages is a key of a catalogue; English
 is built in. A playground speaks its own `lang`, else an ancestor's, else `<html lang>` (watched;
-never the browser's language). `registerLocale(catalogue)` from `@paidia/core/i18n` adds a
-language for the page, `el.messages = { run: "Go" }` overrides texts for one element, and
-a directory `paidia site` builds holds every shipped catalogue for the elements to fetch
-(`--messages <dir>` adds the site's own). `registerMessages()` adds the words of your own controls and views, in each language you
+never the browser's language). A directory that `paidia site` builds holds every shipped catalogue for
+the elements to fetch. To change a label, say only that one: `configure({ messages: { de: { run: "Los" } } })`
+for the page, `el.messages = { run: "Go" }` for one element, `paidia site --messages <dir>` for the
+directory ([styling.md](styling.md#your-own-labels)). `registerLocale(catalogue)` from
+`@paidia/core/i18n` adds a language. `registerMessages()` adds the words of your own controls and views, in each language you
 have. The catalogue is found by CLDR's rules (`zh-TW` reads `zh-Hant`, `es-MX` reads `es-419`).
 The format, the keys, right-to-left, the files a translator starts from (`locales/`) and how to
 contribute a translation are in [styling.md](styling.md#strings-and-languages).

@@ -153,6 +153,7 @@ export interface Source {
 /** What `configure` takes: each key has its row in `SECTIONS`. */
 export interface ConfigureOptions {
   base?: string | URL;
+  /** The site's own texts by language, a few words or a whole catalogue, over the shipped ones (D204). */
   messages?: Record<string, Omit<Catalogue, "$lang">>;
   /** The sandbox's settings (D105, D109): the switches' values, and `consent`. */
   sandbox?: SandboxOptions;

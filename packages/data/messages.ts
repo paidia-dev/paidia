@@ -21,7 +21,7 @@
  * The English catalogue is in `messages-base.ts`, so that a page's first paint loads it without
  * the checks below (D130).
  */
-import { english, intlLocale, isMetaKey, type Texts, textOf } from "./messages-base.ts";
+import { english, englishFor, intlLocale, isMetaKey, type Texts, textOf } from "./messages-base.ts";
 
 /** The English catalogue's shape. Each key's comment is the note for translators. */
 export interface Messages {
@@ -490,10 +490,6 @@ export function categoriesOf(tag: string): string[] {
     return ["one", "other"];
   }
 }
-
-/** The English text a key of a catalogue translates: a plural category English lacks compares with `_other`. */
-const englishFor = (source: Texts, key: string): string | undefined =>
-  textOf(source, key) ?? textOf(source, key.replace(/_[^_]*$/, "_other"));
 
 /** Whether a text has markup: a tag or a character reference. */
 const MARKUP = /<[A-Za-z/!]|&(?:#\d+|#x[0-9a-f]+|[A-Za-z][A-Za-z0-9]*);/i;
