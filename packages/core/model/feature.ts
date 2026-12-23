@@ -59,22 +59,24 @@ export interface Slice<T extends object> {
 export interface CodeChange {
   readonly code: string;
   /**
-   * Who made it: the reader typing; the site (`code`, `loadText()`, `reset()`, an edit made for
-   * the reader); or a remote source (a collaborator's `applyChanges()`, a link, the store). The
-   * same with an editor or without.
+   * Who made it: `reader`, typing; `site` (`code`, `loadText()`, `reset()`, an edit made for the
+   * reader); or `foreign`, nobody on this page: the text came from elsewhere (a collaborator's
+   * `applyChanges()`, a link, the store). What the store gives may be the reader's own program of
+   * an earlier visit: whose a text is says the playground's `provenance`, not `by`. The same with
+   * an editor or without.
    */
-  readonly by: "reader" | "host" | "remote";
+  readonly by: "site" | "reader" | "foreign";
   /**
    * `editor`: an edit, made in the editor or as the editor would make it (typing, a paste, Format,
-   * `insertText()`, `applyChanges(…, { as: "reader" })`); `model`: code set whole, or a remote
-   * change. The same with an editor or without.
+   * `insertText()`, `applyChanges(…, { provenance: "reader" })`); `model`: code set whole, or text
+   * from elsewhere. The same with an editor or without.
    */
   readonly from: "editor" | "model";
   /**
    * The edits that made it, as one set on the code of the change before (D157): applying them to
    * that code gives `code`, however many edits the editor made in between. Present for an edit the
    * editor reported: the reader's, a server's (Format, a rename), the site's for the reader
-   * (`applyChanges(…, { as: "reader" })`) and `insertText()`; and for a collaborator's
+   * (`applyChanges(…, { provenance: "reader" })`) and `insertText()`; and for a collaborator's
    * (`applyChanges()`, text an editor took from elsewhere; D206). Absent for code set whole (`code`,
    * a share link, the store) and for an editor whose reports do not add up: what follows the code (a
    * note's place) moves by them, and starts again without them.
@@ -84,8 +86,9 @@ export interface CodeChange {
 
 /**
  * One piece of the document before the reader's own: a cell this one builds on. `provenance`
- * says who wrote it; absent means `foreign`, so a part that does not know is never taken for the
- * site's own (D109, D115).
+ * says who wrote it; absent, or any word but `site` and `reader`, means `foreign`, so a part that
+ * does not know is never taken for the site's own (D109, D115). The same holds for an `AfterPart`
+ * and a `FilePart`.
  */
 export interface DocumentPart {
   /** What a message calls it: a cell's id or label. */
@@ -213,7 +216,7 @@ export interface RunServeContext {
   /** The run's id, as the page sees it (`Run.id`, `playground-items`' `run.id`). */
   readonly run: string;
   /** Who started the run, as the kernel's admission judged it; never the event itself (D123). */
-  readonly kind: "reader" | "host" | "auto";
+  readonly kind: "reader" | "site" | "auto";
 }
 
 /** What asked for an output: Run (`run`), the reader's edit (`change`), a view that shows it (`demand`). */
@@ -221,12 +224,12 @@ export type { Trigger };
 
 /**
  * A start about to happen, which a feature may hold back (`host.hold`): a press of the reader's
- * (`reader`), the site's call (`host`), or an output that follows the code (`auto`), as the
+ * (`reader`), the site's call (`site`), or an output that follows the code (`auto`), as the
  * kernel's admission judged it. The event or token itself stays with the kernel and the core's
  * own features (D123). `check`: the start is the language server's on a remote, not Run's (D125).
  */
 export interface StartQuestion {
-  readonly kind: "reader" | "host" | "auto";
+  readonly kind: "reader" | "site" | "auto";
   readonly check: boolean;
 }
 
@@ -311,7 +314,7 @@ export type FeatureParams<P> = P extends { readonly textDocument: infer D }
 
 /** What a feature's call says beside the parameters, read by name: nothing else reaches the connection. */
 export interface EngineCallOptions {
-  /** Who asks (D115): the event that caused it, or `"host"` (default) for the site's own call. */
+  /** Who asks (D115): the event that caused it, or `"site"` (default) for the site's own call. */
   readonly by?: By | undefined;
   /** Aborting it cancels the request; the call rejects with an `AbortError`. */
   readonly signal?: AbortSignal | undefined;
@@ -378,7 +381,7 @@ export interface FeatureHost {
      * the reader's press, the site's call or an output that follows the code (D123). Used by
      * `session`.
      */
-    beforeRun(hook: (kind: "reader" | "host" | "auto") => void | Promise<void>): Disposer;
+    beforeRun(hook: (kind: "reader" | "site" | "auto") => void | Promise<void>): Disposer;
     /**
      * What an output's run gets up front (D91): called with what the call of `run()` named and
      * the hooks before this one gave; gives what the run sends. The call's own values should win.

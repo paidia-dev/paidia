@@ -99,7 +99,7 @@ describe("the elements' documented API", () => {
     expectTypeOf<
       Same<
         PaidiaPlaygroundEventMap["playground-change"]["detail"],
-        { changes: TextChange[]; value: string; by: "reader" | "host" }
+        { changes: TextChange[]; value: string; by: "site" | "reader" | "foreign" }
       >
     >().toEqualTypeOf<true>();
     // A view hears its model, or `null`, never an element.

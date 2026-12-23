@@ -177,7 +177,7 @@ test("Undo and Redo take the editor's own steps: whose the text was, and the foc
   await first.evaluate((el) => {
     (el as unknown as { playground: { code: string } }).playground.code = "echo site";
   });
-  expect((await now()).slice(1)).toEqual(["page", "ran"]);
+  expect((await now()).slice(1)).toEqual(["site", "ran"]);
   await undo.click();
   expect((await now()).slice(1)).toEqual(["foreign", "foreign-code"]);
 
@@ -225,7 +225,7 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
   expect(
     await first.evaluate((el) => [(el as El).value === (el as El).defaultValue, (el as El).value]),
   ).toEqual([true, expect.not.stringContaining("shared")]);
-  expect(await first.evaluate((el) => (el as El).playground.provenance)).toBe("page");
+  expect(await first.evaluate((el) => (el as El).playground.provenance)).toBe("site");
 
   // The reader's text, kept through a new model, gives way to the page's on Reset too.
   const second = page.locator("#second");
@@ -250,7 +250,7 @@ test("a share link pre-fills one playground and runs nothing", async ({ page }) 
       (el as El).value === (el as El).defaultValue,
       (el as El).playground.provenance,
     ]),
-  ).toEqual([true, "page"]);
+  ).toEqual([true, "site"]);
 });
 
 test("the page's own run() of a link's program is refused until the reader has run it (D105)", {
@@ -326,7 +326,7 @@ test("the form state the browser restores after Back never makes a link's text t
       (el as El).value.includes("from a link"),
       (el as El).playground.provenance,
     ]),
-  ).toEqual([false, "page"]);
+  ).toEqual([false, "site"]);
 });
 
 test("a command presses a built-in control, or a site's that says command: true, and no command admits a link's program but the reader's Run (D137)", {

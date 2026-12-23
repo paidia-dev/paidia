@@ -2867,14 +2867,14 @@ describe("a worker's faults and the restarts (D147)", () => {
       uri: () => "playground:///1/main.toy",
       trust: "foreign",
     });
-    const document = { provenance: "page" as const, since: 0, text: "a" };
-    await conn.start("run", { by: "host", document });
+    const document = { provenance: "site" as const, since: 0, text: "a" };
+    await conn.start("run", { by: "site", document });
     await vi.waitFor(() => expect(engine.state.kind).toBe("failed"));
     await settled();
     const starts = state.starts;
     state.dies = false;
     const foreign = { ...document, provenance: "foreign" as const, text: "evil()" };
-    await expect(conn.start("run", { by: "host", document: foreign })).rejects.toMatchObject({
+    await expect(conn.start("run", { by: "site", document: foreign })).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(state.starts).toBe(starts);
@@ -2905,12 +2905,12 @@ describe("a worker's faults and the restarts (D147)", () => {
         method: "textDocument/didOpen",
         params: { textDocument: { uri, languageId: "toy", version: 1, text: "a()" } },
       },
-      { by: "host", document: doc("a()") },
+      { by: "site", document: doc("a()") },
     );
     const run = conn.call(
       METHOD.produce,
       { output: "run", textDocument: { uri }, trigger: "run" },
-      { why: { by: "host", document: doc("a()") } },
+      { why: { by: "site", document: doc("a()") } },
     );
     // While the workers start, another text is synced, admitted for a check alone.
     await vi.waitFor(() => expect(engine.state.kind).toBe("starting"));
@@ -2940,18 +2940,18 @@ describe("a worker's faults and the restarts (D147)", () => {
       ),
     );
     const alien = await open("toy", { scope: "held-package", uri: () => uri });
-    const page = { provenance: "page" as const, since: 0, text: "a()" };
+    const page = { provenance: "site" as const, since: 0, text: "a()" };
     alien.sync(
       {
         method: "textDocument/didOpen",
         params: { textDocument: { uri, languageId: "toy", version: 1, text: "a()" } },
       },
-      { by: "host", document: page },
+      { by: "site", document: page },
     );
     const paged = alien.call(
       METHOD.produce,
       { output: "run", textDocument: { uri }, trigger: "run" },
-      { why: { by: "host", document: page } },
+      { why: { by: "site", document: page } },
     );
     await vi.waitFor(() => expect(other.engine.state.kind).toBe("starting"));
     alien.sync(

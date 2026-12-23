@@ -196,7 +196,7 @@ test("the solution is the lines it changes in the reader's code, and the button 
     await el.getByRole("button", { name: "Undo reset" }).click();
     await expect.poll(() => told(p)).toEqual(heard);
     await act(p, "el.reset()");
-    await expect.poll(async () => (await told(p)).at(-1)).toBe("host:echo one\necho two");
+    await expect.poll(async () => (await told(p)).at(-1)).toBe("site:echo one\necho two");
     // It closed with the Reset, and the toggle closes it.
     await expect(diff).toHaveCount(0);
     await solution.click();

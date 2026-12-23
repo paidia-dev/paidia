@@ -45,7 +45,7 @@ function stepControl(
     async press(pg, event, s) {
       if (s.steps !== true) return;
       try {
-        await (await pg.feature("steps")).step(to(pg), { by: event ?? "host" });
+        await (await pg.feature("steps")).step(to(pg), { by: event ?? "site" });
       } catch {
         // A refused or failed step moves nothing; the checked code says where it is.
       }

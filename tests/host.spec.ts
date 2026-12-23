@@ -184,7 +184,7 @@ test("run() and change-triggered outputs report items; remote changes trigger no
     runs.every(
       (d) =>
         d["output"] === "run" &&
-        (d["run"] as { by: string }).by === "host" &&
+        (d["run"] as { by: string }).by === "site" &&
         (d["run"] as { trigger: string }).trigger === "run",
     ),
   ).toBe(true);

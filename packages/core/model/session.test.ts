@@ -169,7 +169,7 @@ describe("the text a run evaluates", () => {
     const model = createModel({ language: "toy", code: "a()", scope: "moves" });
     models.push(model);
     // The reader's first press admits the file too (D179), on an engine that was told nothing yet.
-    const files = [{ name: "lib.toy", text: "lib()", provenance: "page" as const }];
+    const files = [{ name: "lib.toy", text: "lib()", provenance: "site" as const }];
     model.use({
       name: "acme.files",
       install: (host) => void host.document.contribute(() => ({ files })),
@@ -177,7 +177,7 @@ describe("the text a run evaluates", () => {
     await model.run("run");
     model.loadText("theirs()", { provenance: "foreign" });
     await model.run("run", { by: readerToken() });
-    model.loadText("b()", { provenance: "page" });
+    model.loadText("b()", { provenance: "site" });
     await model.run("run");
     expect([page.told, foreign.told]).toEqual([["a()", "b()"], ["theirs()"]]);
   });
@@ -210,7 +210,7 @@ describe("a language server that starts later (D178)", () => {
     pg.loadText("theirs()", { provenance: "foreign" });
     await pg.run(undefined, { by: readerToken() });
     host.dispatchEvent(new Event("focusin"));
-    pg.loadText("a()", { provenance: "page" });
+    pg.loadText("a()", { provenance: "site" });
     await pg.feature("lsp");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(pg.state).toMatchObject({ engine: "idle", server: "off" });
@@ -225,7 +225,7 @@ describe("a language server that starts later (D178)", () => {
     );
     const model = createModel({ language: "toy", code: "a()", scope: "joins" });
     models.push(model);
-    const files = [{ name: "lib.toy", text: "lib()", provenance: "page" as const }];
+    const files = [{ name: "lib.toy", text: "lib()", provenance: "site" as const }];
     model.use({
       name: "acme.files",
       install: (host) => void host.document.contribute(() => ({ files })),

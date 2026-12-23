@@ -251,7 +251,7 @@ describe("what a feature's host lends", () => {
   it("a call that makes its own reason, and cannot run the document", () => {
     const lend =
       (conn: Calls, why: (by: By) => Why): HostCall =>
-      (row, params, { by = "host", ...options } = {}) =>
+      (row, params, { by = "site", ...options } = {}) =>
         conn.call(row, params, { ...options, why: why(by) });
     expectTypeOf(lend).returns.toEqualTypeOf<HostCall>();
     const feature = async (call: HostCall, by: Event, why: Why) => {

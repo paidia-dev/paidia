@@ -265,8 +265,8 @@ const rules: Record<string, Rule> = {
     refused: [
       "const c = { why: makeWhy(me, by) };",
       "const d = { why };",
-      'const e = { by: "host", document: { provenance: "page", since: 0, text } };',
-      'call(row, params, { why: { by: "host" } } as never);',
+      'const e = { by: "site", document: { provenance: "site", since: 0, text } };',
+      'call(row, params, { why: { by: "site" } } as never);',
       "const f = { by, document: { provenance, since, text } };",
       'const g = { ["why"]: made };',
     ],

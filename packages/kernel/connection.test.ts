@@ -134,7 +134,7 @@ const manifest = {
 } as unknown as Manifest;
 
 let scopes = 0;
-async function connection(trust?: "page" | "foreign") {
+async function connection(trust?: "site" | "foreign") {
   const engines: FakeEngine[] = [];
   const make = (): ReturnType<typeof fakeRegistry> => {
     const engine = new FakeEngine();
@@ -154,7 +154,7 @@ async function connection(trust?: "page" | "foreign") {
 }
 
 const doc = (over: Partial<WhyDocument> = {}): WhyDocument => ({
-  provenance: "page",
+  provenance: "site",
   since: 0,
   text: "a()",
   ...over,
@@ -233,37 +233,37 @@ describe("a connection (D111)", () => {
   it("starts the engine once, and admits a run there (D105)", async () => {
     const { conn, engine } = await connection("foreign");
     const foreign = { provenance: "foreign" as const, text: "evil()" };
-    await expect(conn.start("run", why("host", foreign))).rejects.toMatchObject({
+    await expect(conn.start("run", why("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.activations).toBe(0);
     // An item's action and the language server are gated too (D115): only the reader's press starts them.
-    await expect(conn.start("action", why("host", foreign))).rejects.toMatchObject({
+    await expect(conn.start("action", why("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
-    await expect(conn.start("lsp", why("host", foreign))).rejects.toMatchObject({
+    await expect(conn.start("lsp", why("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.activations).toBe(0);
     await conn.start("lsp", why(reader, foreign));
-    await conn.start("lsp", why("host", foreign));
+    await conn.start("lsp", why("site", foreign));
     expect(engine.activations).toBe(1);
   });
 
   it("refuses a produce the reader did not consent to, and lets the reader's", async () => {
     const { conn, engine } = await connection("foreign");
     const foreign = { provenance: "foreign" as const, text: "evil()" };
-    await expect(conn.call(METHOD.produce, produce, asks("host", foreign))).rejects.toMatchObject({
+    await expect(conn.call(METHOD.produce, produce, asks("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.produced).toEqual([]);
-    expect(() => conn.admission.admit(why("host", foreign))).toThrow(/share link/);
+    expect(() => conn.admission.admit(why("site", foreign))).toThrow(/share link/);
     await conn.call(METHOD.produce, produce, asks(reader, foreign));
-    await conn.call(METHOD.produce, produce, asks("host", foreign));
+    await conn.call(METHOD.produce, produce, asks("site", foreign));
     expect(engine.produced).toHaveLength(2);
     // Other text the reader did not press on is refused again.
     await expect(
-      conn.call(METHOD.produce, produce, asks("host", { ...foreign, text: "other()" })),
+      conn.call(METHOD.produce, produce, asks("site", { ...foreign, text: "other()" })),
     ).rejects.toMatchObject({ code: "foreign-code" });
   });
 
@@ -274,14 +274,14 @@ describe("a connection (D111)", () => {
       method: "textDocument/didOpen" as const,
       params: { textDocument: { uri: conn.uri, languageId: "toy", version: 1, text: "evil()" } },
     };
-    expect(() => conn.admission.check(why("host", foreign))).toThrow(/share link/);
-    expect(() => conn.sync(open, why("host", foreign))).toThrow(/share link/);
+    expect(() => conn.admission.check(why("site", foreign))).toThrow(/share link/);
+    expect(() => conn.sync(open, why("site", foreign))).toThrow(/share link/);
     conn.admission.check(why(reader, foreign));
-    conn.sync(open, why("host", foreign));
+    conn.sync(open, why("site", foreign));
     expect(JSON.parse(engine.sent.at(-1) as string)).toMatchObject({
       method: "textDocument/didOpen",
     });
-    await expect(conn.call(METHOD.produce, produce, asks("host", foreign))).rejects.toMatchObject({
+    await expect(conn.call(METHOD.produce, produce, asks("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.produced).toEqual([]);
@@ -321,7 +321,7 @@ describe("a connection (D111)", () => {
       method: "textDocument/didOpen" as const,
       params: { textDocument: { uri: conn.uri, languageId: "toy", version: 1, text: "a()" } },
     };
-    conn.sync(open, why("host"));
+    conn.sync(open, why("site"));
     expect(JSON.parse(engine.sent.at(-1) as string)).toMatchObject({
       method: "textDocument/didOpen",
     });
@@ -329,41 +329,41 @@ describe("a connection (D111)", () => {
       ...open,
       params: { textDocument: { ...open.params.textDocument, uri: "playground:///2/main.toy" } },
     };
-    expect(() => conn.sync(elsewhere, why("host"))).toThrow(/its own document/);
+    expect(() => conn.sync(elsewhere, why("site"))).toThrow(/its own document/);
     expect(() =>
-      conn.sync({ method: "playground/produce", params: {} } as never, why("host")),
+      conn.sync({ method: "playground/produce", params: {} } as never, why("site")),
     ).toThrow(/not document sync/);
     // A foreign document's text reaches the workers once the reader admitted it.
     const foreign = { provenance: "foreign" as const };
-    expect(() => conn.sync(open, why("host", foreign))).toThrow(/share link/);
+    expect(() => conn.sync(open, why("site", foreign))).toThrow(/share link/);
     expect(engine.sent).toHaveLength(1);
     conn.sync(open, why(reader, foreign));
-    conn.sync(open, why("host", foreign));
+    conn.sync(open, why("site", foreign));
     expect(engine.sent).toHaveLength(3);
     conn.close();
     const before = engine.sent.length;
-    conn.sync(open, why("host"));
+    conn.sync(open, why("site"));
     expect(engine.sent).toHaveLength(before);
   });
 
   it("runs foreign code in an engine of its own on every page, and carries consents to the connection that follows", async () => {
-    const { conn, engines, scope } = await connection("page");
+    const { conn, engines, scope } = await connection("site");
     expect(conn.foreign).toBe(false);
-    expect(conn.suits("page")).toBe(true);
+    expect(conn.suits("site")).toBe(true);
     expect(conn.suits("foreign")).toBe(false);
     const foreign = { provenance: "foreign" as const, text: "evil()" };
     conn.admission.admit(why(reader, foreign));
     const moved = await open("toy", { scope, uri: conn.uri, trust: "foreign", follows: conn });
     conn.close();
     expect(moved.foreign).toBe(true);
-    expect(() => moved.admission.admit(why("host", foreign))).not.toThrow();
+    expect(() => moved.admission.admit(why("site", foreign))).not.toThrow();
     expect(engines).toHaveLength(2);
     // An engine of its own, for each document whose code is foreign: nothing of a session crosses.
     const theirs = await open("toy", { scope, uri: "playground:///2/main.toy", trust: "foreign" });
     expect(new Set([conn, moved, theirs].map((c) => c.engineId)).size).toBe(3);
     expect(engines).toHaveLength(3);
     // Back and forth: one registry of its own for the line, not one per move.
-    const back = await open("toy", { scope, uri: conn.uri, trust: "page", follows: moved });
+    const back = await open("toy", { scope, uri: conn.uri, trust: "site", follows: moved });
     const again = await open("toy", { scope, uri: conn.uri, trust: "foreign", follows: back });
     expect(engines).toHaveLength(3);
     expect([back.engineId, again.engineId]).toEqual([conn.engineId, moved.engineId]);
@@ -431,13 +431,13 @@ describe("the engine's code (D141)", () => {
     const { conn } = await handled();
     order.length = 0;
     const foreign = { provenance: "foreign" as const, text: "evil()" };
-    await expect(conn.start("run", why("host", foreign))).rejects.toMatchObject({
+    await expect(conn.start("run", why("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     await expect(
       conn.call(METHOD.produce, produce, asks(new Event("click"), foreign)),
     ).rejects.toMatchObject({ code: "foreign-code" });
-    await expect(conn.start("lsp", why("host", foreign))).rejects.toMatchObject({
+    await expect(conn.start("lsp", why("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(order).not.toContain("load");
@@ -471,7 +471,7 @@ describe("the engine's code (D141)", () => {
 
 describe("the page's engine and foreign code (D109 row 7, D115)", () => {
   it("refuses a foreign document on a connection to the page's engine before anything is sent", async () => {
-    const { conn, engine } = await connection("page");
+    const { conn, engine } = await connection("site");
     expect(conn.foreign).toBe(false);
     const evil = why(reader, { provenance: "foreign", text: "evil()" });
     const refused = { code: "foreign-engine" };
@@ -566,12 +566,12 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     await conn.start("run", auto);
     await conn.call(METHOD.produce, produce, { why: auto });
     // The same text may be told and checked by any path; the reader agreed to nothing.
-    conn.sync(opened("a()"), why("host", { text: "a()" }));
+    conn.sync(opened("a()"), why("site", { text: "a()" }));
     expect([engine.activations, engine.produced.length, language.weighs()]).toEqual([1, 1, true]);
     expect(conn.remote.consented).toBe(false);
     // A run carries more than the text (input, what the reader chose): only the autorun's own
     // reason runs it there, never the site's call, an output that follows or an item's action.
-    const same = { why: why("host", { text: "a()" }) };
+    const same = { why: why("site", { text: "a()" }) };
     await expect(conn.call(METHOD.produce, produce, same)).rejects.toMatchObject(refused);
     const press = { output: "run", textDocument: produce.textDocument, item: "i", action: "x" };
     await expect(conn.call(METHOD.action, press, same)).rejects.toMatchObject(refused);
@@ -595,7 +595,7 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
 
     // An edit goes nowhere until the reader agrees: no sync, start, call or initialize.
     const edited = why(reader, { text: "b()" });
-    expect(() => conn.sync(changed("b()"), why("host", { text: "b()" }))).toThrow(
+    expect(() => conn.sync(changed("b()"), why("site", { text: "b()" }))).toThrow(
       expect.objectContaining(refused),
     );
     expect(conn.remote.consented).toBe(false);
@@ -656,7 +656,7 @@ describe("an autorun on the site's remote (D109 row 4, D123)", () => {
     conn.tell(METHOD.viewRange, view);
     expect(engine.sent.join()).toContain("playground/viewRange");
     expect([conn.remote.consented, language.weighs()]).toEqual([true, false]);
-    conn.sync(changed("b()"), why("host", { text: "b()" }));
+    conn.sync(changed("b()"), why("site", { text: "b()" }));
     expect(engine.sent.join()).toContain("b()");
     presses.delete(click);
   });
@@ -690,7 +690,7 @@ describe("the methods a connection takes (D133)", () => {
   it("admit inside the call, before anything else happens, and send what was admitted", async () => {
     const { conn, engine } = await connection("foreign");
     await expect(conn.call(METHOD.produce, produce, {} as never)).rejects.toThrow(/needs why/);
-    await expect(conn.call(METHOD.produce, produce, asks("host", foreign))).rejects.toMatchObject({
+    await expect(conn.call(METHOD.produce, produce, asks("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.produced).toEqual([]);
@@ -702,15 +702,15 @@ describe("the methods a connection takes (D133)", () => {
     params.textDocument.uri = elsewhere.uri;
     await run;
     expect(engine.produced).toEqual([produce]);
-    expect(() => conn.admission.admit(why("host", foreign))).not.toThrow();
-    expect(() => conn.admission.admit(why("host", { ...foreign, text: "worse()" }))).toThrow();
+    expect(() => conn.admission.admit(why("site", foreign))).not.toThrow();
+    expect(() => conn.admission.admit(why("site", { ...foreign, text: "worse()" }))).toThrow();
   });
 
   it("admit the text the workers hold too; an item's action, that one alone", async () => {
     const { conn, engine } = await connection("foreign");
     conn.admission.admit(why(reader, foreign));
     engine.held = "stale()";
-    const host = { why: why("host", foreign) };
+    const host = { why: why("site", foreign) };
     const press = { output: "run", textDocument: produce.textDocument, item: "i", action: "a" };
     for (const refused of [
       conn.call(METHOD.produce, produce, host),
@@ -718,7 +718,7 @@ describe("the methods a connection takes (D133)", () => {
     ])
       await expect(refused).rejects.toMatchObject({ code: "foreign-code" });
     engine.held = foreign.text;
-    await conn.call(METHOD.action, press, { why: why("host", { ...foreign, text: "other()" }) });
+    await conn.call(METHOD.action, press, { why: why("site", { ...foreign, text: "other()" }) });
     expect(engine.produced).toEqual([press]);
   });
 
@@ -741,15 +741,15 @@ describe("the methods a connection takes (D133)", () => {
     const lib = file("a");
     // The text alone was admitted; and a file `why` does not name is never told.
     conn.admission.check(why(reader, foreign));
-    for (const reason of [why("host", named(lib)), why(reader, foreign)])
+    for (const reason of [why("site", named(lib)), why(reader, foreign)])
       expect(() => conn.sync(opened, reason, context(lib))).toThrow(/share link/);
     conn.admission.check(why(reader, named(lib)));
-    expect(() => conn.sync(opened, why("host", named(lib)), context(file("b")))).toThrow();
+    expect(() => conn.sync(opened, why("site", named(lib)), context(file("b")))).toThrow();
     const up = file("a", "../x");
     expect(() => conn.sync(opened, why(reader, named(up)), context(up))).toThrow(/relative path/);
     expect(engine.sent).toEqual([]);
     const given = context(lib);
-    conn.sync(opened, why("host", named(lib)), given);
+    conn.sync(opened, why("site", named(lib)), given);
     expect(engine.told).toMatchObject([
       {
         method: "playground/documentContext",
@@ -775,7 +775,7 @@ describe("the methods a connection takes (D133)", () => {
     const other = { ...at, textDocument: elsewhere };
     await expect(conn.call(METHOD.hover, other)).rejects.toThrow(/its own document/);
     const misfit = { ...produce, trigger: "later" } as never;
-    await expect(conn.call(METHOD.produce, misfit, { why: why("host") })).rejects.toMatchObject({
+    await expect(conn.call(METHOD.produce, misfit, { why: why("site") })).rejects.toMatchObject({
       code: "protocol",
       output: "run",
     });
@@ -848,11 +848,11 @@ describe("the methods a connection takes (D133)", () => {
     const { conn, engine } = await connection("foreign");
     const playground = { version: 1, kinds: [], features: ["input"] };
     const params = { processId: null, capabilities: { experimental: { playground } } };
-    await expect(conn.initialize(params, why("host", foreign))).rejects.toMatchObject({
+    await expect(conn.initialize(params, why("site", foreign))).rejects.toMatchObject({
       code: "foreign-code",
     });
     expect(engine.activations).toBe(0);
-    const started = conn.initialize(params, why("host"));
+    const started = conn.initialize(params, why("site"));
     await vi.waitFor(() => expect(engine.sent).toHaveLength(1));
     const asked = engine.told[0] as { id: string };
     expect(asked).toMatchObject({
@@ -868,7 +868,7 @@ describe("the methods a connection takes (D133)", () => {
     const bare = { version: 1, kinds: [] };
     const again = conn.initialize(
       { capabilities: { experimental: { playground: bare } } },
-      why("host"),
+      why("site"),
     );
     await vi.waitFor(() => expect(engine.told).toHaveLength(3));
     const named = engine.told[2] as { id: string };

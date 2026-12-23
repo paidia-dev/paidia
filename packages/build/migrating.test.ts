@@ -85,6 +85,18 @@ const scoped = (old: string, now: string) => [`import "${old}";`, `import "${now
 
 /** Old text and new, by the command as the page prints it. */
 const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
+  's/by: "host"/by: "site"/g': [
+    ['pg.run("run", { by: "host" });', 'pg.run("run", { by: "site" });'],
+  ],
+  's/provenance: "page"/provenance: "site"/g': [
+    ['pg.loadText(text, { provenance: "page" });', 'pg.loadText(text, { provenance: "site" });'],
+  ],
+  's/{ as: "reader" }/{ provenance: "reader" }/g': [
+    [
+      'pg.applyChanges(edits, { as: "reader" });',
+      'pg.applyChanges(edits, { provenance: "reader" });',
+    ],
+  ],
   "s/\\bexpectedOutputs\\b/expected/g": [
     ['"expectedOutputs": { "run": "a" }', '"expected": { "run": "a" }'],
   ],

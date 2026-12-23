@@ -602,8 +602,8 @@ test.describe("a document from a link, at every rung of the editor (D105, D114)"
           }
         };
         return [
-          await code(() => el.run("run", { by: "host" })),
-          await code(() => el.activate({ by: "host" })),
+          await code(() => el.run("run", { by: "site" })),
+          await code(() => el.activate({ by: "site" })),
         ];
       }, id);
       expect(outcomes).not.toContain("ran");

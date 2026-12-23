@@ -40,7 +40,7 @@ const siteRun = (page: Page, id: string) =>
       run(output?: string, options?: unknown): Promise<unknown>;
     };
     try {
-      await el.run("run", { by: "host" });
+      await el.run("run", { by: "site" });
       return "ran";
     } catch (e) {
       return (e as { code?: string }).code ?? (e as Error).name;
@@ -145,7 +145,7 @@ for (const rung of ["full", "plain"])
       ].join("\n"),
     );
     /** The code and who wrote it, as the page reads them; `code` first sets the site's own, or a stranger's. */
-    const now = (code?: string, provenance: "page" | "foreign" = "page") =>
+    const now = (code?: string, provenance: "site" | "foreign" = "site") =>
       page.evaluate(
         async ([code, provenance]) => {
           type Pg = {
@@ -193,7 +193,7 @@ for (const rung of ["full", "plain"])
       // Reset is a step of the editor's own; it empties a field's history.
       await editor.click();
       await page.locator("#p .pg-reset").click();
-      await expect.poll(() => now()).toBe('page: echo "ours"');
+      await expect.poll(() => now()).toBe('site: echo "ours"');
       // The undo of what the reader typed since is theirs; the next one goes back past Reset.
       await typeAndUndo();
       expect(await now()).toBe('reader: echo "ours"');
@@ -203,17 +203,17 @@ for (const rung of ["full", "plain"])
       expect(await siteRun(page, "p")).toBe("foreign-code");
       // What the reader undid before the site's text came: a field keeps no redo then.
       await typeAndUndo();
-      expect(await now('echo "ours"')).toBe('page: echo "ours"');
+      expect(await now('echo "ours"')).toBe('site: echo "ours"');
       await press("ControlOrMeta+Shift+z");
       expect(await now()).toBe('foreign: echo "ours"1');
       await now('echo "from the link"', "foreign");
     }
     // What the reader deleted before the site's text came, back beside it.
     await press("ControlOrMeta+a", "Delete");
-    expect(await now('echo "ours"')).toBe('page: echo "ours"');
+    expect(await now('echo "ours"')).toBe('site: echo "ours"');
     await press("ControlOrMeta+z");
     // Firefox's field forgets its history when the site sets its text: nothing comes back there.
-    if (rung === "plain" && browserName === "firefox" && (await now()).startsWith("page: ")) return;
+    if (rung === "plain" && browserName === "firefox" && (await now()).startsWith("site: ")) return;
     expect(await now()).toBe('foreign: echo "ours"echo "from the link"');
     expect(await siteRun(page, "p")).toBe("foreign-code");
     await expect
@@ -271,9 +271,9 @@ test("a link's text that the site sets again stays foreign over another language
   await expect.poll(() => now()).toBe(`foreign: ${theirs}`);
 
   await test.step("a tab in another language, and back", async () => {
-    expect(await now("b", "links")).toBe("page: b");
+    expect(await now("b", "links")).toBe("site: b");
     expect(await now(theirs)).toBe(`foreign: ${theirs}`);
-    expect(await now("b", "echo")).toBe("page: b");
+    expect(await now("b", "echo")).toBe("site: b");
     expect(await now(theirs, "links")).toBe(`foreign: ${theirs}`);
   });
 
@@ -284,7 +284,7 @@ test("a link's text that the site sets again stays foreign over another language
         if (code) code.textContent = text;
       }, text);
     await children("c\n");
-    expect(await now()).toBe("page: c");
+    expect(await now()).toBe("site: c");
     // The one line break that a `<pre>` ends with is no line of the code.
     await children(theirs);
     expect(await now()).toBe(`foreign: ${theirs.trimEnd()}`);
@@ -312,9 +312,9 @@ test("a link's text that the site sets again stays foreign over another language
       const pg = await (document.getElementById("p") as El).ready;
       pg.applyChanges([{ from: 0, to: 0, insert: "x " }]);
     });
-    expect(await away("c")).toBe("page: c");
+    expect(await away("c")).toBe("site: c");
     expect(await now(`x ${theirs}`)).toBe(`foreign: x ${theirs}`);
-    expect(await now("c")).toBe("page: c");
+    expect(await now("c")).toBe("site: c");
     expect(await away("c", theirs)).toBe(`foreign: ${theirs}`);
     expect(await siteRun(page, "p")).toBe("foreign-code");
   });

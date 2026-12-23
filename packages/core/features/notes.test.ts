@@ -42,7 +42,7 @@ function echoModel(options: Omit<PlaygroundOptions, "language">): Model {
 
 /**
  * An editor of the site's own: it holds the text, takes the model's, and `type` is the reader's
- * typing. A local change (Format's, `applyChanges(…, { as: "reader" })`) it reports as `plain`
+ * typing. A local change (Format's, `applyChanges(…, { provenance: "reader" })`) it reports as `plain`
  * does: the changes, then the text.
  */
 function siteEditor() {
@@ -205,7 +205,7 @@ describe("the notes feature (D96)", () => {
     page.type(0, "zero\n");
     expect(api.list().map((n) => n.range.start)).toEqual([at(2, 1), at(3, 0)]);
     // An edit made for the reader (a server's Format, the site's for them) moves them too (D157).
-    model.applyChanges([{ from: 0, to: 0, insert: "\n" }], { as: "reader" });
+    model.applyChanges([{ from: 0, to: 0, insert: "\n" }], { provenance: "reader" });
     expect(api.list().map((n) => n.range.start)).toEqual([at(3, 1), at(4, 0)]);
     // Another program: the notes are the page's code's.
     model.loadText("theirs", { provenance: "foreign" });

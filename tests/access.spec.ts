@@ -229,7 +229,9 @@ test("F8 goes through the problems, Ctrl/⌘+I reads one, Ctrl/⌘+Shift+M lists
     const change = (from: number, to: number, insert: string) =>
       keys.evaluate(
         (el, c) =>
-          (el as unknown as { playground: Pg }).playground.applyChanges([c], { as: "reader" }),
+          (el as unknown as { playground: Pg }).playground.applyChanges([c], {
+            provenance: "reader",
+          }),
         { from, to, insert },
       );
     // What a screen reader is told is chosen: it reads the option when this is another one.

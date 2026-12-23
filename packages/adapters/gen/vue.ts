@@ -209,8 +209,8 @@ function useHost(
       const listener = (event: Event) => {
         const detail = (event as CustomEvent).detail;
         if (name === "change") {
-          // The page's own write is not an edit to report.
-          if (detail?.by === "host") return;
+          // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
+          if (detail?.by !== "reader") return;
           emit("update:modelValue", detail.value);
           emit("change", detail.value, detail);
         } else emit(name, detail, event);

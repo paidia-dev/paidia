@@ -1,5 +1,19 @@
 # Migrating
 
+## One word for each thing in the page's API (D159)
+
+A value or a name means one thing wherever it stands. No old name stays as an alias.
+
+**Who acts, and whose a text is**
+
+| Before | Now | `sed` |
+|---|---|---|
+| `by: "host"` for the site's own call (`run()`, `activate()`, `act()`, `reset()`, `undoReset()`, a feature's `engine.call()`) | `by: "site"`, still the default. `"host"` is a `TypeError` in a call that may run code; `reset()` and `undoReset()`, which run none, read it as the site's call, as they read every word | `s/by: "host"/by: "site"/g`; also `event ?? "host"` |
+| `"host"` in `run.by` of an item's event and of a result, in `by` of `playground-change`, and in what `host.run.beforeRun()`, `host.run.serve()` and `host.hold()` tell a feature | `"site"` | none: `host` stays the protocol's word for the page's side of a worker |
+| `provenance: "page"` (`loadText()`, a feature's parts of the document, `playground.provenance`, `snapshot.provenance`) | `provenance: "site"`. `"page"` is a `TypeError` in `loadText()`, and a feature's part that still says it is foreign: its run waits for the reader's press | `s/provenance: "page"/provenance: "site"/g` |
+| `by: "remote"` of a feature's `host.document.onCode()`; `by: "host"` of `playground-change` for text that an editor extension brought from elsewhere | `by: "foreign"` for both | none |
+| `applyChanges(changes, { as: "reader" })` | `applyChanges(changes, { provenance: "reader" })`; without it the text is foreign, as before (`as: "host"` said that) | `s/{ as: "reader" }/{ provenance: "reader" }/g` |
+
 ## One expected text for an example (D67)
 
 `paidia check <package-dir> --update <examples-dir>` writes the files in the new form.
@@ -241,7 +255,7 @@ works as before.
 | `pg.shareLink()` | `(await pg.feature("share")).shareLink()` | none |
 | `pg.nameRemoteHost(element, options)` | `(await pg.feature("remote")).nameRemoteHost(element, options)`; the feature is there only with a remote | none |
 | `model.hasFeature(name)` | `model.installed(name) !== undefined`, which does not load it either | `s/\.hasFeature(\([^)]*\))/.installed(\1) !== undefined/g` |
-| `host.run.beforeRun((by) => …)` and `host.hold(({ by }) => …)` gave a site's feature the reader's event or autorun's token | `beforeRun((kind) => …)` and `hold(({ kind, check }) => …)`: `"reader"`, `"host"` or `"auto"`, as the kernel judged the start; the event stays with the kernel (D123, D137) | none: compare `kind` where you compared `by` |
+| `host.run.beforeRun((by) => …)` and `host.hold(({ by }) => …)` gave a site's feature the reader's event or autorun's token | `beforeRun((kind) => …)` and `hold(({ kind, check }) => …)`: `"reader"`, `"site"` or `"auto"`, as the kernel judged the start; the event stays with the kernel (D123, D137) | none: compare `kind` where you compared `by` |
 | `pg.diagnostics`, `pg.capabilities`, `pg.marked`, `pg.linked`, `pg.hovered`, `pg.uses` | the snapshot's keys: `pg.snapshot.diagnostics`; reading one no longer loads the `marks` feature | `s/\bpg\.(diagnostics\|capabilities\|marked\|linked\|hovered\|uses)\b/pg.snapshot.\1/g` (with `-E`) |
 
 ## The npm package in two trees (D135)
@@ -258,7 +272,7 @@ works as before.
 
 | Before | Now | `sed` |
 |---|---|---|
-| React, Preact: `code`, `defaultCode`, `onCodeChange(code)` | `value`, `defaultValue`, `onChange(value, detail)`; `detail.by` says who wrote (`reader`, `host`, …) and the page's own write is not reported | `code=` to `value=`, `defaultCode=` to `defaultValue=`, `onCodeChange` to `onChange` |
+| React, Preact: `code`, `defaultCode`, `onCodeChange(code)` | `value`, `defaultValue`, `onChange(value, detail)`; `detail.by` says who wrote, and only the reader's edits are reported | `code=` to `value=`, `defaultCode=` to `defaultValue=`, `onCodeChange` to `onChange` |
 | Vue: `v-model:code`, `@code-change` | `v-model` (`modelValue`), `defaultValue`, `@change(value, detail)` | `v-model:code` to `v-model` |
 | Svelte: `bind:code`, `defaultCode`, `oncodechange` | `bind:value`, `defaultValue`, `onchange(value, detail)` | `bind:code` to `bind:value` |
 | Angular: an attribute-only component with a `code` input | one standalone component per element: `[(value)]` (a `model()`) or `[formField]` of a signal form (`FormValueControl<string>`, no `ControlValueAccessor`), `(edited)` for the detail, `(touch)`, typed outputs; no zone.js; `@angular/core` 19 or later, `@angular/forms` 21.1 or later for `[formField]` only | `[code]` to `[(value)]` |
@@ -479,7 +493,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `?pg-lsp=session` in the page URL (chose the language-server client for a visit) | no setting is read from the URL (D105); there is one client (D114) | none |
 | `consent: "site"` as a top-level setting (named for the remote, D78; not read by any code yet) | `configure({ sandbox: { consent: "site" } })`: every setting that lowers a protection sits under `sandbox` (D105) | none |
 | sandbox consent for a remote read by no code (D105) | `sandbox.consent` is read: `"ask"` holds a press of Run back and shows the notice until the reader agrees; `"site"` skips it (D93); the default is now `"notice"` (below) | set `consent: "site"` only where your readers were told; otherwise nothing |
-| the site's `run()` of code from a share link, another user's program or a remote change, before the reader ran it (it ran) | rejects with `PlaygroundError` code `foreign-code`; the reader's Run lifts it for that code; `code = …` with a text of the site's own is refused only if a link held that text too (`loadText(text, { provenance: "page" })` says it is the site's) (D105, D115) | none: run it from the reader's control, or set `code` |
+| the site's `run()` of code from a share link, another user's program or a remote change, before the reader ran it (it ran) | rejects with `PlaygroundError` code `foreign-code`; the reader's Run lifts it for that code; `code = …` with a text of the site's own is refused only if a link held that text too (`loadText(text, { provenance: "site" })` says it is the site's) (D105, D115) | none: run it from the reader's control, or set `code` |
 | a package directory's `index.json` named the frame documents its packages ran in (`frames`, `sandbox.frames`) | only the elements' own directory's are read: the default base (the built directory beside the elements, `configure({ base })` or the first source), the copies `configure({ frames })` names, or the text `embed.js` and `defineFrom()` pin; a third party's package runs in your frames (D68) | none |
 | a bundled page that named its playgrounds directory only with `base` on each element ran in that directory's frames | the frames come from the default base, `/paidia/` in a bundle (D68, D135) | none: if the directory is elsewhere, call `configure({ base: "/…/" })` (from `paidia/element/define`) before any Run |
 | `frames: "auto"` with no pinned document served the frame by URL from any origin | only from the page's own origin; from another the frame is inline from a pinned document (`embed.js`, `defineFrom()`), else `PlaygroundError` code `frame-blocked` (D88) | none: serve the directory from the page's origin, or copy the documents (`paidia frames`) and call `configure({ frames: "<their URL>" })` |
@@ -496,10 +510,10 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `Registry`, `registry()`, `Language` from `paidia/core`; `Registry`, `registry()` from `paidia/solid` | gone: engines stay in the kernel (D111); `catalog(base)` reads packages, a playground runs code | none |
 | `createPlayground({ registry })`, `pg.registry` | the option is gone (`base`, `scope` and `remote` choose the engine); `pg.catalog` is the catalogue | `sed -i 's/\.registry\b/.catalog/g'` (then remove a `registry` option by hand) |
 | the item views' `registry` prop (`ItemView`, `CodeItem`, `CustomItem` of `paidia/solid`) | `catalog`; the components are gone since D126 (above) | `sed -i 's/registry={/catalog={/g'` |
-| `run(output, { by: "reader" })`, `activate({ by: "reader" })`, `act(…, { by: "reader" })` | a `TypeError`: pass the event that caused the call, `{ by: event }` (or `"host"` for the site's own call). Only a trusted, recent, unused click, Enter, Space or Mod+Enter on a control that names the act counts (D115) | `sed -i 's/by: "reader"/by: event/g'` (then make sure `event` is the handler's) |
+| `run(output, { by: "reader" })`, `activate({ by: "reader" })`, `act(…, { by: "reader" })` | a `TypeError`: pass the event that caused the call, `{ by: event }` (or `"site"` for the site's own call). Only a trusted, recent, unused click, Enter, Space or Mod+Enter on a control that names the act counts (D115) | `sed -i 's/by: "reader"/by: event/g'` (then make sure `event` is the handler's) |
 | `{ remote: true }` in `run()` as the reader's consent to a remote | a `TypeError`: the notice's own button agrees, and `remote.allow(by)` takes the press (D115) | none: remove it |
 | a script's `element.click()`, `dispatchEvent(new MouseEvent("click"))` or a framework's test click on Run admitted a link's program | does not: only the browser's own press counts (D115) | none: drive the page with `paidia/testing` (`playground(page).run()`, or Playwright's `locator.click()`, which the browser makes trusted) |
-| a foreign document admitted by Run stayed admitted for any later `run()` | admitted by hash and class; the reader's typing after their first press carries it; `code = …` with a foreign text that a playground of the page holds, or held before, stays foreign: a site that sets a text of its own which a link may hold too, an example say, writes `loadText(text, { provenance: "page" })`; a document is as foreign as its most foreign part (D115) | none |
+| a foreign document admitted by Run stayed admitted for any later `run()` | admitted by hash and class; the reader's typing after their first press carries it; `code = …` with a foreign text that a playground of the page holds, or held before, stays foreign: a site that sets a text of its own which a link may hold too, an example say, writes `loadText(text, { provenance: "site" })`; a document is as foreign as its most foreign part (D115) | none |
 | a host `activate()` of a foreign document opened it in the language server | no worker receives a foreign document before the reader presses Run or Activate (D115) | none |
 | `sandbox: { renderers: "default" }`, `paidia site --renderers default` | `"default"` is refused: package renderers do not run unless you say `"package"` or list ids, in the build (`--renderers package`) and in `configure` (D115) | `sed -i 's/renderers: "default"/renderers: "built-in"/'` for the same behaviour; `"package"` for the old |
 | a package from a source `configure({ sources })` did not list, or with no `integrity` where the site requires it, ran as the site's | foreign: an empty grammar, no renderer, never remote, in an engine of its own; where `integrity` is required, error `integrity-required` (D115) | none: list the source, or pin the package |
@@ -657,7 +671,7 @@ el.addEventListener("playground-items", ({ detail }) => {
 | Before | Now | `sed` |
 |---|---|---|
 | every edit that a CodeMirror extension of the site's made was the reader's, unless marked `Transaction.remote` | it is the reader's if it names a `userEvent` or is made while the reader's key or press in the editor is handled. Any other makes the code foreign, which runs after the reader's press only | none: give an edit that an extension makes for the reader later, or by itself, a `userEvent` (`view.dispatch({ changes, userEvent: "input.format" })`) |
-| an edit marked `Transaction.remote`, or that an editor of the site's own reported as `remote`, left `provenance` as it was, and no event told of it | it makes the code foreign, and `playground-change` tells of it with `by: "host"` | none |
+| an edit marked `Transaction.remote`, or that an editor of the site's own reported as `remote`, left `provenance` as it was, and no event told of it | it makes the code foreign, and `playground-change` tells of it with `by: "foreign"` | none |
 
 ## One command for a built site's pages (D195)
 

@@ -42,7 +42,7 @@ function serverControl(
       // A command of the page's reaches it also where the button cannot be pressed: no start here
       // that no label names.
       if (s.state.engine !== "ready" || s.readOnly) return;
-      await pg.activate({ by: event ?? "host" });
+      await pg.activate({ by: event ?? "site" });
       await ask(await pg.feature("lsp"));
     },
   };

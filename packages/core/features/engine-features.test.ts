@@ -331,7 +331,7 @@ describe("the cells feature over a real worker", () => {
 });
 
 describe("the composed document's parts on the model core", () => {
-  const part = (provenance?: "page" | "reader" | "foreign"): Feature => ({
+  const part = (provenance?: "site" | "reader" | "foreign"): Feature => ({
     name: `acme.part${provenance ?? ""}`,
     install: (host) =>
       host.document.contribute(() => ({
@@ -347,7 +347,7 @@ describe("the composed document's parts on the model core", () => {
 
   it("runs a part the page wrote with the model's own code after it", async () => {
     const model = echoModel({ code: 'echo "own"' });
-    model.use(part("page"));
+    model.use(part("site"));
     const done = await model.run("run");
     const text = JSON.stringify(done.outputs["run"]?.items);
     expect(text.indexOf("before")).toBeLessThan(text.indexOf("own"));
@@ -373,7 +373,7 @@ describe("the hosts, as a site's feature uses them, over a real worker (D137)", 
       },
     });
     const done = await model.run("run");
-    expect(asked).toEqual(["host"]);
+    expect(asked).toEqual(["site"]);
     expect(shown(done.outputs["run"])).toContain("run run");
   }, 30000);
 
@@ -402,7 +402,7 @@ describe("the hosts, as a site's feature uses them, over a real worker (D137)", 
       },
     });
     expect((await model.run("run")).outputs).toEqual({});
-    expect(asked).toEqual([{ kind: "host", check: false }]);
+    expect(asked).toEqual([{ kind: "site", check: false }]);
     release();
     expect((await model.run("run")).outputs["run"]).toMatchObject({ status: "ok" });
   }, 30000);

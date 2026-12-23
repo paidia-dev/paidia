@@ -64,7 +64,7 @@ export interface AutorunFacts {
   readonly text: string;
   readonly original: string;
   /** Who wrote each part of the composed document: the cells it builds on, then its own code. */
-  readonly provenances: readonly string[];
+  readonly provenances: readonly ("site" | "reader" | "foreign")[];
 }
 
 /** A marked playground that waits for its turn (D123). */

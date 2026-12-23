@@ -410,7 +410,7 @@ describe("a change applied for the reader with no editor", () => {
     const before = model.snapshot;
     const since = textSince(model);
     await new Promise((resolve) => setTimeout(resolve, 2));
-    model.applyChanges([{ from: 1, to: 1, insert: "b" }], { as: "reader" });
+    model.applyChanges([{ from: 1, to: 1, insert: "b" }], { provenance: "reader" });
     expect(model.snapshot).not.toBe(before);
     expect(model.snapshot.code).toBe("ab");
     expect(model.snapshot.state.stale).toContain("run");
@@ -437,16 +437,16 @@ describe("a change of the code", () => {
       model.loadText("zz");
       model.code = "zz";
       model.code = "y";
-      model.applyChanges([{ from: 0, to: 0, insert: "x" }], { as: "reader" });
+      model.applyChanges([{ from: 0, to: 0, insert: "x" }], { provenance: "reader" });
       await model.reset();
       return told;
     };
     const told = [
-      ["aR", "remote", "model", true],
-      ["zz", "host", "model", false],
-      ["y", "host", "model", false],
-      ["xy", "host", "editor", true],
-      ["a", "host", "model", false],
+      ["aR", "foreign", "model", true],
+      ["zz", "site", "model", false],
+      ["y", "site", "model", false],
+      ["xy", "site", "editor", true],
+      ["a", "site", "model", false],
     ];
     expect(await heard(true)).toEqual(told);
     expect(await heard(false)).toEqual(told);
@@ -474,7 +474,7 @@ describe("a Reset undone (D171)", () => {
   };
 
   it.each<[string, (model: Model, page: ReturnType<typeof siteEditor>) => void]>([
-    ["page", (model) => model.loadText("site")],
+    ["site", (model) => model.loadText("site")],
     ["reader", (_model, page) => page.type("b")],
     ["foreign", (model) => model.loadText("link", { provenance: "foreign" })],
   ])("puts the text back as whose it was: %s", async (whose, write) => {
@@ -487,7 +487,7 @@ describe("a Reset undone (D171)", () => {
       const { code } = model;
       await model.run("run", { by: readerToken() });
       await model.reset();
-      expect(model.snapshot).toMatchObject({ code: "a", provenance: "page", canUndoReset: true });
+      expect(model.snapshot).toMatchObject({ code: "a", provenance: "site", canUndoReset: true });
       expect(await model.undoReset()).toBe(true);
       expect(model.snapshot).toMatchObject({ code, provenance: whose, canUndoReset: false });
       // Nothing ran, and what the Reset cleared stays cleared.
@@ -1087,7 +1087,7 @@ describe("an exercise's hints and solution (D172)", () => {
       expect(used()).toBe(true);
       expect(api.undoSolution()).toBe(true);
       expect(model.snapshot).toMatchObject({ code: "ab", provenance: "reader" });
-      expect(told).toEqual(["reader: answer", "host: a", "reader: answer", "host: ab"]);
+      expect(told).toEqual(["reader: answer", "site: a", "reader: answer", "site: ab"]);
       expect([used(), api.undoSolution()]).toEqual([false, false]);
       // Another solution from the page is not the one that was used.
       api.useSolution();

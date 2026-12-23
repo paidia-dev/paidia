@@ -23,7 +23,7 @@ const near = (...elements: Element[]) => {
   observer.callback(elements.map((target) => ({ target, isIntersecting: true })));
 };
 
-const good: AutorunFacts = { text: "a", original: "a", provenances: ["page"] };
+const good: AutorunFacts = { text: "a", original: "a", provenances: ["site"] };
 const host = { autorunBy: () => ({ autorun: true }) } as unknown as PageHost;
 
 /** Elements in document order: `compareDocumentPosition` says which follows. */
@@ -47,14 +47,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the autorun switch's rules (D123)", () => {
-  it("allows only the page's original text, wholly the page's, without Save-Data", async () => {
+  it("allows only the page's original text, wholly the site's, without Save-Data", async () => {
     const { autorun } = page("marked", host);
     expect(autorun.permits(good)).toBe(true);
     for (const refused of [
       { text: "other" },
-      { provenances: ["page", "reader"] },
-      { provenances: ["foreign", "page"] },
-    ])
+      { provenances: ["site", "reader"] },
+      { provenances: ["foreign", "site"] },
+    ] satisfies Partial<AutorunFacts>[])
       expect(autorun.permits({ ...good, ...refused }), JSON.stringify(refused)).toBe(false);
     vi.stubGlobal("navigator", { connection: { saveData: true } });
     expect(autorun.permits(good)).toBe(false);

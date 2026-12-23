@@ -226,7 +226,7 @@ describe("the steps feature", () => {
     typing.silent = true;
     typing.during = () => {
       typing.during = undefined;
-      model.applyChanges([{ from: 0, to: 0, insert: "X" }], { as: "reader" });
+      model.applyChanges([{ from: 0, to: 0, insert: "X" }], { provenance: "reader" });
     };
     try {
       // The worker steps "intro n." of the text it was told; the code is now "Xintro n.".
@@ -339,7 +339,7 @@ describe("the steps feature", () => {
       return keys(model).checked?.to ?? 0;
     };
     // The reader's own edit before the step's place: checked up to the edit.
-    const own = { as: "reader" } as const;
+    const own = { provenance: "reader" } as const;
     expect(await late(() => model.applyChanges([{ from: 0, to: 0, insert: "EDIT " }], own))).toBe(
       0,
     );

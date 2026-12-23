@@ -297,8 +297,8 @@ export const notes = coreFeature({
       if (after === undefined && files.length === 0) return undefined;
       return {
         after:
-          after === undefined ? [] : [{ name: "after", code: after, provenance: "page", since }],
-        files: files.map((f) => ({ name: f.name, text: f.text, provenance: "page", since })),
+          after === undefined ? [] : [{ name: "after", code: after, provenance: "site", since }],
+        files: files.map((f) => ({ name: f.name, text: f.text, provenance: "site", since })),
       };
     });
     host.onDispose(() => contribution.remove());
@@ -387,12 +387,12 @@ export const notes = coreFeature({
 
     host.document.onCode((change) => {
       // An edit: the reader's, one made for them or by the site (Format, a rename,
-      // `applyChanges(…, { as: "reader" })`, `insertText()`), or a collaborator's (D206): the notes
+      // `applyChanges(…, { provenance: "reader" })`, `insertText()`), or a collaborator's (D206): the notes
       // move with it (D157). By the edits as the editor made them: a diff of two texts only guesses
       // them, and a line break typed before a hidden span is, to a diff, one typed at the span's
       // start. A collaborator's that replaces all of the text is another program.
       const [first] = change.changes ?? [];
-      const whole = change.by === "remote" && first?.from === 0 && first.to === text.length;
+      const whole = change.by === "foreign" && first?.from === 0 && first.to === text.length;
       if (change.by === "reader" || (change.changes !== undefined && !whole)) {
         if (change.changes !== undefined && changedBy(text, change.changes) === change.code)
           move(change.changes, change.code);

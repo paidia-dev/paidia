@@ -207,7 +207,7 @@ test("a link's host is drawn in its own order, whatever the server wrote before 
   const hosts = [...Array(4).fill("(docs.example.org)"), "(4.example.org)"];
   await openPage(page, `${FULL}/markup.html`);
   const row = page.locator("#row0");
-  for (const provenance of ["page", "foreign"] as const) {
+  for (const provenance of ["site", "foreign"] as const) {
     await row.evaluate(
       async (el, [text, provenance]) => {
         type Model = { loadText(text: string, options: { provenance: string }): void };
@@ -241,7 +241,7 @@ test("a link's host is drawn in its own order, whatever the server wrote before 
     const tooltip = row.locator(".cm-lsp-documentation");
     await expect(tooltip).toContainText("4.example.org");
     // Foreign code's answer is text, with no link (D115).
-    await expect(tooltip.locator("a")).toHaveCount(provenance === "page" ? 5 : 0);
+    await expect(tooltip.locator("a")).toHaveCount(provenance === "site" ? 5 : 0);
     expect(await drawnHosts(tooltip), provenance).toEqual(hosts);
   }
 });

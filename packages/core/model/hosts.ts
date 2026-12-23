@@ -98,7 +98,7 @@ export class HostsState {
     /** A start about to happen, which a hook may hold back (`hold`). */
     hold: new Set<(start: CoreStartQuestion) => boolean>(),
     /** A run is about to start; it waits for each (`run.beforeRun`). */
-    beforeRun: new Set<(kind: "reader" | "host" | "auto") => void | Promise<void>>(),
+    beforeRun: new Set<(kind: "reader" | "site" | "auto") => void | Promise<void>>(),
     /** What a run is given up front (`run.inputs`). */
     inputs: new Set<(output: string, given: RunInputs, trigger: Trigger) => RunInputs>(),
     /** The playground was reset (`onReset`). */
@@ -472,7 +472,7 @@ function hostFor(me: Parts, featureName: string, own: boolean): FeatureHost {
         const conn = await placed(me);
         if (me.disposed || !conn) throw new Error(`${row.name}: the playground was disposed`);
         return conn.call(row, named(row, params, conn) as never, {
-          why: makeWhy(me, by ?? "host"),
+          why: makeWhy(me, by ?? "site"),
           // Who names the event asks for the reader (D208): Step, not a hover.
           ...(by === undefined ? {} : { anew: true }),
           ...(signal === undefined ? {} : { signal }),

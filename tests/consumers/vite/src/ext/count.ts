@@ -24,7 +24,7 @@ export const feature: Feature<MarkApi> = {
   install(host) {
     host.state("acme--marked", () => true);
     host.document.contribute(() => ({
-      before: [{ name: "acme mark", code: "# acme mark", provenance: "page" }],
+      before: [{ name: "acme mark", code: "# acme mark", provenance: "site" }],
     }));
     return {
       async count() {

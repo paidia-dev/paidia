@@ -226,7 +226,7 @@ describe("a feature on the model core", () => {
     model.loadText("b");
     off();
     model.loadText("c");
-    expect(seen).toEqual(["host:model:b"]);
+    expect(seen).toEqual(["site:model:b"]);
   });
 
   it("runs a feature's disposers when the model goes", () => {
@@ -272,7 +272,7 @@ describe("a feature on the model core", () => {
     await model.ready;
     const position = { line: 0, character: 0 };
     // A `why` cast in, saying the document is the page's, is not what the kernel judges.
-    const why = { by: "host", document: { provenance: "page", since: 0, text: "theirs" } };
+    const why = { by: "site", document: { provenance: "site", since: 0, text: "theirs" } };
     await expect(
       host.engine.call(METHOD.hover, { position }, { why } as never),
     ).rejects.toMatchObject({ code: "remote-consent" });
@@ -401,9 +401,9 @@ describe("a feature on the model core", () => {
     model.onEvent((name, detail) => {
       if (name === "playground-change") heard.push(detail);
     });
-    model.applyChanges([{ from: 0, to: 0, insert: "x" }], { as: "reader" });
+    model.applyChanges([{ from: 0, to: 0, insert: "x" }], { provenance: "reader" });
     expect(refused).toEqual([true, true, true]);
-    expect(heard).toEqual([{ changes: [{ from: 0, to: 0, insert: "x" }], code: "xa", by: "host" }]);
+    expect(heard).toEqual([{ changes: [{ from: 0, to: 0, insert: "x" }], code: "xa", by: "site" }]);
   });
 
   it("lists a feature's state among the model's own while it holds, a site's under its vendor", async () => {
@@ -473,7 +473,7 @@ describe("the core's port", () => {
 });
 
 describe("the core's port for a text of the page's that the reader asked for", () => {
-  it.each(["page", "reader", "foreign"] as const)(
+  it.each(["site", "reader", "foreign"] as const)(
     "replaces the code of a document that is the %s's, which it stays (D172)",
     async (whose) => {
       const model = modelOf();
@@ -482,7 +482,8 @@ describe("the core's port for a text of the page's that the reader asked for", (
         coreFeature({ name: "probe", install: (_h: FeatureHost, c: CorePort) => (port = c) }),
       );
       if (whose === "foreign") model.loadText("theirs", { provenance: whose });
-      if (whose === "reader") model.applyChanges([{ from: 0, to: 0, insert: "b" }], { as: whose });
+      if (whose === "reader")
+        model.applyChanges([{ from: 0, to: 0, insert: "b" }], { provenance: whose });
       const { code } = model;
       const back = port.replace("answer");
       expect(model).toMatchObject({ code: "answer", provenance: whose });
@@ -686,7 +687,7 @@ function ranCell(ran: { now: boolean }): Feature<{ invalidate(): void }> {
     name: "acme.ran",
     install: (host) => {
       const part = host.document.contribute(() => ({
-        before: [{ name: "c", code: "cell()", provenance: "page", inSession: ran.now }],
+        before: [{ name: "c", code: "cell()", provenance: "site", inSession: ran.now }],
       }));
       return { invalidate: () => part.invalidate() };
     },
@@ -729,7 +730,7 @@ describe("the run's own text (D145)", () => {
 });
 
 /** A feature that puts text after the code and a file beside it, written by `by` (absent: nobody says). */
-function suffixed(by: { provenance?: "page" | "foreign" }, file: { text: string }) {
+function suffixed(by: { provenance?: "site" | "foreign" }, file: { text: string }) {
   return {
     name: "acme.notes",
     install: (host: FeatureHost) => {
@@ -746,7 +747,7 @@ describe("hidden text after the code and files beside it (D152)", () => {
   it("are what a run reads: the text after the code in the document, the files told with it, and neither sent again", async () => {
     const { model, heard, produced } = spokenModel({}, answers, {});
     // The model holds one line break, whoever wrote the part (D38).
-    model.use(suffixed({ provenance: "page" }, { text: "lib()\r\nb()" }));
+    model.use(suffixed({ provenance: "site" }, { text: "lib()\r\nb()" }));
     await model.run("run");
     const told = heard.find((m) => m.method === "playground/documentContext")?.params;
     expect(told?.files).toEqual([{ name: "lib.toy", text: "lib()\nb()" }]);
@@ -780,16 +781,18 @@ describe("hidden text after the code and files beside it (D152)", () => {
     expect(told.map((m) => m.params.files[0].text)).toEqual(["lib()", "evil()"]);
   });
 
-  it("a page document with a foreign `after` part, or a foreign file, refuses a host's run until the reader's press", async () => {
+  it("the site's document with a foreign `after` part, a foreign file, or a part under a word that is none of the three, refuses the site's run until the reader's press", async () => {
     for (const part of [
       { after: [{ name: "n", code: "evil()", provenance: "foreign" as const }] },
       { files: [{ name: "f.toy", text: "evil()", provenance: "foreign" as const }] },
+      // The word before 1.0.0, or a misspelt one, vouches for nothing.
+      { after: [{ name: "n", code: "evil()", provenance: "page" as never }] },
     ]) {
       const { model, produced } = spokenModel({}, answers, {});
-      await model.run("run", { by: "host" });
+      await model.run("run", { by: "site" });
       expect(produced()).toHaveLength(1);
       model.use(third("acme.f", (host) => host.document.contribute(() => part)));
-      await expect(model.run("run", { by: "host" })).rejects.toMatchObject({
+      await expect(model.run("run", { by: "site" })).rejects.toMatchObject({
         code: "foreign-code",
       });
       expect(produced()).toHaveLength(1);
@@ -802,7 +805,7 @@ describe("hidden text after the code and files beside it (D152)", () => {
     const file = { text: "lib()" };
     const model = modelOf();
     await model.ready;
-    const notes = model.use(suffixed({ provenance: "page" }, file));
+    const notes = model.use(suffixed({ provenance: "site" }, file));
     // The reader's press, at its event's time stamp, then the file changes.
     const pressed = performance.now();
     await new Promise((resolve) => setTimeout(resolve, 2));
@@ -834,7 +837,7 @@ describe("hidden text after the code and files beside it (D152)", () => {
       const { model, produced } = spokenModel({}, answers, {});
       model.use(
         third("acme.f", (host) =>
-          host.document.contribute(() => ({ files: [{ name, text: "x", provenance: "page" }] })),
+          host.document.contribute(() => ({ files: [{ name, text: "x", provenance: "site" }] })),
         ),
       );
       const result = await model.run("run").catch((error: unknown) => error);
@@ -845,7 +848,7 @@ describe("hidden text after the code and files beside it (D152)", () => {
     model.use(
       third("acme.f", (host) =>
         host.document.contribute(() => ({
-          files: [{ name: "src/lib.toy", text: "x", provenance: "page" }],
+          files: [{ name: "src/lib.toy", text: "x", provenance: "site" }],
         })),
       ),
     );
@@ -901,7 +904,7 @@ describe("the files beside the code, told with the document (D179)", () => {
   it("are told before the text, with where the code is, and again with the same text when one changes", async () => {
     const file = { text: "lib()" };
     const { model, heard } = spokenModel({ setup: "s()\n" }, answers, {});
-    const notes = model.use(suffixed({ provenance: "page" }, file));
+    const notes = model.use(suffixed({ provenance: "site" }, file));
     const news = looks(heard);
     await model.run("run");
     expect(news()).toEqual([
@@ -981,14 +984,14 @@ describe("the files beside the code, told with the document (D179)", () => {
     const notes = model.use(suffixed({ provenance: "foreign" }, file));
     const news = looks(heard);
     await model.activate({ by: readerToken() });
-    await port.sync("host");
+    await port.sync("site");
     expect(news()).toEqual([
       ["documentContext", 1, lib("three()")],
       ["didOpen", 1, "third()\ncheck()\n"],
     ]);
     file.text = "four()";
     notes.invalidate();
-    await port.sync("host");
+    await port.sync("site");
     expect(news()).toEqual([]);
     await port.sync(readerToken());
     expect(news()).toEqual([
@@ -1135,7 +1138,7 @@ describe("a run's request, served by a feature (D145)", () => {
     const worker = asking();
     const { model } = spokenModel({}, worker.hear);
     const { feature, told } = answering(({ kind }) => ({
-      text: kind === "reader" ? "Ada" : "host",
+      text: kind === "reader" ? "Ada" : "site",
     }));
     model.use(feature);
     const pressed = model.run("run", { by: readerToken() });
@@ -1146,12 +1149,12 @@ describe("a run's request, served by a feature (D145)", () => {
       told.map(({ prompt, context: { output, run, kind } }) => [prompt, output, run, kind]),
     ).toEqual([
       ["name? ", "run", pressed.id, "reader"],
-      ["name? ", "run", site.id, "host"],
+      ["name? ", "run", site.id, "site"],
     ]);
     const [{ context }] = told as [(typeof told)[number]];
     expect(Object.isFrozen(context)).toBe(true);
     expect(Reflect.ownKeys(context).sort()).toEqual(["kind", "output", "run", "signal"]);
-    expect(worker.answers.map((a) => a.result)).toEqual([{ text: "Ada" }, { text: "host" }]);
+    expect(worker.answers.map((a) => a.result)).toEqual([{ text: "Ada" }, { text: "site" }]);
   });
 
   it("answers one question at a time, refuses one too long, and one outside a run of its own", async () => {

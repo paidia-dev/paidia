@@ -125,12 +125,12 @@ describe("the code of a shared document", () => {
     for (const { bind } of [a, b, c]) bind();
     expect([a.pg.code, b.pg.code, c.pg.code]).toEqual(["x()", "x()", "x()"]);
     // Somebody else's text, but for the page whose own code it is.
-    expect([b.pg.provenance, c.pg.provenance]).toEqual(["foreign", "page"]);
+    expect([b.pg.provenance, c.pg.provenance]).toEqual(["foreign", "site"]);
     expect(Y.encodeStateVector(b.doc)).toEqual(Y.encodeStateVector(a.doc));
 
     const empty = await page();
     empty.bind();
-    expect([empty.pg.code, empty.pg.provenance]).toEqual(["", "page"]);
+    expect([empty.pg.code, empty.pg.provenance]).toEqual(["", "site"]);
     expect(empty.text.toString()).toBe("");
   });
 
@@ -140,7 +140,7 @@ describe("the code of a shared document", () => {
     await meet(a, b);
     a.bind();
     b.bind();
-    a.pg.applyChanges([{ from: 2, to: 2, insert: "1" }], { as: "reader" });
+    a.pg.applyChanges([{ from: 2, to: 2, insert: "1" }], { provenance: "reader" });
     expect([a.pg.code, a.pg.provenance]).toEqual(["x(1)", "reader"]);
     await meet(a, b);
     expect([b.pg.code, b.pg.provenance]).toEqual(["x(1)", "foreign"]);
@@ -178,7 +178,7 @@ describe("the code of a shared document", () => {
               .sort((x, y) => x - y);
             return { from, to, insert };
           };
-          if (by === "reader") pg.applyChanges([place(pg.code)], { as: "reader" });
+          if (by === "reader") pg.applyChanges([place(pg.code)], { provenance: "reader" });
           else if (by === "site") pg.code = applyTextChanges(pg.code, [place(pg.code)]);
           else if (by === "document") {
             const { from, to } = place(text.toString());
@@ -225,7 +225,7 @@ describe("the code of a shared document", () => {
     const unbind = a.bind();
     unbind();
     a.text.insert(0, "their ");
-    a.pg.applyChanges(diffText("x()", "x(1)"), { as: "reader" });
+    a.pg.applyChanges(diffText("x()", "x(1)"), { provenance: "reader" });
     await a.pg.run();
     await Promise.resolve();
     expect([a.pg.code, a.text.toString(), a.map.size]).toEqual(["x(1)", "their x()", 0]);

@@ -10,6 +10,6 @@ export const undoReset: Control = {
   messages: ["undoReset"],
   state: (s, t) => (s.canUndoReset ? { label: t("undoReset") } : { label: "", hidden: true }),
   async press(pg, event) {
-    await pg.undoReset({ by: event ?? "host" });
+    await pg.undoReset({ by: event ?? "site" });
   },
 };

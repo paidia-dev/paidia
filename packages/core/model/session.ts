@@ -775,14 +775,14 @@ export function takeHeadless(me: Parts): HeldDocument | undefined {
 
 export async function activate(me: Parts, options: { by?: By } = {}): Promise<void> {
   // The caller's own `by`: one on `Object.prototype` is no press.
-  const by = own(options).by ?? "host";
+  const by = own(options).by ?? "site";
   me.session.activated = true;
   wantsServer(me);
   await installed(me);
   // A server on the site's remote starts with the press that agrees to check the code there (D125).
   const held = me.session.conn;
   if (held) admitBeside(me, held, by);
-  if (held && holds(me, held, held.admission.reader(by) ? "reader" : "host", by, true)) return;
+  if (held && holds(me, held, held.admission.reader(by) ? "reader" : "site", by, true)) return;
   askServerAgain(me);
   const controller = new AbortController();
   const l = await engineReady(me, START_STEP_MS, controller.signal, "lsp", by).catch((e) => {

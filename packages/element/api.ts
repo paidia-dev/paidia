@@ -347,7 +347,7 @@ export const API: ElementApi[] = [
       m(
         "value",
         "string",
-        "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text, `by: host`); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored.",
+        "The program: what a form submits, as a `<textarea>`'s `value`, each line break `\\n`. Setting it from the page replaces the code (the site's text); the reader's edits are not overwritten by the same text again, and a write of a text the element just reported is ignored.",
       ),
       m(
         "defaultValue",
@@ -504,8 +504,8 @@ export const API: ElementApi[] = [
     events: [
       m(
         "playground-change",
-        '{ changes: Change[]; value: string; by: "reader" | "host" }',
-        "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) are `host`.",
+        '{ changes: Change[]; value: string; by: "site" | "reader" | "foreign" }',
+        "The code changed; `by` is who changed it. A press of Reset, of Undo reset or of the solution's button is the reader's change; `reset()` from your script, a form's reset and `insertText()` are `site`; an edit of a CodeMirror extension that does not show it is the reader's (docs/sandbox.md) is `foreign`.",
       ),
       m(
         "input",

@@ -930,7 +930,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       return;
     }
     model.applyChanges([{ from: 0, to: model.code.length, insert: example.code }], {
-      as: "reader",
+      provenance: "reader",
     });
   }
 
@@ -1015,7 +1015,9 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     if (this.#give("storage") === undefined) return;
     this.#later((model) => {
       if (model.readOnly || state === model.code) return;
-      model.applyChanges([{ from: 0, to: model.code.length, insert: state }], { as: "reader" });
+      model.applyChanges([{ from: 0, to: model.code.length, insert: state }], {
+        provenance: "reader",
+      });
     });
   }
 

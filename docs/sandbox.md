@@ -65,8 +65,8 @@ where its code came from, and the snapshot says it (`provenance`):
 
 | `provenance` | The code is |
 |---|---|
-| `page` | the page's: an attribute, a template, a `<pre>`, `code` set by the site's script |
-| `reader` | the reader's: typed over the page's code, or stored by the reader |
+| `site` | the site's: an attribute, a template, a `<pre>`, `code` set by the site's script |
+| `reader` | the reader's: typed over the site's code, or stored by the reader |
 | `foreign` | from a link, another user, a collaborator, an edit in the editor that does not show it is the reader's, or the framed embed's parent |
 
 A document is as foreign as its most foreign part: the code, the setup, a prelude, or a cell it
@@ -91,8 +91,8 @@ and give a foreign one back with `loadText(text, { provenance: "foreign" })`. Th
 again stays foreign by itself is only a net: the page knows the last 256 that its playgrounds had,
 each whole, as it was given and as it was when other text replaced it; a common indentation and
 empty first and last lines make no difference. The code a playground starts with is always the
-page's. The other way round, a text of your site's own that a link held too, an example say, is
-yours again with `loadText(text, { provenance: "page" })`.
+site's. The other way round, a text of your site's own that a link held too, an example say, is
+yours again with `loadText(text, { provenance: "site" })`.
 
 An editor of your own (`attach(host, { editor })`) says `history` in `onLocalChange` of an undo, a
 redo and any other way it brings earlier text back (a local history, a restored draft, a kill ring);
@@ -107,7 +107,7 @@ any other.
 
 **What counts as the reader's edit** (D192). An edit that a CodeMirror extension of yours makes is the
 reader's in two cases. Any other is text from elsewhere, as `applyChanges()` brings it: the code is
-foreign, and `playground-change` says `by: "host"`.
+foreign, and `playground-change` says `by: "foreign"`.
 
 - It names a `userEvent`, as CodeMirror's typing, completion, search and nearly all its commands do.
 - It is made while the editor handles the reader's own key, press, paste, cut or drop.
@@ -121,7 +121,7 @@ snapshot says `foreign: true` until another run fills it, also in a copy your si
 back. No view of yours, no package's renderer and no link of the package's draws it.
 
 **What counts as the reader's press.** Calls take `by`: the event that caused them (`run(output,
-{ by: event })`), or `"host"` for the site's own call. The strings `"reader"` and `remote: true`
+{ by: event })`), or `"site"` for the site's own call. The strings `"reader"` and `remote: true`
 are gone and throw. An event counts if the browser made it (trusted), it is a click, Enter or
 Space (not repeating, not composing), Mod+Enter, or a `command` from a trusted click, it is
 younger than 5 s, and no other playground used it. A key held down presses nothing: neither its
@@ -156,7 +156,7 @@ name an assistive tool reads for the button, so a reader who presses a labelled 
 tool is refused a document from a link. A control
 the site defined (`defineControl`) names no act: `control()` drops `act` from its state. A click
 in the editor admits nothing. A site's feature is never handed a press: its `beforeRun` and `hold`
-are told the kind of the start (`"reader"`, `"host"`, `"auto"`), not the event. A site's own Run
+are told the kind of the start (`"reader"`, `"site"`, `"auto"`), not the event. A site's own Run
 button names the act and passes its handler's event:
 
 ```html
@@ -167,13 +167,13 @@ button names the act and passes its handler's event:
 button.addEventListener("click", (event) => pg.run(undefined, { by: event }));
 ```
 
-**Your script's `run()` does not run foreign code.** `run()` with `by: "host"` is the host's
+**Your script's `run()` does not run foreign code.** `run()` with `by: "site"` is the site's
 call, not the reader's, and a page that ran it on load would run a stranger's link without anyone
 pressing anything. So it is refused with the error `foreign-code` until the reader has run that
 same text. Code the reader typed runs from your script, and so does code you set yourself, with one
 exception: a text that a playground of the page had from a link, another user or a remote change is
 foreign when you set it again, also if it is your own example. Only a visitor who came by such a
-link sees that. If the text is yours, say so: `loadText(text, { provenance: "page" })`.
+link sees that. If the text is yours, say so: `loadText(text, { provenance: "site" })`.
 
 **No worker sees a foreign document before the press.** The language server too: a foreign
 document gets no diagnostics, hover or completion until the reader presses Run, Activate, Step,
@@ -267,7 +267,7 @@ page itself gets no header and does not change.
 configure({ sandbox: { network: ["https://api.example.com", "wss://api.example.com"] } });
 ```
 
-Your own programs (provenance `page` and `reader`) may then reach exactly these origins and no
+Your own programs (provenance `site` and `reader`) may then reach exactly these origins and no
 others, with `fetch`, `XMLHttpRequest`, `WebSocket` and `EventSource`, from the engine and its
 workers. Everything else stays shut: the frame's policy gains one directive, `connect-src` with
 your list, and the world's `fetch` passes a listed origin to the browser's with
@@ -469,7 +469,7 @@ page's frames, headers and escape table are the same with either value.
 configure({ sandbox: { canvas: "on" } });
 ```
 
-Your own programs (provenance `page` and `reader`, in packages of your own site) may then draw on a
+Your own programs (provenance `site` and `reader`, in packages of your own site) may then draw on a
 canvas for as long as they run: a pendulum, a sort bar by bar, a game. The program stays in its worker,
 which Stop ends. The canvas is in a frame of its own, `sandbox="allow-scripts"` with an opaque origin,
 in which only the framework's code runs. The page checks the size of the canvas (at most 4000 units a

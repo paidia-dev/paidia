@@ -83,7 +83,7 @@ describe("the step controls", () => {
     await stepTo.press?.(pg, event, snap());
     expect(steps).toEqual([
       ["next", { by: event }],
-      ["previous", { by: "host" }],
+      ["previous", { by: "site" }],
       [7, { by: event }],
     ]);
   });
@@ -102,7 +102,7 @@ describe("the step controls", () => {
     expect(steps).toEqual([]);
     arrive();
     await pressed;
-    expect(steps).toEqual([["next", { by: "host" }]]);
+    expect(steps).toEqual([["next", { by: "site" }]]);
   });
 
   it("do nothing on a playground whose package does not step: no feature, no engine", async () => {

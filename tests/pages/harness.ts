@@ -432,8 +432,8 @@ const harness = {
   async wall(id: string, code: string) {
     configure({ base: "/" });
     const why: Why = {
-      by: "host",
-      document: { provenance: "page", since: 0, text: code },
+      by: "site",
+      document: { provenance: "site", since: 0, text: code },
     };
     const conn = await open(id, { uri: (m) => `playground:///wall/main${m.extensions[0] ?? ""}` });
     await conn.start("run", why);

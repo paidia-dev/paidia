@@ -246,7 +246,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
       if (!current || current.text !== doc.text) return false;
       const changes = codeChanges(doc.text, doc.codeStart, edits, doc.codeEnd);
       if (!changes) return false;
-      model.applyChanges(changes, { as: "reader" });
+      model.applyChanges(changes, { provenance: "reader" });
       return true;
     }
 
@@ -466,7 +466,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
     async function applyCodeAction(action: CodeAction): Promise<boolean> {
       if (action.code !== model.code || model.readOnly) return false;
       try {
-        model.applyChanges(action.changes, { as: "reader" });
+        model.applyChanges(action.changes, { provenance: "reader" });
       } catch {
         return false;
       }
@@ -484,7 +484,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
         if (!answer || !session.isCurrent(answer.version)) return false;
         const changes = changesOf(session, answer.edits);
         if (!changes) return false;
-        if (changes.length > 0) model.applyChanges(changes, { as: "reader" });
+        if (changes.length > 0) model.applyChanges(changes, { provenance: "reader" });
         return true;
       });
     }
@@ -498,7 +498,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
         const edits = session.editsFor(answer.edit);
         const changes = edits ? changesOf(session, edits) : null;
         if (!changes) return 0;
-        if (changes.length > 0) model.applyChanges(changes, { as: "reader" });
+        if (changes.length > 0) model.applyChanges(changes, { provenance: "reader" });
         return changes.length;
       });
     }

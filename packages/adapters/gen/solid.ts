@@ -188,8 +188,8 @@ function host(spec: Spec, props: Record<string, any>): JSX.Element {
         if (typeof handler !== "function") return;
         const detail = (event as CustomEvent).detail;
         if (type === "playground-change") {
-          // The page's own write is not an edit to report.
-          if (detail?.by !== "host") {
+          // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
+          if (detail?.by === "reader") {
             given["value"] = detail.value;
             handler(detail.value, detail);
           }

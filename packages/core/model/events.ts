@@ -24,12 +24,12 @@ export interface PlaygroundEvents {
   /**
    * The code changed here: the reader's edit, a Reset, `insertText()` or a fix. Not the site's own
    * write. `by`: `reader` also for what their press of Reset or of the solution's button changed;
-   * `host` also for text from elsewhere that an editor extension put in the code (D192).
+   * `foreign` for text from elsewhere that an editor extension put in the code (D192).
    */
   "playground-change": Readonly<{
     changes: readonly Readonly<TextChange>[];
     code: string;
-    by: "reader" | "host";
+    by: "site" | "reader" | "foreign";
   }>;
   /** An output's items changed. */
   "playground-items": ItemsDetail;

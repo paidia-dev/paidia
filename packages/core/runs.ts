@@ -14,7 +14,7 @@ export function runOutputs<
 
 /** The call behind a question for the reader. */
 export interface AskedBy {
-  /** The reader's event, or `"host"` for the site's own call. */
+  /** The reader's event, or `"site"` for the site's own call. */
   readonly by: unknown;
   /** Does again what was held back, as the reader's press `by`; undefined: the playground's own Run. */
   readonly again?: ((by: Event) => Promise<unknown>) | undefined;

@@ -7,7 +7,7 @@
  * (`embed-messages.ts`).
  *
  * - The code is foreign: it came from the framing page. It runs on the reader's press of Run;
- *   the parent's `run()` is the site's call (`by: "host"`), which the kernel refuses with
+ *   the parent's `run()` is the site's call (`by: "site"`), which the kernel refuses with
  *   `foreign-code` until the reader has pressed Run on that text (D109).
  * - It configures nothing: no remote (`remote="off"`), no base, no sandbox setting. The page
  *   runs at the default, whatever its fragment or a message says.

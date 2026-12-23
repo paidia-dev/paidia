@@ -25,6 +25,6 @@ export const rerunSession: Control = {
   // A run: the press is the reader's for this playground (D115); the others run as the site's.
   state: (s, t) => (s.session?.lost ? { label: t("sessionRerun"), act: "run" } : hidden),
   async press(pg, event) {
-    await (await pg.feature("session")).reset({ rerun: true, by: event ?? "host" });
+    await (await pg.feature("session")).reset({ rerun: true, by: event ?? "site" });
   },
 };

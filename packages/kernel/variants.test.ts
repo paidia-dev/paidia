@@ -75,7 +75,7 @@ const opened = (variant?: "single") =>
 const started = (conn: Connection.Connection) =>
   conn.start("run", {
     by: kernel.readerToken(),
-    document: { provenance: "page", since: 0, text: "a()" },
+    document: { provenance: "site", since: 0, text: "a()" },
   });
 const SITE = { indices: [1], said: 'configure({ variants: {"t":"single"} })' };
 

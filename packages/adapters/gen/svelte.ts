@@ -177,8 +177,8 @@ ${replay}
       return v.event === "playground-change"
         ? `      ${lit(v.event)}: (event) => {
         const detail = event.detail;
-        // The page's own write is not an edit to report.
-        if (detail?.by === "host") return;
+        // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
+        if (detail?.by !== "reader") return;
         applied = detail.value;
         value = detail.value;
         ${handler}?.(detail.value, detail);

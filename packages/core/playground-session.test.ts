@@ -182,7 +182,7 @@ describe("the model on the session, over the echo package", () => {
       name: "acme.after",
       install: (host) => {
         host.document.contribute(() => ({
-          after: [{ name: "check", code: "!hidden", provenance: "page" }],
+          after: [{ name: "check", code: "!hidden", provenance: "site" }],
         }));
       },
     });
@@ -336,7 +336,7 @@ describe("the model's edits from the server", () => {
     pg.addEventListener("playground-change", (e) => changes.push(e.detail.by));
     expect(await (await pg.feature("lsp")).format()).toBe(true);
     expect(pg.code).toBe("LET x = 1");
-    expect(changes).toEqual(["host"]);
+    expect(changes).toEqual(["site"]);
     // An edit in the setup line refuses the whole.
     edits = [
       { range: range(0, 0, 1), newText: "H" },

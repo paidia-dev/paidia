@@ -347,7 +347,9 @@ export function mountPlayground(
     );
   }
   function replaceCode(example: ExampleEntry): void {
-    pg.applyChanges([{ from: 0, to: pg.code.length, insert: example.code }], { as: "reader" });
+    pg.applyChanges([{ from: 0, to: pg.code.length, insert: example.code }], {
+      provenance: "reader",
+    });
   }
   /** The output the regions speak of: of a group, the first that has input fields (D91). */
   function fieldsOf(s: PlaygroundSnapshot): string | undefined {

@@ -251,7 +251,7 @@ export const steps = coreFeature({
       asking?.abort(new DOMException("superseded", "AbortError"));
       const controller = new AbortController();
       asking = controller;
-      const by = options.by ?? "host";
+      const by = options.by ?? "site";
       // The code is as the build published it: the step is answered from its states, and nothing
       // starts (D199). After an edit the engine answers, as for any text.
       const states = core.published() ? await published() : undefined;

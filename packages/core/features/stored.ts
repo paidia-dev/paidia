@@ -329,7 +329,7 @@ export const storage = coreFeature({
     // The reader typed in a field: it is kept like an edit of the code.
     model.addEventListener("playground-input", edited);
     host.document.onCode((change) => {
-      if (change.from === "editor" && change.by !== "remote") edited();
+      if (change.from === "editor" && change.by !== "foreign") edited();
       else pending = false;
     });
     host.onReset(() => {

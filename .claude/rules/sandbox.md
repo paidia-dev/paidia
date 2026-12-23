@@ -222,7 +222,7 @@ of `packages/sandbox/` with its table, D119; `page-origin` and the `level` key a
 - Foreign code (a share link, another user's program, a collaborator's `applyChanges`,
   the framed embed's parent, a package from neither `sources` nor the elements' own directory) runs at the
   default, with no network, in an engine of its own on every page (D115). The model records each
-  playground's provenance (`page`, `reader`, `foreign`), the composed document's most foreign
+  playground's provenance (`site`, `reader`, `foreign`), the composed document's most foreign
   part deciding; foreign is sticky until `reset()` or other text from the site (`code = <same
   text>` keeps it). The site's `run()` of foreign code, and any worker's receipt of it, the
   language server included, wait for a press that names the act (`foreign-code`), with every

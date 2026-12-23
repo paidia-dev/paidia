@@ -110,7 +110,7 @@ export interface EmbedFrame extends EventTarget {
    */
   readonly ready: Promise<void>;
   /**
-   * Runs the code (`by: "host"`), all of it or the `output` named (one id or several), as the
+   * Runs the code (`by: "site"`), all of it or the `output` named (one id or several), as the
    * element's `run(output)`. Refused with `foreign-code` until the reader pressed Run on that text.
    */
   run(output?: string | readonly string[], options?: EmbedCallOptions): Promise<EmbedRunResult>;

@@ -93,7 +93,7 @@ export interface PlaygroundCore extends EventTarget {
   readonly selection: CodeRange;
   /**
    * The code, with `\n` for each line break whatever the text given had (D38): a text set with
-   * `\r\n` reads back with `\n`. Set: the host's write, silent, as `loadText(text)`: a foreign text
+   * `\r\n` reads back with `\n`. Set: the site's write, silent, as `loadText(text)`: a foreign text
    * set again stays foreign, any other is the site's.
    */
   code: string;
@@ -143,20 +143,24 @@ export interface PlaygroundCore extends EventTarget {
   /** The catalogue this playground's package comes from: its renderers, frames and messages. */
   readonly catalog: CatalogView;
   /**
-   * Changes the code in place, as a collaborator's edits do (`foreign`) or as the reader's
-   * (`as: "reader"`). The offsets are into `code` as it reads now: a line break counts as one.
+   * Changes the code in place. `provenance` says whose the edits are: `foreign`, a collaborator's
+   * (the default), or `reader`, made for the reader. The offsets are into `code` as it reads now: a
+   * line break counts as one.
    */
-  applyChanges(changes: readonly TextChange[], options?: { as?: "host" | "reader" }): void;
+  applyChanges(
+    changes: readonly TextChange[],
+    options?: { provenance?: "reader" | "foreign" },
+  ): void;
   /**
-   * Puts `text` in the editor as the site's own: its provenance is `page`, or `foreign` where the
+   * Puts `text` in the editor as the site's own: its provenance is `site`, or `foreign` where the
    * site says the text is not its own (a stranger's program it fetched). Where it says neither, a
    * foreign text that a playground of the page holds or held stays `foreign`: a net for the last
    * 256, as they were given and as they were when other text replaced them. So does a text of the
-   * site's own that a link held too, until the site says `page` of it. A site that keeps texts it read
+   * site's own that a link held too, until the site says `site` of it. A site that keeps texts it read
    * from `code` keeps `provenance` beside each, and says `foreign` here of a foreign one. `code =` is
    * `loadText(text)`.
    */
-  loadText(text: string, options?: { provenance?: "page" | "foreign" }): void;
+  loadText(text: string, options?: { provenance?: "site" | "foreign" }): void;
   insertText(text: string, options?: { at?: "cursor" | "end" }): Promise<boolean>;
   /** Starts the engine and the language server; no output. `by`: the press of an Activate control (D115). */
   activate(options?: { by?: By }): Promise<void>;

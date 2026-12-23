@@ -103,27 +103,27 @@ function marked(part: DocumentPart, more: Omit<DocumentContribution, "before"> =
 
 describe("the autorun feature", () => {
   it("counts a part before the code that says nobody wrote it as foreign: such a document never runs by itself (D123)", async () => {
-    marked({ name: "page's", code: "p", provenance: "page" });
+    marked({ name: "page's", code: "p", provenance: "site" });
     const later = marked({ name: "unsaid", code: "q" });
     await enlisted(2);
     // The texts whole: a stranger can make another with the short hash of the page's.
     later.code = "b";
     expect(fakes.enlisted.map((entry) => entry.facts())).toEqual([
-      { text: "a", original: "a", provenances: ["page", "page"] },
-      { text: "b", original: "a", provenances: ["foreign", "page"] },
+      { text: "a", original: "a", provenances: ["site", "site"] },
+      { text: "b", original: "a", provenances: ["foreign", "site"] },
     ]);
   });
 
   it("counts the text after the code and the files beside it too (D152)", async () => {
-    const page = { name: "page's", code: "p", provenance: "page" } as const;
+    const page = { name: "page's", code: "p", provenance: "site" } as const;
     marked(page, { after: [{ name: "unsaid", code: "check()" }] });
-    marked(page, { files: [{ name: "lib.toy", text: "lib()", provenance: "page" }] });
+    marked(page, { files: [{ name: "lib.toy", text: "lib()", provenance: "site" }] });
     marked(page, { files: [{ name: "lib.toy", text: "evil()", provenance: "foreign" }] });
     await enlisted(3);
     expect(fakes.enlisted.map((entry) => entry.facts().provenances)).toEqual([
-      ["page", "foreign", "page"],
-      ["page", "page", "page"],
-      ["page", "foreign", "page"],
+      ["site", "foreign", "site"],
+      ["site", "site", "site"],
+      ["site", "foreign", "site"],
     ]);
   });
 });
@@ -147,7 +147,7 @@ describe("the autorun's run, over a real worker", () => {
       autorun: { near: {} as Element, code },
     });
     models.push(model);
-    let provenance: FilePart["provenance"] = "page";
+    let provenance: FilePart["provenance"] = "site";
     model.use({
       name: "acme.file",
       install: (host) => {

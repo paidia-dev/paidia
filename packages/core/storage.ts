@@ -14,7 +14,7 @@
  */
 
 /**
- * Who wrote the code a playground holds (D105): `page` (the site: an attribute,
+ * Who wrote the code a playground holds (D105): `site` (an attribute,
  * a template, a `<pre>`, the `code` its script set), `reader` (typed over it, or
  * kept from the reader's own earlier edits) or `foreign` (a share link, another
  * user's stored program, a collaborator's change, the framed embed's page
@@ -22,7 +22,7 @@
  * too, until `reset()` or other text from the site; the site's own `run()` of it
  * waits for the reader (D115).
  */
-export type Provenance = "page" | "reader" | "foreign";
+export type Provenance = "site" | "reader" | "foreign";
 
 /**
  * What a stored entry keeps beside its code: the reader's `input`, `meta` and `provenance`, read by

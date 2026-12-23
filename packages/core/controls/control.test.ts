@@ -253,7 +253,7 @@ describe("the built-in definitions", () => {
     const event = new Event("click");
     await control(pg, "undo-reset").press(event);
     expect(calls).toEqual([
-      ["reset", { by: "host" }],
+      ["reset", { by: "site" }],
       ["undoReset", { by: event }],
     ]);
   });
@@ -560,7 +560,7 @@ describe("control(pg, name)", () => {
     const { pg, calls } = fakePlayground({ snapshot: snap({ declared: [] }) });
     expect(control(pg, "run").state(t).act).toBe("activate");
     await control(pg, "run").press();
-    expect(calls).toEqual([["activate", { by: "host" }]]);
+    expect(calls).toEqual([["activate", { by: "site" }]]);
   });
 
   test("presses do what the control does, as the reader's", async () => {

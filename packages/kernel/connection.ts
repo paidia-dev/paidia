@@ -574,11 +574,11 @@ function connect(
     return { ...d, context: [...named, ...keys.filter((key) => !named.includes(key))] };
   };
 
-  /** Whether `why` is an autorun of the page's text its run was admitted with (`autorunTexts`). */
+  /** Whether `why` is an autorun of the site's text its run was admitted with (`autorunTexts`). */
   const autorunOwn = (why: Why): boolean => {
     if (foreignPackage || !isAutorun(why.by)) return false;
     const d = why.document;
-    return d.provenance === "page" && autorunTexts.get(why.by) === d.text;
+    return d.provenance === "site" && autorunTexts.get(why.by) === d.text;
   };
 
   /** Whether a worker of `roles` runs on the site's remote, now or at the next start. */

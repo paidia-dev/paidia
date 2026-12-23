@@ -109,8 +109,8 @@ function classOf(e: ElementModel): string {
       handlers.push(`  /** The element's \`playground-change\`: the model first, then the output. */
   protected changed(event: Event): void {
     const detail = (event as CustomEvent<${v.detail}>).detail;
-    // The page's own write is not an edit to report.
-    if (detail.by === "host") return;
+    // Only the reader's edits: not the site's own writes, nor text from elsewhere (D192).
+    if (detail.by !== "reader") return;
     this.applied = detail.value;
     this.value.set(detail.value);
     this.edited.emit(detail);

@@ -51,7 +51,7 @@ const CASES: Record<EmbedType, { good: object[]; wrong: object[] }> = {
       { type: "setCode", id: 2 },
       { type: "setCode", id: 2, code: 1 },
       { type: "setCode", id: 2, code: "x".repeat(MAX_CODE + 1) },
-      { type: "setCode", id: 2, code: "x", provenance: "page" },
+      { type: "setCode", id: 2, code: "x", provenance: "site" },
     ],
   },
   getCode: {

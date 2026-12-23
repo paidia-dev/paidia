@@ -363,7 +363,7 @@ function isLiveOutput(me: Parts, id: string): boolean {
 export function holds(
   me: Parts,
   conn: Connection,
-  kind: "reader" | "host" | "auto",
+  kind: "reader" | "site" | "auto",
   by: By | "auto",
   check = false,
   again?: AskedBy["again"],
@@ -563,7 +563,7 @@ export function run(me: Parts, outputs?: string | readonly string[], given: RunO
     );
   const run: RunInfo = {
     id: `run-${++nextRun}`,
-    by: "host",
+    by: "site",
     trigger: "run",
   };
   const serial = ++me.outputs.serial;
@@ -611,7 +611,7 @@ async function runMany(
   await installed(me);
   const conn = me.session.placing ? await placed(me) : (me.session.conn as Connection);
   // Foreign code waits for the reader's own Run (D105): the kernel refuses, before anything starts.
-  const by = options.by ?? "host";
+  const by = options.by ?? "site";
   try {
     conn.admission.admit(makeWhy(me, by));
     admitBeside(me, conn, by, true);
@@ -619,7 +619,7 @@ async function runMany(
     refused(me, conn, run, wanted, by, error);
     throw error;
   }
-  run.by = conn.admission.reader(by) ? "reader" : "host";
+  run.by = conn.admission.reader(by) ? "reader" : "site";
   // The reader's agreement to send the code to the site's remote (D93, D115): only a press through
   // an element that names its host carries it. A press without it is held back, and the view asks.
   const again = wanted === undefined ? undefined : (by: Event) => me.model.run(wanted, { by });
@@ -735,7 +735,7 @@ async function produce(
   if (joined) throw joined;
   const info: RunInfo = extra.run ?? {
     id: `run-${++nextRun}`,
-    by: by === "auto" ? "auto" : l.admission.reader(by) ? "reader" : "host",
+    by: by === "auto" ? "auto" : l.admission.reader(by) ? "reader" : "site",
     trigger: kind,
     ...(extra.action ? { action: { id: extra.action.id, item: extra.action.item } } : {}),
   };
@@ -850,7 +850,7 @@ async function produce(
     if (signal.aborted) throw signal.reason ?? new DOMException("", "AbortError");
     // The kernel sends a foreign document to a foreign engine alone (D109 row 7), so the engine
     // the run goes to says whose code gives its items, whatever the document is when they come.
-    foreign = conn.package.provenance === "foreign" || !conn.suits("page");
+    foreign = conn.package.provenance === "foreign" || !conn.suits("site");
     const print = (items: readonly Item[]) => {
       if (printed.length === 0) queueMicrotask(tell);
       for (const item of items) printed.push(item);
@@ -1072,7 +1072,7 @@ export function act(
   args?: unknown,
   options: { by?: By } = {},
 ): Promise<RunResult> {
-  const by = own(options).by ?? "host";
+  const by = own(options).by ?? "site";
   const o = me.outputs.outs.get(output);
   if (!o || o.seeded || !o.run || staleness(me, o))
     return Promise.reject(
@@ -1085,7 +1085,7 @@ export function act(
   const conn = me.session.conn;
   const run: RunInfo = {
     id: `run-${++nextRun}`,
-    by: conn?.admission.reader(by) ? "reader" : "host",
+    by: conn?.admission.reader(by) ? "reader" : "site",
     trigger: "demand",
     action: { id: action, item },
   };

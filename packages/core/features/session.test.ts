@@ -492,7 +492,7 @@ describe("a session and who wrote the code (D98, D145)", () => {
     await b.model.ready;
     expect(await said(b.model)).toBe("session nb: run 1\na: undefined");
     // Back on the page's engine, it is in the session again before it runs.
-    a.model.loadText("use a", { provenance: "page" });
+    a.model.loadText("use a", { provenance: "site" });
     await vi.waitFor(() => expect(state(a.model)).toEqual({ name: "nb", runs: 1, edited: false }));
     expect(await said(a.model)).toBe("session nb: run 2\na: undefined");
     expect(state(b.model)).toMatchObject({ runs: 2, run: 1 });

@@ -25,6 +25,6 @@ export const check: Control = {
   async press(pg, event) {
     await pg.ready;
     const ids = pg.outputs.filter((o) => o.tests).map((o) => o.id);
-    if (pg.tests && ids.length > 0) await pg.run(ids, { by: event ?? "host" });
+    if (pg.tests && ids.length > 0) await pg.run(ids, { by: event ?? "site" });
   },
 };

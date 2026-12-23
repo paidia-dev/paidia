@@ -147,7 +147,7 @@ function bindCode(playground: PlaygroundCore, text: SharedText, signal: AbortSig
   };
 
   // No share link and no stored program takes the code's place from here on. An empty text is nobody's.
-  if (text.toString() === "") playground.loadText("", { provenance: "page" });
+  if (text.toString() === "") playground.loadText("", { provenance: "site" });
   pull();
   shared.observe((event) => pull(textChanges(event.delta)), signal);
   playground.addEventListener(

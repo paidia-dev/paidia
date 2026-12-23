@@ -91,7 +91,7 @@ export interface RunInfo {
   /** Unique: one per `run()` call or reader's action. */
   id: string;
   /** A button or key; `run()`; an edit or a view that opened. */
-  by: "reader" | "host" | "auto";
+  by: "reader" | "site" | "auto";
   /** The protocol's word. */
   trigger: "run" | "change" | "demand";
   /** An item's button. */

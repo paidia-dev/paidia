@@ -3,7 +3,7 @@
  * It runs inside `Connection.start`, `sync`, `produce` and `action` (`connection.ts`), so a
  * model that forgets cannot skip it.
  *
- * A document that is page or reader text needs nothing: the site's call (`by: "host"`) runs
+ * A document that is the site's or the reader's needs nothing: the site's call (`by: "site"`) runs
  * it. A **foreign** document (a share link, another user, a remote change, a foreign cell it
  * builds on: the composed document's most foreign part decides) reaches no worker before the
  * reader's press admits it:
@@ -25,7 +25,7 @@
  *
  * An autorun (D123) is neither: the autorun switch's page side asks the kernel for a token (a
  * `PageHost` call, `mintAutorun`), and the kernel admits it only while `sandbox.autorun` is
- * `"marked"` and only for a document the page wrote whole (provenance `page`): never the
+ * `"marked"` and only for a document the site wrote whole (provenance `site`): never the
  * reader's edit, never foreign text, never a foreign package's page code (the connection refuses
  * it there, D109 row 4). It is not a press and admits nothing foreign.
  */
@@ -34,8 +34,8 @@ import { PlaygroundError } from "../protocol/index.ts";
 import { sandboxSettings } from "./config.ts";
 import { eventOf, inspect, type Act, type Press } from "./reader.ts";
 
-/** Who asks: an event the reader caused, or the site's script (`"host"`); a token stands for the reader under Node. */
-export type By = Event | { readonly nativeEvent: Event } | "host" | ReaderToken | AutorunToken;
+/** Who asks: an event the reader caused, or the site's script (`"site"`); a token stands for the reader under Node. */
+export type By = Event | { readonly nativeEvent: Event } | "site" | ReaderToken | AutorunToken;
 
 /** A stand-in for the reader in tests under Node (`node.ts`); refused where `document` exists. */
 export interface ReaderToken {
@@ -60,8 +60,8 @@ export function mintAutorun(): AutorunToken {
 export const isAutorun = (by: unknown): by is AutorunToken =>
   typeof by === "object" && by !== null && autoruns.has(by);
 
-/** Who wrote a text (D105): the page, the reader, or someone else (a share link, another user, a remote change). */
-export type Provenance = "page" | "reader" | "foreign";
+/** Who wrote a text (D105): the site, the reader, or someone else (a share link, another user, a remote change). */
+export type Provenance = "site" | "reader" | "foreign";
 
 /** The document an act concerns, as the model composed it. */
 export interface WhyDocument {
@@ -236,7 +236,7 @@ const refusal = (cls: Class) => {
         ];
   return new PlaygroundError(
     "foreign-code",
-    `${what}: the code, or a cell it builds on, came from a share link, another user or a remote change, or the site set such a text again, and the reader has not ${press}; it ${does}. A text of the site's own that a link held too: loadText(text, { provenance: "page" }) says it is the site's`,
+    `${what}: the code, or a cell it builds on, came from a share link, another user or a remote change, or the site set such a text again, and the reader has not ${press}; it ${does}. A text of the site's own that a link held too: loadText(text, { provenance: "site" }) says it is the site's`,
   );
 };
 
@@ -274,10 +274,10 @@ export class Admission {
    */
   press(by: By): Press | undefined {
     if (isToken(by)) return PRESSES[tokens.get(by) ?? "none"];
-    if (by === "host") return undefined;
+    if (by === "site") return undefined;
     if (typeof by === "string")
       throw new TypeError(
-        `by: ${JSON.stringify(by)} is gone: pass the event that caused the call (run(output, { by: event })), or "host" for the site's own call`,
+        `by: ${JSON.stringify(by)} is gone: pass the event that caused the call (run(output, { by: event })), or "site" for the site's own call`,
       );
     const event = eventOf(by);
     if (!event) return undefined;
@@ -309,10 +309,10 @@ export class Admission {
   admit(cls: Class, why: Why, text: string = why.document.text, foreignText = false): void {
     const d = why.document;
     if (isAutorun(why.by)) {
-      if (sandboxSettings().autorun !== "marked" || d.provenance !== "page")
+      if (sandboxSettings().autorun !== "marked" || d.provenance !== "site")
         throw new PlaygroundError(
           "foreign-code",
-          "autorun was refused: it runs only the page's own text, and only where the site has not turned autorun off",
+          "autorun was refused: it runs only the site's own text, and only where the site has not turned autorun off",
         );
       return;
     }

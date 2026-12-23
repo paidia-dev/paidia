@@ -94,7 +94,7 @@ export function mountItems(
     live: (item) => live && !!output() && !!item.id,
     act: (item, action, args, event) =>
       void props.playground
-        ?.act(output() as string, item.id as string, action, args, { by: event ?? "host" })
+        ?.act(output() as string, item.id as string, action, args, { by: event ?? "site" })
         .catch(() => {}),
   };
   const items = keyedList<Item>(

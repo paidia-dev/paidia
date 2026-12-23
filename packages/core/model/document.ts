@@ -79,10 +79,10 @@ export class DocumentState {
   // The page's cells: this one is found by its id, and what it builds on is the `cells` feature's (D92, D117).
   offCell: (() => void) | undefined;
   declared: (PlaygroundCore | string)[];
-  /** The host wrote the code: a stored or shared program never replaces it. */
+  /** The site's script wrote the code: a stored or shared program never replaces it. */
   hostOwned = false;
   /** Who wrote the code (D105). */
-  provenance: Provenance = "page";
+  provenance: Provenance = "site";
   /** Other text took a foreign one's place: an editor's undo may bring it back (`historyMoved`). */
   replacedForeign = false;
   /** Names the writer of this playground's remote changes to `foreignTexts`. */
@@ -100,9 +100,9 @@ export class DocumentState {
   made: { readonly changes: readonly TextChange[]; readonly code: string } | undefined;
   /** Stored or shared code is looked up: the editor waits for it. */
   loaded!: Promise<void>;
-  nextBy: "host" | undefined;
+  nextBy: "site" | undefined;
   /** Who sets the code whole through the editor now (`setCode`): the editor's report is their change. */
-  setBy: "host" | "remote" | undefined;
+  setBy: "site" | "foreign" | undefined;
   readonly codeListeners = new Set<(change: CodeChange) => void>();
   readonly contributions = new Set<() => DocumentContribution | undefined>();
   /** An editor takes what the contributions give a moment after it last changed (`prefixSoon`). */
@@ -126,8 +126,8 @@ export class DocumentState {
 
 /**
  * The composed document's provenance: its most foreign part, `foreign` before `reader` before
- * `page` (D109 row 8, D115). The cells it builds on, the text after the code and the files
- * beside it count (D152), so a page cell that builds on a link's code runs where that code does,
+ * `site` (D109 row 8, D115). The cells it builds on, the text after the code and the files
+ * beside it count (D152), so a cell of the site's that builds on a link's code runs where that code does,
  * and a file the reader changed makes the document theirs, which no autorun runs (D123).
  */
 export function trust(me: Parts): Provenance {
@@ -145,10 +145,11 @@ function trustOf(me: Parts, parts: Contributions): Provenance {
   let trust = me.document.provenance;
   if (trust === "foreign") return "foreign";
   for (const part of partsOf(parts)) {
-    // A part that does not say who wrote it is foreign (D117).
-    const by = part.provenance ?? "foreign";
-    if (by === "foreign") return "foreign";
+    // A part is foreign unless it says `site` or `reader` (D117): no word, an old one or a
+    // misspelt one vouches for nothing.
+    const by = part.provenance;
     if (by === "reader") trust = "reader";
+    else if (by !== "site") return "foreign";
   }
   return trust;
 }
@@ -234,7 +235,7 @@ export function historyMoved(me: Parts): void {
 }
 
 /** Who may have written a text, the least trusted last. */
-const TRUST: readonly Provenance[] = ["page", "reader", "foreign"];
+const TRUST: readonly Provenance[] = ["site", "reader", "foreign"];
 
 /**
  * Makes `given`, which `stated` wrote, the code: a load, by the site or from a store or a link, and
@@ -249,7 +250,7 @@ const TRUST: readonly Provenance[] = ["page", "reader", "foreign"];
  */
 export function load(
   me: Parts,
-  by: "host" | "remote",
+  by: "site" | "foreign",
   given: string,
   stated: Provenance | undefined,
   write?: (editor: EditorAdapter) => void,
@@ -259,7 +260,7 @@ export function load(
   const was = me.document.provenance;
   resetStands(me);
   if (was === "foreign") foreignTexts.add(me.model.code);
-  const provenance = stated ?? (foreignTexts.has(next) ? "foreign" : "page");
+  const provenance = stated ?? (foreignTexts.has(next) ? "foreign" : "site");
   // Before the write: the editor may hold the text another way.
   if (provenance === "foreign") foreignTexts.add(next);
   else if (said) foreignTexts.delete(next);
@@ -288,9 +289,9 @@ function replaceCode(
   by: By | undefined,
 ): void {
   const was = me.model.code;
-  me.document.nextBy = isReaderPress(by) ? undefined : "host";
+  me.document.nextBy = isReaderPress(by) ? undefined : "site";
   try {
-    load(me, "host", text, provenance, (editor) => editor.setText(text), said);
+    load(me, "site", text, provenance, (editor) => editor.setText(text), said);
     // With no editor to report it.
     const now = me.model.code;
     if (!me.attach.editor && now !== was) {
@@ -304,7 +305,7 @@ function replaceCode(
 
 /** Makes the site's own text the code, for `reset()`: the site says that it wrote it. */
 export function resetCode(me: Parts, by?: By): void {
-  replaceCode(me, me.document.original, "page", true, by);
+  replaceCode(me, me.document.original, "site", true, by);
 }
 
 /**
@@ -346,27 +347,27 @@ export function replaceForReader(
 export function loadText(
   me: Parts,
   text: string,
-  options: { provenance?: "page" | "foreign" } = {},
+  options: { provenance?: "site" | "foreign" } = {},
 ): void {
   const next = String(text);
   const as = own(options).provenance;
-  if (as !== undefined && as !== "page" && as !== "foreign")
+  if (as !== undefined && as !== "site" && as !== "foreign")
     throw new TypeError(
-      `loadText(text, { provenance }): "page" or "foreign", not ${JSON.stringify(as)}`,
+      `loadText(text, { provenance }): "site" or "foreign", not ${JSON.stringify(as)}`,
     );
   me.document.hostOwned = true;
-  load(me, "host", next, as);
+  load(me, "site", next, as);
 }
 
 /**
- * Makes `next` the code, set by `by` (`host`: the site; `remote`: a link, a store, a
+ * Makes `next` the code, set by `by` (`site`, or `foreign`: a link, a store, a
  * collaborator). With an editor, `write` puts it there (by default as a remote change) and the
  * editor's report tells the code's listeners; without one, the model does. Either way they hear
  * it once, from the model.
  */
 export function setCode(
   me: Parts,
-  by: "host" | "remote",
+  by: "site" | "foreign",
   next: string,
   write: (editor: EditorAdapter) => void = (editor) =>
     editor.applyRemote(diffText(editor.text(), next)),
@@ -581,7 +582,7 @@ export function prefixNow(me: Parts): void {
 }
 
 /** The code changed with no editor to report it: a call of the site's, or a remote source's. */
-function documentChanged(me: Parts, by: "host" | "remote"): void {
+function documentChanged(me: Parts, by: "site" | "foreign"): void {
   codeIs(me, me.document.code, by, "model", me.document.made?.changes);
   touched(me);
   void syncHeadless(me).catch(() => {});
@@ -590,22 +591,27 @@ function documentChanged(me: Parts, by: "host" | "remote"): void {
 export function applyChanges(
   me: Parts,
   given: readonly TextChange[],
-  options: { as?: "host" | "reader" } = {},
+  options: { provenance?: "reader" | "foreign" } = {},
 ): void {
+  // The caller's own key: one on `Object.prototype` makes no collaborator's change the reader's.
+  const { provenance = "foreign" } = own(options);
+  if (provenance !== "reader" && provenance !== "foreign")
+    throw new TypeError(
+      `applyChanges(changes, { provenance }): "reader" or "foreign", not ${JSON.stringify(provenance)}`,
+    );
   const changes = lineFeedChanges(me.model.code, given);
-  // The caller's own key: an `as` on `Object.prototype` makes no collaborator's change the reader's.
-  if (own(options).as === "reader") {
+  if (provenance === "reader") {
     // A server's edit or the site's call for the reader: not typing, so no admission follows it.
     readerWrote(me);
     me.session.conn?.admission.dropCarry();
-    me.document.nextBy = "host";
+    me.document.nextBy = "site";
     if (me.attach.editor) me.attach.editor.applyLocal(changes);
     else {
       // What the editor's change would do, but the live outputs, which follow the editor alone:
       // the event, the document and its time, the code's listeners, the snapshot, and the
       // language server, which the editor's session would tell.
       const code = applyTextChanges(me.document.code, changes);
-      localChange(me, changes, code, "host");
+      localChange(me, changes, code, "site");
       codeChanged(me, code, false);
       touched(me);
       void syncHeadless(me).catch(() => {});
@@ -618,7 +624,7 @@ export function applyChanges(
   if (changes.length > 0) othersWrote(me, next);
   // Told with the change, whether an editor reports it or not (`CodeChange.changes`).
   me.document.made = { changes, code: next };
-  setCode(me, "remote", next, (editor) => editor.applyRemote(changes));
+  setCode(me, "foreign", next, (editor) => editor.applyRemote(changes));
   me.document.made = undefined;
 }
 
@@ -628,7 +634,7 @@ export async function insertText(
   options: { at?: "cursor" | "end" } = {},
 ): Promise<boolean> {
   const editor = await needEditor(me);
-  me.document.nextBy = "host";
+  me.document.nextBy = "site";
   try {
     return editor.insert(lineFeeds(String(text)), own(options).at ?? "end");
   } finally {
@@ -636,12 +642,12 @@ export async function insertText(
   }
 }
 
-/** Tells the page of a change that is not its own write: the reader's, `insertText()`'s, text from elsewhere. */
+/** Tells the page of a change that `code =` or `applyChanges()` did not make: the reader's, `insertText()`'s, text from elsewhere. */
 export function localChange(
   me: Parts,
   changes: TextChange[],
   code: string,
-  by: "reader" | "host",
+  by: CodeChange["by"],
 ): void {
   // Frozen, the changes copied: a listener on the model (a feature's) runs before the element
   // reads the event, and must not rewrite who made the change or what the code is.
@@ -668,7 +674,7 @@ function madeFrom(code: string, changes: readonly TextChange[]): string | undefi
  * listeners (`touched`) once what follows an edit has started (`followEdit`, `./outputs.ts`).
  * `remote`: not the reader's edit: a write of the model's, the prefix's, which leaves the code, or
  * text from elsewhere, which an extension of the site's or the site's own editor put there (D192).
- * The page hears of that one, as of what `insertText()` writes: a value it bound to the code follows.
+ * The page hears of that one as `foreign`: a value it bound to the code can follow.
  */
 export function codeChanged(me: Parts, code: string, remote: boolean): void {
   const was = me.document.code;
@@ -680,17 +686,17 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   // The edits, only if they are the whole way from the code told last to this one.
   const edits =
     made?.code === code && madeFrom(was, made.changes) === code ? made.changes : undefined;
-  const typed = me.document.lastTyped && me.document.nextBy !== "host";
+  const typed = me.document.lastTyped && me.document.nextBy !== "site";
   me.document.lastTyped = false;
   const { before, after } = trackText(me);
   const set = me.document.setBy;
   if (set !== undefined || remote) {
     // The code set whole (`setCode`): its listeners hear it once, as the setter's, with the edits of
     // a collaborator's change.
-    const told = elsewhere ? diffText(was, code) : set === "remote" ? edits : undefined;
-    if (code !== was) codeIs(me, code, set ?? "remote", "model", told);
+    const told = elsewhere ? diffText(was, code) : set === "foreign" ? edits : undefined;
+    if (code !== was) codeIs(me, code, set ?? "foreign", "model", told);
     if (elsewhere) {
-      localChange(me, diffText(was, code), code, "host");
+      localChange(me, diffText(was, code), code, "foreign");
       me.document.made = undefined;
     }
     return;
@@ -706,15 +712,15 @@ export function codeChanged(me: Parts, code: string, remote: boolean): void {
   const { replacedForeign, original } = me.document;
   if (!typed && (replacedForeign || code !== original) && foreignTexts.has(code))
     provenanceIs(me, "foreign");
-  else if (me.document.nextBy !== "host") readerWrote(me);
+  else if (me.document.nextBy !== "site") readerWrote(me);
   if (typed) me.session.conn?.admission.carry(before, after);
   else me.session.conn?.admission.dropCarry();
-  codeIs(me, code, me.document.nextBy === "host" ? "host" : "reader", "editor", edits);
+  codeIs(me, code, me.document.nextBy === "site" ? "site" : "reader", "editor", edits);
 }
 
 /**
  * Looks up the code the page's share link and the store hold (the `share` and `storage`
- * features) and takes it unless the host wrote or the reader edited; `force`: only the store
+ * features) and takes it unless the site wrote or the reader edited; `force`: only the store
  * is asked, and what it holds replaces the code whatever happened. True if there was some.
  * A read-only playground takes none: its code is the site's text (D117).
  */
@@ -744,7 +750,7 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
   if (!force && (me.document.hostOwned || me.document.edited)) return true;
   // What the sources gave is the code now: the reader has not edited it yet.
   me.document.edited = false;
-  load(me, "remote", found.text, found.provenance);
+  load(me, "foreign", found.text, found.provenance);
   // The reader's input that came with it (D91).
   me.model.installed("input")?.take(found.input);
   touched(me);
@@ -752,7 +758,7 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
 }
 
 /**
- * Makes `text` the code, as the page's own: what a storage key starts with when nothing is kept
+ * Makes `text` the code, as the site's own: what a storage key starts with when nothing is kept
  * under it. The site did not write it, so a stored program may still replace it. A read-only
  * playground ignores it, as it does the store.
  */
@@ -762,7 +768,7 @@ export function fallbackText(me: Parts, text: string): void {
     return;
   }
   me.document.edited = false;
-  load(me, "host", text, "page");
+  load(me, "site", text, "site");
   touched(me);
 }
 
@@ -783,7 +789,7 @@ function ignored(me: Parts): void {
 export function makeWhy(me: Parts, by: By | "auto", context?: readonly string[]): Why {
   return {
     // An output that follows the code is the site's own call: it runs what the reader admitted.
-    by: by === "auto" ? "host" : by,
+    by: by === "auto" ? "site" : by,
     get document(): WhyDocument {
       return whyDocument(me, context);
     },

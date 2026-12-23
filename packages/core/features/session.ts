@@ -348,7 +348,7 @@ export const session = coreFeature<SessionApi>({
         const member = c === cell ? undefined : env.members.get(c);
         if (!member) continue;
         if (!env.lost && member.run !== undefined && member.hash === member.now()) continue;
-        const result = await member.model.run(sessionOutputs(member.model), { by: "host" });
+        const result = await member.model.run(sessionOutputs(member.model), { by: "site" });
         for (const output of Object.values(result.outputs)) {
           const { error } = output;
           if ((output.status === "timeout" || output.status === "failed") && error)
@@ -382,7 +382,7 @@ export const session = coreFeature<SessionApi>({
           for (const member of order.filter((m) => m.current()))
             await member.model
               .run(sessionOutputs(member.model), {
-                by: member === me ? (options.by ?? "host") : "host",
+                by: member === me ? (options.by ?? "site") : "site",
               })
               .catch(() => {});
       },

@@ -343,7 +343,7 @@ export class Model extends EventTarget {
     this.loadText(value);
   }
 
-  loadText(text: string, options: { provenance?: "page" | "foreign" } = {}): void {
+  loadText(text: string, options: { provenance?: "site" | "foreign" } = {}): void {
     loadText(this.#m, text, options);
   }
 
@@ -418,7 +418,10 @@ export class Model extends EventTarget {
     touched(this.#m);
   }
 
-  applyChanges(changes: readonly TextChange[], options: { as?: "host" | "reader" } = {}): void {
+  applyChanges(
+    changes: readonly TextChange[],
+    options: { provenance?: "reader" | "foreign" } = {},
+  ): void {
     applyChanges(this.#m, changes, options);
   }
 

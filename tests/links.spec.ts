@@ -220,15 +220,15 @@ test("diagnostics and a table's rows link to their ranges, and the editor marks 
 });
 
 type Links = HTMLElement & {
-  ready: Promise<{ loadText(text: string, options?: { provenance: "page" | "foreign" }): void }>;
+  ready: Promise<{ loadText(text: string, options?: { provenance: "site" | "foreign" }): void }>;
 };
 
 /** Loads `text` as the site does, and presses Run. */
-async function runText(el: Locator, text: string, provenance: "page" | "foreign" = "page") {
+async function runText(el: Locator, text: string, provenance: "site" | "foreign" = "site") {
   await load(el, text, provenance);
   await el.locator(".pg-run").click();
 }
-const load = (el: Locator, text: string, provenance: "page" | "foreign" = "page") =>
+const load = (el: Locator, text: string, provenance: "site" | "foreign" = "site") =>
   el.evaluate(async (e, [t, by]) => (await (e as Links).ready).loadText(t, { provenance: by }), [
     text,
     provenance,
@@ -307,7 +307,7 @@ test("a run's problems are the editor's, and a code is a link under the one rule
   await runText(el, "one\nzwei", "foreign");
   await expect(underlined).toHaveText("zwei");
   await expect(codes).toHaveText("L2");
-  for (const provenance of ["foreign", "page"] as const) {
+  for (const provenance of ["foreign", "site"] as const) {
     await load(el, "one\nzwei", provenance);
     // The editor's part is made again for the new rung, and asks again whose the problem is.
     await el.evaluate((e) => e.setAttribute("editor", "full"));

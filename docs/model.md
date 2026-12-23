@@ -109,7 +109,8 @@ its comment (D117).
 
 A site's feature may add text after the reader's code, which a run and the language server read
 and the editor does not show, and files beside it, told with the document
-(`host.document.contribute(() => ({ after, files }))`); a part that does not say who wrote it is
+(`host.document.contribute(() => ({ after, files }))`); a part that does not say that the site or
+the reader wrote it (`provenance: "site"`, `"reader"`) is
 foreign, and a foreign one needs the reader's press as foreign code does. An editor part's `lines`
 marks, numbers, hides and describes lines on the `plain` and `none` rungs (`CodeLines`); a page with its own
 static code hands its lines to `attach(host, { lines })`. A feature's snapshot keys are typed by

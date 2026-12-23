@@ -110,7 +110,7 @@ describe("a site's augmentation of `@paidia/core`", () => {
   it("the names a site's feature writes are the entry's", () => {
     expectTypeOf<core.By>().toEqualTypeOf<By>();
     expectTypeOf<core.Deferred>().toEqualTypeOf<Deferred>();
-    expectTypeOf<core.Provenance>().toEqualTypeOf<"page" | "reader" | "foreign">();
+    expectTypeOf<core.Provenance>().toEqualTypeOf<"site" | "reader" | "foreign">();
     expectTypeOf<core.RangeInput>().not.toBeAny();
     expectTypeOf<core.Handler<string, number>>().not.toBeAny();
     expectTypeOf<core.CodeRange>().not.toBeAny();
@@ -303,10 +303,10 @@ describe("a feature's host, by concern", () => {
         host.document.onCode((change) => expectTypeOf(change.code).toBeString());
         expectTypeOf(host.document.composed()).toEqualTypeOf<ComposedDocument>();
         expectTypeOf(host.document.composed().provenance).toEqualTypeOf<
-          "page" | "reader" | "foreign"
+          "site" | "reader" | "foreign"
         >();
         return host.document.contribute(() => ({
-          before: [{ name: "prelude", code: "let x = 1", provenance: "page" }],
+          before: [{ name: "prelude", code: "let x = 1", provenance: "site" }],
         }));
       },
     };
@@ -320,8 +320,8 @@ describe("a feature's host, by concern", () => {
   it("the document: hidden text after the code and files beside it, each with who wrote it (D152)", () => {
     const notes = (host: FeatureHost, suffix: string, text: string, since: number) =>
       host.document.contribute(() => ({
-        after: [{ name: "notes", code: suffix, provenance: "page" }],
-        files: [{ name: "a.ml", text, provenance: "page", since }],
+        after: [{ name: "notes", code: suffix, provenance: "site" }],
+        files: [{ name: "a.ml", text, provenance: "site", since }],
       }));
     expectTypeOf(notes).returns.toEqualTypeOf<Contribution>();
     expectTypeOf<DocumentContribution["after"]>().toEqualTypeOf<readonly AfterPart[] | undefined>();
@@ -335,7 +335,7 @@ describe("a feature's host, by concern", () => {
     const install = (host: FeatureHost) => {
       // A session (a later wave's): it waits before a run and adds to what a run is given.
       host.run.beforeRun(async (kind) => {
-        expectTypeOf(kind).toEqualTypeOf<"reader" | "host" | "auto">();
+        expectTypeOf(kind).toEqualTypeOf<"reader" | "site" | "auto">();
       });
       host.run.inputs((output, given, trigger) => {
         expectTypeOf(trigger).toEqualTypeOf<Trigger>();
@@ -358,7 +358,7 @@ describe("a feature's host, by concern", () => {
         options?: Readonly<Record<string, string>>;
       } & { readonly session?: never }
     >();
-    expectTypeOf<StartQuestion["kind"]>().toEqualTypeOf<"reader" | "host" | "auto">();
+    expectTypeOf<StartQuestion["kind"]>().toEqualTypeOf<"reader" | "site" | "auto">();
     // Who asks, the event or the kernel's token, is no site feature's (D123).
     expectTypeOf<keyof StartQuestion>().toEqualTypeOf<"kind" | "check">();
   });

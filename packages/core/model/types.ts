@@ -611,7 +611,7 @@ export interface RunOptions {
   /** Ends the run when aborted, as `cancel()` does (D180). */
   signal?: AbortSignal;
   /**
-   * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"host"`
+   * Who asks (D115): the event that caused the call (`run(output, { by: event })`), or `"site"`
    * (default) for the site's own call. The kernel counts an event as the reader's only if it is a
    * trusted click, Enter, Space or Mod+Enter keydown, or `command` from a trusted click, younger
    * than 5 s, and used once; a foreign document runs only on a press of a control that names the

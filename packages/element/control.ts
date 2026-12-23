@@ -163,7 +163,7 @@ class ControlImpl extends BoundView implements Implementation<Table>, ControlMem
           list: () => this.#examples(),
           choose: (example) =>
             wanted.applyChanges([{ from: 0, to: wanted.code.length, insert: example.code }], {
-              as: "reader",
+              provenance: "reader",
             }),
         },
       });

@@ -100,7 +100,7 @@ export const remote = coreFeature({
       )
         return false;
       if (kind === "auto") return true;
-      if (kind === "host") return false;
+      if (kind === "site") return false;
       if (by !== "auto" && link.allow(by)) return false;
       asks++;
       link.changed();

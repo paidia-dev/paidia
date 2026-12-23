@@ -57,7 +57,7 @@ const refreshable = (s: ControlSnapshot) =>
  */
 const runPress = (pg: PlaygroundCore, event: Event | undefined, s: ControlSnapshot) =>
   // A name that stands for nothing is refused as an output's that is not there.
-  pg.run(s.shown?.length ? named(s) : s.output, { by: event ?? "host" });
+  pg.run(s.shown?.length ? named(s) : s.output, { by: event ?? "site" });
 
 /**
  * Whether the playground's own Run runs: it has outputs to run (`run`, else `demand`, D157), or the
@@ -114,7 +114,7 @@ export const run: Control = {
   },
   async press(pg, event, s) {
     if (runsAnything(s)) await runPress(pg, event, s);
-    else await pg.activate({ by: event ?? "host" });
+    else await pg.activate({ by: event ?? "site" });
   },
 };
 
@@ -132,7 +132,7 @@ export const reset: Control = {
   messages: ["reset"],
   state: (_s, t) => ({ label: t("reset") }),
   async press(pg, event) {
-    await pg.reset({ by: event ?? "host" });
+    await pg.reset({ by: event ?? "site" });
   },
 };
 

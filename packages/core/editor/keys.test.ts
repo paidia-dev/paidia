@@ -112,7 +112,7 @@ describe("a control's key", () => {
     const model = createModel({ language: "echo", code: 'echo "bare"' });
     const run = vi.spyOn(model, "run").mockResolvedValue(undefined as never);
     const press = vi.fn((pg: PlaygroundCore, event: Event | undefined) => {
-      pg.run(undefined, { by: event ?? "host" });
+      pg.run(undefined, { by: event ?? "site" });
     });
     defineControl({ name: "test.bare", key: "Alt-Shift-b", state: () => ({ label: "B" }), press });
     const site = keydown("B", 66, { altKey: true, shiftKey: true });
