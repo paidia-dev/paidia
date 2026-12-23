@@ -67,6 +67,13 @@
 #       "tests" (the template fails every check, the solution passes them) or
 #       "gaps" (no tests file: the template runs, the solution runs clean).
 #
+#   lib.mkPages pkgs { site, playgrounds, engines ? null, args ? [ ] }
+#       The built `site' with the playgrounds of its pages finished (`paidia pages`,
+#       docs/plan.md D195, docs/building.md), by the packages of the built directory
+#       `playgrounds'. With `engines' (`mkRemoteEngines') the packages they hold run through a
+#       loopback remote, such as those with no browser variant. `args' are further options of
+#       the command.
+#
 # `flake.lib' is declared here as an attribute set that every module may add
 # to (modules/engine-lib.nix and modules/playgrounds.nix add to it).
 #
@@ -146,19 +153,32 @@ let
   # `tools', and the remote (AGPL-3.0-or-later) with the worker library its
   # fixtures use: only what a hosted check starts. It runs the `paidia`
   # command, which imports the headers and the server of a built directory.
+  remoteFiles = toolsFiles ++ [
+    ../packages/headers
+    ../packages/serve
+    ../packages/remote
+    ../packages/worker
+    # The remote reports the train's version (`paidia.version`) in `GET /info`.
+    ../package.json
+  ];
   remoteTools = lib.fileset.toSource {
     root = ../.;
-    fileset = lib.fileset.difference (lib.fileset.unions (
-      toolsFiles
-      ++ [
-        ../packages/headers
-        ../packages/serve
-        ../packages/remote
-        ../packages/worker
-        # The remote reports the train's version (`paidia.version`) in `GET /info`.
-        ../package.json
-      ]
-    )) withoutTests;
+    fileset = lib.fileset.difference (lib.fileset.unions remoteFiles) withoutTests;
+  };
+
+  # What `lib.mkPages' runs. Apart from `tools', so that a change to the static view or the
+  # fences checks no language again.
+  pagesFiles = [
+    ../packages/headers
+    ../packages/static
+  ];
+  pagesTools = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.difference (lib.fileset.unions (toolsFiles ++ pagesFiles)) withoutTests;
+  };
+  remotePagesTools = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.difference (lib.fileset.unions (remoteFiles ++ pagesFiles)) withoutTests;
   };
 
   # The entries of the workers that run natively (`remote' of mkLanguage, D99), by worker
@@ -466,6 +486,28 @@ let
         touch $out
       ''
     );
+
+  mkPages =
+    pkgs:
+    {
+      site,
+      playgrounds,
+      engines ? null,
+      args ? [ ],
+    }:
+    withSystem pkgs.stdenv.hostPlatform.system (
+      { config, ... }:
+      pkgs.runCommand "pages" { nativeBuildInputs = [ pkgs.nodejs_24 ]; } ''
+        cp -r ${if engines == null then pagesTools else remotePagesTools} kit
+        chmod -R u+w kit
+        ln -s ${config.packages.node-modules}/node_modules kit/node_modules
+        cp -r ${site} $out
+        chmod -R u+w $out
+        node kit/packages/build/cli.ts pages $out ${playgrounds} ${
+          lib.optionalString (engines != null) "--engines ${engines}"
+        } ${lib.escapeShellArgs args}
+      ''
+    );
 in
 {
   options.flake.lib = lib.mkOption {
@@ -483,6 +525,7 @@ in
       mkRemoteEngines
       checkLanguageInputs
       checkExercises
+      mkPages
       ;
   };
 

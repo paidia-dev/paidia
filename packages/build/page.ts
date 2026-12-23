@@ -1,6 +1,6 @@
 /**
  * The playgrounds of a built page, read from its HTML as the element reads them in the browser
- * (`packages/element/early.ts`; docs/plan.md D176): what `precompute` and `annotate` run.
+ * (`packages/element/early.ts`; docs/plan.md D176): what `paidia pages` runs.
  *
  * - **Code**: the element's own `<pre>`, exact but for one last line break; else `<template
  *   data-code>`; else its text without the children that fill a slot. The last two are dedented.

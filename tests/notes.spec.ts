@@ -1,6 +1,6 @@
 /**
  * Notes in the editors (docs/plan.md D96), on `notes.html`: tests/prepare.ts answers them as
- * `paidia annotate` would, with a stand-in's text. Each rung draws the boxes and the highlight and
+ * `paidia pages` would, with a stand-in's text. Each rung draws the boxes and the highlight and
  * hides the hidden span, its text kept in the code; CodeMirror's gutter counts the lines shown; a
  * remade editor keeps the notes; an edit that touches a hidden span is made and shows it; the
  * language server's answer replaces a hover's; a foreign document hides nothing; the attribute is

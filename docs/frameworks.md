@@ -185,7 +185,7 @@ catalogue and its checks; D132); `./i18n` (`registerLocale`, `registerMessages`,
 `createTranslator`) and `./locales/<language>` (a message catalogue to register); `./headers`;
 `./serve` (`serveDirectory`, a built directory with its headers); `./build` (`assembleSite`,
 `verifySite`, and for a site's own integration `copyInto`, `joinUrlPath`, `checkSandboxRecord`,
-`formatFindings`, `inlineScriptHashes`; `annotateSite`, a page's notes answered), `./precompute` and `./exercises`; `./testing` (a server and a handle for browser
+`formatFindings`, `inlineScriptHashes`; `buildPages`, the playgrounds of a built site's pages finished) and `./exercises`; `./testing` (a server and a handle for browser
 tests, [guide.md](guide.md#browser-tests-of-your-package)) and `./testing/node` (under Node only:
 an engine with a launcher you inject, and a stand-in for the reader's action in tests);
 `./conformance` (under Node only: the conformance kit and `startPackage`, a language's own
@@ -272,17 +272,17 @@ React):
 2. Add `precompute` to a fence (` ```my-language playground precompute `), or `precompute: "all"` to
    the integration's options, and its outputs are computed when the site builds: readers see
    them before any engine downloads, in a static copy of each output (as `@paidia/core/static` writes
-   it), so the playground does not grow when it mounts. Other static sites run
-   `paidia precompute <site> <playgrounds>` on `<paidia-playground precompute>`
-   elements (D41). The playgrounds of one `session` run in one environment, in the page's order
+   it), so the playground does not grow when it mounts (D41). The playgrounds of one `session` run in one environment, in the page's order
    ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page), D176). An image of
    pixels among the outputs is written once to `paidia-images/` at the site's root, named by its
    hash, and the copy links to it relative to the page: a policy with an `img-src` needs `'self'` in
    it for the copy, beside the `blob:` of the playground's own images.
-3. With `annotate: true` in the integration's options, a fence's flag `notes` is read and its
+3. With `notes: true` in the integration's options, a fence's flag `notes` is read and its
    notes (a hover, completions, hidden lines, files beside the code) are answered by the package's
-   workers when the site builds, before `precompute`; elsewhere `paidia annotate <site>
-   <playgrounds>` does it ([fences.md](fences.md#notes), D96).
+   workers when the site builds ([fences.md](fences.md#notes), D96).
+
+Any other site runs `paidia pages <site> <playgrounds>` after its generator, which does what 2 and 3
+say ([building.md](building.md#a-built-sites-pages), D195).
 
 `tests/consumer` is such a site, built by `checks.consumer` and run in three browsers. A site
 that uses Astro's `security.csp` and has an inline script Astro does not hash, such as the

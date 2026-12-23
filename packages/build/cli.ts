@@ -113,8 +113,7 @@ const directives = (additions: Record<string, string[]>): string =>
 // ---- Option groups that several commands share ------------------------------------------------
 
 /**
- * Where `check`, `exercises`, `annotate` and `precompute` run the workers: in this process, or
- * through a remote.
+ * Where `check`, `exercises` and `pages` run the workers: in this process, or through a remote.
  */
 const REMOTE_OPTIONS = {
   remote: {
@@ -171,16 +170,6 @@ async function throughRemote<T>(
     await started.close();
   }
 }
-
-/** How long `annotate` and `precompute` wait for a package's workers. */
-const TIMEOUT_OPTIONS = {
-  timeout: {
-    type: "string",
-    value: "<ms>",
-    description:
-      "How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000).",
-  },
-} as const satisfies Options;
 
 /** The longest delay a timer of Node's takes; a longer one fires at once. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -766,42 +755,45 @@ const HEADERS = command({
   },
 });
 
-const PRECOMPUTE = command({
-  name: "precompute",
-  summary: "Fills each `<paidia-playground precompute>` of a built site with its outputs.",
-  args: ["<site-dir> <playgrounds-dir>"],
-  details:
-    "A package whose workers do not start, or an output that fails or takes too long, is said on standard error, and the playground or the output is left out. The playgrounds of one `session` on a page run in one environment, in the page's order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them: for a site with packages only a remote runs, run it again with --engines or --remote.",
-  options: { ...REMOTE_OPTIONS, ...TIMEOUT_OPTIONS },
-  async run({ positionals, values }, io) {
-    const [site, playgrounds] = positionals;
-    if (!site || !playgrounds)
-      throw new UsageError("precompute needs a site and a playgrounds directory");
-    const timeoutMs = milliseconds("timeout", values.timeout);
-    return throughRemote(values, async (remote) => {
-      const { precomputeSite } = await import("./precompute.ts");
-      const { pages, playgrounds: n } = await precomputeSite(site, {
-        playgrounds,
-        warn: io.err,
-        ...(timeoutMs === undefined ? {} : { timeoutMs }),
-        ...(remote ? { remote } : {}),
-      });
-      io.out(`precomputed ${n} playgrounds on ${pages} pages`);
-      return 0;
-    });
-  },
-});
+/** How many, with the noun in its number. */
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const ANNOTATE = command({
-  name: "annotate",
+const PAGES = command({
+  name: "pages",
   summary:
-    "Answers the notes of each `<paidia-playground notes>` of a built site, from its package's workers.",
+    "Finishes the playgrounds of a built site's pages: answers their notes and computes their outputs.",
   args: ["<site-dir> <playgrounds-dir>"],
   details:
-    'Run it before `precompute`. It fails, naming the page, the playground and the line, for an error the notes do not expect, a note with no answer, or files beside the code with a package whose workers do not name `files` (docs/fences.md, "Notes"). A package whose workers do not start is said on standard error, and its notes stay as they are. A playground whose notes are answered stays as it is: for a site with packages only a remote runs, run it again with --engines or --remote.',
+    "Run it once, on the pages a site generator has just written. Its steps, in this order, over every `.html` file:\n\n- `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (docs/fences.md, \"Notes\"). An error the notes do not expect, a note with no answer, and files beside the code with a package whose workers do not name `files` fail the command.\n- `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page's order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them.\n\nEach package's workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.",
   options: {
+    only: {
+      type: "string",
+      value: "<step>,…",
+      description: "Do only these steps, of `notes` and `outputs`.",
+    },
     ...REMOTE_OPTIONS,
-    ...TIMEOUT_OPTIONS,
+    remote: {
+      ...REMOTE_OPTIONS.remote,
+      description:
+        "Run the packages that the remote at <url> holds (`ws://…`, docs/remote.md) through it, such as those with no browser variant, and the others in this process.",
+    },
+    engines: {
+      ...REMOTE_OPTIONS.engines,
+      description:
+        "Start a remote on loopback over the engines directory <dir> (`paidia engines`), and run the packages it holds through it, the others in this process. Needs packages/remote, which @paidia/core does not include.",
+    },
+    jobs: {
+      type: "string",
+      value: "<n>",
+      description:
+        "How many packages work at the same time (default: one less than the processor's cores, 1 to 4). The playgrounds of one package run one after the other.",
+    },
+    timeout: {
+      type: "string",
+      value: "<ms>",
+      description:
+        "How long a package's workers may take to start, and for each answer or step of a run, in milliseconds (default 60000).",
+    },
     "diagnostics-ms": {
       type: "string",
       value: "<ms>",
@@ -812,19 +804,32 @@ const ANNOTATE = command({
   async run({ positionals, values }, io) {
     const [site, playgrounds] = positionals;
     if (!site || !playgrounds)
-      throw new UsageError("annotate needs a site and a playgrounds directory");
+      throw new UsageError("pages needs a site and a playgrounds directory");
     const timeoutMs = milliseconds("timeout", values.timeout);
     const diagnosticsMs = milliseconds("diagnostics-ms", values["diagnostics-ms"]);
+    const { buildPages, PAGES_STEPS } = await import("./pages.ts");
+    const only = values.only?.split(",").map((step) => {
+      const known = PAGES_STEPS.find((s) => s === step.trim());
+      if (known === undefined)
+        throw new UsageError(`--only takes steps of ${PAGES_STEPS.join(", ")}, not ${step}`);
+      return known;
+    });
+    const jobs = values.jobs === undefined ? undefined : Number(values.jobs);
+    if (jobs !== undefined && !(Number.isSafeInteger(jobs) && jobs > 0))
+      throw new UsageError(`--jobs takes a number from 1, not ${values.jobs}`);
     return throughRemote(values, async (remote) => {
-      const { annotateSite } = await import("./annotate.ts");
-      const { pages, playgrounds: n } = await annotateSite(site, {
+      const done = await buildPages(site, {
         playgrounds,
         warn: io.err,
+        ...(only === undefined ? {} : { only }),
+        ...(jobs === undefined ? {} : { jobs }),
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
         ...(diagnosticsMs === undefined ? {} : { diagnosticsMs }),
         ...(remote ? { remote } : {}),
       });
-      io.out(`annotated ${n} playgrounds on ${pages} pages`);
+      io.out(
+        `${count(done.pages, "page")} written: notes answered in ${count(done.notes, "playground")}, outputs in ${count(done.outputs, "playground")}`,
+      );
       return 0;
     });
   },
@@ -1204,14 +1209,13 @@ const VERIFY = command({
  * `ENGINE_OPTIONS`), and a security switch's flag comes from its own directory (`switchOptions`).
  */
 export const COMMANDS: readonly Command[] = [
-  ANNOTATE,
   CHECK,
   COMPOSE,
   ENGINES,
   EXERCISES,
   FRAMES,
   HEADERS,
-  PRECOMPUTE,
+  PAGES,
   ...REMOTE,
   SERVE,
   SITE,
@@ -1226,8 +1230,8 @@ const INTRO = `# The paidia command
 <!-- Printed from the rows of packages/build/cli.ts by \`node packages/adapters/gen/write.ts --write\`: change them there. -->
 
 \`paidia\` is the command of the npm package \`@paidia/core\` (and of the dev shell): it checks a
-language package, builds and checks a playgrounds directory, prints the headers it needs, and runs
-a remote's engines.`;
+language package, builds and checks a playgrounds directory, prints the headers it needs, finishes
+the pages of a site that uses it, and runs a remote's engines.`;
 
 /**
  * The command, and its version: the npm package's (`dist/build/cli.js`, its `package.json` two

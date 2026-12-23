@@ -39,7 +39,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { annotatePage } from "../packages/build/annotate.ts";
 import { assemble, type ManifestSource } from "../packages/build/assemble.ts";
-import { precomputeSite } from "../packages/build/precompute.ts";
+import { buildPages } from "../packages/build/pages.ts";
 import { assembleSite } from "../packages/build/site.ts";
 import { precomputePage } from "../packages/build/precompute.ts";
 import { renderStatic, type StaticAttributes } from "../packages/static/index.ts";
@@ -633,33 +633,36 @@ await writeFile(
       { base: "/" },
     ),
     '<p id="after-built">after the playground</p>',
-    // The build step's own copy (`paidia precompute`, D41): the same box.
+    // The build step's own copy (`paidia pages`, D41): the same box.
     await precomputePage(
       renderStatic(
         { language: "echo", code: 'echo "pre"', attributes: { id: "filled", precompute: true } },
         { base: "/" },
       ),
       {
-        compute: async (language) => [
-          {
-            snapshot: 1,
-            output: "run",
-            language,
-            status: "ok",
-            // A word and a table wider than the page, whose boxes are the pane's too (D188).
-            items: [
-              { kind: "text/plain", data: `filled ahead\n${"wide".repeat(200)}` },
-              {
-                kind: "application/vnd.playground.table+json",
-                data: {
-                  columns: ["step", ...Array.from({ length: 60 }, (_, i) => `r${i}`)],
-                  rows: [["one", ...Array.from({ length: 60 }, (_, i) => i)]],
+        run: async (language) => ({
+          outputs: [
+            {
+              snapshot: 1,
+              output: "run",
+              language,
+              status: "ok",
+              // A word and a table wider than the page, whose boxes are the pane's too (D188).
+              items: [
+                { kind: "text/plain", data: `filled ahead\n${"wide".repeat(200)}` },
+                {
+                  kind: "application/vnd.playground.table+json",
+                  data: {
+                    columns: ["step", ...Array.from({ length: 60 }, (_, i) => `r${i}`)],
+                    rows: [["one", ...Array.from({ length: 60 }, (_, i) => i)]],
+                  },
                 },
-              },
-              { kind: "text/plain", data: "and an item more" },
-            ],
-          },
-        ],
+                { kind: "text/plain", data: "and an item more" },
+              ],
+            },
+          ],
+          ended: [],
+        }),
         session: async () => [],
       },
     ),
@@ -671,22 +674,25 @@ await writeFile(
         { base: "/" },
       ),
       {
-        compute: async (language) => [
-          {
-            snapshot: 1,
-            output: "check",
-            language,
-            status: "ok",
-            items: [{ kind: "text/plain", data: "checked ahead" }],
-          },
-          {
-            snapshot: 1,
-            output: "run",
-            language,
-            status: "ok",
-            items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: "ran ahead" } }],
-          },
-        ],
+        run: async (language) => ({
+          outputs: [
+            {
+              snapshot: 1,
+              output: "check",
+              language,
+              status: "ok",
+              items: [{ kind: "text/plain", data: "checked ahead" }],
+            },
+            {
+              snapshot: 1,
+              output: "run",
+              language,
+              status: "ok",
+              items: [{ kind: "text/x-ansi", data: { stream: "stdout", text: "ran ahead" } }],
+            },
+          ],
+          ended: [],
+        }),
         session: async () => [],
         declared: async () =>
           JSON.parse(await readFile(join(root, "tests/packages/parts/source.json"), "utf8")),
@@ -699,7 +705,7 @@ await writeFile(
   ].join("\n"),
 );
 
-// A playground with notes (D96), written by `renderStatic` and answered as `paidia annotate`
+// A playground with notes (D96), written by `renderStatic` and answered as `paidia pages`
 // answers, here by a stand-in whose hover is markup: the box shows it as text.
 await writeFile(
   join(out, "static-notes.html"),
@@ -741,7 +747,7 @@ await writeFile(
   ].join("\n"),
 );
 
-// Notes in the editors (D96): one block on each rung (the language server runs on `full`), answered as `paidia annotate` answers, here
+// Notes in the editors (D96): one block on each rung (the language server runs on `full`), answered as `paidia pages` answers, here
 // by a stand-in, so that the language server's own answer is seen to replace the build's; and a
 // block with a file beside its code.
 const notedCode = [
@@ -1166,7 +1172,7 @@ await writeFile(
     "",
   ].join("\n"),
 );
-await precomputeSite(out, { playgrounds: out, timeoutMs: 20_000 });
+await buildPages(out, { playgrounds: out, only: ["outputs"], timeoutMs: 20_000 });
 
 // Code before the reader's (D49): a setup and a prelude as child templates.
 await writeFile(

@@ -5,7 +5,7 @@
  * directory keeps them in `blobs/`, so this copies each from there beside a
  * copy of the package's other files, all writable (the directory may be in the
  * Nix store, whose files are read-only; a link would keep that).
- * The build-time step uses it (./precompute.ts).
+ * The build of a site's pages uses it (./packages.ts).
  */
 import { chmod, copyFile, cp, mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";

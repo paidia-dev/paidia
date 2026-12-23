@@ -29,7 +29,7 @@
  * each of its lines in `<span class="pg-line-cut">`, which the sheet hides, so that the element's
  * code is the whole code and the notes' places line up), the setup a cut
  * hides with the input's, and `<template data-after>`, `<template data-file="<path>">` and
- * `<template data-notes>` (the notes' places, `Note`s, answered later by `paidia annotate`);
+ * `<template data-notes>` (the notes' places, `Note`s, answered later by `paidia pages`);
  * a highlight is a word mark.
  */
 import { ATTRIBUTES, type AttributeTable, contentNames } from "../data/attributes.ts";
@@ -380,7 +380,7 @@ function positionIn(code: string, offset: number): { line: number; character: nu
   return { line, character: offset - (before.lastIndexOf("\n") + 1) };
 }
 
-/** The notes as the page carries them: their places, answered later by the build (`paidia annotate`). */
+/** The notes as the page carries them: their places, answered later by the build (`paidia pages`). */
 function notesOf(notation: Notation): Note[] {
   const notes: Note[] = notation.notes.map((note) => ({
     kind: note.kind,

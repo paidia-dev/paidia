@@ -442,7 +442,7 @@ test("an output a build wrote stays visible when the element mounts, and nothing
     () => (window as unknown as { tops: Record<string, number[]> }).tops,
   );
   expect(seen["after-built"], JSON.stringify(seen["after-built"])).toHaveLength(1);
-  // The output `paidia precompute` fills has the same copy, so its box is the mounted one.
+  // The output `paidia pages` fills has the same copy, so its box is the mounted one.
   await expect(page.locator("#filled .pg-output")).toContainText("filled ahead");
   expect(seen["after-filled"], JSON.stringify(seen["after-filled"])).toHaveLength(1);
   // Of a group (D174) the copy is its sections, and so is the pane.

@@ -181,8 +181,9 @@ the reader ran before, prefer `depends-on` alone.
 
 ### A notebook with its results in the page
 
-`precompute` computes the marked playgrounds of a session when the site builds, and the page shows
-the results before anything downloads or runs (D176):
+`precompute` marks a playground whose results are computed when the site builds
+([building.md](building.md#a-built-sites-pages)): the page shows them before anything downloads or
+runs. The playgrounds of a session are computed together (D176):
 
 ```html
 <paidia-playground language="my-language" id="data" session="nb">

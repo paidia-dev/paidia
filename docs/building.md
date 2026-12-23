@@ -2,7 +2,8 @@
 
 For a site's author: how to build the directory a page's playgrounds come from (the language
 packages, the sandbox frames, the elements and the headers as data), with Nix or with the
-`paidia` command, and how to get its headers for a host. Serving it, per host, is in
+`paidia` command, how to finish the playgrounds in the pages of a built site, and how to get the
+directory's headers for a host. Serving it, per host, is in
 [hosts.md](hosts.md).
 
 ## With Nix
@@ -68,13 +69,48 @@ The directory holds every shipped message catalogue. `--precompress` writes the 
 `--messages <dir>` adds the site's own catalogues (one of a shipped tag replaces it), and
 `--network`, `--renderers`, `--autorun`, `--markup` and `--threads` build for a sandbox other than the default
 ([sandbox.md](sandbox.md#the-sandbox-setting)). `--modules` prints, for each package, the
-modules of the elements a playground loads and their sizes. `paidia precompute <site> <playgrounds>`
-fills a built site's `<paidia-playground precompute>` elements with their outputs, those of one
-`session` in one environment ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page)),
-and writes the images of pixels among them to the site's `paidia-images/` (a page's policy with an
-`img-src` needs `'self'` in it for them); `--engines <dir>` or
-`--remote <url>` runs them through a remote, as a package with no browser variant needs, and
-`--timeout <ms>` sets how long a step may take ([cli.md](cli.md#paidia-precompute)).
+modules of the elements a playground loads and their sizes.
+
+## A built site's pages
+
+`paidia pages` finishes the playgrounds in the pages that a site generator has just written, with the
+languages' own workers under Node.js (D195). Run it once, after the generator and before you publish:
+
+```sh
+paidia pages <site> <playgrounds>                  # every step
+paidia pages <site> <playgrounds> --only outputs   # one of them; several with a comma
+```
+
+It goes over every `.html` file under `<site>`, and does in this order:
+
+| Step | What |
+|---|---|
+| `notes` | Answers the notes in the code of each `<paidia-playground notes>`: hovers, completions, and the errors the code may have ([fences.md](fences.md#notes)). |
+| `outputs` | Runs each `<paidia-playground precompute>` and writes what it showed into the page, where readers see it before anything downloads. The playgrounds of one `session` run in one environment ([playgrounds.md](playgrounds.md#a-notebook-with-its-results-in-the-page)). Images of pixels go to the site's `paidia-images/`; a page's policy with an `img-src` needs `'self'` in it for them. |
+
+- **What is wrong fails the command**, with a line for each problem that names the page and the
+  playground. Every page is read first, and no file is changed.
+- **A playground is left as it is** where its language has no package in `<playgrounds>`, or the
+  package's workers do not start under Node.js. The command says how many, and why.
+- **A language that runs only on a server** takes `--engines <dir>` or `--remote <url>`
+  ([remote.md](remote.md)): the packages the remote holds run through it, the others here.
+- **Each package starts once**, whatever the steps. The playgrounds of one package run one after the
+  other, and up to four packages work side by side (`--jobs <n>`).
+- A second run changes nothing: answered notes and computed outputs are kept.
+
+[cli.md](cli.md#paidia-pages) has every option. The Astro integration does the same when the site
+builds ([frameworks.md](frameworks.md#astro-and-the-markdown-plugins)); a build script calls
+`buildPages(site, { playgrounds })` of `@paidia/core/build`, which takes the steps as `only` and
+gives a `PagesReport`. With Nix, where a site is a derivation:
+
+```nix
+packages.site = inputs.paidia.lib.mkPages pkgs {
+  site = config.packages.generated-site;            # what the generator wrote
+  playgrounds = config.packages.playgrounds;
+  # engines = inputs.paidia.lib.mkRemoteEngines pkgs [ package… ];   # those only a remote runs
+  # args = [ "--timeout" "120000" ];                                 # further options
+};
+```
 
 ## In a Vite site
 

@@ -175,10 +175,9 @@ reader's edits, and are drawn only for the page's own code: a stored or shared p
 none. A hover note is asked of the language server again once it runs and 500 ms after the reader
 stops typing. While the document is foreign (D109), no span is hidden.
 
-The answers come from the language's own workers, under Node, after the site is built:
-`paidia annotate <site> <playgrounds>`, `annotateSite(site, { playgrounds })` of
-`@paidia/core/build`, or the Astro integration's `annotate: true` (which also allows the flag in
-its fences), each before `precompute`. For each `<paidia-playground notes>` it asks the language
+The answers come from the language's own workers, under Node, after the site is built: the step
+`notes` of `paidia pages <site> <playgrounds>` ([building.md](building.md#a-built-sites-pages)), or
+the Astro integration's `notes: true`, which also allows the flag in its fences. For each `<paidia-playground notes>` it asks the language
 server for each hover and completion in the document a run sees (setup, prelude, code, the text
 after), awaits its diagnostics, and writes the answers into `<template data-notes>` and as a box
 after the note's line in the static view: `<small class="pg-note">`, empty, its text in
@@ -187,10 +186,8 @@ reaches the page as markup. The build fails, naming the page, the playground and
 code, for an error the notes do not expect (only severity 1; `@errors` is exact, `@noErrors`
 allows any), an `@errors` code not reported, a note with no answer, and files beside the code with
 a package whose workers do not name the feature `files`. A page whose notes all have answers is
-left as it is. With `--engines <dir>` or `--remote <url>` (`remote` of `annotateSite`) the workers
-run through a remote ([remote.md](remote.md)), as a package with no browser variant must; `--timeout
-<ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagnosticsMs`) give a slow server longer
-([cli.md](cli.md#paidia-annotate)). A package that publishes no diagnostics within `--diagnostics-ms`
+left as it is. `--timeout <ms>` and `--diagnostics-ms <ms>` (`timeoutMs`, `diagnosticsMs` of
+`buildPages`) give a slow server longer ([cli.md](cli.md#paidia-pages)). A package that publishes no diagnostics within `--diagnostics-ms`
 has no error. One that declares `checking` and says it has ranges left to check
 ([protocol.md](protocol.md), §5.2.1) is waited for until it has none, at most `--timeout`; the build
 fails if it is still checking then, unless the notes allow any error.
@@ -198,7 +195,7 @@ fails if it is still checking then, unless the notes allow any error.
 ## `allow` and `defaults`
 
 The remark, rehype and markdown-it plugins take two more options (docs/plan.md D124); the Astro
-integration passes neither (its `annotate: true` gives `allow: ["notes"]`). Both are the site's build; no fence can set them.
+integration passes neither (its `notes: true` gives `allow: ["notes"]`). Both are the site's build; no fence can set them.
 
 ```ts
 .use(remarkPlaygrounds, {
@@ -297,7 +294,7 @@ text, ANSI, code, tables, diagnostics, verdicts and trees as escaped text in fix
 `style` attribute; `text/html`, SVG and a package's own kinds draw nothing (a renderer frame
 draws them), and a graph draws as text. An image of pixels (PNG, JPEG, WebP) draws its `alt` as
 text, or an `<img>` if the option `imageUrl(image)` gives a URL: write the image (its `kind`, and
-`base64`, the file) as a file of the site, and return where. `paidia precompute` does so, in
+`base64`, the file) as a file of the site, and return where. `paidia pages` does so, in
 `paidia-images/` at the site's root. An image too large for a playground to draw is its `alt`, with
 `words.imageTooLarge` under it if you give that sentence.
 

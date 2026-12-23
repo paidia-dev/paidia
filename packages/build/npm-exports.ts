@@ -12,7 +12,7 @@
  * `dist/kernel/`: the kernel is reached through the entries that hand out a part of it (D111).
  *
  * A subpath whose script imports a module of Node's (`./serve`, `./build`, `./vite`, the Markdown
- * plugins, `./precompute`, `./exercises`, `./testing`, the kernel's Node entries) has the `node`
+ * plugins, `./exercises`, `./testing`, the kernel's Node entries) has the `node`
  * condition and no `default`, with `types` first: a browser build cannot resolve it, and
  * `npm-check.ts` fails for one that imports `node:` and has a `default`.
  */
@@ -46,7 +46,6 @@ export const EXPORTS = {
     node: "./dist/markdown/markdown-it.js",
   },
   "./vite": { types: "./dist/markdown/vite.d.ts", node: "./dist/markdown/vite.js" },
-  "./precompute": { types: "./dist/build/precompute.d.ts", node: "./dist/build/precompute.js" },
   "./exercises": {
     types: "./dist/conformance/exercises.d.ts",
     node: "./dist/conformance/exercises.js",

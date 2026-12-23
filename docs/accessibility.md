@@ -74,7 +74,7 @@ that way, and no test would tell if it stopped. T1 to T52 are [the tests](#the-t
   outputs of the languages you use.
 - **What a compiler or a program prints** does not say its language: the playground cannot know it. On a
   page in another language a screen reader may read it with the wrong voice.
-- **The copy of an output that the build writes** (`paidia precompute`, `renderStatic`) is what a page shows
+- **The copy of an output that the build writes** (`paidia pages`, `renderStatic`) is what a page shows
   until its scripts have run. It says the same words (T48), in English unless the site gives others
   (`words`, [fences.md](fences.md#static-html-without-a-plugin)). A table wider than the playground
   scrolls in it (T51), by the keyboard in Chromium and Firefox and not in WebKit. The rows above are of a

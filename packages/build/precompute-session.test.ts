@@ -12,7 +12,7 @@ import type { OutputSnapshot } from "../data/snapshot.ts";
 import { METHOD } from "../protocol/index.ts";
 import { run } from "./cli.ts";
 import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
-import { precomputeSite } from "./precompute.ts";
+import { buildPages, type PagesOptions } from "./pages.ts";
 
 /** The echo package, its `session` output one that Run runs, as `id` with the alias `<id>-alias`. */
 const keeping = (id: string, more?: { groups: unknown[]; parts: unknown[] }) =>
@@ -43,6 +43,9 @@ const keeping = (id: string, more?: { groups: unknown[]; parts: unknown[] }) =>
 $&`,
       ),
   );
+
+const precomputeSite = (site: string, options: PagesOptions) =>
+  buildPages(site, { only: ["outputs"], ...options });
 
 const cell = (attributes: string, code: string, language = "echo") =>
   `<paidia-playground language="${language}" ${attributes}>\n  ${code.replaceAll("\n", "\n  ")}\n</paidia-playground>`;
@@ -139,7 +142,7 @@ describe("the cells of a session, computed at build time", () => {
             join(site, page),
             notebook.filter((c) => !c.includes('"other"')).join("\n"),
           );
-      expect(await run(["precompute", site, playgrounds, ...engines], io)).toBe(0);
+      expect(await run(["pages", site, playgrounds, "--only", "outputs", ...engines], io)).toBe(0);
       const all = await shown(site, "index.html");
       expect(said(all)).toMatchObject({
         a: "undefined",
@@ -167,12 +170,12 @@ describe("the cells of a session, computed at build time", () => {
       );
       const filled = engines.length > 0 ? 16 : 18;
       const add = (page: string, cells: string) =>
-        `precompute: ${join(site, page)}: session "nb": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add all of these to depends-on: ${cells}`;
+        `${join(site, page)}: session "nb": Run on the page runs only the cells that depends-on names, so a reader can get other results than the ones written here. Add all of these to depends-on: ${cells}`;
       // What the page's Run would not run first is said, with what to write: `e` reaches `a`, `b`
       // and `d` through `c`.
       expect(heard.toSorted()).toEqual(
         [
-          `precomputed ${filled} playgrounds on 4 pages`,
+          `4 pages written: notes answered in 0 playgrounds, outputs in ${filled} playgrounds`,
           ...["index.html", "same.html"].map((page) =>
             add(page, 'playground "b": a; playground "c": b; playground "e": c'),
           ),
@@ -242,13 +245,14 @@ describe("the cells of a session, computed at build time", () => {
     expect(results["stranger"]).toEqual({ o: "undefined", ...one });
     // It answered before its worker went: the next run is what found the environment gone.
     expect(results["crash"]).toEqual({ ...one, b: "run 2" });
-    const file = (page: string) => `precompute: ${join(site, `${page}.html`)}: `;
+    const file = (page: string) => `${join(site, `${page}.html`)}: `;
     const last = (names: string) => ` (left without outputs: ${names})`;
-    // What `run` says of the worker that went under it is said as for any playground.
-    expect(heard.filter((m) => m.startsWith("precompute:")).toSorted()).toEqual(
+    expect(heard.toSorted()).toEqual(
       [
         `${file("error")}playground "b" failed in the session "nb": session ended with an error: no such word${last('playground "c", playground #4')}`,
         `${file("crash")}playground "c" failed in the session "nb": the package's workers stopped and started again${last('playground "c", playground #4')}`,
+        // The output that keeps no session: it ran when the worker went.
+        `${file("crash")}playground "c": run: a worker failed: the worker ended`,
         `${file("flood")}playground "b" failed in the session "nb": session: playground/produce: more than ${METHOD.produce.limits.runItems} items, ${METHOD.produce.limits.runLines} lines or ${METHOD.produce.limits.runLength} characters in one run, so the output stops here; the package's workers stopped and started again${last('playground "b", playground "c", playground #4')}`,
         `${file("missing")}playground "b" failed in the session "nb": b depends on "nowhere", which is not a cell here${last('playground "b", playground "c", playground #4')}`,
         `${file("unread")}playground "b" failed in the session "nb": it names no language${last('playground "b", playground "c", playground #4')}`,
@@ -309,14 +313,14 @@ describe("the cells of a session, computed at build time", () => {
       playgrounds: await echoDirectory(),
       warn: (m) => heard.push(m),
     });
-    expect(done).toEqual({ pages: 1, playgrounds: 2 });
-    const page = `precompute: ${join(site, "index.html")}: `;
+    expect(done).toEqual({ pages: 1, notes: 0, outputs: 2 });
+    const page = `${join(site, "index.html")}: `;
     expect(heard).toEqual([
       `${page}playground "b": "no name" is no name of a session (letters, digits, ".", "_" and "-", at most 64, a letter or digit first): it runs without one`,
-      "precompute: no package for nothing",
       `${page}session "nb": no output of echo that Run runs keeps a session, so each playground runs alone, here and on the page: playground "a"`,
       `${page}playground "d": it names no language`,
       `${page}playground "e": it names no language`,
+      "1 playground is left out: the playgrounds have no package for nothing",
     ]);
 
     // What fails the build names its place, in a session as alone.

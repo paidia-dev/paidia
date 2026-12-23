@@ -112,7 +112,7 @@ forgets the sessions no playground names any more. In TypeScript, `serve()` give
 `release(refs, sessions)`. Keep the environments in a `Map` by name and run a session's runs one
 after another. A result that must not depend on what the reader ran before belongs in
 `depends-on` cells, which are deterministic and survive a restart; sessions are for exploration.
-When a site is built, `paidia precompute` runs a page's session once, its cells in the page's order
+When a site is built, `paidia pages` runs a page's session once, its cells in the page's order
 (D176); at a run whose `status` is `error` it ends, and the later cells get no results.
 
 **Runs at the same time** (D183, protocol §5.2). The playgrounds of a page share your worker. While one

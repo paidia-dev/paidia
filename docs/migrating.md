@@ -575,3 +575,15 @@ el.addEventListener("playground-items", ({ detail }) => {
 |---|---|---|
 | every edit that a CodeMirror extension of the site's made was the reader's, unless marked `Transaction.remote` | it is the reader's if it names a `userEvent` or is made while the reader's key or press in the editor is handled. Any other makes the code foreign, which runs after the reader's press only | none: give an edit that an extension makes for the reader later, or by itself, a `userEvent` (`view.dispatch({ changes, userEvent: "input.format" })`) |
 | an edit marked `Transaction.remote`, or that an editor of the site's own reported as `remote`, left `provenance` as it was, and no event told of it | it makes the code foreign, and `playground-change` tells of it with `by: "host"` | none |
+
+## One command for a built site's pages (D195)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `paidia annotate <site> <playgrounds>`, then `paidia precompute <site> <playgrounds>` | `paidia pages <site> <playgrounds>` does both, in that order, and starts each language once; `--only notes` or `--only outputs` does one | none |
+| `annotateSite(site, options)` and `precomputeSite(site, options)` of `@paidia/core/build` | `buildPages(site, options)`, with `only: ["notes"]` or `only: ["outputs"]` for one; it gives `{ pages, notes, outputs }` | none |
+| `@paidia/core/precompute` (`precomputePage`, `Precomputer`) | gone: `buildPages` of `@paidia/core/build` computes a site's pages | none |
+| the Astro integration's `annotate: true` | `notes: true` | none |
+| `--engines` and `--remote` ran every package through the remote, so a site with both kinds of language was computed twice | the packages the remote holds run through it, the others in this process, in one run | none |
+| a page with an error stopped `annotate` there, with the pages before it written | every page is read, every problem said, and then no file is changed | none |
+| `precompute` said "no package for x" for each language it met | the build says once how many playgrounds a missing package leaves out | none |

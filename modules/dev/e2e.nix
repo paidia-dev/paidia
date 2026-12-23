@@ -125,7 +125,7 @@
         ))
         # The shipped catalogues the translation tests serve and read (tests/i18n.spec.ts).
         ../../locales
-        # The notes page answers its notes as `paidia annotate` does (D96).
+        # The pages with notes and with outputs are built as `paidia pages` builds them (D195).
         ../../packages/build/annotate.ts
         ../../packages/build/assemble.ts
         ../../packages/build/blobs.ts
@@ -134,6 +134,7 @@
         ../../packages/build/inline-scripts.ts
         ../../packages/build/packages.ts
         ../../packages/build/page.ts
+        ../../packages/build/pages.ts
         ../../packages/build/precompute.ts
         ../../packages/build/precompute-session.ts
         ../../packages/build/site.ts

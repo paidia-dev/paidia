@@ -410,7 +410,7 @@ describe("Node-only exports (D148)", () => {
   });
 
   it("names the core's Node-only exports as such, which the packed package is held to", () => {
-    for (const key of ["./build", "./serve", "./vite", "./remark", "./fences", "./precompute"])
+    for (const key of ["./build", "./serve", "./vite", "./remark", "./fences", "./exercises"])
       expect(isNodeOnly(EXPORTS[key as keyof typeof EXPORTS]), key).toBe(true);
     for (const key of [".", "./data", "./element", "./static", "./headers", "./loader"])
       expect(isNodeOnly(EXPORTS[key as keyof typeof EXPORTS]), key).toBe(false);

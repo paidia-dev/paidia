@@ -3,10 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderStatic } from "../static/index.ts";
-import { annotatePage, annotateSite, withBoxes } from "./annotate.ts";
+import { annotatePage, withBoxes } from "./annotate.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { run } from "./cli.ts";
 import { echoEngines } from "./fixtures.ts";
+import { buildPages, type PagesOptions } from "./pages.ts";
 
 /** A playgrounds directory with the echo fixture as its one package, and a site of one page. */
 type Block = string | { code: string; language?: string; attributes?: Record<string, string> };
@@ -51,12 +52,16 @@ async function site(
 
 const quiet = { warn: () => {}, diagnosticsMs: 500 };
 
+const annotateSite = (out: string, options: PagesOptions) =>
+  buildPages(out, { only: ["notes"], ...options });
+
 describe("notes answered at build time (D96)", () => {
   it("writes hover and completion answers into the notes and under the lines, once", async () => {
     const { dir, out, page } = await site(["alpha\n// ^?\nbeta e\n//    ^|\n// ^^^"]);
     expect(await annotateSite(out, { playgrounds: dir, ...quiet })).toEqual({
       pages: 1,
-      playgrounds: 1,
+      notes: 1,
+      outputs: 0,
     });
     const html = await readFile(page, "utf8");
     const json = /<template data-notes>([\s\S]*?)<\/template>/.exec(html)?.[1] ?? "";
@@ -71,7 +76,8 @@ describe("notes answered at build time (D96)", () => {
     expect(html).toMatch(/\n<small class="pg-note pg-note-completion"/);
     expect(await annotateSite(out, { playgrounds: dir, ...quiet })).toEqual({
       pages: 0,
-      playgrounds: 0,
+      notes: 0,
+      outputs: 0,
     });
     expect(await readFile(page, "utf8")).toBe(html);
   });
@@ -80,7 +86,7 @@ describe("notes answered at build time (D96)", () => {
     const { dir, out, page } = await site(["fine\n!bang\n// ^?"]);
     const escaped = page.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     await expect(annotateSite(out, { playgrounds: dir, ...quiet })).rejects.toThrow(
-      new RegExp(`${escaped}: playground "p1", line 2 of the code: unexpected error: a bang`),
+      new RegExp(`${escaped}: playground "p1": line 2 of the code: unexpected error: a bang`),
     );
   });
 
@@ -88,12 +94,13 @@ describe("notes answered at build time (D96)", () => {
     const ok = await site(["// @noErrors\n!bang\n// ^?"]);
     await expect(annotateSite(ok.out, { playgrounds: ok.dir, ...quiet })).resolves.toEqual({
       pages: 1,
-      playgrounds: 1,
+      notes: 1,
+      outputs: 0,
     });
     // The echo package offers three labels: a word none of them starts with has no completion.
     const none = await site(["zzz\n// ^|"]);
     await expect(annotateSite(none.out, { playgrounds: none.dir, ...quiet })).rejects.toThrow(
-      /playground "p1", line 1 of the code: no completion after "zzz"/,
+      /playground "p1": line 1 of the code: no completion after "zzz"/,
     );
     const missing = await site(["// @errors: E9\nfine\n// ^?"]);
     await expect(annotateSite(missing.out, { playgrounds: missing.dir, ...quiet })).rejects.toThrow(
@@ -128,7 +135,7 @@ function whole(uri) {`,
     const limits = { warn: () => {}, diagnosticsMs: 50, timeoutMs: 1000 };
     const late = await incremental("fine\n!bang\n// ^?");
     await expect(annotateSite(late.out, { playgrounds: late.dir, ...limits })).rejects.toThrow(
-      /playground "p1", line 2 of the code: unexpected error: a bang/,
+      /playground "p1": line 2 of the code: unexpected error: a bang/,
     );
     const never = await incremental("endless\n// ^?");
     await expect(annotateSite(never.out, { playgrounds: never.dir, ...limits })).rejects.toThrow(
@@ -158,7 +165,7 @@ function whole(uri) {`,
       ),
     );
     await expect(annotateSite(silent.out, { playgrounds: silent.dir, ...quiet })).rejects.toThrow(
-      /playground "p1", line 1 of the code: no hover at column 4/,
+      /playground "p1": line 1 of the code: no hover at column 4/,
     );
     const warned: string[] = [];
     const none = await site([{ code: "abc\n// ^?", language: "nope" }]);
@@ -168,7 +175,7 @@ function whole(uri) {`,
         diagnosticsMs: 500,
         warn: (m) => warned.push(m),
       }),
-    ).resolves.toEqual({ pages: 0, playgrounds: 0 });
+    ).resolves.toEqual({ pages: 0, notes: 0, outputs: 0 });
     expect(warned.join("\n")).toMatch(/no package for nope/);
   });
 
@@ -193,11 +200,11 @@ function whole(uri) {`,
     expect(await readFile(files.page, "utf8")).toContain('data-text="2 documents"');
   });
 
-  it("paidia annotate takes --engines, --timeout and --diagnostics-ms", async () => {
+  it("paidia pages takes --engines, --timeout and --diagnostics-ms", async () => {
     const annotate = async (at: { dir: string; out: string }, ...options: string[]) => {
       const said: string[] = [];
       const io = { out: (t: string) => said.push(t), err: (t: string) => said.push(t) };
-      const exit = await run(["annotate", at.out, at.dir, ...options], io);
+      const exit = await run(["pages", at.out, at.dir, "--only", "notes", ...options], io);
       return { exit, said: said.join("\n") };
     };
     // The worker's file is only in the engine: nothing but the remote can run it.
@@ -205,10 +212,10 @@ function whole(uri) {`,
     const pkg = join(away.dir, "packages", "echo");
     const engines = await echoEngines(pkg);
     await rm(join(pkg, "server.js"));
-    expect((await annotate(away)).said).toMatch(/annotated 0 playgrounds/);
+    expect((await annotate(away)).said).toMatch(/notes answered in 0 playgrounds/);
     expect(await annotate(away, "--engines", engines)).toEqual({
       exit: 0,
-      said: "annotated 1 playgrounds on 1 pages",
+      said: "1 page written: notes answered in 1 playground, outputs in 0 playgrounds",
     });
     expect(await readFile(away.page, "utf8")).toContain('data-text="echo: 5 characters"');
     // A hover never answered: the default would wait for 60 s.

@@ -1,0 +1,179 @@
+/**
+ * The playgrounds of a built site's pages, finished by the build (docs/plan.md D195): `paidia pages`
+ * and the Astro integration. A generator has written the pages; each step below goes over every
+ * `.html` file under the site, in this order:
+ *
+ * - `notes`: the notes in the code are answered (`annotate.ts`, D96);
+ * - `outputs`: the playgrounds marked `precompute` get their outputs (`precompute.ts`, D41).
+ *
+ * All of it is one run of the packages' workers, whatever the steps: each package the pages use starts
+ * once and does its work in turn, and up to `jobs` packages work side by side (`packages.ts`).
+ *
+ * What is wrong with a page fails the build, once every page was read: each problem is a line that
+ * names the page and the playground, and then no file of the site is changed. A playground whose
+ * package is not there, or whose workers do not start here, is left as it is; the build says how many, and why.
+ *
+ * An image of pixels among the outputs (D168) is in the page's copy as a file of the site, named by the hash
+ * of its bytes in `paidia-images/` at the site's root, and written once however many pages show it.
+ */
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
+import type { RemoteOptions } from "../conformance/index.ts";
+import type { ItemsHtmlOptions } from "../data/items-html.ts";
+import { Annotator, annotatePage } from "./annotate.ts";
+import { type Hears, Packages } from "./packages.ts";
+import { Precomputer, precomputePage } from "./precompute.ts";
+
+/** What `buildPages` does, in its order. */
+export const PAGES_STEPS = ["notes", "outputs"] as const;
+export type PagesStep = (typeof PAGES_STEPS)[number];
+
+export interface PagesOptions {
+  /** The built playgrounds directory (`packages.playgrounds`): its index.json and packages. */
+  playgrounds: string;
+  /** The steps to do (default: all). */
+  only?: readonly PagesStep[];
+  /**
+   * How long a package's workers may take to start, and for each answer or each step of a run, in ms
+   * (default 60 000).
+   */
+  timeoutMs?: number;
+  /**
+   * How long to wait for a package's diagnostics once its notes are answered (default 3 s): one that
+   * says nothing by then has no error. While it says it has ranges left to check
+   * (`playground/checking`), the wait goes on; `timeoutMs` bounds it whole.
+   */
+  diagnosticsMs?: number;
+  /**
+   * A remote (`startPackage`'s `remote`) for the packages it holds, such as those with no browser
+   * variant; the others run in this process.
+   */
+  remote?: RemoteOptions;
+  /** How many packages work at the same time (default: one less than the processor's cores, 1 to 4). */
+  jobs?: number;
+  /** Where to say what the build does not fail for (default `console.warn`). */
+  warn?: (message: string) => void;
+}
+
+/** What `buildPages` did. */
+export interface PagesReport {
+  /** The pages written. */
+  pages: number;
+  /** The playgrounds whose notes were answered. */
+  notes: number;
+  /** The playgrounds that got outputs. */
+  outputs: number;
+}
+
+/** Where the images of a site's copies are, from its root (D168). */
+const IMAGES = "paidia-images";
+
+/** One page: where it is, its text, and what the steps say of it. */
+interface Page {
+  file: string;
+  html: string;
+  warnings: string[];
+  problems: string[];
+}
+
+/** The `.html` files under `site`, by path. */
+async function filesOf(site: string): Promise<string[]> {
+  const entries = await readdir(site, { recursive: true, withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".html"))
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort();
+}
+
+/** Does the steps for every page under `site`, and writes the pages that changed. */
+export async function buildPages(site: string, options: PagesOptions): Promise<PagesReport> {
+  const { only = PAGES_STEPS, timeoutMs = 60_000, diagnosticsMs = 3000 } = options;
+  for (const step of only)
+    if (!PAGES_STEPS.includes(step))
+      throw new TypeError(
+        `only: ${JSON.stringify(step)} is no step of the pages (${PAGES_STEPS.join(", ")})`,
+      );
+  const warn = options.warn ?? ((message: string) => console.warn(message));
+  const report: PagesReport = { pages: 0, notes: 0, outputs: 0 };
+  /** The pages with a playground: the others are not looked at again. */
+  const found: Page[] = [];
+  for (const file of await filesOf(site)) {
+    const html = await readFile(file, "utf8");
+    if (/<paidia-playground\b/i.test(html)) found.push({ file, html, warnings: [], problems: [] });
+  }
+  /** Why playgrounds were left as they are, and which. */
+  const left = new Map<string, Set<string>>();
+  const notes =
+    only.includes("notes") && found.some(({ html }) => /<template[^>]*\sdata-notes/i.test(html));
+  const packages = new Packages({
+    playgrounds: options.playgrounds,
+    timeoutMs,
+    remote: options.remote,
+    jobs: options.jobs,
+    // Notes ask the language servers too; a run, as on the page, needs none (D178).
+    ...(notes ? { features: { checking: true } } : { roles: ["outputs"] }),
+  });
+  const annotator = new Annotator(packages, { timeoutMs, diagnosticsMs });
+  const precomputer = new Precomputer(packages, timeoutMs);
+  const images = new Map<string, Uint8Array>();
+  const built = async (page: Page): Promise<string> => {
+    const hears: Hears = {
+      warn: (message) => page.warnings.push(message),
+      fail: (message) => page.problems.push(message),
+      leave: (name, why) =>
+        left.set(why, (left.get(why) ?? new Set()).add(`${page.file}\0${name}`)),
+    };
+    let { html } = page;
+    if (notes)
+      html = await annotatePage(
+        html,
+        async (...asked) => {
+          const answered = await annotator.answer(...asked);
+          report.notes++;
+          return answered;
+        },
+        hears,
+      );
+    if (only.includes("outputs")) {
+      // Relative URLs, as the site's own base is not known here.
+      const directory = relative(dirname(page.file), join(site, IMAGES)).split(sep).join("/");
+      const imageUrl: ItemsHtmlOptions["imageUrl"] = ({ kind, base64 }) => {
+        const bytes = Buffer.from(base64, "base64");
+        const hash = createHash("sha256").update(bytes).digest("hex");
+        const name = `${hash}.${kind.slice("image/".length)}`;
+        images.set(name, bytes);
+        return `${directory}/${name}`;
+      };
+      const before = countOutputs(html);
+      html = await precomputePage(html, precomputer, hears, { imageUrl });
+      report.outputs += countOutputs(html) - before;
+    }
+    return html;
+  };
+  let pages: string[];
+  try {
+    pages = await Promise.all(found.map(built));
+  } finally {
+    await packages.close();
+  }
+  for (const { file, warnings } of found)
+    for (const message of warnings) warn(`${file}: ${message}`);
+  for (const [why, names] of left)
+    warn(
+      `${names.size} ${names.size === 1 ? "playground is" : "playgrounds are"} left out: ${why}`,
+    );
+  const problems = found.flatMap(({ file, problems }) => problems.map((m) => `${file}: ${m}`));
+  if (problems.length > 0) throw new Error(`the pages are not built:\n${problems.join("\n")}`);
+  if (images.size > 0) await mkdir(join(site, IMAGES), { recursive: true });
+  for (const [name, bytes] of images) await writeFile(join(site, IMAGES, name), bytes);
+  for (const [i, { file, html }] of found.entries()) {
+    if (pages[i] === html) continue;
+    await writeFile(file, pages[i] as string);
+    report.pages++;
+  }
+  return report;
+}
+
+/** How many playgrounds of a page hold outputs. */
+const countOutputs = (html: string): number => html.split("<template data-outputs>").length - 1;

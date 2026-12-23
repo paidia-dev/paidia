@@ -8,7 +8,8 @@ import type { OutputSnapshot } from "../data/snapshot.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { run } from "./cli.ts";
 import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
-import { precomputePage, precomputeSite } from "./precompute.ts";
+import { buildPages, type PagesOptions } from "./pages.ts";
+import { precomputePage } from "./precompute.ts";
 
 /** A playgrounds directory with the echo fixture as its one package. */
 async function playgrounds(
@@ -35,6 +36,9 @@ async function playgrounds(
   return dir;
 }
 
+const precomputeSite = (site: string, options: PagesOptions) =>
+  buildPages(site, { only: ["outputs"], ...options });
+
 /** No page here has a session. */
 const none = async () => [];
 
@@ -56,9 +60,9 @@ describe("outputs computed at build time", () => {
         "<paidia-playground language='echo' precompute>x<template data-outputs>{}</template></paidia-playground>",
       ].join("\n"),
       {
-        compute: async (language, parts) => {
+        run: async (language, parts) => {
           seen.push(`${language}:${parts.code}`);
-          return [shows(`${parts.code}</template>`)];
+          return { outputs: [shows(`${parts.code}</template>`)], ended: [] };
         },
         session: none,
       },
@@ -87,18 +91,18 @@ describe("outputs computed at build time", () => {
     const out = await precomputePage(
       page,
       {
-        compute: async (_language, parts, uses) => {
+        run: async (_language, parts, uses) => {
           seen.push(`${parts.code}<-${uses.map((u) => `${u.language}:${u.parts.code}`).join(",")}`);
-          return [shows(parts.code)];
+          return { outputs: [shows(parts.code)], ended: [] };
         },
         session: none,
       },
-      (m) => problems.push(m),
+      { warn: (m) => problems.push(m) },
     );
     expect(seen).toEqual(["C<-echo:A,echo:B"]);
     expect(problems).toEqual([
-      'precompute: playground #4: this playground depends on "nope", which is not a cell here',
-      'precompute: playground "x": cells depend on each other: x -> y -> x',
+      'playground #4: this playground depends on "nope", which is not a cell here',
+      'playground "x": cells depend on each other: x -> y -> x',
     ]);
     expect(out.match(/<template data-outputs>/g)).toHaveLength(1);
   });
@@ -122,8 +126,10 @@ describe("outputs computed at build time", () => {
         timeoutMs: 10_000,
         warn: (m) => warnings.push(m),
       });
-      expect(done).toEqual({ pages: 1, playgrounds: 1 });
-      expect(warnings).toEqual(["precompute: no package for missing"]);
+      expect(done).toEqual({ pages: 1, notes: 0, outputs: 1 });
+      expect(warnings).toEqual([
+        "1 playground is left out: the playgrounds have no package for missing",
+      ]);
       const html = await readFile(join(site, "index.html"), "utf8");
       const json = /<template data-outputs>(.*?)<\/template>/.exec(html)?.[1] ?? "";
       const [run, lines, ...more] = JSON.parse(json) as OutputSnapshot[];
@@ -177,14 +183,14 @@ describe("outputs computed at build time", () => {
     }
   }, 30_000);
 
-  it("paidia precompute takes --engines and --timeout", async () => {
+  it("paidia pages takes --engines and --timeout", async () => {
     const page = '<paidia-playground language="echo" precompute>built</paidia-playground>';
     const precompute = async (dir: string, ...options: string[]) => {
       const site = await mkdtemp(join(tmpdir(), "site-"));
       await writeFile(join(site, "index.html"), page);
       const said: string[] = [];
       const io = { out: (t: string) => said.push(t), err: (t: string) => said.push(t) };
-      const exit = await run(["precompute", site, dir, ...options], io);
+      const exit = await run(["pages", site, dir, "--only", "outputs", ...options], io);
       const html = await readFile(join(site, "index.html"), "utf8");
       return { exit, said: said.join("\n"), html };
     };
@@ -193,16 +199,19 @@ describe("outputs computed at build time", () => {
     const engines = await echoEngines(await echoPackage());
     for (const blob of await readdir(join(dir, "blobs")))
       if (blob.endsWith(".js")) await writeFile(join(dir, "blobs", blob), "");
-    expect((await precompute(dir, "--timeout", "1500")).said).toMatch(/precomputed 0 playgrounds/);
+    expect((await precompute(dir, "--timeout", "1500")).said).toMatch(/outputs in 0 playgrounds/);
     const done = await precompute(dir, "--engines", engines);
-    expect(done).toMatchObject({ exit: 0, said: "precomputed 1 playgrounds on 1 pages" });
+    expect(done).toMatchObject({
+      exit: 0,
+      said: "1 page written: notes answered in 0 playgrounds, outputs in 1 playground",
+    });
     expect(done.html).toContain("data-outputs");
     // A run never answered: the default would wait for 60 s.
     const silent = await playgrounds(undefined, (text) =>
       text.replace("if (m.id === undefined)", 'if (m.method === "playground/produce")'),
     );
     const late = await precompute(silent, "--timeout", "1500");
-    expect(late.said).toMatch(/1500 ms[\s\S]*precomputed 0 playgrounds/);
+    expect(late.said).toMatch(/1500 ms[\s\S]*outputs in 0 playgrounds/);
     expect((await precompute(dir, "--timeout", "0")).exit).toBe(2);
   }, 30_000);
 

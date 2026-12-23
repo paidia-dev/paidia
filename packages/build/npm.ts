@@ -180,8 +180,8 @@ editor and a site's own extensions); npm installs them.
   (${themes.map((t) => `\`/themes/${t}\``).join(", ")}).
 - \`/static\` (a playground as HTML, no DOM), \`/remark\`, \`/rehype\`, \`/markdown-it\` and \`/vite\`
   (the Markdown plugins and the Vite plugin).
-- \`/headers\` (headers as data), \`/serve\` (a built directory's server), \`/build\` (the build and
-  the site verifier), \`/precompute\` (outputs computed at build time), \`/exercises\`,
+- \`/headers\` (headers as data), \`/serve\` (a built directory's server), \`/build\` (the build of a
+  playgrounds directory and of a site's pages, and the site verifier), \`/exercises\`,
   \`/conformance\` (what a language's own checks use to drive its workers under Node.js).
 - \`/testing\` (a test server and a handle on a playground, for browser tests) and
   \`/testing/node\` (under Node alone: an engine with an injected launcher and a reader token).
@@ -194,7 +194,7 @@ them), \`cdn/mapped/\` (the same files for the loader, which a page on another o
 through its import map), each with \`chunks.json\`, the hash of each file, \`cdn/embed.js\`,
 \`cdn/frames/\` (the frame documents), and the framed embed's client and page script,
 \`cdn/embed-frame.js\` and \`cdn/embed-page.js\`.
-A page uses one of the two. The \`paidia\` command (\`check\`, \`exercises\`, \`precompute\`,
+A page uses one of the two. The \`paidia\` command (\`check\`, \`exercises\`, \`pages\`,
 \`compose\`, \`headers\`, \`frames\`, \`verify\`, \`serve\`, \`theme\`) is its bin, and
 \`paidia-test-server\` serves a built directory to a browser test.
 

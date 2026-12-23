@@ -272,10 +272,10 @@ describe("the build hook", () => {
     expect(await given({})).toBeUndefined();
   });
 
-  it("with annotate, allows a fence's notes and answers them before precompute (D96)", async () => {
+  it("with notes, allows a fence's notes and answers them (D96)", async () => {
     const dir = await echoDirectory();
     const remarkPlugins: unknown[] = [];
-    const hooks = paidia({ dir, annotate: true, precompute: false, verify: false }).hooks;
+    const hooks = paidia({ dir, notes: true, precompute: false, verify: false }).hooks;
     await hooks["astro:config:setup"]({
       config: { markdown: { processor: { name: "unified", options: { remarkPlugins } } } },
       updateConfig: () => {},

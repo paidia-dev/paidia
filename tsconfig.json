@@ -40,7 +40,6 @@
       "@paidia/core/rehype": ["./packages/markdown/rehype.ts"],
       "@paidia/core/markdown-it": ["./packages/markdown/markdown-it.ts"],
       "@paidia/core/vite": ["./packages/markdown/vite.ts"],
-      "@paidia/core/precompute": ["./packages/build/precompute.ts"],
       "@paidia/core/exercises": ["./packages/conformance/exercises.ts"],
       "@paidia/core/conformance": ["./packages/conformance/index.ts"],
       "@paidia/core/testing": ["./packages/testing/index.ts"],

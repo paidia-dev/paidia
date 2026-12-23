@@ -22,16 +22,14 @@
  * - CSP: with `security.csp` on, the hash of each script of `inlineScripts` (the inline
  *   scripts the site's pages carry that Astro does not hash, such as the hydration script
  *   `@astrojs/solid-js` injects) joins `scriptDirective.hashes`, and nothing else does.
- * - Outputs computed at build time (D41): after the build, each
- *   `<paidia-playground precompute>` (a fence with `precompute` in its meta,
- *   every fence with `precompute: "all"`, or an element written so) gets its
- *   outputs, run once under Node.js (packages/build/precompute.ts).
- *   `precompute: false` skips the step.
- * - Notes (D96): with `annotate: true`, a fence's flag `notes` is read (the fences' `allow`
- *   names it), and after the build, before outputs are computed, each
- *   `<paidia-playground notes>` gets its answers from the package's workers under Node.js
- *   (packages/build/annotate.ts); a note with no answer or an error the notes do not expect fails
- *   the build. Off by default: notes hide code a run evaluates.
+ * - The playgrounds of the built pages (D195) are finished as `paidia pages` does it
+ *   (packages/build/pages.ts), on the packages' workers under Node.js, each started once:
+ *   - `notes: true` (D96): a fence's flag `notes` is read (the fences' `allow` names it), and
+ *     each `<paidia-playground notes>` gets its answers; a note with no answer or an error the
+ *     notes do not expect fails the build. Off by default: notes hide code a run evaluates.
+ *   - `precompute` (D41): each `<paidia-playground precompute>` (a fence with `precompute` in its
+ *     meta, every fence with `precompute: "all"`, or an element written so) gets its outputs;
+ *     `precompute: false` skips the step.
  * - Sandbox (D105): `sandbox: { network, renderers, autorun, markup }` says what the site
  *   expects of the directory, which was built for the same values (`mkPlaygrounds { sandbox }`,
  *   or the flags of `paidia site`); a difference fails the setup, and so does any other key.
@@ -54,13 +52,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import {
-  annotateSite,
+  buildPages,
   checkSandboxRecord,
   copyInto,
   formatFindings,
   inlineScriptHashes,
   joinUrlPath,
-  precomputeSite,
+  type PagesStep,
   type SandboxBuild,
   verifySite,
 } from "@paidia/core/build";
@@ -100,10 +98,10 @@ export interface Options {
    */
   precompute?: boolean | "all";
   /**
-   * Read a fence's notes and answer them at build time, before `precompute` (default false;
-   * docs/fences.md "Notes", D96).
+   * Read a fence's notes and answer them at build time (default false; docs/fences.md "Notes",
+   * D96).
    */
-  annotate?: boolean;
+  notes?: boolean;
   /**
    * Write the element's script tag before a page's first playground fence (default true). `false`
    * for a site whose own bundle loads the elements (packages/markdown/fences.ts, docs/fences.md).
@@ -175,7 +173,7 @@ export default function paidia(options: Options) {
           base: url,
           precomputeAll: options.precompute === "all",
           ...(options.script === false ? { script: false } : {}),
-          ...(options.annotate === true ? { allow: ["notes" as const] } : {}),
+          ...(options.notes === true ? { allow: ["notes" as const] } : {}),
         };
         const processor = config.markdown?.processor;
         const mdast = processor?.options?.mdastPlugins;
@@ -198,19 +196,20 @@ export default function paidia(options: Options) {
       },
       "astro:build:done": async ({ dir, logger }: BuildDoneContext) => {
         const site = fileURLToPath(dir);
-        const warn = logger ? { warn: (m: string) => logger.warn(m) } : {};
-        if (options.annotate === true) {
-          const done = await annotateSite(site, { playgrounds: options.dir, ...warn });
-          if (done.playgrounds > 0)
-            logger?.info(`annotated ${done.playgrounds} playgrounds on ${done.pages} pages`);
-        }
-        if (options.precompute !== false) {
-          const done = await precomputeSite(site, {
+        const only: PagesStep[] = [
+          ...(options.notes === true ? ["notes" as const] : []),
+          ...(options.precompute === false ? [] : ["outputs" as const]),
+        ];
+        if (only.length > 0) {
+          const done = await buildPages(site, {
             playgrounds: options.dir,
+            only,
             ...(logger ? { warn: (m: string) => logger.warn(m) } : {}),
           });
-          if (done.playgrounds > 0)
-            logger?.info(`precomputed ${done.playgrounds} playgrounds on ${done.pages} pages`);
+          if (done.pages > 0)
+            logger?.info(
+              `playgrounds with notes answered: ${done.notes}, with outputs: ${done.outputs}`,
+            );
         }
         const host = options.host ?? "cloudflare";
         const render: RenderOptions = {

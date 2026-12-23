@@ -11,6 +11,9 @@
 #                               hosted and one native: no npm, no Corepack
 #   checks.template-exercises   `lib.checkExercises' on the TypeScript template: its examples as
 #                               cells, and one exercise without tests (`mode = "gaps"')
+#   checks.pages                `lib.mkPages' on a page of three playgrounds (docs/plan.md D195): the
+#                               notes of one and the outputs of two, one of which only a remote
+#                               runs, by one call with `engines'
 #   checks.language-module      the module of `lib.mkLanguageModule', imported by a site
 #                               (lib.checkFlakeModule)
 { config, lib, ... }:
@@ -159,6 +162,31 @@ in
             echo 'a jail could read the packages above' >&2
             exit 1
           fi
+          touch $out
+        '';
+      checks.pages =
+        let
+          pages = flakeLib.mkPages pkgs {
+            site = pkgs.writeTextDir "docs/index.html" ''
+              <!doctype html>
+              <paidia-playground language="echo" precompute>here</paidia-playground>
+              <paidia-playground language="native-template" precompute>\x. x</paidia-playground>
+              <paidia-playground language="echo" notes><pre>abc
+              </pre><template data-notes>[{"kind":"hover","range":{"start":{"line":0,"character":1},"end":{"line":0,"character":1}}}]</template></paidia-playground>
+            '';
+            playgrounds = flakeLib.mkPlaygrounds pkgs {
+              packages = [
+                config.packages.echo
+                config.packages.native-template
+              ];
+            };
+            engines = flakeLib.mkRemoteEngines pkgs [ config.packages.native-template ];
+          };
+        in
+        pkgs.runCommand "check-pages" { } ''
+          page=${pages}/docs/index.html
+          [ "$(grep -o '<template data-outputs>' $page | wc -l)" = 2 ] || { cat $page; exit 1; }
+          grep -q '"text":"echo: 3 characters"' $page || { cat $page; exit 1; }
           touch $out
         '';
       checks.language-module = flakeLib.checkFlakeModule pkgs {
