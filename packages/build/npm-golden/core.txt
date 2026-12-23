@@ -557,8 +557,9 @@ dist/element/tabs-place.js
 dist/element/tabs.js
 dist/element/upgrade.js
 dist/element/web-types.json
+dist/frame/html-renderer.js
 dist/frame/messages.js
-dist/frame/render.js
+dist/frame/settle.js
 dist/frame/world.js
 dist/headers/index.js
 dist/kernel/admit.js
@@ -662,6 +663,8 @@ dist/view/input-line.css.js
 dist/view/input-line.js
 dist/view/item.js
 dist/view/items-view.js
+dist/view/items/drawn-page.css.js
+dist/view/items/drawn-page.js
 dist/view/items/host.js
 dist/view/items/links.js
 dist/view/items/long-table.css.js

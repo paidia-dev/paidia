@@ -179,7 +179,7 @@ a playground of each package loads and their sizes.
 
 ## `<paidia-playground>`
 
-An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.
+An editor for one language with a toolbar and its outputs. The code is a `<pre><code>` child (the static view: text a reader and a crawler have with scripts off, which `static.css` draws in the editor's box and the element never changes), a `<template data-code>` (the browser parses what is in a template, and only its text is read: write `<` as `&lt;`) or plain text (these two have no static view: plain text shows collapsed until the element mounts, a template shows nothing); a `class="language-x"` on the `<code>` names the language. Its other children are templates for `setup`, `prelude`, `tests`, `stdin` (with `inputs` the input field's first text, otherwise the standard input each run sends; live; D152), an exercise's `hint`s and `solution` (live; D172) and `example`s (`<template data-setup>`, …). It makes a model (`playground`) that the other two elements can show.
 
 ### Attributes
 
@@ -454,7 +454,9 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
 | `tag-detail` | What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`). |
 | `item-compare` | The line diff of a pane that compares two outputs (`compare`). |
-| `item-custom` | An item the language's renderer draws. |
+| `item-custom` | A web page (`text/html`), or an item the language's renderer draws. |
+| `page-controls` | The row above a drawn web page (D202): the slider of its width and its Pause button (`action`), each while it has a use. |
+| `page-width` | The slider of a drawn web page's width, with its name and the width. |
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |
 | `graph-save` | A graph's download button. |
@@ -735,7 +737,9 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
 | `tag-detail` | What the language says about the tag pointed at, below the item; Escape closes it. It may hold Go to definition (`action`). |
 | `item-compare` | The line diff of a pane that compares two outputs (`compare`). |
-| `item-custom` | An item the language's renderer draws. |
+| `item-custom` | A web page (`text/html`), or an item the language's renderer draws. |
+| `page-controls` | The row above a drawn web page (D202): the slider of its width and its Pause button (`action`), each while it has a use. |
+| `page-width` | The slider of a drawn web page's width, with its name and the width. |
 | `actions` | The row of an item's action buttons. |
 | `action` | An item's action button. |
 | `graph-save` | A graph's download button. |

@@ -603,6 +603,21 @@ msgstr "Next rows"
 msgid "fileFromOutside"
 msgstr "A program from outside this site made this file."
 
+#. Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does.
+#, max-length:24
+msgid "pauseMotion"
+msgstr "Pause motion"
+
+#. Name of a slider above such a web page, which makes the page narrower, as on a phone.
+#, max-length:20
+msgid "pageWidth"
+msgstr "Page width"
+
+#. Beside that slider, and what a screen reader hears of it: {n} is the width in pixels ("480 px").
+#, max-length:12, placeholders:"{n}", python-brace-format
+msgid "pixels"
+msgstr "{n} px"
+
 #. Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same.
 #, max-length:40
 msgid "compareNone"

@@ -141,7 +141,9 @@ catalogue outdated	key
 catalogue outputTooLong	key
 catalogue outputsLabel	key
 catalogue packageNotLoaded	key
+catalogue pageWidth	key
 catalogue passed	key
+catalogue pauseMotion	key
 catalogue phraseByWord	key
 catalogue phraseClose	key
 catalogue phraseCodeActions	key
@@ -170,6 +172,7 @@ catalogue phraseReplacedLine	key
 catalogue phraseSelectionDeleted	key
 catalogue phraseWarning	key
 catalogue pin	key
+catalogue pixels	key
 catalogue prelude	key
 catalogue preludeToggle_one	key
 catalogue preludeToggle_other	key
@@ -558,6 +561,8 @@ element paidia-output part item-verdicts
 element paidia-output part lacks	
 element paidia-output part outdated	
 element paidia-output part output	
+element paidia-output part page-controls	
+element paidia-output part page-width	
 element paidia-output part placeholder	
 element paidia-output part remote	
 element paidia-output part remote-cancel	
@@ -870,6 +875,8 @@ element paidia-playground part note
 element paidia-playground part option	
 element paidia-playground part outdated	
 element paidia-playground part output	
+element paidia-playground part page-controls	
+element paidia-playground part page-width	
 element paidia-playground part placeholder	
 element paidia-playground part prelude-toggle	
 element paidia-playground part redo	

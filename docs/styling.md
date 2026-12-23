@@ -821,6 +821,9 @@ The keys:
 | `tablePrevious` | `Previous rows` | Button that shows the rows of a long table before those shown now. |
 | `tableNext` | `Next rows` | Button that shows the rows of a long table after those shown now. |
 | `fileFromOutside` | `A program from outside this site made this file.` | Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). |
+| `pauseMotion` | `Pause motion` | Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. |
+| `pageWidth` | `Page width` | Name of a slider above such a web page, which makes the page narrower, as on a phone. |
+| `pixels` | `{n} px` | Beside that slider, and what a screen reader hears of it: {n} is the width in pixels ("480 px"). |
 | `compareNone` | `No differences.` | Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same. |
 | `compareWaiting` | `Nothing to compare yet: run both outputs, or pin a result and run again.` | Shown in a pane that compares two outputs while one of them has no result yet. |
 | `comparePinned` | `Pinned` | The name of the result a reader pinned, in the pane that compares an output with it. |

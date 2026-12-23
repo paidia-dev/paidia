@@ -213,3 +213,4 @@ Texts cite `docs/plan.md` with a decision's number, a section's or a source's. E
 - [D195](decisions/D195.md). One command finishes the playgrounds of a built site's pages (2026-12-23)
 - [D196](decisions/D196.md). A group of playgrounds under a row of tabs: `<paidia-tabs>` (2026-12-23)
 - [D201](decisions/D201.md). The editor knows what the earlier cells of a session define (2026-12-23)
+- [D202](decisions/D202.md). A drawn web page: whole, in place, and the reader's (2026-12-23)

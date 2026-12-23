@@ -1,7 +1,7 @@
 {
   "core": {
-    "packed": 2318336,
-    "unpacked": 8102912
+    "packed": 2342912,
+    "unpacked": 8187904
   },
   "react": {
     "packed": 30720,
@@ -21,7 +21,7 @@
   },
   "solid": {
     "packed": 30720,
-    "unpacked": 95232
+    "unpacked": 96256
   },
   "angular": {
     "packed": 43008,
@@ -41,7 +41,7 @@
   },
   "data": {
     "packed": 75776,
-    "unpacked": 242688
+    "unpacked": 243712
   },
   "remote": {
     "packed": 73728,

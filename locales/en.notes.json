@@ -713,6 +713,24 @@
     "placeholders": [],
     "flags": "max-length:70"
   },
+  "pauseMotion": {
+    "note": "Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does.",
+    "max": 24,
+    "placeholders": [],
+    "flags": "max-length:24"
+  },
+  "pageWidth": {
+    "note": "Name of a slider above such a web page, which makes the page narrower, as on a phone.",
+    "max": 20,
+    "placeholders": [],
+    "flags": "max-length:20"
+  },
+  "pixels": {
+    "note": "Beside that slider, and what a screen reader hears of it: {n} is the width in pixels (\"480 px\").",
+    "max": 12,
+    "placeholders": ["n"],
+    "flags": "max-length:12, placeholders:\"{n}\""
+  },
   "compareNone": {
     "note": "Shown in a pane that compares two outputs when they are the same, and in place of an exercise's solution when the reader's code is the same.",
     "max": 40,
