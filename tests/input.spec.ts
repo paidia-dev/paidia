@@ -626,7 +626,7 @@ test("the line is asked for once: in the pane whose Run was pressed, else in one
     `${FULL}/live-panes.html`,
     LIVE.replace("share", 'share tabs="none"').replace(
       "<label>",
-      `<details>${pane("closed")}</details>${pane("first")}${pane("second")}<label>`,
+      `<details open>${pane("closed")}</details>${pane("first")}${pane("second")}<label>`,
     ),
   );
   await page.addInitScript(() => {
@@ -634,6 +634,9 @@ test("the line is asked for once: in the pane whose Run was pressed, else in one
       Object.defineProperty(WebAssembly, "Suspending", { value: () => {}, configurable: true });
   });
   await openPage(page, `${FULL}/live-panes.html`);
+  // It loads while it is drawn (D196), then the page hides it.
+  await expect(page.locator("#closed .pg-run")).toBeVisible();
+  await page.locator("details").evaluate((e) => e.removeAttribute("open"));
   const ask = page.locator(".pg-ask");
   const end = () => ask.getByRole("button", { name: "End of input" }).click();
   await page.locator("#second .pg-run").click();

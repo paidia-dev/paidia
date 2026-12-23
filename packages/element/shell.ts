@@ -1,12 +1,13 @@
 /**
  * An element that answers before its chunk is there (docs/plan.md D69). The
- * three elements are defined by `define.js` as these small shells; each loads
+ * elements are defined by `define.js` as these small shells; each loads
  * its implementation (the model, the plain-DOM view) when its `load` attribute says
  * (D110): `visible` (the default) when it comes within one viewport of the
  * visible area, `idle` when the browser is idle, `click` on the first pointer,
  * focus or key in it, `eager` when it is connected. One that waits to come near and whose
  * language the site wants ready ahead of the reader (`ahead`, D175) loads also once the page has
- * loaded and the browser is idle, however far below it is. A method, a property it owns
+ * loaded and the browser is idle, however far below it is. Neither loads one that is not drawn, in a
+ * closed `<details>` or a tab that is not shown (D196): it waits until it is. A method, a property it owns
  * being set, or an element that needs it (a view's playground, a cell's earlier
  * cells) loads it at once.
  *
@@ -214,6 +215,16 @@ const whenNear = new WeakMap<Element, Set<() => void>>();
 /** The element a host's wait moved to (see `standIn`), by waiting call, so that stopping unobserves it. */
 const movedTo = new WeakMap<() => void, Element>();
 
+/**
+ * Whether the host is drawn, near or far: not in something hidden, such as a closed `<details>` or a
+ * tab that is not shown (D196). An element that adds no box of its own is as its parent is.
+ */
+function drawn(host: Element): boolean {
+  for (let at: Element | null = host; at; at = at.parentElement)
+    if (getComputedStyle(at).display !== "contents") return at.checkVisibility();
+  return true;
+}
+
 /** The nearest ancestor with a box, for a host that has none. */
 function standIn(host: Element): Element | undefined {
   for (let up = host.parentElement; up; up = up.parentElement) {
@@ -243,7 +254,8 @@ function unwatch(target: Element, then: () => void): void {
  * Calls `then` once `host` is near; returns what stops waiting. At once where nothing can tell.
  * A host with no area (an empty view before it loads) can report "not intersecting" while it is in
  * view, when a clipping ancestor's pixel-snapped edge lies a fraction beyond it (WebKit): its
- * first entry then moves the wait to the nearest ancestor with a box.
+ * first entry then moves the wait to the nearest ancestor with a box. One that is not drawn keeps its
+ * wait, and hears when it is.
  */
 function onceNear(host: Element, then: () => void): () => void {
   if (typeof IntersectionObserver === "undefined") {
@@ -259,7 +271,8 @@ function onceNear(host: Element, then: () => void): () => void {
           for (const call of [...waiting]) call();
         } else if (
           waiting.size > 0 &&
-          entry.boundingClientRect.width * entry.boundingClientRect.height === 0
+          entry.boundingClientRect.width * entry.boundingClientRect.height === 0 &&
+          drawn(entry.target)
         ) {
           // Hosts waiting here have no area: wait on the ancestor instead.
           const target = standIn(entry.target);
@@ -304,11 +317,11 @@ function onceWanted(host: HTMLElement, when: Exclude<LoadWhen, "eager">, then: (
   };
 }
 
-/** Calls `then` once when the page has loaded and, if `host` wants it then, the browser is idle; returns what stops waiting. */
+/** Calls `then` once when the page has loaded and, if `host` is drawn and wants it then, the browser is idle; returns what stops waiting. */
 function onceAhead(host: HTMLElement, wants: (host: HTMLElement) => boolean, then: () => void) {
   let stop = () => removeEventListener("load", loaded);
   const loaded = () => {
-    if (wants(host)) stop = onceWanted(host, "idle", then);
+    if (drawn(host) && wants(host)) stop = onceWanted(host, "idle", then);
   };
   if (document.readyState === "complete") loaded();
   else addEventListener("load", loaded, { once: true });

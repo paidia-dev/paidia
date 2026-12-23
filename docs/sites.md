@@ -114,7 +114,7 @@ languages repository.
 
 `define.js` defines the three elements; each loads its code when it comes within one viewport
 of the visible area (`load="idle"`, `"click"` or `"eager"` say otherwise), and answers before
-then. It also exports `addStyleSheet()`, `setDefaultStyles()` and
+then. One that is not drawn, such as in a closed `<details>`, waits until it is. It also exports `addStyleSheet()`, `setDefaultStyles()` and
 `configure()`, for a page without a bundler. Every attribute, property, method, event and state
 is in [elements.md](elements.md), the look in [styling.md](styling.md).
 `@paidia/core/element` exports the classes without defining them, for a page with its own tag

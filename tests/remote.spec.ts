@@ -160,7 +160,7 @@ test("the question is asked once, where the reader pressed or can see it; its Se
       '<html lang="en"><head><meta charset="utf-8"><title>panes on a remote</title>',
       '<script type="module" src="/remote.js"></script>',
       '<script type="module" src="/element/define.js"></script></head><body><main>',
-      `<details>${pane("closed", "run")}</details>`,
+      `<details open>${pane("closed", "run")}</details>`,
       '<paidia-playground id="p" language="echo" base="/" remote="run"><pre><code>echo "p"</code></pre></paidia-playground>',
       pane("run", "run"),
       pane("graph", "graph"),
@@ -168,6 +168,9 @@ test("the question is asked once, where the reader pressed or can see it; its Se
     ].join("\n"),
   );
   await open(page, "ask", "remote-panes.html");
+  // It loads while it is drawn (D196), then the page hides it.
+  await expect(page.locator("#closed .pg-run")).toBeVisible();
+  await page.locator("details").evaluate((e) => e.removeAttribute("open"));
   const notice = page.locator(".pg-remote");
   const cancel = async (id: string) => {
     await expect(page.locator(`#${id} .pg-remote`)).toBeVisible();

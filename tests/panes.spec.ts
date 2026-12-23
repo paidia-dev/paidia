@@ -669,7 +669,7 @@ test("every pane says itself that its run failed or was stopped, and one a run l
     partsPage(
       "out hello\nfail out of ink",
       'tabs="none"',
-      `<details>${pane("figures", "run.figures")}</details>`,
+      `<details open>${pane("figures", "run.figures")}</details>`,
       pane("stdout", "run.stdout"),
       pane("problems", "run.problems"),
       pane("whole", "run"),
@@ -687,7 +687,9 @@ test("every pane says itself that its run failed or was stopped, and one a run l
     page
       .locator("paidia-output")
       .evaluateAll((all) => all.filter((e) => e.matches(":state(empty)")).map((e) => e.id));
+  // It loads while it is drawn (D196), then the page hides it.
   await expect(panes).toHaveText(Array(4).fill("Press Run."));
+  await page.locator("details").evaluate((e) => e.removeAttribute("open"));
   await page.locator("#p .pg-run").click();
   await expect(panes).toHaveText(Array(4).fill("Could not run: out of ink"));
   expect(await empty()).toEqual([]);
