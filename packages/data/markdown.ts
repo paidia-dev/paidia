@@ -127,6 +127,8 @@ function one(item: Item): string {
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;
       return `*(a file: ${inline(fileName(name))})*`;
     }
+    case "application/vnd.playground.canvas+json":
+      return `*(a canvas: ${inline((item.data as KindData<"application/vnd.playground.canvas+json">).alt)})*`;
     default:
       return `*(an output of kind ${inline(item.kind)})*`;
   }

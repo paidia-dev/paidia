@@ -13,6 +13,10 @@
  *   playground/items     → host     items streamed while a produce runs
  *   playground/action    request    a button an item offers
  *   playground/input     → host     a running produce asks the reader for text
+ *   playground/canvas    → host     a running produce asks for a canvas to draw on (host feature
+ *                                   `canvas`, `canvas.ts`)
+ *   playground/canvasState notification → host    it drew there, or stands still
+ *   playground/canvasEvents notification → worker  the reader's keys and pointer, and how it is shown
  *   playground/release   notification  the host dropped items holding state or sessions
  *   playground/reset     request    forget sessions; the next run is fresh
  *   playground/step      request    move the checked text (worker feature `steps`, `steps.ts`)
@@ -23,6 +27,7 @@
  *   playground/checking  notification  → host    ranges still being checked (host feature `checking`)
  *   $/cancelRequest      notification  LSP's own, on produce, action, step and inspect
  */
+import { CANVAS_KIND, canvasData } from "./canvas-item.ts";
 import { featureList, isLocaleTag, localeTag, MAX_FEATURES, RUN_INPUT_LIMITS } from "./features.ts";
 import { freeze, member } from "./freeze.ts";
 import { checkTags, GOALS_KIND, goals, tags, taggedTexts } from "./goals.ts";
@@ -329,6 +334,8 @@ export const KINDS = Object.freeze({
     /** The formula in words or as its source, for a reader who does not see it, and for a copy as text. */
     alt: string({ minLength: 1 }),
   }),
+  /** A canvas that a running program draws on (D203): the page makes the item. A worker's is its words alone. */
+  [CANVAS_KIND]: canvasData,
   "image/svg+xml": string(),
   // The signatures in base64: PNG's eight bytes; JPEG's FF D8 FF; WebP's "RIFF", any size, "WEBP".
   "image/png": raster("PNG", "iVBORw0KGg[o-r]"),

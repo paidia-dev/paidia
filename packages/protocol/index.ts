@@ -13,6 +13,7 @@
  */
 export * from "./ansi.ts";
 export * from "./blobs.ts";
+export * from "./canvas.ts";
 export * from "./compiled-grammar.ts";
 export * from "./directory.ts";
 export * from "./error.ts";

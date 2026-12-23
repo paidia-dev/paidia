@@ -101,6 +101,13 @@ describe("itemsToHtml", () => {
     );
   });
 
+  test("a canvas is its words: only a running program draws on one (D203)", () => {
+    const data = { width: 300, height: 150, alt: "a <ball>" };
+    expect(itemsToHtml([{ kind: "application/vnd.playground.canvas+json", data }])).toBe(
+      '<p class="pg-item pg-item-canvas">a &lt;ball&gt;</p>',
+    );
+  });
+
   test("a long table is its first 100 rows, under how many there are (D194)", () => {
     const table = (length: number) => ({
       kind: "application/vnd.playground.table+json",

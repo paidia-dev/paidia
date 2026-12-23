@@ -385,6 +385,10 @@ function itemHtml(
       const { name } = item.data as KindData<"application/vnd.playground.file+json">;
       return `<p class="pg-item pg-item-file"><bdi>${escapeText(fileName(name))}</bdi></p>`;
     }
+    case "application/vnd.playground.canvas+json": {
+      const { alt } = item.data as KindData<"application/vnd.playground.canvas+json">;
+      return `<p class="pg-item pg-item-canvas">${escapeText(alt)}</p>`;
+    }
     default:
       // SVG, HTML, or a package's own kind: a renderer frame draws it.
       return "";

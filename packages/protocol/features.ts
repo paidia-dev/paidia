@@ -19,11 +19,12 @@ export const featureList = (maxItems: number): Schema<string[]> =>
 
 /**
  * The names the host may list (docs/protocol.md §4.1): `checking` (the host takes the ranges a
- * worker is still checking, `playground/checking`, D95) and `input` (the worker may ask the reader
- * for a line, `playground/input`). A name is in this list once the host serves its method; the
- * names `docs/protocol.md` reserves are not.
+ * worker is still checking, `playground/checking`, D95), `canvas` (a program may draw on a canvas
+ * the page shows, `playground/canvas`, D203: named only where the site turned that on and the code
+ * is the page's) and `input` (the worker may ask the reader for a line, `playground/input`). A name
+ * is in this list once the host serves its method; the names `docs/protocol.md` reserves are not.
  */
-export const HOST_FEATURES = ["checking", "input"] as const;
+export const HOST_FEATURES = ["canvas", "checking", "input"] as const;
 export type HostFeature = (typeof HOST_FEATURES)[number];
 
 /**

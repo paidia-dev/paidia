@@ -13,6 +13,17 @@
  * A type that a public signature names is listed here, whichever module declares it.
  */
 export { parseAnsi, type Run } from "./ansi.ts";
+export {
+  CANVAS_KIND,
+  type CanvasData,
+  type CanvasEvent,
+  type CanvasInput,
+  type CanvasView,
+  MAX_CANVAS_ALT_LENGTH,
+  MAX_CANVAS_EVENTS,
+  MAX_CANVAS_PIXELS,
+  MAX_CANVAS_SIDE,
+} from "./canvas.ts";
 export type { CompiledGrammar } from "./compiled-grammar.ts";
 export {
   type DirectoryIndex,

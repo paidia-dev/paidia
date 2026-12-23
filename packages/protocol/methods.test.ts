@@ -84,6 +84,28 @@ const SAMPLES: Record<keyof typeof METHOD, { params: Sample; answer?: Sample }> 
     },
     answer: { takes: { eof: true }, refuses: { text: "x".repeat(65_537) } },
   },
+  canvas: {
+    params: {
+      takes: { request: 7, width: 400, height: 300, alt: "A pendulum", keys: true },
+      refuses: { request: 7, width: 400, height: 300, alt: "" },
+    },
+    answer: {
+      takes: { ratio: 1.5, scheme: "dark", held: false },
+      refuses: { ratio: 0, scheme: "dark", held: false },
+    },
+  },
+  canvasState: {
+    params: {
+      takes: { request: 7, alt: "It hangs still", held: true },
+      refuses: { request: 7, held: true },
+    },
+  },
+  canvasEvents: {
+    params: {
+      takes: { request: "p1", events: [{ type: "pointer", x: 3.5, y: 0, buttons: 1 }] },
+      refuses: { request: "p1", events: [{ type: "pointer", x: -1, y: 0, buttons: 1 }] },
+    },
+  },
   step: {
     params: {
       takes: { textDocument, from: position, to: "next" },
@@ -306,6 +328,9 @@ describe("the table of methods", () => {
       items: "playground/items",
       progress: "playground/progress",
       input: "playground/input",
+      canvas: "playground/canvas",
+      canvasState: "playground/canvasState",
+      canvasEvents: "playground/canvasEvents",
       action: "playground/action",
       release: "playground/release",
       reset: "playground/reset",
@@ -320,6 +345,9 @@ describe("the table of methods", () => {
       readonly items: "playground/items";
       readonly progress: "playground/progress";
       readonly input: "playground/input";
+      readonly canvas: "playground/canvas";
+      readonly canvasState: "playground/canvasState";
+      readonly canvasEvents: "playground/canvasEvents";
       readonly action: "playground/action";
       readonly release: "playground/release";
       readonly reset: "playground/reset";

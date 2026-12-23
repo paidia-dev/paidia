@@ -55,6 +55,10 @@ describe("items as Markdown (D65)", () => {
             more: true,
           },
         },
+        {
+          kind: `${KIND}canvas+json`,
+          data: { width: 300, height: 150, alt: "a *ball*\nfalls" },
+        },
       ]),
     ).toBe(
       [
@@ -71,6 +75,7 @@ describe("items as Markdown (D65)", () => {
         "*(a file: a\\_b.csv)*",
         "x\\_1 squared",
         "**Step 1 of 2: i\\*2**\n\n```text\na\n```\n\n**Step 2 of 2**\n\n*(More steps were not sent.)*",
+        "*(a canvas: a \\*ball\\* falls)*",
       ].join("\n\n"),
     );
   });

@@ -14,6 +14,7 @@
  *
  * The schemas written here are LSP's: the members this host sends or reads. Other members pass.
  */
+import { canvasEventsParams, canvasParams, canvasResult, canvasStateParams } from "./canvas.ts";
 import { freeze, own } from "./freeze.ts";
 import { MAX_MESSAGE_LENGTH, requestId } from "./jsonrpc.ts";
 import {
@@ -114,10 +115,16 @@ export interface Method<P = unknown, R = unknown> {
   /** The negotiated feature without which it is never sent, and the side that names it (docs/plan.md D84). */
   readonly feature?: { readonly side: "host" | "worker"; readonly name: string };
   /**
-   * A worker's method that is valid only while a request of one of these runs on the connection:
-   * its `request` parameter is that request's id.
+   * A method that is valid only while a request of one of these runs on the connection: its
+   * `request` parameter is that request's id. The page's own goes to the worker that runs it, and
+   * nowhere once that is over.
    */
   readonly during?: readonly string[];
+  /**
+   * A worker's request whose answer goes with an object that no message holds: only a connection
+   * that hands one over serves it (`Connection.canvas` of the kernel).
+   */
+  readonly hands?: true;
   /**
    * What a method that admits nothing does while no worker of its role runs, for it starts none.
    * `skip`: nothing, and a call resolves with `null`. `fail`: the call rejects.
@@ -165,7 +172,6 @@ export interface PageNotification<P> extends Method<P> {
   readonly admits: "none";
   readonly idle: "skip";
   readonly result?: never;
-  readonly during?: never;
 }
 
 /** A method only the kernel's own code sends. */
@@ -472,6 +478,42 @@ export const METHOD = Object.freeze({
     params: inputParams,
     result: inputResult,
   }),
+  // A program's canvas (§5.2.2, D203): one for a run. The run's clock stands still until something
+  // shows the output, as it does for the reader's line: the program waits, and computes nothing.
+  canvas: method({
+    name: "playground/canvas",
+    from: "worker",
+    kind: "request",
+    role: "outputs",
+    during: ["playground/produce"],
+    feature: { side: "host", name: "canvas" },
+    hands: true,
+    limits: limit({ pending: 1, holdMs: 600_000 }),
+    params: canvasParams,
+    result: canvasResult,
+  }),
+  // Each says all: the newest is kept. A worker need say it a few times a second.
+  canvasState: method({
+    name: "playground/canvasState",
+    from: "worker",
+    kind: "notification",
+    role: "outputs",
+    during: ["playground/produce"],
+    feature: { side: "host", name: "canvas" },
+    limits: limit({ perSecond: 10 }),
+    params: canvasStateParams,
+  }),
+  canvasEvents: method({
+    name: "playground/canvasEvents",
+    from: "host",
+    kind: "notification",
+    role: "outputs",
+    during: ["playground/produce"],
+    admits: "none",
+    idle: "skip",
+    feature: { side: "host", name: "canvas" },
+    params: canvasEventsParams,
+  }),
 
   // Stepping, checking, the lines in view and a tag's detail (§5.2.1, D95), each negotiated.
   // A step checks the document up to a place: a foreign one only after the reader's press.
@@ -728,6 +770,9 @@ export const METHODS = Object.freeze({
   items: METHOD.items.name,
   progress: METHOD.progress.name,
   input: METHOD.input.name,
+  canvas: METHOD.canvas.name,
+  canvasState: METHOD.canvasState.name,
+  canvasEvents: METHOD.canvasEvents.name,
   action: METHOD.action.name,
   release: METHOD.release.name,
   reset: METHOD.reset.name,

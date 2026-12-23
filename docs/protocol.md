@@ -224,6 +224,8 @@ The frame's origin is opaque, and its policy allows no request.
   - `self.playground.files`: the paths you have.
   - `self.playground.interrupt`, only in an isolated frame and for a variant whose `features`
     name `interrupt`: your interrupt word (§4.4).
+  - `self.playground.canvas(request)`, in a browser: a promise of the `OffscreenCanvas` that the page
+    handed over for that `playground/produce` request (§5.2.2), once for each.
   - `self.playground.node`, only under the conformance kit in Node.js, never in a browser:
     `{ getBuiltinModule }`, for code that must work differently there (Node cannot
     `import()` a `blob:` URL). The kit's world has no `process`, as a browser worker has
@@ -408,7 +410,7 @@ an old host names none and gets version 1 as it was, and an old worker names non
 nothing new. A name a side does not know is ignored, and a list that is not valid counts as
 none. The host names a feature only while it serves the method that needs it: `input` while the
 page answers `playground/input` (§5.2), `checking` while it takes `playground/checking`
-(§5.2.1). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it serves.
+(§5.2.1), `canvas` while it gives a canvas on `playground/canvas` (§5.2.2). A worker names `steps`, `inspect` and `viewRange` for the methods of §5.2.1 it serves.
 A worker that names `interrupt` reads its interrupt word (§4.4); what gives it one is the same
 name in its variant's `features`. A worker that names `files` is sent the files beside the reader's
 code and the hidden text after it as a run's context (§5.2); one that names `documentContext`, the
@@ -570,8 +572,10 @@ The host times every `playground/produce` and `playground/action` request:
 A worker that announces its steps (`playground/progress`, §5.2) gets the limit for each step:
 every notice starts the time again. While the host answers a request the worker sent during the
 run (`playground/input`), the time stops, for at most ten minutes in all across the run's
-requests. It also stops while the worker waits for a lazy file (§3.1), unless the run was cancelled. A
-site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`) stops for neither.
+requests. It also stops while the worker waits for a lazy file (§3.1), unless the run was cancelled, and
+while a canvas stands still because the page asked it to (§5.2.2). A program that draws on one has no
+end of its own: its limit counts from the last picture it said it drew (`playground/canvasState`). A
+site's ceiling on the whole run (`runTimeout`, the attribute `run-timeout`) stops for none of these.
 That ceiling can end a run sooner; it never extends `timeoutMs`, which only the `timeout` that the page
 gives one `run()` replaces.
 
@@ -679,7 +683,7 @@ and judges each message a worker sends before it uses it.
 | more than 20,000 items, 524,288 lines (the line breaks in the texts of `text/plain` and `text/x-ansi` items), or 33,554,432 characters of JSON (twice `MAX_MESSAGE_LENGTH`), for one `produce` or `action`, its answer included | fails the run (`output-too-long`; a cancelled one stays cancelled): what it showed stays, and the message that went past the bound is not shown. Unless it was the answer, the worker has a second to end the run (§4.4) |
 | more than 100 `playground/progress` a second for one run, or 30 `textDocument/publishDiagnostics` for one document | keeps the newest for the next second and drops the rest |
 | more than 5000 messages in a second that hold no item of a run (a `playground/items` with none counts too, but for a run's first), or values that are no string; a long one counts again for each 16 KiB | stops the worker, as one that failed (§4.4) |
-| more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input` | answers `InvalidRequest` (-32600) |
+| more requests of one method waiting at once than it may have: 16 of each of a language server's own, 4 `workspace/applyEdit`, 1 `playground/input`, 1 `playground/canvas` | answers `InvalidRequest` (-32600) |
 | an answer to `initialize`, `produce`, `action` or `reset` that does not fit | fails the request, with the reason; of several workers' answers to `initialize`, each is judged |
 | an item that does not fit its kind (§5.3) | leaves out that item and keeps the others |
 | a message longer than 16,777,216 characters of JSON (`MAX_MESSAGE_LENGTH`), or that is no JSON-RPC message (an `id` is a string of at most 256 characters, or an integer from −(2^53 − 1) to 2^53 − 1) | drops it |
@@ -1046,6 +1050,72 @@ package, a foreign document, the site's `markup` setting), else as Markdown made
 contents mean nothing to say. `definition` is the range of the document the tag stands for. The
 host waits five seconds, and cancels a request the reader no longer waits for.
 
+### 5.2.2 A canvas that a program draws on (D203)
+
+For a program that moves: a pendulum, a sort shown step by step, a game. The page gives the worker
+of a run a canvas, and the program draws on it for as long as it runs. A site turns this on
+(`sandbox.canvas`, docs/sandbox.md); it is off by default, and never on for code from a link, for a
+foreign package or on a remote. So the host names the feature `canvas` only where it gives one, and a
+package draws a still picture (`image/png`, §5.3) for every other. Declare the kind
+`application/vnd.playground.canvas+json` in the output's `kinds`: a page loads what shows a canvas only
+for an output that names it. `serve()` does the rest (`ctx.canvas()`, docs/guide.md).
+
+**`playground/canvas`** (request, worker → host, during a produce; host feature `canvas`)
+
+```ts
+params: { request: id; width: number; height: number; alt: string; keys?: boolean; pointer?: boolean }
+result: { ratio: number; scheme: "light" | "dark"; held: boolean }
+```
+
+`request` is the id of the `playground/produce` that draws. One canvas for each: a second request, or
+one from an action, is refused. `width` and `height` are its size in units, each from 1 to 4000
+(`MAX_CANVAS_SIDE`); a unit is a CSS pixel where the page is wide enough. `alt` says in words what the
+canvas shows, 1 to 1000 characters (`MAX_CANVAS_ALT_LENGTH`): it is what a reader who does not see the
+canvas gets, and what stands in its place where no program draws on it (a stored result, a printed
+one, a static page). `keys` and `pointer` say that the program reads them.
+
+The canvas itself is in no message. The page hands it over beside the answer, and the worker takes it
+with `await self.playground.canvas(request)` (§3.1). It is an `OffscreenCanvas`, `1 × 1` until you size
+it: set `width` and `height` to the size in units times `ratio`, and scale what you draw by the same.
+`ratio` is how many pixels of the screen a unit has. At most 16,777,216 pixels in all
+(`MAX_CANVAS_PIXELS`) come of it. `scheme` is the colour scheme around the canvas. While `held` is true
+no picture is wanted: the reader paused it, prefers reduced motion, or does not see it. Draw the
+first picture all the same, then stand still, and let the program's own time stand still too.
+
+What a worker draws goes to the page's frame alone. Nothing of it comes back to the page as data, and
+the last picture stays when the run ends. Where the worker had to be ended with it, a browser may take
+the picture away, so the page shows `alt` under it.
+
+**`playground/canvasState`** (notification, worker → host, during a produce)
+
+```ts
+params: { request: id; alt: string; held: boolean }
+```
+
+Send it when `alt` changes, when the canvas begins to stand still (`held: true`), and with
+`held: false` after a picture, at most ten a second. Each one with `held: false` starts the run's time
+again (§4.4): a program that draws nothing for as long as its output's `timeoutMs` is stuck and is
+ended. From `held: true` on the time stands still, until the next `held: false` of either side.
+The host says a changed `alt` to a screen reader every few seconds at most, the newest one.
+
+**`playground/canvasEvents`** (notification, host → worker, during a produce)
+
+```ts
+params: { request: id; events: Event[] }     // at most 64, in order
+type Event =
+  | { type: "view"; ratio: number; scheme: "light" | "dark"; held: boolean }
+  | { type: "key"; key: string; code: string; down: boolean; repeat: boolean;
+      shift: boolean; ctrl: boolean; alt: boolean; meta: boolean }
+  | { type: "pointer"; x: number; y: number; buttons: number }
+```
+
+`view` says how the canvas is shown now, whenever that changes. Keys and the pointer come only for a
+canvas that asked for them, only while it has the focus, and the focus is the reader's to give. `key`,
+`code` and `buttons` are those of the browser's events; `x` and `y` are in units, inside the canvas.
+Tab and Escape never come: they leave the canvas. When it loses the focus, a key that is down comes up
+and the buttons are let go. The host sends at most one message for each picture of its own, with the
+pointer's last place.
+
 ### 5.3 Items
 
 ```ts
@@ -1100,6 +1170,7 @@ block of its own.
 | `application/mathml+xml` | `{ mathml, alt }` | a formula (below) |
 | `application/vnd.playground.file+json` | `{ name, base64 }` | a file the reader can save (below) |
 | `application/vnd.playground.trace+json` | `{ steps: { title?, range?, items }[], more? }` | the steps of a run, under a slider (below) |
+| `application/vnd.playground.canvas+json` | `{ width, height, alt }` | the canvas of a run (§5.2.2), which the host makes itself; where no program draws on it, as in a stored result, its words. A worker sends one only where nothing can draw, as under Node.js: its words |
 | `text/html` | `string` | a web page, in a sandboxed frame (below) |
 | `application/vnd.<package>.<name>+json` (at most 128 characters, `MAX_VENDOR_KIND_LENGTH`) | anything | only through a renderer you declare (§5.4) |
 
@@ -1225,7 +1296,7 @@ search. The items' ops are applied first. Then:
 | verdicts | `ok name` and `FAIL name: message` |
 | diagnostics | `line:col severity: message`, from 1, severity `error`, `warning`, `info` or `hint` |
 | goals | for each goal, its name on a line if it has one, a line `names : type` for each hypothesis, `====`, the conclusion; a blank line between goals. Tags print as nothing. |
-| an image, a file, a web page, a kind of your own | nothing |
+| an image, a file, a canvas, a web page, a kind of your own | nothing |
 
 Text and ANSI carry their own line breaks; every other form is whole lines. `validateItems` is in
 the same package. `itemsToMarkdown` (Markdown for a host's own document), `validateSnapshot` and
@@ -1404,6 +1475,7 @@ none. Each later addition adds its row.
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
+| a canvas | the request `playground/canvas` and the notification `playground/canvasState`, worker to host, the notification `playground/canvasEvents`, host to worker, all during a produce (§5.2.2); `self.playground.canvas(request)` (§3.1); the kind `application/vnd.playground.canvas+json` (§5.3) | host feature `canvas`; the kind by `kinds` (§4.1) | names none: the package draws a still picture. As for the images of pixels, it refuses a package that names the kind | asks for none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |
