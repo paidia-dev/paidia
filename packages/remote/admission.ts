@@ -34,7 +34,7 @@ export type Refusal =
 
 /** A hello's place in the line; `ready` resolves when a jail may start. */
 export interface Entry {
-  /** Hellos ahead of this one; 0 once admitted. */
+  /** The place in the line, 1 for the next one in; 0 once admitted. */
   place(): number;
   ready: Promise<void>;
   /** Calls `handler` when the place changes. */

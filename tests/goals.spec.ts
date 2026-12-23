@@ -184,7 +184,7 @@ test("on a site with a remote an edited proof asks the reader, and never says th
   const server = await startTestServer({
     dir,
     port,
-    remote: { url: remote.url, token: () => remote.ticket() },
+    remote: { url: remote.url, ticket: () => remote.ticket() },
   });
   try {
     const sockets: string[] = [];

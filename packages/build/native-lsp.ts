@@ -6,7 +6,7 @@
  * stdout comes back, and the two differ in one thing, the documents' names.
  * The host's are `playground:///<id>/main.ext`; the server wants files, so
  * the bridge keeps each open document as a file in the working directory
- * (`PLAYGROUND_WORK`, the jail's `/work`) and rewrites the URIs of
+ * (`PAIDIA_WORK`, the jail's `/work`) and rewrites the URIs of
  * documents and places, in both directions.
  *
  *   worker lsp <package-dir> <worker> [--root <dir>] -- <server command…>
@@ -195,7 +195,7 @@ export function bridge(rootDir: string): Bridge {
   };
 }
 
-/** The server's command line, and the working directory if not `$PLAYGROUND_WORK`. */
+/** The server's command line, and the working directory if not `$PAIDIA_WORK`. */
 export interface LspCommand {
   file: string;
   argv: string[];
@@ -205,7 +205,7 @@ export interface LspCommand {
 /** Runs the bridge on the process's stdio until either side ends; the exit code. */
 export async function runLsp(server: LspCommand): Promise<number> {
   const { file, argv, root } = server;
-  const work = resolve(root ?? process.env["PLAYGROUND_WORK"] ?? process.cwd());
+  const work = resolve(root ?? process.env["PAIDIA_WORK"] ?? process.cwd());
   await mkdir(work, { recursive: true });
   const b = bridge(work);
   let child: ChildProcess;

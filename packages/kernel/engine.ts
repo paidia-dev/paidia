@@ -96,7 +96,8 @@ export type EngineState =
   | { kind: "loading"; loaded: number; total: number }
   /** The files are here; the workers start. */
   | {
-      kind: "starting" /** The places ahead of this start on a remote with no room. */;
+      kind: "starting";
+      /** This start's place in the line on a remote with no room: 1 is the next one in. */
       queued?: number;
     }
   /**
@@ -308,7 +309,7 @@ export class Engine {
     return remote ? { name: remote.name, host: remote.host } : undefined;
   }
 
-  /** A worker waits on the remote for room, with this many places ahead (D93). */
+  /** A worker waits on the remote for room, at this place in the line (D93). */
   noteQueued(place: number): void {
     if (this.#m.state.kind === "starting" || this.#m.state.kind === "restarting")
       setState(this.#m, { kind: "starting", queued: place });

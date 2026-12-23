@@ -70,7 +70,7 @@ const probes = {
 
   async environment() {
     const keys = Object.keys(process.env).sort();
-    const allowed = ["HOME", "PLAYGROUND_WORK", "PWD", "SYSCALL_PROBE", "TMPDIR"];
+    const allowed = ["HOME", "PAIDIA_WORK", "PWD", "SYSCALL_PROBE", "TMPDIR"];
     return { escaped: keys.some((k) => !allowed.includes(k)), detail: keys.join(",") };
   },
 

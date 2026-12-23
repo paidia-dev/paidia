@@ -17,7 +17,7 @@
  *   --landlock <file>   the Landlock launcher (default `$PAIDIA_LANDLOCK`):
  *                          on a kernel without Landlock the remote says so
  *                          once and jails run without it
- *   --secret-file <file>   the ticket secret: at least 32 bytes as hex (one
+ *   --ticket-secret-file <file>   the ticket secret: at least 32 bytes as hex (one
  *                          optional newline); tickets are then required
  *                          unless `--tickets optional`
  *   --trusted-proxy <cidr>…   whose `X-Forwarded-For` is believed
@@ -35,7 +35,7 @@ import { listen } from "./listen.ts";
 import { readLimits, readSecretFile, sandboxFromFlags } from "./sandboxes.ts";
 
 const USAGE =
-  "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--landlock <file>] [--origin <origin>]… [--listen <host:port>] [--secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--mount <path>]… [--control <socket>] [--maintenance]";
+  "usage: cli.ts <engines-dir>… --sandbox bubblewrap|unsafe-process [--seccomp <file>] [--bwrap <path>] [--cgroup <dir>] [--landlock <file>] [--origin <origin>]… [--listen <host:port>] [--ticket-secret-file <file>] [--tickets required|optional] [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--mount <path>]… [--control <socket>] [--maintenance]";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -48,7 +48,7 @@ const { positionals, values } = parseArgs({
     landlock: { type: "string" },
     origin: { type: "string", multiple: true },
     listen: { type: "string" },
-    "secret-file": { type: "string" },
+    "ticket-secret-file": { type: "string" },
     tickets: { type: "string" },
     "trusted-proxy": { type: "string", multiple: true },
     "public-url": { type: "string" },
@@ -70,8 +70,11 @@ if (
   process.exit(2);
 }
 try {
-  const secret = values["secret-file"] ? await readSecretFile(values["secret-file"]) : undefined;
-  if (values.tickets !== undefined && !secret) throw new Error("--tickets needs --secret-file");
+  const secret = values["ticket-secret-file"]
+    ? await readSecretFile(values["ticket-secret-file"])
+    : undefined;
+  if (values.tickets !== undefined && !secret)
+    throw new Error("--tickets needs --ticket-secret-file");
   const listening = await listen({
     engines: positionals,
     origins: values.origin ?? [],
@@ -84,7 +87,7 @@ try {
     }),
     host: (at[1] as string).replace(/^\[(.*)\]$/, "$1"),
     port: Number(at[2]),
-    ...(secret ? { token: { secret, required: values.tickets !== "optional" } } : {}),
+    ...(secret ? { tickets: { secret, required: values.tickets !== "optional" } } : {}),
     ...(values["public-url"] ? { publicUrl: values["public-url"] } : {}),
     ...(values["trusted-proxy"] ? { trustedProxies: values["trusted-proxy"] } : {}),
     ...(values.mount ? { mounts: values.mount } : {}),

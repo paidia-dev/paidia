@@ -674,3 +674,17 @@ el.addEventListener("playground-items", ({ detail }) => {
 | no build ran a playground without `precompute`; the Astro integration built a site with a broken one | `paidia pages` and the Astro integration run every playground, and one that ends with an error fails the build | none: write `fails` in the fence of one that is meant to fail and `untested` in one that is not to be run (`data-build="fails"`, `data-build="untested"` in HTML), or turn the step off (`--only notes,outputs`; `runs: false` in Astro) |
 | a catalogue of the site's own took the place of the shipped one of its tag, by `configure({ messages })`, `registerLocale()` or `paidia site --messages`, and a second one the place of the first: a key it lacked was English | it lies over it, key by key (D204): a key it lacks is the shipped translation, or the first one's | none; copies of the shipped texts may go: `{ ...de, run: "Los" }` is `{ run: "Los" }` |
 | an `en.json` among the files of `--messages` was written and never read | an error when it says other words than the built-in ones | give them with `configure({ messages: { en: { … } } })` |
+
+## What an operator writes and reads (D142)
+
+These hold for whoever runs a remote (`@paidia/remote`, `services.paidia-remote`), signs its tickets or speaks its wire. A remote and its pages move together.
+
+| Before | Now | `sed` |
+|---|---|---|
+| `signRemoteToken`, `verifyRemoteToken`, `TokenClaims`, `TokenResult` of `@paidia/protocol` | `signRemoteTicket`, `verifyRemoteTicket`, `TicketClaims`, `TicketResult` | `sed -i -E 's/\b(sign\|verify)RemoteToken\b/\1RemoteTicket/g; s/\bToken(Claims\|Result)\b/Ticket\1/g'` |
+| the hello's `token` | `ticket` | none |
+| `token` of `serveEngines()` and `listen()` | `tickets` | none |
+| `remote: { url, token }` of the kit (`checkPackage`, `checkExercises`, `startPackage`) and of `startTestServer()` | `remote: { url, ticket }` | none |
+| `--secret-file` of `paidia check`, `exercises` and `pages` | `--ticket-secret-file` | `s/--secret-file\b/--ticket-secret-file/g` |
+| `queued` before the welcome was the places ahead, from 0, in the document, and the page added one | the place in the line, 1 for the next one in, as remotes always sent it. The page shows it as it comes; `state.remote.queued` is the same number | none |
+| a native worker's directory was in `PLAYGROUND_WORK` | `PAIDIA_WORK` | `s/\bPLAYGROUND_WORK\b/PAIDIA_WORK/g` |

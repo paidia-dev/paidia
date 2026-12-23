@@ -729,7 +729,7 @@ async function checkRemote(
         package: manifest.id,
         worker: manifest.workers[0]?.id,
         build: "0".repeat(64),
-        ...(target.token ? { token: await target.token() } : {}),
+        ...(target.ticket ? { ticket: await target.ticket() } : {}),
       }),
     ),
   );

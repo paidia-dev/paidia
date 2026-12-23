@@ -590,7 +590,7 @@ try {
 
 | Name | What |
 |---|---|
-| `startPackage(dir, { variant?, roles?, locale?, timeoutMs?, remote?, features? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold, as in Node's worker threads, where `threads` does, and whose probes pass, with the page's fallback); `remote` (`{ url, token? }`, as the kit's) runs every worker through that remote instead (a loopback one over an engines directory: `startEngineServer` of `@paidia/remote/testing`, `{ url, token: () => server.ticket() }`); a worker with no browser variant runs only so; `features` names the host features a page would and serves them: `checking: true` (`playground/checking`: `pkg.diagnostics` waits while a variant that declares `checking`, or a remote-only worker whose `remote.features` does, says it has ranges left) and `input: [lines]` (each `playground/input` answered with the next line of the one list, shared by every run, then the end of input); without it the host names none |
+| `startPackage(dir, { variant?, roles?, locale?, timeoutMs?, remote?, features? })` | starts the workers of the package in `dir` and initializes them; `variant` runs that variant whatever this Node.js lacks, and rejects if it does not start (by default the first whose requirements hold, as in Node's worker threads, where `threads` does, and whose probes pass, with the page's fallback); `remote` (`{ url, ticket? }`, as the kit's) runs every worker through that remote instead (a loopback one over an engines directory: `startEngineServer` of `@paidia/remote/testing`, `{ url, ticket: () => server.ticket() }`); a worker with no browser variant runs only so; `features` names the host features a page would and serves them: `checking: true` (`playground/checking`: `pkg.diagnostics` waits while a variant that declares `checking`, or a remote-only worker whose `remote.features` does, says it has ranges left) and `input: [lines]` (each `playground/input` answered with the next line of the one list, shared by every run, then the end of input); without it the host names none |
 | `pkg.open(text, { uri?, context? })` | opens a document and returns its URI; under a URI already open, replaces its text; `context` is what goes with it (`{ files, firstLine, codeStart, afterLength }`) |
 | `pkg.produce(params, { timeoutMs?, signal?, onItems?, onStep? })`, `pkg.action(…)` | a run, with the page's limit (the output's `timeoutMs`, for each step the worker names) and its restart after a timeout; resolves `{ status, items }`, the streamed items first |
 | `pkg.diagnostics(uri)` | the diagnostics published since the document was opened, or the next; with `features: { checking: true }` and a variant that declares `checking`, those published once the worker said nothing is left to check |
@@ -819,7 +819,7 @@ fetches nothing). The handle calls the element's public members only (docs/eleme
 test written with it survives changes inside the framework.
 
 A package that runs on a remote is tested through one: `startTestServer({ dir, remote: { url,
-token } })` names it (a loopback remote: `startEngineServer` of `@paidia/remote/testing`, which
+ticket } })` names it (a loopback remote: `startEngineServer` of `@paidia/remote/testing`, which
 must take the test server's origin). The server adds the remote to the page's `connect-src`, and
 tells the harness page (`packages.test-harness`, served beside the directory) where it is at
 `/__remote`, with a fresh ticket at each `/__ticket`. `window.harness.playground(id, host, {
@@ -890,7 +890,7 @@ Without Nix: `paidia exercises <package-dir> <dir> [--output <id>] [--mode tests
 (and `@paidia/core/exercises`). It names each failing cell or exercise and why, and exits 1. A run
 in which no cell and no exercise ran fails too. A native language's cells and exercises run through
 a remote, as `paidia check` runs its examples: `--engines <dir>` (a loopback remote over the
-engines directory) or `--remote <url>` (with `--secret-file`).
+engines directory) or `--remote <url>` (with `--ticket-secret-file`).
 
 ## Checklist
 

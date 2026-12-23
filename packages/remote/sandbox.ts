@@ -74,7 +74,7 @@ export interface Sandbox {
 
 /**
  * A plain child process in its own process group and an empty working
- * directory (`PLAYGROUND_WORK`), with a clean environment. It runs whatever
+ * directory (`PAIDIA_WORK`), with a clean environment. It runs whatever
  * the worker runs, as the user that runs the supervisor, with the network:
  * never for a public listener. The supervisor refuses it beyond loopback,
  * without a ticket secret, and for a `Host` that is not a loopback name.
@@ -91,7 +91,7 @@ export function unsafeProcess(): Sandbox {
       try {
         child = spawn(file, args, {
           cwd: work,
-          env: { ...spec.env, PLAYGROUND_WORK: work },
+          env: { ...spec.env, PAIDIA_WORK: work },
           detached: true,
           stdio: ["pipe", "pipe", "pipe"],
         });

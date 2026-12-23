@@ -302,7 +302,7 @@ Either way the remote starts one process per connection, and the worker is that 
 - **In TypeScript**, `serve(server, stdioEndpoint())` (`packages/worker`) gives the same
   handlers as in a browser worker. A program in any language that speaks the framing needs no
   library.
-- **Its world** is an empty working directory (`PLAYGROUND_WORK`) and its own files. It has no
+- **Its world** is an empty working directory (`PAIDIA_WORK`) and its own files. It has no
   network and sees no other session.
 - **Ready** when the process runs. Exiting before its first message is a failed start. The exit
   status 3 says "nothing here can run this worker" (`worker world` gives it when no variant's
@@ -1545,12 +1545,12 @@ closing ends it. Text frames only, no compression.
 
 1. **`Hello`**, the client's first frame, within 5 s of the open (strict; any other key is
    refused):
-   `{ paidia, package, build, worker, token?, resume?, limits? }`. `package` is the package's id;
+   `{ paidia, package, build, worker, ticket?, resume?, limits? }`. `package` is the package's id;
    `build` the sha256 (hex) of the `manifest.json` the client holds; `worker` a worker's id;
-   `token` a ticket (§8.3); `resume` is reserved; `limits` is version 2's (§8.4). A hello whose
+   `ticket` the site's ticket (§8.3); `resume` is reserved; `limits` is version 2's (§8.4). A hello whose
    `paidia` is not the handshake's version, or with `limits` on version 1, is 4400 `bad-hello`.
-2. **`queued`**, zero or more times while the remote has no room: `{ paidia, queued: n }`,
-   `n` places ahead, sent again as it changes.
+2. **`queued`**, zero or more times while the remote has no room: `{ paidia, queued: n }`, where
+   `n` is the worker's place in the line, 1 for the next one in; sent again as it changes.
 3. **`welcome`**, once: `{ paidia, session, resumed, received, limits: { up, down,
    idleMs, sessionMs, resumeMs, memoryMiB?, cpuSeconds? }, features, source? }`. `up` and `down` are the largest frame
    each way, in bytes; `features` lists what the remote adds within version 1 (a side sends only
@@ -1630,7 +1630,7 @@ an opaque subject the remote's limits count by) and the mac HMAC-SHA-256 over
 `v1.<base64url claims>` with the site's secret. One algorithm and no `alg` field: there is
 nothing for a forger to choose. The remote compares the mac in constant time and checks `aud`
 and `exp`. The ticket goes in the hello, never in a URL, and never in a close reason.
-`signRemoteToken` and `verifyRemoteToken` in `packages/protocol/remote.ts` do both.
+`signRemoteTicket` and `verifyRemoteTicket` in `packages/protocol/remote.ts` do both.
 
 ### 8.4 Version 2: lowered limits and maintenance (D93)
 
@@ -1658,13 +1658,13 @@ and a remote that knows only `.1` answers `.1`, whose frames are exactly as befo
 
 ### 8.5 Checking a remote
 
-`paidia check <package-dir> --remote <url> [--secret-file <file>]` runs the kit's checks of a
+`paidia check <package-dir> --remote <url> [--ticket-secret-file <file>]` runs the kit's checks of a
 worker's behaviour with every worker through the remote, after two refusals every remote
 owes: a hello that is not one (4400) and a build it does not hold (4404). `--engines <dir>`
 starts a remote of its own on loopback over an engines directory and does the same.
 
 `paidia serve [<dir>] --engines <dir> --sandbox bubblewrap|unsafe-process [--origin <origin>]…
-[--listen <host:port>] [--secret-file <file>] [--seccomp <file>] [--landlock <file>] [--mount <path>]…
+[--listen <host:port>] [--ticket-secret-file <file>] [--seccomp <file>] [--landlock <file>] [--mount <path>]…
 [--bwrap <path>] [--cgroup <dir>]
 [--trusted-proxy <cidr>]… [--public-url <url>] [--limits-file <file>] [--control <socket>]
 [--maintenance]` runs a remote over engines directories on one

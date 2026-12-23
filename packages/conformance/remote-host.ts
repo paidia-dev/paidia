@@ -25,7 +25,7 @@ export interface RemoteOptions {
   /** The remote's URL (`ws://127.0.0.1:1234/`). */
   url: string;
   /** A fresh ticket for each connection, if the remote requires one. */
-  token?: () => Promise<string>;
+  ticket?: () => Promise<string>;
   /** Node's own by default. */
   WebSocket?: typeof WebSocket;
   /**
@@ -35,7 +35,7 @@ export interface RemoteOptions {
   engines?: string;
 }
 
-/** A function, such as `remote.token` or `remote.WebSocket`. */
+/** A function, such as `remote.ticket` or `remote.WebSocket`. */
 const fn = make("function", (value, path, issues) => {
   if (typeof value === "function") return true;
   issues.push({ path, message: "expected a function" });
@@ -46,7 +46,7 @@ const fn = make("function", (value, path, issues) => {
 export const remoteOptions = object(
   {
     url: string(),
-    token: optional(fn),
+    ticket: optional(fn),
     WebSocket: optional(fn),
     engines: optional(string()),
   },
@@ -56,7 +56,7 @@ export const remoteOptions = object(
 export interface RemoteWorker extends NodeWorker {
   /** How the remote ended the worker, once it has. */
   closedWith(): { code: number; reason: string } | undefined;
-  /** The places ahead the remote reported while it queued this worker. */
+  /** The places in the line that the remote reported while this worker waited: 1 is the next one in. */
   queued: number[];
 }
 
@@ -87,7 +87,7 @@ export function startRemoteWorker(
         const hello: Hello = {
           paidia: REMOTE_PROTOCOL,
           ...worker,
-          ...(target.token ? { token: await target.token() } : {}),
+          ...(target.ticket ? { ticket: await target.ticket() } : {}),
         };
         socket.send(JSON.stringify(hello));
       })().catch(reject);

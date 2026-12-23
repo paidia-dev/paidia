@@ -272,7 +272,7 @@
                 inherit engines;
                 origins = [ "https://example.org" ];
                 publicUrl = "ws://server/remote/";
-                tokenSecretFile = "/etc/paidia-ticket-secret";
+                ticketSecretFile = "/etc/paidia-ticket-secret";
                 nginx.virtualHost = "server";
                 limits = {
                   jails = 4;

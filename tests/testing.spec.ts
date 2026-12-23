@@ -106,7 +106,7 @@ test("the harness runs a playground through the remote its server names, once th
   const server = await startTestServer({
     dir,
     port,
-    remote: { url: remote.url, token: () => remote.ticket() },
+    remote: { url: remote.url, ticket: () => remote.ticket() },
   });
   try {
     const sockets: string[] = [];

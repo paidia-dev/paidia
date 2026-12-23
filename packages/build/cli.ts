@@ -49,7 +49,7 @@ interface RemoteModule {
     sandbox: unknown;
     host: string;
     port: number;
-    token?: { secret: Uint8Array; required: boolean };
+    tickets?: { secret: Uint8Array; required: boolean };
     mounts?: string[];
     trustedProxies?: string[];
     publicUrl?: string;
@@ -123,7 +123,7 @@ const REMOTE_OPTIONS = {
     description:
       "Run every worker through the remote at <url> (`ws://…`, docs/remote.md) instead of in this process.",
   },
-  "secret-file": {
+  "ticket-secret-file": {
     type: "string",
     value: "<file>",
     description:
@@ -142,22 +142,27 @@ const REMOTE_OPTIONS = {
  * here is closed after it.
  */
 async function throughRemote<T>(
-  values: { remote?: string | undefined; "secret-file"?: string | undefined; engines?: string },
+  values: {
+    remote?: string | undefined;
+    "ticket-secret-file"?: string | undefined;
+    engines?: string;
+  },
   use: (remote: RemoteOptions | undefined) => Promise<T>,
 ): Promise<T> {
   if (values.remote !== undefined && values.engines !== undefined)
     throw new UsageError("--remote and --engines exclude each other");
   if (values.remote !== undefined) {
     const url = values.remote;
-    const { signRemoteToken } = await import("../protocol/index.ts");
-    const secret = values["secret-file"]
-      ? Buffer.from((await read(values["secret-file"])) as string, "hex")
+    const { signRemoteTicket } = await import("../protocol/index.ts");
+    const secret = values["ticket-secret-file"]
+      ? Buffer.from((await read(values["ticket-secret-file"])) as string, "hex")
       : undefined;
     return use({
       url,
       ...(secret
         ? {
-            token: () => signRemoteToken(new Uint8Array(secret), { ttlSeconds: 60, audience: url }),
+            ticket: () =>
+              signRemoteTicket(new Uint8Array(secret), { ttlSeconds: 60, audience: url }),
           }
         : {}),
     });
@@ -307,7 +312,7 @@ const ENGINE_OPTIONS = {
     value: "<url>",
     description: "The URL pages use, when a proxy stands in front.",
   },
-  "secret-file": {
+  "ticket-secret-file": {
     type: "string",
     value: "<file>",
     description:
@@ -987,8 +992,8 @@ const SERVE = command({
       throw new UsageError(
         `--sandbox unsafe-process listens on loopback only, not on ${host}: it contains nothing`,
       );
-    const secret = values["secret-file"]
-      ? await remote.readSecretFile(values["secret-file"])
+    const secret = values["ticket-secret-file"]
+      ? await remote.readSecretFile(values["ticket-secret-file"])
       : undefined;
     const listening = await remote.listen({
       engines,
@@ -1002,7 +1007,7 @@ const SERVE = command({
       }),
       host,
       port: Number(at[2]),
-      ...(secret ? { token: { secret, required: true } } : {}),
+      ...(secret ? { tickets: { secret, required: true } } : {}),
       ...(values["public-url"] ? { publicUrl: values["public-url"] } : {}),
       ...(values["trusted-proxy"] ? { trustedProxies: values["trusted-proxy"] } : {}),
       ...(values.mount ? { mounts: values.mount } : {}),

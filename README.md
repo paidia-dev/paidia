@@ -118,7 +118,7 @@ is MIT OR Apache-2.0 (D82, D148). See `CONTRIBUTING.md` to contribute.
 `packages/remote`, the supervisor that runs a site's engines on a machine the site operates, is
 AGPL-3.0-or-later (`packages/remote/LICENSE`): a network service owes its source to its
 users, which the permissive licences' duties on distribution do not give. It combines with the
-rest by section 13 of the AGPL. The wire it speaks, `stdioEndpoint()`, the token signer and the
+rest by section 13 of the AGPL. The wire it speaks, `stdioEndpoint()`, the ticket signer and the
 ready-made workers are in the permissive layer, so a client, another remote or a worker in any
 language owes nothing to it. No other npm package contains it. An operator who changes it sets
 `source`, the URL its welcome gives to its users.

@@ -69,7 +69,7 @@ export interface StartOptions {
    * Every worker runs through this remote (docs/protocol.md §8), as `paidia check --remote` runs
    * them, and none in this process: a worker with no browser variant runs only so. A remote on
    * loopback for a package's own checks: `startEngineServer` of `@paidia/remote/testing`
-   * (`{ url, token: () => server.ticket() }`). `engines` is not read here.
+   * (`{ url, ticket: () => server.ticket() }`). `engines` is not read here.
    */
   remote?: RemoteOptions;
   /**

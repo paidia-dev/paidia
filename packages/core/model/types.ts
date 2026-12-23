@@ -263,7 +263,7 @@ export interface RemoteState {
   /**
    * `unused`: the engine runs in the browser. `consent`: the next run sends the code to the
    * remote and the reader has not agreed (`asks` counts the presses that were held back).
-   * `idle`: agreed, not connected. `connecting`, `queued` (`queued` places ahead),
+   * `idle`: agreed, not connected. `connecting`, `queued` (at the place `queued` in its line),
    * `connected`; `refused`: the remote said no or went away (`error` says why; `retrySeconds`
    * when it asked to wait).
    */
@@ -275,7 +275,7 @@ export interface RemoteState {
    * is whether to send the code to it for checking as it is typed, and Run is not held.
    */
   check?: true;
-  /** While `queued`. */
+  /** While `queued`: the place in the line, 1 for the next one in. */
   queued?: number;
   /** While `refused` in maintenance or for room: when to try again, in seconds. */
   retrySeconds?: number;

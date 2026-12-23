@@ -97,6 +97,17 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
       ['<PlaygroundItems for="p" />', '<PlaygroundOutput for="p" />'],
       ["let items: PaidiaItemsElement;", "let items: PaidiaOutputElement;"],
     ],
+  "sed -i -E 's/\\b(sign|verify)RemoteToken\\b/\\1RemoteTicket/g; s/\\bToken(Claims|Result)\\b/Ticket\\1/g'":
+    [
+      [
+        "await signRemoteToken(secret, o) as TokenClaims",
+        "await signRemoteTicket(secret, o) as TicketClaims",
+      ],
+    ],
+  "s/--secret-file\\b/--ticket-secret-file/g": [
+    ["paidia check dir --secret-file f", "paidia check dir --ticket-secret-file f"],
+  ],
+  "s/\\bPLAYGROUND_WORK\\b/PAIDIA_WORK/g": [["cd $PLAYGROUND_WORK", "cd $PAIDIA_WORK"]],
   "s/el\\.state\\b/el.playground?.state/g": [["el.state === 1", "el.playground?.state === 1"]],
   "s/el\\.outputs\\b/el.playground?.outputs/g": [["el.outputs", "el.playground?.outputs"]],
   "s/el\\.diagnostics\\b/el.playground?.snapshot.diagnostics/g": [

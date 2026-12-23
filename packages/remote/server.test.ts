@@ -8,13 +8,16 @@ import WebSocket from "ws";
 import { assemble, type ManifestSource } from "../build/assemble.ts";
 import { writeEngine } from "../build/engines.ts";
 import { checkPackage, report } from "../conformance/kit.ts";
+import { playgroundStatus } from "../core/controls/status.ts";
+import type { Playground } from "../core/facade.ts";
+import { createTranslator } from "../core/i18n.ts";
 import {
   type Before,
   REMOTE_PROTOCOL,
   REMOTE_SUBPROTOCOL,
   type RemoteWorker,
   sha256Hex,
-  signRemoteToken,
+  signRemoteTicket,
   workerBuild,
 } from "../protocol/index.ts";
 import { checkMounts, loadEngines } from "./engines.ts";
@@ -154,13 +157,13 @@ class Client {
   }
 }
 
-const helloFor = async (over: object = {}, token = true) =>
+const helloFor = async (over: object = {}, ticket = true) =>
   JSON.stringify({
     paidia: REMOTE_PROTOCOL,
     package: "native",
     build: nativeBuild,
     worker: "stdio",
-    ...(token ? { token: await server.ticket() } : {}),
+    ...(ticket ? { ticket: await server.ticket() } : {}),
     ...over,
   });
 
@@ -185,7 +188,7 @@ describe("a worker through the remote", () => {
       patienceMs: 10_000,
       remote: {
         url: server.url,
-        token: () => server.ticket(),
+        ticket: () => server.ticket(),
         engines,
       },
     });
@@ -206,7 +209,7 @@ describe("a worker through the remote", () => {
       source.version = "9.9.9";
     });
     const findings = await checkPackage(dir, {
-      remote: { url: server.url, token: () => server.ticket() },
+      remote: { url: server.url, ticket: () => server.ticket() },
     });
     expect(report(findings)).toMatch(/FAIL remote: start: .*4404 \(unknown-build\)/);
   }, 30_000);
@@ -235,7 +238,7 @@ describe("a worker through the remote", () => {
     const own = await startEngineServer({ engines: [out] });
     const began = Date.now();
     const findings = await checkPackage(dir, {
-      remote: { url: own.url, token: () => own.ticket() },
+      remote: { url: own.url, ticket: () => own.ticket() },
     });
     await own.close();
     expect(report(findings)).toMatch(/FAIL remote: initialize: .*closed 4500 \(start\)/);
@@ -303,7 +306,7 @@ describe("a worker through the remote", () => {
     const loud = await startEngineServer({ engines: [engines], limits: { down: 500 } });
     const client = new Client(loud.url);
     await client.opened();
-    client.send(await helloFor({ worker: "loud", token: await loud.ticket() }, false));
+    client.send(await helloFor({ worker: "loud", ticket: await loud.ticket() }, false));
     expect(await client.closed).toEqual({ code: 4507, reason: "output" });
     await loud.close();
   });
@@ -359,26 +362,26 @@ describe("refusals", () => {
 
   it("a ticket that is missing, wrong, for another remote, or expired: 4401, never echoed", async () => {
     const now = Date.now();
-    const forged = await signRemoteToken(new Uint8Array(32).fill(1), {
+    const forged = await signRemoteTicket(new Uint8Array(32).fill(1), {
       ttlSeconds: 60,
       audience: server.url,
     });
-    const elsewhere = await signRemoteToken(server.secret, {
+    const elsewhere = await signRemoteTicket(server.secret, {
       ttlSeconds: 60,
       audience: "wss://run.example.org/",
     });
-    const expired = await signRemoteToken(server.secret, {
+    const expired = await signRemoteTicket(server.secret, {
       ttlSeconds: 1,
       audience: server.url,
       now: now - 10_000,
     });
-    for (const token of [undefined, "v1.x.y", forged, elsewhere, expired]) {
+    for (const ticket of [undefined, "v1.x.y", forged, elsewhere, expired]) {
       const client = new Client(server.url);
       await client.opened();
-      client.send(await helloFor(token === undefined ? {} : { token }, false));
+      client.send(await helloFor(ticket === undefined ? {} : { ticket }, false));
       const close = await client.closed;
       expect(close).toEqual({ code: 4401, reason: "ticket" });
-      if (token) expect(close.reason).not.toContain(token);
+      if (ticket) expect(close.reason).not.toContain(ticket);
     }
   });
 
@@ -401,7 +404,7 @@ describe("refusals", () => {
         package: "native",
         build: nativeBuild,
         worker: "stdio",
-        token: await guarded.ticket(),
+        ticket: await guarded.ticket(),
       }),
     );
     expect(JSON.parse(await right.frame(0))).toMatchObject({ resumed: false });
@@ -458,7 +461,7 @@ describe("limits", () => {
         package: "native",
         build: nativeBuild,
         worker,
-        token: await small.ticket(),
+        ticket: await small.ticket(),
       });
     const first = new Client(small.url);
     await first.opened();
@@ -467,7 +470,13 @@ describe("limits", () => {
     const second = new Client(small.url);
     await second.opened();
     second.send(await hello("silent"));
-    expect(JSON.parse(await second.frame(0))).toEqual({ paidia: 1, queued: 1 });
+    const waiting = JSON.parse(await second.frame(0));
+    expect(waiting).toEqual({ paidia: 1, queued: 1 });
+    // The page says the number as it comes: the only one who waits is first in the line.
+    const page = {
+      state: { package: "loaded", remote: { host: "h", status: "queued", queued: waiting.queued } },
+    } as unknown as Playground;
+    expect(playgroundStatus(page, createTranslator("en"))).toContain("place 1");
     first.ws.close(1000);
     await first.closed;
     expect(JSON.parse(await second.frame(1))).toMatchObject({ resumed: false });
@@ -484,7 +493,7 @@ describe("limits", () => {
         package: "native",
         build: nativeBuild,
         worker,
-        token: await small.ticket(),
+        ticket: await small.ticket(),
       });
     const first = new Client(small.url);
     await first.opened();
@@ -513,7 +522,7 @@ describe("limits", () => {
         package: "native",
         build: nativeBuild,
         worker: "silent",
-        token: await small.ticket(),
+        ticket: await small.ticket(),
       });
     const held = new Client(small.url);
     await held.opened();
@@ -543,7 +552,7 @@ describe("limits", () => {
         package: "native",
         build: nativeBuild,
         worker: "silent",
-        token: await small.ticket(),
+        ticket: await small.ticket(),
       });
     const first = new Client(small.url);
     await first.opened();
@@ -573,7 +582,7 @@ describe("limits", () => {
         package: "native",
         build: nativeBuild,
         worker: "silent",
-        token: await small.ticket(),
+        ticket: await small.ticket(),
       }),
     );
     expect(await client.closed).toEqual({ code: 4507, reason: "idle" });
@@ -602,7 +611,7 @@ describe("limits", () => {
     });
     const client = new Client(small.url);
     await client.opened();
-    client.send(await helloFor({ worker: "silent", token: await small.ticket() }));
+    client.send(await helloFor({ worker: "silent", ticket: await small.ticket() }));
     await client.frame(0);
     client.ws.close(1000);
     await vi.waitFor(() => expect(small.sessions()).toBe(0));
@@ -623,7 +632,7 @@ describe("limits", () => {
         package: "native",
         build: nativeBuild,
         worker: "silent",
-        token: await small.ticket(),
+        ticket: await small.ticket(),
       }),
     );
     await client.frame(0);
@@ -642,7 +651,7 @@ describe("limits", () => {
         package: "native",
         build: nativeBuild,
         worker: "silent",
-        token: await small.ticket(),
+        ticket: await small.ticket(),
       }),
     );
     await client.frame(0);
@@ -702,7 +711,7 @@ describe("the sandbox that contains nothing", () => {
         engines: [engines],
         origins: [],
         sandbox: unsafeProcess(),
-        token: { secret: new Uint8Array(32), required: false },
+        tickets: { secret: new Uint8Array(32), required: false },
         audience: "ws://127.0.0.1/",
       }),
     ).rejects.toThrow(/ticket secret/);
@@ -718,18 +727,24 @@ describe("the sandbox that contains nothing", () => {
 
 describe("setup", () => {
   it("refuses a ticket secret under 16 bytes", async () => {
-    const token = { secret: new Uint8Array(2), required: true };
+    const tickets = { secret: new Uint8Array(2), required: true };
     const audience = "ws://127.0.0.1/";
     await expect(
-      serveEngines({ engines: [engines], origins: [], sandbox: unsafeProcess(), token, audience }),
+      serveEngines({
+        engines: [engines],
+        origins: [],
+        sandbox: unsafeProcess(),
+        tickets,
+        audience,
+      }),
     ).rejects.toThrow(/16 bytes/);
     await expect(
-      listen({ engines: [engines], origins: [], sandbox: unsafeProcess(), token }),
+      listen({ engines: [engines], origins: [], sandbox: unsafeProcess(), tickets }),
     ).rejects.toThrow(/16 bytes/);
   });
 
   it("stops when the sandbox cannot be prepared", async () => {
-    const token = { secret: new Uint8Array(32), required: true };
+    const tickets = { secret: new Uint8Array(32), required: true };
     const sandbox = {
       ...unsafeProcess(),
       prepare: () => Promise.reject(new Error("the Landlock launcher did not run")),
@@ -739,7 +754,7 @@ describe("setup", () => {
         engines: [engines],
         origins: [],
         sandbox,
-        token,
+        tickets,
         audience: "ws://127.0.0.1/",
       }),
     ).rejects.toThrow(/the Landlock launcher did not run/);
@@ -747,17 +762,17 @@ describe("setup", () => {
 
   it('refuses an origin of "*" and one that is not an origin', async () => {
     const sandbox = unsafeProcess();
-    const token = { secret: new Uint8Array(32), required: true };
+    const tickets = { secret: new Uint8Array(32), required: true };
     const audience = "ws://127.0.0.1/";
     await expect(
-      serveEngines({ engines: [engines], origins: ["*"], sandbox, token, audience }),
+      serveEngines({ engines: [engines], origins: ["*"], sandbox, tickets, audience }),
     ).rejects.toThrow(/refused/);
     await expect(
       serveEngines({
         engines: [engines],
         origins: ["https://example.org/"],
         sandbox,
-        token,
+        tickets,
         audience,
       }),
     ).rejects.toThrow(/not an origin/);
@@ -876,7 +891,7 @@ describe("setup", () => {
         package: "native",
         build: nativeBuild,
         worker: "silent",
-        token: await draining.ticket(),
+        ticket: await draining.ticket(),
       }),
     );
     await open.frame(0);
@@ -893,7 +908,7 @@ describe("the limits the supervisor enforces from outside", () => {
       package: "native",
       build: nativeBuild,
       worker,
-      token: await remote.ticket(),
+      ticket: await remote.ticket(),
     });
 
   /** A remote whose sandbox reports the CPU time `cpu(ms since start)` gives, and `runnable`. */
@@ -993,7 +1008,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
       package: "native",
       build: nativeBuild,
       worker: "silent",
-      token: await remote.ticket(),
+      ticket: await remote.ticket(),
       ...over,
     });
 
@@ -1005,7 +1020,7 @@ describe("wire version 2: lowered limits, floors, maintenance (D93)", () => {
       engines: [engines],
       origins: [],
       // Not `unsafe`, so that the welcome states the limits a jail would have.
-      token: { secret: new Uint8Array(32), required: true },
+      tickets: { secret: new Uint8Array(32), required: true },
       sandbox: {
         ...base,
         unsafe: false,

@@ -67,7 +67,7 @@ So:
             ];
             origins = [ "https://example.org" ];
             publicUrl = "wss://example.org/remote/";
-            tokenSecretFile = "/var/lib/secrets/paidia-ticket";   # openssl rand -hex 32
+            ticketSecretFile = "/var/lib/secrets/paidia-ticket";   # openssl rand -hex 32
             nginx.virtualHost = "example.org";
           };
         })
@@ -105,7 +105,7 @@ service on other addresses).
 ```sh
 paidia-remote engines/ --sandbox bubblewrap --seccomp seccomp.bpf \
   --listen 127.0.0.1:8081 --origin https://example.org \
-  --public-url wss://example.org/remote/ --secret-file ticket-secret \
+  --public-url wss://example.org/remote/ --ticket-secret-file ticket-secret \
   --trusted-proxy 127.0.0.1/32
 ```
 

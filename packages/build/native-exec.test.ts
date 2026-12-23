@@ -81,7 +81,7 @@ describe("worker exec as a program", () => {
       ],
       {
         stdio: ["ignore", "ignore", "pipe"],
-        env: { ...process.env, PLAYGROUND_WORK: await mkdtemp(join(tmpdir(), "exec-work-")) },
+        env: { ...process.env, PAIDIA_WORK: await mkdtemp(join(tmpdir(), "exec-work-")) },
       },
     );
     let stderr = "";
@@ -136,7 +136,7 @@ async function start(steps: string[], extra: string[] = []) {
     JSON.parse(await readFile(join(dir, "source.json"), "utf8")) as ManifestSource,
   );
   const work = await mkdtemp(join(tmpdir(), "exec-work-"));
-  process.env["PLAYGROUND_WORK"] = work;
+  process.env["PAIDIA_WORK"] = work;
   const { config } = parseExecArgs([
     dir,
     "server",
@@ -183,7 +183,7 @@ async function start(steps: string[], extra: string[] = []) {
 }
 
 afterEach(() => {
-  delete process.env["PLAYGROUND_WORK"];
+  delete process.env["PAIDIA_WORK"];
 });
 
 describe("worker exec", () => {

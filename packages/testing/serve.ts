@@ -56,7 +56,7 @@ export interface TestServerOptions {
    * (`packages.test-harness`) of it at `/__remote`, signs each ticket at `/__ticket`, and adds the
    * remote's origin to `full`'s `connect-src`; the remote must take the server's origin.
    */
-  remote?: Pick<RemoteOptions, "url" | "token">;
+  remote?: Pick<RemoteOptions, "url" | "ticket">;
 }
 
 export interface TestServer {
@@ -125,17 +125,17 @@ export function startTestServer(options: TestServerOptions): Promise<TestServer>
       log = [];
       return;
     }
-    const token = remote?.token;
-    if (remote && (url.pathname === "/__remote" || (token && url.pathname === "/__ticket"))) {
+    const ticket = remote?.ticket;
+    if (remote && (url.pathname === "/__remote" || (ticket && url.pathname === "/__ticket"))) {
       const status = ours(request);
       if (status !== 200) {
         response.writeHead(status, { ...fresh, "Content-Type": "text/plain" });
         response.end(status === 405 ? "GET only" : "not this server's page");
-      } else if (!token || url.pathname === "/__remote") {
+      } else if (!ticket || url.pathname === "/__remote") {
         response.writeHead(200, { ...fresh, "Content-Type": "application/json" });
-        response.end(JSON.stringify({ url: remote.url, ticket: token !== undefined }));
+        response.end(JSON.stringify({ url: remote.url, ticket: ticket !== undefined }));
       } else
-        token().then(
+        ticket().then(
           (ticket) => {
             response.writeHead(200, { ...fresh, "Content-Type": "text/plain" });
             response.end(ticket);

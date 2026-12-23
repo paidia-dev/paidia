@@ -217,8 +217,8 @@ export interface RemoteOptions {
   /** What the operator sets (./limits.ts); an unknown key or a number out of its range throws. */
   limits?: LimitSettings;
   /** `required` makes the supervisor refuse a hello without a ticket. */
-  token?: { secret: Uint8Array; required: boolean };
-  /** The remote's own URL (`wss://run.example.org/`), the ticket's `aud`; needed with `token`. */
+  tickets?: { secret: Uint8Array; required: boolean };
+  /** The remote's own URL (`wss://run.example.org/`), the ticket's `aud`; needed with `tickets`. */
   audience?: string | (() => string);
   /** CIDR ranges of the proxies whose `X-Forwarded-For` is believed. */
   trustedProxies?: string[];
@@ -273,17 +273,17 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
     if (canonical !== origin)
       throw new Error(`origins: ${JSON.stringify(origin)} is not an origin`);
   }
-  const { sandbox, token } = options;
-  if (sandbox.unsafe && !token?.required)
-    throw new Error(`the ${sandbox.name} sandbox needs a ticket secret (token.required)`);
+  const { sandbox, tickets } = options;
+  if (sandbox.unsafe && !tickets?.required)
+    throw new Error(`the ${sandbox.name} sandbox needs a ticket secret (tickets.required)`);
   if (sandbox.unsafe && options.trustedProxies?.length)
     throw new Error(
       `the ${sandbox.name} sandbox takes no trustedProxies: it listens on loopback only`,
     );
-  if (token && token.secret.byteLength < MIN_SECRET_BYTES)
-    throw new Error(`token.secret is shorter than ${MIN_SECRET_BYTES} bytes`);
-  if (token && options.audience === undefined)
-    throw new Error("token needs audience: the remote's own URL");
+  if (tickets && tickets.secret.byteLength < MIN_SECRET_BYTES)
+    throw new Error(`tickets.secret is shorter than ${MIN_SECRET_BYTES} bytes`);
+  if (tickets && options.audience === undefined)
+    throw new Error("tickets need audience: the remote's own URL");
   await sandbox.prepare?.();
   const settings = readSettings(options.limits ?? {}, "limits");
   const limits = withSettings(
@@ -337,7 +337,7 @@ export async function serveEngines(options: RemoteOptions): Promise<Remote> {
     options,
     limits,
     sandbox,
-    token,
+    tickets,
     engines,
     trusted,
     source,

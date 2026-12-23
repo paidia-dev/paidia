@@ -69,11 +69,11 @@ describe("bubblewrapArgs", () => {
 
   it("never lets a worker's environment replace the work directory", () => {
     const args = bubblewrapArgs(
-      { command: ["x"], env: { PLAYGROUND_WORK: "/evil" }, closure: [], engine: "/e" },
+      { command: ["x"], env: { PAIDIA_WORK: "/evil" }, closure: [], engine: "/e" },
       {},
       3,
     );
-    expect(args.join(" ")).toContain("--setenv PLAYGROUND_WORK /work");
+    expect(args.join(" ")).toContain("--setenv PAIDIA_WORK /work");
     expect(args.join(" ")).not.toContain("/evil");
   });
 });

@@ -101,7 +101,7 @@ describe("a worker on the remote", () => {
     await tick();
     expect(JSON.parse((FakeSocket.all[0] as FakeSocket).sent[0] as string)).toMatchObject({
       paidia: 2,
-      token: "v1.claims.mac",
+      ticket: "v1.claims.mac",
       limits: { memoryMiB: 64, wallSeconds: 10 },
     });
     // A remote that knows only .1: version 1, a hello without limits.
@@ -110,7 +110,7 @@ describe("a worker on the remote", () => {
     (FakeSocket.all[1] as FakeSocket).open();
     await tick();
     const hello = JSON.parse((FakeSocket.all[1] as FakeSocket).sent[0] as string);
-    expect(hello).toMatchObject({ paidia: 1, token: "v1.claims.mac" });
+    expect(hello).toMatchObject({ paidia: 1, ticket: "v1.claims.mac" });
     expect(hello).not.toHaveProperty("limits");
     expect(ticket).toHaveBeenCalledTimes(2);
   });

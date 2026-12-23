@@ -226,7 +226,7 @@ export async function execServer(
   const worker = manifest.value.workers.find((w) => w.id === workerId);
   if (!worker) throw new Error(`${dir}: no worker ${workerId}`);
   const outputs: OutputDecl[] = worker.serves.includes("outputs") ? manifest.value.outputs : [];
-  const work = resolve(process.env["PLAYGROUND_WORK"] ?? process.cwd());
+  const work = resolve(process.env["PAIDIA_WORK"] ?? process.cwd());
   const limit = config.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
 
   async function produce(output: OutputDecl, ctx: ProduceContext) {

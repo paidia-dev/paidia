@@ -82,8 +82,8 @@ describe("the kit's options", () => {
     ).rejects.toThrow(/hover\.line: expected a finite number/);
     await expect(checkPackage(dir, { input: "one line" } as never)).rejects.toThrow(TypeError);
     await expect(
-      checkPackage(dir, { remote: { url: "ws://127.0.0.1:1/", token: "t" } } as never),
-    ).rejects.toThrow(/remote\.token: expected a function/);
+      checkPackage(dir, { remote: { url: "ws://127.0.0.1:1/", ticket: "t" } } as never),
+    ).rejects.toThrow(/remote\.ticket: expected a function/);
   });
 });
 

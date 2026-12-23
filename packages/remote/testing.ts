@@ -17,7 +17,7 @@ export interface EngineServer {
   url: string;
   /** The ticket secret, as the harness needs it. */
   secret: Uint8Array;
-  /** A fresh ticket: pass it as the hello's `token`. */
+  /** A fresh ticket: pass it as the hello's `ticket`. */
   ticket(options?: { subject?: string; ttlSeconds?: number }): Promise<string>;
   /** Sessions open now. */
   sessions(): number;

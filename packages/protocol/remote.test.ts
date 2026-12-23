@@ -8,7 +8,7 @@ import {
   checkRemoteSpec,
   closeReason,
   helloSchema,
-  MAX_TOKEN_SECONDS,
+  MAX_TICKET_SECONDS,
   parseCloseReason,
   REMOTE_SUBPROTOCOLS,
   readBefore,
@@ -17,8 +17,8 @@ import {
   remoteSpecSchema,
   remoteWorkerSchema,
   sha256Hex,
-  signRemoteToken,
-  verifyRemoteToken,
+  signRemoteTicket,
+  verifyRemoteTicket,
   workerBuild,
 } from "./remote.ts";
 import { is } from "./schema.ts";
@@ -32,7 +32,7 @@ describe("the hello", () => {
 
   it("accepts the shape, with a ticket", () => {
     expect(is(helloSchema, hello)).toBe(true);
-    expect(is(helloSchema, { ...hello, token: "v1.a.b" })).toBe(true);
+    expect(is(helloSchema, { ...hello, ticket: "v1.a.b" })).toBe(true);
   });
 
   it("is strict: an extra key, a wrong version, a bad hash and a missing field are refused", () => {
@@ -123,7 +123,7 @@ describe("the frames before the worker's", () => {
     expect(is(beforeSchema, { paidia: 1, queued: 3 })).toBe(true);
     expect(is(beforeSchema, welcome)).toBe(true);
     expect(is(beforeSchema, { ...welcome, source: "https://example.org/src" })).toBe(true);
-    expect(is(beforeSchema, { paidia: 1, queued: -1 })).toBe(false);
+    expect(is(beforeSchema, { paidia: 1, queued: 0 })).toBe(false);
     expect(is(beforeSchema, { paidia: 1, queued: 1, extra: 1 })).toBe(false);
     expect(is(beforeSchema, { ...welcome, extra: 1 })).toBe(false);
     expect(is(beforeSchema, { ...welcome, limits: { up: 1 } })).toBe(false);
@@ -132,7 +132,7 @@ describe("the frames before the worker's", () => {
   it("are read from their text, and text that is none of them is nothing", () => {
     expect(readBefore('{"paidia":1,"queued":3}')).toEqual({ paidia: 1, queued: 3 });
     expect(readBefore(JSON.stringify(welcome))).toEqual(welcome);
-    for (const text of ["", "{", "null", '{"paidia":1,"queued":-1}', '{"jsonrpc":"2.0"}'])
+    for (const text of ["", "{", "null", '{"paidia":1,"queued":0}', '{"jsonrpc":"2.0"}'])
       expect(readBefore(text)).toBeUndefined();
   });
 });
@@ -164,14 +164,14 @@ describe("tickets", () => {
   const now = Date.UTC(2026, 11, 4, 12, 0, 0);
 
   it("verify with the secret, the audience and a short life", async () => {
-    const token = await signRemoteToken(secret, {
+    const ticket = await signRemoteTicket(secret, {
       ttlSeconds: 60,
       audience,
       subject: "reader-1",
       now,
     });
-    expect(token).toMatch(/^v1\.[\w-]+\.[\w-]+$/);
-    const result = await verifyRemoteToken(secret, token, { audience, now: now + 30_000 });
+    expect(ticket).toMatch(/^v1\.[\w-]+\.[\w-]+$/);
+    const result = await verifyRemoteTicket(secret, ticket, { audience, now: now + 30_000 });
     expect(result).toEqual({
       ok: true,
       claims: { exp: now / 1000 + 60, aud: audience, sub: "reader-1" },
@@ -179,30 +179,30 @@ describe("tickets", () => {
   });
 
   it("have no algorithm field to choose", async () => {
-    const token = await signRemoteToken(secret, { ttlSeconds: 60, audience, now });
+    const ticket = await signRemoteTicket(secret, { ttlSeconds: 60, audience, now });
     const claims = JSON.parse(
-      atob((token.split(".")[1] as string).replace(/-/g, "+").replace(/_/g, "/")),
+      atob((ticket.split(".")[1] as string).replace(/-/g, "+").replace(/_/g, "/")),
     );
     expect(Object.keys(claims).sort()).toEqual(["aud", "exp"]);
   });
 
   it("are refused after they expire, for another audience, with another secret or changed", async () => {
-    const token = await signRemoteToken(secret, { ttlSeconds: 60, audience, now });
+    const ticket = await signRemoteTicket(secret, { ttlSeconds: 60, audience, now });
     const check = (t: string, s = secret, a = audience, at = now) =>
-      verifyRemoteToken(s, t, { audience: a, now: at });
-    expect(await check(token, secret, audience, now + 61_000)).toEqual({
+      verifyRemoteTicket(s, t, { audience: a, now: at });
+    expect(await check(ticket, secret, audience, now + 61_000)).toEqual({
       ok: false,
       reason: "expired",
     });
-    expect(await check(token, secret, "wss://other.example.org/")).toEqual({
+    expect(await check(ticket, secret, "wss://other.example.org/")).toEqual({
       ok: false,
       reason: "audience",
     });
-    expect(await check(token, new Uint8Array(32).fill(8))).toEqual({
+    expect(await check(ticket, new Uint8Array(32).fill(8))).toEqual({
       ok: false,
       reason: "signature",
     });
-    const [v, payload, mac] = token.split(".") as [string, string, string];
+    const [v, payload, mac] = ticket.split(".") as [string, string, string];
     const forged = btoa(JSON.stringify({ exp: now / 1000 + 10_000, aud: audience }))
       .replace(/=+$/, "")
       .replace(/\+/g, "-")
@@ -231,15 +231,15 @@ describe("tickets", () => {
       .replaceAll("+", "-")
       .replaceAll("/", "_")
       .replaceAll("=", "")}`;
-    expect((await verifyRemoteToken(short, forged, { audience })).ok).toBe(false);
+    expect((await verifyRemoteTicket(short, forged, { audience })).ok).toBe(false);
   });
 
   it("must not live longer than five minutes, signed or checked", async () => {
     await expect(
-      signRemoteToken(secret, { ttlSeconds: MAX_TOKEN_SECONDS + 1, audience }),
+      signRemoteTicket(secret, { ttlSeconds: MAX_TICKET_SECONDS + 1, audience }),
     ).rejects.toThrow(RangeError);
-    await expect(signRemoteToken(secret, { ttlSeconds: 0, audience })).rejects.toThrow(RangeError);
-    await expect(signRemoteToken(new Uint8Array(4), { ttlSeconds: 5, audience })).rejects.toThrow(
+    await expect(signRemoteTicket(secret, { ttlSeconds: 0, audience })).rejects.toThrow(RangeError);
+    await expect(signRemoteTicket(new Uint8Array(4), { ttlSeconds: 5, audience })).rejects.toThrow(
       RangeError,
     );
   });

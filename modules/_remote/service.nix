@@ -138,8 +138,8 @@ let
           "--limits-file"
           "${limitsFile}"
         ]
-        ++ lib.optionals (cfg.tokenSecretFile != null) [
-          "--secret-file"
+        ++ lib.optionals (cfg.ticketSecretFile != null) [
+          "--ticket-secret-file"
           "%d/ticket-secret"
         ]
         ++ [
@@ -149,7 +149,9 @@ let
         ++ lib.optional cfg.maintenance "--maintenance"
         ++ extraArgs
       );
-      LoadCredential = lib.optional (cfg.tokenSecretFile != null) "ticket-secret:${cfg.tokenSecretFile}";
+      LoadCredential = lib.optional (
+        cfg.ticketSecretFile != null
+      ) "ticket-secret:${cfg.ticketSecretFile}";
       Restart = "on-failure";
       # SIGTERM drains: no new sessions, 4512 to the rest after a few seconds.
       TimeoutStopSec = 30;
@@ -257,7 +259,7 @@ in
       '';
     };
 
-    tokenSecretFile = mkOption {
+    ticketSecretFile = mkOption {
       type = types.nullOr types.path;
       default = null;
       description = ''
@@ -373,8 +375,8 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = cfg.tokenSecretFile == null || lib.hasPrefix "/" (toString cfg.tokenSecretFile);
-        message = "services.paidia-remote.tokenSecretFile must be an absolute path, not a store path.";
+        assertion = cfg.ticketSecretFile == null || lib.hasPrefix "/" (toString cfg.ticketSecretFile);
+        message = "services.paidia-remote.ticketSecretFile must be an absolute path, not a store path.";
       }
       {
         assertion = !(builtins.elem "*" cfg.origins);

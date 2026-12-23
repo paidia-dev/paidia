@@ -81,7 +81,7 @@ export const WORKER_LSP = command({
     root: {
       type: "string",
       value: "<dir>",
-      description: "The working directory (default `$PLAYGROUND_WORK`, else the current one).",
+      description: "The working directory (default `$PAIDIA_WORK`, else the current one).",
     },
   },
   async run({ positionals, values, tokens }) {

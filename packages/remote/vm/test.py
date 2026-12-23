@@ -4,7 +4,7 @@ import json
 
 URL = "ws://server/remote/"
 CLIENT = "remote-vm-client"
-SECRET = "--secret-file /etc/paidia-ticket-secret"
+SECRET = "--ticket-secret-file /etc/paidia-ticket-secret"
 UNIT_CGROUP = "/sys/fs/cgroup/system.slice/paidia-remote.service"
 PLAYGROUNDS = "@kit@"
 CONTROL = "/run/paidia-remote/control.sock"
@@ -195,7 +195,7 @@ with subtest("the network holds without the seccomp filter: the namespace and IP
     url = "ws://127.0.0.1:8082/"
     probes = results(
         server,
-        f"{CLIENT} probes {url} attack {builds['attack']} {server_common} --secret-file /etc/paidia-ticket-secret "
+        f"{CLIENT} probes {url} attack {builds['attack']} {server_common} --ticket-secret-file /etc/paidia-ticket-secret "
         "--only network-interfaces,connect-outside,connect-supervisor,dns,abstract-socket",
     )
     for p in probes:
@@ -206,7 +206,7 @@ with subtest("the network holds without the seccomp filter: the namespace and IP
     assert "EAFNOSUPPORT" not in outside["detail"], outside
     sys_call = results(
         server,
-        f"{CLIENT} probes {url} attack {builds['attack']} {server_common} --secret-file /etc/paidia-ticket-secret --only syscalls",
+        f"{CLIENT} probes {url} attack {builds['attack']} {server_common} --ticket-secret-file /etc/paidia-ticket-secret --only syscalls",
     )[0]
     assert "socket-inet: OK" in sys_call["detail"], sys_call
     assert "unshare-user: errno=EPERM" in sys_call["detail"], sys_call

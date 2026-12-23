@@ -27,17 +27,17 @@
  *
  * `--tasks <n>` is the `tasks` probe's count: the jail's tasks it makes threads up to.
  *
- * flags: --secret-file <file> (ticket secret, hex), --audience <url>, --origin <o>
+ * flags: --ticket-secret-file <file> (ticket secret, hex), --audience <url>, --origin <o>
  */
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import WebSocket from "ws";
-import { REMOTE_SUBPROTOCOLS, remoteVersion, signRemoteToken } from "../../protocol/index.ts";
+import { REMOTE_SUBPROTOCOLS, remoteVersion, signRemoteTicket } from "../../protocol/index.ts";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
-    "secret-file": { type: "string" },
+    "ticket-secret-file": { type: "string" },
     audience: { type: "string" },
     origin: { type: "string" },
     host: { type: "string" },
@@ -72,11 +72,11 @@ setTimeout(() => {
 }, 600_000).unref();
 
 async function ticket(): Promise<string | undefined> {
-  if (!values["secret-file"]) return undefined;
+  if (!values["ticket-secret-file"]) return undefined;
   const secret = new Uint8Array(
-    Buffer.from(readFileSync(values["secret-file"], "utf8").trim(), "hex"),
+    Buffer.from(readFileSync(values["ticket-secret-file"], "utf8").trim(), "hex"),
   );
-  return signRemoteToken(secret, { ttlSeconds: 60, audience: values.audience ?? url });
+  return signRemoteTicket(secret, { ttlSeconds: 60, audience: values.audience ?? url });
 }
 
 type Close = { code: number; reason: string };

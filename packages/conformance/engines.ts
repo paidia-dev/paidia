@@ -50,7 +50,7 @@ export async function startEngines(engines: string): Promise<StartedEngines> {
   );
   const server = await module.startEngineServer({ engines: [engines], origins: [] });
   return {
-    remote: { url: server.url, token: () => server.ticket(), engines },
+    remote: { url: server.url, ticket: () => server.ticket(), engines },
     close: () => server.close(),
   };
 }

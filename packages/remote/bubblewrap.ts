@@ -90,7 +90,7 @@ export function bubblewrapArgs(
     HOME: "/work",
     TMPDIR: "/tmp",
     ...spec.env,
-    PLAYGROUND_WORK: "/work",
+    PAIDIA_WORK: "/work",
   }).flatMap(([key, value]) => ["--setenv", key, value]);
   const args = [
     "--unshare-all",

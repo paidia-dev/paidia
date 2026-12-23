@@ -21,7 +21,7 @@ import {
   remoteVersion,
   type Welcome,
   validate,
-  verifyRemoteToken,
+  verifyRemoteTicket,
 } from "../protocol/index.ts";
 import { type Admission, type Entry, QueueTimeout } from "./admission.ts";
 import { clientAddress, clientKey, isLoopbackAddress } from "./address.ts";
@@ -47,7 +47,7 @@ export interface SessionContext {
   options: RemoteOptions;
   limits: RemoteLimits;
   sandbox: Sandbox;
-  token: RemoteOptions["token"];
+  tickets: RemoteOptions["tickets"];
   engines: ReadonlyMap<string, Engine>;
   trusted: BlockList | undefined;
   source: string | undefined;
@@ -65,7 +65,7 @@ export type SessionClass = new (ws: WebSocket, request: IncomingMessage) => Sess
 
 /** The class of one session, over the remote that holds it (`new Session(ws, request)`). */
 export function sessionClass(remote: SessionContext): SessionClass {
-  const { options, limits, sandbox, token, engines, trusted, source, admission, audience, open } =
+  const { options, limits, sandbox, tickets, engines, trusted, source, admission, audience, open } =
     remote;
 
   /** One connection, from its handshake to its close. */
@@ -201,14 +201,14 @@ export function sessionClass(remote: SessionContext): SessionClass {
       if (!hello.ok) {
         return this.#close(CloseCodes.badHello, "bad-hello");
       }
-      const { token: ticket, package: id, build, worker } = hello.value;
+      const { ticket, package: id, build, worker } = hello.value;
       // The hello speaks the version the handshake settled; lowered limits are version 2's.
       if (hello.value.paidia !== this.version || (this.version === 1 && hello.value.limits))
         return this.#close(CloseCodes.badHello, "bad-hello");
       let subject: string | undefined;
-      if (token && (ticket !== undefined || token.required)) {
+      if (tickets && (ticket !== undefined || tickets.required)) {
         if (ticket === undefined) return this.#close(CloseCodes.badTicket, "ticket");
-        const verdict = await verifyRemoteToken(token.secret, ticket, { audience: audience() });
+        const verdict = await verifyRemoteTicket(tickets.secret, ticket, { audience: audience() });
         if (!verdict.ok) return this.#close(CloseCodes.badTicket, "ticket");
         subject = verdict.claims.sub;
       }

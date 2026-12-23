@@ -178,7 +178,7 @@ export interface Messages {
   remoteCheckSend: string;
   /** Button that declines, for now, to send the code for checking. @max 14 */
   remoteCheckCancel: string;
-  /** The server has no room yet: {host} is its address, {place} the number of runs ahead of this one plus one. */
+  /** The server has no room yet: {host} is its address, {place} this run's place in the line, 1 for the next one in. */
   remoteQueued: string;
   /** The server is being maintained: {host} is its address, {seconds} the seconds to wait. */
   remoteMaintenance: string;

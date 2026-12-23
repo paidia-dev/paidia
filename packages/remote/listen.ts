@@ -11,7 +11,7 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { signRemoteToken } from "../protocol/index.ts";
+import { signRemoteTicket } from "../protocol/index.ts";
 import { isLoopbackHost } from "./address.ts";
 import { type Control, listenControl } from "./control.ts";
 import { type Remote, type RemoteOptions, requestPath, serveEngines } from "./server.ts";
@@ -53,8 +53,8 @@ export async function listen(options: ListenOptions): Promise<Listening> {
     throw new Error(
       `the ${sandbox.name} sandbox listens on loopback only, not on ${host}: it contains nothing`,
     );
-  const token =
-    options.token ??
+  const tickets =
+    options.tickets ??
     (sandbox.unsafe ? { secret: new Uint8Array(randomBytes(32)), required: true } : undefined);
   const server = createServer();
   server.headersTimeout = 10_000;
@@ -69,7 +69,7 @@ export async function listen(options: ListenOptions): Promise<Listening> {
     remote = await serveEngines({
       ...remoteOptions,
       sandbox,
-      ...(token ? { token } : {}),
+      ...(tickets ? { tickets } : {}),
       audience: publicUrl ?? url,
     });
   } catch (error) {
@@ -124,10 +124,10 @@ export async function listen(options: ListenOptions): Promise<Listening> {
   return {
     remote,
     url,
-    secret: token?.secret,
+    secret: tickets?.secret,
     ticket: async (ticketOptions = {}) => {
-      if (!token) throw new Error("this remote has no ticket secret");
-      return signRemoteToken(token.secret, {
+      if (!tickets) throw new Error("this remote has no ticket secret");
+      return signRemoteTicket(tickets.secret, {
         ttlSeconds: ticketOptions.ttlSeconds ?? 60,
         audience: publicUrl ?? url,
         ...(ticketOptions.subject === undefined ? {} : { subject: ticketOptions.subject }),

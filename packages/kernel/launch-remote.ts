@@ -125,7 +125,7 @@ export interface RemoteLauncherOptions {
   package: { id: string; build: string };
   /** A worker's cold-start budget in ms (the manifest's `remote.startMs`). */
   startMs?: (worker: string) => number | undefined;
-  /** The remote has no room: this many places ahead. */
+  /** The remote has no room yet: the place in the line, 1 for the next one in. */
   onQueued?: (place: number) => void;
   /** A worker was welcomed. */
   onWelcome?: (welcome: Welcome) => void;
@@ -206,9 +206,9 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
               ),
               CLOSE_WIRE,
             );
-          let token: string | undefined;
+          let ticket: string | undefined;
           try {
-            token = remote.ticket ? await remote.ticket() : undefined;
+            ticket = remote.ticket ? await remote.ticket() : undefined;
           } catch (cause) {
             return end(
               new PlaygroundError(
@@ -226,7 +226,7 @@ export function remoteLauncher(remote: RemoteSettings, options: RemoteLauncherOp
               package: options.package.id,
               build: options.package.build,
               worker,
-              ...(token === undefined ? {} : { token }),
+              ...(ticket === undefined ? {} : { ticket }),
               // Lowering a limit is version 2's; version 1 asks for nothing.
               ...(version >= 2 && remote.limits && Object.keys(remote.limits).length > 0
                 ? { limits: remote.limits }

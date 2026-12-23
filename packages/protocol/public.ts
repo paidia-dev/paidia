@@ -167,10 +167,10 @@ export {
   type RemoteSpec,
   type RemoteWorker,
   remoteVersion,
-  signRemoteToken,
-  type TokenClaims,
-  type TokenResult,
-  verifyRemoteToken,
+  signRemoteTicket,
+  type TicketClaims,
+  type TicketResult,
+  verifyRemoteTicket,
   type Welcome,
 } from "./remote.ts";
 export {

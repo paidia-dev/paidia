@@ -28,7 +28,7 @@ const ask = (url: string, headers: Record<string, string> = {}, method = "GET") 
 describe("startTestServer's options", () => {
   it("name a remote as the kit does: its URL and a ticket for each connection", () => {
     expectTypeOf<NonNullable<TestServerOptions["remote"]>>().toEqualTypeOf<
-      Pick<RemoteOptions, "url" | "token">
+      Pick<RemoteOptions, "url" | "ticket">
     >();
   });
 });
@@ -51,7 +51,7 @@ describe("startTestServer's remote", () => {
     const dir = await mkdtemp(join(tmpdir(), "test-server-"));
     const server = await startTestServer({
       dir,
-      remote: { url: "ws://127.0.0.1:1/", token: () => Promise.resolve("a ticket") },
+      remote: { url: "ws://127.0.0.1:1/", ticket: () => Promise.resolve("a ticket") },
     });
     const ticket = `${server.url}/__ticket`;
     try {

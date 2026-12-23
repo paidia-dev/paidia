@@ -34,7 +34,7 @@ export function playgroundStatus(pg: Playground, t: Translator = pageLanguage())
   if (state.package === "failed") return state.error?.message ?? t("packageNotLoaded");
   const remote = state.remote;
   if (remote?.status === "queued")
-    return t("remoteQueued", { host: remote.host, place: t.number((remote.queued ?? 0) + 1) });
+    return t("remoteQueued", { host: remote.host, place: t.number(remote.queued ?? 1) });
   // Not when all it refused is a server that another playground of the engine wants.
   const failed = state.engine === "failed" || state.server === "failed";
   if (failed && remote?.status === "refused" && remote.retrySeconds !== undefined)

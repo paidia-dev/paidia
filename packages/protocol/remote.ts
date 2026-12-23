@@ -93,8 +93,8 @@ export const helloSchema = object(
     /** sha256 (hex) of the `manifest.json` the page holds. */
     build: hexHash,
     worker: identifier,
-    /** A site-issued ticket (`signRemoteToken`). */
-    token: optional(string({ minLength: 1, maxLength: 2048 })),
+    /** A site-issued ticket (`signRemoteTicket`). */
+    ticket: optional(string({ minLength: 1, maxLength: 2048 })),
     /** Reserved for the feature `resume`. */
     resume: optional(
       object(
@@ -109,9 +109,9 @@ export const helloSchema = object(
 );
 export type Hello = Infer<typeof helloSchema>;
 
-/** What the remote says while a worker waits for room: the places ahead. */
+/** What the remote says while a worker waits for room: its place in the line, 1 for the next one in. */
 export const queuedSchema = object(
-  { paidia: wireVersion, queued: number({ integer: true, minimum: 0 }) },
+  { paidia: wireVersion, queued: number({ integer: true, minimum: 1 }) },
   { strict: true },
 );
 export type Queued = Infer<typeof queuedSchema>;
@@ -392,7 +392,7 @@ export async function checkRemoteSpec(
 }
 
 /** What a ticket says. */
-export interface TokenClaims {
+export interface TicketClaims {
   /** Unix seconds. */
   exp: number;
   /** The remote's own URL (`wss://run.example.org/`): a ticket for another remote is refused. */
@@ -411,9 +411,9 @@ const claims = object(
 );
 
 /** The longest a ticket may live, in seconds. */
-export const MAX_TOKEN_SECONDS = 300;
-const TOKEN_VERSION = "v1";
-/** The shortest ticket secret `signRemoteToken` and `verifyRemoteToken` take, in bytes. */
+export const MAX_TICKET_SECONDS = 300;
+const TICKET_VERSION = "v1";
+/** The shortest ticket secret `signRemoteTicket` and `verifyRemoteTicket` take, in bytes. */
 export const MIN_SECRET_BYTES = 16;
 
 const toBase64Url = (bytes: Uint8Array): string =>
@@ -439,41 +439,41 @@ const hmacKey = (secret: Uint8Array, usage: "sign" | "verify") =>
  * site's backend mints it after its own login; the page sends it in the
  * hello, never in a URL.
  */
-export async function signRemoteToken(
+export async function signRemoteTicket(
   secret: Uint8Array,
   options: { ttlSeconds: number; audience: string; subject?: string; now?: number },
 ): Promise<string> {
-  if (!(options.ttlSeconds > 0 && options.ttlSeconds <= MAX_TOKEN_SECONDS))
-    throw new RangeError(`a ticket lives at most ${MAX_TOKEN_SECONDS} s`);
+  if (!(options.ttlSeconds > 0 && options.ttlSeconds <= MAX_TICKET_SECONDS))
+    throw new RangeError(`a ticket lives at most ${MAX_TICKET_SECONDS} s`);
   if (secret.byteLength < MIN_SECRET_BYTES)
     throw new RangeError(`the secret is shorter than ${MIN_SECRET_BYTES} bytes`);
-  const payload: TokenClaims = {
+  const payload: TicketClaims = {
     exp: Math.floor((options.now ?? Date.now()) / 1000) + Math.ceil(options.ttlSeconds),
     aud: options.audience,
     ...(options.subject === undefined ? {} : { sub: options.subject }),
   };
-  const body = `${TOKEN_VERSION}.${toBase64Url(encoder.encode(JSON.stringify(payload)))}`;
+  const body = `${TICKET_VERSION}.${toBase64Url(encoder.encode(JSON.stringify(payload)))}`;
   const mac = await crypto.subtle.sign("HMAC", await hmacKey(secret, "sign"), encoder.encode(body));
   return `${body}.${toBase64Url(new Uint8Array(mac))}`;
 }
 
-export type TokenResult =
-  | { ok: true; claims: TokenClaims }
+export type TicketResult =
+  | { ok: true; claims: TicketClaims }
   | { ok: false; reason: "malformed" | "signature" | "expired" | "audience" };
 
 /**
  * Checks a ticket. The MAC is compared by Web Crypto's `verify`, which is
  * constant-time; only then is the payload read. A ticket that lives longer
- * than `MAX_TOKEN_SECONDS` from now is refused too.
+ * than `MAX_TICKET_SECONDS` from now is refused too.
  */
-export async function verifyRemoteToken(
+export async function verifyRemoteTicket(
   secret: Uint8Array,
-  token: string,
+  ticket: string,
   options: { audience: string; now?: number },
-): Promise<TokenResult> {
+): Promise<TicketResult> {
   if (secret.byteLength < MIN_SECRET_BYTES) return { ok: false, reason: "signature" };
-  const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== TOKEN_VERSION) return { ok: false, reason: "malformed" };
+  const parts = ticket.split(".");
+  if (parts.length !== 3 || parts[0] !== TICKET_VERSION) return { ok: false, reason: "malformed" };
   const [version, payload, mac] = parts as [string, string, string];
   const macBytes = fromBase64Url(mac);
   const payloadBytes = fromBase64Url(payload);
@@ -494,7 +494,7 @@ export async function verifyRemoteToken(
   const result = validate(claims, parsed);
   if (!result.ok) return { ok: false, reason: "malformed" };
   const now = Math.floor((options.now ?? Date.now()) / 1000);
-  if (result.value.exp <= now || result.value.exp > now + MAX_TOKEN_SECONDS)
+  if (result.value.exp <= now || result.value.exp > now + MAX_TICKET_SECONDS)
     return { ok: false, reason: "expired" };
   if (result.value.aud !== options.audience) return { ok: false, reason: "audience" };
   return { ok: true, claims: result.value };
