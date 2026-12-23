@@ -30,11 +30,13 @@ export async function exampleSent(
   manifest: Manifest,
   example: Manifest["examples"][number],
   named: readonly string[],
+  /** Code in place of the example's own. */
+  given?: string,
 ) {
   const read = (path: string) => readFile(join(dir, path), "utf8");
   const part = async (path: string | undefined) => (path === undefined ? undefined : read(path));
   const [code, setup, prelude, tests, files] = await Promise.all([
-    read(example.path),
+    given ?? read(example.path),
     part(example.setup),
     part(example.prelude),
     part(example.tests),

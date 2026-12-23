@@ -351,7 +351,7 @@ test("reset, a share link, outputs and output() read and reset an element", asyn
     });
   await expect
     .poll(async () => (await read()).outputs)
-    .toEqual(["run", "lines", "graph", "rich", "session"]);
+    .toEqual(["run", "lines", "graph", "rich", "session", "check"]);
   expect((await read()).status).toBe("idle");
   await page.evaluate(() => (document.getElementById("a") as El).run());
   expect(await read()).toMatchObject({ kinds: ["text/plain", "text/x-ansi"], status: "ok" });

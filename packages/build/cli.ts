@@ -522,7 +522,8 @@ const EXERCISES = command({
     output: {
       type: "string",
       value: "<id>",
-      description: "The output that answers an exercise's tests (default `check`).",
+      description:
+        "The output that answers an exercise's tests (default: those that declare `tests`, else `check`).",
     },
     mode: {
       type: "string",

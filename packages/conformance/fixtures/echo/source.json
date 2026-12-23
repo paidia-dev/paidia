@@ -115,13 +115,25 @@
       ],
       "timeoutMs": 1000,
       "session": true
+    },
+    {
+      "id": "check",
+      "title": "Tests",
+      "triggers": [
+        "run"
+      ],
+      "kinds": [
+        "application/vnd.playground.verdicts+json"
+      ],
+      "tests": true
     }
   ],
   "examples": [
     {
       "name": "world",
       "path": "examples/world.echo",
-      "expected": "examples/world.out"
+      "expected": "examples/world.out",
+      "tests": "examples/world.tests"
     }
   ],
   "license": "0BSD",

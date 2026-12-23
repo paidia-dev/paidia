@@ -14,7 +14,7 @@
  * and is never guessed from a file that is missing:
  *
  *   - `tests` (default): the template, with the tests, must compile (the
- *     `check` output answers `ok`) and fail every verdict; the solution
+ *     outputs that answer them, D193, end with `ok`) and fail every verdict; the solution
  *     must pass every verdict. A `tests` file is required.
  *   - `gaps`: the template must run (its `run` outputs end with status
  *     `ok`), and the solution must run clean, as a cell does. No tests file.
@@ -54,13 +54,17 @@ import { hasProbe } from "./findings.ts";
 import type { Finding } from "../protocol/finding.ts";
 import { type NodeWorker, startNodeWorker } from "./node-host.ts";
 import { type RemoteOptions, startRemoteWorker } from "./remote-host.ts";
+import { verdictsOf } from "./verdicts.ts";
 
 export type { RemoteOptions };
 
 export type ExerciseMode = "tests" | "gaps";
 
 export interface ExerciseOptions {
-  /** The output that answers an exercise's tests (default `check`). */
+  /**
+   * The output that answers an exercise's tests (default: each that declares `tests`, D193; where
+   * none does, `check`).
+   */
   checkOutput?: string;
   /** What an exercise checks (default `tests`). */
   mode?: ExerciseMode;
@@ -173,13 +177,7 @@ export interface Answer {
   items: Item[];
 }
 
-type Verdict = { name: string; ok: boolean; message?: string };
 type Diagnostic = { severity?: number; message: string };
-
-const verdictsOf = (items: Item[]): Verdict[] =>
-  applyItems([], items)
-    .filter((i) => i.kind === "application/vnd.playground.verdicts+json")
-    .flatMap((i) => i.data as Verdict[]);
 
 /** Error (1) and warning (2) diagnostics: LSP's severities. */
 const problemsOf = (items: Item[], worst = 2): string[] =>
@@ -380,10 +378,13 @@ export async function checkExercises(
   );
   if (!parsed.ok) return [{ check: "manifest", ok: false, message: formatIssues(parsed.issues) }];
   const manifest = parsed.value;
-  const checkId = options.checkOutput ?? "check";
   const mode = options.mode ?? "tests";
-  const runOutputs = manifest.outputs.filter((o) => o.triggers.includes("run"));
-  const checkOutput = manifest.outputs.find((o) => o.id === checkId);
+  const runOutputs = manifest.outputs.filter((o) => o.triggers.includes("run") && !o.tests);
+  const named = options.checkOutput;
+  const declared = named === undefined ? manifest.outputs.filter((o) => o.tests) : [];
+  const checkId = named ?? "check";
+  const checkOutputs =
+    declared.length > 0 ? declared : manifest.outputs.filter((o) => o.id === checkId);
   const found = await discover(src, manifest.extensions);
   if (found.cells.length + found.exercises.length === 0) {
     return [
@@ -394,8 +395,12 @@ export async function checkExercises(
       },
     ];
   }
-  if (found.exercises.length > 0 && mode === "tests" && !checkOutput)
-    note("package", false, `it has no output ${checkId}, which exercises need`);
+  if (found.exercises.length > 0 && mode === "tests" && checkOutputs.length === 0)
+    note(
+      "package",
+      false,
+      `it has no output ${named ?? "that answers tests (`tests`, or the id check)"}, which exercises need`,
+    );
   if (
     (found.cells.length > 0 || (found.exercises.length > 0 && mode === "gaps")) &&
     runOutputs.length === 0
@@ -505,7 +510,7 @@ export async function checkExercises(
           );
           continue;
         }
-        if (mode === "tests" && !checkOutput) continue;
+        if (mode === "tests" && checkOutputs.length === 0) continue;
         const [setup, prelude, template, solution, tests] = await Promise.all(ROLES.map(read));
         const uses = await usedParts(
           src,
@@ -526,29 +531,20 @@ export async function checkExercises(
             withTests && tests !== undefined ? [{ name, text: tests, role: "tests" }] : [],
           );
         };
-        if (mode === "gaps") {
-          await attempt(`${label}: exercise ${exercise.path}: template`, async () => {
-            for (const output of runOutputs) {
-              const why = judgeGapTemplate(await run(template as string, output, false));
-              if (why) return runOutputs.length > 1 ? `${output.id}: ${why}` : why;
+        const gaps = mode === "gaps";
+        const outputs = gaps ? runOutputs : checkOutputs;
+        const parts: [string, string, (answer: Answer) => string | undefined][] = [
+          ["template", template as string, gaps ? judgeGapTemplate : judgeTemplate],
+          ["solution", solution as string, gaps ? judgeCell : judgeSolution],
+        ];
+        for (const [part, code, judge] of parts)
+          await attempt(`${label}: exercise ${exercise.path}: ${part}`, async () => {
+            for (const output of outputs) {
+              const why = judge(await run(code, output, !gaps));
+              if (why) return outputs.length > 1 ? `${output.id}: ${why}` : why;
             }
             return undefined;
           });
-          await attempt(`${label}: exercise ${exercise.path}: solution`, async () => {
-            for (const output of runOutputs) {
-              const why = judgeCell(await run(solution as string, output, false));
-              if (why) return runOutputs.length > 1 ? `${output.id}: ${why}` : why;
-            }
-            return undefined;
-          });
-          continue;
-        }
-        await attempt(`${label}: exercise ${exercise.path}: template`, async () =>
-          judgeTemplate(await run(template as string, checkOutput as OutputDecl, true)),
-        );
-        await attempt(`${label}: exercise ${exercise.path}: solution`, async () =>
-          judgeSolution(await run(solution as string, checkOutput as OutputDecl, true)),
-        );
       }
     } finally {
       await session.close();

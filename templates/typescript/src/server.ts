@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: 0BSD
 /**
- * The λ-calculus's server: LSP for the editor and five outputs, on
+ * The λ-calculus's server: LSP for the editor and six outputs, on
  * `packages/worker`'s `serve()`. Bundled into one classic worker script by
  * build.ts. A language of your own starts from a copy of this directory;
  * outside this repository it imports `@paidia/worker` and
@@ -64,6 +64,32 @@ function at(t: Term, from: number, to: number): Term | undefined {
     if (inner) return inner;
   }
   return t;
+}
+
+/** The normal form of a program's term, or undefined if none comes within `LIMIT` steps. */
+function normalForm(program: Program): Term | undefined {
+  let t = expand(program);
+  for (let i = 0; t && i < LIMIT; i++) {
+    const next = step(t);
+    if (!next) return t;
+    t = next;
+  }
+  return undefined;
+}
+
+/**
+ * One line of a page's tests, `two id = id`: whether both terms have the same normal form, with the
+ * definitions of the reader's program.
+ */
+function verdict(line: string, { definitions }: Program) {
+  const at = line.indexOf("=");
+  const [left, right] = [line.slice(0, at), line.slice(at + 1)].map((side) => {
+    const { main } = parse(side);
+    return main && normalForm({ definitions, main });
+  });
+  const ok = left !== undefined && right !== undefined && deBruijn(left) === deBruijn(right);
+  const message = left ? `gives ${show(left)}` : `has no normal form within ${LIMIT} steps`;
+  return { name: line, ok, ...(ok ? {} : { message }) };
 }
 
 function tree(
@@ -166,6 +192,17 @@ serve({
         "application/vnd.playground.diagnostics+json",
       ],
     },
+    {
+      // Check runs it, on a page with tests: an exercise (docs/protocol.md §5.1).
+      id: "check",
+      title: "Tests",
+      triggers: ["run"],
+      tests: true,
+      kinds: [
+        "application/vnd.playground.verdicts+json",
+        "application/vnd.playground.diagnostics+json",
+      ],
+    },
   ],
 
   diagnose(document) {
@@ -214,14 +251,10 @@ serve({
     run({ document }) {
       const program = parsed(document.text);
       if (program instanceof ParseError) return failure(document.text, program);
-      let t = expand(program);
-      if (!t)
+      if (!program.main)
         return { status: "ok", items: [{ kind: "text/plain", data: "No term to evaluate.\n" }] };
-      for (let i = 0; i < LIMIT; i++) {
-        const next = step(t);
-        if (!next) return { status: "ok", items: [code(show(t))] };
-        t = next;
-      }
+      const t = normalForm(program);
+      if (t) return { status: "ok", items: [code(show(t))] };
       return {
         status: "error",
         items: [{ kind: "text/plain", data: `No normal form within ${LIMIT} steps.\n` }],
@@ -281,6 +314,26 @@ serve({
       return {
         status: "ok",
         items: [{ kind: "application/vnd.playground.graph+json", data: graph(t) }],
+      };
+    },
+
+    check({ document, context }) {
+      const program = parsed(document.text);
+      if (program instanceof ParseError) return failure(document.text, program);
+      const tests = context
+        .filter((c) => c.role === "tests")
+        .flatMap((c) => c.text.split("\n"))
+        .filter((line) => line.trim() !== "" && !line.startsWith("--"));
+      // No tests, no verdict: the page has no exercise.
+      if (tests.length === 0) return "ok";
+      return {
+        status: "ok",
+        items: [
+          {
+            kind: "application/vnd.playground.verdicts+json",
+            data: tests.map((line) => verdict(line, program)),
+          },
+        ],
       };
     },
   },

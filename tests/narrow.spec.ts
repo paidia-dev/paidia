@@ -267,7 +267,7 @@ for (const lang of ["en", "nl", "ru", "de"])
     ) as Record<string, string>;
     const WIDTHS = [240, 280, 320, 390, 480];
     const EXERCISE =
-      "<template data-hint>a</template><template data-hint>b</template><template data-solution>c</template>";
+      "<template data-hint>a</template><template data-hint>b</template><template data-solution>c</template><template data-tests>hang</template>";
     const shown = [
       ...WIDTHS.map((w) => [`plain-${w}`, w, ""] as const),
       ...WIDTHS.map((w) => [`exercise-${w}`, w, EXERCISE] as const),

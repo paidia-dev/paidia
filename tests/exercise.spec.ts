@@ -3,6 +3,9 @@
  * `<template data-solution>` give the playground a row of two controls below the code (that it moves
  * nothing is in `narrow.spec.ts`); a hint is said once and focus stays on its button; the solution is drawn as the lines it changes, replaces the code in one undo step and is taken back
  * by the same button; Reset hides them. The feature's rules are in `core/model/model.test.ts`.
+ *
+ * And what the page's tests do in one (D193): Check runs `<template data-tests>` alone and says what
+ * came out, and an edit takes it back.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
@@ -324,4 +327,55 @@ test("a toolbar the page set has them where it names them; without any, no chunk
   await expect(named.region).toHaveCount(0);
   await named.hint.click();
   await expect(named.region.getByRole("listitem")).toHaveText(["Other."]);
+});
+
+const TESTS = "<template data-tests>\n    echo one\n    echo 2\n  </template>";
+
+test("Check runs the page's tests and nothing else, says how many passed, and an edit takes it back (D193)", {
+  tag: "@cross-browser",
+}, async ({ page: p }) => {
+  const asked: string[] = [];
+  p.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  const plain = await open(p, "", "");
+  await expect(plain.el.getByRole("tab", { name: "Output" })).toBeVisible();
+  await expect(plain.el.getByRole("tab", { name: "Tests" })).toHaveCount(0);
+  await expect(plain.el.getByRole("button", { name: "Check" })).toHaveCount(0);
+  await p.waitForLoadState("networkidle");
+  expect(asked.filter((path) => /\/checks?-/.test(path))).toEqual([]);
+
+  const { el, code, said } = await open(p, "", TESTS);
+  const check = el.getByRole("button", { name: "Check", exact: true });
+  const passed = () => el.evaluate((e) => e.matches(":state(passed)"));
+  await act(
+    p,
+    `(window.told = [], el.addEventListener("playground-items", ({ detail }) =>
+      detail.final && window.told.push(detail.output + ":" + JSON.stringify(detail.checks?.ok))), undefined)`,
+  );
+  await el.getByRole("tab", { name: "Tests" }).click();
+  await expect(el.getByRole("tabpanel")).toHaveText("Press Check.");
+  await el.getByRole("tab", { name: "Output" }).click();
+  await check.focus();
+  await p.keyboard.press("Enter");
+  // The press shows its tab, and keeps the focus.
+  await expect(el.getByRole("tab", { name: "Tests" })).toHaveAttribute("aria-selected", "true");
+  await expect(said).toHaveText("Tests passed: 1 of 2.");
+  await expect(check).toBeFocused();
+  await expect(el.getByRole("tabpanel")).toContainText("Failed: prints echo 2");
+  expect(await passed()).toBe(false);
+
+  await code.press("ControlOrMeta+End");
+  await code.press("Enter");
+  await p.keyboard.type("echo 2");
+  await expect(said).toHaveText("");
+  await check.click();
+  await expect(said).toHaveText("Tests passed: 2 of 2.");
+  expect(await passed()).toBe(true);
+  // Run is for the output, and leaves what Check found.
+  await el.getByRole("button", { name: /^Run/ }).click();
+  await expect(el.getByRole("tab", { name: "Output" })).toHaveAttribute("aria-selected", "true");
+  await expect(said).toHaveText("Finished.");
+  expect(await passed()).toBe(true);
+  expect(await told(p)).toEqual(["check:false", "check:true", "run:undefined"]);
+  await code.press("x");
+  await expect.poll(passed).toBe(false);
 });

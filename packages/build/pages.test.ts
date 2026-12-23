@@ -8,6 +8,7 @@ import { run } from "./cli.ts";
 import { echoDirectory, echoEngines, echoPackage } from "./fixtures.ts";
 import { Packages } from "./packages.ts";
 import { buildPages } from "./pages.ts";
+import { producedFor, type Want } from "./runs.ts";
 
 /** A site of these pages, by path. */
 async function siteOf(pages: Record<string, string>): Promise<string> {
@@ -45,28 +46,18 @@ function pageOf(dir: string, fences: readonly (readonly [info: string, value: st
 
 /**
  * The echo package whose run fails at a line `!`, with its place, and at the word `trace`, with a
- * trace alone; its output `check` judges the hidden tests: code with the word they hold passes.
+ * trace alone; its output `check` judges the hidden tests: the code holds each of their lines.
  */
 const judging = () =>
-  echoPackage(
-    (source) => {
-      const { outputs } = source as unknown as { outputs: unknown[] };
-      const kinds = ["application/vnd.playground.verdicts+json"];
-      outputs.push({ id: "check", title: "Check", triggers: ["demand"], kinds });
-    },
-    (text) =>
-      text.replace(
-        'if (m.params.output === "run") {',
-        `var answer = function (status, kind, data) { send({ jsonrpc: "2.0", id: m.id, result: { status: status, items: [{ kind: kind, data: data }] } }); };
-    if (m.params.output === "check") {
-      var word = m.params.context.filter(function (c) { return c.role === "tests"; })[0].text;
-      return answer("ok", "application/vnd.playground.verdicts+json", [{ name: "has " + word, ok: text.indexOf(word) >= 0 }]);
-    }
+  echoPackage(undefined, (text) =>
+    text.replace(
+      'if (m.params.output === "run") {',
+      `var answer = function (status, kind, data) { send({ jsonrpc: "2.0", id: m.id, result: { status: status, items: [{ kind: kind, data: data }] } }); };
     $&
       var bad = text.split("\\n").findIndex(function (l) { return l === "!"; });
       if (bad >= 0) return answer("error", "application/vnd.playground.diagnostics+json", [{ range: { start: { line: bad, character: 0 }, end: { line: bad, character: 1 } }, message: "no such word" }]);
       if (text.indexOf("trace") >= 0) return answer("error", "text/plain", "a trace\\nof two lines\\n");`,
-      ),
+    ),
   );
 
 describe("the pages of a built site (D195)", () => {
@@ -221,13 +212,21 @@ describe("the pages of a built site (D195)", () => {
         "    of two lines",
         `${at}playground #3: it is marked \`fails\`, and its run ended without an error`,
         `${at}playground #4: line 2 of what run shows is missing, expected "b"`,
-        `${at}playground #5: its solution: check: fails 1 of 1 checks: "has right"`,
+        `${at}playground #5: its solution: check: fails 1 of 1 checks: "prints right (it does not)"`,
         `${at}playground #6: this playground depends on "nowhere", which is not a cell here`,
         "A fence that is meant to fail says `fails`; one that is not to be run here, `untested`.",
       ].join("\n"),
     );
     expect((await filesOf(site))["index.html"]).toContain("data-build");
   }, 30_000);
+
+  it("ask what answers the page's tests of a solution alone (D193)", async () => {
+    const manifest = JSON.parse(await readFile(join(await echoPackage(), "manifest.json"), "utf8"));
+    const asked = (want: Want) => producedFor(manifest, want).map(({ output }) => output.id);
+    expect(asked({ write: true, check: true })).not.toContain("check");
+    expect(asked({ write: true, check: true })).toContain("run");
+    expect(asked({ check: true, tests: true })).toEqual(expect.arrayContaining(["run", "check"]));
+  });
 
   it("run a package the remote holds through it, and the others in this process", async () => {
     // A Node.js without what the first variant of `other` asks for.

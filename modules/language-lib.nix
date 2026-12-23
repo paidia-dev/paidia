@@ -59,11 +59,12 @@
 #       package's derivation, and so its binary-cache entry, as it was.
 #       Evaluation and a read of derivation files; nothing is built.
 #
-#   lib.checkExercises pkgs { package, src, output ? "check", mode ? "tests" }
+#   lib.checkExercises pkgs { package, src, output ? null, mode ? "tests" }
 #       A derivation that runs a site's cells and exercises under `src' on
 #       `package' in every worker variant and fails if one does not behave, or if
 #       none ran (`paidia exercises`, docs/plan.md D60, D67, docs/guide.md).
-#       `output' is the output that answers an exercise's tests; `mode' is
+#       `output' is the output that answers an exercise's tests, where not those that say so
+#       in the manifest (`tests', D193); `mode' is
 #       "tests" (the template fails every check, the solution passes them) or
 #       "gaps" (no tests file: the template runs, the solution runs clean).
 #
@@ -474,7 +475,7 @@ let
     {
       package,
       src,
-      output ? "check",
+      output ? null,
       mode ? "tests",
     }:
     withSystem pkgs.stdenv.hostPlatform.system (
@@ -483,7 +484,9 @@ let
         cp -r ${tools} kit
         chmod -R u+w kit
         ln -s ${config.packages.node-modules}/node_modules kit/node_modules
-        node kit/packages/build/cli.ts exercises ${package} ${src} --output ${lib.escapeShellArg output} --mode ${lib.escapeShellArg mode}
+        node kit/packages/build/cli.ts exercises ${package} ${src} ${
+          lib.optionalString (output != null) "--output ${lib.escapeShellArg output}"
+        } --mode ${lib.escapeShellArg mode}
         touch $out
       ''
     );

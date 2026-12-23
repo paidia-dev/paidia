@@ -32,7 +32,9 @@
  *      any example and at any line's end (`checks/steps.ts`);
  *  10. runs at the same time (D183): two runs, a run beside another output, a button or a line of
  *      input, and a run beside one that is stopped each give what they give alone
- *      (`checks/together.ts`).
+ *      (`checks/together.ts`);
+ *  11. an output that answers a page's tests (D193): each example passes its own, no code at all
+ *      does not, and without tests there is no verdict (`checks/tests.ts`).
  *
  * `Probes` the Node.js running it lacks skip that variant, with a note.
  * With `update`, the expected files are written instead of compared.
@@ -94,6 +96,7 @@ import {
   contextProbe,
   exampleSent,
 } from "./checks/files.ts";
+import { checkTests } from "./checks/tests.ts";
 import { checkSteps } from "./checks/steps.ts";
 import { type Alone, checkTogether, hearing, listener, rangeOf } from "./checks/together.ts";
 import { array, number, object, optional, string } from "../protocol/schema.ts";
@@ -1209,7 +1212,8 @@ async function checkVariant(
               params: { output: output.id, trigger, ...range, ...hidden, ...inputs },
               heard: during.stop(),
             });
-            if (trigger === "run") {
+            // What Run shows: not what Check does (D193), whose verdicts have a check of their own.
+            if (trigger === "run" && !output.tests) {
               printed += printedText(items);
               statuses.push(`${output.id}: ${result.status}`);
               if (result.status !== (example.status ?? "ok")) ran = false;
@@ -1239,7 +1243,7 @@ async function checkVariant(
             }
           } catch (error) {
             note(check, false, String(error));
-            if (trigger === "run") ran = false;
+            if (trigger === "run" && !output.tests) ran = false;
           }
         }
       }
@@ -1263,6 +1267,24 @@ async function checkVariant(
     }
 
     if (record) record.complete = true;
+
+    // The outputs that answer a page's tests (D193).
+    let asked = 0;
+    await checkTests({
+      manifest,
+      note: (check, ok, message) => note(at(check), ok, message),
+      answer: async (example, output, { code, tests }) => {
+        const sent = await exampleSent(dir, manifest, example, named ?? [], code);
+        const context = (sent.hidden.context ?? []).filter((c) => tests || c.role !== "tests");
+        const uri = open(`tests-${++asked}`, sent.doc.text, sent.beside);
+        const { result, items } = await produce(output, uri, "run", sent.doc.text, {
+          ...sent.hidden,
+          context,
+          inputs: inputsOf(output, await read(example.stdin), example.argv),
+        });
+        return { status: result.status, items };
+      },
+    });
 
     // 5b. A `change` output on a document it cannot be produced from.
     if (options.invalid) {

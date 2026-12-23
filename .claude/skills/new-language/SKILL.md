@@ -65,10 +65,12 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
 3. Fill in `source.json`: id, aliases (code-fence labels), extensions, workers and variants
    (`probes` for WebAssembly features, `policy` `wasm` unless the runtime evaluates
    JavaScript), outputs as `serve()` declares them.
-4. If the language's code can use a file beside it (an include, a module, data), name the features
+4. If an exercise's tests can run in the language, give them an output of its own with `tests: true` and an
+   example with a `tests` file that passes them (`docs/guide.md` §2, "Tests"; the TypeScript template has one).
+5. If the language's code can use a file beside it (an include, a module, data), name the features
    `files` (a run gets them) and `documentContext` (the language server does), and give an example
    `files` and the kit the option `documentContext` (`docs/guide.md` §2).
-5. If a program of the language can wait (a timer, an `await`), give the kit one as the option `waits`,
+6. If a program of the language can wait (a timer, an `await`), give the kit one as the option `waits`,
    unless an example does. Runs at the same time must not mix: give each its own state, or begin
    one when the one before has ended (`docs/guide.md` §2).
 

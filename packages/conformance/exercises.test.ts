@@ -148,6 +148,30 @@ describe("gap exercises, and the document an exercise is run on (D67)", () => {
     );
   });
 
+  it("asks the outputs that say they answer tests, else the one named check (D193)", {
+    timeout: 30_000,
+  }, async () => {
+    const src = await exercises({
+      "a/template.echo": "gap",
+      "a/solution.echo": "done",
+      "a/tests.echo": "done",
+    });
+    const say = async (edit: (source: ManifestSource) => void, options = {}) => {
+      const dir = await echo("true", edit);
+      return report(await checkExercises(dir, src, { patienceMs: 5000, ...options }));
+    };
+    const other = (source: ManifestSource, tests: object) => {
+      const check = source.outputs.find((o) => o.id === "check") as object;
+      delete (check as { tests?: true }).tests;
+      source.outputs.push({ ...check, id: "graded", ...tests } as never);
+    };
+    expect(await say(() => {})).not.toContain("FAIL");
+    // The worker gives the output `graded` a table, so no verdict.
+    expect(await say((s) => other(s, { tests: true }))).toMatch(/solution: the tests gave no/);
+    expect(await say((s) => other(s, {}))).not.toContain("FAIL");
+    expect(await say(() => {}, { checkOutput: "lines" })).toMatch(/solution: the tests gave no/);
+  });
+
   it("says what a missing file means for the mode, never guessing it", {
     timeout: 30_000,
   }, async () => {

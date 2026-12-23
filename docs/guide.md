@@ -4,7 +4,7 @@ How to make a language playable: an editor with diagnostics, hover and completio
 button, and any other outputs, in any page that uses these playgrounds. The protocol is
 `docs/protocol.md`; this guide is the route through it.
 
-Three complete examples, two of them the same λ-calculus with five outputs. Copy one to start:
+Three complete examples, two of them the same λ-calculus with five outputs (the TypeScript one has a sixth, for an exercise's tests). Copy one to start:
 
 | Template | Server | Build |
 |---|---|---|
@@ -190,6 +190,11 @@ declare what you produce as separately as it can be read:
    - At most one output of a group has input fields (`takes`, `options`): a page draws the fields of
      one. `assemble` and the kit refuse a second.
 
+**Tests** (D193, protocol §5.1). An output that runs an exercise's tests declares `tests: true`, has the trigger `run`
+and answers a verdict for each test. The reader's Check runs it, Run does not, and the page knows whether the
+exercise is passed. Show it with an example that has a `tests` file: the kit runs it as Check does, holds the example to
+passing, and an empty program to not passing. Of the templates, the TypeScript one has such an output.
+
 `parts` and `groups` change no message: your worker sends the items it would send without them.
 
 **Stepping and goals** (D95, protocol §5.2.1). A language that checks its document a step at a
@@ -370,6 +375,8 @@ It checks:
 - every output on every example, once for each trigger it declares, with the example's hidden
   parts composed as a host does; the text of the outputs Run produces against the example's
   `expected` text, and each output's printed text against its `expectedOutputs` file;
+- what an output with `tests` answers: every example's tests pass, an empty program does not, and without tests
+  there is no verdict;
 - each addition an output declares, on the first example: `takes` with a line of input and an
   argument, each value of each option, `session` (two sessions, a reset, a release), `follow` at
   two carets;
@@ -723,8 +730,8 @@ on Run must answer `ok` with no error or warning item. A directory holding `temp
 missing:
 
 - `mode = "tests"` (the default): a `tests` file is required. The template must compile and fail
-  every verdict of the `output` (default `check`), the solution must pass every one. The tests
-  are a `context` file of role `tests`.
+  at least one verdict, the solution must pass every one, by the outputs that declare `tests` (default) or the
+  `output` you name (`check` where a package declares none). The tests are a `context` file of role `tests`.
 - `mode = "gaps"`: no tests file. The template must run (its Run outputs answer `ok`, even with
   warnings), and the solution must run clean, as a cell does.
 
@@ -764,6 +771,7 @@ engines directory) or `--remote <url>` (with `--secret-file`).
 - [ ] Every worker is one classic script and loads its files through the world.
 - [ ] `initialize` answers the manifest's outputs exactly.
 - [ ] An output declares at least one trigger, and `needs` only with `demand`.
+- [ ] An output that runs an exercise's tests declares `tests`, and an example with `tests` shows it.
 - [ ] Distinct results are distinct outputs; what one run mixes has `parts`. The better variant is
       first.
 - [ ] A language whose phrases end with a token (OCaml's `;;`) declares it as

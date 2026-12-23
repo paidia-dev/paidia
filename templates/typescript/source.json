@@ -66,6 +66,16 @@
         "text/plain",
         "application/vnd.playground.diagnostics+json"
       ]
+    },
+    {
+      "id": "check",
+      "title": "Tests",
+      "triggers": ["run"],
+      "tests": true,
+      "kinds": [
+        "application/vnd.playground.verdicts+json",
+        "application/vnd.playground.diagnostics+json"
+      ]
     }
   ],
   "examples": [
@@ -77,7 +87,8 @@
     {
       "name": "Church numerals",
       "path": "examples/church.lam",
-      "expected": "examples/church.expected"
+      "expected": "examples/church.expected",
+      "tests": "examples/church.tests"
     },
     { "name": "A syntax error", "path": "examples/error.lam", "status": "error" }
   ],

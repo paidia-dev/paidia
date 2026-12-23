@@ -713,11 +713,50 @@ describe.concurrent("the kit's checks of D67", () => {
     });
     await writeFile(join(dir, "examples", "world.setup"), "S\n");
     await writeFile(join(dir, "examples", "world.prelude"), "P");
-    await writeFile(join(dir, "examples", "world.tests"), "T");
-    await writeFile(join(dir, "examples", "world.out"), "hello, S\n;;\nP\n;;\nworld\n|4|tests:T");
+    await writeFile(join(dir, "examples", "world.tests"), "world");
+    await writeFile(
+      join(dir, "examples", "world.out"),
+      "hello, S\n;;\nP\n;;\nworld\n|4|tests:world",
+    );
     expect(report(await checkPackage(dir, options))).not.toContain("FAIL");
-    await writeFile(join(dir, "examples", "world.out"), "hello, world\n|0|tests:T");
+    await writeFile(join(dir, "examples", "world.out"), "hello, world\n|0|tests:world");
     expect(report(await checkPackage(dir, options))).toMatch(/FAIL server:js: Run on world/);
+  });
+
+  it("holds an output that answers a page's tests to them (D193)", async () => {
+    const checked = async (
+      edit?: (server: string, source: { examples: object[] }) => string,
+      tests = "world\n",
+    ) => {
+      const dir = await echo((s, source) => (edit ? edit(s, source as never) : s));
+      await writeFile(join(dir, "examples", "world.tests"), tests);
+      return report(await checkPackage(dir, options));
+    };
+    const good = await checked();
+    expect(good).not.toContain("FAIL");
+    for (const what of [
+      "on the tests of world",
+      "on the tests of world, with no code",
+      "on world without its tests",
+    ])
+      expect(good).toContain(`ok   server:js: check ${what}`);
+    expect(await checked(undefined, "world\nmoon\n")).toMatch(
+      /FAIL server:js: check on the tests of world: fails 1 of 2 checks: "prints moon/,
+    );
+    expect(await checked((s) => s.replace("text.indexOf(line) >= 0", "true"))).toMatch(
+      /FAIL server:js: check on the tests of world, with no code: passed/,
+    );
+    expect(
+      await checked((s) =>
+        s.replace("var verdicts = [];", 'var verdicts = [{ name: "a", ok: true }];'),
+      ),
+    ).toMatch(/FAIL server:js: check on world without its tests: gave 1 verdicts/);
+    const none = await checked((s, source) => {
+      delete (source.examples[0] as { tests?: string }).tests;
+      return s;
+    });
+    expect(none).not.toContain("FAIL");
+    expect(none).toMatch(/check on an example's tests: not proved: no example has tests/);
   });
 
   it("compares each output's printed text with its expectedOutputs file", async () => {

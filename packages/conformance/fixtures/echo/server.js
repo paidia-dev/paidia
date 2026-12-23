@@ -57,6 +57,7 @@ var OUTPUTS = [
   { id: "graph", title: "Graph", triggers: ["demand"], needs: "position", follow: "cursor", kinds: ["application/vnd.playground.graph+json"] },
   { id: "rich", title: "Rich", triggers: ["demand"], kinds: ["text/html", "application/vnd.echo.shout+json"] },
   { id: "session", title: "Session", triggers: ["demand"], session: true, timeoutMs: 1000, kinds: ["text/plain"] },
+  { id: "check", title: "Tests", triggers: ["run"], tests: true, kinds: ["application/vnd.playground.verdicts+json"] },
 ];
 addEventListener("message", function (event) {
   var m = JSON.parse(event.data);
@@ -180,6 +181,20 @@ addEventListener("message", function (event) {
         if (use) said.push(use[1] + ": " + (env.words.has(use[1]) ? "defined" : "undefined"));
       });
       return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: [{ kind: "text/plain", data: said.join("\n") }] } });
+    }
+    if (m.params.output === "check") {
+      // The page's tests (docs/protocol.md §5.1): each line of them is text the document must hold. No
+      // tests, no verdict.
+      var verdicts = [];
+      (m.params.context || []).forEach(function (c) {
+        if (c.role !== "tests") return;
+        c.text.split("\n").forEach(function (line) {
+          if (line === "") return;
+          var ok = text.indexOf(line) >= 0;
+          verdicts.push(ok ? { name: "prints " + line, ok: true } : { name: "prints " + line, ok: false, message: "it does not" });
+        });
+      });
+      return send({ jsonrpc: "2.0", id: m.id, result: { status: "ok", items: verdicts.length ? [{ kind: "application/vnd.playground.verdicts+json", data: verdicts }] : [] } });
     }
     if (m.params.output === "rich")
       return send({
