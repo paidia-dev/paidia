@@ -16,11 +16,18 @@ import { unknown } from "../protocol/schema.ts";
 import { applyChanges } from "../protocol/text.ts";
 import { fakeLanguage, fakeRegistry } from "../core/kernel-fake.ts";
 import { open } from "./connection.ts";
-import { Engine, type EngineOptions, type EngineState, MALFORMED_WARNINGS } from "./engine.ts";
+import {
+  type Asking,
+  Engine,
+  type EngineOptions,
+  type EngineState,
+  MALFORMED_WARNINGS,
+} from "./engine.ts";
 import { SUPERSEDED } from "./engine/rows.ts";
 import { FAILURES_BEFORE_PAUSE, STAYED_UP_MS, WORKER_START_MS } from "./engine/workers.ts";
 import { NODE_REQUIREMENTS, readerToken } from "./node.ts";
-import { STOP_MS } from "./peer.ts";
+import { CHECK_MS } from "./engine/stuck.ts";
+import { GRACE_MS, STOP_MS } from "./peer.ts";
 import { Client, Timeout } from "./rpc.ts";
 import type { RequirementRows } from "./engine/requirements.ts";
 import type { Launched, Launcher } from "./sandbox.ts";
@@ -122,9 +129,9 @@ type Heard = {
   error?: { code: number };
 };
 
-/** An engine over a worker the test speaks for: `hear` gets each message, and `say` answers. */
+/** An engine over workers the test speaks for: `hear` gets each message of the worker `id`, and `say` answers. */
 function spoken(
-  hear: (message: Heard, say: (message: object) => void) => void,
+  hear: (message: Heard, say: (message: object) => void, id: string) => void,
   described: Manifest = manifest(),
   options: Partial<EngineOptions> = {},
 ) {
@@ -135,7 +142,7 @@ function spoken(
   /** What each start's `ready` is: at once, unless a test sets it. */
   const starting = { ready: (): Promise<void> => Promise.resolve() };
   const launch = async (): Promise<Launcher> => ({
-    start: () => {
+    start: (id) => {
       log.push("start");
       const [host, worker] = pair();
       let stopped = false;
@@ -146,7 +153,7 @@ function spoken(
       worker.subscribe((text) => {
         const message = JSON.parse(text) as Heard;
         heard.push(message);
-        hear(message, speak);
+        hear(message, speak, id);
       });
       return {
         channel: host,
@@ -2472,6 +2479,233 @@ describe("a run that is stopped, and those behind it (D180)", () => {
     const last = what === "one behind which the worker answered another" ? 1 : 0;
     expect(sent()).toHaveLength(1 + last);
     expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+});
+
+describe("a text its language does not come out of (D208)", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const slow = "playground:///slow/main.toy";
+
+  /**
+   * Workers that take their messages up one after the other. The one that checks computes a text for
+   * as many ms as it says (`endless`: for ever), then gives its diagnostics. A run says the text; that
+   * of `loop` has no end, nor has a question. `apart`: the outputs have a worker of their own, which
+   * checks nothing.
+   */
+  async function checking(apart = false) {
+    const one = manifest();
+    const [server] = one.workers as [Manifest["workers"][number]];
+    const out = { ...server, id: "out", serves: ["outputs" as const] };
+    const workers = apart ? [out, { ...server, serves: ["lsp" as const] }] : [server];
+    /** The documents each worker was told of since the last look, and how. */
+    let told: string[] = [];
+    interface Its {
+      texts: Map<string, string>;
+      queue: Heard[];
+      busy: boolean;
+    }
+    const its = new Map<string, Its>();
+    const next = (id: string, mine: Its, say: (message: object) => void): void => {
+      const message = mine.busy ? undefined : mine.queue.shift();
+      if (!message) return;
+      const { textDocument, contentChanges } = Object(message.params) as {
+        textDocument: { uri: string; version: number; text: string };
+        contentChanges: { text: string }[];
+      };
+      const answer = (items: Item[]) => say({ id: message.id, result: { status: "ok", items } });
+      if (message.method?.startsWith("textDocument/did")) {
+        const said = textDocument.text ?? contentChanges[0]?.text;
+        mine.texts.set(textDocument.uri, said);
+        const done = () => {
+          mine.busy = false;
+          const { uri, version } = textDocument;
+          const params = { uri, version, diagnostics: [] };
+          say({ method: "textDocument/publishDiagnostics", params });
+          next(id, mine, say);
+        };
+        if (id !== "out") {
+          const ms = said === "endless" ? Infinity : Number(said) || 0;
+          mine.busy = ms > 0;
+          if (ms === 0) done();
+          else if (ms < Infinity) setTimeout(done, ms);
+        }
+      } else if (message.method === METHOD.produce.name) {
+        const data = mine.texts.get(textDocument.uri) ?? "unknown";
+        mine.busy = data === "loop";
+        if (!mine.busy) answer([{ kind: "text/plain", data }]);
+      } else mine.busy = message.method === METHOD.hover.name;
+      next(id, mine, say);
+    };
+    const rig = spoken(
+      (message, say, id) => {
+        const { method } = message;
+        if (method === "initialize") {
+          its.set(id, { texts: new Map(), queue: [], busy: false });
+          return say({ id: message.id, result: { capabilities: {} } });
+        }
+        if (method?.startsWith("textDocument/did")) {
+          const { uri } = (message.params as typeof start).textDocument;
+          told.push(`${id} ${method.slice(16)} ${uri === slow ? "slow" : "other"}`);
+        }
+        const mine = its.get(id) as Its;
+        mine.queue.push(message);
+        next(id, mine, say);
+      },
+      { ...one, workers },
+    );
+    const { engine } = rig;
+    await engine.activate();
+    await engine.initialize({ capabilities: {} });
+    const open = (uri: string, text: string) =>
+      engine.sync(METHOD.didOpen, {
+        textDocument: { uri, languageId: "toy", version: 1, text },
+      });
+    const change = (uri: string, version: number, text: string) =>
+      engine.sync(METHOD.didChange, {
+        textDocument: { uri, version },
+        contentChanges: [{ text }],
+      });
+    /** What a run of the document says, or how it ended. */
+    const run = (uri: string, more: Partial<Asking> = {}) =>
+      engine
+        .call(
+          METHOD.produce,
+          { output: "run", textDocument: { uri }, trigger: "run" },
+          { timeoutMs: 100, ...more },
+        )
+        .then(
+          ({ items }) => items?.[0]?.data,
+          (error: Error) => error.name,
+        );
+    const hover = (uri: string) =>
+      engine.call(METHOD.hover, { ...start, textDocument: { uri } }).then(
+        () => "answered",
+        (error: { code: number }) => error.code,
+      );
+    const news = async () => {
+      await vi.advanceTimersByTimeAsync(0);
+      const last = told;
+      told = [];
+      return last;
+    };
+    return { ...rig, open, change, run, hover, news };
+  }
+
+  it("is kept from the next worker, which serves the others at once, until it changes", async () => {
+    const { engine, log, open, change, run, hover, news } = await checking();
+    open(uri, "fine");
+    open(slow, "fine");
+    await vi.advanceTimersByTimeAsync(0);
+    for (let round = 1; round <= FAILURES_BEFORE_PAUSE + 1; round++) {
+      change(slow, 2 * round, "endless");
+      const other = run(uri);
+      // Its limit was over long before, but the worker did not come to it.
+      await vi.advanceTimersByTimeAsync(CHECK_MS);
+      expect(log).toHaveLength(round);
+      await news();
+      await vi.advanceTimersByTimeAsync(GRACE_MS);
+      expect(await other).toBe("fine");
+      expect(log).toHaveLength(round + 1);
+      expect([engine.stuck(slow), engine.stuck(uri)]).toEqual([true, false]);
+      expect(await run(uri)).toBe("fine");
+      expect(await hover(slow)).toBe(ErrorCodes.ContentModified);
+      // The same text told again is no change.
+      change(slow, 2 * round, "endless");
+      expect(await news()).toEqual(["server Open other"]);
+
+      const read = vi.fn();
+      const off = engine.onArriving(read);
+      change(slow, 2 * round + 1, "changed");
+      expect(engine.stuck(slow)).toBe(false);
+      const own = run(slow);
+      await vi.advanceTimersByTimeAsync(0);
+      off();
+      expect(read).toHaveBeenCalled();
+      expect(await own).toBe("changed");
+      expect(await news()).toEqual(["server Open slow"]);
+    }
+    // No fault of the workers: it does not happen again by itself (D147).
+    expect(engine.state.kind).toBe("ready");
+    engine.close();
+  });
+
+  it("is given once more for a run that somebody asks for, and none that follows the code", async () => {
+    const { engine, open, run, news } = await checking();
+    open(slow, "endless");
+    open(uri, "fine");
+    const own = run(slow, { timeoutMs: CHECK_MS });
+    await vi.advanceTimersByTimeAsync(CHECK_MS + GRACE_MS);
+    expect(await own).toBe("Timeout");
+    expect(engine.stuck(slow)).toBe(true);
+    await news();
+    expect(await run(slow)).toBe("Timeout");
+    expect(await news()).toEqual([]);
+
+    const again = run(slow, { anew: true });
+    const other = run(uri);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await news()).toEqual(["server Open slow"]);
+    expect(engine.stuck(slow)).toBe(false);
+    // It is known now: the run's own limit is enough.
+    await vi.advanceTimersByTimeAsync(100 + GRACE_MS);
+    expect([await again, await other]).toEqual(["Timeout", "fine"]);
+    expect(engine.stuck(slow)).toBe(true);
+    expect(await news()).toEqual(["server Open other"]);
+    engine.close();
+  });
+
+  it("is none that a slow machine takes its time for, that a stopped run waited behind, or whose program loops", async () => {
+    const { engine, log, open, change, run, news } = await checking();
+    open(slow, String(CHECK_MS - 1000));
+    open(uri, "fine");
+    const other = run(uri);
+    await vi.advanceTimersByTimeAsync(CHECK_MS);
+    expect(await other).toBe("fine");
+    expect(log).toHaveLength(1);
+
+    change(slow, 2, "endless");
+    const stop = new AbortController();
+    const stopped = run(uri, { signal: stop.signal });
+    await vi.advanceTimersByTimeAsync(CHECK_MS / 2);
+    stop.abort(new PlaygroundError("cancelled", "the run was stopped"));
+    await news();
+    await vi.advanceTimersByTimeAsync(STOP_MS);
+    expect(await stopped).toBe("AbortError");
+    expect(await news()).toEqual(["server Open slow", "server Open other"]);
+
+    change(slow, 3, "loop");
+    await engine.restart("again");
+    await vi.advanceTimersByTimeAsync(0);
+    const loop = run(slow, { timeoutMs: 2 * CHECK_MS });
+    await vi.advanceTimersByTimeAsync(2 * CHECK_MS + GRACE_MS);
+    expect(await loop).toBe("Timeout");
+    expect(engine.stuck(slow)).toBe(false);
+    engine.close();
+  });
+
+  it("is found by a question of the editor's too, and still runs in a worker that checks nothing", async () => {
+    const { engine, log, open, change, run, hover, news } = await checking(true);
+    open(slow, "endless");
+    open(uri, "fine");
+    const asked = hover(slow);
+    await news();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await asked).toBe(ErrorCodes.ContentModified);
+    expect(log).toHaveLength(4);
+    expect(engine.stuck(slow)).toBe(true);
+    expect(await news()).toEqual(["out Open slow", "out Open other", "server Open other"]);
+    expect(await run(slow)).toBe("endless");
+    change(slow, 2, "changed");
+    expect(await run(slow)).toBe("changed");
+    expect(await news()).toEqual(["out Change slow", "server Open slow"]);
+    // The text is checked, and the answer has no end.
+    const next = hover(slow);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await next).toBe(ErrorCodes.ContentModified);
+    expect(engine.stuck(slow)).toBe(true);
     engine.close();
   });
 });

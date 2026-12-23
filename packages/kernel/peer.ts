@@ -94,6 +94,8 @@ export interface Sending {
   readonly telling?: ((row: Method, params: unknown) => void) | undefined;
   /** Told how long the worker had the request, in ms, once it answered: `CallOptions.took` (D191). */
   readonly took?: ((ms: number) => void) | undefined;
+  /** Asked at the limit how much longer the worker has, in ms, before it is over. */
+  readonly longer?: (() => number) | undefined;
   /** Who asks: for a message about this request, only their handlers and the engine's count. */
   readonly owner?: Owner | undefined;
   /**
@@ -268,6 +270,14 @@ export class Clock {
     this.#stand();
     this.#left = Math.min(this.#left, ms);
     this.#ms = Math.min(this.#ms ?? ms, ms);
+    this.look();
+  }
+
+  /** It was over, and goes on for `ms` more. */
+  last(ms: number): void {
+    this.#over = false;
+    this.#since = undefined;
+    this.#left = ms;
     this.look();
   }
 
@@ -651,6 +661,8 @@ export class Peer {
       // The page gave it up before: the worker had its time to answer the cancel.
       const why = given();
       if (why) return stuck(why);
+      const more = options.longer?.() ?? 0;
+      if (more > 0) return clock.last(more);
       cancel();
       if (!options.stuck) return fail(late());
       grace = setTimeout(() => stuck(late()), GRACE_MS);

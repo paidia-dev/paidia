@@ -72,7 +72,7 @@ Each message, both ways, is one JSON-RPC 2.0 message as a string, through `postM
 | You receive | You answer |
 |---|---|
 | `initialize` | your LSP capabilities, plus `experimental.playground = { version: 1, outputs }` |
-| `textDocument/didOpen`, `didChange`, `didClose` | nothing; publish `textDocument/publishDiagnostics` |
+| `textDocument/didOpen`, `didChange`, `didClose` | nothing; publish `textDocument/publishDiagnostics` for each version, an empty list too (protocol §4.4) |
 | `textDocument/hover`, `completion`, … | as LSP says |
 | `playground/produce { output, textDocument, trigger, range?, context? }` | `{ status, items }`; stream earlier items with `playground/items`, and first of all an empty list of them, which says that the run begins (protocol §4.4) |
 | `$/cancelRequest` | stop if you can within a second; after that, Stop restarts you, with what your memory held gone. A threaded build whose runtime polls an interrupt flag gets one (both in protocol §4.4) |

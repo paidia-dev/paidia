@@ -22,6 +22,9 @@
  *   restart, and no fault is counted. A run the worker had not taken up when another run's end
  *   restarted it is sent again, as it was admitted; any other that waited ends with
  *   `engine-restarted`.
+ * - **A text the language did not come out of** (D208, `stuck.ts`). A request that is over tells which
+ *   text that is, if it is one, and the restart holds it back. A run that waited behind another
+ *   document's is sent again, also when it was its own limit that was over.
  */
 
 import { own } from "../../protocol/freeze.ts";
@@ -45,6 +48,7 @@ import { Clock, type Sending, type Sent } from "../peer.ts";
 import { RpcError, rowOf, Timeout } from "./rows.ts";
 import { Restarted, until } from "./generation.ts";
 import type { EngineParts } from "./parts.ts";
+import { behind, blame, CHECK_MS, give } from "./stuck.ts";
 import { closeLauncher, NOT_RUNNING, restartEngine, serves, workersFaulted } from "./workers.ts";
 
 /** The roles whose workers take a message of `row`. */
@@ -77,9 +81,11 @@ export function watchRequest(me: EngineParts, id: Id, method: string): void {
     ms,
     () => {
       me.runs.watch.delete(id);
+      if (me.state.kind !== "ready") return;
+      const reason = `the language server did not answer ${method} within ${ms / 1000} s`;
+      if (blame(me, id) !== undefined) void restartEngine(me, reason, true);
       // A fault of the workers, counted as a crash is (D147).
-      if (me.state.kind === "ready")
-        workersFaulted(me, `the language server did not answer ${method} within ${ms / 1000} s`);
+      else workersFaulted(me, reason);
     },
     () => me.peer.waits(role),
   );
@@ -98,11 +104,15 @@ export async function callWorkers<P, R>(
     return runRequest(me, row as never, params as never, options) as Promise<never>;
   let sent: Sent<R>;
   if (row.admits === "check")
-    sent = await onceRunning(me, row as Method, options, () => me.peer.call(row, params, options));
+    sent = await onceRunning(me, row as Method, options, () => {
+      give(me, row as Method, params, options.anew);
+      return me.peer.call(row, params, options);
+    });
   else {
     // A restart replays `initialize` and the documents first: a query waits for it (D147).
     const left = me.workers.restarting ? await held(me, row as Method, params, options) : undefined;
     const timed = left === undefined ? options : { ...options, timeoutMs: left };
+    give(me, row as Method, params);
     if (serves(me, row as Method)) sent = me.peer.call(row, params, timed);
     else if (row.idle === "skip") return null as R;
     else {
@@ -213,9 +223,19 @@ export async function runRequest<P extends { output: string }>(
   /** The step under way, if the worker names its steps (D57): the limit is then each step's. */
   let step: string | undefined;
   let sent: Sent<ProduceResult>;
+  const uri = (row as Method).document?.(params as never);
+  /** It was sent before; since it was sent last, it had more time for another document's text, and that text was at fault. */
+  let before = false;
+  let longer = false;
+  let behindText = false;
   const sending: Sending = {
     ...options,
     timeoutMs,
+    longer: () => {
+      const more = longer ? 0 : behind(me, sent.id, uri);
+      longer = true;
+      return more;
+    },
     telling: (its, given) => {
       if (its !== METHOD.canvasEvents) return;
       const { events } = given as Infer<typeof METHOD.canvasEvents.params>;
@@ -238,7 +258,11 @@ export async function runRequest<P extends { output: string }>(
       const tooLong = why instanceof PlaygroundError && why.code === "output-too-long";
       // The frame hands on what a loop sent before the message that ends its worker: a new one (D133).
       if (loud && (tooLong || stopped)) closeLauncher(me);
+      // Who stops a run sooner than it was over says nothing of the text before it.
+      const text = blame(me, sent.id, stopped ? Math.max(CHECK_MS, timeoutMs) : CHECK_MS);
+      behindText = text !== undefined && text !== uri;
       if (stopped) void restartEngine(me, "a run did not end when it was stopped", true);
+      else if (text !== undefined) void restartEngine(me, "a check did not end", true);
       else workersFaulted(me, tooLong ? "an output was too long" : "an output timed out", true);
     },
   };
@@ -263,6 +287,10 @@ export async function runRequest<P extends { output: string }>(
   };
   for (;;) {
     sent = await onceRunning(me, row as Method, { ...options, admit }, () => {
+      // Its own text may be what the worker did not come out of since it was sent: it is over then.
+      give(me, row as Method, params, options.anew && !before);
+      before = true;
+      longer = behindText = false;
       // A lazy file that did not come is asked for again (D189).
       me.files.missed.clear();
       return me.peer.call(row, params, sending);
@@ -271,7 +299,7 @@ export async function runRequest<P extends { output: string }>(
       const { status, items = [] } = await sent.result;
       return { status, items };
     } catch (error) {
-      if (error instanceof Restarted && error.again) {
+      if (error instanceof Restarted ? error.again : behindText) {
         if (repeats && !sent.taken) continue;
         throw restarted();
       }

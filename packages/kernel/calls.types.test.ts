@@ -52,6 +52,11 @@ describe("what a connection does with no admission (D175)", () => {
       Readonly<{ loaded: number; total: number; waiting?: readonly Role[] }> | undefined
     >();
   });
+
+  it("says whether the language did not come out of its document, and a call may ask for it again (D208)", () => {
+    expectTypeOf<Connection["stuck"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<CallOptions["anew"]>().toEqualTypeOf<boolean | undefined>();
+  });
 });
 
 describe("what the kernel sends for its connection", () => {

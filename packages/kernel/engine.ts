@@ -50,7 +50,7 @@ import {
 } from "../protocol/index.ts";
 import type { Channel } from "./channel.ts";
 import type { Ahead } from "./engine/ahead.ts";
-import { contextParams, DocumentsState, trackDocument } from "./engine/documents.ts";
+import { DocumentsState, trackDocument } from "./engine/documents.ts";
 import { FilesState } from "./engine/files.ts";
 import { PlacementState } from "./engine/judge.ts";
 import { type EngineParts, setState } from "./engine/parts.ts";
@@ -78,6 +78,7 @@ import {
   serves,
   WorkersState,
 } from "./engine/workers.ts";
+import { heldBack, tellDocument } from "./engine/stuck.ts";
 import {
   type Disposer,
   type Handler,
@@ -200,6 +201,8 @@ export type Asking = Pick<Sending, "signal" | "timeoutMs" | "during" | "took" | 
    * restart, so the admission at the call is not enough (D149, D180).
    */
   readonly admit?: (() => void) | undefined;
+  /** Somebody asked for it: a document that was held back from the worker is given to it again (D208). */
+  readonly anew?: boolean | undefined;
 };
 
 /** The handlers of a run, for what its worker sends meanwhile. */
@@ -341,8 +344,8 @@ export class Engine {
   }
 
   /**
-   * `handler` is called when `arriving` changed though the state did not: a role joins a ready
-   * engine, or a worker asked for a lazy file (D189).
+   * `handler` is called when `arriving` or `stuck` changed though the state did not: a role joins a
+   * ready engine, a worker asked for a lazy file (D189), or a worker is given a document again (D208).
    */
   onArriving(handler: () => void): () => void {
     this.#m.files.listeners.add(handler);
@@ -407,8 +410,9 @@ export class Engine {
         this.#m.runs.pending.add(message.id);
         if (row?.role !== "every") watchRequest(this.#m, message.id, message.method);
       } else if (isNotification(message)) {
-        trackDocument(this.#m.documents, this.manifest, rowOf(message.method), message.params);
-        // A restart's replay tells the documents as they are now.
+        const row = rowOf(message.method);
+        if (row?.role === "every" && row.document)
+          return tellDocument(this.#m, row as Method, message.params);
         if (this.#m.workers.generation.replaying) return;
       }
       this.#m.workers.generation.router?.post(message);
@@ -429,12 +433,7 @@ export class Engine {
     admit?: (text: string | undefined) => void,
     context?: DocumentContext,
   ): void {
-    const { documents } = this.#m;
-    if (trackDocument(documents, this.manifest, row as Method, params, admit, context)) {
-      const moved = contextParams(documents, row.document?.(params) ?? "");
-      if (moved) this.tell(METHOD.documentContext, moved);
-    }
-    this.tell(row, params);
+    tellDocument(this.#m, row as Method, params, admit, context);
   }
 
   /**
@@ -450,6 +449,11 @@ export class Engine {
   /** The open documents' current text, as the workers last heard it. */
   text(uri: string): string | undefined {
     return this.#m.documents.open.get(uri)?.text;
+  }
+
+  /** Whether the worker that checks is not given this document's text: it did not come out of it (D208). */
+  stuck(uri: string): boolean {
+    return this.#m.documents.open.get(uri)?.stuck === "held";
   }
 
   /** What the workers were told goes with that text (D179); none for a document told without. */
@@ -486,7 +490,8 @@ export class Engine {
         new PlaygroundError("protocol", formatIssues(run.issues), { output: params.output }),
       );
     const during = heard(onItems, onStep);
-    return runRequest(this.#m, METHOD.produce, run.value, { signal, timeoutMs, during });
+    const asking = { signal, timeoutMs, during, anew: true };
+    return runRequest(this.#m, METHOD.produce, run.value, asking);
   }
 
   /** A button an item offered. */
@@ -498,7 +503,7 @@ export class Engine {
   ): Promise<ProduceResult> {
     const { timeoutMs, onStep } = own(limits);
     const during = heard(onItems, onStep);
-    return runRequest(this.#m, METHOD.action, params, { signal, timeoutMs, during });
+    return runRequest(this.#m, METHOD.action, params, { signal, timeoutMs, during, anew: true });
   }
 
   /** Forgets the session `session` in the workers, or every one (D145). */
@@ -527,7 +532,9 @@ export class Engine {
 
   /** Sends a connection's notification; nothing while no worker of its role runs. */
   tell<P>(row: Method<P>, params: P): void {
-    if (serves(this.#m, row as Method)) this.#m.peer.tell(row, params);
+    // Nor of a document that the worker was not given (D208).
+    if (serves(this.#m, row as Method) && !heldBack(this.#m, row as Method, params))
+      this.#m.peer.tell(row, params);
   }
 
   /** Hands a worker the canvas that the run `id` asked for (`METHOD.canvas`, D203), as `Router.canvas` does. */

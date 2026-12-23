@@ -259,10 +259,16 @@ export interface Connection extends Calls, Handshake {
    */
   readonly arriving: Arriving | undefined;
   /**
-   * `handler` is called when `package.downloadOf` or `arriving` changed though the state did not:
-   * files came ahead of a start, for a role that joins, or because a worker asked for one.
+   * `handler` is called when `package.downloadOf`, `arriving` or `stuck` changed though the state did
+   * not: files came ahead of a start, for a role that joins, or because a worker asked for one, or the
+   * worker was given a document again.
    */
   onDownload(handler: () => void): () => void;
+  /**
+   * The language did not come out of checking this document (D208): it is not given the text until
+   * that changes, or a call with `anew` asks for it.
+   */
+  readonly stuck: boolean;
   /**
    * Sends this connection's document to the workers; nothing once the connection is closed.
    * `context` is what goes with the text (D179), told first to the workers that name the feature
@@ -308,6 +314,12 @@ export interface CallOptions {
    * are not in it.
    */
   readonly took?: (ms: number) => void;
+  /**
+   * Somebody asked for it, so it goes also where the document is `stuck` (D208), and the worker is
+   * given the text once more. Else a run is over at once with `timeout`, and any other request with
+   * `ContentModified`.
+   */
+  readonly anew?: boolean;
 }
 
 /**
@@ -930,6 +942,9 @@ function connect(
       return l.engine.arriving;
     },
     onDownload: (handler) => l.engine.onDownload(handler),
+    get stuck() {
+      return l.engine.stuck(uri);
+    },
     sync: (message, why, given) => {
       // A closed connection's document is gone with it: a late `didClose` has nowhere to go.
       if (closed) return;

@@ -18,7 +18,8 @@
  *   request unanswered past its watchdog (`runs.ts`). Each counts as a fault, and after
  *   `FAILURES_BEFORE_PAUSE` faults with no `STAYED_UP_MS` of running between them the workers are
  *   not restarted: the engine is `failed`, and the next run or activation starts it again. A restart
- *   that the reader's Stop caused is no fault (D180).
+ *   that the reader's Stop caused is no fault (D180), nor one that holds back the text which the
+ *   worker did not come out of (D208, `stuck.ts`): it does not happen again by itself.
  * - **What a start holds to.** `startWorkers` freezes the page's sandbox settings (D105), and
  *   places no worker on a remote unless `allowed()` says so, whoever asks (D93).
  */
@@ -35,7 +36,6 @@ import {
   METHOD,
   type Message,
   type Method,
-  notification,
   PlaygroundError,
   type Policy,
   type Role,
@@ -53,7 +53,6 @@ import type { Speaker } from "../peer.ts";
 import { RpcError } from "./rows.ts";
 import { type RoutedWorker, Router } from "../router.ts";
 import type { Launched, Launcher } from "../sandbox.ts";
-import { openDocuments } from "./documents.ts";
 import { fallbackFields, fetchFiles } from "./files.ts";
 import { Generation, Restarted, until } from "./generation.ts";
 import { lazyFiles } from "./lazy.ts";
@@ -62,6 +61,7 @@ import { detectUnmet, reasonOf, runsIsolated } from "./judge.ts";
 import { chooseVariant, fallbackOf, missingHere, placementOf, takenByRemote } from "./placement.ts";
 import { requirementFacts } from "./requirements.ts";
 import { startGoes } from "./starts.ts";
+import { replay } from "./stuck.ts";
 
 /** The code of an error that says no worker runs for this. */
 export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
@@ -69,7 +69,7 @@ export const NOT_RUNNING = ErrorCodes.ServerNotInitialized;
 /**
  * How many faults of running workers, with no `STAYED_UP_MS` of running between them, end the
  * restarts (D147): one can be a program the reader ran, two a press again; a third is a worker
- * that dies at each start, or a document that makes it die or hang after each replay.
+ * that dies at each start, or a document that makes it die after each replay.
  */
 export const FAILURES_BEFORE_PAUSE = 3;
 
@@ -561,8 +561,7 @@ async function joinWorkers(
       mine.signal.throwIfAborted();
       // Not initialized yet, a worker takes no document: the page opens its own after its `initialize`.
       if (me.workers.initialize === undefined) continue;
-      for (const { row, params } of openDocuments(me.documents))
-        router.tell([worker], notification(row.name, params));
+      replay(me, worker);
     }
   } catch (error) {
     // The router of a generation that ended is closed.
@@ -706,7 +705,7 @@ async function restartWorkers(me: EngineParts, reason: Restarted, reopen: boolea
       mine.signal.throwIfAborted();
       readFeatures(me, answer);
       me.peer.tell(METHOD.initialized, {});
-      for (const { row, params } of openDocuments(me.documents)) me.peer.tell(row, params);
+      replay(me);
       // What a remote does not take ends its worker as it is sent: this generation is over then.
       mine.signal.throwIfAborted();
     }

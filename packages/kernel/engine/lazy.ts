@@ -43,6 +43,7 @@ export function lazyFiles(me: EngineParts, mine: Generation, i: number): LazyFil
       };
       const done = () => {
         go();
+        mine.router?.line.woke();
         look();
       };
       look();

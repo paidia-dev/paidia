@@ -606,7 +606,8 @@ When the time is up, the host:
 1. sends `$/cancelRequest`;
 2. waits 250 ms;
 3. if there is still no answer, terminates the package's workers and starts them again;
-4. replays `initialize` and every open document.
+4. replays `initialize` and every open document, but for a text that the worker did not come out of
+   (below).
 
 A run that prints too much (§4.5) gets `$/cancelRequest` too, and its worker has one second to end it. A
 worker that sends more items of that run is restarted at once. The sandbox frame counts the same, and
@@ -640,6 +641,20 @@ may start twice. `serve()` says it for you.
 The editor's requests (hover, completion, semantic tokens and the rest) are timed too: one
 left unanswered for 60 s, not counting the wait for a lazy file, restarts the workers the same way,
 so a check that never ends cannot hold the editor.
+
+**A text you do not come out of** (docs/plan.md D208). Where the program is computed in order to check it, a
+text without an end holds the worker, and the other playgrounds with it. When a request passes its limit,
+the host looks at what it gave the language server's worker and what of it is not finished, in order. If
+that begins with a document's text, or with a question about it, and the worker said nothing for 30 s, the
+restarted worker is not told that document. The others go on. It is told again, with a `didOpen` of the whole
+text, once the text or what goes with it (`playground/documentContext`) changes, or when the reader runs it.
+Such a restart is no failure of the worker (below). For the host to find the right text:
+
+- **publish the diagnostics of each version** of a document, an empty list too, with its `version`;
+- **say that a run begins** (above).
+
+`serve()` does both. Better than any restart is a limit of your own on what a check computes: you can say
+where it stopped, and nobody waits 30 s.
 
 A worker that computes without yielding cannot see a cancel, and that is fine: the restart
 is the cancel, unless it reads an interrupt word (below). Keep nothing a reader would miss in a worker's memory beyond what replay

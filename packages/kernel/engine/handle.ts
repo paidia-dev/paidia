@@ -182,7 +182,7 @@ export class EngineHandle {
     return this.#engine?.arriving;
   }
 
-  /** `handler` is called when what `downloadOf` or `arriving` says changed though the state did not (D175, D178). */
+  /** `handler` is called when what `downloadOf`, `arriving` or `stuck` says changed though the state did not (D175, D178, D208). */
   onDownload(handler: () => void): () => void {
     this.#downloads.add(handler);
     return () => this.#downloads.delete(handler);
@@ -200,6 +200,11 @@ export class EngineHandle {
   /** The open documents' current text, as the workers last heard it or will. */
   text(uri: string): string | undefined {
     return this.#engine ? this.#engine.text(uri) : this.#documents.open.get(uri)?.text;
+  }
+
+  /** `Engine.stuck`: before the engine nothing was checked. */
+  stuck(uri: string): boolean {
+    return this.#engine?.stuck(uri) === true;
   }
 
   /** What the workers were told goes with that text, or will be (D179). */
@@ -376,8 +381,8 @@ export class EngineHandle {
     const waiting = early?.take();
     try {
       const engine = waiting ?? this.#options.make(code, early?.files);
-      for (const [uri, { context, ...doc }] of this.#documents.open)
-        engine.keep({ textDocument: { uri, ...doc } }, context);
+      for (const [uri, { context, languageId, version, text }] of this.#documents.open)
+        engine.keep({ textDocument: { uri, languageId, version, text } }, context);
       for (const kept of this.#kept)
         moved.push(engine.serve(kept.row as Method<never>, kept.handler, kept.owner));
       engine.onState((state) => this.#emit(state));

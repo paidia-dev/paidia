@@ -16,12 +16,24 @@ import {
 } from "../../protocol/index.ts";
 import { applyChanges, type Position as Pos } from "../../protocol/text.ts";
 
+/** A document the workers were told of. */
+export interface OpenDocument {
+  readonly languageId: string;
+  version: number;
+  text: string;
+  context: DocumentContext | undefined;
+  /** The version its text and what goes with it came with: a later one says the same again. */
+  since: number;
+  /**
+   * The language did not come out of this text (D208, `./stuck.ts`): the worker that checks is not
+   * told it (`held`), or was once more because somebody asked (`again`). Gone with the next change.
+   */
+  stuck?: "held" | "again" | undefined;
+}
+
 /** The documents the workers were told of. */
 export class DocumentsState {
-  readonly open = new Map<
-    string,
-    { languageId: string; version: number; text: string; context: DocumentContext | undefined }
-  >();
+  readonly open = new Map<string, OpenDocument>();
 }
 
 /** A document's context as the workers are told it, for its version now. */
@@ -35,19 +47,27 @@ export function contextParams(
     : undefined;
 }
 
-/** What a worker that starts is told of the open documents: of each its context, if it has one, then its text. */
-export function openDocuments(documents: DocumentsState): { row: Method; params: unknown }[] {
-  return [...documents.open].flatMap(([uri, { languageId, version, text }]) => {
-    const context = contextParams(documents, uri);
-    return [
-      ...(context ? [{ row: METHOD.documentContext as Method, params: context }] : []),
-      {
-        row: METHOD.didOpen as Method,
-        params: { textDocument: { uri, languageId, version, text } },
-      },
-    ];
-  });
+/** What a worker that has not got the document is told of it: its context, if it has one, then its text. */
+export function opening(
+  documents: DocumentsState,
+  uri: string,
+): { row: Method; params: unknown }[] {
+  const doc = documents.open.get(uri);
+  if (!doc) return [];
+  const { languageId, version, text } = doc;
+  const context = contextParams(documents, uri);
+  return [
+    ...(context ? [{ row: METHOD.documentContext as Method, params: context }] : []),
+    {
+      row: METHOD.didOpen as Method,
+      params: { textDocument: { uri, languageId, version, text } },
+    },
+  ];
 }
+
+/** Whether two contexts say the same. */
+const alike = (a: DocumentContext | undefined, b: DocumentContext | undefined): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Keeps what a message of `row` tells of a document of `manifest`'s language. `admit` gets the text
@@ -73,9 +93,19 @@ export function trackDocument(
   if (row === METHOD.didOpen) {
     const text = p.textDocument?.text ?? "";
     admit(text);
+    const before = documents.open.get(uri);
     // Opened again without one: the workers still have what went with it before.
-    const next = context ?? (documents.open.get(uri)?.context && NO_CONTEXT);
-    documents.open.set(uri, { languageId, version: version ?? 0, text, context: next });
+    const next = context ?? (before?.context && NO_CONTEXT);
+    const now = version ?? 0;
+    const same = before?.text === text && alike(before.context, next);
+    documents.open.set(uri, {
+      languageId,
+      version: now,
+      text,
+      context: next,
+      since: same ? Math.min(before.since, now) : now,
+      stuck: same ? before.stuck : undefined,
+    });
     return next !== undefined;
   }
   if (row === METHOD.didChange) {
@@ -85,12 +115,17 @@ export function trackDocument(
     const text = known ? applyChanges(doc?.text ?? "", changes) : undefined;
     admit(text);
     if (!doc || text === undefined) return false;
+    const next = context ?? (doc.context && NO_CONTEXT);
+    const moved = !alike(next, doc.context);
+    const changed = moved || text !== doc.text;
     doc.text = text;
     doc.version = version ?? doc.version + 1;
-    const next = context ?? (doc.context && NO_CONTEXT);
-    if (JSON.stringify(next) === JSON.stringify(doc.context)) return false;
-    doc.context = next;
-    return true;
+    if (moved) doc.context = next;
+    if (changed) {
+      doc.since = doc.version;
+      doc.stuck = undefined;
+    }
+    return moved;
   }
   if (row === METHOD.didClose) documents.open.delete(uri);
   return false;

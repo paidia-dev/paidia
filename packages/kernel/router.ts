@@ -26,6 +26,9 @@
  * the others (`add`, `join`): it is initialized with the page's own `initialize` and receives no
  * broadcast before; and a later `initialize` from a client is answered per worker, from what
  * each answered, so no worker is initialized twice.
+ *
+ * Of the worker that checks the texts, the one serving `lsp`, it keeps what that was given and has
+ * not finished (`line.ts`), which tells what it is at when it falls silent (D208).
  */
 import {
   ErrorCodes,
@@ -49,6 +52,7 @@ import { workerFeatures } from "../protocol/outputs.ts";
 import type { RunBound } from "../frame/messages.ts";
 import { type Channel, Listeners, textOf } from "./channel.ts";
 import { rowOf } from "./engine/rows.ts";
+import { type Given, Line } from "./line.ts";
 import { judge, misfit, type Speaker } from "./peer.ts";
 
 export interface RoutedWorker {
@@ -94,6 +98,9 @@ const EVERY_FEATURES: readonly string[] = /* @__PURE__ */ Object.values<Method>(
   (row) => (row.role === "every" && row.feature?.side === "worker" ? [row.feature.name] : []),
 );
 
+/** Whether a worker checks the texts it is told: it is the language server. */
+export const checks = ({ serves }: Pick<RoutedWorker, "serves">): boolean => serves.includes("lsp");
+
 export class Router implements Channel {
   readonly #workers: RoutedWorker[];
   /** Workers added after construction and not yet initialized: they receive nothing broadcast. */
@@ -124,6 +131,8 @@ export class Router implements Channel {
   /** The router's ids for the workers' requests to the host. */
   readonly #fromWorkers = new Map<string, { worker: RoutedWorker; id: Id }>();
   #nextServerId = 1;
+  /** What the worker that serves `lsp` was given and has not finished (D208). */
+  line = new Line();
   readonly #handlers = new Map<RoutedWorker, (m: string) => void>();
   /** A message from the workers, for who drives them by objects; `length`, its JSON's, if one worker said it. */
   onMessage: (message: Message, from?: Speaker, length?: number) => void = () => {};
@@ -210,7 +219,21 @@ export class Router implements Channel {
   /** Sends a message to these workers alone. */
   sendTo(workers: readonly RoutedWorker[], message: Message): void {
     const text = JSON.stringify(message);
-    for (const worker of workers) worker.channel.send(text);
+    for (const worker of workers) {
+      worker.channel.send(text);
+      if (checks(worker)) this.line.sent(message);
+    }
+  }
+
+  /** The workers that take broadcasts: all, or whether they check the texts. */
+  those(check?: boolean): RoutedWorker[] {
+    return this.#live().filter((worker) => check === undefined || checks(worker) === check);
+  }
+
+  /** The document that the worker which checks the texts is at while the host's request `id` waits for it (`Line.before`). */
+  before(id: Id): Given | undefined {
+    const sent = this.#sent.get(id);
+    return sent && this.line.before(sent.id);
   }
 
   /** Forgets a worker that failed to join. */
@@ -219,6 +242,7 @@ export class Router implements Channel {
     if (handler) worker.channel.unsubscribe(handler);
     this.#handlers.delete(worker);
     this.#pending.delete(worker);
+    if (checks(worker)) this.line = new Line();
     this.#initResults.delete(worker.id);
     const at = this.#workers.indexOf(worker);
     if (at >= 0) this.#workers.splice(at, 1);
@@ -385,6 +409,7 @@ export class Router implements Channel {
     }
     // Only what the worker said: an error it did not send is not read off `Object.prototype`.
     const message = own(parsed);
+    if (checks(worker)) this.line.heard(message);
     if (isResponse(message)) {
       // Every request a worker gets has an integer id of the router's.
       const id = message.id;

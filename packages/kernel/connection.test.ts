@@ -206,6 +206,7 @@ describe("a connection (D111)", () => {
       "start",
       "state",
       "stop",
+      "stuck",
       "suits",
       "sync",
       "tell",

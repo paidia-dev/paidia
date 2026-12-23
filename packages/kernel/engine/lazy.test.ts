@@ -10,6 +10,7 @@ import { pair } from "../channel.ts";
 import { type Arriving, Engine } from "../engine.ts";
 import type { Launcher, LazyFiles } from "../sandbox.ts";
 import { MISSED_MS } from "./lazy.ts";
+import { CHECK_MS } from "./stuck.ts";
 
 const file = (path: string) => ({
   path,
@@ -45,13 +46,17 @@ const at = { textDocument: { uri }, position: { line: 0, character: 0 } };
 
 /**
  * The package's engine, whose files hold their own names. A run reads `std.pack`, a hover both
- * packs. `answer` is what the server does with a request for a pack.
+ * packs, and with `endless` does not come to an end after. `answer` is what the server does with a
+ * request for a pack.
  */
 function rig() {
   const fetched: string[] = [];
   const starts: { files: string[]; lazy: readonly string[] | undefined }[] = [];
   const given = new Map<string, LazyFiles | undefined>();
-  const server = { answer: async (path: string): Promise<Response> => new Response(path) };
+  const server = {
+    answer: async (path: string): Promise<Response> => new Response(path),
+    endless: false,
+  };
   const text = async (worker: string, path: string) =>
     (await (given.get(worker) as LazyFiles).get(path)).text();
   const launch = async (): Promise<Launcher> => ({
@@ -73,7 +78,10 @@ function rig() {
             }
           : {
               name: id,
-              hover: async () => (await text(id, "std.pack")) + (await text(id, "theirs.pack")),
+              hover: async () => {
+                const read = (await text(id, "std.pack")) + (await text(id, "theirs.pack"));
+                return server.endless ? new Promise<never>(() => {}) : read;
+              },
             },
         { post: (m) => worker.send(m), listen: (h) => worker.subscribe(h) },
       );
@@ -181,5 +189,22 @@ describe("a worker's lazy files (D189)", () => {
     expect(ran.status).toBe("ok");
     expect(hover).toBeDefined();
     expect(starts).toHaveLength(2);
+  });
+
+  it("are no silence of the language server over a text (D208)", async () => {
+    const { engine, starts, server, begin } = rig();
+    await begin();
+    const now = performance.now.bind(performance);
+    let waited = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now() + waited);
+    const quickly = server.answer;
+    server.answer = async (path) => {
+      waited += CHECK_MS;
+      return quickly(path);
+    };
+    server.endless = true;
+    await expect(engine.call(METHOD.hover, at)).rejects.toThrow("did not answer");
+    await vi.waitFor(() => expect(starts).toHaveLength(4));
+    expect(engine.stuck(uri)).toBe(false);
   });
 });
