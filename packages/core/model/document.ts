@@ -729,7 +729,8 @@ export async function loadStored(me: Parts, force = false): Promise<boolean> {
   const l = me.session.conn;
   // Disposed before the package was in: nothing to look up.
   if (!l) return false;
-  const names = new Set([options.language, l.package.manifest.id, ...l.package.manifest.aliases]);
+  const { id, aliases = [] } = l.package.manifest;
+  const names = new Set([options.language, id, ...aliases]);
   let found: { text: string; provenance: Provenance; input?: unknown } | undefined;
   for (const source of [...me.document.sources].sort((a, b) => a.rank - b.rank)) {
     found = await source.lookup(names, force);

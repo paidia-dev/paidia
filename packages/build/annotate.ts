@@ -168,13 +168,14 @@ export class Annotator {
   ): Promise<Note[]> {
     const { timeoutMs } = this.#limits;
     const { manifest } = pkg;
+    const names = [manifest.id, ...(manifest.aliases ?? [])];
     // A cell builds only on cells of its own package (D92): an alias is the package.
     for (const used of uses)
-      if (used.language !== manifest.id && !manifest.aliases.includes(used.language))
+      if (!names.includes(used.language))
         throw new PageError(`a ${used.language} cell cannot be used by a ${manifest.id} cell`);
     // The earlier cells of the session, before those it builds on, as the editor's document has them.
     const read = manifest.outputs.some(keepsSession)
-      ? reads.filter((r) => r.language === manifest.id || manifest.aliases.includes(r.language))
+      ? reads.filter((r) => names.includes(r.language))
       : [];
     const doc = composeChain(
       [...read.map((u) => ({ ...u.parts, reading: true })), ...uses.map((u) => u.parts), parts],

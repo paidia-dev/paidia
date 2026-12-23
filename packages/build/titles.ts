@@ -44,7 +44,9 @@ async function siteTitles(
   const found = new Map<string, [string, L10nFile][]>();
   const names = await readdir(dir, { withFileTypes: true });
   for (const { name } of names.filter((entry) => entry.isDirectory())) {
-    const manifest = manifests.find(({ id, aliases }) => id === name || aliases.includes(name));
+    const manifest = manifests.find(
+      ({ id, aliases = [] }) => id === name || aliases.includes(name),
+    );
     if (!manifest)
       throw new Error(
         `${join(dir, name)}: no package of the directory is called "${name}": they are ${manifests.map((m) => m.id).join(", ")}`,

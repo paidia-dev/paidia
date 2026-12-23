@@ -1179,7 +1179,7 @@ const isolatedPagesCheck: Check = (loaded) => {
     const warn = (message: string) => findings.push({ check, ok: true, warning: true, message });
     /** A page that loads no frame a variant without threads needs, for the reason `message` gives. */
     const noFrame = (message: string) => {
-      const named = packages.filter(({ id, aliases }) =>
+      const named = packages.filter(({ id, aliases = [] }) =>
         [id, ...aliases].some((name) => languages.includes(name)),
       );
       const stuck = named.filter((manifest) => !remoteMayRun(manifest)).map(({ id }) => id);

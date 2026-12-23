@@ -351,7 +351,7 @@ export function language(me: Parts): LanguageInfo | undefined {
   return {
     id: manifest.id,
     name: manifest.name,
-    aliases: manifest.aliases,
+    aliases: manifest.aliases ?? [],
     outputs: manifest.outputs,
     groups: manifest.groups ?? [],
     examples: manifest.examples.map((example) => example.name),

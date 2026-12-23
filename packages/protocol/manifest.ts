@@ -419,7 +419,8 @@ const written = refine(
      * server.
      */
     languageId: optional(identifier),
-    aliases: array(identifier),
+    /** More names in code fences; absent, none. */
+    aliases: optional(array(identifier)),
     extensions: array(string({ pattern: /^\.[A-Za-z0-9.+-]{1,16}$/ })),
     /** A TextMate grammar (D9), fetched by the page itself, before activation. */
     grammar: object({

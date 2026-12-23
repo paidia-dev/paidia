@@ -3,7 +3,6 @@
   "name": "λ-calculus (Rust)",
   "version": "1.0.0",
   "description": "The untyped λ-calculus: normal forms, reduction steps, de Bruijn form, syntax trees and graphs. The Rust template.",
-  "aliases": [],
   "extensions": [".lam"],
   "grammar": {
     "scopeName": "source.lambda-template",

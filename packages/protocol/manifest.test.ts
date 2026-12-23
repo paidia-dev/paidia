@@ -28,6 +28,8 @@ describe("manifest", () => {
     expect(check({ ...toyManifest(), editor: { wordChars: "-'?" } })).toBe("ok");
     const typed = { quotes: ['"', "'"], indentAfter: [":", "of object"] };
     expect(check({ ...toyManifest(), editor: typed })).toBe("ok");
+    const { aliases: _, ...unnamed } = toyManifest();
+    expect(check(unnamed)).toBe("ok");
     expect(check({ ...toyManifest(), id: "toy-two", languageId: "toy" })).toBe("ok");
     expect(check({ ...toyManifest(), license: "NOASSERTION" })).toBe("ok");
   });

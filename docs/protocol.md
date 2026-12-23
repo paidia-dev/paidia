@@ -104,7 +104,7 @@ out what names a word it does not know, with only what depends on it (§7).
 | `id` | `[a-z][a-z0-9-]*`, at most 64 characters: the package's name, and what code fences say |
 | `name`, `version`, `description?`, `license` | for people; `license` is an SPDX expression of at most 1024 characters (`MAX_LICENSE_LENGTH`), or `NOASSERTION` for a package that states none |
 | `languageId?` | what `textDocument/didOpen` says as `languageId`, and what the package's own `code` items may name; default `id`. A package published under another id stays the same language to its server. |
-| `aliases` | more code-fence labels (`ml` for OCaml) |
+| `aliases?` | more code-fence labels (`ml` for OCaml); absent, none |
 | `extensions` | file extensions, with the dot |
 | `grammar` | `{ scopeName, path, embedded?, hash?, compiled? }`: a TextMate grammar (§6). `hash` is its sha256 (hex), which `assemble` writes and the host checks before use. `compiled` is `{ path, hash? }`: the grammar with its patterns translated to JavaScript at build time, which a page reads in place of `path` (§6). |
 | `editor?` | `{ comments?, brackets?, quotes?, indentAfter?, indentUnit?, wordChars? }`: how the language is typed. `brackets` holds pairs of an opening and a closing bracket; absent, `()`, `[]` and `{}`. `quotes` lists the characters that close what they open, each one character (`["\"", "'"]`); absent, `"` alone, and `[]` for none. `indentAfter` lists the texts after which, at the end of a line, the next line is one `indentUnit` further in, as it is after an opening bracket (`[":"]`). They are plain texts, never patterns. `wordChars` lists the characters a word has besides letters, digits and `_` (Koka's `-'?`, OCaml's `'`): completion filters by the word at the cursor. |

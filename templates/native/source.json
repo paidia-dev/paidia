@@ -3,7 +3,6 @@
   "name": "λ-calculus (native)",
   "version": "1.0.0",
   "description": "The untyped λ-calculus as a command-line tool, run natively on a remote the site operates. The native template.",
-  "aliases": [],
   "extensions": [".lam"],
   "grammar": {
     "scopeName": "source.native-template",

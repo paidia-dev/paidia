@@ -943,7 +943,7 @@ export const checkVariant = (given: unknown): VariantOption =>
  */
 export function siteVariants({
   id,
-  aliases,
+  aliases = [],
 }: Pick<Manifest, "id" | "aliases">): { name: string; option: VariantOption } | undefined {
   for (const name of [id, ...aliases]) {
     const option = now.variants[name];
@@ -955,7 +955,7 @@ export function siteVariants({
 /** What `configure({ titles })` says of a package, by its id or an alias (D205): the later call first. */
 export const siteTitles = ({
   id,
-  aliases,
+  aliases = [],
 }: Pick<Manifest, "id" | "aliases">): (readonly [lang: string, titles: L10nFile])[] =>
   [...now.titles]
     .reverse()

@@ -35,6 +35,7 @@ These hold for the `editor` of a manifest.
 
 | Before | Now | `sed` |
 |---|---|---|
+| `manifest.aliases` was always there | absent, the language has none: `manifest.aliases ?? []` | none |
 | `warm` in `mkLanguage`'s `remote`, and in `remote.json` | gone: nothing read it | none: delete it |
 
 ## Words of a later version (D209)

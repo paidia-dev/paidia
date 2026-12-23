@@ -211,9 +211,11 @@ export function embedPageDocument(): { html: string; policy: string } {
 }
 
 /** Throws unless every id and alias names one package. */
-export function checkNames(packages: readonly { id: string; aliases: readonly string[] }[]): void {
+export function checkNames(
+  packages: readonly { id: string; aliases?: readonly string[] | undefined }[],
+): void {
   const owner = new Map<string, string>();
-  for (const { id, aliases } of packages)
+  for (const { id, aliases = [] } of packages)
     for (const name of new Set([id, ...aliases])) {
       const other = owner.get(name);
       if (other === undefined) owner.set(name, id);
@@ -259,7 +261,7 @@ export function indexEntry(manifest: Manifest, path: string): IndexPackage {
   return {
     id: manifest.id,
     name: manifest.name,
-    aliases: manifest.aliases,
+    aliases: manifest.aliases ?? [],
     path,
     license: manifest.license,
     outputs: manifest.outputs.map(({ id, title, triggers }) => ({ id, title, triggers })),
@@ -275,7 +277,7 @@ export function aliasesDiffer(
   entry: Pick<IndexPackage, "aliases">,
   manifest: Pick<Manifest, "aliases">,
 ): string | undefined {
-  const [listed, own] = [entry.aliases, manifest.aliases].map((names) =>
+  const [listed, own] = [entry.aliases, manifest.aliases].map((names = []) =>
     JSON.stringify([...names].sort()),
   );
   return listed === own ? undefined : `the index's aliases are ${listed}, its manifest's ${own}`;
