@@ -89,7 +89,7 @@
   "couldNotRunWhy": "Ekki tókst að keyra: {message}",
   "stopped": "Stöðvað.",
   "outputTooLong": "Stöðvað: úttakið var of langt.",
-  "engineRestarted": "Vélin var endurræst. Ýttu á Keyra.",
+  "engineRestarted": "Vélin var endurræst. Keyrðu kóðann aftur.",
   "srRunning": "Keyrir…",
   "srTimedOut": "Stöðvað: keyrslan tók of langan tíma.",
   "srError": "Lauk með villu.",

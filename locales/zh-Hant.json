@@ -89,7 +89,7 @@
   "couldNotRunWhy": "無法執行：{message}",
   "stopped": "已停止。",
   "outputTooLong": "已停止：輸出過長。",
-  "engineRestarted": "引擎已重新啟動。請按「執行」。",
+  "engineRestarted": "引擎已重新啟動。請重新執行程式碼。",
   "srRunning": "正在執行…",
   "srTimedOut": "已停止：執行時間過長。",
   "srError": "執行結束，發生錯誤。",
