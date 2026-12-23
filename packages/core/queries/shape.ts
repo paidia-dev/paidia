@@ -24,6 +24,7 @@ import {
   union,
   unknown,
 } from "../../protocol/schema.ts";
+import { asIs, type Lines, type Place, readSnippet } from "./snippet.ts";
 
 /** The most entries of one list an answer may carry. */
 const MAX_ITEMS = 10_000;
@@ -38,14 +39,28 @@ export interface HoverAnswer {
   range?: Range;
 }
 
+/** A place of a completion without what only the editor needs of it. */
+interface PagePlace {
+  ranges: readonly { from: number; to: number }[];
+  choices?: readonly string[];
+}
+const placeOf = ({ spans, choices }: Place): PagePlace => ({
+  ranges: spans.map(({ from, to }) => ({ from, to })),
+  ...(choices ? { choices } : {}),
+});
+
 export interface CompletionItem {
   label: string;
   /** LSP's `CompletionItemKind`. */
   kind?: number;
   detail?: string;
   documentation?: Markup;
-  /** What goes in: `textEdit.newText`, else `insertText`, else the label; snippets reduced to text. */
+  /** What goes in: `textEdit.newText`, else `insertText`, else the label; a snippet's text. */
   insertText: string;
+  /** Where the reader goes on in `insertText` (`snippet.ts`); none where that is its end alone. */
+  stops?: readonly Place[];
+  /** The same as the page gets it: the offsets and the choices. */
+  places?: readonly PagePlace[];
   /** The range `insertText` replaces, when the server says (one range, in this document). */
   range?: Range;
   /** What the word typed is matched with, in place of the label. */
@@ -255,109 +270,56 @@ const hoverAnswer: Read<HoverAnswer> = fields(
 );
 export const hover = (raw: unknown): HoverAnswer | null => hoverAnswer(raw) ?? null;
 
-/** The variables LSP defines. This host sets none of them. */
-const VARIABLES: ReadonlySet<string> = new Set([
-  "TM_SELECTED_TEXT",
-  "TM_CURRENT_LINE",
-  "TM_CURRENT_WORD",
-  "TM_LINE_INDEX",
-  "TM_LINE_NUMBER",
-  "TM_FILENAME",
-  "TM_FILENAME_BASE",
-  "TM_DIRECTORY",
-  "TM_FILEPATH",
-]);
-
-/**
- * What is not plain text in a snippet, by the grammar of LSP 3.17 ("Snippet Syntax", under
- * `textDocument/completion`). In order: an escaped character, a choice, a variable with a
- * transform, the start of a placeholder or of a variable's default, a tab stop, a variable, and the
- * end of what was started. No part can match the same text in two ways, so a long snippet is read
- * in one pass.
- */
-const SNIPPET = new RegExp(
-  [
-    String.raw`\\(?<escaped>[$}\\])`,
-    String.raw`\$\{\d+\|(?<choice>(?:\\.|[^\\,|])*)(?:,(?:\\.|[^\\,|])*)*\|\}`,
-    String.raw`\$\{[A-Z_a-z]\w*/(?:\\.|[^\\/])*/(?:\\.|\$\{\d+:/\w+\}|[^\\/])*/\w*\}`,
-    String.raw`(?<start>\$\{(?:\d+|[A-Z_a-z]\w*):)`,
-    String.raw`\$(?:\d+|\{\d+\})`,
-    String.raw`\$(?:(?<bare>[A-Z_a-z]\w*)|\{(?<braced>[A-Z_a-z]\w*)\})`,
-    String.raw`(?<end>\})`,
-  ].join("|"),
-  "gs",
-);
-
-/**
- * The text a snippet inserts where there are no tab stops to visit: a placeholder is its text, also
- * one inside another, a choice its first text, a tab stop nothing. A variable is its default; with
- * none, one that LSP defines is empty, as it is not set, and an unknown one is its name. (LSP does
- * not say which comes first for an unknown one with a default; VS Code inserts the default.) A
- * transform inserts nothing: its expression is the server's, and an untrusted one can run forever
- * even on the empty text it would get. What the grammar does not have stays as it is written.
- */
-export function snippetText(snippet: string): string {
-  const parts: string[] = [];
-  /** What was started and has not ended: its place in `parts`, and how it was written. */
-  const open: [at: number, written: string][] = [];
-  let read = 0;
-  for (const found of snippet.matchAll(SNIPPET)) {
-    const { escaped, choice, start, bare, braced, end } = found.groups ?? {};
-    const name = bare ?? braced;
-    parts.push(snippet.slice(read, found.index));
-    read = found.index + found[0].length;
-    if (start !== undefined) open.push([parts.length, start]);
-    parts.push(
-      escaped ??
-        choice?.replace(/\\([$}\\,|])/g, "$1") ??
-        (end !== undefined && open.pop() === undefined ? end : undefined) ??
-        (name !== undefined && !VARIABLES.has(name) ? name : ""),
-    );
-  }
-  parts.push(snippet.slice(read));
-  for (const [at, written] of open) parts[at] = written;
-  return parts.join("");
-}
-
 const textEdit: Read<TextEdit> = fields({ range, newText: text });
 export const textEdits = each(textEdit);
 
-const completionItem = fields(
-  { label: text },
-  {
-    kind: uint,
-    detail: words,
-    documentation: markup,
-    filterText: words,
-    sortText: words,
-    additionalTextEdits: some(textEdit),
-    insertText: text,
-    insertTextFormat: fits(literal(2)),
-    // `InsertReplaceEdit` has `replace` and `insert`; the replace range is what a word replaced means.
-    textEdit: fields({}, { newText: text, range, replace: range }),
-  },
-  ({ insertText, insertTextFormat, textEdit, ...item }, raw): CompletionItem => {
-    const inserted = textEdit?.newText ?? insertText ?? item.label;
-    const replaced = textEdit?.range ?? textEdit?.replace;
-    return {
-      ...item,
-      insertText: insertTextFormat ? snippetText(inserted) : inserted,
-      ...(replaced ? { range: replaced } : {}),
-      raw,
-    };
-  },
-);
-const completionList = fields(
-  {},
-  { items: list(completionItem), isIncomplete: yes },
-  ({ items = [], isIncomplete = false }): CompletionAnswer => ({ items, incomplete: isIncomplete }),
-);
-export const completion = (raw: unknown): CompletionAnswer =>
-  completionList(Array.isArray(raw) ? { items: raw } : raw) ?? { items: [], incomplete: false };
+const completionItem = (lines: Lines) =>
+  fields(
+    { label: text },
+    {
+      kind: uint,
+      detail: words,
+      documentation: markup,
+      filterText: words,
+      sortText: words,
+      additionalTextEdits: some(textEdit),
+      insertText: text,
+      insertTextFormat: fits(literal(2)),
+      insertTextMode: fits(literal(1)),
+      // `InsertReplaceEdit` has `replace` and `insert`; the replace range is what a word replaced means.
+      textEdit: fields({}, { newText: text, range, replace: range }),
+    },
+    ({ insertText, insertTextFormat, insertTextMode, textEdit, ...item }, raw): CompletionItem => {
+      const written = textEdit?.newText ?? insertText ?? item.label;
+      const replaced = textEdit?.range ?? textEdit?.replace;
+      const how = insertTextMode ? asIs : lines;
+      const { text, places } = insertTextFormat
+        ? readSnippet(written, how)
+        : { text: how(written), places: [] };
+      return {
+        ...item,
+        insertText: text,
+        ...(places.length > 0 ? { stops: places, places: places.map(placeOf) } : {}),
+        ...(replaced ? { range: replaced } : {}),
+        raw,
+      };
+    },
+  );
+/** The answer to a completion; `lines` says how an item's text goes in, unless the item says "as it is". */
+export const completion = (raw: unknown, lines: Lines = asIs): CompletionAnswer =>
+  fields(
+    {},
+    { items: list(completionItem(lines)), isIncomplete: yes },
+    ({ items = [], isIncomplete = false }): CompletionAnswer => ({
+      items,
+      incomplete: isIncomplete,
+    }),
+  )(Array.isArray(raw) ? { items: raw } : raw) ?? { items: [], incomplete: false };
 
+const added = fields({}, { documentation: markup, additionalTextEdits: some(textEdit) });
 /** `item` with what the server's answer to `completionItem/resolve` may add: LSP lets it change nothing else. */
 export function resolvedCompletion(item: CompletionItem, raw: unknown): CompletionItem {
-  const { documentation, additionalTextEdits } = completionItem(raw) ?? {};
+  const { documentation, additionalTextEdits } = added(raw) ?? {};
   return {
     ...item,
     ...(documentation ? { documentation } : {}),

@@ -86,7 +86,13 @@ export interface CompletionItem {
   detail?: string;
   /** The server's documentation as plain text. */
   documentation?: string;
+  /** What goes in, as plain text: at each place where the reader goes on, the text to start from. */
   insertText: string;
+  /**
+   * Where the reader goes on in `insertText`, in the order they do so: between the brackets of a
+   * call, say, then behind it. The cursor ends at the last (D207). Not there if it is just the end.
+   */
+  places?: readonly CompletionPlace[];
   filterText?: string;
   sortText?: string;
   /** The text `insertText` replaces, when the server says (in the reader's code). */
@@ -96,6 +102,14 @@ export interface CompletionItem {
    * needs (D187). Not there if the server has no such change, or gives it only for one item at a time.
    */
   changes?: readonly TextChange[];
+}
+
+/** A place in a completion's `insertText` where the reader goes on. */
+export interface CompletionPlace {
+  /** Offsets in `insertText`: the cursor goes to the first, and the others hold the same text. */
+  ranges: readonly { from: number; to: number }[];
+  /** The texts the server lets the reader choose from; the first is in `insertText`. */
+  choices?: readonly string[];
 }
 
 export interface SignatureHelp {

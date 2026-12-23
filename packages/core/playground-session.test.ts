@@ -346,6 +346,38 @@ describe("the model's edits from the server", () => {
     expect(await (await ro.pg.feature("lsp")).format()).toBe(false);
   });
 
+  it("gives a completion's text, and where one goes on in it (D207)", async () => {
+    const newText = `if $1 {\n\t\${2|a,b|}\n}`;
+    const { pg } = await active(
+      {
+        "textDocument/completion": () => [
+          { label: "if", insertText: newText, insertTextFormat: 2 },
+          { label: "as is", insertText: newText, insertTextFormat: 2, insertTextMode: 1 },
+          { label: "f", insertText: "f()$0", insertTextFormat: 2 },
+          { label: "plain", insertText: "a\n$1" },
+        ],
+      },
+      { setup: "hidden", code: "  i" },
+    );
+    const items = await (await pg.feature("lsp")).complete(3);
+    const [first, second, ...others] = items;
+    // Its further lines are indented as the line it goes into, unless the server says otherwise.
+    expect(first).toEqual({
+      label: "if",
+      insertText: "if  {\n    a\n  }",
+      places: [
+        { ranges: [{ from: 3, to: 3 }] },
+        { ranges: [{ from: 10, to: 11 }], choices: ["a", "b"] },
+        { ranges: [{ from: 15, to: 15 }] },
+      ],
+    });
+    expect(second?.insertText).toBe("if  {\n\ta\n}");
+    expect(others).toEqual([
+      { label: "f", insertText: "f()" },
+      { label: "plain", insertText: "a\n  $1" },
+    ]);
+  });
+
   it("renames, counting the edits, and offers fixes that only apply to the code they were made for", async () => {
     const { pg } = await active(
       {

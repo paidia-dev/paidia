@@ -132,7 +132,7 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
       },
     ],
     [
-      "a CompletionList: snippets as text, an InsertReplaceEdit's replace range",
+      "a CompletionList: a snippet's text and places, an InsertReplaceEdit's replace range",
       completed({
         isIncomplete: true,
         items: [
@@ -143,7 +143,20 @@ const answers: Record<string, [what: string, read: unknown, expected: unknown][]
       }),
       {
         items: [
-          { label: "f", insertText: "f(x, a) }" },
+          {
+            label: "f",
+            insertText: "f(x, a) }",
+            stops: [
+              { spans: [{ from: 2, to: 3, open: 0, close: 1 }] },
+              { spans: [{ from: 5, to: 6, open: 2, close: 3 }], choices: ["a", "b"] },
+              { spans: [{ from: 7, to: 7, open: 4, close: 5 }] },
+            ],
+            places: [
+              { ranges: [{ from: 2, to: 3 }] },
+              { ranges: [{ from: 5, to: 6 }], choices: ["a", "b"] },
+              { ranges: [{ from: 7, to: 7 }] },
+            ],
+          },
           { label: "g", insertText: "g", range: R },
           { label: "h", insertText: "$1" },
         ],
@@ -491,22 +504,4 @@ describe.each(Object.entries(answers))("%s", (_, rows) => {
   test.each(rows)("%s", (_what, read, expected) => {
     expect(read).toStrictEqual(expected);
   });
-});
-
-/** LSP 3.17's snippet grammar, for a host with no tab stops and no variable set. */
-test.each([
-  ["a tab stop is nothing", `f($1, \${2})$0`, "f(, )"],
-  ["a placeholder is its text, also inside another", `\${1:a \${2:b}} \${3:}c`, "a b c"],
-  ["a choice is its first text", `\${1|one,two,three|}`, "one"],
-  ["a comma and a bar can be escaped in it", `\${1|a\\,\\|b,c|}`, "a,|b"],
-  ["an escaped character is itself", `\\$1 \\\${1:x} \\\\$1 \${1:a\\}b}`, `$1 \${1:x} \\ a}b`],
-  ["a backslash before any other one stays", "C:\\dir \\, \\", "C:\\dir \\, \\"],
-  ["a variable not set is empty or its default", `<$TM_FILENAME \${TM_LINE_INDEX:a$1b}>`, "< ab>"],
-  ["an unknown one is its name or its default", `$name \${name} \${name:a}`, "name name a"],
-  ["a transform is nothing", `<\${TM_FILENAME/(.*)\\..+$/\${1:/upcase}/g}>`, "<>"],
-  ["what never ends stays as written", `\${1:a \${2:b} \${3|c`, `\${1:a b \${3|c`],
-  ["what the grammar does not have stays as written", `$ } \${} \${1/a/b/}`, `$ } \${} \${1/a/b/}`],
-  ["no character is a mark of the reader's own", "\ue000$1x \ue000\\}", "\ue000x \ue000}"],
-])("a snippet: %s", (_what, snippet, expected) => {
-  expect(shape.snippetText(snippet)).toBe(expected);
 });

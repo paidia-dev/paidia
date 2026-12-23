@@ -45,6 +45,7 @@ import { diffText } from "./changes.ts";
 import { positionOf } from "./code-range.ts";
 import { type Capabilities, capabilitiesOf, NO_CAPABILITIES } from "./queries/capabilities.ts";
 import * as shape from "./queries/shape.ts";
+import { indented } from "./queries/snippet.ts";
 
 export type {
   CodeAction,
@@ -90,11 +91,14 @@ function clientCapabilities(): Obj {
         dynamicRegistration: false,
         completionItem: {
           snippetSupport: false,
+          insertTextModeSupport: { valueSet: [1, 2] },
           documentationFormat: markdown,
           // Not `detail`: the list shows it, so it comes with the list.
           resolveSupport: { properties: ["documentation", "additionalTextEdits"] },
         },
         contextSupport: true,
+        // An item that does not say is indented as the line it goes into (LSP's `adjustIndentation`).
+        insertTextMode: 2,
       },
       signatureHelp: {
         dynamicRegistration: false,
@@ -370,6 +374,8 @@ export class LspSession {
   #opened = false;
   /** Whether the server's Markdown is text: a foreign package, or a foreign document (D115). The model sets it. */
   foreignMarkup: () => boolean = () => false;
+  /** One step of indentation, two spaces by default: a tab of a completion's further lines. The model sets it. */
+  indentUnit: string | undefined;
   /**
    * How many characters at the end of the text as last given the editor does not show: the hidden
    * text after the reader's code (D152), given with that text (`update`).
@@ -647,6 +653,8 @@ export class LspSession {
     at: Position,
     context: { triggerCharacter?: string; explicit?: boolean } = {},
   ): Promise<shape.CompletionAnswer> {
+    const [line, place] = [{ line: at.line, character: 0 }, at].map((p) => offsetAt(this.#text, p));
+    const base = /^\s*/.exec(this.#text.slice(line, place))?.[0] ?? "";
     const raw = await this.#ask(
       METHOD.completion,
       {
@@ -658,7 +666,7 @@ export class LspSession {
       },
       this.capabilities.completion,
     );
-    const { items, incomplete } = shape.completion(raw);
+    const { items, incomplete } = shape.completion(raw, indented(base, this.indentUnit ?? "  "));
     return { items: items.map((item) => this.#editsShown(item)), incomplete };
   }
 

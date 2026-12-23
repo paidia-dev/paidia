@@ -163,6 +163,7 @@ export type {
   CodeAction,
   CodeLocation,
   CompletionItem,
+  CompletionPlace,
   DegradationsKeys,
   DiffKeys,
   DocumentHighlight,

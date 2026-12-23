@@ -143,6 +143,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
         session = opened;
         opened.applier = (edits) => applyServerEdits(edits);
         opened.foreignMarkup = () => link.foreign();
+        opened.indentUnit = host.package()?.manifest.editor?.indentUnit;
         give(opened);
         offSession = opened.onDiagnostics(() => sessionDiagnostics());
         link.state("ready");
@@ -355,6 +356,7 @@ export const lsp = /* @__PURE__ */ coreFeature({
           ...(i.detail ? { detail: i.detail } : {}),
           ...(i.documentation ? { documentation: i.documentation.value } : {}),
           insertText: i.insertText,
+          ...(i.places ? { places: i.places } : {}),
           ...(i.filterText ? { filterText: i.filterText } : {}),
           ...(i.sortText ? { sortText: i.sortText } : {}),
           ...(i.range ? { range: toCode(i.range, layout) } : {}),
