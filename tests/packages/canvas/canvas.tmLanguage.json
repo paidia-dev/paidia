@@ -1,0 +1,5 @@
+{
+  "scopeName": "source.canvas",
+  "name": "Canvas",
+  "patterns": [{ "name": "keyword.control.canvas", "match": "^\\w+" }]
+}

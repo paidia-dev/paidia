@@ -1,0 +1,35 @@
+{
+  "id": "canvas",
+  "name": "Canvas",
+  "version": "1.0.0",
+  "description": "Its document names a program that draws on a canvas: a clock, a game, one that hangs, hostile ones.",
+  "aliases": [],
+  "extensions": [".canvas"],
+  "grammar": { "scopeName": "source.canvas", "path": "canvas.tmLanguage.json" },
+  "workers": [
+    {
+      "id": "runner",
+      "serves": ["outputs"],
+      "variants": [
+        { "runtime": "js", "entry": "worker.js", "files": ["worker.js"], "policy": "plain" }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "run",
+      "title": "Picture",
+      "triggers": ["run"],
+      "kinds": [
+        "application/vnd.playground.canvas+json",
+        "image/png",
+        "text/plain",
+        "text/x-ansi"
+      ],
+      "timeoutMs": 3000
+    },
+    { "id": "about", "title": "About", "triggers": ["demand"], "kinds": ["text/plain"] }
+  ],
+  "examples": [],
+  "license": "MIT OR Apache-2.0"
+}
