@@ -169,11 +169,14 @@ test("an error or a rejection nothing catches restarts the worker, unless its ow
       runs += 2;
       expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: `run ${runs}` });
     });
-  for (const way of ["an error it leaves", "a rejection it leaves"])
-    await test.step(`${way}: the run fails, and the worker is started again`, async () => {
+  for (const [way, said] of [
+    ["an error it leaves", "thrown"],
+    ["a rejection it leaves", "rejected"],
+  ] as const)
+    await test.step(`${way}: the run fails with what it said, and the worker is started again`, async () => {
       expect(await runOn(page, way)).toMatchObject({
         status: "failed",
-        error: expect.stringContaining("a worker failed"),
+        error: expect.stringMatching(new RegExp(`a worker failed: (Uncaught )?Error: ${said}`)),
       });
       expect(await runOn(page, "fine")).toMatchObject({ status: "ok", printed: "run 1" });
     });

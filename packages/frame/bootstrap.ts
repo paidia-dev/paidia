@@ -62,8 +62,12 @@ export function bootstrap(install: typeof InstallWorld): void {
     const apply = Reflect.apply;
     const say = (message: object) => post(message, []);
     const later = setTimeout; // Taken now, as `post` is.
-    const reason = (error: unknown) =>
-      error instanceof Error ? (error.stack ?? error.message) : String(error);
+    const reason = (error: unknown) => {
+      const said = String(error);
+      const stack = (error instanceof Error && error.stack) || said;
+      // Only Chromium's stack begins with what the error says.
+      return stack.includes(said) ? stack : `${said}\n${stack}`;
+    };
     let ready = false;
 
     // The world's requests for a Module and the frame's answers, by number (D161).
