@@ -110,11 +110,30 @@
       ) e2eSpecs;
       browserSpecs = builtins.filter (f: !builtins.elem f (siteSpecs ++ remoteSpecs)) e2eSpecs;
 
+      # tests/ without the specs, the sites' sources, the other preparations and the goldens of
+      # other checks.
+      testSupport = fileset.difference tests (
+        fileset.unions [
+          specs
+          siteSources
+          ../../tests/golden/sandbox-default
+          ../../tests/golden/configurations
+          ../../tests/sandbox-default.ts
+          ../../tests/embed-prepare.ts
+          ../../tests/configurations-prepare.ts
+          ../../tests/configurations-headless.ts
+        ]
+      );
+      helpers = fileset.toList (
+        fileset.intersection testSupport (fileset.fileFilter (f: lib.hasSuffix ".ts" f.name) tests)
+      );
+      importClosure = import ../_lib/import-closure.nix { inherit lib; };
+      # The files of packages/build that `files' import, through others too.
+      buildOf = files: fileset.intersection ../../packages/build (fileset.unions (importClosure files));
+
       # What a preparation reads, and every run besides its specs and its configuration: the
       # framework without the remote and without the Node tools no test runs (of
-      # packages/build, the builders of a package and of a directory; an import that is not
-      # here fails the run), and tests/ without the specs, the sites' sources, the other
-      # preparations and the goldens of other checks.
+      # packages/build, what the tests import), and `testSupport`.
       support = fileset.unions [
         fileSets.npm
         (fileset.difference fileSets.packages (
@@ -125,33 +144,8 @@
         ))
         # The shipped catalogues the translation tests serve and read (tests/i18n.spec.ts).
         ../../locales
-        # The pages with notes and with outputs are built as `paidia pages` builds them (D195).
-        ../../packages/build/annotate.ts
-        ../../packages/build/assemble.ts
-        ../../packages/build/blobs.ts
-        ../../packages/build/fence-blocks.ts
-        ../../packages/build/grammar-compile.ts
-        # The page's import map, for the CDN pages' specs (D151).
-        ../../packages/build/inline-scripts.ts
-        ../../packages/build/packages.ts
-        ../../packages/build/page.ts
-        ../../packages/build/pages.ts
-        ../../packages/build/precompute.ts
-        ../../packages/build/precompute-session.ts
-        ../../packages/build/runs.ts
-        ../../packages/build/site.ts
-        (fileset.difference tests (
-          fileset.unions [
-            specs
-            siteSources
-            ../../tests/golden/sandbox-default
-            ../../tests/golden/configurations
-            ../../tests/sandbox-default.ts
-            ../../tests/embed-prepare.ts
-            ../../tests/configurations-prepare.ts
-            ../../tests/configurations-headless.ts
-          ]
-        ))
+        (buildOf (helpers ++ builtins.filter (f: !builtins.elem f remoteSpecs) specFiles))
+        testSupport
       ];
 
       # A preparation: `script` writes into ./prepared, which is the output.
@@ -174,10 +168,7 @@
 
       embedFiles = [
         ../../tests/embed-prepare.ts
-        ../../packages/build/npm-language.ts
-        # `cdn/mapped/`, its prefix from the core's name (D151).
-        ../../packages/build/npm-mapped.ts
-        ../../packages/build/npm-common.ts
+        (buildOf [ ../../tests/embed-prepare.ts ])
       ];
       e2ePrepared = prepare {
         name = "e2e-prepared";

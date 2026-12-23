@@ -30,7 +30,8 @@ The dendritic pattern: flake-parts, one module per concern, in two parts.
 - **Share values through options,** declared where they belong (`nodejs`, `fileSets`,
   `npmTask`, `playwrightBrowsers`), never by importing another module's file.
 - **Sources are filesets of exactly what a derivation reads** (`lib.fileset.toSource`), so an
-  edit elsewhere rebuilds nothing. A new file a check reads goes into its fileset.
+  edit elsewhere rebuilds nothing. A new file a check reads goes into its fileset; where the
+  files are what a script imports, `modules/_lib/import-closure.nix` lists them.
 - **No language here.** A real language's package, engine and checks are in
   `paidia-dev/languages` (D72); a module here builds the templates, or a fixture.
 - **Checks** are named after what they check (`unit`, `typecheck`, `lint`, `claude-hooks`).

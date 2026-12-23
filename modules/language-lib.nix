@@ -118,30 +118,8 @@ let
     fileset = lib.fileset.difference (lib.fileset.unions toolsFiles) withoutTests;
   };
 
-  # The files that `entries' import, themselves included, read from their
-  # relative imports (`from "./x.ts"', `import("./x.ts")', `import "./x.ts"'):
-  # a list that cannot rot, since it is the imports. A comment that quotes an
-  # import counts as one (the closure errs wide). Bare specifiers are not
-  # followed: the builder imports no npm package (checks.language-inputs).
-  importClosure =
-    entries:
-    let
-      importsOf =
-        file:
-        let
-          found = builtins.filter builtins.isList (
-            builtins.split ''(from|import)[[:space:]]*\(?[[:space:]]*"(\.[^"]*)"'' (builtins.readFile file)
-          );
-          resolved = map (m: dirOf file + "/${builtins.elemAt m 1}") found;
-        in
-        builtins.filter builtins.pathExists resolved;
-    in
-    map (x: x.key) (
-      builtins.genericClosure {
-        startSet = map (key: { inherit key; }) entries;
-        operator = x: map (key: { inherit key; }) (importsOf x.key);
-      }
-    );
+  # The builder imports no npm package (checks.language-inputs), so this is all it reads.
+  importClosure = import ./_lib/import-closure.nix { inherit lib; };
 
   # What `lib.mkLanguage' runs (D77): the builder and what it imports, which is
   # the protocol layer. A change to the core, the frame, the element or the
