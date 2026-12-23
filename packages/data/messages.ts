@@ -262,6 +262,18 @@ export interface Messages {
   tablePrevious: string;
   /** Button that shows the rows of a long table after those shown now. @max 20 */
   tableNext: string;
+  /** The name of the steps of a run, which a slider moves through: shown as its label and said to a screen reader. @max 20 */
+  traceLabel: string;
+  /** The place of a step among the steps of a run: {n} is its number, {total} how many there are. Numbers. @max 30 */
+  traceStep: string;
+  /** Button that goes to the step before the one shown. @max 20 */
+  traceBack: string;
+  /** Button that goes to the step after the one shown. @max 20 */
+  traceNext: string;
+  /** Said where the steps of a run end, when the run has more steps than were sent. A sentence. @max 60 */
+  traceMore: string;
+  /** Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers. @max 70 */
+  traceShown: string;
   /** Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). @max 70 */
   fileFromOutside: string;
   /** Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. @max 24 */
