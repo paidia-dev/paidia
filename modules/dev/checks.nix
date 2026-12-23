@@ -40,7 +40,9 @@
 #               (its golden files; the precompressed ones need ngx_brotli, which nixpkgs' nginx
 #               lacks), each inside the smallest server block (D102); and the rows of
 #               packages/headers/golden/literal/ served by both on loopback: each sends every
-#               value as it is, under a base with a `%` escape (D75)
+#               value as it is, under a base with a `%` escape (D75); and the rendered files
+#               served by both beside a site's own headers: at a path of each rule the rule's
+#               headers, once, and none of the site's that the rule takes away (D190)
 #   workflows   actionlint (with shellcheck) and zizmor (offline, the pedantic persona) over
 #               .github/workflows/: no finding, or one suppressed in place with its reason (D102)
 #
@@ -313,6 +315,7 @@ in
                     ../../docs/hosts.md
                     ../../packages/headers/golden/nginx.conf
                     ../../packages/headers/golden/Caddyfile
+                    ../../packages/headers/golden/_headers
                     ../../packages/headers/golden/literal
                   ];
                 }
@@ -340,20 +343,41 @@ in
               # The literal rows: what each server sends at a path the rule covers.
               lit=$src/packages/headers/golden/literal
               mkdir -p www/café/lit t && echo x > www/café/lit/x
-              printf 'pid %s/nginx.pid;\nerror_log stderr;\ndaemon off;\nevents {}\nhttp {\n  access_log off;\n  client_body_temp_path %s/t;\n  proxy_temp_path %s/t;\n  fastcgi_temp_path %s/t;\n  uwsgi_temp_path %s/t;\n  scgi_temp_path %s/t;\n  server {\n    listen 127.0.0.1:8081;\n    root %s/www;\n    include %s/nginx.conf;\n  }\n}\n' \
-                "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$lit" > literal.conf
+              # The rendered files beside a site's own headers, one of each kind a rule sets or detaches.
+              golden=$src/packages/headers/golden
+              printf 'add_header %s always;\n' "Content-Security-Policy \"default-src 'self'\"" \
+                'Cross-Origin-Resource-Policy same-site' 'Cross-Origin-Embedder-Policy require-corp' \
+                'Document-Isolation-Policy isolate-and-require-corp' 'Cache-Control no-store' > site.conf
+              printf 'header {\n\t%s\n\t%s\n\t%s\n\t%s\n\t%s\n}\n' "Content-Security-Policy \"default-src 'self'\"" \
+                'Cross-Origin-Resource-Policy same-site' 'Cross-Origin-Embedder-Policy require-corp' \
+                'Document-Isolation-Policy isolate-and-require-corp' 'Cache-Control no-store' > site.caddy
+              printf 'pid %s/nginx.pid;\nerror_log stderr;\ndaemon off;\nevents {}\nhttp {\n  access_log off;\n  client_body_temp_path %s/t;\n  proxy_temp_path %s/t;\n  fastcgi_temp_path %s/t;\n  uwsgi_temp_path %s/t;\n  scgi_temp_path %s/t;\n  server {\n    listen 127.0.0.1:8081;\n    root %s/www;\n    include %s/nginx.conf;\n  }\n  server {\n    listen 127.0.0.1:8083;\n    root %s/www;\n    include %s/site.conf;\n    include %s/nginx.conf;\n  }\n}\n' \
+                "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$lit" "$PWD" "$PWD" "$golden" > literal.conf
               nginx -T -p "$PWD/nginx" -c "$PWD/literal.conf" > /dev/null
               nginx -p "$PWD/nginx" -c "$PWD/literal.conf" & nginx=$!
-              printf '{\n\tadmin off\n\tauto_https off\n}\nhttp://127.0.0.1:8082 {\n\troot * %s/www\n\timport %s/Caddyfile\n\tfile_server\n}\n' \
-                "$PWD" "$lit" > Literal.caddy
+              printf '{\n\tadmin off\n\tauto_https off\n}\nhttp://127.0.0.1:8082 {\n\troot * %s/www\n\timport %s/Caddyfile\n\tfile_server\n}\nhttp://127.0.0.1:8084 {\n\troot * %s/www\n\timport %s/site.caddy\n\timport %s/Caddyfile\n\tfile_server\n}\n' \
+                "$PWD" "$lit" "$PWD" "$PWD" "$golden" > Literal.caddy
               caddy adapt --config Literal.caddy --adapter caddyfile > /dev/null
               caddy run --config Literal.caddy --adapter caddyfile 2> caddy.log & caddy=$!
               for port in 8081 8082; do
                 curl -sSf -I --retry 20 --retry-connrefused --retry-delay 1 \
                   "http://127.0.0.1:$port/caf%C3%A9/lit/x" | tr -d '\r' > "sent-$port"
               done
-              kill $nginx $caddy
               fail=0
+              grep '^/' $golden/_headers > patterns
+              while IFS= read -r pattern; do
+                path=''${pattern/\*/x}
+                mkdir -p "www$(dirname "$path")" && echo x > "www$path"
+                awk -v p="$pattern" '/^\// { on = $0 == p; next } on { print substr($0, 3) }' $golden/_headers > rule
+                grep -v '^!' rule | sort > want
+                sed 's/^! //; s/:.*//; s/$/: /' rule | sort -u > names
+                for port in 8083 8084; do
+                  curl -sSf -I "http://127.0.0.1:$port$path" | tr -d '\r' | grep -iFf names | sort > sent
+                  diff want sent || { echo "port $port at $path does not send the rule's headers alone" >&2; fail=1; }
+                done
+              done < patterns
+              [ -s patterns ]
+              kill $nginx $caddy
               for port in 8081 8082; do
                 while IFS= read -r line; do
                   grep -Fxq -- "$line" "sent-$port" || { echo "port $port does not send: $line" >&2; fail=1; }

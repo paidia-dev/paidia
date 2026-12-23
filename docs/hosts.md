@@ -35,8 +35,9 @@ command and option. The Astro integration and `checks.playgrounds-site` run it f
 `verify` reads a site's `_headers` with the matcher `paidia serve` uses, as Cloudflare and Netlify
 do: `*` stands for any characters, `/` too, and `:name` for one path segment; a header's name counts
 whatever its case. Only a site's `_headers` holds those forms: `paidia serve` serves `headers.json`,
-which holds neither. Without `--online`, `verify` skips every rule of `_headers` whose pattern names a
-host (`https://…`), also one that your host applies.
+which holds neither. Where several rules match one path, `verify` runs them in the host's order
+([Cloudflare and Netlify](#cloudflare-and-netlify)). Without `--online`, it skips every rule of
+`_headers` whose pattern names a host (`https://…`), also one that your host applies.
 
 `headers.json` holds only what the build writes; every command and integration that reads it
 refuses anything else, naming the rule and the field. A pattern is a path in the directory
@@ -215,12 +216,34 @@ documents alone.
 ## Cloudflare and Netlify
 
 Both read a `_headers` file in the published directory: `headers/_headers`, or the file the
-integration appends to the site's. The frames' rules come after the site's `/*` rule, remove
-the site's policy with `!` and set their own. Cloudflare documents `!`; Netlify's page on custom headers
-(read 2026-12-19) neither names it nor says how two rules for one path combine, so run
-`paidia verify --host netlify --online <origin>` after a deploy ([above](#the-live-site)): a second
-strict policy on a frame document stops the frame. Cloudflare
-Workers static assets refuse a file over 25 MiB; the build splits files over 16 MiB (protocol §1).
+integration appends to the site's. Put the frames' rules after the site's `/*` rule: they take the
+site's policy away and set their own. A second strict policy on a frame document stops the frame.
+
+Every rule that matches a path counts, and each host combines them in its own way (D190):
+
+| Host | Order of the rules | A header two rules set | `! Name` | Two blocks with one pattern |
+|---|---|---|---|---|
+| Cloudflare Workers static assets | by the bytes of their patterns, wherever they stand: `/*`, then `/paidia/…`, then a pattern that names a host | both values, joined by a comma | takes away what the rules before it set | one rule, which takes away first and sets then |
+| Cloudflare Pages | as they stand in the file | both values, joined by a comma | the same | the last one alone |
+| Netlify | as they stand in the file | the later value | does nothing | both |
+
+- **On Cloudflare** `verify` reads the file both ways, and it must be right in both. Where the two send
+  different headers it warns, and a finding names the product (`on Cloudflare Workers`). Rules in the
+  order of their patterns, each pattern once, are read alike.
+- **A base with `%`** (`/%C3%A9t%C3%A9/`) sorts before `/*`, so on Workers the site's `/*` runs last and its
+  policy joins the frames'. `verify` fails it: serve the playgrounds under a path of ASCII letters.
+- **A site's policy belongs in a rule for paths** (`/*`), not in one that names a host
+  (`https://example.org/*`): on Workers that one runs after the frames' rules.
+- **On Netlify nothing takes a header off a path.** The frames' own policy takes the place of the site's, but
+  a site's `Cross-Origin-Embedder-Policy`, `Document-Isolation-Policy` or `X-Frame-Options` stays on the
+  frames. `verify` fails a frame with one of the first two: set them by rules that do not match the
+  playgrounds, or put a rule for `/paidia/frame/*` with `Cross-Origin-Embedder-Policy: unsafe-none`
+  before the rendered rules (with the framed embed's page, one for `/paidia/embed/*` too).
+  Netlify's page on headers does not say how rules combine (its open-source parser and `netlify dev`
+  do), so run `paidia verify --host netlify --online <origin>` after a deploy ([above](#the-live-site)).
+
+Cloudflare Workers static assets refuse a file over 25 MiB; the build splits files over 16 MiB
+(protocol §1).
 
 On Cloudflare, **one console error per page** appears under a strict policy: Cloudflare's bot
 detection injects an inline script, which `script-src 'self'` refuses. Nothing breaks. To

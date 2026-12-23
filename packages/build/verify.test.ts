@@ -8,8 +8,10 @@ import { createGzip } from "node:zlib";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type HeadersData,
+  type Host,
   headersAt,
   type Rule,
+  renderFor,
   rulesFor,
   toCaddy,
   toHeadersFile,
@@ -17,6 +19,7 @@ import {
 } from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { echoPackage, fakeFrames, HOST_READING } from "./fixtures.ts";
+import { readAt, readingsOf } from "./header-readings.ts";
 import { askSite } from "./online.ts";
 import { assembleSite } from "./site.ts";
 import { allows, parseHeadersFile, verifySite } from "./verify.ts";
@@ -435,7 +438,7 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
   });
 
   it("fails no page or embed page whose code or items still show", async () => {
-    const embedder = (value: string) => `\n/*\n  Cross-Origin-Embedder-Policy: ${value}\n`;
+    const embedder = (value: string) => `  Cross-Origin-Embedder-Policy: ${value}\n`;
     const of = async (lines: string, page?: string, build: Parameters<typeof site>[1] = {}) => {
       const root = await site((parts) => {
         parts.page = page ? parts.page.replace(/<paidia-playground.*/, page) : parts.page;
@@ -450,8 +453,9 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
     // no browser reads.
     const added = await embedOptions();
     const both = await site((parts) => {
-      parts.headers += embedder("unsafe-none");
-      parts.headers += embedder("require-corp").replace("/*", "/paidia/embed/*");
+      parts.headers = parts.headers
+        .replace("/*\n", `/*\n${embedder("unsafe-none")}`)
+        .replace("embed/*\n", `embed/*\n${embedder("require-corp").repeat(2)}`);
     }, added);
     expect(await failures(both)).toEqual([]);
 
@@ -459,7 +463,7 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
       for (const worker of source.workers as Worker[]) worker.remote = { build: "0".repeat(64) };
     });
     const items = '<paidia-items type="application/json">[]</paidia-items>';
-    const alone = embedder("require-corp");
+    const alone = `\n/page*\n${embedder("require-corp")}`;
     const cases: [string, string | undefined, Parameters<typeof site>[1], RegExp][] = [
       [ISOLATED, items, {}, /: an item that needs a frame, HTML, is not drawn there$/],
       [alone, items, {}, /: an item that needs a frame, HTML, is not drawn there$/],
@@ -1232,13 +1236,81 @@ describe("the frame documents an index names (D68)", () => {
 });
 
 describe("a host's reading of _headers", () => {
-  it("applies blocks in file order, and leaves out another host's", () => {
-    const { blocks } = parseHeadersFile(
-      "# a comment\n/*\n  A: 1\n  ! B\n/a/*\n  ! A\n  A: 2\nhttps://x.example/*\n  C: 3\n",
+  /** What each product of `host` sends at a path by a file: no name where all send the same. */
+  const sent = (host: Host, path: string, text: string) =>
+    readAt(path, readingsOf(host, parseHeadersFile(text).blocks)).map(({ product, headers }) => [
+      product,
+      headers,
+    ]);
+
+  it("runs the rules in the host's order, and leaves out another host's (D190)", () => {
+    const file =
+      "# a comment\n/*\n  A: 1\n  ! B\n/a/*\n  ! A\n  A: 2\nhttps://x.example/*\n  C: 3\n";
+    expect(sent("cloudflare", "/a/b", file)).toEqual([[undefined, { A: "2" }]]);
+    expect(sent("cloudflare", "/z", file)).toEqual([[undefined, { A: "1" }]]);
+    // Netlify has no detach, and a later rule's value takes the place of an earlier one's.
+    const kept = "/*\n  A: 1\n  B: 1\n/a/*\n  ! B\n  A: 2\n";
+    expect(sent("netlify", "/a/b", kept)).toEqual([[undefined, { A: "2", B: "1" }]]);
+    // Workers static assets: `*` before a letter and a letter before a host's name, whatever the file says.
+    expect(sent("cloudflare", "/a/b", "/a/*\n  ! A\n  A: 2\n/*\n  A: 1\n")).toEqual([
+      ["Cloudflare Workers", { A: "2" }],
+      ["Cloudflare Pages", { A: "2, 1" }],
+    ]);
+    // Two blocks of one pattern: one rule there, and on Pages the last alone.
+    expect(sent("cloudflare", "/a", "/a\n  A: 1\n  B: 1\n/a\n  ! B\n  A: 2\n")).toEqual([
+      ["Cloudflare Workers", { A: "1, 2", B: "1" }],
+      ["Cloudflare Pages", { A: "2" }],
+    ]);
+  });
+
+  it("gives each frame, the embed page and the pages their own headers beside the site's, by the rendered rules (D190)", async () => {
+    const SITE = `/*\n  Content-Security-Policy: ${PAGE_POLICY}\n  Cross-Origin-Resource-Policy: same-site\n  Referrer-Policy: no-referrer\n`;
+    const COEP = "  Cross-Origin-Embedder-Policy: require-corp\n";
+    const checked = async (host: Host, edit: (rendered: string) => string, base = "/paidia/") => {
+      const root = await site(
+        async (parts) => {
+          const data = JSON.parse(await readFile(join(parts.dir, "headers.json"), "utf8"));
+          parts.headers = edit(renderFor(host, rulesFor(data, { base })));
+        },
+        await embedOptions(),
+      );
+      const findings = await verifySite(root, { base, directory: "/paidia/", host });
+      return findings.filter((f) => !f.ok || f.warning).map((f) => `${f.check}: ${f.message}`);
+    };
+    const frame = "frame wasm at /paidia/frame/wasm/";
+    for (const host of ["cloudflare", "netlify"] as const)
+      expect(await checked(host, (rendered) => `${SITE}${rendered}`), host).toEqual([]);
+    expect(await checked("cloudflare", (rendered) => `${SITE}${COEP}${rendered}`)).toEqual([
+      expect.stringMatching(/^page \/page\/: is sent Cross-Origin-Embedder-Policy/),
+    ]);
+    // Netlify leaves the site's header on every frame, since no line of the file takes it away.
+    expect(await checked("netlify", (rendered) => `${SITE}${COEP}${rendered}`)).toContainEqual(
+      expect.stringMatching(`^${frame}.*: is served with a Cross-Origin-Embedder-Policy`),
     );
-    expect(blocks).toHaveLength(2);
-    expect(headersAt("/a/b", blocks)).toEqual({ A: "2" });
-    expect(headersAt("/z", blocks)).toEqual({ A: "1" });
+    const off = COEP.replace("require-corp", "unsafe-none");
+    const taken = `/paidia/frame/*\n${off}/paidia/embed/*\n${off}`;
+    expect(
+      (await checked("netlify", (rendered) => `${SITE}${COEP}${taken}${rendered}`)).filter(
+        (finding) => !finding.startsWith("page "),
+      ),
+    ).toEqual([]);
+    // The rules before the site's: right on Workers alone.
+    const before = await checked("cloudflare", (rendered) => `${rendered}${SITE}`);
+    expect(before).toContainEqual(
+      expect.stringMatching(`^${frame}.* on Cloudflare Pages: is served with more than one policy`),
+    );
+    expect(before.join("\n")).not.toContain("on Cloudflare Workers:");
+    expect(before).toContainEqual(
+      expect.stringMatching(/^_headers order: Cloudflare Workers runs/),
+    );
+    // `%` comes before `*`: under such a base the site's `/*` runs last on Workers.
+    expect(
+      await checked("cloudflare", (rendered) => `${SITE}${rendered}`, "/%C3%A9/paidia/"),
+    ).toContainEqual(
+      expect.stringMatching(
+        /^frame wasm at .* on Cloudflare Workers: is served with more than one/,
+      ),
+    );
   });
 
   it("reads each page's policy as the host sends it: a placeholder, a splat in the middle", async () => {

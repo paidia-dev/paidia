@@ -2,8 +2,8 @@
  * Checks a site that holds a playgrounds directory, as its host will serve
  * it (docs/plan.md D68): `verifySite(siteDir, { base, host, online })`, `paidia
  * verify`, `lib.checkSite`. It reads the site's final header file and applies
- * it as the host does, with no server, by the matcher `paidia serve` uses
- * (`headersAt` of packages/headers):
+ * it as the host does, with no server: by the matcher `paidia serve` uses
+ * (`headersAt` of packages/headers), in the host's own order (./header-readings.ts):
  *
  *   - `index.json`, `headers.json` and every manifest are valid; the index gives
  *     each package its manifest's id and aliases, and no two share one;
@@ -98,6 +98,7 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
+import { type Reading as FileReading, readAt, readingsOf } from "./header-readings.ts";
 import { askSite, ORIGIN, OutOfTime, siteOrigin, withoutSecrets } from "./online.ts";
 import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
 
@@ -128,6 +129,8 @@ export interface Served {
   path: string;
   /** Undefined where the site's files do not say (a page's, for nginx and Caddy) or no answer came. */
   headers: Sent | undefined;
+  /** The host's product that reads the header file so, where its products differ at this path. */
+  product?: string;
   /** Online: why the answer is not this document. */
   problem?: string | undefined;
 }
@@ -151,7 +154,7 @@ export interface ServedPage extends Served {
   runs: boolean;
   /** The languages its HTML names for that code. */
   languages: readonly string[];
-  /** What the site's `_headers` sets there, where there is one. */
+  /** What the site's `_headers` sets there, where there is one and its host reads it one way. */
   file: Sent | undefined;
 }
 
@@ -206,6 +209,9 @@ const ok = (check: string, message?: string): Finding => ({
 });
 const fail = (check: string, message: string): Finding => ({ check, ok: false, message });
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+/** A path as a finding names it. */
+const placeOf = ({ path, product }: Served): string =>
+  product === undefined ? path : `${path} on ${product}`;
 
 // ---- the header file, as a host reads it -----------------------------------
 
@@ -783,7 +789,7 @@ const metaPagesCheck: Check = ({ host, pages }) => {
  * `_headers`: there (online, only the answers count), within the host's limits, with no pattern the
  * host does not take, and detaching no header the host reserves.
  */
-const headersFileCheck: Check = async ({ site, host, options }) => {
+const headersFileCheck: Check = async ({ site, host, options, documents, pages }) => {
   if (host === "nginx" || host === "caddy" || host === "none") return [];
   const findings: Finding[] = [];
   const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
@@ -815,6 +821,15 @@ const headersFileCheck: Check = async ({ site, host, options }) => {
 
   if (!findings.some((f) => !f.ok))
     findings.push(ok(`_headers (${host})`, `${blocks.length} rules, within ${host}'s limits`));
+  const differ = [...documents, ...pages].filter(({ product }) => product !== undefined);
+  const paths = [...new Set(differ.map(({ path }) => path))];
+  if (paths.length > 0)
+    findings.push({
+      check: "_headers order",
+      ok: true,
+      warning: true,
+      message: `Cloudflare Workers runs the rules in the order of their patterns, Cloudflare Pages in the file's, and they send different headers at ${paths.slice(0, 3).join(", ")}${paths.length > 3 ? ` and ${paths.length - 3} more paths` : ""}: put the rules in the order of their patterns, each pattern once (docs/hosts.md)`,
+    });
   return findings;
 };
 
@@ -943,8 +958,9 @@ const frameHeadersCheck: Check = async (loaded) => {
   if (documents.length === 0) return []; // headersFileCheck says so, or the host sends none
   const expected = await builtRules(loaded);
   const findings: Finding[] = [];
-  for (const { name: document, path, guarded, headers, problem } of documents) {
-    const name = `${document} at ${path}`;
+  for (const served of documents) {
+    const { name: document, path, guarded, headers, problem } = served;
+    const name = `${document} at ${placeOf(served)}`;
     if (problem !== undefined) findings.push(fail(name, problem));
     if (headers === undefined) continue;
     const want = headersAt(path, expected);
@@ -977,7 +993,9 @@ const frameHeadersCheck: Check = async (loaded) => {
       findings.push(
         fail(
           name,
-          `is sent X-Frame-Options: ${frameOptions}, which --x-frame-options detach removes`,
+          host === "netlify"
+            ? `is sent X-Frame-Options: ${frameOptions}, which Netlify cannot take off: set it by rules that do not match ${base}`
+            : `is sent X-Frame-Options: ${frameOptions}, which --x-frame-options detach removes`,
         ),
       );
     else if (csp !== undefined)
@@ -1077,7 +1095,9 @@ const UNLIMITED =
 const pagesCheck: Check = ({ host, data, pages }) => {
   const findings: Finding[] = [];
   const unread: string[] = [];
-  for (const { path, headers, metas, problem } of pages) {
+  for (const page of pages) {
+    const { headers, metas, problem } = page;
+    const path = placeOf(page);
     if (problem !== undefined) {
       findings.push(fail(`page ${path}`, problem));
       continue;
@@ -1117,7 +1137,7 @@ const pagesCheck: Check = ({ host, data, pages }) => {
         "pages",
         pages.length === 0
           ? "no page holds a playground"
-          : `${pages.length} pages allow the playgrounds' sources and limit where a frame loads from`,
+          : `${new Set(pages.map(({ path }) => path)).size} pages allow the playgrounds' sources and limit where a frame loads from`,
       ),
     );
   if (unread.length > 0)
@@ -1150,9 +1170,10 @@ const isolatedPagesCheck: Check = (loaded) => {
   const why = noIsolation(loaded);
   const packages = loaded.manifests.map(({ manifest }) => manifest);
   let isolated = 0;
-  for (const { path, headers, file, runs, languages } of loaded.pages) {
+  for (const page of loaded.pages) {
+    const { headers, file, runs, languages } = page;
     if (headers === undefined) continue;
-    const check = `page ${path}`;
+    const check = `page ${placeOf(page)}`;
     const warn = (message: string) => findings.push({ check, ok: true, warning: true, message });
     /** A page that loads no frame a variant without threads needs, for the reason `message` gives. */
     const noFrame = (message: string) => {
@@ -1229,15 +1250,17 @@ export const CHECKS: readonly Check[] = [
 // ---- what is sent, by the site's files or by the server ----------------------------
 
 /**
- * The rules of the site's header file: `_headers`, or for nginx and Caddy what `headers.json`
- * renders (`renderedFileCheck` holds the file to it), which has the directory's paths only.
+ * The rules of the site's header file as its host runs them (./header-readings.ts): `_headers`, or
+ * for nginx and Caddy what `headers.json` renders (`renderedFileCheck` holds the file to it), which
+ * has the directory's paths only. Empty where there is no file.
  */
-async function fileRules(files: Files): Promise<readonly Rule[] | undefined> {
+async function fileRules(files: Files): Promise<readonly FileReading[]> {
   const { site, host, base, data, options } = files;
-  if (host === "nginx" || host === "caddy") return rulesFor(data, { base, ...pick(options) });
-  if (host === "none") return undefined;
+  if (host === "nginx" || host === "caddy")
+    return readingsOf(host, rulesFor(data, { base, ...pick(options) }));
+  if (host === "none") return [];
   const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
-  return text === undefined ? undefined : parseHeadersFile(text).blocks;
+  return text === undefined ? [] : readingsOf(host, parseHeadersFile(text).blocks);
 }
 
 /** Each frame document and the framed embed's page: its file, and its paths, first the one a page opens. */
@@ -1286,20 +1309,23 @@ const readPage = (html: string) => ({ ...headPolicies(html), ...codeOf(html) });
 /** What is sent, and what was found in reading it. */
 type Reading = Pick<Loaded, "documents" | "pages"> & { findings: Finding[] };
 
+/** The reading of no file, and what is sent where no file says. */
+const NOTHING: readonly FileReading[] = [{ rules: [] }];
+const UNKNOWN = [{ headers: undefined }];
+
 /** What the site's own files say is sent. */
 async function servedByFiles(files: Files): Promise<Reading> {
-  const rules = await fileRules(files);
-  const documents = rules
-    ? (await documentsOf(files)).flatMap(({ name, guarded, paths }) =>
-        paths.map((path) => ({ name, guarded, path, headers: headersAt(path, rules) })),
-      )
-    : [];
+  const readings = await fileRules(files);
+  const documents = (await documentsOf(files)).flatMap(({ name, guarded, paths }) =>
+    paths.flatMap((path) => readAt(path, readings).map((at) => ({ name, guarded, path, ...at }))),
+  );
   // A page's headers are nginx's and Caddy's own configuration, which no file here holds.
   const known = files.host !== "nginx" && files.host !== "caddy";
   const pages: ServedPage[] = [];
   for await (const { html, path } of pagesOf(files)) {
-    const headers = known ? headersAt(path, rules ?? []) : undefined;
-    pages.push({ path, headers, file: headers, ...readPage(html) });
+    const sent = known ? readAt(path, readings.length > 0 ? readings : NOTHING) : UNKNOWN;
+    const page = readPage(html);
+    pages.push(...sent.map((at) => ({ path, ...at, file: at.headers, ...page })));
   }
   return { documents, pages, findings: [] };
 }
@@ -1345,7 +1371,7 @@ type Listed = Record<"path" | "file", string> & { urls: readonly string[] };
  */
 async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Promise<ServedPage[]> {
   const { site, host, prefix } = files;
-  const rules = host === "cloudflare" || host === "netlify" ? await fileRules(files) : undefined;
+  const readings = host === "cloudflare" || host === "netlify" ? await fileRules(files) : [];
   const textOf = (body: Buffer | undefined) => body && withoutScripts(body.toString("utf8"));
   // Asked for as any page is, but a host may send its answer with their status.
   const unknown =
@@ -1361,7 +1387,8 @@ async function pagesFrom(files: Files, listed: readonly Listed[], ask: Ask): Pro
     problem,
   });
   const find = async ({ path, file, urls }: Listed): Promise<Found> => {
-    const page = { path, file: rules && headersAt(path, rules) };
+    const [set, other] = readAt(path, readings);
+    const page = { path, file: other === undefined ? set?.headers : undefined };
     const elsewhere = await unknown;
     // Its own page for unknown paths a host may send with their status.
     const also = basename(file) === "404.html" ? 404 : 200;
