@@ -559,6 +559,138 @@
         ]
       }
     },
+    "application/vnd.playground.trace+json": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "range": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "character": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "character"
+                    ]
+                  },
+                  "end": {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "character": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "character"
+                    ]
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ]
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "maxLength": 128
+                    },
+                    "data": {},
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "object",
+                          "properties": {
+                            "line": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "character": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "character"
+                          ]
+                        },
+                        "end": {
+                          "type": "object",
+                          "properties": {
+                            "line": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "character": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "line",
+                            "character"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "data"
+                  ]
+                },
+                "maxItems": 16
+              }
+            },
+            "required": [
+              "items"
+            ]
+          },
+          "maxItems": 1000
+        },
+        "more": {
+          "const": true
+        }
+      },
+      "required": [
+        "steps"
+      ]
+    },
     "application/vnd.playground.file+json": {
       "type": "object",
       "properties": {
@@ -694,6 +826,7 @@
     "application/vnd.playground.diagnostics+json",
     "application/vnd.playground.goals+json",
     "application/vnd.playground.verdicts+json",
+    "application/vnd.playground.trace+json",
     "application/vnd.playground.file+json",
     "application/mathml+xml",
     "image/svg+xml",

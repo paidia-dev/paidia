@@ -449,6 +449,11 @@ Every other event of the model reaches the element as the model dispatched it, b
 | `item-svg` | An SVG image. |
 | `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
 | `item-file` | A file the program hands the reader: its name, its size, Download (`action`). |
+| `item-trace` | The steps of a run (D198): the bar, the step's place and its items, each in its own part. |
+| `trace-bar` | The bar of a trace: Back (`action`), the slider (`trace-slider`) and Next (`action`). |
+| `trace-slider` | The slider that moves through the steps of a trace. |
+| `trace-place` | The step's place, in words, and its title. |
+| `trace-body` | The items of the step shown. |
 | `item-goals` | The goals of a proof (D95). |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |
 | `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |
@@ -732,6 +737,11 @@ Shows an output of a `paidia-playground`, a part of one or several, anywhere on 
 | `item-svg` | An SVG image. |
 | `item-image` | An image of pixels (PNG, JPEG, WebP), or its text where it is not drawn. |
 | `item-file` | A file the program hands the reader: its name, its size, Download (`action`). |
+| `item-trace` | The steps of a run (D198): the bar, the step's place and its items, each in its own part. |
+| `trace-bar` | The bar of a trace: Back (`action`), the slider (`trace-slider`) and Next (`action`). |
+| `trace-slider` | The slider that moves through the steps of a trace. |
+| `trace-place` | The step's place, in words, and its title. |
+| `trace-body` | The items of the step shown. |
 | `item-goals` | The goals of a proof (D95). |
 | `goal` | One goal: its hypotheses, a rule and its conclusion. |
 | `tag` | A span of an item's text the reader can point at (D95): its detail comes after a rest of 300 ms, or on Enter; the arrow keys move between tags. |

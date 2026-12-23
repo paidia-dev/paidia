@@ -158,6 +158,10 @@ internal EMBED_MESSAGES.setCode.message.id	id: number;
 internal EMBED_MESSAGES.setCode.message.type	type: "setCode";
 internal EMBED_MESSAGES.setCode.result	readonly result: Schema<null>;
 internal EmbedType	type EmbedType = keyof Table;
+internal Entry	interface Entry<T> { }
+internal Entry.destroy	destroy?(): void;
+internal Entry.node	readonly node: Node;
+internal Entry.update	update(item: T): void;
 internal ExtraCategory	type ExtraCategory = "zero" | "two" | "few" | "many";
 internal FrameOpener	type FrameOpener = (policy: Policy) => Promise<Launcher>;
 internal GrammarState	type GrammarState = import("@shikijs/types").GrammarState;
@@ -174,12 +178,14 @@ internal ImageKind	type ImageKind = "image/png" | "image/jpeg" | "image/webp";
 internal ItemCtx	interface ItemCtx { }
 internal ItemCtx.act	readonly act: ((action: string, args?: unknown, event?: Event) => void) | undefined;
 internal ItemCtx.catalog	readonly catalog: CatalogView;
+internal ItemCtx.entry	readonly entry: (first: Item, among: () => readonly Item[], linker: () => Linker | undefined, drawn: () => void) => Entry<Item>;
 internal ItemCtx.feature	readonly feature: <K extends keyof FeatureApis>(name: K) => FeatureApis[K] | undefined;
 internal ItemCtx.foreign	readonly foreign: boolean;
 internal ItemCtx.items	readonly items: readonly Item[];
 internal ItemCtx.language	readonly language: string | undefined;
 internal ItemCtx.linker	readonly linker: Linker | undefined;
 internal ItemCtx.output	readonly output: string | undefined;
+internal ItemCtx.stale	readonly stale: boolean;
 internal ItemCtx.title	readonly title: string | undefined;
 internal ItemCtx.translator	readonly translator: Translator;
 internal ItemView	interface ItemView { }
@@ -1614,6 +1620,7 @@ name . Model.preload	preload(stage: PreloadStage): Promise<boolean>;
 name . Model.prelude	get prelude(): string | undefined; ; set prelude(value: string | undefined);
 name . Model.progressOf	progressOf(id: string): RunProgress;
 name . Model.provenance	get provenance(): Provenance;
+name . Model.publish	publish(source: StatesSource): void;
 name . Model.readOnly	get readOnly(): boolean;
 name . Model.ready	get ready(): Promise<void>;
 name . Model.redo	redo(): boolean;
@@ -1723,6 +1730,7 @@ name . PlaygroundCore.preload	preload(stage: PreloadStage): Promise<boolean>;
 name . PlaygroundCore.prelude	prelude: string | undefined;
 name . PlaygroundCore.progressOf	progressOf(output: string): RunProgress;
 name . PlaygroundCore.provenance	readonly provenance: Provenance;
+name . PlaygroundCore.publish	publish(source: StatesSource): void;
 name . PlaygroundCore.readOnly	readonly readOnly: boolean;
 name . PlaygroundCore.ready	readonly ready: Promise<void>;
 name . PlaygroundCore.redo	redo(): boolean;
@@ -1965,6 +1973,10 @@ name . Source.integrity	integrity?: string;
 name . StartQuestion	interface StartQuestion { }
 name . StartQuestion.check	readonly check: boolean;
 name . StartQuestion.kind	readonly kind: "reader" | "host" | "auto";
+name . StatesSource	interface StatesSource { }
+name . StatesSource.documentHash	documentHash: string;
+name . StatesSource.src	src: string;
+name . StatesSource.states	states: 1;
 name . StaticLines	interface StaticLines { }
 name . StaticLines.elements	elements(): readonly HTMLElement[];
 name . StaticLines.onDraw	onDraw(listener: () => void): Disposer;
@@ -1979,9 +1991,9 @@ name . StepsKeys.checked	readonly checked?: CodeRange | undefined;
 name . StepsKeys.checking	readonly checking?: readonly CodeRange[];
 name . Storage	interface Storage { }
 name . Storage.delete	delete(key: string): Promise<void>;
-name . Storage.list	list(query?: { prefix?: string; cursor?: string; }): Promise<{ entries: Entry[]; cursor?: string; }>;
+name . Storage.list	list(query?: { prefix?: string; cursor?: string; }): Promise<{ entries: StorageEntry[]; cursor?: string; }>;
 name . Storage.load	load(key: string): Promise<(Program & { version?: string; }) | undefined>;
-name . Storage.save	save(key: string | undefined, program: Program, expected?: string): Promise<Entry>;
+name . Storage.save	save(key: string | undefined, program: Program, expected?: string): Promise<StorageEntry>;
 name . Storage.share	share?(key: string): Promise<URL>;
 name . StorageApi	interface StorageApi { }
 name . StorageApi.clearStored	clearStored(): Promise<void>;
@@ -1989,7 +2001,7 @@ name . StorageApi.flush	flush(): Promise<void>;
 name . StorageApi.key	readonly key: string | undefined;
 name . StorageApi.openKey	openKey(key: string, fallback: string): Promise<void>;
 name . StorageApi.updated	updated(changes: Pick<PlaygroundUpdate, "storage" | "storageKey">): void;
-name . StorageEntry	interface Entry { }
+name . StorageEntry	interface StorageEntry { }
 name . StorageEntry.key	key: string;
 name . StorageEntry.meta	meta?: Record<string, unknown>;
 name . StorageEntry.updated	updated: string;
@@ -2085,6 +2097,7 @@ name ./build PagesOptions.jobs	jobs?: number;
 name ./build PagesOptions.only	only?: readonly PagesStep[];
 name ./build PagesOptions.playgrounds	playgrounds: string;
 name ./build PagesOptions.remote	remote?: RemoteOptions;
+name ./build PagesOptions.states	states?: boolean;
 name ./build PagesOptions.timeoutMs	timeoutMs?: number;
 name ./build PagesOptions.warn	warn?: (message: string) => void;
 name ./build PagesReport	interface PagesReport { }
@@ -2093,8 +2106,9 @@ name ./build PagesReport.notes	notes: number;
 name ./build PagesReport.outputs	outputs: number;
 name ./build PagesReport.pages	pages: number;
 name ./build PagesReport.runs	runs: number;
+name ./build PagesReport.states	states: number;
 name ./build PagesReport.untested	untested: number;
-name ./build PagesStep	type PagesStep = "fences" | "notes" | "outputs" | "runs";
+name ./build PagesStep	type PagesStep = "fences" | "notes" | "outputs" | "runs" | "states";
 name ./build SandboxBuild	type SandboxBuild = SwitchOptions;
 name ./build SiteOptions	interface SiteOptions extends DirectoryOptions, SwitchOptions { }
 name ./build VerifyOptions	interface VerifyOptions extends Pick<RenderOptions, "frameAncestors" | "xFrameOptions" | "embedAncestors" | "threads"> { }
@@ -2384,6 +2398,10 @@ name ./data ItemWords.imageTooLarge	imageTooLarge: string;
 name ./data ItemWords.information	information: string;
 name ./data ItemWords.passed	passed: string;
 name ./data ItemWords.tableRows	tableRows: string;
+name ./data ItemWords.traceLabel	traceLabel: string;
+name ./data ItemWords.traceMore	traceMore: string;
+name ./data ItemWords.traceShown	traceShown: string;
+name ./data ItemWords.traceStep	traceStep: string;
 name ./data ItemWords.warning	warning: string;
 name ./data ItemsDetail	interface ItemsDetail extends OutputSnapshot { }
 name ./data ItemsDetail.checks	checks?: Checks;
@@ -2583,6 +2601,12 @@ name ./data Messages.timedOut	timedOut: string;
 name ./data Messages.timedOutOver	timedOutOver: string;
 name ./data Messages.timedOutStep	timedOutStep: string;
 name ./data Messages.timedOutStepOver	timedOutStepOver: string;
+name ./data Messages.traceBack	traceBack: string;
+name ./data Messages.traceLabel	traceLabel: string;
+name ./data Messages.traceMore	traceMore: string;
+name ./data Messages.traceNext	traceNext: string;
+name ./data Messages.traceShown	traceShown: string;
+name ./data Messages.traceStep	traceStep: string;
 name ./data Messages.undo	undo: string;
 name ./data Messages.undoReset	undoReset: string;
 name ./data Messages.useSolution	useSolution: string;
@@ -3531,6 +3555,12 @@ name ./i18n Messages.timedOut	timedOut: string;
 name ./i18n Messages.timedOutOver	timedOutOver: string;
 name ./i18n Messages.timedOutStep	timedOutStep: string;
 name ./i18n Messages.timedOutStepOver	timedOutStepOver: string;
+name ./i18n Messages.traceBack	traceBack: string;
+name ./i18n Messages.traceLabel	traceLabel: string;
+name ./i18n Messages.traceMore	traceMore: string;
+name ./i18n Messages.traceNext	traceNext: string;
+name ./i18n Messages.traceShown	traceShown: string;
+name ./i18n Messages.traceStep	traceStep: string;
 name ./i18n Messages.undo	undo: string;
 name ./i18n Messages.undoReset	undoReset: string;
 name ./i18n Messages.useSolution	useSolution: string;

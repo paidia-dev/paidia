@@ -236,6 +236,12 @@ catalogue timedOut	key
 catalogue timedOutOver	key
 catalogue timedOutStep	key
 catalogue timedOutStepOver	key
+catalogue traceBack	key
+catalogue traceLabel	key
+catalogue traceMore	key
+catalogue traceNext	key
+catalogue traceShown	key
+catalogue traceStep	key
 catalogue undo	key
 catalogue undoReset	key
 catalogue useSolution	key
@@ -556,6 +562,7 @@ element paidia-output part item-image
 element paidia-output part item-svg	
 element paidia-output part item-table	
 element paidia-output part item-text	
+element paidia-output part item-trace	
 element paidia-output part item-tree	
 element paidia-output part item-verdicts	
 element paidia-output part lacks	
@@ -584,6 +591,10 @@ element paidia-output part tag
 element paidia-output part tag-detail	
 element paidia-output part title	
 element paidia-output part toolbar	
+element paidia-output part trace-bar	
+element paidia-output part trace-body	
+element paidia-output part trace-place	
+element paidia-output part trace-slider	
 element paidia-output slot run-icon	
 element paidia-output slot run-label	
 element paidia-output slot stop-icon	
@@ -866,6 +877,7 @@ element paidia-playground part item-image
 element paidia-playground part item-svg	
 element paidia-playground part item-table	
 element paidia-playground part item-text	
+element paidia-playground part item-trace	
 element paidia-playground part item-tree	
 element paidia-playground part item-verdicts	
 element paidia-playground part keymap	
@@ -926,6 +938,10 @@ element paidia-playground part tabs
 element paidia-playground part tag	
 element paidia-playground part tag-detail	
 element paidia-playground part toolbar	
+element paidia-playground part trace-bar	
+element paidia-playground part trace-body	
+element paidia-playground part trace-place	
+element paidia-playground part trace-slider	
 element paidia-playground part undo	
 element paidia-playground part undo-label	
 element paidia-playground part undo-reset	

@@ -875,6 +875,12 @@ buttons, in Chromium, and Arabic and the widest Latin-script catalogue of each r
 | `tableRows` | `Rows {from}–{to} of {total}` | Beside a long table, of which some rows are shown: {from} and {to} are the first and the last of them, {total} how many the table has. Numbers. |
 | `tablePrevious` | `Previous rows` | Button that shows the rows of a long table before those shown now. |
 | `tableNext` | `Next rows` | Button that shows the rows of a long table after those shown now. |
+| `traceLabel` | `Steps` | The name of the steps of a run, which a slider moves through: shown as its label and said to a screen reader. |
+| `traceStep` | `Step {n} of {total}` | The place of a step among the steps of a run: {n} is its number, {total} how many there are. Numbers. |
+| `traceBack` | `Back` | Button that goes to the step before the one shown. |
+| `traceNext` | `Next` | Button that goes to the step after the one shown. |
+| `traceMore` | `More steps were not sent.` | Said where the steps of a run end, when the run has more steps than were sent. A sentence. |
+| `traceShown` | `Showing the first {count} of {total} steps.` | Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers. |
 | `fileFromOutside` | `A program from outside this site made this file.` | Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say). |
 | `pauseMotion` | `Pause motion` | Button above a web page that a program made and the output shows: it holds what moves in the page still, and looks pressed while it does. |
 | `pageWidth` | `Page width` | Name of a slider above such a web page, which makes the page narrower, as on a phone. |

@@ -109,5 +109,10 @@ name . StepContext.from	from?: Position;
 name . StepContext.host	host: HostInfo;
 name . StepContext.signal	signal: AbortSignal;
 name . StepContext.to	to: StepParams["to"];
+name . TraceStep	interface TraceStep { }
+name . TraceStep.items	items: Pick<Item, "kind" | "data" | "source">[];
+name . TraceStep.range	range?: Range;
+name . TraceStep.title	title?: string;
 name . serve	function serve(server: Server, endpoint?: Endpoint): Serving;
 name . stdioEndpoint	function stdioEndpoint(): Endpoint;
+name . traceItem	function traceItem(steps: readonly TraceStep[], more?: boolean): Item;

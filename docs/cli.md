@@ -188,12 +188,14 @@ Run it once, on the pages a site generator has just written. Its steps, in this 
 - `notes`: the notes in the code of each `<paidia-playground notes>` are answered by its package (docs/fences.md, "Notes"). An error the notes do not expect, a note with no answer, and files beside the code with a package whose workers do not name `files` fail the command.
 - `outputs`: each `<paidia-playground precompute>` gets its outputs. An output that fails or takes too long is said on standard error and left out. The playgrounds of one `session` on a page run in one environment, in the page's order; at the first that fails the later ones are left out (docs/playgrounds.md, D176). A playground that has outputs keeps them.
 - `runs`: every playground is run, as a press of Run would, and one that ends with an error fails the command, with its line. `fails`, `untested` and an `expected` fence say otherwise (docs/fences.md, "Words for the build").
+- `states`: a playground whose fence says `states`, or every one whose package checks in steps with `--states`, has its proof checked a step at a time, and what its outputs that follow the cursor show after each step goes into a file `paidia-states/<hash>.json` at the site's root. The page fetches it at the reader's first press of Step, and starts no engine while the code is as it was built (docs/playgrounds.md, "Proof states"). A proof that does not check fails the command, with the step; `fails` keeps the states before it.
 
 Each package's workers start once for all of it. The command fails after it read every page, with a line for each problem that names the page and the playground, and then it has changed no file. A playground whose package is missing, or whose workers do not start here, is left as it is; standard error says how many, and why.
 
 | Option | Does |
 |---|---|
-| `--only <step>,…` | Do only these steps, of `fences`, `notes`, `outputs` and `runs`. |
+| `--only <step>,…` | Do only these steps, of `fences`, `notes`, `outputs`, `runs` and `states`. |
+| `--states` | Write the proof states of every playground whose package checks in steps, not only of those whose fence says `states` (docs/playgrounds.md, "Proof states"). A site with many proofs of its own has them all. |
 | `--base <url>` | Where the site serves the playgrounds directory, for the playgrounds that `fences` makes (default `/paidia/`). |
 | `--allow <name>,…` | The options that the fences `fences` reads may give besides the default ones, such as `notes` or `toolbar` (docs/fences.md, "`allow` and `defaults`"). |
 | `--tabs <label>` | Join neighbouring playgrounds whose fences have the word `tab` into one group with a tab for each. &lt;label> says what the reader chooses, such as `Language`, and a choice holds in every group of the site that has the tab (docs/fences.md, "Tabs"). |
@@ -306,7 +308,7 @@ records it in `index.json` and writes `element/sandbox.js`, which a page loads i
 |---|---|
 | `--base <base>` | Where the site serves the directory: also writes `headers/` for that base. |
 | `--precompress` | Write `<file>.br` beside each file a host would compress, and headers that serve them from nginx and Caddy. |
-| `--messages <dir>` | A directory of message catalogues, `<tag>.json` each (D81): added to the shipped ones, which the directory holds anyway, or in place of one of the same tag. |
+| `--messages <dir>` | A directory of the site's own texts, `<tag>.json` for each language, a few words or a whole catalogue (D204): they lie over the shipped catalogues, which the directory holds anyway. |
 | `--embed-page` | Also write the framed embed's page, `embed/`, for `embedFrame()` (D101); only at the default sandbox. |
 | `--frames <dir>` | The frame documents: the frame build's output, or the framework's `cdn/` (default: this npm package's). |
 | `--element <dir>` | The elements' directory (default: this npm package's). |

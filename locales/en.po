@@ -598,6 +598,36 @@ msgstr "Previous rows"
 msgid "tableNext"
 msgstr "Next rows"
 
+#. The name of the steps of a run, which a slider moves through: shown as its label and said to a screen reader.
+#, max-length:20
+msgid "traceLabel"
+msgstr "Steps"
+
+#. The place of a step among the steps of a run: {n} is its number, {total} how many there are. Numbers.
+#, max-length:30, placeholders:"{n}":"{total}", python-brace-format
+msgid "traceStep"
+msgstr "Step {n} of {total}"
+
+#. Button that goes to the step before the one shown.
+#, max-length:20
+msgid "traceBack"
+msgstr "Back"
+
+#. Button that goes to the step after the one shown.
+#, max-length:20
+msgid "traceNext"
+msgstr "Next"
+
+#. Said where the steps of a run end, when the run has more steps than were sent. A sentence.
+#, max-length:60
+msgid "traceMore"
+msgstr "More steps were not sent."
+
+#. Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers.
+#, max-length:70, placeholders:"{count}":"{total}", python-brace-format
+msgid "traceShown"
+msgstr "Showing the first {count} of {total} steps."
+
 #. Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say).
 #, max-length:70
 msgid "fileFromOutside"

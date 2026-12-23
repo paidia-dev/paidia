@@ -6,3 +6,4 @@ file.js
 index.js
 package.json
 print.js
+trace.js

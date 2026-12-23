@@ -41,6 +41,7 @@
                                   "application/vnd.playground.diagnostics+json",
                                   "application/vnd.playground.goals+json",
                                   "application/vnd.playground.verdicts+json",
+                                  "application/vnd.playground.trace+json",
                                   "application/vnd.playground.file+json",
                                   "application/mathml+xml",
                                   "image/svg+xml",

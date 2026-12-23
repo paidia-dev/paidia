@@ -23,6 +23,16 @@ internal Shown.items	items(all: readonly Item[]): readonly Item[];
 internal Shown.output	readonly output: string;
 internal Shown.parts	readonly parts?: readonly OutputPart[] | undefined;
 internal Simplify	type Simplify<T> = { [K in keyof T]: T[K]; } & {};
+internal StepItem	interface StepItem { }
+internal StepItem.data	data: unknown;
+internal StepItem.kind	kind: string;
+internal StepItem.source	source?: Range | undefined;
+internal Trace	interface Trace { }
+internal Trace.more	more?: true | undefined;
+internal Trace.steps	steps: {}[];
+internal Trace.steps.items	items: StepItem[];
+internal Trace.steps.range	range?: Range | undefined;
+internal Trace.steps.title	title?: string | undefined;
 internal array	function array<T>(item: Schema<T>, options?: { maxItems?: number; unique?: boolean; }): Schema<T[]>;
 internal boolean	function boolean(): Schema<boolean>;
 internal literal	function literal<const T extends string | number | boolean | null>(expected: T): Schema<T>;
@@ -418,6 +428,7 @@ name . KINDS."application/vnd.playground.table+json"	readonly "application/vnd.p
 name . KINDS."application/vnd.playground.table+json".columns	columns: string[];
 name . KINDS."application/vnd.playground.table+json".ranges	ranges?: ({ start: { line: number; character: number; }; end: { line: number; character: number; }; } | null)[];
 name . KINDS."application/vnd.playground.table+json".rows	rows: (string | number | boolean | null)[][];
+name . KINDS."application/vnd.playground.trace+json"	readonly "application/vnd.playground.trace+json": Schema<Trace>;
 name . KINDS."application/vnd.playground.tree+json"	readonly "application/vnd.playground.tree+json": Schema<Tree>;
 name . KINDS."application/vnd.playground.verdicts+json"	readonly "application/vnd.playground.verdicts+json": Schema<{}[]>;
 name . KINDS."application/vnd.playground.verdicts+json".message	message?: string;
@@ -451,7 +462,7 @@ name . KernelMethod.from	readonly from: "host";
 name . KernelMethod.idle	readonly idle?: never;
 name . KernelMethod.sender	readonly sender: "kernel";
 name . KindData	type KindData<K extends KnownKind> = Infer<(typeof KINDS)[K]>;
-name . KnownKind	type KnownKind = "application/mathml+xml" | "application/vnd.playground.code+json" | "application/vnd.playground.diagnostics+json" | "application/vnd.playground.file+json" | "application/vnd.playground.goals+json" | "application/vnd.playground.graph+json" | "application/vnd.playground.table+json" | "application/vnd.playground.tree+json" | "application/vnd.playground.verdicts+json" | "image/jpeg" | "image/png" | "image/svg+xml" | "image/webp" | "text/html" | "text/plain" | "text/x-ansi";
+name . KnownKind	type KnownKind = "application/mathml+xml" | "application/vnd.playground.code+json" | "application/vnd.playground.diagnostics+json" | "application/vnd.playground.file+json" | "application/vnd.playground.goals+json" | "application/vnd.playground.graph+json" | "application/vnd.playground.table+json" | "application/vnd.playground.trace+json" | "application/vnd.playground.tree+json" | "application/vnd.playground.verdicts+json" | "image/jpeg" | "image/png" | "image/svg+xml" | "image/webp" | "text/html" | "text/plain" | "text/x-ansi";
 name . L10nFile	type L10nFile = Infer<typeof l10nFile>;
 name . L10nFile.description	description?: string;
 name . L10nFile.examples	examples?: Record<string, string>;
@@ -496,8 +507,12 @@ name . MAX_INPUT_TEXT_LENGTH	const MAX_INPUT_TEXT_LENGTH: number
 name . MAX_INSPECT_CONTENTS_LENGTH	const MAX_INSPECT_CONTENTS_LENGTH: number
 name . MAX_LICENSE_LENGTH	const MAX_LICENSE_LENGTH: number
 name . MAX_MESSAGE_LENGTH	const MAX_MESSAGE_LENGTH: number
+name . MAX_STEP_ITEMS	const MAX_STEP_ITEMS: number
+name . MAX_STEP_TITLE_LENGTH	const MAX_STEP_TITLE_LENGTH: number
 name . MAX_TAGS	const MAX_TAGS: number
 name . MAX_TAG_ID_LENGTH	const MAX_TAG_ID_LENGTH: number
+name . MAX_TRACE_LENGTH	const MAX_TRACE_LENGTH: number
+name . MAX_TRACE_STEPS	const MAX_TRACE_STEPS: number
 name . MAX_VENDOR_KIND_LENGTH	const MAX_VENDOR_KIND_LENGTH: number
 name . METHOD	const METHOD: Published<typeof ROWS>
 name . METHOD.action	readonly action: {};
@@ -1758,6 +1773,7 @@ name . StepResult	type StepResult = Infer<typeof stepResult>;
 name . StepResult.position	position: {};
 name . StepResult.position.character	character: number;
 name . StepResult.position.line	line: number;
+name . TRACE_KIND	const TRACE_KIND = "application/vnd.playground.trace+json"
 name . Tag	type Tag = Infer<typeof tag>;
 name . Tag.from	from: number;
 name . Tag.id	id: string;

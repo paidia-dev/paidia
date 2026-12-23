@@ -1336,6 +1336,26 @@
               "description": "A file the program hands the reader: its name, its size, Download (`action`)."
             },
             {
+              "name": "item-trace",
+              "description": "The steps of a run (D198): the bar, the step's place and its items, each in its own part."
+            },
+            {
+              "name": "trace-bar",
+              "description": "The bar of a trace: Back (`action`), the slider (`trace-slider`) and Next (`action`)."
+            },
+            {
+              "name": "trace-slider",
+              "description": "The slider that moves through the steps of a trace."
+            },
+            {
+              "name": "trace-place",
+              "description": "The step's place, in words, and its title."
+            },
+            {
+              "name": "trace-body",
+              "description": "The items of the step shown."
+            },
+            {
               "name": "item-goals",
               "description": "The goals of a proof (D95)."
             },
@@ -3322,6 +3342,26 @@
             {
               "name": "item-file",
               "description": "A file the program hands the reader: its name, its size, Download (`action`)."
+            },
+            {
+              "name": "item-trace",
+              "description": "The steps of a run (D198): the bar, the step's place and its items, each in its own part."
+            },
+            {
+              "name": "trace-bar",
+              "description": "The bar of a trace: Back (`action`), the slider (`trace-slider`) and Next (`action`)."
+            },
+            {
+              "name": "trace-slider",
+              "description": "The slider that moves through the steps of a trace."
+            },
+            {
+              "name": "trace-place",
+              "description": "The step's place, in words, and its title."
+            },
+            {
+              "name": "trace-body",
+              "description": "The items of the step shown."
             },
             {
               "name": "item-goals",

@@ -150,6 +150,7 @@ cdn/element/view-graph-HASH.js
 cdn/element/view-image-HASH.js
 cdn/element/view-svg-HASH.js
 cdn/element/view-tags-HASH.js
+cdn/element/view-trace-HASH.js
 cdn/element/view.controls-HASH.js
 cdn/element/view.indicator-HASH.js
 cdn/element/view.site-views-HASH.js
@@ -309,6 +310,7 @@ cdn/mapped/view-graph-HASH.js
 cdn/mapped/view-image-HASH.js
 cdn/mapped/view-svg-HASH.js
 cdn/mapped/view-tags-HASH.js
+cdn/mapped/view-trace-HASH.js
 cdn/mapped/view.controls-HASH.js
 cdn/mapped/view.indicator-HASH.js
 cdn/mapped/view.site-views-HASH.js
@@ -340,6 +342,7 @@ dist/build/remote-control.js
 dist/build/runs.js
 dist/build/sandbox-record.js
 dist/build/site.js
+dist/build/states.js
 dist/build/verify.js
 dist/build/worker-commands.js
 dist/conformance/checks/files.js
@@ -466,6 +469,7 @@ dist/core/i18n.js
 dist/core/index.js
 dist/core/inlay-hints.js
 dist/core/lsp-session.js
+dist/core/message-keys.js
 dist/core/model/core-port.js
 dist/core/model/document.js
 dist/core/model/editor-attach.js
@@ -510,6 +514,7 @@ dist/data/formula.js
 dist/data/images.js
 dist/data/index.js
 dist/data/items-html.js
+dist/data/locale-chain.js
 dist/data/markdown.js
 dist/data/messages-base.js
 dist/data/messages.js
@@ -520,6 +525,7 @@ dist/data/prefix.js
 dist/data/preload.js
 dist/data/save-data.js
 dist/data/snapshot.js
+dist/data/states.js
 dist/data/static-outputs.js
 dist/data/svg-title.js
 dist/data/svg.js
@@ -688,6 +694,8 @@ dist/view/items/view-svg.js
 dist/view/items/view-table.js
 dist/view/items/view-tags.css.js
 dist/view/items/view-tags.js
+dist/view/items/view-trace.css.js
+dist/view/items/view-trace.js
 dist/view/items/view-tree.css.js
 dist/view/items/view-tree.js
 dist/view/items/view-verdicts.css.js

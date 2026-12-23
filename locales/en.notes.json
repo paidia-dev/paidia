@@ -707,6 +707,42 @@
     "placeholders": [],
     "flags": "max-length:20"
   },
+  "traceLabel": {
+    "note": "The name of the steps of a run, which a slider moves through: shown as its label and said to a screen reader.",
+    "max": 20,
+    "placeholders": [],
+    "flags": "max-length:20"
+  },
+  "traceStep": {
+    "note": "The place of a step among the steps of a run: {n} is its number, {total} how many there are. Numbers.",
+    "max": 30,
+    "placeholders": ["n", "total"],
+    "flags": "max-length:30, placeholders:\"{n}\":\"{total}\""
+  },
+  "traceBack": {
+    "note": "Button that goes to the step before the one shown.",
+    "max": 20,
+    "placeholders": [],
+    "flags": "max-length:20"
+  },
+  "traceNext": {
+    "note": "Button that goes to the step after the one shown.",
+    "max": 20,
+    "placeholders": [],
+    "flags": "max-length:20"
+  },
+  "traceMore": {
+    "note": "Said where the steps of a run end, when the run has more steps than were sent. A sentence.",
+    "max": 60,
+    "placeholders": [],
+    "flags": "max-length:60"
+  },
+  "traceShown": {
+    "note": "Under the list of steps that a static copy holds, when it holds the first ones only: {count} of {total} steps. Two numbers.",
+    "max": 70,
+    "placeholders": ["count", "total"],
+    "flags": "max-length:70, placeholders:\"{count}\":\"{total}\""
+  },
   "fileFromOutside": {
     "note": "Shown under a file that a program hands the reader to save, where someone other than this site wrote the program (it came with a link, say).",
     "max": 70,
