@@ -3,8 +3,16 @@
 // `let name` writes it, any other use reads it. A line that ends with "{" folds to its "}".
 // The server also formats (trailing spaces go), renames and lists references. A call has two
 // signatures, whatever is called. A name is defined at its `let`; one with none, but for `lost`, in
-// the library, whose text the server gives; that name completes, and brings its import. Written without this repo's libraries.
+// the library, whose text the server gives; that name completes, and brings its import. `print`, `class`,
+// `tag` and `mode` complete to snippets, for a host that takes them. Written without this repo's libraries.
 var documents = {};
+var snippets = false;
+var SNIPPETS = {
+  print: { insertText: "print(${1:text}, $2)", additionalTextEdits: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, newText: "use std\n" }] },
+  class: { insertText: 'class="$1"' },
+  tag: { insertText: "<$1>\n\t$0\n</$1>" },
+  mode: { insertText: "mode ${1|fast,slow|};" },
+};
 var LIBRARY = "// A long start.\n".repeat(100) + "let later\n// The end.\n";
 function send(m) {
   postMessage(JSON.stringify(m));
@@ -64,7 +72,8 @@ addEventListener("message", function (event) {
     return check(uri);
   }
   if (m.id === undefined) return;
-  if (m.method === "initialize")
+  if (m.method === "initialize") {
+    snippets = m.params.capabilities.textDocument.completion.completionItem.snippetSupport;
     return send({
       jsonrpc: "2.0",
       id: m.id,
@@ -86,6 +95,7 @@ addEventListener("message", function (event) {
         serverInfo: { name: "checker" },
       },
     });
+  }
   if (m.method === "shutdown") return respond(m, null);
   if (m.method === "textDocument/documentHighlight") {
     var at = nameAt(uri, m.params.position);
@@ -118,9 +128,17 @@ addEventListener("message", function (event) {
   }
   if (m.method === "textDocument/completion") {
     var typed = lines(uri)[m.params.position.line].slice(0, m.params.position.character);
-    return respond(m, /\blat[a-z]*$/.test(typed) ? [{ label: "later" }] : []);
+    if (/\blat[a-z]*$/.test(typed)) return respond(m, [{ label: "later" }]);
+    var word = /[a-z]*$/.exec(typed)[0];
+    return respond(
+      m,
+      Object.keys(snippets && word.length > 2 ? SNIPPETS : {})
+        .filter(function (name) { return name.indexOf(word) === 0; })
+        .map(function (name) { return Object.assign({ label: name, insertTextFormat: 2 }, SNIPPETS[name]); }),
+    );
   }
   if (m.method === "completionItem/resolve") {
+    if (m.params.label !== "later") return respond(m, m.params);
     var start = { line: 0, character: 0 };
     m.params.documentation = "Not now.";
     m.params.additionalTextEdits = [{ range: { start: start, end: start }, newText: "use std\n" }];
@@ -138,15 +156,18 @@ addEventListener("message", function (event) {
   }
   if (m.method === "workspace/textDocumentContent")
     return respond(m, m.params.uri === "playground://outside/std/list.checker" ? { text: LIBRARY } : null);
-  if (m.method === "textDocument/signatureHelp")
-    return respond(m, {
+  if (m.method === "textDocument/signatureHelp") {
+    // The arguments before the cursor, in the call that is open there.
+    var call = /\(([^()]*)$/.exec(lines(uri)[m.params.position.line].slice(0, m.params.position.character));
+    return respond(m, call && {
       signatures: [
         { label: "call(one)", documentation: "With one.", parameters: [{ label: "one" }] },
         { label: "call(one, two)", documentation: "With two.", parameters: [{ label: "one" }, { label: "two" }] },
       ],
-      activeSignature: 0,
-      activeParameter: 0,
+      activeSignature: call[1].split(",").length - 1,
+      activeParameter: call[1].split(",").length - 1,
     });
+  }
   if (m.method === "textDocument/foldingRange") {
     var open = [];
     var ranges = [];
