@@ -309,6 +309,7 @@ in
             nativeBuildInputs = [
               pkgs.jq
               pkgs.brotli
+              pkgs.gzip
             ];
           }
           ''
@@ -321,22 +322,23 @@ in
               grep -qx "/chat/paidia/frame/$policy/\*" "$dir/headers/_headers"
             done
             for f in $(jq -r '.frames[]' "$dir/index.json"); do
-              [ -s "$dir/$f.br" ] || { echo "no $f.br" >&2; exit 1; }
+              [ -s "$dir/$f.br" ] && [ -s "$dir/$f.gz" ] || { echo "no $f.br or $f.gz" >&2; exit 1; }
             done
             grep -qx "/chat/paidia/blobs/\*" "$dir/headers/_headers"
             grep -qx "/chat/paidia/packages/\*" "$dir/headers/_headers"
             grep -q "location ^~ /chat/paidia/packages/" "$dir/headers/nginx.conf"
-            grep -q "brotli_static on;" "$dir/headers/nginx.conf"
-            grep -q "precompressed br" "$dir/headers/Caddyfile"
+            grep -q "gzip_static on;" "$dir/headers/nginx.conf"
+            grep -q "precompressed br gzip" "$dir/headers/Caddyfile"
             # Caddy deletes after it sets, so a `-Name` would remove what the block sets.
             grep -qP '^	>Content-Security-Policy "' "$dir/headers/Caddyfile"
             ! grep -qP '^	-' "$dir/headers/Caddyfile"
-            ! grep -v '^\(/chat/paidia/\|  \)' "$dir/headers/_headers"
+            ! grep -v '^\(/chat/paidia/\|  \|#\|$\)' "$dir/headers/_headers"
             # A sibling decodes to its file; the headers have none.
             for f in index.json headers.json element/define.js "$path"manifest.json $(cd "$dir" && echo blobs/*.js); do
               brotli -dc "$dir/$f.br" | cmp - "$dir/$f"
+              gzip -dc "$dir/$f.gz" | cmp - "$dir/$f"
             done
-            [ -z "$(find "$dir/headers" -name '*.br')" ]
+            [ -z "$(find "$dir/headers" -name '*.br' -o -name '*.gz')" ]
             touch $out
           '';
 

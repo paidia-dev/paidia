@@ -34,7 +34,7 @@ export interface ViteOptions {
   sandbox?: SandboxBuild;
   /** Where the site serves it (default `/paidia/`, below Vite's own `base`). */
   base?: string;
-  /** Render the header rules for the site (default true): `_headers`, or nginx's and Caddy's file. */
+  /** Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. */
   headers?: boolean;
   /** The host that serves the site (default `cloudflare`). */
   host?: Host;

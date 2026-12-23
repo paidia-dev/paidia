@@ -62,7 +62,7 @@ export const ELSEWHERE: Readonly<Record<string, string>> = {
   "cdn/embed-frame.js": "the framed embed's client among the CDN's files (D101)",
   "cdn/embed-page.js": "the framed embed's page script among them (D101)",
   "headers/nginx.conf": "a built directory's headers for nginx (packages/build/site.ts)",
-  "messages/de.js": "a message catalogue in a built directory (packages/build/site.ts)",
+  "fixed-names.txt": "a built directory's files whose name stays (packages/build/fixed-names.ts)",
   "themes/all.css": "the theme presets in the npm package (packages/build/npm.ts)",
   "settings.local.json": "a person's own settings of Claude Code, not committed",
   "blobs/": "a built directory's worker files (packages/build/site.ts)",

@@ -9,8 +9,8 @@
 #       element, each package without its worker files, every worker file once
 #       in blobs/, index.json and headers.json (`paidia site`). With a
 #       `base' (where the site serves it) it also holds headers/{_headers,
-#       nginx.conf,Caddyfile} for that base; without, `paidia headers'
-#       renders them. `precompress' adds a brotli `<file>.br' beside each file
+#       nginx.conf,Caddyfile,htaccess} for that base; without, `paidia headers'
+#       renders them. `precompress' adds `<file>.br' and `<file>.gz' beside each file
 #       a host would compress, and headers that serve them from nginx and
 #       Caddy. The directory references no store path (D74), so copying or
 #       substituting it moves nothing else. `sandbox' is the page's
@@ -28,7 +28,7 @@
 #   lib.checkSite pkgs { site, base, host ? "cloudflare" }
 #       A derivation that fails unless a site that holds the directory at
 #       `base' serves it as `host' would (`paidia verify`). `host'
-#       is cloudflare, netlify, nginx, caddy, or none (a host that sends no
+#       is cloudflare, netlify, nginx, caddy, apache, or none (a host that sends no
 #       headers, as GitHub Pages: the pages' and frames' meta policies are
 #       checked instead, D75).
 #   flakeModules.default
@@ -239,6 +239,7 @@ let
                 "netlify"
                 "nginx"
                 "caddy"
+                "apache"
                 "none"
               ];
               default = "cloudflare";
@@ -247,7 +248,7 @@ let
             precompress = lib.mkOption {
               type = lib.types.bool;
               default = false;
-              description = "Write a brotli `<file>.br` beside each file a host would compress, for nginx (ngx_brotli) and Caddy.";
+              description = "Write `<file>.br` and `<file>.gz` beside each file a host would compress, for nginx and Caddy.";
             };
             sandbox = {
               network = lib.mkOption {

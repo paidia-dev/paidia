@@ -28,6 +28,7 @@ import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { importMap } from "../packages/build/inline-scripts.ts";
+import { cdnAdditions, mergeCsp } from "../packages/headers/index.ts";
 import { checkAttempts, escapeTable } from "./escape-table.ts";
 import { openPage } from "./sites.ts";
 
@@ -254,7 +255,13 @@ function pageOf(name: string, head: string, body: string, csp?: string): string 
  * site does where `embed.js`'s attributes do not reach. `elements` is the directory it loads
  * from; a refusal is logged as `site: <message>`.
  */
-function siteScript(name: string, language: string, csp?: string, elements = mappedDir()): string {
+function siteScript(
+  name: string,
+  language: string,
+  csp?: string,
+  elements = mappedDir(),
+  code = language === "echo" ? 'echo "hi"' : "go",
+): string {
   const chunks = sri(read(TABLE));
   scripts.set(
     `/${name}.js`,
@@ -272,7 +279,7 @@ function siteScript(name: string, language: string, csp?: string, elements = map
     map().element,
     `<script type="module" src="/${name}.js"></script>`,
     "</head><body><main>",
-    `<paidia-playground id="p" language="${language}">${language === "echo" ? 'echo "hi"' : "go"}</paidia-playground>`,
+    `<paidia-playground id="p" language="${language}">${code}</paidia-playground>`,
     "</main></body></html>",
   ].join("\n");
   pages.set(`/${name}`, { html, ...(csp ? { csp } : {}) });
@@ -453,13 +460,16 @@ test("a strict page policy turns the inline frame into the error frame-policy", 
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
-test("copied frame documents and frame-src 'self' fix it, set by the site's own script", async ({
+test("copied frame documents fix it, set by the site's own script, under the policy that `paidia headers --cdn` prints; an image shows", async ({
   page,
 }) => {
+  const printed = cdnAdditions({ cdn: [CDN], servedFrames: true, importMap: map() });
   const url = siteScript(
     "strict-fixed",
     "echo",
-    `default-src 'self'; script-src 'self' ${CDN} ${map().hash}; connect-src ${CDN}; style-src 'self'; frame-src 'self'`,
+    mergeCsp("default-src 'none'; script-src 'self'; style-src 'self'", printed),
+    mappedDir(),
+    'echo "hi"\nimage a square',
   );
   await openPage(page, url);
   await page.locator("#p .pg-run").click();
@@ -467,6 +477,8 @@ test("copied frame documents and frame-src 'self' fix it, set by the site's own 
   expect(await page.locator("iframe").getAttribute("src")).toMatch(
     /\/frames\/\w+\/[0-9a-f]{12}\.html$/,
   );
+  const image = page.locator("#p").getByRole("img", { name: "a square" });
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(40);
 });
 
 test("about:srcdoc is not blocked by a frame-src policy", async ({ page }) => {

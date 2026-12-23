@@ -35,13 +35,13 @@
 #               names the worker files that remote starts (D99)
 #   remote-license   the AGPL's SPDX header on every file of packages/remote,
 #               and its LICENSE
-#   host-configs   `nginx -t' and `caddy validate' on the proxy snippets of docs/hosts.md as
-#               the page prints them, and on the nginx and Caddy files packages/headers renders
-#               (its golden files; the precompressed ones need ngx_brotli, which nixpkgs' nginx
-#               lacks), each inside the smallest server block (D102); and the rows of
-#               packages/headers/golden/literal/ served by both on loopback: each sends every
+#   host-configs   `nginx -t', `caddy validate' and `httpd -t' on the blocks of docs/hosts.md as
+#               the page prints them, and on the files packages/headers renders for the three
+#               (its golden files), each inside the smallest server block (D102); the page's deploy
+#               steps, where the rules must come before the index; and the rows of
+#               packages/headers/golden/literal/ served by each on loopback: each sends every
 #               value as it is, under a base with a `%` escape (D75); and the rendered files
-#               served by both beside a site's own headers: at a path of each rule the rule's
+#               served beside a site's own headers: at a path of each rule the rule's
 #               headers, once, and none of the site's that the rule takes away (D190)
 #   workflows   actionlint (with shellcheck) and zizmor (offline, the pedantic persona) over
 #               .github/workflows/: no finding, or one suppressed in place with its reason (D102)
@@ -302,9 +302,11 @@ in
           pkgs.runCommand "check-host-configs"
             {
               nativeBuildInputs = [
+                pkgs.apacheHttpd
                 pkgs.caddy
                 pkgs.curl
                 pkgs.nginx
+                pkgs.rsync
               ];
             }
             ''
@@ -313,30 +315,55 @@ in
                   root = ../../.;
                   fileset = lib.fileset.unions [
                     ../../docs/hosts.md
-                    ../../packages/headers/golden/nginx.conf
-                    ../../packages/headers/golden/Caddyfile
-                    ../../packages/headers/golden/_headers
-                    ../../packages/headers/golden/literal
+                    ../../packages/headers/golden
                   ];
                 }
               }
               export HOME=$TMPDIR XDG_DATA_HOME=$TMPDIR XDG_CONFIG_HOME=$TMPDIR
-              # The fenced block of a language in docs/hosts.md, exactly one.
+              # The block <n> of <count> of a language in docs/hosts.md, for a site in $PWD/site.
               fence() {
-                awk -v lang="$1" '$0 == "```" lang { on = 1; n++; next } on && $0 == "```" { on = 0; next } on' \
-                  $src/docs/hosts.md > "$2"
-                [ -s "$2" ] || { echo "docs/hosts.md has no $1 block" >&2; exit 1; }
-                [ "$(grep -c '^```'"$1"'$' $src/docs/hosts.md)" = 1 ] || { echo "docs/hosts.md: more than one $1 block" >&2; exit 1; }
+                [ "$(grep -c '^```'"$1"'$' $src/docs/hosts.md)" = "$3" ] || { echo "docs/hosts.md: not $3 $1 blocks" >&2; exit 1; }
+                awk -v lang="$1" -v want="$2" '$0 == "```" lang { n++; on = n == want; next } $0 == "```" { on = 0 } on' \
+                  $src/docs/hosts.md | sed "s,/srv/site,$PWD/site,g" > "$4"
+                [ -s "$4" ]
               }
-              fence nginx proxy.conf
-              fence caddyfile proxy.caddy
+              golden=$src/packages/headers/golden
+              mkdir -p site/paidia/headers
+              cp $golden/nginx.conf $golden/Caddyfile site/paidia/headers/
+              fence nginx 1 2 site-block.conf
+              fence nginx 2 2 proxy.conf
+              fence caddyfile 1 2 site-block.caddy
+              fence caddyfile 2 2 proxy.caddy
+              fence apache 1 1 site-block.httpd
+              # The steps of "Deploying", for a first and a second version: at the reload the new rules
+              # and hashed files are live, and no index that needs them before.
+              awk '/^## / { on = $0 == "## Deploying" } $0 == "```" { code = 0 } on && code; $0 == "```sh" { code = 1 }' \
+                $src/docs/hosts.md | sed "s,example.org:/srv/site,$PWD/deployed," > deploy.sh
+              ssh() {
+                for file in headers/nginx.conf frame/$version.html; do cmp {dist,deployed}/paidia/$file || return 1; done
+                ! cmp -s {dist,deployed}/paidia/index.json && touch reloaded-$version
+              }
+              mkdir deployed
+              for version in one two; do
+                rm -rf dist && mkdir -p dist/paidia/{frame,headers}
+                printf '/headers/nginx.conf\n/index.json\n' > dist/paidia/fixed-names.txt
+                for file in index.json headers/nginx.conf frame/$version.html; do echo $version > dist/paidia/$file; done
+                . ./deploy.sh
+                [ -e reloaded-$version ]
+                cmp {dist,deployed}/paidia/index.json
+              done
+              [ -e deployed/paidia/frame/one.html ]
               mkdir -p nginx/logs
-              for part in proxy.conf $src/packages/headers/golden/nginx.conf; do
+              for part in proxy.conf $golden/nginx.conf $golden/nginx-precompressed.conf; do
                 printf 'pid %s/nginx.pid;\nerror_log stderr;\nevents {}\nhttp {\n  access_log off;\n  client_body_temp_path %s/t;\n  proxy_temp_path %s/t;\n  fastcgi_temp_path %s/t;\n  uwsgi_temp_path %s/t;\n  scgi_temp_path %s/t;\n  server {\n    listen 8080;\n    root %s;\n    include %s;\n  }\n}\n' \
                   "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$PWD" "$(realpath "$part")" > nginx.conf
                 nginx -t -p "$PWD/nginx" -c "$PWD/nginx.conf"
               done
-              for part in proxy.caddy $src/packages/headers/golden/Caddyfile; do
+              sed "/^  server {/,/^  }/d; \$d" nginx.conf > site.nginx
+              { cat site.nginx site-block.conf; echo '}'; } > nginx.conf
+              nginx -t -p "$PWD/nginx" -c "$PWD/nginx.conf"
+              caddy validate --config site-block.caddy --adapter caddyfile
+              for part in proxy.caddy $golden/Caddyfile $golden/Caddyfile-precompressed; do
                 { echo ':8080 {'; cat "$part"; echo '}'; } > Caddyfile
                 caddy validate --config Caddyfile --adapter caddyfile
               done
@@ -344,7 +371,6 @@ in
               lit=$src/packages/headers/golden/literal
               mkdir -p www/café/lit t && echo x > www/café/lit/x
               # The rendered files beside a site's own headers, one of each kind a rule sets or detaches.
-              golden=$src/packages/headers/golden
               printf 'add_header %s always;\n' "Content-Security-Policy \"default-src 'self'\"" \
                 'Cross-Origin-Resource-Policy same-site' 'Cross-Origin-Embedder-Policy require-corp' \
                 'Document-Isolation-Policy isolate-and-require-corp' 'Cache-Control no-store' > site.conf
@@ -359,7 +385,29 @@ in
                 "$PWD" "$lit" "$PWD" "$PWD" "$golden" > Literal.caddy
               caddy adapt --config Literal.caddy --adapter caddyfile > /dev/null
               caddy run --config Literal.caddy --adapter caddyfile 2> caddy.log & caddy=$!
-              for port in 8081 8082; do
+              # Apache reads the files as each directory's .htaccess, under the block of docs/hosts.md
+              # (8085 the literal rows, 8086 beside a site's headers in both of its tables).
+              cp -r www www-literal
+              cp $lit/htaccess www-literal/.htaccess
+              cp $golden/htaccess www/.htaccess
+              {
+                printf 'ServerRoot "%s"\nServerName localhost\nPidFile %s/httpd.pid\nDefaultRuntimeDir %s\nErrorLog /dev/stderr\n' \
+                  ${pkgs.apacheHttpd} "$PWD" "$PWD"
+                for module in mpm_event unixd authz_core headers filter deflate; do
+                  echo "LoadModule ''${module}_module modules/mod_$module.so"
+                done
+                sed "s,$PWD/site,$PWD/www-literal," site-block.httpd
+                sed "s,$PWD/site,$PWD/www," site-block.httpd
+                printf 'Listen 127.0.0.1:8085\n<VirtualHost 127.0.0.1:8085>\nDocumentRoot %s/www-literal\n</VirtualHost>\n' "$PWD"
+                printf 'Listen 127.0.0.1:8086\n<VirtualHost 127.0.0.1:8086>\nDocumentRoot %s/www\n' "$PWD"
+                printf 'Header %s\n' 'set Cross-Origin-Resource-Policy same-site' \
+                  'always set Cross-Origin-Embedder-Policy require-corp' \
+                  'set Document-Isolation-Policy isolate-and-require-corp' 'set Cache-Control no-store'
+                echo '</VirtualHost>'
+              } > httpd.conf
+              httpd -t -f "$PWD/httpd.conf"
+              httpd -DFOREGROUND -f "$PWD/httpd.conf" & httpd=$!
+              for port in 8081 8082 8085; do
                 curl -sSf -I --retry 20 --retry-connrefused --retry-delay 1 \
                   "http://127.0.0.1:$port/caf%C3%A9/lit/x" | tr -d '\r' > "sent-$port"
               done
@@ -371,14 +419,14 @@ in
                 awk -v p="$pattern" '/^\// { on = $0 == p; next } on { print substr($0, 3) }' $golden/_headers > rule
                 grep -v '^!' rule | sort > want
                 sed 's/^! //; s/:.*//; s/$/: /' rule | sort -u > names
-                for port in 8083 8084; do
+                for port in 8083 8084 8086; do
                   curl -sSf -I "http://127.0.0.1:$port$path" | tr -d '\r' | grep -iFf names | sort > sent
                   diff want sent || { echo "port $port at $path does not send the rule's headers alone" >&2; fail=1; }
                 done
               done < patterns
               [ -s patterns ]
-              kill $nginx $caddy
-              for port in 8081 8082; do
+              kill $nginx $caddy $httpd
+              for port in 8081 8082 8085; do
                 while IFS= read -r line; do
                   grep -Fxq -- "$line" "sent-$port" || { echo "port $port does not send: $line" >&2; fail=1; }
                 done < $lit/expected

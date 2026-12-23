@@ -44,7 +44,7 @@ With nothing set, a program runs like this, in Chromium, Firefox and WebKit:
   module runs only with its SHA-384 from the pinned table, and modules import each other through
   the page's import map, never relative to the address a response came from: whatever a CDN
   redirects, no byte that differs from the table's runs. Without the import map, or in a browser
-  without import maps, nothing from the CDN runs (docs/hosts.md, "Files from a CDN"). Files the page
+  without import maps, nothing from the CDN runs ([sites.md](sites.md#files-from-a-cdn)). Files the page
   serves from its own origin are its own code, unchecked.
 - **Checked against what it says.** The frame reports its own policy when it starts, and the
   page refuses a frame whose policy is not the one it expects (error `sandbox-mismatch`). This

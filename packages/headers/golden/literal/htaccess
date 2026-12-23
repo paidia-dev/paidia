@@ -1,0 +1,12 @@
+<If "%{REQUEST_URI} -strmatch '/café/lit/*'">
+    Header unset X-Back
+    Header always set X-Back "a\\\\b\\\\\\\\c"
+    Header unset X-Quote
+    Header always set X-Quote "q\"q's"
+    Header unset X-Mix
+    Header always set X-Mix "'self'; #c t	b"
+    Header unset X-Semi
+    Header always set X-Semi "a; b, c # d"
+    Header unset X-Percent
+    Header always set X-Percent "100%% %%t"
+</If>

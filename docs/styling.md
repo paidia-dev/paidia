@@ -731,7 +731,7 @@ development server does. To change a built-in text, see [Your own labels](#your-
 ### Files and formats
 
 **From the built directory.** `paidia site` (and `assembleSite()`) writes each shipped catalogue
-but English as `messages/<tag>.js` and lists it, with its hash, in `index.json`. `--messages <dir>`
+but English under `blobs/`, named by its content, and `index.json` lists it. `--messages <dir>`
 (`assembleSite({ messages })`) lays each `<dir>/<tag>.json` over them by the rules above, so your words
 are in the one file that a reader fetches: those for `pt` in the files of `pt-BR` and `pt-PT` too. A
 region that has no file of its own, such as `es-MX`, gets one: the shipped `es` with your words over it. An

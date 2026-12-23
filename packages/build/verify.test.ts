@@ -1,21 +1,21 @@
 import { createHash, randomBytes } from "node:crypto";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createGzip } from "node:zlib";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type HeadersData,
   type Host,
   headersAt,
+  pagePolicy,
   type Rule,
   renderFor,
   rulesFor,
-  toCaddy,
+  SERVER_FILES,
   toHeadersFile,
-  toNginx,
 } from "../headers/index.ts";
 import { serveDirectory, toNodeHandler } from "../serve/index.ts";
 import { echoPackage, fakeFrames, HOST_READING } from "./fixtures.ts";
@@ -125,7 +125,7 @@ describe("verifySite", () => {
       await writeFile(file, weaker(await readFile(file, "utf8")));
       parts.headers = weaker(parts.headers);
     });
-    for (const host of ["cloudflare", "nginx", "caddy"] as const)
+    for (const host of ["cloudflare", "nginx", "caddy", "apache"] as const)
       expect(
         (await failures(root, { base: "/paidia/", host })).some(
           (f) =>
@@ -148,7 +148,7 @@ describe("verifySite", () => {
         await writeFile(file, JSON.stringify(data));
         parts.headers = `/*\n  Content-Security-Policy: ${PAGE_POLICY}\n${toHeadersFile(rulesFor(data, { base: "/paidia/" }))}`;
       }, embed);
-    const hosts = ["cloudflare", "nginx", "caddy"] as const;
+    const hosts = ["cloudflare", "nginx", "caddy", "apache"] as const;
     const onEmbed = async (root: string, host: (typeof hosts)[number]) =>
       (await failures(root, { base: "/paidia/", host }))
         .filter((f) => f.check.startsWith("embed page at /paidia/embed/"))
@@ -236,9 +236,12 @@ describe("verifySite", () => {
       return {
         failed: findings.filter((f) => !f.ok).map((f) => `${f.check}: ${f.message}`),
         warned: findings.filter((f) => f.warning).map((f) => f.check),
+        passed: findings.filter((f) => f.ok && !f.warning).map((f) => f.check),
       };
     };
-    expect(await verdict(PAGE_POLICY)).toEqual({ failed: [], warned: [] });
+    expect(await verdict(PAGE_POLICY)).toMatchObject({ failed: [], warned: [] });
+    // The line of docs/hosts.md (packages/headers/index.test.ts compares them).
+    expect(await verdict(pagePolicy())).toMatchObject({ failed: [], warned: [] });
     /** The page's sources other than frames. */
     const OTHERS = "script-src 'self'; connect-src 'self'; img-src 'self' blob:";
     // A strict list, and `child-src` or `default-src` in frame-src's place.
@@ -248,7 +251,7 @@ describe("verifySite", () => {
       "default-src 'self'",
       "default-src 'none'; frame-src 'self' data: blob: https://*.example",
     ])
-      expect(await verdict(`${OTHERS}; ${strict}`), strict).toEqual({
+      expect(await verdict(`${OTHERS}; ${strict}`), strict).toMatchObject({
         failed: [],
         warned: [],
       });
@@ -272,6 +275,9 @@ describe("verifySite", () => {
     const nginx = await verdict(undefined, "nginx");
     expect(nginx.failed.filter((f) => f.startsWith("page "))).toEqual([]);
     expect(nginx.warned).toEqual(["pages' headers"]);
+    // Nor a word that they are as they must be: nobody read them.
+    expect(nginx.passed).not.toContain("pages");
+    expect((await verdict("frame-src 'self'", "nginx")).passed).toContain("pages");
   });
 
   it("reads each enforced policy of a page alone: a report-only meta, two rules, a meta out of the head", async () => {
@@ -355,14 +361,21 @@ describe("verifySite", () => {
   });
 
   it("fails a missing blob, a changed blob and an index that is not valid", async () => {
+    // A worker's: the message catalogues are blobs too, with a check of their own.
+    const workerBlob = async (root: string) => {
+      const dir = join(root, "paidia");
+      const { messages } = JSON.parse(await readFile(join(dir, "index.json"), "utf8")) as {
+        messages: Record<string, { path: string }>;
+      };
+      const catalogues = Object.values(messages).map(({ path }) => basename(path));
+      const names = await readdir(join(dir, "blobs"));
+      return join(dir, "blobs", names.find((name) => !catalogues.includes(name)) as string);
+    };
     const missing = await site();
-    const { readdir } = await import("node:fs/promises");
-    const [blob] = await readdir(join(missing, "paidia", "blobs"));
-    await rm(join(missing, "paidia", "blobs", blob ?? ""));
+    await rm(await workerBlob(missing));
     expect((await failures(missing)).some((f) => f.check.startsWith("blob "))).toBe(true);
     const changed = await site();
-    const [name] = await readdir(join(changed, "paidia", "blobs"));
-    await writeFile(join(changed, "paidia", "blobs", name ?? ""), "changed");
+    await writeFile(await workerBlob(changed), "changed");
     expect((await failures(changed)).some((f) => /sha256/.test(f.message ?? ""))).toBe(true);
     const broken = await site();
     await writeFile(join(broken, "paidia", "index.json"), '{"paidia":1}');
@@ -379,19 +392,37 @@ describe("verifySite", () => {
     ]);
   });
 
-  it("holds nginx and Caddy to the file headers.json renders for the base", async () => {
+  it("holds nginx, Caddy and Apache to the file headers.json renders for the base, and says where it is", async () => {
     const root = await site();
     const dir = join(root, "paidia");
-    const data = JSON.parse(await readFile(join(dir, "headers.json"), "utf8")) as Parameters<
-      typeof rulesFor
-    >[0];
-    const list = rulesFor(data, { base: "/paidia/" });
-    await mkdir(join(dir, "headers"), { recursive: true });
-    expect(await failures(root, { base: "/paidia/", host: "nginx" })).toHaveLength(1);
-    await writeFile(join(dir, "headers", "nginx.conf"), toNginx(list));
-    await writeFile(join(dir, "headers", "Caddyfile"), `${toCaddy(list)}# edited\n`);
-    expect(await failures(root, { base: "/paidia/", host: "nginx" })).toEqual([]);
-    expect((await failures(root, { base: "/paidia/", host: "caddy" }))[0]?.check).toBe("Caddyfile");
+    const data = JSON.parse(await readFile(join(dir, "headers.json"), "utf8")) as HeadersData;
+    await rm(join(dir, "headers"), { recursive: true, force: true });
+    expect((await failures(root, { base: "/paidia/", host: "nginx" }))[0]?.message).toContain(
+      `write it with mkdir -p ${join(dir, "headers")} && paidia headers `,
+    );
+    await mkdir(join(dir, "headers"));
+    for (const [host, name] of Object.entries(SERVER_FILES) as [Host, string][]) {
+      const file = join(dir, name);
+      const failed = () => failures(root, { base: "/paidia/", host });
+      expect(await failed()).toEqual([
+        {
+          check: name,
+          ok: false,
+          message: `there is no ${file}: write it with paidia headers ${dir}/ --base /paidia/ --host ${host} > ${file}`,
+        },
+      ]);
+      const text = renderFor(host, data, { base: "/paidia/" });
+      await writeFile(file, text);
+      expect(await failed(), host).toEqual([]);
+      await writeFile(file, `${text}# edited\n`);
+      expect((await failed())[0]?.message, host).toContain(`${file} differs`);
+    }
+    // Apache alone reads one deeper in the directory.
+    const planted = join(dir, "packages", ".htaccess");
+    await writeFile(planted, "");
+    expect((await failures(root, { base: "/paidia/", host: "apache" }))[0]?.message).toContain(
+      `${planted} is not the build's`,
+    );
   });
 });
 
@@ -422,7 +453,7 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
     const threads = [await threadedEcho()];
     expect(await of("", threads)).toEqual([]);
     expect(await of(ISOLATED, threads)).toEqual([
-      "isolated pages: 1 pages isolated whole, by both headers",
+      "isolated pages: 1 page isolated whole, by both headers",
     ]);
     const alone = ISOLATED.replace(/ {2}Cross-Origin-Opener-Policy: .*\n/, "");
     expect(await of(alone, threads)).toEqual([
@@ -698,6 +729,15 @@ describe("what the live site answers (--online)", () => {
     const failed = await found(await wholeSite(), change, options);
     expect(failed.length).toBeGreaterThan(0);
     for (const line of failed) expect(line).toMatch(words);
+  });
+
+  it("fails an .htaccess that is not the build's, in a directory with none of the build's too", async () => {
+    const root = await site();
+    const planted = join(root, "paidia", "packages", ".htaccess");
+    await writeFile(planted, "");
+    expect(await found(root, undefined, { host: "apache" })).toEqual([
+      `.htaccess: ${planted} is not the build's: Apache would obey it there, so delete it`,
+    ]);
   });
 
   it("warns of a script the host adds to a document whose policy refuses it", async () => {
@@ -1270,7 +1310,7 @@ describe("a host's reading of _headers", () => {
       const root = await site(
         async (parts) => {
           const data = JSON.parse(await readFile(join(parts.dir, "headers.json"), "utf8"));
-          parts.headers = edit(renderFor(host, rulesFor(data, { base })));
+          parts.headers = edit(renderFor(host, data, { base }));
         },
         await embedOptions(),
       );

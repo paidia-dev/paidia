@@ -1,9 +1,12 @@
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { FORMATS, HOSTS } from "../headers/index.ts";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { HOSTS } from "../headers/index.ts";
 import { type RemoteWorker, workerBuild } from "../protocol/index.ts";
 import { assemble, type ManifestSource } from "./assemble.ts";
 import { parseCommand, usageOf } from "./cli-table.ts";
@@ -32,6 +35,8 @@ async function setup() {
     await writeFile(join(exercise, name), text);
   return { pkg, exercise };
 }
+
+const CLI = join(import.meta.dirname, "cli.ts");
 
 const capture = () => {
   const out: string[] = [];
@@ -111,7 +116,7 @@ describe("the table of commands", () => {
     expect(words).toEqual([...words].sort());
     const option = (name: string, flag: string) =>
       COMMANDS.find((row) => row.name === name)?.options[flag]?.value;
-    expect(option("headers", "for")).toBe(FORMATS.join("|"));
+    expect(option("headers", "host")).toBe(HOSTS.filter((host) => host !== "none").join("|"));
     expect(option("verify", "host")).toBe(HOSTS.join("|"));
   });
 });
@@ -177,19 +182,75 @@ describe("the paidia command", () => {
     expect(e.err.join("")).toMatch(/^no frame documents in /);
   });
 
+  /** `serve` in a process of its own, until the test ends. */
+  const serving = async (...args: string[]) => {
+    const child = spawn(process.execPath, [CLI, "serve", ...args], { stdio: "pipe" });
+    onTestFinished(() => void child.kill());
+    const [line] = (await once(child.stdout, "data")) as [Buffer];
+    return String(line);
+  };
+
+  it("serves a directory to this machine alone, or where --listen says, and prints the real address", async () => {
+    const dir = await echoDirectory();
+    for (const [args, address] of [
+      [["--port", "0"], /^serving \S+ on (http:\/\/127\.0\.0\.1:\d+)\/p\/$/],
+      [["--listen", "[::1]:0"], /^serving \S+ on (http:\/\/\[::1\]:\d+)\/p\/$/],
+      [["--listen", "0.0.0.0:0"], /^serving \S+ on (http:\/\/0\.0\.0\.0:\d+)\/p\/$/],
+    ] as const) {
+      const said = (await serving(dir, "--base", "p", ...args)).trim();
+      expect(said).toMatch(address);
+      const origin = address.exec(said)?.[1];
+      expect((await fetch(`${origin}/p/index.json`)).status, args.join(" ")).toBe(200);
+    }
+  });
+
+  it("says in one line why it cannot serve", async () => {
+    const dir = await echoDirectory();
+    const failed = async (...args: string[]) => {
+      const c = capture();
+      const status = await run(["serve", ...args], c.io);
+      return [status, c.err.join("").split("\n")[0]];
+    };
+    const taken = createServer();
+    await new Promise<void>((done) => taken.listen(0, "127.0.0.1", done));
+    onTestFinished(() => void taken.close());
+    const { port } = taken.address() as AddressInfo;
+    expect(await failed(dir, "--port", String(port))).toEqual([
+      1,
+      `cannot listen on 127.0.0.1:${port}: another program listens there (choose another --port)`,
+    ]);
+    expect(await failed(dir, "--port", "abc")).toEqual([
+      2,
+      "--port takes a number up to 65535, not abc",
+    ]);
+    // Node would take an empty host for every network.
+    for (const at of ["8080", "[]:8080"])
+      expect(await failed(dir, "--listen", at)).toEqual([
+        2,
+        `--listen takes <host>:<port>, not ${at}`,
+      ]);
+    const nowhere = join(dir, "nowhere");
+    expect(await failed(nowhere)).toEqual([
+      1,
+      `${nowhere} is no playgrounds directory: it holds no index.json`,
+    ]);
+    await writeFile(join(dir, "headers.json"), "{");
+    expect(await failed(dir)).toEqual([1, expect.stringMatching(/headers\.json: .*JSON/)]);
+  });
+
   it("renders no headers for a host that sends none", async () => {
     const c = capture();
     const dir = await echoDirectory();
-    expect(await run(["headers", dir, "--base", "/p/", "--for", "none"], c.io)).not.toBe(0);
+    expect(await run(["headers", dir, "--base", "/p/", "--host", "none"], c.io)).not.toBe(0);
     expect(c.err.join("")).toContain("nothing to render");
   });
 
   it("renders headers for a base and a host, with the options", async () => {
     const dir = await echoDirectory();
     const a = capture();
-    expect(await run(["headers", dir, "--base", "/chat/paidia", "--for", "cloudflare"], a.io)).toBe(
-      0,
-    );
+    expect(
+      await run(["headers", dir, "--base", "/chat/paidia", "--host", "cloudflare"], a.io),
+    ).toBe(0);
     expect(a.out.join("")).toContain("/chat/paidia/frame/wasm/*\n  ! Content-Security-Policy");
     expect(a.out.join("")).toContain("frame-ancestors 'self'");
     expect(a.out.join("")).not.toContain("X-Frame-Options");
@@ -200,7 +261,7 @@ describe("the paidia command", () => {
         dir,
         "--base",
         "/p/",
-        "--for",
+        "--host",
         "nginx",
         "--frame-ancestors",
         "'self' https://example.org",
@@ -212,14 +273,14 @@ describe("the paidia command", () => {
     expect(b.out.join("")).toContain("location ^~ /p/frame/wasm/");
     expect(b.out.join("")).toContain("frame-ancestors 'self' https://example.org");
     const json = capture();
-    expect(await run(["headers", dir, "--base", "/p/", "--for", "json"], json.io)).toBe(0);
+    expect(await run(["headers", dir, "--base", "/p/", "--json"], json.io)).toBe(0);
     expect(JSON.parse(json.out.join(""))).toContainEqual({
       path: "/p/frame/wasm/*",
       name: "Content-Security-Policy",
       value: expect.stringContaining("frame-ancestors 'self'"),
     });
     const c = capture();
-    expect(await run(["headers", dir, "--base", "/p/", "--for", "iis"], c.io)).toBe(2);
+    expect(await run(["headers", dir, "--base", "/p/", "--host", "iis"], c.io)).toBe(2);
     expect(await run(["headers", dir, "--base", "/p/"], capture().io)).toBe(2);
   });
 
@@ -230,7 +291,7 @@ describe("the paidia command", () => {
     const dir = await echoDirectory({ packages: [threaded] });
     const printed = async (...flags: string[]) => {
       const c = capture();
-      const args = ["headers", dir, "--base", "/p/", "--for", "nginx", ...flags];
+      const args = ["headers", dir, "--base", "/p/", "--host", "nginx", ...flags];
       expect(await run(args, c.io)).toBe(0);
       return c.out.join("");
     };
@@ -291,14 +352,39 @@ describe("the paidia command", () => {
     ).toBe(0);
     expect(withCdn.out.join("")).toContain("script-src https://cdn.example/npm/;");
     expect(withCdn.out.join("")).toContain("trusted-types paidia paidia-loader;");
-    // A directory's rules are the frames', not the page's.
-    const dir = await echoDirectory();
-    expect(
-      await run(
-        ["headers", dir, "--base", "/p/", "--for", "nginx", "--trusted-types"],
-        capture().io,
-      ),
-    ).toBe(2);
+  });
+
+  it("refuses options of headers that do not go together, and names the one that would do nothing", async () => {
+    const refused = async (...args: string[]) => {
+      const c = capture();
+      expect(await run(["headers", ...args], c.io), args.join(" ")).toBe(2);
+      return c.err.join("").split("\n")[0];
+    };
+    const cdn = "https://cdn.example/";
+    // A directory's file is not a page's policy.
+    for (const page of [
+      ["--cdn", cdn],
+      ["--connect", cdn],
+      ["--network", "https://api.example"],
+      ["--importmap", cdn],
+      ["--styles"],
+      ["--trusted-types"],
+    ])
+      expect(await refused("dir", "--base", "/p/", "--host", "nginx", ...page)).toContain(
+        `${page[0]} is about a page's own policy`,
+      );
+    for (const directory of [
+      ["--base", "/p/"],
+      ["--host", "nginx"],
+      ["--json"],
+      ["--threads", "off"],
+    ])
+      expect(await refused("--cdn", cdn, ...directory)).toBe(`${directory[0]} needs a directory`);
+    expect(await refused("--styles", "--trusted-types")).toBe("--styles needs --cdn");
+    expect(await refused("--cdn", cdn, "--from", "x")).toBe("--from needs --importmap");
+    expect(await refused("dir", "--base", "/p/", "--host", "nginx", "--json")).toContain(
+      "--host or --json",
+    );
   });
 
   it("verifies a site, and fails with the findings", async () => {

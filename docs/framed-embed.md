@@ -85,7 +85,7 @@ The page's rule is `embed/*` in `headers.json`: its own policy (scripts, sheets 
 origin, Trusted Types, no inline code), and `frame-ancestors`, any site (`*`) by default. It takes the
 headers with which a site isolates its pages ([hosts.md](hosts.md#threads)) off the page: with them the
 page would load no frame, and run nothing.
-`paidia headers <dir> --base /paidia/ --for cloudflare --embed-ancestors "https://docs.example.org"`
+`paidia headers <dir> --base /paidia/ --host cloudflare --embed-ancestors "https://docs.example.org"`
 lets only that site frame it (`paidia verify` takes the same flag). Every frame document of the
 directory allows the sources of `--frame-ancestors` (default `'self'`) and the page's ancestors
 together, `*` if either is `*`: a browser checks `frame-ancestors` against every ancestor, the

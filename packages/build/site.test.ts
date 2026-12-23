@@ -1,7 +1,7 @@
 import { chmod, cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { brotliDecompressSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { headersAt, renderFor, rulesFor, validateHeadersData } from "../headers/index.ts";
@@ -74,9 +74,10 @@ describe("a site's message catalogues", () => {
     });
     const listed = await writeMessages(out, from);
     const read = async (tag: string) => {
-      const text = await readFile(join(out, "messages", `${tag}.js`), "utf8");
+      const text = await readFile(join(out, listed[tag]?.path ?? ""), "utf8");
+      // Named by its content, so a new text never stands under an address that a browser keeps.
       const hash = createHash("sha256").update(text).digest("hex");
-      expect(listed[tag]).toEqual({ path: `messages/${tag}.js`, hash });
+      expect(listed[tag]).toEqual({ path: `blobs/${hash}.js`, hash });
       return JSON.parse(text.slice("export default ".length, -2)) as Record<string, string>;
     };
     const shipped = async (tag: string) =>
@@ -238,7 +239,7 @@ describe("a site's own titles (D205)", () => {
 });
 
 describe("precompress", () => {
-  it("writes a brotli sibling for each file a host would compress, and a part of one", async () => {
+  it("writes the siblings of each file a host would compress, and of a part of one", async () => {
     const dir = await mkdtemp(join(tmpdir(), "site-"));
     const text = "let x = 1\n".repeat(500);
     await mkdir(join(dir, "packages", "p.0123"), { recursive: true });
@@ -266,6 +267,8 @@ describe("precompress", () => {
     ]);
     const br = await readFile(join(dir, "packages/p.0123/server.js.br"));
     expect(brotliDecompressSync(br).toString()).toBe(text);
+    const gz = await readFile(join(dir, "packages/p.0123/server.js.gz"));
+    expect(gunzipSync(gz).toString()).toBe(text);
     expect((await readdir(join(dir, "headers"))).sort()).toEqual(["_headers"]);
   });
 });
@@ -342,10 +345,16 @@ describe("a package whose workers run only on a remote (D162)", () => {
     const out = await mkdtemp(join(tmpdir(), "site-remote-only-out-"));
     await assembleSite({ out, frames: await fakeFrames(), packages: [dir] });
     const index = JSON.parse(await readFile(join(out, "index.json"), "utf8")) as {
+      messages: Record<string, { path: string }>;
       packages: { id: string; path: string; variants: unknown[] }[];
     };
     expect(index.packages).toMatchObject([{ id: "remote-only", variants: [] }]);
-    expect(await readdir(join(out, "blobs"))).toEqual([]);
+    // The framework's own messages, and nothing of the package.
+    expect((await readdir(join(out, "blobs"))).map((name) => `blobs/${name}`).sort()).toEqual(
+      Object.values(index.messages)
+        .map(({ path }) => path)
+        .sort(),
+    );
     // Its page offers the remote's question on Run (tests/testing.spec.ts); the files a host
     // serves hold it as any other.
     const findings = await verifySite(out, { base: "/", host: "none" });
@@ -421,7 +430,7 @@ describe("a package with a variant that needs threads (D160)", () => {
     const serve = (threads: "auto" | "off", sites = "", edit = (text: string) => text) =>
       writeFile(
         join(out, "_headers"),
-        sites + edit(renderFor("cloudflare", rulesFor(data, { base: "/", threads }))),
+        sites + edit(renderFor("cloudflare", data, { base: "/", threads })),
       );
     const failed = async (options: object = {}) =>
       (await verifySite(out, { base: "/", ...options })).filter((f) => !f.ok).map((f) => f.message);

@@ -11,11 +11,14 @@
  *   patternMatches(p, path)  whether a rule's pattern matches a path, as a host reads it
  *   headersAt(path, rules)   the headers a host sends at a path (`paidia serve`, `paidia verify`)
  *   pageAdditions(options)   what a page with playgrounds adds to its own CSP
+ *   pagePolicy(page)         a whole policy for such a page, to copy
  *   cdnAdditions(options)    the same for a page that loads the files from a CDN (D88)
  *   toHeadersFile(rules)     Cloudflare (Pages and Workers static assets) and Netlify `_headers`
  *   toNginx(rules)           `location` blocks
  *   toCaddy(rules)           a `header` block per path
+ *   toApache(rules)          an `<If>` block per path, for an `.htaccess`
  *   toJson(rules)            `[{ path, name, value }]`, for a server framework's own settings
+ *   renderFor(host, data, o) the file for one host: the page's policy as a comment, then the rules
  *   mergeCsp(policy, adds)   a page's CSP with the additions merged in
  *
  * A host that sends no headers (`none`) gets no file: its pages and frames
@@ -37,8 +40,20 @@
  * a host's HTML handling does to the path: no twin rules.
  *
  * With `precompressed`, the nginx and Caddy renderers also serve each file's
- * brotli sibling `<file>.br` (packages/build/site.ts) to a browser that
- * accepts it. `_headers` hosts compress by themselves and ignore it.
+ * siblings `<file>.gz` and `<file>.br` (packages/build/site.ts) to a browser that
+ * accepts them. The other hosts compress by themselves and ignore it.
+ *
+ * **`headers.json`** holds only what the build writes; everything that reads it refuses anything
+ * else, naming the rule and the field (`validateHeadersData`), since a directory may come from
+ * elsewhere and each host's file takes its strings as they are:
+ *
+ *   - a pattern is a path in the directory: letters, digits and `-._~@+` between slashes, no `.` or
+ *     `..` segment, `*` only at the end, which every host reads alike; no two match one path;
+ *   - a header name is letters, digits and `-`, once in a rule whatever its case; a value is
+ *     printable ASCII and tabs;
+ *   - a frame's rule is at `frame/<policy>/*` and the embed page's at `embed/*`, each setting a
+ *     `Content-Security-Policy` without `frame-ancestors`;
+ *   - `page` is what `pageAdditions` writes.
  */
 import {
   array,
@@ -64,7 +79,7 @@ export interface Rule {
   /** Headers to detach (`_headers`' `!`) before setting. */
   detach: string[];
   set: Record<string, string>;
-  /** Serve `<file>.br` where it exists (nginx and Caddy). */
+  /** Serve `<file>.gz` and `<file>.br` where they exist (nginx and Caddy). */
   precompressed?: boolean;
   /**
    * A frame document's rule: its `Content-Security-Policy` lacks `frame-ancestors`,
@@ -93,7 +108,7 @@ export interface DataOptions {
    * switch, D160).
    */
   frames: Record<string, { header: string; headers?: Readonly<Record<string, string>> }>;
-  /** The directory has brotli siblings (`site.ts --precompress`). */
+  /** The directory has compressed siblings (`site.ts --precompress`). */
   precompressed?: boolean;
   /**
    * Further `connect-src` sources a page needs (a server the site operates), as
@@ -592,6 +607,17 @@ function pageSources(caller: string, connectSrc: unknown = []): Record<string, s
   };
 }
 
+/**
+ * A whole policy for a page with playgrounds whose own scripts, sheets and images are its
+ * origin's: `page` is what `headers.json` lists for pages, which `paidia verify` asks a page's policy
+ * for. `style-src` is for the sheets of `element/` that a page links. `paidia headers` prints it,
+ * and docs/hosts.md says what each part is for.
+ */
+export function pagePolicy(page: Record<string, string[]> = pageAdditions()): string {
+  const own = ["script-src", "style-src", "connect-src", "frame-src", "img-src"];
+  return mergeCsp(own.map((name) => `${name} 'self'`).join("; "), page);
+}
+
 export interface CdnOptions {
   /**
    * Where the elements and the languages are loaded from, as http(s) URL prefixes ending in `/`.
@@ -620,11 +646,12 @@ export interface CdnOptions {
 /**
  * What a page that loads the files from a CDN adds to its policy (docs/plan.md D88): the
  * scripts, the `fetch()` of data (each file is checked by hash, so a CDN is trusted for
- * bytes it cannot change), `frame-src 'self'` only for frames the site serves, a style
+ * bytes it cannot change), the images that the page draws (`img-src blob:`, as for a served
+ * directory), `frame-src 'self'` only for frames the site serves, a style
  * source only for a linked preset, `connect-src` origins for an inline frame under
  * `sandbox.network`, and the import map's hash (D151). Never `'unsafe-eval'`,
- * `'wasm-unsafe-eval'` or `blob:` and no `worker-src`: the frames' own policies carry what they
- * need.
+ * `'wasm-unsafe-eval'` or `blob:` for scripts and no `worker-src`: the frames' own policies carry
+ * what they need.
  */
 export function cdnAdditions(options: CdnOptions): Record<string, string[]> {
   for (const u of options.cdn)
@@ -645,6 +672,7 @@ export function cdnAdditions(options: CdnOptions): Record<string, string[]> {
   const additions: Record<string, string[]> = {
     "script-src": [...prefixes, ...map],
     "connect-src": options.connect ?? prefixes,
+    "img-src": pageAdditions()["img-src"] as string[],
   };
   if (options.servedFrames) additions["frame-src"] = ["'self'"];
   if (options.styles) additions["style-src"] = prefixes;
@@ -666,23 +694,42 @@ export function trustedTypesAdditions(policies: readonly string[] = []): Record<
   };
 }
 
-/** Directives with no fetch fallback to `default-src`. */
+/** Directives that limit nothing until a policy names them: no other directive stands in for them. */
 const NO_FALLBACK = new Set(["require-trusted-types-for", "trusted-types"]);
 
-/** A page's CSP with the additions merged into it, each source once. */
+/** The directives a browser reads for `name`, the first that a policy has. */
+const fallbacksOf = (name: string): readonly string[] =>
+  name === "frame-src" ? ["frame-src", "child-src", "default-src"] : [name, "default-src"];
+
+/**
+ * A page's CSP with the additions merged into it, each source once. The policy is read as a browser
+ * reads it: a directive's name in any case, the first of two that are equal, and for a directive it
+ * lacks the one that stands in (`child-src`, then `default-src`). A fetch directive that nothing in
+ * the policy limits is left out, since adding it would limit it; but not `frame-src`, which every page
+ * with playgrounds needs (`paidia verify`). A comma is a `TypeError`: it separates two policies, and
+ * each is merged alone.
+ */
 export function mergeCsp(policy: string, additions: Record<string, string[]>): string {
+  if (policy.includes(","))
+    throw new TypeError(
+      `mergeCsp: the policy holds a ",", which separates two policies: merge each alone`,
+    );
   const directives = new Map<string, string[]>();
   for (const part of policy.split(";")) {
-    const [name, ...sources] = part.trim().split(/\s+/);
-    if (name) directives.set(name, sources);
+    const [given = "", ...sources] = part.trim().split(/\s+/);
+    const name = given.toLowerCase();
+    if (name && !directives.has(name)) directives.set(name, sources);
   }
+  const read = new Map(directives);
   for (const [name, sources] of Object.entries(additions)) {
-    const current =
-      directives.get(name) ??
-      (NO_FALLBACK.has(name) ? [] : [...(directives.get("default-src") ?? [])]);
-    const filtered = current.filter((s) => s !== "'none'");
-    for (const s of sources) if (!filtered.includes(s)) filtered.push(s);
-    directives.set(name, filtered);
+    const current = NO_FALLBACK.has(name)
+      ? (read.get(name) ?? [])
+      : fallbacksOf(name)
+          .map((one) => read.get(one))
+          .find((found) => found !== undefined);
+    if (current === undefined && name !== "frame-src") continue;
+    const kept = (current ?? []).filter((s) => s.toLowerCase() !== "'none'");
+    directives.set(name, [...new Set([...kept, ...sources])]);
   }
   return [...directives].map(([name, sources]) => [name, ...sources].join(" ")).join("; ");
 }
@@ -706,8 +753,8 @@ export function toHeadersFile(list: Rule[]): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** A string in a server's file, quoted, `\` and `"` escaped: nginx reads it as itself. */
-const nginxString = (text: string): string =>
+/** A string in a server's file, quoted, `\` and `"` escaped: nginx and Apache read it as itself. */
+const quoted = (text: string): string =>
   `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
 /**
@@ -719,25 +766,28 @@ function nginxValue(rule: Rule, name: string, value: string): string {
     throw new Error(
       `nginx cannot send ${name} at ${rule.pattern}: ${JSON.stringify(value)} holds "$", which nginx reads as a variable`,
     );
-  return nginxString(value);
+  return quoted(value);
+}
+
+/** A path as a server that matches the decoded one sees it (nginx, Apache). */
+function decodedPath(server: string, path: string): string {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    throw new Error(`${server} cannot match ${path}: its "%" escapes are not UTF-8`);
+  }
+  if ([...decoded].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f))
+    throw new Error(`${server} cannot match ${path}: it decodes to a control character`);
+  return decoded;
 }
 
 /**
  * A `location` prefix as nginx matches it: against the decoded path. A plain prefix is written as
  * it is; one with `%` (from the base) is decoded and quoted.
  */
-function nginxPrefix(prefix: string): string {
-  if (!prefix.includes("%")) return prefix;
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(prefix);
-  } catch {
-    throw new Error(`nginx cannot match ${prefix}: its "%" escapes are not UTF-8`);
-  }
-  if ([...decoded].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f))
-    throw new Error(`nginx cannot match ${prefix}: it decodes to a control character`);
-  return nginxString(decoded);
-}
+const nginxPrefix = (prefix: string): string =>
+  prefix.includes("%") ? quoted(decodedPath("nginx", prefix)) : prefix;
 
 /**
  * A header value as Caddy sends it as it is: quoted, `"` escaped; a backslash stays itself, as
@@ -757,8 +807,10 @@ function caddyValue(rule: Rule, name: string, value: string): string {
  * nginx `location` blocks. nginx drops every inherited `add_header` in a
  * location that sets one, so these blocks detach the site's headers by
  * construction: repeat in them any other header the site needs everywhere.
- * A precompressed rule turns on `brotli_static`, from the ngx_brotli module,
- * and `gzip_vary`, with which it sends `Vary: Accept-Encoding`.
+ * A precompressed rule serves `<file>.gz` with `gzip_static`, which distributions and nginx.org
+ * build in, behind a proxy too, and sends `Vary: Accept-Encoding`. `brotli_static` is not
+ * written: a server without the ngx_brotli module would refuse the whole file. One that has it
+ * sets it in its `server` block, and these blocks inherit it.
  */
 export function toNginx(list: Rule[]): string {
   return list
@@ -769,7 +821,8 @@ export function toNginx(list: Rule[]): string {
       const lines = Object.entries(rule.set).map(
         ([name, value]) => `    add_header ${name} ${nginxValue(rule, name, value)} always;`,
       );
-      if (rule.precompressed) lines.push("    brotli_static on;", "    gzip_vary on;");
+      if (rule.precompressed)
+        lines.push("    gzip_static on;", "    gzip_proxied any;", "    gzip_vary on;");
       return `${location} {\n${lines.join("\n")}\n}`;
     })
     .join("\n\n")
@@ -781,7 +834,7 @@ export function toNginx(list: Rule[]): string {
  * deferred (`>Name`), after every other handler, so these win over a site's
  * own `header /*` whichever comes first and send one value. A `-Name` in the
  * same block would delete the value just set: Caddy runs deletions after sets.
- * A precompressed rule adds a `file_server` with `precompressed br` on the
+ * A precompressed rule adds a `file_server` with `precompressed br gzip` on the
  * same matcher. Caddy orders a directive with a matcher before the site's
  * own `file_server` without one, so it serves these paths.
  */
@@ -798,8 +851,61 @@ export function toCaddy(list: Rule[]): string {
         .filter((name) => !(name in rule.set))
         .map((name) => `\nheader @paidia${i} -${name}`)
         .join("");
-      const serve = rule.precompressed ? `\nfile_server @paidia${i} {\n\tprecompressed br\n}` : "";
+      const serve = rule.precompressed
+        ? `\nfile_server @paidia${i} {\n\tprecompressed br gzip\n}`
+        : "";
       return `@paidia${i} path ${rule.pattern}\nheader @paidia${i} {\n${lines.join("\n")}\n}${detached}${serve}`;
+    })
+    .join("\n\n")
+    .concat("\n");
+}
+
+/**
+ * A header value as Apache sends it as it is: quoted, `"` escaped, `%`, which begins a format
+ * specifier, doubled, and a backslash four times, since the file's parser and then the header's read an
+ * escape. Apache replaces `${NAME}` anywhere in its files, reads a value that begins with `expr=` as an
+ * expression, and has no escape for either.
+ */
+function apacheValue(rule: Rule, name: string, value: string): string {
+  const special = value.includes("${") ? "${" : /^expr=/i.exec(value)?.[0];
+  if (special !== undefined)
+    throw new Error(
+      `Apache cannot send ${name} at ${rule.pattern}: it would not send ${JSON.stringify(value)} as it is, but read "${special}" as a variable or an expression`,
+    );
+  return quoted(value.replaceAll("\\", "\\\\").replaceAll("%", "%%"));
+}
+
+/** An `<If>` condition for the paths of a pattern: Apache matches the decoded path. */
+function apachePath(pattern: string): string {
+  const path = decodedPath("Apache", pattern.replace(/\*$/, ""));
+  if (/['"\\*?[\]$%]/.test(path))
+    throw new Error(
+      `Apache cannot match ${pattern}: a quote, a backslash or one of * ? [ ] $ % has a meaning in its expressions`,
+    );
+  return pattern.endsWith("*")
+    ? `%{REQUEST_URI} -strmatch '${path}*'`
+    : `%{REQUEST_URI} == '${path}'`;
+}
+
+/**
+ * Apache: an `<If>` block per rule, for an `.htaccess` in the directory (or the site's
+ * configuration), with mod_headers and `AllowOverride FileInfo`. Apache applies `<If>` after every
+ * other section, so these win over a site's own `Header`. It keeps two lists of headers and sends both,
+ * so a name is taken out of the plain one and set in the `always` one, which error answers carry
+ * too: one value is sent, whichever list the site used.
+ */
+export function toApache(list: Rule[]): string {
+  return list
+    .map((rule) => {
+      const removed = rule.detach.filter((name) => !(name in rule.set));
+      const lines = [
+        ...removed.flatMap((name) => [`Header unset ${name}`, `Header always unset ${name}`]),
+        ...Object.entries(rule.set).flatMap(([name, value]) => [
+          `Header unset ${name}`,
+          `Header always set ${name} ${apacheValue(rule, name, value)}`,
+        ]),
+      ];
+      return `<If "${apachePath(rule.pattern)}">\n${lines.map((line) => `    ${line}\n`).join("")}</If>`;
     })
     .join("\n\n")
     .concat("\n");
@@ -826,26 +932,46 @@ export function toJson(list: Rule[]): string {
  * `verify` checks the policies the pages and frames carry in `<meta>`
  * elements instead (docs/hosts.md, D75).
  */
-export const HOSTS = ["cloudflare", "netlify", "nginx", "caddy", "none"] as const;
+export const HOSTS = ["cloudflare", "netlify", "nginx", "caddy", "apache", "none"] as const;
 export type Host = (typeof HOSTS)[number];
 
-/** `--for` of `paidia headers`: a host's file, or `json`. */
-export const FORMATS = [...HOSTS.filter((host) => host !== "none"), "json"] as const;
+/** Each host's file as the build names it in the directory's `headers/`, and how its rules are written. */
+const FILES: Record<Exclude<Host, "none">, { file: string; write: (list: Rule[]) => string }> = {
+  cloudflare: { file: "_headers", write: toHeadersFile },
+  netlify: { file: "_headers", write: toHeadersFile },
+  nginx: { file: "nginx.conf", write: toNginx },
+  caddy: { file: "Caddyfile", write: toCaddy },
+  apache: { file: "htaccess", write: toApache },
+};
 
 /**
- * The rules as one host's file: `_headers` for Cloudflare and Netlify,
- * `nginx.conf`, a `Caddyfile`; the empty string for `none`.
+ * The hosts whose pages' headers are the server's own configuration, which no file of the site
+ * holds, with the place of the rendered file in the playgrounds directory: where the integrations
+ * write it and `verify` reads it. Apache reads its file only there.
  */
-export function renderFor(host: Host, list: Rule[]): string {
-  switch (host) {
-    case "none":
-      return "";
-    case "cloudflare":
-    case "netlify":
-      return toHeadersFile(list);
-    case "nginx":
-      return toNginx(list);
-    case "caddy":
-      return toCaddy(list);
-  }
+export const SERVER_FILES: Readonly<Partial<Record<Host, string>>> = {
+  nginx: "headers/nginx.conf",
+  caddy: "headers/Caddyfile",
+  apache: ".htaccess",
+};
+
+/** The names of the files in a directory's `headers/`, each with a host it is for. */
+export const headerFiles = (): [file: string, host: Host][] => [
+  ...new Map(Object.entries(FILES).map(([host, { file }]) => [file, host as Host])),
+];
+
+/**
+ * One host's file for a directory served as `options` say: the policy its pages need, as a comment
+ * (`pagePolicy`: the file's rules are for the directory alone), then the rules (`rulesFor`). The
+ * empty string for `none`.
+ */
+export function renderFor(host: Host, data: HeadersData, options: RenderOptions): string {
+  if (host === "none") return "";
+  return [
+    "# For the playgrounds directory. The site's own headers send each page with a playground a",
+    `# policy that allows at least this (docs/hosts.md, "The page's policy"):`,
+    `#   Content-Security-Policy: ${pagePolicy(data.page)}`,
+    "",
+    FILES[host].write(rulesFor(data, options)),
+  ].join("\n");
 }

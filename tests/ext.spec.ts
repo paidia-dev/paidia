@@ -74,8 +74,9 @@ test("a third party's control, feature, item view and words work on a strict pag
     const button = page.locator("paidia-control[for=marked] button");
     const run = plain.locator(".pg-toolbar .pg-run");
     const fetched: string[] = [];
+    // The directory's catalogues are blobs; nothing else of `blobs/` loads before a run.
     page.on("request", (request) => {
-      if (request.url().includes("/messages/")) fetched.push(request.url());
+      if (request.url().includes("/blobs/")) fetched.push(request.url());
     });
     await html.evaluate((el) => el.setAttribute("lang", "de"));
     await expect(button).toHaveText("Rufen");

@@ -7,12 +7,15 @@ import {
   DENY_ALL_FEATURES,
   headersAt,
   headersData,
+  HOSTS,
   mergeCsp,
   pageAdditions,
+  pagePolicy,
   patternMatches,
   type RenderOptions,
   renderFor,
   rulesFor,
+  toApache,
   toCaddy,
   toHeadersFile,
   toJson,
@@ -69,10 +72,11 @@ describe("headers", () => {
         .map((rule) => rule.pattern);
     expect(carry()).toEqual(["/paidia/frame/threads/wasm/*"]);
     expect(carry("off")).toEqual([]);
-    const rules = rulesFor(isolated, { base: "/paidia" });
-    for (const host of ["cloudflare", "netlify", "nginx", "caddy"] as const)
-      expect(renderFor(host, rules).match(/isolate-and-require-corp/g), host).toHaveLength(1);
-    expect(renderFor("none", rules)).toBe("");
+    for (const host of HOSTS.filter((one) => one !== "none"))
+      expect(
+        renderFor(host, isolated, { base: "/paidia" }).match(/isolate-and-require-corp/g),
+        host,
+      ).toHaveLength(1);
   });
 
   it("replace what the site sends of an isolated frame's headers, and leave none when threads are off (D160)", () => {
@@ -96,8 +100,8 @@ describe("headers", () => {
       ...headersAt("/frame/wasm/a.html", rulesFor(data, { base: "/" })),
     });
     const off = rulesFor(data, { base: "/", threads: "off" });
-    expect(renderFor("caddy", off)).toContain(`\nheader @paidia2 -${COEP}\n`);
-    expect(renderFor("nginx", off)).not.toContain(COEP);
+    expect(toCaddy(off)).toContain(`\nheader @paidia2 -${COEP}\n`);
+    expect(toNginx(off)).not.toContain(COEP);
   });
 
   it("take the site's isolation away from every frame, and from nothing else (D7, D109 row 25)", () => {
@@ -163,10 +167,11 @@ describe("headers", () => {
     }
   });
 
-  it("render the same rules for Cloudflare and Netlify, nginx, Caddy and a server framework", () => {
+  it("render the same rules for Cloudflare and Netlify, nginx, Caddy, Apache and a server framework", () => {
     golden("_headers", toHeadersFile(fixture));
     golden("nginx.conf", toNginx(fixture));
     golden("Caddyfile", toCaddy(fixture));
+    golden("htaccess", toApache(fixture));
     golden("headers.json", toJson(fixture));
   });
 
@@ -188,7 +193,7 @@ describe("headers", () => {
     );
   });
 
-  it("serve brotli siblings from nginx and Caddy when precompressed, under a nested base", () => {
+  it("serve compressed siblings from nginx and Caddy when precompressed, under a nested base", () => {
     const nested = rulesFor(headersData({ frames, precompressed: true }), {
       base: "/chat/paidia/",
     });
@@ -432,8 +437,45 @@ describe("headers", () => {
     );
   });
 
-  it("render nothing for a host that sends no headers", () => {
-    expect(renderFor("none", rulesFor(headersData({ frames }), { base: "/p/" }))).toBe("");
+  it("read a page's policy as a browser does when they merge into it", () => {
+    const merged = (policy: string) => mergeCsp(policy, pageAdditions());
+    // The first of two equal directives counts, whatever the case of its name.
+    expect(merged("script-src 'self'; script-src *")).toBe("script-src 'self'; frame-src 'self'");
+    expect(merged("Script-Src https://a.example; script-src *")).toBe(
+      "script-src https://a.example 'self'; frame-src 'self'",
+    );
+    // `child-src` stands in for `frame-src` before `default-src` does.
+    expect(merged("default-src 'self'; child-src https://video.example")).toBe(
+      "default-src 'self'; child-src https://video.example; frame-src https://video.example 'self'; connect-src 'self'; script-src 'self'; img-src 'self' blob:",
+    );
+    // What the policy does not limit stays so, but for the frames.
+    expect(merged("frame-ancestors 'none'")).toBe("frame-ancestors 'none'; frame-src 'self'");
+    expect(merged("img-src 'NONE'")).toBe("img-src blob:; frame-src 'self'");
+    expect(() => merged("default-src 'self', script-src *")).toThrow(/two policies/);
+  });
+
+  it("give one host's file: the policy a page needs, as a comment, then the rules", () => {
+    const options = { base: "/p/" };
+    const policy = pagePolicy(data.page);
+    // The line that docs/hosts.md gives to copy, and all that `verify` asks a page's policy for.
+    const page = readFileSync(new URL("../../docs/hosts.md", import.meta.url), "utf8");
+    expect(/## The page's policy\n[^`]*`[^`]*`[^`]*```text\n(.*)\n```/.exec(page)?.[1]).toBe(
+      policy,
+    );
+    expect(page.split(policy).length, "the page's one line, in each host's block").toBe(6);
+    expect(mergeCsp(policy, data.page)).toBe(policy);
+    for (const host of HOSTS.filter((one) => one !== "none")) {
+      const lines = renderFor(host, data, options).split("\n");
+      expect(lines).toContain(`#   Content-Security-Policy: ${policy}`);
+      expect(
+        lines.findIndex((line) => !line.startsWith("#")),
+        host,
+      ).toBe(3);
+    }
+    expect(
+      renderFor("nginx", data, options).endsWith(`\n\n${toNginx(rulesFor(data, options))}`),
+    ).toBe(true);
+    expect(renderFor("none", data, options)).toBe("");
   });
 
   it("refuse a _headers line over the hosts' limit", () => {
@@ -444,7 +486,8 @@ describe("headers", () => {
 
   // nginx reads `$name` in a value as a variable and matches the decoded path; Caddy reads `{name}`
   // as a placeholder, and `\"` in a quoted token as a quote (nginx 1.30, Caddy 2.11; the
-  // `host-configs` check sends these through both).
+  // `host-configs` check sends these through both). Apache reads `%x` as a format and `${NAME}` as a
+  // variable.
   const valued = (value: string) => [{ pattern: "/x", detach: [], set: { "X-A": value } }];
 
   it("write a value nginx sends as it is, and a location it matches, or refuse them", () => {
@@ -463,7 +506,7 @@ describe("headers", () => {
       expect(() => toNginx([{ pattern, detach: [], set: {} }]), pattern).toThrow(error);
   });
 
-  // The rows the `host-configs` check serves through real nginx and Caddy (modules/dev/checks.nix):
+  // The rows the `host-configs` check serves through real nginx, Caddy and Apache (modules/dev/checks.nix):
   // each server must send each value as it is, under a base with a `%` escape.
   it("write the servers' rows as golden files", () => {
     const set = {
@@ -471,6 +514,7 @@ describe("headers", () => {
       "X-Quote": `q"q's`,
       "X-Mix": "'self'; #c t\tb",
       "X-Semi": "a; b, c # d",
+      "X-Percent": "100% %t",
     };
     const rules = rulesFor(
       { headers: 1, page: pageAdditions(), rules: [{ pattern: "lit/*", detach: [], set }] },
@@ -478,12 +522,23 @@ describe("headers", () => {
     );
     golden("literal/nginx.conf", toNginx(rules));
     golden("literal/Caddyfile", toCaddy(rules));
+    golden("literal/htaccess", toApache(rules));
     golden(
       "literal/expected",
       Object.entries(set)
         .map(([name, value]) => `${name}: ${value}\n`)
         .join(""),
     );
+  });
+
+  it("write a value Apache sends as it is, and a path it matches, or refuse them", () => {
+    expect(toApache(valued('a\\"b 5%'))).toContain('Header always set X-A "a\\\\\\\\\\"b 5%%"');
+    for (const value of [`\${HOME}`, "expr=%{HTTP_HOST}"])
+      expect(() => toApache(valued(value)), value).toThrow(/Apache cannot send X-A at \/x/);
+    for (const pattern of ["/it%27s/x", "/a%25b/*", "/a%2A/x"])
+      expect(() => toApache([{ pattern, detach: [], set: {} }]), pattern).toThrow(
+        /Apache cannot match/,
+      );
   });
 
   it("write a value Caddy sends as it is, or refuse it", () => {
@@ -637,6 +692,8 @@ describe("cdnAdditions", () => {
     expect(cdnAdditions({ cdn: ["https://cdn.example/npm/pkg@1.0.0"] })).toEqual({
       "script-src": ["https://cdn.example/npm/pkg@1.0.0/"],
       "connect-src": ["https://cdn.example/npm/pkg@1.0.0/"],
+      // The page draws images, whoever serves its scripts.
+      "img-src": pageAdditions()["img-src"],
     });
     const more = cdnAdditions({
       cdn: ["https://cdn.example/npm/"],
@@ -647,7 +704,10 @@ describe("cdnAdditions", () => {
     expect(more["frame-src"]).toEqual(["'self'"]);
     expect(more["style-src"]).toEqual(["https://cdn.example/npm/"]);
     expect(more["connect-src"]).toContain("wss://run.example/");
-    expect(JSON.stringify(more)).not.toMatch(/unsafe-eval|blob:/);
+    // What the CDN replaces apart, all that a served directory needs.
+    expect(Object.keys(more)).toEqual(expect.arrayContaining(Object.keys(pageAdditions())));
+    expect(JSON.stringify(more)).not.toContain("unsafe-eval");
+    expect(more["script-src"]).not.toContain("blob:");
   });
 
   it("refuses a source that would add another, or a directive", async () => {

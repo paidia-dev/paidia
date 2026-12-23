@@ -9,8 +9,17 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import type { DirectoryIndex } from "../packages/protocol/index.ts";
 import { FULL, openPage, serveFile, servePage } from "./sites.ts";
+
+/** The languages whose catalogues are among the paths a page asked for. */
+async function catalogues(page: Page, asked: readonly string[]): Promise<string[]> {
+  const index = (await (await page.request.get(`${FULL}/index.json`)).json()) as DirectoryIndex;
+  return Object.entries(index.messages ?? {})
+    .filter(([, { path }]) => asked.includes(`/${path}`))
+    .map(([tag]) => tag);
+}
 
 test("English by default, German from an ancestor's lang, fetched from the directory", async ({
   page,
@@ -34,8 +43,8 @@ test("English by default, German from an ancestor's lang, fetched from the direc
   expect(asked.filter((path) => path.includes("/l10n/"))).toEqual([
     expect.stringMatching(/^\/packages\/echo\.[0-9a-f]+\/l10n\/de\.json$/),
   ]);
-  expect(asked).toContain("/messages/de.js");
-  expect(asked).not.toContain("/messages/qaa.js");
+  // Each language of the page that has a catalogue, once: none for `qaa` or for English.
+  expect(await catalogues(page, asked)).toEqual(["ar-XB", "de", "en-XA"]);
   expect(violations, violations.join("\n")).toEqual([]);
 
   // The result of a run speaks German too.
@@ -165,7 +174,7 @@ test("a site's own words lie over the shipped catalogue, in a region of their la
   await expect(own.locator(".pg-run")).toHaveText(/^Los \(/);
   // The word of the directory's `--messages`, in the one file the page fetches.
   await expect(own.getByRole("tablist", { name: "Ergebnisse", exact: true })).toBeVisible();
-  expect(asked.filter((path) => path.startsWith("/messages/"))).toEqual(["/messages/de-AT.js"]);
+  expect(await catalogues(page, asked)).toEqual(["de-AT"]);
 });
 
 /** Every text and every name of the page that a reader sees or hears, but the code and what runs print. */

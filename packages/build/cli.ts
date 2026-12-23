@@ -10,13 +10,17 @@
  * table and the switches' flags: a tool set that holds one command's modules runs that command
  * (the kit's has no headers and no server, the playgrounds builder's no kit).
  */
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import type { KitOptions, RemoteOptions } from "../conformance/kit.ts";
 import type { Manifest, Policy, RemoteWorker } from "../protocol/index.ts";
 import type { Host, RenderOptions } from "../headers/index.ts";
+import type { ServeOptions } from "../serve/index.ts";
 import type { AllowableFenceAttribute } from "../data/fence.ts";
 import type { ImportMap } from "./inline-scripts.ts";
 import type { ModuleReport } from "./module-report.ts";
+import { count } from "./count.ts";
 import { type AnyTools, FRAME_TOOLS, flagsOf, TOOLS } from "../sandbox/node.ts";
 import type { SwitchValues } from "../sandbox/rules.ts";
 import {
@@ -503,18 +507,51 @@ const FRAMES = command({
   },
 });
 
+/** The options of `headers` that say how a directory is served. */
+const OF_DIRECTORY = ["base", "host", "json", ...Object.keys(RENDER_OPTIONS)];
+/** The options of `headers` that are a page's own policy, each with the one it goes with. */
+const OF_PAGE: Readonly<Record<string, string | undefined>> = {
+  cdn: undefined,
+  importmap: undefined,
+  "trusted-types": undefined,
+  connect: "cdn",
+  "served-frames": "cdn",
+  styles: "cdn",
+  network: "cdn",
+  from: "importmap",
+};
+
+/**
+ * Refuses options of `headers` that do not go together: they are security headers, so one that did
+ * nothing would leave a site with another policy than its author asked for.
+ */
+function fitting(dir: string | undefined, values: Readonly<Record<string, unknown>>): void {
+  for (const option of Object.keys(values)) {
+    if (option in OF_PAGE && dir !== undefined)
+      throw new UsageError(
+        `--${option} is about a page's own policy, not about the directory's header file: leave out ${dir}`,
+      );
+    const needs = OF_PAGE[option];
+    if (needs !== undefined && !(needs in values))
+      throw new UsageError(`--${option} needs --${needs}`);
+    if (OF_DIRECTORY.includes(option) && dir === undefined)
+      throw new UsageError(`--${option} needs a directory`);
+  }
+}
+
 const HEADERS = command({
   name: "headers",
   summary: "Prints the headers a playgrounds directory needs, or what a page adds to its policy.",
   args: [
-    "<dir> --base <base> --for <host>",
+    "<dir> --base <base> --host <host>",
+    "<dir> --base <base> --json",
     "--cdn <url>… [--importmap <url>] [--trusted-types]",
     "--importmap <url> [--trusted-types]",
     "--trusted-types",
   ],
   details: [
-    "With a directory: the header file for the directory served under `<base>` (D68), from its\n`headers.json`, on the standard output.",
-    "With --cdn: what a page that loads the elements and languages from a CDN adds to its policy\n(D88): `script-src` and `connect-src` for the CDN's prefixes, and what the flags below add.\nNever `'unsafe-eval'`.",
+    "With a directory: the header file for the directory served under `<base>` (D68), from its\n`headers.json`, on the standard output. The file begins with a comment: the policy that a page with a\nplayground needs, which the site's own headers send (docs/hosts.md). Every other form is about a\npage's own policy, and takes no directory.",
+    "With --cdn: what a page that loads the elements and languages from a CDN adds to its policy\n(D88): `script-src` and `connect-src` for the CDN's prefixes, `img-src` for the images a program\ndraws, and what the flags below add.\nNever `'unsafe-eval'`.",
     "With --importmap: the import map of a page that loads the elements from a CDN (D151), `<url>`\nthe core package's URL there: the `<script type=\"importmap\">` line, then its hash in\n`script-src`, alone or with the rest of a CDN page's additions.",
     "With --trusted-types: the two directives of a page that enforces Trusted Types (D122),\n`require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader`. A page's own\nscripts that use a sink add their policies by hand; an inline frame cannot run under them\n(serve the frames).",
   ].join("\n\n"),
@@ -524,11 +561,15 @@ const HEADERS = command({
       value: "<base>",
       description: "With a directory: the URL path the site serves it under.",
     },
-    for: {
+    host: {
       type: "string",
-      value: "cloudflare|netlify|nginx|caddy|json",
+      value: "cloudflare|netlify|nginx|caddy|apache",
+      description: "With a directory: the host whose file it is.",
+    },
+    json: {
+      type: "boolean",
       description:
-        "With a directory: the host's syntax; `json` is the path, name and value of each header, for a server framework's own settings.",
+        "With a directory: the path, name and value of each header as JSON, for a server framework's own settings.",
     },
     ...RENDER_OPTIONS,
     cdn: {
@@ -575,6 +616,7 @@ const HEADERS = command({
     },
   },
   async run({ positionals, values }, io) {
+    fitting(positionals[0], values);
     const { readFile } = await import("node:fs/promises");
     const { join } = await import("node:path");
     const headers = await import("../headers/index.ts");
@@ -594,17 +636,11 @@ const HEADERS = command({
         throw new UsageError(messageOf(error));
       }
     }
-    if (map !== undefined && positionals.length > 0)
-      throw new UsageError("--importmap is the page's: use it alone or with --cdn");
     const trusted = values["trusted-types"] ? headers.trustedTypesAdditions() : {};
     /** The policy's lines, after the map's element when there is one. */
     const page = (additions: Record<string, string[]>) =>
       map === undefined ? directives(additions) : `${map.element}\n${directives(additions)}`;
-    if (
-      values.cdn === undefined &&
-      (map !== undefined || values["trusted-types"]) &&
-      positionals.length === 0
-    ) {
+    if (values.cdn === undefined && (map !== undefined || values["trusted-types"])) {
       io.out(page({ ...(map === undefined ? {} : { "script-src": [map.hash] }), ...trusted }));
       return 0;
     }
@@ -631,26 +667,25 @@ const HEADERS = command({
       return 0;
     }
     const [dir] = positionals;
-    if (!dir || !values.base || !values.for)
-      throw new UsageError("headers needs a directory, --base and --for");
-    if (values["trusted-types"])
-      throw new UsageError("--trusted-types is the page's policy: use it alone or with --cdn");
-    const host = values.for as Host | "json";
-    if (host === "none") throw new UsageError("none sends no headers: there is nothing to render");
-    if (!(headers.FORMATS as readonly string[]).includes(host))
-      throw new UsageError(`unknown host ${values.for}`);
-    const render = renderOptions(values);
+    if (!dir || !values.base || (values.host === undefined) === !values.json)
+      throw new UsageError("headers needs a directory, --base, and --host or --json");
+    if (values.host === "none")
+      throw new UsageError("none sends no headers: there is nothing to render");
+    const host = headers.HOSTS.find((known) => known === values.host);
+    if (host === undefined && !values.json) throw new UsageError(`unknown host ${values.host}`);
+    const render = { base: values.base, ...renderOptions(values) };
     const data = headers.validateHeadersData(
       JSON.parse(await readFile(join(dir, "headers.json"), "utf8")),
     );
-    const rules = headers.rulesFor(data, { base: values.base, ...render });
-    io.out((host === "json" ? headers.toJson(rules) : headers.renderFor(host, rules)).trimEnd());
+    io.out(
+      (host === undefined
+        ? headers.toJson(headers.rulesFor(data, render))
+        : headers.renderFor(host, data, render)
+      ).trimEnd(),
+    );
     return 0;
   },
 });
-
-/** How many, with the noun in its number. */
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const PAGES = command({
   name: "pages",
@@ -772,19 +807,74 @@ const PAGES = command({
   },
 });
 
+/** Where `serve` listens: `--listen`, or `--port` on loopback. */
+function addressOf(
+  listen: string | undefined,
+  port: string | undefined,
+): { host: string; port: number } {
+  if (listen !== undefined && port !== undefined)
+    throw new UsageError("--listen and --port exclude each other");
+  const at = /^(\[[^[\]]+\]|[^[\]]+):(\d+)$/.exec(listen ?? `127.0.0.1:${port ?? 8080}`);
+  if (at === null || Number(at[2]) > 65535)
+    throw new UsageError(
+      listen === undefined
+        ? `--port takes a number up to 65535, not ${port}`
+        : `--listen takes <host>:<port>, not ${listen}`,
+    );
+  return { host: (at[1] as string).replace(/^\[(.*)\]$/, "$1"), port: Number(at[2]) };
+}
+
+/** The handler of a playgrounds directory; an error in words where the directory is none. */
+async function directoryHandler(dir: string, options: ServeOptions) {
+  const { stat } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { serveDirectory, toNodeHandler } = await import("../serve/index.ts");
+  if (!(await stat(join(dir, "index.json")).catch(() => undefined))?.isFile())
+    throw new Error(`${dir} is no playgrounds directory: it holds no index.json`);
+  return toNodeHandler(serveDirectory(dir, options));
+}
+
+/** Listens, and gives the address as a URL: the real port, and an IPv6 host in brackets. */
+async function listenOn(server: Server, host: string, port: number): Promise<string> {
+  const { EventEmitter } = await import("node:events");
+  server.listen(port, host);
+  try {
+    await EventEmitter.once(server, "listening");
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    const why =
+      code === "EADDRINUSE"
+        ? "another program listens there (choose another --port)"
+        : messageOf(error);
+    throw new Error(`cannot listen on ${host}:${port}: ${why}`);
+  }
+  const at = server.address() as AddressInfo;
+  return `http://${at.family === "IPv6" ? `[${at.address}]` : at.address}:${at.port}`;
+}
+
 const SERVE = command({
   name: "serve",
   summary: "Serves a playgrounds directory with its headers.",
   args: ["<dir>"],
   details:
-    "For a look at the directory on your machine. To try engines beside a site, `paidia-remote --site\n<dir>` of @paidia/remote serves both (docs/remote.md).",
+    "The directory is one that `paidia site` or Nix built. It is served to this machine alone, unless\n--listen names another address. To try engines beside a site, `paidia-remote --site <dir>` of\n@paidia/remote serves both (docs/remote.md).",
   options: {
     base: {
       type: "string",
       value: "<base>",
       description: "The URL path the directory is served under (default `/`).",
     },
-    port: { type: "string", value: "<n>", description: "The port (default 8080)." },
+    port: {
+      type: "string",
+      value: "<n>",
+      description: "The port on this machine (default 8080; 0 is any free one).",
+    },
+    listen: {
+      type: "string",
+      value: "<host:port>",
+      description:
+        "The address to listen on, in place of `127.0.0.1` and --port: `0.0.0.0:8080` is every network the machine is on.",
+    },
     "html-handling": {
       type: "string",
       value: "none|cloudflare",
@@ -793,7 +883,8 @@ const SERVE = command({
     },
     precompressed: {
       type: "boolean",
-      description: "Serve a `<file>.br` beside a file to a client that takes brotli.",
+      description:
+        "Serve the `<file>.br` or `<file>.gz` beside a file to a client that takes it (`paidia site --precompress`).",
     },
   },
   async run({ positionals, values }, io) {
@@ -802,19 +893,17 @@ const SERVE = command({
     const handling = values["html-handling"] ?? "none";
     if (handling !== "none" && handling !== "cloudflare")
       throw new UsageError(`unknown --html-handling ${handling}`);
-    const { serveDirectory, toNodeHandler } = await import("../serve/index.ts");
-    const handler = toNodeHandler(
-      serveDirectory(dir, {
-        ...(values.base === undefined ? {} : { base: values.base }),
-        htmlHandling: handling,
-        ...(values.precompressed ? { precompressed: true } : {}),
-      }),
-    );
+    const { host, port } = addressOf(values.listen, values.port);
+    const { normaliseBase } = await import("../headers/index.ts");
+    const base = normaliseBase(values.base ?? "/");
+    const handler = await directoryHandler(dir, {
+      base,
+      htmlHandling: handling,
+      ...(values.precompressed ? { precompressed: true } : {}),
+    });
     const { createServer } = await import("node:http");
     const server = createServer((request, response) => handler(request, response));
-    const port = Number(values.port ?? 8080);
-    await new Promise<void>((done) => server.listen(port, done));
-    io.out(`serving ${dir} on http://localhost:${port}${values.base ?? "/"}`);
+    io.out(`serving ${dir} on ${await listenOn(server, host, port)}${base}`);
     return 0;
   },
 });
@@ -834,7 +923,7 @@ const SITE = command({
     precompress: {
       type: "boolean",
       description:
-        "Write `<file>.br` beside each file a host would compress, and headers that serve them from nginx and Caddy.",
+        "Write `<file>.br` and `<file>.gz` beside each file a host would compress, and headers that serve them from nginx and Caddy.",
     },
     messages: {
       type: "string",
@@ -1012,7 +1101,7 @@ const VERIFY = command({
     },
     host: {
       type: "string",
-      value: "cloudflare|netlify|nginx|caddy|none",
+      value: "cloudflare|netlify|nginx|caddy|apache|none",
       description:
         "The host (default `cloudflare`); `none` sends no headers, so each page carries its policy in a meta element (D75).",
     },
@@ -1040,7 +1129,9 @@ const VERIFY = command({
     const findings = await verifySite(site, { base: values.base, host, ...online, ...render });
     io.out(report(findings));
     const failed = findings.filter((f) => !f.ok).length;
-    io.out(failed === 0 ? `\n${findings.length} checks passed` : `\n${failed} checks failed`);
+    io.out(
+      `\n${failed === 0 ? `${count(findings.length, "check")} passed` : `${count(failed, "check")} failed`}`,
+    );
     return failed === 0 ? 0 : 1;
   },
 });

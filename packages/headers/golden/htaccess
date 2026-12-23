@@ -1,0 +1,69 @@
+<If "%{REQUEST_URI} -strmatch '/paidia/frame/wasm/*'">
+    Header unset Cross-Origin-Embedder-Policy
+    Header always unset Cross-Origin-Embedder-Policy
+    Header unset Document-Isolation-Policy
+    Header always unset Document-Isolation-Policy
+    Header unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset Cross-Origin-Resource-Policy
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header unset Content-Security-Policy
+    Header always set Content-Security-Policy "default-src 'none'; script-src 'sha256-AAAA' blob: 'wasm-unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'"
+    Header unset Permissions-Policy
+    Header always set Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), compute-pressure=(), cross-origin-isolated=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()"
+    Header unset Cache-Control
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+</If>
+
+<If "%{REQUEST_URI} -strmatch '/paidia/frame/eval/*'">
+    Header unset Cross-Origin-Embedder-Policy
+    Header always unset Cross-Origin-Embedder-Policy
+    Header unset Document-Isolation-Policy
+    Header always unset Document-Isolation-Policy
+    Header unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset Cross-Origin-Resource-Policy
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header unset Content-Security-Policy
+    Header always set Content-Security-Policy "default-src 'none'; script-src 'sha256-AAAA' blob: 'wasm-unsafe-eval' 'unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors 'self'"
+    Header unset Permissions-Policy
+    Header always set Permissions-Policy "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), compute-pressure=(), cross-origin-isolated=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()"
+    Header unset Cache-Control
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+</If>
+
+<If "%{REQUEST_URI} -strmatch '/paidia/blobs/*'">
+    Header unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset Cross-Origin-Resource-Policy
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header unset Cache-Control
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+</If>
+
+<If "%{REQUEST_URI} -strmatch '/paidia/packages/*'">
+    Header unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset Cross-Origin-Resource-Policy
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header unset Cache-Control
+    Header always set Cache-Control "public, max-age=31536000, immutable"
+</If>
+
+<If "%{REQUEST_URI} == '/paidia/index.json'">
+    Header unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset Cross-Origin-Resource-Policy
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header unset Cache-Control
+    Header always set Cache-Control "public, max-age=0, must-revalidate"
+</If>
+
+<If "%{REQUEST_URI} -strmatch '/paidia/element/*'">
+    Header unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+    Header unset Cross-Origin-Resource-Policy
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header unset Cache-Control
+    Header always set Cache-Control "public, max-age=0, must-revalidate"
+</If>

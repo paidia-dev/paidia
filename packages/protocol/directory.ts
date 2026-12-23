@@ -95,7 +95,7 @@ export const indexPackage = object({
 export const directoryIndex = object({
   paidia: literal(2),
   version: optional(string()),
-  /** The directory of every worker file and part, `blobs/<sha256>.<ext>`. */
+  /** The directory of every worker file and part and of the catalogues, `blobs/<sha256>.<ext>`. */
   blobs: directoryPath,
   packages: array(indexPackage),
   /** The frame documents, by policy; `render` draws renderers' output. */
@@ -118,7 +118,7 @@ export const directoryIndex = object({
     }),
   ),
   /**
-   * The message catalogues (D81), by language tag: `messages/<tag>.js`, each an
+   * The message catalogues (D81), by language tag: `blobs/<sha256>.js`, each an
    * `export default` of one JSON object, with the sha256 of the file.
    */
   messages: optional(listedFiles),

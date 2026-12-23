@@ -19,7 +19,7 @@ graph. Any language can plug in through one interface.
 - **One engine per language per page,** shared by every playground on it.
 - **Any site.** A `<paidia-playground>` element for any page; wrappers for React, Preact, Vue,
   Svelte, Solid and Angular; an Astro integration; response headers for Cloudflare, Netlify,
-  nginx and Caddy, and a mode for hosts that send none, such as GitHub Pages.
+  nginx, Caddy and Apache, and a mode for hosts that send none, such as GitHub Pages.
 
 **Status:** before 1.0.0, tested in Chromium, Firefox and WebKit; nothing is published to npm
 yet.

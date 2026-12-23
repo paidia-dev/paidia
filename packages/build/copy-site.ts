@@ -4,12 +4,12 @@
  * integration and the Vite plugin both do at the end of a build.
  */
 import { appendFile, chmod, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   type Host,
   type RenderOptions,
   renderFor,
-  rulesFor,
+  SERVER_FILES,
   validateHeadersData,
 } from "../headers/index.ts";
 
@@ -40,10 +40,11 @@ export async function copyInto(
   const { host = "cloudflare", ...options } = render;
   if (!headers || host === "none") return;
   const data = validateHeadersData(JSON.parse(await readFile(join(from, "headers.json"), "utf8")));
-  const text = renderFor(host, rulesFor(data, { ...options, base: options.base ?? base }));
-  if (host === "nginx" || host === "caddy") {
-    await mkdir(join(target, "headers"), { recursive: true });
-    await writeFile(join(target, "headers", host === "nginx" ? "nginx.conf" : "Caddyfile"), text);
+  const text = renderFor(host, data, { ...options, base: options.base ?? base });
+  const own = SERVER_FILES[host];
+  if (own !== undefined) {
+    await mkdir(dirname(join(target, own)), { recursive: true });
+    await writeFile(join(target, own), text);
     return;
   }
   const file = join(site, "_headers");

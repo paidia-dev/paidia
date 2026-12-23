@@ -44,8 +44,8 @@ The npm package `@paidia/core` holds the elements twice, and a page uses one of 
 </paidia-playground>
 ```
 
-The elements need no build step and no framework. Your pages' CSP needs `frame-src 'self'` and
-`connect-src 'self'`; [hosts.md](hosts.md) has each host's recipe for the headers.
+The elements need no build step and no framework. [hosts.md](hosts.md) has the policy your pages
+need ([one line](hosts.md#the-pages-policy)) and each host's recipe for the headers.
 
 - **Never load `dist/` from a CDN.** It has no table of hashes, so nothing checks its files, and a browser
   cannot find the packages it imports by name. `cdn/` holds everything, and the loader checks each
@@ -94,7 +94,7 @@ others. The script holds the SHA-384 of every module, so one `integrity` pins th
 changed byte anywhere runs nothing. Under a strict page policy, `paidia headers --importmap … --cdn …`
 prints the map and the lines to add, the map's hash among them; the sandbox frame is made inline. A page that serves copies
 (`paidia frames`) loads the elements with `defineFrom()` and calls `configure({ frames })`, see
-[hosts.md](hosts.md#files-from-a-cdn). The script's `data-*` are read only from its one tag in `<head>`. The same loader is `defineFrom(base, { integrity })`
+[below](#files-from-a-cdn). The script's `data-*` are read only from its one tag in `<head>`. The same loader is `defineFrom(base, { integrity })`
 of `@paidia/core/loader`, with the same import map:
 
 ```js
@@ -470,13 +470,134 @@ script URLs), and never a `default` policy; `paidia headers --trusted-types` pri
 directives. A site whose own framework writes strings to `innerHTML` cannot enforce Trusted
 Types without a `default` policy of its own, which Paidia does not make for it. An inline frame
 cannot run under them: serve the frame documents ([sandbox.md](sandbox.md#trusted-types),
-[hosts.md](hosts.md#enforcing-trusted-types)).
+[below](#enforcing-trusted-types)).
 
 **Engines on a remote.** A package's workers can run on a remote the site operates instead of in
 the reader's browser (D71). A site names its remotes in `configure({ remotes })` and a
 playground chooses one with `remote="name"` (never a URL); the reader agrees before their code is
 sent, and a playground the page marks `autorun` sends its own text without asking
 ([sandbox.md](sandbox.md#running-on-a-remote), [remote.md](remote.md)).
+
+## Files from a CDN
+
+A page with no build adds an import map and one script
+([above](#from-a-cdn-with-no-build)). The files come from a CDN that mirrors npm, from
+the package's `cdn/mapped/`; each is checked by hash.
+
+**The import map.** The modules of `cdn/mapped/` import each other by a bare specifier,
+`@paidia/core/cdn/mapped/<file>`, and the page's import map resolves it to the package's address on
+the CDN:
+
+```html
+<script type="importmap">{"imports":{"@paidia/core/":"https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/"}}</script>
+```
+
+Put it in `<head>`, before the first module script. The loader (`embed.js`, `defineFrom()`) loads
+each module as a script with its `integrity` from the pinned table, imports before importers, so a
+module's imports are the checked modules whatever address a CDN answered it from: a redirect runs
+no other bytes. Without the map, or with a map that sends the prefix or a file elsewhere (a scope
+for it included), the loader refuses and names the line to add. `cdn/element/` imports by relative
+specifiers, for a page that serves the files from its own origin; the loader refuses its table.
+
+**Never preload or import a chunk URL yourself.** The browser keeps one module per URL and
+answers a later request for it without looking at its hash, so a chunk loaded first by a
+`<link rel="modulepreload">` or an `import()` of the page's would run unchecked. The loader
+refuses to start when it finds a `modulepreload` of a listed chunk that lacks the table's
+hash, and writes no preload itself. With a loader on the page, a lazy import of a URL that
+no chunk table lists is refused unless it is on the page's own origin. `defineFrom()` loads from
+the directory `chunks.json` came from after redirects, and the map must name that directory.
+
+What the page's policy needs:
+
+```sh
+paidia headers --importmap https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ \
+  --cdn https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ \
+  --cdn https://cdn.jsdelivr.net/npm/@scope/language@1.0.0/
+```
+
+prints the import map in one spelling, then the lines the page's policy adds: `script-src` (with the
+map's `'sha256-…'`: an inline map is an inline script) and `connect-src` for those prefixes, and
+`img-src blob:` for the images a program draws (`connect-src` for `chunks.json` and the languages' files; `--connect` replaces the prefixes in it: give them again with `wss://…`
+for a remote the site operates; `--styles` for a theme preset linked from the CDN,
+`--served-frames` for `frame-src 'self'`). Copy the map as printed: another spelling has another
+hash. It never holds `'unsafe-eval'` or `'wasm-unsafe-eval'`, a `blob:` for scripts, or `worker-src`. Under host mode
+`none` put the same in a `<meta>` first in `<head>`.
+
+A page with an import map of its own adds the `@paidia/core/` entry to that map, not a second map
+(Firefox before 162 and Safari before 18.4 take only the first), and lists the `'sha256-…'` of the
+merged text in `script-src`.
+
+**`Integrity-Policy`** (a response header that blocks scripts loaded without integrity metadata)
+is neither needed nor sent: the map closes the redirect case on every host, with headers or none. A
+site may send it for its own scripts. Safari 26 blocks a module the import map resolves under it,
+even one the map gives `integrity` (WebKit bug 326340, read 2026-12-17).
+
+### Enforcing Trusted Types
+
+```sh
+paidia headers --trusted-types
+paidia headers --cdn https://cdn.jsdelivr.net/npm/@paidia/core@1.0.0/ --trusted-types
+```
+
+adds `require-trusted-types-for 'script'` and `trusted-types paidia paidia-loader` to the page's
+policy (the second form with the CDN's lines). Every other script on the page must then pass
+typed values to the DOM's sinks, or list its own policy after `paidia-loader`. An inline frame
+inherits the page's policy and its worker cannot start under it: serve the frames
+(`--served-frames`, `paidia frames`, `configure({ frames })`). The frame documents keep their own
+policy, which the directory's headers set; nothing there changes. See
+[sandbox.md](sandbox.md#trusted-types).
+
+A page that lists origins for its programs (`sandbox.network`, [sandbox.md](sandbox.md#the-sandbox-setting)) adds them to the
+frames' `connect-src`. If the site serves the frames, `paidia site --network <origin>` writes
+frames for the list under `frame/network/<kind>/` (the default's stay, for code from links),
+with header rules `network/wasm`, `network/eval` and `network/plain`; `paidia verify` checks
+that each carries exactly the recorded list and no `*`. If a CDN serves them, pass the list to
+`paidia headers --cdn … --network <origin>` and make the inline frames from it. `paidia frames
+<dir> --network <origin>` writes just the documents.
+
+**The sandbox frame.** No CDN can be relied on to serve a frame document: jsDelivr serves `.html`
+as `text/plain`, and a CDN may add a policy that forbids scripts. So `configure({ frames })`
+chooses (`data-frames` on the embed's script takes `inline` or `auto` only):
+
+| `frames` | The frame document | Works when |
+|---|---|---|
+| `"inline"` | `srcdoc` of `<iframe sandbox="allow-scripts">`, its text fetched from the CDN with its hash | the page's policy does not restrict scripts or `default-src`: an inline frame inherits it |
+| a URL | `<url><policy>/<hash>.html`: a copy that the site serves (`paidia frames <dir>`) or a frame host serves as `text/html`; set by the site's own script, never an attribute (with no build: `defineFrom()`, then `configure({ frames })`) | always; the page's policy adds `frame-src 'self'` (or the host) |
+| `"auto"` (default) | the URL form when the elements' own directory is on the page's own origin, else inline; with no pinned text, the error `frame-blocked` | |
+
+The frame documents are always the elements' own: those of the default base (the built directory
+beside the elements, `configure({ base })` or the first of `sources`), the copies `frames` names,
+or the text `embed.js` and `defineFrom()` pin. They and the elements are of one release: a base built
+by another is not supported, and the page does not compare the two. A language package's
+`index.json` never chooses them, so a package from a third party, or from a `base` attribute, runs
+in your frames. A page never opens a frame document from another origin by URL unless `frames` names
+that host: it cannot check it, since a fetch and the frame's own request are two requests.
+
+**The embed's own tag.** `embed.js` reads its `data-*` only when exactly one script in the
+document loads it and that script is in `<head>`. A second tag that loads it, or its tag in
+`<body>`, configures nothing and logs why: content placed in a page (Markdown, a comment) can add
+a tag to the body, never to the head. `data-sources` resolve against the page's address, never a
+`<base>` element's.
+
+A frame is never assumed to work inline: it must say `listening` within two seconds, else it is
+removed and the error `frame-policy` names the two fixes and prints this command. `about:srcdoc`
+is not blocked by `frame-src`. A frame document opened as a page does nothing: it runs only with
+an opaque origin and a parent. A renderer runs in a frame nested in the renderer frame, whose own
+policy refuses every navigation of it (a `location` a package's renderer sets, a meta refresh or a
+link the reader clicks in `text/html`, at the default and for foreign code alike), so it reaches no
+host whatever the page's policy; the page also removes a renderer frame that loads a second
+document. The page's `frame-src` (or `child-src` or `default-src`) is a second guard for every
+frame on it: keep it.
+
+Frame documents are also sent with a `Permissions-Policy` that denies each browser feature it
+names (`DENY_ALL_FEATURES` in `packages/headers/index.ts`; docs/sandbox.md, docs/plan.md D105);
+a host with no headers does without it. The frame reports its own policy in `listening`, and a frame whose policy is not the page's expectation is refused
+(`sandbox-mismatch`). What the sandbox holds, and the setting, is in [sandbox.md](sandbox.md).
+
+`paidia site <out> node_modules/@scope/language …` builds a playgrounds directory from npm
+language packages (a package's `cdn/` is a one-package built directory; `lib.mkLanguageNpm`
+makes it) with the framework's frames and elements; `paidia frames <dir>` copies the frame
+documents alone.
 
 ## Content and configuration
 
@@ -657,11 +778,10 @@ print(0)
 ## Server frameworks and headers
 
 The sandbox frames need headers of their own, on their paths. A site on a host with a file
-format uses `paidia headers <dir> --base /paidia/ --for cloudflare|netlify|nginx|caddy`
-([hosts.md](hosts.md)). A framework that sets headers in code takes the same rules as data:
+format uses `paidia headers <dir> --base /paidia/ --host <host>` ([hosts.md](hosts.md)). A framework that sets headers in code takes the same rules as data:
 
 ```sh
-paidia headers dist/paidia --base /paidia/ --for json > config/paidia-headers.json
+paidia headers dist/paidia --base /paidia/ --json > config/paidia-headers.json
 ```
 
 The file is a list of `{ "path", "name", "value" }`: a `path` is exact, or ends in `*`

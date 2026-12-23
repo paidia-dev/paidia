@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { chmod, mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { validateHeadersData } from "../headers/index.ts";
+import { MODULES } from "../element/modules.ts";
+import { patternMatches, SERVER_FILES, validateHeadersData } from "../headers/index.ts";
 import { blobName, type DirectoryIndex, type Manifest, validateIndex } from "../protocol/index.ts";
 import { echoDirectory, echoPackage, fakeFrames } from "./fixtures.ts";
 import { materialize } from "./blobs.ts";
+import { hasFixedName } from "./fixed-names.ts";
 import { assembleSite } from "./site.ts";
 
 const read = (path: string) => readFile(path, "utf8");
@@ -57,6 +59,59 @@ describe("a playgrounds directory", () => {
     expect(await read(join(based, "headers", "_headers"))).toContain("/chat/paidia/frame/wasm/*\n");
   });
 
+  it("gives every directory a header rule, and names by its content all that index.json names", async () => {
+    const element = await mkdtemp(join(tmpdir(), "element-"));
+    const chunk = "define-Ab_-01xY.js";
+    for (const name of ["define.js", chunk, "playground.css"])
+      await writeFile(join(element, name), "a".repeat(400));
+    const embedPage = join(element, "playground.css");
+    const dir = await echoDirectory({ element, embedPage, base: "/p/", precompress: true });
+    const data = validateHeadersData(JSON.parse(await readFile(join(dir, "headers.json"), "utf8")));
+    const names = (await readdir(dir, { recursive: true, withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
+    const unruled = names.filter(
+      (name) => !data.rules.some(({ pattern }) => patternMatches(pattern, name)),
+    );
+    // What a deploy and an operator read, no page.
+    const own = /^(?:headers\/.*|(?:headers\.json|fixed-names\.txt|index\.json)(?:\.(?:br|gz))?)$/;
+    expect(unruled.filter((name) => !own.test(name))).toEqual([]);
+
+    const index = JSON.parse(await readFile(join(dir, "index.json"), "utf8")) as DirectoryIndex;
+    const named = [
+      ...Object.values(index.frames),
+      ...Object.values(index.messages ?? {}).map(({ path }) => path),
+      ...index.packages.map(({ path }) => `${path}manifest.json`),
+    ];
+    expect(named.length).toBeGreaterThan(30);
+    expect(named.filter(hasFixedName)).toEqual([]);
+
+    // The list a deploy reads: each file with a fixed name, itself too, the header files that
+    // `paidia headers` may write later, and no other.
+    const fixed = (await readFile(join(dir, "fixed-names.txt"), "utf8")).trimEnd().split("\n");
+    expect(fixed).toEqual(
+      [...new Set([...names, ...Object.values(SERVER_FILES)])]
+        .filter(hasFixedName)
+        .map((name) => `/${name}`)
+        .sort(),
+    );
+    expect(fixed).toEqual(
+      expect.arrayContaining([
+        "/index.json",
+        "/index.json.gz",
+        "/element/define.js",
+        "/embed/page.js",
+      ]),
+    );
+    expect(fixed.some((name) => name.includes(chunk))).toBe(false);
+  });
+
+  it("takes no file of the elements that has a name of its own for a hashed one", () => {
+    const files = Object.values(MODULES).flatMap((row) => ("file" in row ? [row.file] : []));
+    expect(files.length).toBeGreaterThan(8);
+    expect(files.filter((file) => !hasFixedName(`element/${file}`))).toEqual([]);
+  });
+
   it("refuses a package whose file is not the one its manifest lists", async () => {
     const pkg = await echoPackage();
     await writeFile(join(pkg, "server.js"), "// changed");
@@ -74,7 +129,7 @@ describe("a playgrounds directory", () => {
     const out = await mkdtemp(join(tmpdir(), "two-"));
     await assembleSite({ out, frames: await fakeFrames(), packages: [one, two] });
     const blobs = await readdir(join(out, "blobs"));
-    expect(blobs).toHaveLength(3);
+    expect(blobs.sort()).toEqual((await readdir(join(await echoDirectory(), "blobs"))).sort());
   });
 });
 

@@ -29,7 +29,7 @@ checks their hashes and hands them to the sandbox frame.
 
 In a built directory (docs/plan.md D68) the worker files are not under the package's path: each
 is `blobs/<sha256>.<ext>` beside `index.json`, named by the hash of the stored bytes (a part by
-its own), and the host fetches it from there. `index.json` lists the packages, `frames` and
+its own; a `.mjs` file ends in `.js`, whose type every server knows), and the host fetches it from there. `index.json` lists the packages, `frames` and
 `blobs`; a package's path holds the manifest, grammar and examples. Every path in it is
 relative and stays inside its directory (no scheme, no leading `/`, no `.` or `..` segment): a
 host refuses an index with another (D51). A host opens only its own elements' frame documents,
@@ -49,7 +49,7 @@ A host may show a size before it has the manifest; one built before `roles` has 
 
 `index.json` may also list `messages`, the catalogues of the host's own words (docs/plan.md D81;
 not part of a package): an object from a language tag (`de`, `pt-BR`) to `{ path, hash }`, where
-`path` is relative to `index.json` (`messages/de.js`) and `hash` the sha256 of that file. The
+`path` is relative to `index.json` (`blobs/<sha256>.js`) and `hash` the sha256 of that file. The
 file is `export default` followed by one JSON object and `;`: a flat record from a key to a
 text, with `$lang` its language and optionally `@name` and `@dir` (`Messages` in `packages/data/messages.ts`; a key it lacks is
 English). The host reads the file as text, checks the hash, parses the JSON and never runs it.

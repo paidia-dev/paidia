@@ -35,18 +35,17 @@ data, which hold no base, so one build serves anywhere. The headers for a host c
 `paidia` command, for where the directory is served:
 
 ```sh
-paidia headers result --base /paidia/ --for cloudflare   # or netlify, nginx, caddy
-paidia verify site --base /paidia/ --host cloudflare     # a built site, as the host serves it
-paidia verify site --base /paidia/ --host none           # a host that sends no headers
-paidia serve result --base /paidia/                      # the directory with its headers
+paidia headers result --base /paidia/ --host cloudflare   # or netlify, nginx, caddy, apache
+paidia verify site --base /paidia/ --host cloudflare      # a built site, as the host serves it
+paidia verify site --base /paidia/ --host none            # a host that sends no headers
+paidia serve result --base /paidia/                       # the directory with its headers, on this machine
 ```
 
 Set `base` (and `host`) to have the directory carry `headers/` for that place, and set `site`
 to a built site to get `checks.playgrounds-site`, which runs `verify` on it
 (`lib.checkSite pkgs { site; base; host; }` without flake-parts). With `precompress = true`, each
-file a host would compress gets a brotli `<file>.br`, and the nginx (with ngx_brotli) and Caddy
-headers serve them. [hosts.md](hosts.md) has each host's recipe. Your pages' CSP needs `frame-src
-'self'` and `connect-src 'self'`. Without flake-parts, call
+file a host would compress gets a `<file>.br` and a `<file>.gz`, and the nginx and Caddy headers
+serve them. [hosts.md](hosts.md) has each host's recipe and the policy your pages need. Without flake-parts, call
 `inputs.paidia.lib.mkPlaygrounds pkgs { packages = [ … ]; }`.
 
 The flake keeps a consumer's lock small: its own inputs are `nixpkgs` and `flake-parts`, so a
@@ -65,7 +64,7 @@ documents and elements:
 paidia site dist/paidia --base /paidia/ <package>…
 ```
 
-The directory holds every shipped message catalogue. `--precompress` writes the brotli files,
+The directory holds every shipped message catalogue. `--precompress` writes the compressed files,
 `--messages <dir>` lays the site's own texts over them ([styling.md](styling.md#your-own-labels)),
 `--titles <dir>` its own titles over the packages' ([styling.md](styling.md#titles-of-tabs-options-and-examples)), and
 `--network`, `--renderers`, `--autorun`, `--markup`, `--threads` and `--canvas` build for a sandbox other than the default
@@ -145,8 +144,8 @@ export default { plugins: [paidia({ dir: "./public-playgrounds" })] };
 | `dir` | the built playgrounds directory | required |
 | `sandbox` | the sandbox the site expects: `network`, `renderers`, `autorun`, `markup`, `threads` and `canvas`, the values the directory was built for (`mkPlaygrounds { sandbox }`, or the flags of `paidia site`); a difference or any other key fails the build ([sandbox.md](sandbox.md#the-sandbox-setting)) | none |
 | `base` | where the site serves the directory, below Vite's own `base` | `/paidia/` |
-| `headers` | render the header rules for the site: `_headers`, or nginx's and Caddy's file | `true` |
-| `host` | the host that serves the site: `cloudflare`, `netlify`, `nginx`, `caddy` or `none` ([hosts.md](hosts.md)) | `cloudflare` |
+| `headers` | render the header rules for the site: `_headers`, or the file of nginx, Caddy or Apache | `true` |
+| `host` | the host that serves the site: `cloudflare`, `netlify`, `nginx`, `caddy`, `apache` or `none` ([hosts.md](hosts.md)) | `cloudflare` |
 | `frameAncestors` | who may frame the frame documents, as a CSP `frame-ancestors` source list; a directory with the framed embed's page (`embed/`) adds the page's ancestors to every frame document: `*`, which overrides this, as the integration has no `--embed-ancestors` ([framed-embed.md](framed-embed.md#headers)) | `'self'` |
 | `xFrameOptions` | `detach` removes `X-Frame-Options` from the frame documents, for a page on another origin; `keep` leaves it | `keep` |
 

@@ -602,7 +602,7 @@ Each work package adds its rows here as it lands: a `sed` line a site or a langu
 | `pg.follow(output)` (a view keeps an output current) | `pg.shown(output)`; `follow` is the feature for `follow: "cursor"` alone (D159) | none |
 | `el.followDelay = "100"`, `el.runTimeout = "5000"` (a string, written to the attribute) | a number (`el.followDelay = 100`), or the attribute; anything else is a `TypeError`. `follow-delay=""` is absent, no longer 0 (D159) | none |
 | `.pg-note`, the class of the toolbar's note, in a sheet added with `addStyleSheet` | `.pg-toolbar-note`; `::part(note)` is unchanged, and `pg-note` is a note's box in the code alone (D159) | none: rename the selector |
-| a `headers.json` rule whose pattern holds `:name`, `%` or a `*` before its end, or matches a path another matches, a header name other than letters, digits and `-`, a value other than printable ASCII and tabs, a frame's or embed page's rule elsewhere than the build puts it, with no `Content-Security-Policy` or with `frame-ancestors`, or a `page` other than the build's, read by `paidia headers`, `serve`, `verify` or an integration; `--for nginx` with a value holding `$`, `--for caddy` with `{`, `}` or a backslash before a quote or at the end | refused, naming the rule and the field, or the header and the path: `headers.json` holds what the build writes (D75) | none for a directory the build wrote |
+| a `headers.json` rule whose pattern holds `:name`, `%` or a `*` before its end, or matches a path another matches, a header name other than letters, digits and `-`, a value other than printable ASCII and tabs, a frame's or embed page's rule elsewhere than the build puts it, with no `Content-Security-Policy` or with `frame-ancestors`, or a `page` other than the build's, read by `paidia headers`, `serve`, `verify` or an integration; `--host nginx` with a value holding `$`, `--host caddy` with `{`, `}` or a backslash before a quote or at the end | refused, naming the rule and the field, or the header and the path: `headers.json` holds what the build writes (D75) | none for a directory the build wrote |
 | `INPUT_TEXT_MAX` of `@paidia/protocol/internal` | `MAX_INPUT_TEXT_LENGTH`, also in `@paidia/protocol` (D163) | `sed -i 's/\bINPUT_TEXT_MAX\b/MAX_INPUT_TEXT_LENGTH/g'` |
 | `INPUT_PROMPT_MAX` of `@paidia/protocol/internal` | `MAX_INPUT_PROMPT_LENGTH`, also in `@paidia/protocol` (D163) | `sed -i 's/\bINPUT_PROMPT_MAX\b/MAX_INPUT_PROMPT_LENGTH/g'` |
 | `VENDOR_KIND_MAX` of `@paidia/protocol/internal` | `MAX_VENDOR_KIND_LENGTH`, also in `@paidia/protocol` (D163) | `sed -i 's/\bVENDOR_KIND_MAX\b/MAX_VENDOR_KIND_LENGTH/g'` |
@@ -673,6 +673,22 @@ el.addEventListener("playground-items", ({ detail }) => {
 | no build ran a playground without `precompute`; the Astro integration built a site with a broken one | `paidia pages` and the Astro integration run every playground, and one that ends with an error fails the build | none: write `fails` in the fence of one that is meant to fail and `untested` in one that is not to be run (`data-build="fails"`, `data-build="untested"` in HTML), or turn the step off (`--only notes,outputs`; `runs: false` in Astro) |
 | a catalogue of the site's own took the place of the shipped one of its tag, by `configure({ messages })`, `registerLocale()` or `paidia site --messages`, and a second one the place of the first: a key it lacked was English | it lies over it, key by key (D204): a key it lacks is the shipped translation, or the first one's | none; copies of the shipped texts may go: `{ ...de, run: "Los" }` is `{ run: "Los" }` |
 | an `en.json` among the files of `--messages` was written and never read | an error when it says other words than the built-in ones | give them with `configure({ messages: { en: { … } } })` |
+
+## How a host serves the built directory (D68)
+
+| Before | Now | `sed` |
+|---|---|---|
+| `paidia headers <dir> --base <base> --for <host>` | `--host <host>`, as `paidia verify` (D68) | `sed -i -E '/paidia headers/s/--for (cloudflare\|netlify\|nginx\|caddy)/--host \1/'` |
+| `paidia headers … --for json`; `FORMATS` of `@paidia/core/headers` | `paidia headers … --json`; `HOSTS`, the hosts alone | `sed -i '/paidia headers/s/--for json/--json/'` |
+| `paidia headers` ignored an option that did nothing in the form given (`--styles` with a directory, `--base` with `--cdn`) | an error that names the option | none: leave the option out |
+| `renderFor(host, rules)` of `@paidia/core/headers` | `renderFor(host, data, options)`: it renders the rules of `headers.json` itself and puts the policy a page needs before them; `toHeadersFile`, `toNginx`, `toCaddy` and `toApache` take rules | none: `renderFor(host, rulesFor(data, options))` is `renderFor(host, data, options)` |
+| a rendered `headers/nginx.conf` or `headers/Caddyfile` held the rules alone | it begins with the page's policy as a comment, so `paidia verify` finds a file of the version before other than it should be | none: render it again |
+| `mergeCsp` took the last of two equal directives, compared names by case, limited scripts, images and connections that the policy left open, and wrote a `frame-src` over a `child-src` | it reads a policy as a browser does, and adds a limit only for frames; a comma (two policies) is a `TypeError` | none |
+| `paidia serve <dir>` listened on every network | on `127.0.0.1` alone | `--listen 0.0.0.0:8080` where other machines are to reach it |
+| `serveDirectory` served a directory whose `headers.json` it could not read, without its headers, and failed at each request for one it refused | it throws at the call, for a missing directory too; a directory without the file has no rules | none |
+| message catalogues at `messages/<tag>.js` of a built directory | `blobs/<sha256>.js`, where `index.json` says; a script that copies `messages/` leaves that out | none |
+| a blob of a `.mjs` file at `blobs/<sha256>.mjs` | `blobs/<sha256>.js`, a name every server knows the type of | none: build the directory again, and the npm language packages it takes |
+| the nginx rules of a precompressed directory held `brotli_static on;`, which a plain nginx refuses | they send the `.gz` with `gzip_static on;` | none: with ngx_brotli, put `brotli_static on;` in the `server` block |
 
 ## What an operator writes and reads (D142)
 

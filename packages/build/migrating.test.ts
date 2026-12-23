@@ -278,6 +278,15 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
         "nix build paidia#npm-core --out-link .paidia-core",
       ],
     ],
+  "sed -i -E '/paidia headers/s/--for (cloudflare|netlify|nginx|caddy)/--host \\1/'": [
+    [
+      "paidia headers dist --base /p/ --for nginx > conf",
+      "paidia headers dist --base /p/ --host nginx > conf",
+    ],
+  ],
+  "sed -i '/paidia headers/s/--for json/--json/'": [
+    ["paidia headers dist --base /p/ --for json", "paidia headers dist --base /p/ --json"],
+  ],
   'sed -i \'s#"paidia": "#"@paidia/core": "#\' package.json': [
     ['"paidia": "file:.paidia-core",', '"@paidia/core": "file:.paidia-core",'],
   ],

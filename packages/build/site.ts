@@ -5,9 +5,9 @@
  * so one build serves under any path.
  *
  *   index.json                   version 2 (protocol/directory.ts): packages, frames, blobs
- *   messages/<tag>.js            a message catalogue (D81, D103): each the framework ships, with the
- *                                site's own texts over it (D204); listed in index.json with its hash
- *   blobs/<sha256>.<ext>         every worker file and part, once, immutable
+ *   blobs/<sha256>.<ext>         every worker file and part, once, immutable; and each message
+ *                                catalogue (D81, D103), `.js`: those the framework ships, with the
+ *                                site's own texts over them (D204), listed in index.json by tag
  *   packages/<id>.<hash>/…       each package without its worker files: manifest,
  *                                grammar, renderers, examples (named by the manifest's hash)
  *   packages/titles/<id>/<tag>.<hash>.json   a package's titles in a language with the site's own
@@ -17,14 +17,16 @@
  *   element/…                    from packages/element/build.ts
  *   embed/index.html, page.js    the framed embed's page (D101), only with `embedPage`
  *   headers.json                 the rules as data (packages/headers)
- *   headers/_headers, nginx.conf, Caddyfile   only when a base is given
+ *   headers/_headers, nginx.conf, Caddyfile, htaccess   only when a base is given
+ *   fixed-names.txt              the files whose name stays when their content changes, which a
+ *                                deploy copies last (fixed-names.ts)
  *
  * A file two packages or variants share is one blob, and a changed example
  * moves only its package's directory, not the engine's files.
  *
  * Every id and alias names one package. With `precompress`, each file a
- * host would compress gets a brotli sibling `<file>.br`, for a server that
- * serves precompressed files (Caddy's `precompressed br`, nginx's
+ * host would compress gets two siblings, `<file>.br` (brotli) and `<file>.gz`, for a server that
+ * serves precompressed files (Caddy's `precompressed`, nginx's `gzip_static` and
  * `brotli_static`); the headers enable that for Caddy and nginx.
  *
  * A package may also come from npm (D88): a directory with `cdn/index.json` (a language's
@@ -49,16 +51,14 @@ import { chmod, copyFile, cp, mkdir, readdir, readFile, stat, writeFile } from "
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { brotliCompress, constants } from "node:zlib";
+import { brotliCompress, constants, gzip } from "node:zlib";
 import {
+  headerFiles,
   headersData,
   mergeCsp,
   normaliseBase,
   pageAdditions,
-  rulesFor,
-  toCaddy,
-  toHeadersFile,
-  toNginx,
+  renderFor,
   trustedTypesAdditions,
 } from "../headers/index.ts";
 import { buildForPackages, buildSwitches, notesOn, recordOf } from "../sandbox/node.ts";
@@ -80,6 +80,7 @@ import {
   validateIndex,
   variantsAt,
 } from "../protocol/index.ts";
+import { writeFixedNames } from "./fixed-names.ts";
 import { listedTags } from "./listed-tags.ts";
 import { writeTitles } from "./titles.ts";
 
@@ -91,7 +92,7 @@ export interface DirectoryOptions {
   frames: string;
   element?: string;
   packages: string[];
-  /** Write `<file>.br` beside each file a host would compress. */
+  /** Write `<file>.br` and `<file>.gz` beside each file a host would compress. */
   precompress?: boolean;
   /** The framework's version, for `index.json`. */
   version?: string;
@@ -135,7 +136,7 @@ export interface SiteOptions extends DirectoryOptions, SwitchOptions {}
  */
 const COMPRESSIBLE = /\.(js|mjs|json|wasm|html|css|svg|txt|map)(\.part\d+)?$/i;
 
-const brotli = promisify(brotliCompress);
+const [brotli, gzipped] = [promisify(brotliCompress), promisify(gzip)];
 
 /** Every file under `dir`, as paths relative to it. */
 async function files(dir: string): Promise<string[]> {
@@ -143,7 +144,10 @@ async function files(dir: string): Promise<string[]> {
   return entries.filter((e) => e.isFile()).map((e) => relative(dir, join(e.parentPath, e.name)));
 }
 
-/** Writes `<file>.br` beside each compressible file under `dir`, when brotli shrinks it. */
+/**
+ * Writes `<file>.br` and `<file>.gz` beside each compressible file under `dir`, each where it is
+ * smaller; the files that got one.
+ */
 export async function precompress(dir: string): Promise<string[]> {
   const written: string[] = [];
   const todo = (await files(dir)).filter((f) => COMPRESSIBLE.test(f));
@@ -157,17 +161,20 @@ export async function precompress(dir: string): Promise<string[]> {
     const file = todo.shift();
     if (file === undefined) return;
     const bytes = await readFile(join(dir, file));
-    const compressed = await brotli(bytes, {
-      params: {
-        [constants.BROTLI_PARAM_QUALITY]: 11,
-        [constants.BROTLI_PARAM_LGWIN]: 24,
-        [constants.BROTLI_PARAM_SIZE_HINT]: bytes.byteLength,
-      },
-    });
-    if (compressed.byteLength < bytes.byteLength) {
-      await writeFile(join(dir, `${file}.br`), compressed);
-      written.push(file);
-    }
+    const siblings = {
+      br: await brotli(bytes, {
+        params: {
+          [constants.BROTLI_PARAM_QUALITY]: 11,
+          [constants.BROTLI_PARAM_LGWIN]: 24,
+          [constants.BROTLI_PARAM_SIZE_HINT]: bytes.byteLength,
+        },
+      }),
+      gz: await gzipped(bytes, { level: 9, memLevel: 9 }),
+    };
+    const smaller = Object.entries(siblings).filter(([, s]) => s.byteLength < bytes.byteLength);
+    for (const [extension, sibling] of smaller)
+      await writeFile(join(dir, `${file}.${extension}`), sibling);
+    if (smaller.length > 0) written.push(file);
     return next();
   };
   await Promise.all(Array.from({ length: 4 }, next));
@@ -309,11 +316,11 @@ async function readCatalogues(files: ReadonlyMap<string, string>): Promise<Map<s
 }
 
 /**
- * Writes `messages/<tag>.js` for each catalogue the framework ships but English (built in), and
+ * Writes a file in `blobs/` for each catalogue the framework ships but English (built in), and
  * for each language that `dir` has a `<tag>.json` for: `export default` of the catalogue, so a
  * bundler can import it and the page can read it as text. The texts of `dir` lie over the shipped
- * ones as they would on a page (`cataloguesFor`), so words for `pt` are in `pt-BR.js` too, and
- * `es-MX.js` is the shipped `es` with the site's words. A page fetches one file for them all.
+ * ones as they would on a page (`cataloguesFor`), so words for `pt` are in the file for `pt-BR` too,
+ * and `es-MX` is the shipped `es` with the site's words. A page fetches one file for them all.
  * Returns the index's `messages` entries.
  */
 export async function writeMessages(
@@ -337,7 +344,7 @@ export async function writeMessages(
   // The site's first: a mistake is in its file.
   const tags = listedTags([...site.values(), ...shipped.values()].map(({ $lang }) => $lang));
   const listed: [string, { path: string; hash: string }][] = [];
-  await mkdir(join(out, "messages"), { recursive: true });
+  await mkdir(join(out, "blobs"), { recursive: true });
   for (const { given, tag: $lang } of tags) {
     const file = files.get(given) ?? `${given}.json`;
     if ($lang === undefined)
@@ -347,9 +354,10 @@ export async function writeMessages(
     const problems = checkCatalogue(catalogue);
     if (problems.length > 0) throw new Error(`${file}: ${problems.join("; ")}`);
     const text = `export default ${JSON.stringify(catalogue)};\n`;
-    const path = `messages/${$lang}.js`;
+    const hash = createHash("sha256").update(text).digest("hex");
+    const path = `blobs/${hash}.js`;
     await writeFile(join(out, path), text);
-    listed.push([$lang, { path, hash: createHash("sha256").update(text).digest("hex") }]);
+    listed.push([$lang, { path, hash }]);
   }
   return Object.fromEntries(listed.sort(([a], [b]) => (a < b ? -1 : 1)));
 }
@@ -561,11 +569,10 @@ async function writeSite(options: DirectoryOptions, sandbox: SwitchValues): Prom
   });
   await writeFile(join(out, "headers.json"), `${JSON.stringify(data, null, 2)}\n`);
   if (base !== undefined) {
-    const list = rulesFor(data, { base });
     await mkdir(join(out, "headers"), { recursive: true });
-    await writeFile(join(out, "headers", "_headers"), toHeadersFile(list));
-    await writeFile(join(out, "headers", "nginx.conf"), toNginx(list));
-    await writeFile(join(out, "headers", "Caddyfile"), toCaddy(list));
+    for (const [file, host] of headerFiles())
+      await writeFile(join(out, "headers", file), renderFor(host, data, { base }));
   }
   if (options.precompress) await precompress(out);
+  await writeFixedNames(out);
 }

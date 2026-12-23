@@ -119,7 +119,9 @@ describe("the build hook", () => {
     expect(await readFile(join(site, "paidia", "index.json"), "utf8")).toContain('"echo"');
     const headers = await readFile(join(site, "_headers"), "utf8");
     expect(headers.startsWith("/*\n  X-Frame-Options: DENY\n")).toBe(true);
-    expect(headers).toContain("# Paidia (packages/headers)\n/sub/paidia/frame/wasm/*");
+    expect(headers).toMatch(
+      /\n\n# Paidia \(packages\/headers\)\n(?:#.*\n)+\n\/sub\/paidia\/frame\/wasm\/\*/,
+    );
     expect(headers).not.toContain("X-Frame-Options: DENY\n  X-Frame");
   });
 
@@ -130,6 +132,14 @@ describe("the build hook", () => {
     expect(await readFile(join(site, "paidia", "index.json"), "utf8")).toContain('"echo"');
     await expect(stat(join(site, "_headers"))).rejects.toThrow();
     await expect(stat(join(site, "paidia", "headers", "nginx.conf"))).rejects.toThrow();
+  });
+
+  it("puts Apache's file where Apache reads it, among the names a deploy copies last", async () => {
+    const site = await mkdtemp(join(tmpdir(), "pg-site-"));
+    await copyInto(await echoDirectory(), site, "/paidia/", true, { host: "apache" });
+    const paidia = join(site, "paidia");
+    expect(await readFile(join(paidia, ".htaccess"), "utf8")).toContain("'/paidia/frame/wasm/*'");
+    expect(await readFile(join(paidia, "fixed-names.txt"), "utf8")).toContain("/.htaccess\n");
   });
 
   it("renders nginx's file into the copy instead, and with the options", async () => {

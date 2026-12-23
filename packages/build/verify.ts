@@ -30,10 +30,10 @@
  *   - one of those pages that is sent the headers which isolate a page whole gets both, and the
  *     directory has frames that load there (D160).
  *
- * `cloudflare` and `netlify` read `_headers`; `nginx` and `caddy` have no
- * header file to apply here, so the file `paidia headers` renders for
- * them (`headers/nginx.conf`, `headers/Caddyfile` in the directory) must be
- * the one `headers.json` renders for the base.
+ * `cloudflare` and `netlify` read `_headers`; `nginx`, `caddy` and `apache` send the pages'
+ * headers from the server's own configuration, so there is no header file to apply here, and the
+ * one `paidia headers` renders for them (`SERVER_FILES`: `headers/nginx.conf`, `headers/Caddyfile`,
+ * `.htaccess` in the directory) must be the one `headers.json` renders for the base.
  *
  * `none` is a host that sends no headers (GitHub Pages; D75). It needs no
  * header file and demands none. Instead each page that holds a playground
@@ -63,7 +63,7 @@
  */
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { basename, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import type { Finding } from "../protocol/finding.ts";
 import type { FrameHeaders } from "../sandbox/node.ts";
 import { ISOLATION_HEADERS } from "../sandbox/threads/build.ts";
@@ -74,11 +74,11 @@ import {
   headersAt,
   headersData,
   normaliseBase,
+  renderFor,
   type RenderOptions,
   type Rule,
   rulesFor,
-  toCaddy,
-  toNginx,
+  SERVER_FILES,
   validateHeadersData,
 } from "../headers/index.ts";
 import { type Catalogue, checkCatalogue } from "../data/messages.ts";
@@ -100,6 +100,7 @@ import { connectSrc } from "../sandbox/network/policy.ts";
 import { connectProblem } from "../sandbox/network/verify.ts";
 import { findingsOf, summaryOf } from "../sandbox/node.ts";
 import { MAX_FILE_BYTES } from "./assemble.ts";
+import { count } from "./count.ts";
 import { type Reading as FileReading, readAt, readingsOf } from "./header-readings.ts";
 import { askSite, ORIGIN, OutOfTime, siteOrigin, withoutSecrets } from "./online.ts";
 import { aliasesDiffer, embedPageDocument, pieces } from "./site.ts";
@@ -129,7 +130,7 @@ type Sent = Readonly<Record<string, string>>;
 export interface Served {
   /** The URL path. */
   path: string;
-  /** Undefined where the site's files do not say (a page's, for nginx and Caddy) or no answer came. */
+  /** Undefined where the site's files do not say (a page's, in `SERVER_FILES`) or no answer came. */
   headers: Sent | undefined;
   /** The host's product that reads the header file so, where its products differ at this path. */
   product?: string;
@@ -502,7 +503,9 @@ const packagesCheck: Check = ({ index, manifests }) => {
     }
   }
   if (findings.length === 0)
-    findings.push(ok("packages", `${index.packages.length} packages, ids and aliases unique`));
+    findings.push(
+      ok("packages", `${count(index.packages.length, "package")}, ids and aliases unique`),
+    );
   return findings;
 };
 
@@ -534,7 +537,9 @@ const blobsCheck: Check = async ({ dir, site, index, manifests }) => {
       );
   }
   if (findings.length === 0)
-    findings.push(ok("blobs", `${seen.size} files, each under its hash, none over 25 MiB`));
+    findings.push(
+      ok("blobs", `${count(seen.size, "file")}, each under its hash, none over 25 MiB`),
+    );
   return findings;
 };
 
@@ -781,7 +786,7 @@ const metaPagesCheck: Check = ({ host, pages }) => {
         "page meta policies",
         pages.length === 0
           ? "no page holds a playground"
-          : `${pages.length} pages carry their policy first in the head, without directives a meta policy ignores`,
+          : `${pages.length === 1 ? "the page carries its" : `${pages.length} pages carry their`} policy first in the head, without directives a meta policy ignores`,
       ),
     );
   return findings;
@@ -791,14 +796,17 @@ const metaPagesCheck: Check = ({ host, pages }) => {
  * `_headers`: there (online, only the answers count), within the host's limits, with no pattern the
  * host does not take, and detaching no header the host reserves.
  */
-const headersFileCheck: Check = async ({ site, host, options, documents, pages }) => {
-  if (host === "nginx" || host === "caddy" || host === "none") return [];
+const headersFileCheck: Check = async ({ site, base, host, options, documents, pages }) => {
+  if (host in SERVER_FILES || host === "none") return [];
   const findings: Finding[] = [];
   const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
   if (text === undefined && options.online !== undefined) return [];
   if (text === undefined)
     return [
-      fail("_headers", `the site has no _headers: render it with paidia headers --for ${host}`),
+      fail(
+        "_headers",
+        `the site has no ${join(site, "_headers")}: add the rules that paidia headers <dir> --base ${base} --host ${host} prints`,
+      ),
     ];
   const { blocks, longest } = parseHeadersFile(text);
   const limits = LIMITS[host];
@@ -822,7 +830,9 @@ const headersFileCheck: Check = async ({ site, host, options, documents, pages }
         );
 
   if (!findings.some((f) => !f.ok))
-    findings.push(ok(`_headers (${host})`, `${blocks.length} rules, within ${host}'s limits`));
+    findings.push(
+      ok(`_headers (${host})`, `${count(blocks.length, "rule")}, within ${host}'s limits`),
+    );
   const differ = [...documents, ...pages].filter(({ product }) => product !== undefined);
   const paths = [...new Set(differ.map(({ path }) => path))];
   if (paths.length > 0)
@@ -1034,27 +1044,39 @@ const frameHeadersCheck: Check = async (loaded) => {
   return findings;
 };
 
-/** nginx and Caddy: the rendered file is the one `headers.json` makes for the base. */
+/** A host that sends the pages' headers by itself: the rendered file is the one `headers.json` makes for the base. */
 const renderedFileCheck: Check = async ({ dir, base, host, data, options }) => {
-  if (host !== "nginx" && host !== "caddy") return [];
-  const name = host === "nginx" ? "nginx.conf" : "Caddyfile";
-  const list = rulesFor(data, { base, ...pick(options) });
-  const want = host === "nginx" ? toNginx(list) : toCaddy(list);
-  const got = await readFile(join(dir, "headers", name), "utf8").catch(() => undefined);
+  const name = SERVER_FILES[host];
+  if (name === undefined) return [];
+  // Apache obeys one in any directory, over the rules of ours, whether or not ours is in `dir`.
+  const others =
+    host === "apache"
+      ? (await walk(dir)).filter((path) => path !== name && basename(path) === name)
+      : [];
+  if (others.length > 0)
+    return others.map((path) =>
+      fail(name, `${join(dir, path)} is not the build's: Apache would obey it there, so delete it`),
+    );
+  const file = join(dir, name);
+  const got = await readFile(file, "utf8").catch(() => undefined);
   if (got === undefined && options.online !== undefined) return []; // the answers say
-  if (got === undefined)
+  if (got === undefined) {
+    const folder = dirname(file);
+    const made = await stat(folder).catch(() => undefined);
+    const make = made === undefined ? `mkdir -p ${folder} && ` : "";
     return [
       fail(
         name,
-        `no headers/${name}: render it with paidia headers <dir> --base ${base} --for ${host}`,
+        `there is no ${file}: write it with ${make}paidia headers ${dir} --base ${base} --host ${host} > ${file}`,
       ),
     ];
-  return got === want
+  }
+  return got === renderFor(host, data, { base, ...pick(options) })
     ? [ok(name, "is what headers.json renders for this base")]
     : [
         fail(
           name,
-          `differs from what headers.json renders for ${base} (pass the --frame-ancestors and --x-frame-options it was rendered with)`,
+          `${file} differs from what headers.json renders for ${base} (pass the --frame-ancestors and --x-frame-options it was rendered with)`,
         ),
       ];
 };
@@ -1091,12 +1113,14 @@ const UNLIMITED =
  * The pages that hold a playground allow what `headers.json` lists for pages, and limit where a
  * frame loads from: one of the policies a page meets has `frame-src` (or `child-src`, or
  * `default-src`) without a source that allows any host. Where the page's headers are the
- * server's own (nginx, Caddy), only its meta policies are read, and a page that none of them
+ * server's own (`SERVER_FILES`), only its meta policies are read, and a page that none of them
  * limits is a warning.
  */
 const pagesCheck: Check = ({ host, data, pages }) => {
   const findings: Finding[] = [];
   const unread: string[] = [];
+  /** The pages that are as they must be. */
+  const read = new Set<string>();
   for (const page of pages) {
     const { headers, metas, problem } = page;
     const path = placeOf(page);
@@ -1119,8 +1143,9 @@ const pagesCheck: Check = ({ host, data, pages }) => {
     // The browser enforces every policy, so one that limits frames is enough. A page with no
     // policy on a host that sends no headers already fails for that (`metaPagesCheck`).
     const limits = policies.map(frameLimit);
-    if (limits.includes("limited") || (host === "none" && policies.length === 0)) continue;
-    if (headers === undefined) unread.push(path);
+    if (host === "none" && policies.length === 0) continue;
+    if (limits.includes("limited")) read.add(page.path);
+    else if (headers === undefined) unread.push(path);
     else {
       const open = limits.find((l) => typeof l === "object");
       findings.push(
@@ -1133,13 +1158,13 @@ const pagesCheck: Check = ({ host, data, pages }) => {
       );
     }
   }
-  if (findings.length === 0)
+  if (findings.length === 0 && (pages.length === 0 || read.size > 0))
     findings.push(
       ok(
         "pages",
         pages.length === 0
           ? "no page holds a playground"
-          : `${new Set(pages.map(({ path }) => path)).size} pages allow the playgrounds' sources and limit where a frame loads from`,
+          : `${read.size === 1 ? "1 page allows the playgrounds' sources and limits" : `${read.size} pages allow the playgrounds' sources and limit`} where a frame loads from`,
       ),
     );
   if (unread.length > 0)
@@ -1209,7 +1234,9 @@ const isolatedPagesCheck: Check = (loaded) => {
       );
   }
   if (isolated > 0 && findings.length === 0)
-    findings.push(ok("isolated pages", `${isolated} pages isolated whole, by both headers`));
+    findings.push(
+      ok("isolated pages", `${count(isolated, "page")} isolated whole, by both headers`),
+    );
   return findings;
 };
 
@@ -1280,13 +1307,12 @@ export const CHECKS: readonly Check[] = [
 
 /**
  * The rules of the site's header file as its host runs them (./header-readings.ts): `_headers`, or
- * for nginx and Caddy what `headers.json` renders (`renderedFileCheck` holds the file to it), which
+ * for a host of `SERVER_FILES` what `headers.json` renders (`renderedFileCheck` holds the file to it), which
  * has the directory's paths only. Empty where there is no file.
  */
 async function fileRules(files: Files): Promise<readonly FileReading[]> {
   const { site, host, base, data, options } = files;
-  if (host === "nginx" || host === "caddy")
-    return readingsOf(host, rulesFor(data, { base, ...pick(options) }));
+  if (host in SERVER_FILES) return readingsOf(host, rulesFor(data, { base, ...pick(options) }));
   if (host === "none") return [];
   const text = await readFile(join(site, "_headers"), "utf8").catch(() => undefined);
   return text === undefined ? [] : readingsOf(host, parseHeadersFile(text).blocks);
@@ -1348,8 +1374,7 @@ async function servedByFiles(files: Files): Promise<Reading> {
   const documents = (await documentsOf(files)).flatMap(({ name, guarded, paths }) =>
     paths.flatMap((path) => readAt(path, readings).map((at) => ({ name, guarded, path, ...at }))),
   );
-  // A page's headers are nginx's and Caddy's own configuration, which no file here holds.
-  const known = files.host !== "nginx" && files.host !== "caddy";
+  const known = !(files.host in SERVER_FILES);
   const pages: ServedPage[] = [];
   for await (const { html, path } of pagesOf(files)) {
     const sent = known ? readAt(path, readings.length > 0 ? readings : NOTHING) : UNKNOWN;

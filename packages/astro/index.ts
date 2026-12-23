@@ -15,7 +15,7 @@
  * - Build: copies the playgrounds directory (`packages.playgrounds`) into
  *   the output at `base`, writable, renders its `headers.json` for the site's
  *   own base (`url`) and appends the rules to the output's `_headers` (created
- *   if absent), or for nginx and Caddy writes `headers/<file>` in the copy
+ *   if absent), or for nginx, Caddy and Apache writes their file in the copy
  *   (`host`); for `host: "none"` it writes none. It then verifies the result as the host will serve it
  *   (packages/build/verify.ts): a failure fails the build (`verify: "warn"`
  *   only says it). It adds no inline script or style, so a site's CSP-hash
@@ -84,7 +84,7 @@ export interface Options {
   sandbox?: SandboxBuild;
   /** Where the site serves it (default `/paidia/`). */
   base?: string;
-  /** Render the header rules for the site (default true): `_headers`, or nginx's and Caddy's file. Never for `host: "none"`. */
+  /** Render the header rules for the site (default true): `_headers`, or the file of nginx, Caddy or Apache. Never for `host: "none"`. */
   headers?: boolean;
   /**
    * The host that serves the site (default `cloudflare`; `netlify` shares its
