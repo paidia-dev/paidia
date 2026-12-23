@@ -22,7 +22,7 @@ first. Working in another project? Copy this skill into its `.claude/skills/`.
    `docs/guide.md` has the table of routes) and read it beside the template: its build, its
    workers, its decision in this repository (`docs/decisions/`).
 4. List what the readers should see besides Run (an intermediate form, a desugaring, a
-   tree, a graph, goals). Each becomes an output with a trigger: `run`, `change` or `demand`. A `change` output
+   tree, a graph, goals, the steps of a run). Each becomes an output with a trigger: `run`, `change` or `demand`. A `change` output
    answers `error` with its reason when the text cannot be produced from (protocol §5.2).
    Declare the optional additions the language needs (protocol §7.1): `takes` for an output
    that reads stdin or arguments, `options` for a choice, `follow: "cursor"`, `session: true` for

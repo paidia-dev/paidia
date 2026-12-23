@@ -380,7 +380,10 @@ image of pixels (PNG, JPEG, WebP) draws its `alt` as text, or an `<img>` if the 
 `imageUrl(image)` gives a URL: write the image (its `kind`, and `base64`, the file) as a file of the
 site, and return where. `paidia pages` does so, in `paidia-images/` at the site's root. An
 image too large for a playground to draw is its `alt`, with `words.imageTooLarge` under it if you
-give that sentence.
+give that sentence. The steps of a run (D198) are what the pane draws first: a row that opens the list of the first 100 steps
+(a `<details>`, which reads with no script and adds no height while it is closed), the first step with its place
+and title, and `words.traceMore` where the run has more. `words.traceShown` says how many steps the list holds of
+how many there are, as `words.tableRows` does for a table; an image or a formula in a step is its words.
 
 ## The names of `@paidia/core/data`
 

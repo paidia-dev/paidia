@@ -1094,6 +1094,7 @@ block of its own.
 | `image/png`, `image/jpeg`, `image/webp` | `{ base64, alt, width?, height? }` | an image of pixels (below) |
 | `application/mathml+xml` | `{ mathml, alt }` | a formula (below) |
 | `application/vnd.playground.file+json` | `{ name, base64 }` | a file the reader can save (below) |
+| `application/vnd.playground.trace+json` | `{ steps: { title?, range?, items }[], more? }` | the steps of a run, under a slider (below) |
 | `text/html` | `string` | a web page, in a sandboxed frame (below) |
 | `application/vnd.<package>.<name>+json` (at most 128 characters, `MAX_VENDOR_KIND_LENGTH`) | anything | only through a renderer you declare (§5.4) |
 
@@ -1173,6 +1174,28 @@ of `<html>` and `<body>` and the styles in its head.
 - **A new page takes the place of the last one in the same frame**, changed where its text did, so the
   scroll position and an animation stay. That holds for an output that runs as the reader types.
 
+**The steps of a run (D198).** A program that has run can send what it did, step by step: a loop's variables, a term reduced
+a rule at a time, a program's registers, a derivation. The reader goes through the steps with a slider. (This is not
+stepping, `playground/step` of §5.2.1, which asks the language server to check a proof one sentence at a time.)
+`steps` holds at least one and at most 1,000 (`MAX_TRACE_STEPS`). A step is `{ title?, range?, items }`:
+
+- `title`, 1 to 100 characters (`MAX_STEP_TITLE_LENGTH`), names the step in a few words, as text;
+- `range` is the part of the reader's code the step is about: the editor marks it while the step is shown, as it marks
+  an item's `source`, and no longer once the code is edited. Where the editor cannot mark (`editor="plain"`, which is a
+  text field, and `"none"`), the range is not shown;
+- `items` are at most 16 (`MAX_STEP_ITEMS`) items of any kind but a trace and a file, each with `kind`, `data` and perhaps
+  `source`, and none of `id`, `op`, `ref`, `actions` or `tags`. Each is held to the checks it has alone, a table to its
+  limits, a formula to its list: a step with one that breaks them refuses the whole item. A kind of a package's own
+  passes as elsewhere.
+
+All the steps together are at most 4,194,304 characters of JSON (`MAX_TRACE_LENGTH`); what is over a limit is refused, and
+the run fails with the limit named. A run that has more steps than the item holds sets `more: true`: the page says "More steps were not sent."
+under the slider, and the copies as text say so. There is no count, as a tracer that stops at a limit does not know
+how many are left, and a loop has no end. Every step is sent whole: no difference from the step before is sent.
+`traceItem(steps, more?)` of `@paidia/worker` keeps the first steps that fit, and sets `more` itself when it leaves
+steps out or when it is told so.
+An output that lists the kind in `kinds` lists `text/plain` too (as for an image).
+
 **Tags (D95).** `tags` on a `text/plain` or code item, and on each text of a goal, mark spans
 of that text the reader can point at, whose detail `playground/inspect` gives (§5.2.1):
 `{ id, from, to }`, UTF-16 offsets into the text, `to` past `from`, `id` at most 256 characters.
@@ -1191,6 +1214,7 @@ search. The items' ops are applied first. Then:
 | code | its text as a block of its own: a line break ends it |
 | table | tab-separated rows, the columns first |
 | formula | its `alt`, as a line |
+| trace | for each step a line `Step n of N: title` (the line `Step n of N` without a title), then its items as they print alone; at the end `More steps were not sent.` where there is `more` |
 | tree | one label a line, indented two spaces a level |
 | graph | `a -> b label` for each edge (the first line of the nodes' labels, or ids; the edge's label on one line), then the label of each node that no edge touches or whose label has several lines |
 | verdicts | `ok name` and `FAIL name: message` |
@@ -1373,6 +1397,7 @@ none. Each later addition adds its row.
 | images of pixels | the kinds `image/png`, `image/jpeg` and `image/webp` (§5.3) | the kinds by `kinds` (§4.1) | lists none of them, so is sent none; refuses the manifest of a package that names one in an output's `kinds`, as any kind it does not know | sends none |
 | formulas | the kind `application/mathml+xml` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | files for the reader | the kind `application/vnd.playground.file+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
+| the steps of a run | the kind `application/vnd.playground.trace+json` (§5.3) | the kind by `kinds` (§4.1) | as for the images of pixels | sends none |
 | places of a table's rows | `ranges?` of the table kind (§5.3) | declared | shows the table without links | sends none |
 | a library's text | LSP's `workspace/textDocumentContent`, host to worker, for a definition's URI (§4.1.1) | LSP's server capability `workspace.textDocumentContent.schemes` | asks for none: a definition in a library does nothing | names no scheme, is not asked |
 | variant requirements | `variants[].requires?` and `lacks?`, `remote.features?` (§3) | declared | ignores them: tries a variant whose requirement is missing, and takes the next if it fails while starting (a variant checks for what it requires in its first lines); shows no `lacks`; reads no `remote.features` | declares none, as before. A host that knows `requires` counts a word it does not know as unmet and takes the next variant; a package names only the list's words (the kit and `assemble` refuse another) |

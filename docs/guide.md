@@ -150,7 +150,7 @@ the page then asks for the input before Run (for an output that `takes` `stdin`)
 read as one text, protocol §5.3), `text/plain` (a text of its own), `code` (highlighted by a
 grammar), `tree`, `graph`, `table`, `diagnostics`, `verdicts` (each of these six is
 `application/vnd.playground.<name>+json`), `image/svg+xml`, and `image/png`, `image/jpeg` and
-`image/webp`, `application/mathml+xml`, `text/html`, and a file for the reader (below). The host draws them in
+`image/webp`, `application/mathml+xml`, `text/html`, a file for the reader and the steps of a run (both below). The host draws them in
 the page's style. Prefer them to a renderer of your own. Say which part of the code a thing is
 about, and the reader finds one from the other: `range` on a tree's or a graph's node, `mappings` on
 code, `ranges` beside a table's `rows` (protocol §5.3).
@@ -192,6 +192,33 @@ Download button in the output. In TypeScript, `ctx.file("results.csv", text)` se
 called (text, an `ArrayBuffer` or a `Uint8Array`, at most 9 MiB). For a program in your language,
 offer what its own library has: a file it writes to the working directory, say. Send a small part of
 the content as text too, for a reader who only reads. Check `ctx.host.kinds` as for an image.
+
+**The steps of a run** (D198, protocol §5.3). A program that has run can send what it did, for the reader
+to go through with a slider: a loop with its variables, a term reduced a rule at a time, the registers of a
+program in assembly, a derivation. It is one item of the kind `application/vnd.playground.trace+json`: a list of
+steps, each with the items to show (of any kind but a trace and a file), perhaps a `title` of a few words and the `range` of
+the reader's code it is about, which the editor marks while the step is shown. Not to be confused with stepping
+(`playground/step`, above), which has the language server check a proof sentence by sentence.
+
+- **What to put in a step** is what the reader looks at: a table of the variables or registers (`columns: ["name",
+  "value"]`, a row for each), a code item for a term or a stack, or a text. Send the whole state of each step, not
+  what changed; a table in each step lets the reader see what moved.
+- **Ranges are positions in the reader's document** (the range of the line being run, of the redex): take them from
+  the document's text, as a node's range is taken. A step with no range marks nothing.
+- **At most 1,000 steps**, 16 items each, 4 MiB of JSON between them. Send the first ones, and set
+  `more: true` where the run has others; the page says that more steps were not sent. In TypeScript,
+  `traceItem(steps, more?)` of `@paidia/worker` keeps what fits and sets `more` itself when it leaves steps out. Choose which steps to keep: the start of a run, or every
+  n-th; a loop of a million rounds is not a trace.
+- **A language written in Python, JavaScript or assembly** sends it as any item: the worker puts an item with
+  `kind: "application/vnd.playground.trace+json"` and `data: { steps, more? }` among its items, each step
+  `{ title?, range?, items }`. A tracing hook (`sys.settrace`, an interpreter's step function, an emulator's
+  loop) collects the steps; one table of registers or variables per step, and the range of the line from the
+  program's line table, make the usual trace. Check `ctx.host.kinds` as for an image, and send the final output as
+  text too.
+- **Copies as text** give each step in turn, so a trace reads in full without the slider.
+- Declare the kind in the `kinds` of an output, with `text/plain` as for an image. To copy: the `trace`
+  output of `templates/typescript/src/server.ts`, which declares it and whose handler collects the steps of a
+  reduction and ends with `traceItem(steps, more)`.
 
 **Outputs, parts and groups** (D174, protocol §5.1). A site places each output where it wants, so
 declare what you produce as separately as it can be read:

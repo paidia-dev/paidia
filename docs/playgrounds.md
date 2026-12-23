@@ -420,6 +420,21 @@ the output. `<paidia-output compare="pinned">` shows what changed against the pi
 part compares with a part, and several outputs are not compared. `layout="split"`
 sets the sides apart. Pages that use none of these load none of this code (D90).
 
+## The steps of a run
+
+A package whose program has run can show what it did as steps: a loop's variables, a term reduced a rule at a
+time, a program's registers (D198). The output is a slider with Back and Next, the step's number and title, and
+what the step shows under them; the part of the code the step is about is marked while it is shown, and the mark
+goes once the code is edited. Nothing moves by itself, and the height of the steps only grows, so that what is
+below stays. Its keys are the slider's own: the arrows, Home and End.
+
+You do nothing for it: a package that sends the kind (a language's author reads [guide.md](guide.md)) gets
+the view, which is loaded when the first one is drawn, and a page whose outputs hold none loads nothing of it. The
+static view and `paidia pages` draw the row and the first step, with the list of the first 100 steps under the row,
+a `<details>` the reader opens without a script. `<paidia-output>` shows one where it is placed, as it does any
+output, and `editor="plain"` and `"none"` show no mark in the code. To style it: the parts `item-trace`,
+`trace-bar`, `trace-slider`, `trace-place` and `trace-body` ([styling.md](styling.md)).
+
 ## Several playgrounds in tabs
 
 `<paidia-tabs>` shows one of the playgrounds inside it at a time (D196): the same example in several
