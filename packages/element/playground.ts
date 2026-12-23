@@ -841,21 +841,27 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
   }
 
   /**
-   * Draws the view in place of the page's own `<pre>`. With notes, once the feature that draws them
-   * is in: the page's code hides the cut lines and shows the notes until then, as the view does from
-   * its first frame (D182). A feature that does not load holds nothing up.
+   * Draws the view in place of the page's own `<pre>`. With notes or marks, once the feature that draws
+   * them is in: the page's code has them until then, as the view does from its first frame (D182,
+   * D188). A feature that does not load holds nothing up.
    */
   #show(): void {
     const model = this.#model;
     if (this.#view || !model) return;
-    if (!this.#give("notes")?.length) {
+    const { markers, removed } = this.#marks();
+    // On `plain` no marks are drawn: nothing to wait for.
+    const marked = this.#value("editor") !== "plain" && (markers?.length || removed?.length);
+    const drawn = [
+      ...(this.#give("notes")?.length ? (["notes"] as const) : []),
+      ...(marked ? (["marks"] as const) : []),
+    ];
+    if (drawn.length === 0) {
       this.#mount();
       return;
     }
-    const then = () => {
+    void Promise.allSettled(drawn.map((name) => model.feature(name))).then(() => {
       if (this.#model === model && !this.#view && this.#host.isConnected) this.#mount();
-    };
-    void model.feature("notes").then(then, then);
+    });
   }
 
   #mount(): void {

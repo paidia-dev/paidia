@@ -403,9 +403,14 @@ function linesParts(me: Parts): EditorPart[] {
   return parts;
 }
 
-/** Loads the module of the lines, once a playground, if a feature has a `lines` part; one that fails to load is said once. */
-export function linesReady(me: Parts): Promise<void> {
-  if (![...me.hosts.editorParts].some((part) => linesOf(part))) return Promise.resolve();
+/** Loads what the features' `lines` parts draw with, if there are some: the module of the lines and each part's own (D182). */
+export async function linesReady(me: Parts): Promise<void> {
+  const parts = [...me.hosts.editorParts].filter((part) => linesOf(part));
+  if (parts.length > 0) await Promise.all([linesModule(me), ...parts.map((p) => loadLines(me, p))]);
+}
+
+/** Loads the module of the lines, once a playground; one that fails to load is said once. */
+function linesModule(me: Parts): Promise<void> {
   me.attach.linesLoading ??= LINES.load().then(
     (module) => {
       me.attach.linesModule = module;
@@ -420,7 +425,7 @@ export function linesReady(me: Parts): Promise<void> {
 function partsReady(me: Parts): Promise<unknown> {
   const parts = [...me.hosts.editorParts];
   return editorRung(me) === "plain"
-    ? Promise.all([linesReady(me), ...parts.map((part) => loadLines(me, part))])
+    ? linesReady(me)
     : Promise.all(parts.map((part) => loadPart(me, part)));
 }
 
@@ -502,7 +507,7 @@ function undo(held: LinesHeld): void {
 export function linesPartsChanged(me: Parts): void {
   const now = linesNow(me);
   const parts = linesParts(me);
-  if (parts.length > 0 && !me.attach.linesModule) void linesReady(me);
+  if (parts.length > 0 && !me.attach.linesModule) void linesModule(me);
   for (const [part, held] of me.attach.linesHeld)
     if (
       !now ||

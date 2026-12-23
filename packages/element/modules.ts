@@ -366,7 +366,7 @@ export const MODULES = {
     holds:
       "the lines a feature's `lines` part marks, numbers and hides on the `plain` field and the static code (D152)",
     by: [
-      "a feature with a `lines` part, on the `plain` and `none` rungs, and where it is there before the code is drawn (`notes`, D182)",
+      "a feature with a `lines` part, on the `plain` and `none` rungs, and where it is there before the code is drawn (`notes`, D182; `markers` and a `diff` fence, D188)",
     ],
     loads: "mount",
     needs: ["playground"],
@@ -486,7 +486,7 @@ export const MODULES = {
   marks: {
     holds: "the `marks` feature (D117): ranges a site marks or links, and the pointer's",
     by: ['`feature("marks")`, an item with ranges', "a playground with `markers` or `bands` (D90)"],
-    loads: "active",
+    loads: "near",
     needs: ["playground"],
     entry: "core/features/marks.ts",
     reach: "page",
@@ -517,6 +517,15 @@ export const MODULES = {
     loads: "near",
     needs: ["playground"],
     entry: "element/diff-host.ts",
+    reach: "page",
+  },
+  "marks-lines": {
+    holds:
+      "the `marks` feature's part on the static code (D188): the page's marks and deleted lines before the editor is there and with none, and their look",
+    by: ["a playground with `markers` or a `diff` fence, on every rung but `plain`"],
+    loads: "near",
+    needs: ["marks", "editor-lines"],
+    entry: "core/features/marks.lines.ts",
     reach: "page",
   },
   "marks-editor": {

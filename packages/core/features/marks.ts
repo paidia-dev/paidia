@@ -4,7 +4,8 @@
  * colour), the range the pointer is over (`hovered`), the page's `markers` (lines and words, `ins`
  * and `del`, labels), the deleted lines of a `diff` fence, the bands and the problems a run's
  * diagnostics items name (D169). They are drawn by the
- * feature's part of every editor on the `basic` and `full` rungs (`marks.editor.ts`, D138), kept
+ * feature's part of every editor on the `basic` and `full` rungs (`marks.editor.ts`, D138), the page's
+ * `markers` and deleted lines also on the static code (`marks.lines.ts`, D188), kept
  * in the snapshot, and announced as `playground-link` events, so a view and the
  * page's own script follow one another.
  *
@@ -21,6 +22,7 @@ import { coreFeature } from "../model/core-port.ts";
 import type { FeatureHost } from "../model/feature.ts";
 import type { Band, MarksKeys, PlaygroundOptions } from "../model/types.ts";
 import type { MarksDrawer, MarksSide } from "./marks.editor.ts";
+import type { MarksLinesSide } from "./marks.lines.ts";
 
 /** What `feature("marks")` gives, and the facade's `mark()` and `link()` call. */
 export interface MarksApi {
@@ -40,6 +42,9 @@ declare module "../model/feature.ts" {
 
 /** The feature's part of the editor: a chunk of its own, loaded with an editor on the `basic` or `full` rung. */
 const PART = { load: () => import("./marks.editor.ts").then((m) => m.marksPart) };
+
+/** Its part on the static code: a chunk of its own, loaded when the page declares marks or deleted lines (D188). */
+const LINES = { load: () => import("./marks.lines.ts").then((m) => m.marksLines) };
 
 /** How many colours bands cycle through (`--pg-band-1` to `-8`). */
 export const BAND_COLOURS = 8;
@@ -215,6 +220,30 @@ export const marks = coreFeature({
     host.editor.part({ codemirror: { load: () => PART.load().then((make) => make(side)) } });
     follow();
 
+    /** What the page declares of the code itself, for the static code. */
+    const declared: MarksLinesSide["declared"] = () => {
+      const options = host.options();
+      return { markers: markersOf(options), removed: options.removed ?? [] };
+    };
+    /** Each static code that draws them now. */
+    const statics = new Set<() => void>();
+    let onLines = false;
+    /** Draws on the static code from the first time the page declares something of it. */
+    const drawLines = () => {
+      const { markers, removed } = declared();
+      if (!onLines && markers.length + removed.length > 0) {
+        onLines = true;
+        const mounted = (redraw: () => void) => {
+          statics.add(redraw);
+          return () => void statics.delete(redraw);
+        };
+        const lines = { load: () => LINES.load().then((make) => make({ declared, mounted })) };
+        host.editor.part({ lines });
+      }
+      for (const redraw of statics) redraw();
+    };
+    drawLines();
+
     /** Resolves ranges in the code, draws them in each editor, and keeps them in the snapshot. */
     const show = (
       key: "marked" | "linked",
@@ -242,6 +271,7 @@ export const marks = coreFeature({
         outputs = undefined;
         follow();
         draw("all");
+        drawLines();
       },
     };
   },

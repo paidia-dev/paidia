@@ -36,7 +36,7 @@ closes skips to the next white space. Nothing throws.
 | `{"A":6-10}` | A labelled range. |
 | `"text"` or `'text'` (typed: `ins="x"`) | Every occurrence of the text, line by line. |
 | `/regex/flags` | Every match. **Never read from Markdown** (below). Flags `gimsuy`; a pattern over 200 characters, or one that does not compile, is dropped. |
-| `diff` | A diff fence (` ```python playground diff `). A line led by `+` is inserted, `-` deleted, a space kept; the sign is not part of the code. The element runs the text without deleted lines (the **after** text); the editor draws inserted lines as `ins` marks and deleted lines as struck-through rows that are not part of the document. A line with any other first character is kept whole. |
+| `diff` | A diff fence (` ```python playground diff `). A line led by `+` is inserted, `-` deleted, a space kept; the sign is not part of the code. The element runs the text without deleted lines (the **after** text); the editor, and the static code before it, draw inserted lines as `ins` marks and deleted lines as struck-through rows that are not part of the document; `editor="plain"` draws neither. A line with any other first character is kept whole. |
 | `bands` | Colour each source range an output part links to, with the same number in the gutter and in the output (eight colours, then again). |
 | `notes` | The code carries notes ("Notes", below). Read only where the site's build allows it. |
 

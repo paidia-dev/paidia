@@ -303,7 +303,7 @@ names a package declares (D174):
 - A name the package does not declare shows nothing, with one console warning.
 
 Marks ([fences.md](fences.md)): `markers="{2} ins={3} &quot;word&quot;"` marks lines and words in the editor and
-the static view alike, and they follow the text as it is edited; a `diff` fence runs its after
+the static view alike (not with `editor="plain"`), and they follow the text as it is edited; a `diff` fence runs its after
 text; `bands` colours the source ranges an output links to, the same number in the gutter and in
 the output. `<paidia-output compare="pinned">` shows what changed against the pinned result
 (the `diff` feature's `pin()`, or the Pin control), `compare="<output id>"` against another output; a
