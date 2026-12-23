@@ -187,9 +187,22 @@
   }
   .pg-compare .pg-diff-ins {
     background: var(--pg-ins, var(--pgd-ins));
+    --_bar: var(--pg-green, var(--pgd-green));
   }
   .pg-compare .pg-diff-del {
     background: var(--pg-del, var(--pgd-del));
+    --_bar: var(--pg-red, var(--pgd-red));
+  }
+  /* The bar of the editor's marks (`markers.css`): the tint is too faint to tell alone. It takes no room. */
+  .pg-compare :is(.pg-diff-ins, .pg-diff-del) {
+    position: relative;
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      border-inline-start: 3px solid var(--_bar);
+    }
   }
   .pg-compare .pg-diff-empty {
     background: var(--pg-hover, var(--pgd-hover));

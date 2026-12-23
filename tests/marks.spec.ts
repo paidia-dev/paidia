@@ -120,6 +120,14 @@ test("marks, a diff fence, bands and compare", { tag: "@cross-browser" }, async 
     await mk.locator(".pg-run").click();
     await expect(cmp.locator(".pg-diff-ins").first()).toContainText("GAMMAX");
     await expect(cmp.locator(".pg-diff-del").first()).toContainText("GAMMA");
+    // A bar tells them without a colour, as in the code (WCAG 1.4.1).
+    for (const side of ["ins", "del"])
+      expect(
+        await cmp
+          .locator(`.pg-diff-${side}`)
+          .first()
+          .evaluate((e) => getComputedStyle(e, "::before").borderInlineStartStyle),
+      ).toBe("solid");
   });
 
   // WCAG 2.2 A and AA (axe-core, a test tool): the marked editor with its band numbers, the
