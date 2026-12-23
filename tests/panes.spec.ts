@@ -100,6 +100,41 @@ test("outputs lists the tabs a playground shows", async ({ page }) => {
   await expect(q.locator(".pg-tab")).toHaveText(["Output", "Lines", "Graph", "Rich", "Session"]);
 });
 
+test("the name of the only output is a caption as tall as a tab, no tab and no stop", {
+  tag: "@cross-browser",
+}, async ({ page }) => {
+  const one = (id: string, tabs: string) =>
+    `<paidia-playground id="${id}" language="echo" base="/" tabs="${tabs}" toolbar="run"><pre><code>echo ${id}</code></pre></paidia-playground>`;
+  await servePage(
+    page,
+    `${FULL}/caption.html`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>caption</title><script type="module" src="/element/define.js"></script></head><body><main>${one("p", "run")}<button id="after" type="button">After</button>${one("two", "run graph")}</main></body></html>`,
+  );
+  await openPage(page, `${FULL}/caption.html`);
+  const p = page.locator("#p");
+  await expect(p.locator(".pg-caption")).toHaveText("Output");
+  await expect(p.getByRole("tab")).toHaveCount(0);
+  await expect(p.getByRole("tablist")).toHaveCount(0);
+  await expect(p.getByRole("group", { name: "Output", exact: true })).toHaveText("Press Run.");
+  const height = (id: string) =>
+    page.locator(`#${id} .pg-tabs`).evaluate((row) => row.getBoundingClientRect().height);
+  await expect(page.locator("#two .pg-tab")).toHaveCount(2);
+  expect(await height("p")).toBe(await height("two"));
+
+  await p.locator(".cm-content").click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#after")).toBeFocused();
+
+  // With another beside it it is a tab, and alone again a caption.
+  await p.evaluate((el) => el.setAttribute("tabs", "run graph"));
+  await expect(p.getByRole("tablist").getByRole("tab")).toHaveText(["Output", "Graph"]);
+  await expect(p.getByRole("tabpanel", { name: "Output" })).toBeVisible();
+  await p.evaluate((el) => el.setAttribute("tabs", "graph"));
+  await expect(p.locator(".pg-tabs")).toHaveText("Graph");
+  await expect(p.getByRole("tab")).toHaveCount(0);
+});
+
 test("tabs follow the tabs pattern: one tab stop, arrow keys, panel named by its tab", {
   tag: "@cross-browser",
 }, async ({ page }) => {

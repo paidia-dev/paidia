@@ -278,7 +278,8 @@ Custom Elements Manifest (`cssParts`, with `cssProperties` for the tokens). The 
 - **A button's pieces are its part and an ending:** `run-label` for the words, `run-size` for what
   follows them.
 - **One name means one thing in every element:** `item-table` is a table in a playground and in a
-  `<paidia-output>`, `tab` a tab of the outputs and of a `<paidia-tabs>`.
+  `<paidia-output>`, `tab` a tab of the outputs and of a `<paidia-tabs>`. Where there is one it is no tab but
+  its name, `caption`.
 - **The editor's insides** begin with `editor-` (`editor-view`, `editor-content`), on `full`, `basic` and
   `plain` alike.
 - **A line that comes and goes has its place from the start,** so its words move nothing: `outdated` and
@@ -1077,6 +1078,7 @@ addStyleSheet(`
                border-radius: 999px; padding: 4px 14px; }
   .pg-run { background: #f2c94c; color: #1c1b22; }
   .pg-tabs { display: flex; gap: 14px; padding: 0 14px; }
+  .pg-caption { opacity: .6; }
   .pg-tab { padding: 0; opacity: .6; }
   .pg-tab[aria-selected="true"] { opacity: 1; text-decoration: underline; }
   .pg-output { padding: 12px 14px; font-family: ui-monospace, monospace; }

@@ -174,7 +174,9 @@ test("the step controls and keys move the checked code on basic; the bar moves n
     await expect(detail).toContainText("natural numbers");
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 0);
-    await nat.dispatchEvent("click");
+    // Not `dispatchEvent`: Playwright's Firefox crashes where the tool and then the page read
+    // the same element's `aria-labelledby`, which finding a named group does.
+    await nat.evaluate((tag: HTMLElement) => tag.click());
     await expect(detail).toContainText("natural numbers");
     await page.keyboard.press("Escape");
     // The tags are one tab stop; the arrows move between them; Enter asks at once.

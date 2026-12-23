@@ -40,7 +40,7 @@ import {
   passFocus,
   standsIn,
 } from "./controls.ts";
-import { buttonNames, type Entry, h, keyedList, set, setText } from "./dom.ts";
+import { type Entry, h, keyedList, set, setText } from "./dom.ts";
 import { fixedBlock } from "./fixed.ts";
 import { createIndicator } from "./indicator.ts";
 import { createViewMessages } from "./messages.ts";
@@ -55,7 +55,7 @@ import {
   tabsSlice,
   toolbarSlice,
 } from "./slices.ts";
-import { tabRow } from "./tab-row.ts";
+import { caption, panelRole, tabRow } from "./tab-row.ts";
 import { type Disposer, watch } from "./watch.ts";
 
 export type { ExampleEntry };
@@ -246,11 +246,7 @@ export function mountPlayground(
   const usesError = h("p", { class: "pg-status pg-status-failed", part: "status", role: "alert" });
   const failure = h("p", { class: "pg-status pg-status-failed", part: "status" });
   // The place of the tabs and the pane until the package says which outputs it has.
-  const copyTabs = h(
-    "div",
-    { class: "pg-tabs", "aria-hidden": "true" },
-    h("button", { type: "button", ...buttonNames("tab"), tabindex: -1, disabled: true }, " "),
-  );
+  const copyTabs = h("div", { class: "pg-tabs", "aria-hidden": "true" }, caption(undefined, " "));
   const copySlot = h("slot");
   // The place of the line above it that says an output may be out of date (D185).
   const copyLine = h("p", { class: "pg-dated" });
@@ -668,7 +664,7 @@ export function mountPlayground(
     const list = known ?? [];
     shown.tabs = list;
     tabs.set(list);
-    set(tabs.node, "aria-label", t()("outputsLabel"));
+    set(tabs.node, "aria-label", list.length > 1 && t()("outputsLabel"));
     // While the package loads, the tabs and the pane keep the place the static view gave them
     // (D80), the page's copy of an output in it.
     const copy =
@@ -701,7 +697,6 @@ export function mountPlayground(
       const common = {
         pg,
         translator: t,
-        role: "tabpanel",
         id: panelId,
         labelledBy: tabId(id),
         asks,
@@ -728,6 +723,7 @@ export function mountPlayground(
       pane = its;
       panes.push(its);
     }
+    set(pane.view.root, "role", panelRole(shown.tabs.length));
     layout();
   }
   function dropPane(its: OpenPane): void {

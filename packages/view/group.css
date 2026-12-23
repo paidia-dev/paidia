@@ -15,7 +15,7 @@
     border: none;
     margin-block-end: var(--pg-space-1, var(--pgd-space-1));
   }
-  .pg.pg-group .pg-tab {
+  .pg.pg-group :is(.pg-tab, .pg-caption) {
     margin-bottom: 0;
   }
 }

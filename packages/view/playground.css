@@ -888,6 +888,16 @@
     border-radius: 0;
     margin-bottom: calc(-1 * var(--pg-border-width, var(--pgd-border-width)));
   }
+  /* The name of the one there is, in a tab's place and as tall. */
+  .pg-caption {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--_ctl);
+    margin-bottom: calc(-1 * var(--pg-border-width, var(--pgd-border-width)));
+    padding-block-end: 2px;
+    color: var(--pg-muted, var(--pgd-muted));
+  }
   .pg-tab:hover {
     background: none;
   }
@@ -899,7 +909,8 @@
     }
   }
   @media (pointer: coarse) {
-    .pg-tab {
+    .pg-tab,
+    .pg-caption {
       padding-inline: var(--pg-space-2, var(--pgd-space-2));
     }
     .pg-tabs {

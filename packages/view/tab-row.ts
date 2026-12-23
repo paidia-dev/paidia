@@ -4,6 +4,8 @@
  * It is one tab stop, the selected tab. The arrows go to the tab beside, as the row is drawn, and round
  * its ends; Home and End go to the first and the last. The tab that takes the focus is selected at
  * once: what it shows needs no waiting for.
+ *
+ * One alone is no choice: its name is a caption in the same place, no tab and no stop.
  */
 import { buttonNames, h, keyedList, set, setText } from "./dom.ts";
 
@@ -20,7 +22,7 @@ export interface TabRowOptions<T> {
 
 export interface TabRow<T> {
   readonly node: HTMLElement;
-  /** Draws these tabs, in this order. */
+  /** Draws these tabs, in this order; one alone as a caption. */
   set(tabs: readonly T[]): void;
 }
 
@@ -41,8 +43,15 @@ export function tabAfter(
   return event.key === "End" ? count - 1 : undefined;
 }
 
+/** What the panel of one of `count` tabs is: of a caption, the group of that name. */
+export const panelRole = (count: number): string => (count === 1 ? "group" : "tabpanel");
+
+/** The name of one that is alone in its row. */
+export const caption = (id?: string, text?: string): HTMLElement =>
+  h("span", { class: "pg-caption", part: "caption", id }, text);
+
 export function tabRow<T>(options: TabRowOptions<T>): TabRow<T> {
-  const node = h("div", { class: "pg-tabs", role: "tablist", part: "tabs" });
+  const node = h("div", { class: "pg-tabs", part: "tabs" });
   let keys: readonly string[] = [];
   function move(event: KeyboardEvent, from: string): void {
     const rightToLeft = getComputedStyle(node).direction === "rtl";
@@ -52,8 +61,15 @@ export function tabRow<T>(options: TabRowOptions<T>): TabRow<T> {
     options.select(to);
     (tabs.nodeOf(to) as HTMLElement | undefined)?.focus();
   }
-  const tabs = keyedList<T>(node, null, options.key, (first) => {
+  const alone = () => keys.length === 1;
+  // Another key, so that a tab whose neighbours go becomes a caption.
+  const keyOf = (tab: T) => (alone() ? `caption ${options.key(tab)}` : options.key(tab));
+  const tabs = keyedList<T>(node, null, keyOf, (first) => {
     const key = options.key(first);
+    if (alone()) {
+      const name = caption(options.tabId(key));
+      return { node: name, update: (tab) => setText(name, options.title(tab)) };
+    }
     const button = h("button", {
       type: "button",
       role: "tab",
@@ -77,6 +93,7 @@ export function tabRow<T>(options: TabRowOptions<T>): TabRow<T> {
     node,
     set(items) {
       keys = items.map(options.key);
+      set(node, "role", alone() ? undefined : "tablist");
       tabs.set(items);
     },
   };

@@ -1,5 +1,11 @@
 # Migrating
 
+## The name of the only output is a caption (D118)
+
+| Before | Now | `sed` |
+|---|---|---|
+| with one output (or one playground in a `<paidia-tabs>`) its name is a tab: `getByRole("tab")`, `.pg-tab`, `::part(tab)` | a caption: `.pg-caption`, `::part(caption)`; the output is a `group` of that name, not a `tabpanel` | none |
+
 ## The examples are a menu (D223)
 
 For a test, a sheet or a script that reached into the playground. The page's `examples` property and the

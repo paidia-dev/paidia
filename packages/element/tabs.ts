@@ -16,7 +16,7 @@ import type { TABS_ATTRIBUTES } from "../data/attributes.ts";
 import { packageIndex } from "../kernel/index.ts";
 import { h, keyedList, set } from "../view/dom.ts";
 import css from "../view/group.css?raw";
-import { tabRow } from "../view/tab-row.ts";
+import { panelRole, tabRow } from "../view/tab-row.ts";
 import { adoptElementStyles, setStates } from "./common.ts";
 import { choices, choose } from "./tabs-choice.ts";
 import { keepingPlace, letGo } from "./tabs-place.ts";
@@ -99,7 +99,6 @@ class TabsImpl implements Implementation<Table>, TabsMembers {
         "div",
         {
           class: "pg-group-panel",
-          role: "tabpanel",
           id: `panel-${key}`,
           "aria-labelledby": `tab-${key}`,
           onbeforematch: () => this.#uncover(tab),
@@ -110,6 +109,7 @@ class TabsImpl implements Implementation<Table>, TabsMembers {
         node: panel,
         update: () => {
           slot.assign(tab);
+          set(panel, "role", panelRole(this.#tabs().length));
           set(panel, "data-name", this.#title(tab));
           if (tab !== this.#shown) set(panel, "hidden", "until-found");
           else if (tab !== this.#uncovered) set(panel, "hidden", false);
@@ -196,7 +196,9 @@ class TabsImpl implements Implementation<Table>, TabsMembers {
       this.#settled = found !== undefined || document.readyState !== "loading";
     }
     for (const tab of tabs) void this.#learn(playgroundOf(tab));
-    set(this.#row.node, "aria-label", this.#host.getAttribute("label") || undefined);
+    // A caption is no list to name.
+    const label = tabs.length === 1 ? undefined : this.#host.getAttribute("label");
+    set(this.#row.node, "aria-label", label || undefined);
     this.#row.set(tabs);
     this.#panels.set(tabs);
   }
