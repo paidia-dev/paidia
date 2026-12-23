@@ -61,7 +61,7 @@ export interface ModuleSpec {
 
 export const MODULES = {
   define: {
-    holds: "the four elements as shells, `configure`, the style registry",
+    holds: "the three elements as shells, `configure`, the style registry",
     by: ["the page's script"],
     loads: "parse",
     needs: [],
@@ -103,12 +103,7 @@ export const MODULES = {
   },
   snapshot: {
     holds: "what an output holds: the snapshot's and the items' validators",
-    by: [
-      "`<paidia-playground>`",
-      "`<paidia-output>`",
-      "`<paidia-items>`",
-      "a page's script that imports `items.js`",
-    ],
+    by: ["`<paidia-playground>`", "`<paidia-output>`", "a page's script that imports `items.js`"],
     loads: "near",
     needs: ["define"],
     entry: "data/snapshot.ts",
@@ -116,8 +111,8 @@ export const MODULES = {
   },
   pane: {
     holds:
-      "the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` and `<paidia-items>` draw with and `playground` shares, so neither carries the kernel (D126)",
-    by: ["`<paidia-playground>`", "`<paidia-output>`", "`<paidia-items>`"],
+      "the pane's base: text and ANSI items, the item frame and its links, the status indicator; what `<paidia-output>` draws with and `playground` shares, so it carries no kernel (D126)",
+    by: ["`<paidia-playground>`", "`<paidia-output>`"],
     loads: "near",
     needs: ["define", "controls"],
     entry: "view/pane.ts",
@@ -303,11 +298,11 @@ export const MODULES = {
     reach: "page",
   },
   items: {
-    holds: "`<paidia-items>`'s view: checked items, drawn as a pane draws them",
-    by: ["`<paidia-items>`"],
-    loads: "near",
-    needs: ["define", "pane"],
-    entry: "element/items.ts",
+    holds: "items the page gives `<paidia-output>`: checked, and drawn as a pane draws them (D191)",
+    by: ["`items` or `snapshot` set on `<paidia-output>`"],
+    loads: "use",
+    needs: ["pane"],
+    entry: "view/items-view.ts",
     reach: "page",
   },
   highlighter: {

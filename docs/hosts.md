@@ -28,7 +28,7 @@ and `verify` names the page. For nginx and Caddy, whose page headers are the sit
 configuration, it reads only the meta elements and warns instead; `--online` reads those headers
 too. Each policy counts alone (two rules at a path are two policies), and a meta policy only in the
 head and not `Content-Security-Policy-Report-Only`. A page is one with a playground when its HTML
-shows `<paidia-playground>`, `<paidia-items>` or a code block `upgrade()` turns into one; a page
+shows `<paidia-playground>`, `<paidia-output>` or a code block `upgrade()` turns into one; a page
 whose elements only a script makes is not checked. `paidia --help` and [cli.md](cli.md) list every
 command and option. The Astro integration and `checks.playgrounds-site` run it for you.
 
@@ -360,7 +360,7 @@ keep working on the others. It costs that page:
 - one isolated whole, in a directory with no frame for threads.
 
 Each is a warning where a remote may run every language that the page's HTML names (any of the
-directory, where it names none), and on a page that holds only `<paidia-items>` (text items show
+directory, where it names none), and on a page that holds only `<paidia-output>`s (text items show
 there, HTML items do not). So is a `Cross-Origin-Embedder-Policy` that no browser reads, as two rules
 that both set it make (`require-corp, require-corp`): the page is not isolated, and its frames load. `unsafe-none` is what a browser does without the header, so `verify` takes it as not
 sent, on a frame too. With `--online` it also fails a page that your `_headers` isolates and the

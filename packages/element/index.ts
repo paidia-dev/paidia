@@ -37,7 +37,6 @@ export type { BoundControl, ControlViewContext } from "../core/controls/index.ts
 export {
   type ElementClass,
   PaidiaControl,
-  PaidiaItems,
   PaidiaOutput,
   PaidiaPlayground,
 } from "./shells.ts";

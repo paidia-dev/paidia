@@ -10,7 +10,6 @@ import {
   elementPlayground,
   Playground,
   PlaygroundControl,
-  PlaygroundItems,
   PlaygroundOutput,
 } from "@paidia/angular";
 import { Phase } from "../app/phase";
@@ -18,7 +17,7 @@ import { THEME } from "../app/shout";
 
 @Component({
   selector: "app-root",
-  imports: [Playground, PlaygroundControl, PlaygroundItems, PlaygroundOutput, FormField, Phase],
+  imports: [Playground, PlaygroundControl, PlaygroundOutput, FormField, Phase],
   providers: [{ provide: THEME, useValue: "ocean" }],
   template: `
     <main>
@@ -46,7 +45,7 @@ import { THEME } from "../app/shout";
       <paidia-output for="lesson" output="run" controls />
       <paidia-output for="lesson" output="rich" />
       <paidia-control for="lesson" name="site.rich" />
-      <paidia-items id="items" for="lesson" output="run" />
+      <paidia-output id="given" [items]="given" />
       <!-- A press before the element has made its model would be lost: the button waits for it. -->
       <button type="button" id="rich" [disabled]="!model()" (click)="model()?.run('rich')">
         Rich
@@ -76,6 +75,7 @@ export class App {
   /** The standard input of each run, an input as `setup` is. */
   readonly stdin = "|piped";
   readonly examples = [{ id: "one", label: "One", code: 'echo "one"' }];
+  readonly given = [{ kind: "text/plain", data: "given by the page" }];
 
   readonly first = 'echo "angular"';
   readonly code = signal(this.first);

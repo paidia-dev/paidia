@@ -10,7 +10,6 @@ import {
   ATTRIBUTES,
   type AttributeRow,
   CONTROL_ATTRIBUTES,
-  ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
   optionOf,
 } from "../packages/data/attributes.ts";
@@ -759,14 +758,14 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
     `${SITE}/attributes.html`,
     pageOf(
       "attributes",
-      '<form id="wf"><paidia-playground id="w" language="echo" base="/" load="eager"><pre><code>echo "w"</code></pre></paidia-playground></form><paidia-output id="wo" for="w" output="run" controls></paidia-output><paidia-items id="wi" for="w" output="run"></paidia-items><paidia-control id="wc" for="w" name="run"></paidia-control>',
+      '<form id="wf"><paidia-playground id="w" language="echo" base="/" load="eager"><pre><code>echo "w"</code></pre></paidia-playground></form><paidia-output id="wo" for="w" output="run" controls></paidia-output><paidia-control id="wc" for="w" name="run"></paidia-control>',
     ),
   );
   await page.goto(`${SITE}/attributes.html`);
   const w = page.locator("#w");
   await expect(w.locator(".cm-content")).toContainText('echo "w"');
   await w.locator(".pg-run").click();
-  await expect(page.locator("#wi")).toContainText("w");
+  await expect(page.locator("#wo")).toContainText("w");
   // The output's toolbar is a chunk of its own.
   await expect(page.locator("#wo .pg-pane-toolbar .pg-run")).toBeVisible();
 
@@ -883,6 +882,9 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
     layout: { effect: "shadow", with: { compare: "run" }, drawn: ".pg-diff-row" },
     controls: "shadow",
     chrome: "shadow",
+    // Of items the page gives, with no playground: this one follows a playground.
+    language: null,
+    base: null,
     unstyled: "sheets",
     // When to load: the element is loaded.
     load: null,
@@ -901,18 +903,6 @@ test("every attribute is live: a change does what its row's `live` says (D139)",
     return count;
   });
   expect(binds).toBe(0);
-  await walk("wi", ITEMS_ATTRIBUTES, {
-    for: "shadow",
-    output: "shadow",
-    chrome: "shadow",
-    // Items with no actions: the echo's text has none.
-    readonly: null,
-    // The language and base of items with no playground: these have one.
-    language: null,
-    base: null,
-    unstyled: "sheets",
-    load: null,
-  });
   await walk("wc", CONTROL_ATTRIBUTES, {
     for: "shadow",
     name: "shadow",

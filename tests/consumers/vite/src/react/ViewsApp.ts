@@ -9,7 +9,6 @@ import {
   type PaidiaPlaygroundElement,
   Playground,
   PlaygroundControl,
-  PlaygroundItems,
   PlaygroundOutput,
   type PlaygroundModel,
   useElementPlayground,
@@ -29,6 +28,7 @@ import {
 } from "react";
 
 const MESSAGES = { downloadSize: "[{size}]" };
+const GIVEN = [{ kind: "text/plain", data: "given by the page" }];
 
 /** How many times each reader of one slice rendered: a page's own bookkeeping, read by the test. */
 const renders = (globalThis as { __renders?: Record<string, number> }).__renders ?? {};
@@ -152,7 +152,7 @@ export function App() {
       h(PlaygroundOutput, { htmlFor: "lesson", output: "run", controls: true }),
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
       h(PlaygroundControl, { htmlFor: "lesson", name: "site.rich" }),
-      h(PlaygroundItems, { id: "items", htmlFor: "lesson", output: "run" }),
+      h(PlaygroundOutput, { id: "given", items: GIVEN }),
       h(Bare, null),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
       h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),

@@ -367,9 +367,8 @@ const isControl = (el: Element): boolean =>
  * playground or an output.
  */
 const isBoundary = (el: Element): boolean =>
-  /^(?:a|input|select|textarea|summary|paidia-playground|paidia-output|paidia-items)$/.test(
-    el.localName,
-  ) || el.hasAttribute("contenteditable");
+  /^(?:a|input|select|textarea|summary|paidia-playground|paidia-output)$/.test(el.localName) ||
+  el.hasAttribute("contenteditable");
 
 /**
  * The act of the control pressed (D115, D157): the first button or `<paidia-control>` on the

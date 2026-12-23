@@ -3,24 +3,16 @@ import {
   ATTRIBUTES,
   type AttributeRow,
   CONTROL_ATTRIBUTES,
-  ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
   propertyOf,
 } from "../data/attributes.ts";
 import type { AttributeHandlers, ShellSpec, TypedSpec } from "./shell.ts";
-import {
-  type ControlMembers,
-  paidiaControl,
-  paidiaItems,
-  paidiaOutput,
-  paidiaPlayground,
-} from "./specs.ts";
+import { type ControlMembers, paidiaControl, paidiaOutput, paidiaPlayground } from "./specs.ts";
 
 it("observes the attributes of its element's table, no more and no fewer (D139)", () => {
   for (const [spec, table] of [
     [paidiaPlayground, ATTRIBUTES],
     [paidiaOutput, OUTPUT_ATTRIBUTES],
-    [paidiaItems, ITEMS_ATTRIBUTES],
     [paidiaControl, CONTROL_ATTRIBUTES],
   ] as const)
     expect([...spec.attributes].sort(), spec.tag).toEqual(Object.keys(table).sort());
@@ -156,7 +148,7 @@ it("reads a property of an attribute as its row's type, set and absent", async (
     number: undefined,
     "duration-ms": undefined,
   };
-  for (const spec of [paidiaPlayground, paidiaOutput, paidiaItems, paidiaControl]) {
+  for (const spec of [paidiaPlayground, paidiaOutput, paidiaControl]) {
     const element = await shellOf(spec);
     for (const { name, attribute, type } of spec.reflected) {
       expect(element[name], `${spec.tag}.${name}`).toBe(absent[type]);
@@ -187,8 +179,8 @@ it("refuses a property's value or a method's argument outside its type, at the c
     [paidiaPlayground, "followDelay", "100"],
     [paidiaPlayground, "runTimeout", Number.NaN],
     [paidiaOutput, "playground", "nope"],
-    [paidiaItems, "snapshot", { items: [] }],
-    [paidiaItems, "items", [{ kind: 3 }]],
+    [paidiaOutput, "snapshot", { items: [] }],
+    [paidiaOutput, "items", [{ kind: 3 }]],
     [paidiaControl, "playground", {}],
   ];
   for (const loaded of [false, true])

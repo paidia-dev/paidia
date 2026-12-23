@@ -212,7 +212,7 @@ function fill() {
     span("pg-t-changed", "~ changed"),
   );
   code.append(body);
-  const items = el("div", "pg-items");
+  const items = el("div", "pg-output");
   const out = el("div", "pg-item", "plain output\n");
   const ansi = el("div", "pg-item");
   for (let i = 1; i <= 6; i++) ansi.append(span(`pg-ansi-fg-${i}`, `ansi ${i} `));

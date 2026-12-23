@@ -4,14 +4,19 @@
  * the package, or several of them; without it, what the package shows first. The playground is the
  * `playground` property (an element or a model), else the `<paidia-playground>`
  * that `for` names in the pane's own root. Loaded by the shell.
+ *
+ * With `items` or `snapshot` set it shows those instead, with a playground or without one (D65,
+ * D191), through a view of its own (`view/items-view.ts`).
  */
 import { refreshStyles } from "../core/styles.ts";
 import type { Playground as Model } from "../core/facade.ts";
-import type { OutputSnapshot } from "../data/snapshot.ts";
+import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
+import type { Item } from "../protocol/outputs.ts";
 import type { ArrangedPane } from "../view/arranged.ts";
 import { h, set } from "../view/dom.ts";
 import { createViewMessages } from "../view/messages.ts";
 import type { CompareLayout } from "../view/compare.ts";
+import type { ItemsView } from "../view/items-view.ts";
 import { createPane, type Pane } from "../view/pane.ts";
 import type { PaneSubject, PaneToolbar } from "../view/pane-toolbar.ts";
 import { createRegions, regionContext } from "../view/regions.ts";
@@ -27,11 +32,17 @@ type Table = typeof OUTPUT_ATTRIBUTES;
 
 /**
  * What reads the names of parts and groups and draws their pane (D174), a pane that compares
- * (D90), and the toolbar: chunks of their own, loaded when wanted.
+ * (D90), what draws the page's own items, and the toolbar: chunks of their own, loaded when wanted.
  */
 const ARRANGED = { load: () => import("../view/arranged.ts") };
 const COMPARE = { load: () => import("../view/compare.ts").then((m) => m.createCompare) };
+const ITEMS = { load: () => import("../view/items-view.ts").then((m) => m.mountItems) };
 const TOOLBAR = { load: () => import("../view/pane-toolbar.ts").then((m) => m.createPaneToolbar) };
+
+/** What the page gives to show: a snapshot, or bare items. */
+type Given =
+  | { readonly snapshot: OutputSnapshot | ItemsDetail; readonly items?: undefined }
+  | { readonly items: readonly Item[]; readonly snapshot?: undefined };
 
 /** What a pane shows. */
 type Subject = PaneSubject & Partial<Pick<ArrangedPane, "status">>;
@@ -58,6 +69,9 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
   #place: { readonly of: OutputPlace; leave(): void } | undefined;
   /** The line a program asks for, below the pane (D97). */
   #line: ReturnType<typeof createRegions> | undefined;
+  #given: Given | undefined;
+  /** The view of what the page gave; undefined while its chunk loads. */
+  #items: ItemsView | undefined;
 
   #attr(name: string): string | null {
     return this.host.getAttribute(name);
@@ -65,6 +79,10 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
 
   protected rebind(): void {
     const target = this.target();
+    if (this.#given) {
+      this.#bindGiven(target);
+      return;
+    }
     const language = target?.language;
     // Only the package says what a name stands for: until it is in, a name is an output's.
     this.#awaitPackage(language ? undefined : target);
@@ -131,6 +149,64 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
     })().catch(() => {});
   }
 
+  /** Shows what the page gave, with `model` for its buttons and links if there is one. */
+  #bindGiven(model: Model | undefined): void {
+    if (this.#items && model === this.bound) {
+      this.#drawGiven();
+      return;
+    }
+    this.#awaitPackage(undefined);
+    this.unbind();
+    this.#join(undefined);
+    this.bound = model;
+    this.announce(model);
+    void ITEMS.load()
+      .then((mountItems) => {
+        if (this.#items || !this.#given || this.bound !== model || !this.host.isConnected) return;
+        const mount = this.#frame();
+        this.#items = mountItems(mount, this.#givenProps(), () => this.#syncGiven());
+        this.#stopSize = watchSize(this.host, mount);
+        this.#off = model?.subscribe(() => this.#drawGiven());
+        this.#syncGiven();
+      })
+      .catch(() => {});
+  }
+
+  #givenProps() {
+    return {
+      ...this.#given,
+      playground: this.bound,
+      output: this.#attr("output") || undefined,
+      language: this.#attr("language") || undefined,
+      base: this.#attr("base") || undefined,
+      chrome: this.#attr("chrome") === "none" ? "none" : "full",
+      messages: this.overrides,
+    } as const;
+  }
+
+  #drawGiven(): void {
+    this.#items?.update(this.#givenProps());
+    this.#syncGiven();
+  }
+
+  #syncGiven(): void {
+    const { snapshot } = this.#given ?? {};
+    const wanted: string[] = snapshot ? [snapshot.status] : [];
+    if (this.bound) wanted.push("bound");
+    if (snapshot && this.bound?.isStale(snapshot)) wanted.push("stale");
+    if (this.items.length === 0) wanted.push("empty");
+    else if (!this.#items?.live) wanted.push("seeded");
+    setStates(this.states, wanted);
+  }
+
+  /** The page gives something else to show, or nothing: then the playground's output again. */
+  #give(given: Given | undefined): void {
+    const had = this.#given;
+    this.#given = given;
+    if (had && !given) this.unbind();
+    this.changed();
+  }
+
   /** The model whose package is not known yet. */
   #waiting: { model: Model; stop: () => void } | undefined;
 
@@ -163,15 +239,21 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
     this.#place = { of, leave: joinPlaces(of) };
   }
 
+  /** An empty box in the shadow root, with the element's sheets, in place of what is there. */
+  #frame(): HTMLElement {
+    const root = this.host.shadowRoot ?? this.host.attachShadow({ mode: "open" });
+    adoptElementStyles(root, this.host);
+    const mount = document.createElement("div");
+    root.replaceChildren(mount);
+    return mount;
+  }
+
   /** Shows `pane` for the model bound, in place of what is there. */
   #mount(pane: Pane, subject: Subject | undefined): void {
     this.#unmount();
     const wanted = this.bound;
     if (!wanted) return;
-    const root = this.host.shadowRoot ?? this.host.attachShadow({ mode: "open" });
-    adoptElementStyles(root, this.host);
-    const mount = document.createElement("div");
-    root.replaceChildren(mount);
+    const mount = this.#frame();
     const frame = h("div", { class: "pg pg-pane", part: "root" }, ...pane.nodes);
     mount.append(frame);
     this.#root = frame;
@@ -250,6 +332,8 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
 
   /** Takes the pane off the page; the model stays bound. */
   #unmount(): void {
+    this.#items?.destroy();
+    this.#items = undefined;
     this.#stopMessages?.();
     this.#stopMessages = undefined;
     this.#messages.destroy();
@@ -285,21 +369,49 @@ class OutputImpl extends BoundView implements Implementation<Table>, OutputMembe
     layout: () => this.changed(),
     controls: () => this.changed(),
     chrome: () => this.changed(),
+    language: () => this.changed(),
+    base: () => this.changed(),
     unstyled: () => refreshStyles(),
     load: () => this.changed(),
   };
 
   protected messagesChanged(): void {
-    this.#messages.configure({ overrides: this.overrides, source: this.bound?.catalog });
+    if (this.#given) this.#drawGiven();
+    else this.#messages.configure({ overrides: this.overrides, source: this.bound?.catalog });
   }
 
-  /** The output's snapshot, whole; of several outputs the first one's. */
+  /**
+   * The snapshot the page gave, or one of the items it gave; else the output's, whole; of several
+   * outputs the first one's.
+   */
   get snapshot(): OutputSnapshot {
+    if (this.#given) {
+      const { snapshot, items = [] } = this.#given;
+      const language = this.#attr("language") ?? "";
+      const named = idleSnapshot(this.#attr("output") ?? "");
+      return snapshot ?? { ...named, language, items: [...items], status: "ok" };
+    }
     const first = this.#subject?.outputs[0];
     return (
       (first === undefined ? undefined : this.bound?.output(first)) ??
       idleSnapshot(this.#attr("output") ?? "")
     );
+  }
+
+  /** Checked by the shell. Nothing takes back a snapshot, not items given since. */
+  set snapshot(value: unknown) {
+    if (value) this.#give({ snapshot: value as OutputSnapshot });
+    else if (this.#given?.snapshot) this.#give(undefined);
+  }
+
+  get items(): Item[] {
+    return [...this.snapshot.items];
+  }
+
+  /** Checked by the shell. Nothing takes back items, not a snapshot given since. */
+  set items(value: unknown) {
+    if (value) this.#give({ items: value as Item[] });
+    else if (this.#given?.items) this.#give(undefined);
   }
 
   override disconnected(): void {

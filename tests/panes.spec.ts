@@ -195,7 +195,7 @@ test("a renderer frame gets only the reader's own text values, and none if the r
     expect(await tokens(reader), reader).toEqual({ accent: "", fg: "" });
 });
 
-/** An empty page with the elements, for `<paidia-items>` that a test makes itself. */
+/** An empty page with the elements, for `<paidia-output>` that a test makes itself. */
 async function openItemsPage(page: Page): Promise<void> {
   await servePage(
     page,
@@ -223,7 +223,7 @@ test("text that comes in pieces is drawn as if it came at once, and what is draw
     const items = (...pieces: string[]) =>
       pieces.map((piece) => ({ kind: "text/x-ansi", data: { stream: "stdout", text: piece } }));
     const show = (piece: string): Items => {
-      const view = document.createElement("paidia-items") as Items;
+      const view = document.createElement("paidia-output") as Items;
       view.items = items(piece);
       document.querySelector("main")?.append(view);
       return view;
@@ -312,7 +312,7 @@ test("a long text is cut into blocks of whole lines, and reads, measures and cop
         const [a, b] = [JSON.stringify(got), JSON.stringify(want)];
         if (a !== b) wrong.push(`${kind}, ${name}: ${what}: ${a}, not ${b}`.slice(0, 300));
       };
-      const view = document.createElement("paidia-items") as Items;
+      const view = document.createElement("paidia-output") as Items;
       document.querySelector("main")?.append(view);
       const pre = (of = view) => of.shadowRoot?.querySelector("pre") as HTMLElement;
       const cut = (of = view) => [...pre(of).querySelectorAll<HTMLElement>(".pg-block")];
@@ -377,7 +377,7 @@ test("a long text is cut into blocks of whole lines, and reads, measures and cop
       }
 
       // Given whole, before it is in the page, it is as high at once, and while the reader scrolls.
-      const given = document.createElement("paidia-items") as Items;
+      const given = document.createElement("paidia-output") as Items;
       given.items = [item(text)];
       view.after(given);
       while (!pre(given)) await frame();
@@ -433,7 +433,7 @@ test("a text that grows faster than it can be drawn is drawn over several frames
     };
     for (const [name, text] of Object.entries(cases)) {
       const kind = name.split(",")[0] as string;
-      const view = document.createElement("paidia-items") as Items;
+      const view = document.createElement("paidia-output") as Items;
       document.querySelector("main")?.append(view);
       const show = (count: number, before = "") => {
         const piece = before + text.slice(0, count).join("");
@@ -490,11 +490,11 @@ test("a long text is found, printed and copied whole", {
   await openItemsPage(page);
   const text = Array.from({ length: 9000 }, (_, i) => `x ${i}\n`).join("");
   await page.evaluate((text) => {
-    const view = document.createElement("paidia-items") as HTMLElement & { items: unknown[] };
+    const view = document.createElement("paidia-output") as HTMLElement & { items: unknown[] };
     view.items = [{ kind: "text/x-ansi", data: { stream: "stdout", text } }];
     document.querySelector("main")?.append(view, document.createElement("textarea"));
   }, text);
-  const pre = page.locator("paidia-items pre");
+  const pre = page.locator("paidia-output pre");
   await expect.poll(() => pre.evaluate((e) => e.textContent)).toBe(text);
   expect(await pre.locator(".pg-block").count()).toBeGreaterThan(1);
 
@@ -522,7 +522,7 @@ test("a long text is found, printed and copied whole", {
 
   await test.step("the error stream is said and not copied (WCAG 1.3.1, 1.4.1)", async () => {
     await page.evaluate(() => {
-      const view = document.querySelector("paidia-items") as HTMLElement & { items: unknown[] };
+      const view = document.querySelector("paidia-output") as HTMLElement & { items: unknown[] };
       const print = (stream: string, text: string) => ({
         kind: "text/x-ansi",
         data: { stream, text },
@@ -532,7 +532,7 @@ test("a long text is found, printed and copied whole", {
       field.value = "";
       field.blur();
     });
-    const items = page.locator("paidia-items");
+    const items = page.locator("paidia-output");
     await expect(items.locator(".pg-item-body")).toHaveText(["one", "Error output:two", "three"]);
     await expect(items.locator(".pg-stderr")).toHaveCSS("border-inline-start-style", "solid");
     await items.evaluate((e) => {
@@ -548,7 +548,7 @@ test("a long text is found, printed and copied whole", {
 
   await test.step("a verdict's message and dim text in an error keep their contrast (WCAG 1.4.3)", async () => {
     await page.evaluate(() => {
-      const view = document.querySelector("paidia-items") as HTMLElement & { items: unknown[] };
+      const view = document.querySelector("paidia-output") as HTMLElement & { items: unknown[] };
       view.items = [
         {
           kind: "application/vnd.playground.verdicts+json",
@@ -563,11 +563,11 @@ test("a long text is found, printed and copied whole", {
         },
       ];
     });
-    const items = page.locator("paidia-items");
+    const items = page.locator("paidia-output");
     await expect(items.locator(".pg-verdict-message")).toHaveText(["in 3 steps", "expected 2"]);
     await expect(items.locator(".pg-ansi-dim")).toHaveText("at line 3");
     const { violations } = await new AxeBuilder({ page })
-      .include("paidia-items")
+      .include("paidia-output")
       .withRules(["color-contrast"])
       .analyze();
     expect(

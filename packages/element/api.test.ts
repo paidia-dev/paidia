@@ -12,19 +12,16 @@ import type * as Define from "./define.ts";
 import type * as Entry from "./index.ts";
 import type {
   PaidiaControlElement,
-  PaidiaItemsElement,
-  PaidiaItemsEventMap,
   PaidiaOutputElement,
+  PaidiaOutputEventMap,
   PaidiaPlaygroundElement,
   PaidiaPlaygroundEventMap,
 } from "./generated/elements.ts";
 import {
   type ControlMembers,
-  type ItemsMembers,
   type OutputMembers,
   type PlaygroundMembers,
   paidiaControl,
-  paidiaItems,
   paidiaOutput,
   paidiaPlayground,
 } from "./specs.ts";
@@ -73,7 +70,7 @@ describe("the elements' documented API", () => {
     expectTypeOf<Entry.PaidiaOutputElement>().toEqualTypeOf<
       HTMLElementTagNameMap["paidia-output"]
     >();
-    expectTypeOf<Define.PaidiaItemsEventMap>().toEqualTypeOf<Entry.PaidiaItemsEventMap>();
+    expectTypeOf<Define.PaidiaOutputEventMap>().toEqualTypeOf<Entry.PaidiaOutputEventMap>();
     expectTypeOf<Define.PaidiaControlElement>().toEqualTypeOf<
       HTMLElementTagNameMap["paidia-control"]
     >();
@@ -85,9 +82,6 @@ describe("the elements' documented API", () => {
     >();
     expectTypeOf<Printed<PaidiaOutputElement, OutputMembers>>().toEqualTypeOf<
       AllTrue<OutputMembers>
-    >();
-    expectTypeOf<Printed<PaidiaItemsElement, ItemsMembers>>().toEqualTypeOf<
-      AllTrue<ItemsMembers>
     >();
     expectTypeOf<Printed<PaidiaControlElement, ControlMembers>>().toEqualTypeOf<
       AllTrue<ControlMembers>
@@ -110,12 +104,12 @@ describe("the elements' documented API", () => {
     >().toEqualTypeOf<true>();
     // A view hears its model, or `null`, never an element.
     expectTypeOf<
-      Same<PaidiaItemsEventMap["playground-bind"]["detail"], { playground: Playground | null }>
+      Same<PaidiaOutputEventMap["playground-bind"]["detail"], { playground: Playground | null }>
     >().toEqualTypeOf<true>();
   });
 
   test("each property of an attribute is documented as its row's type reads", () => {
-    for (const spec of [paidiaPlayground, paidiaOutput, paidiaItems, paidiaControl]) {
+    for (const spec of [paidiaPlayground, paidiaOutput, paidiaControl]) {
       const element = API.find((e) => e.tag === spec.tag);
       for (const { name, attribute } of spec.reflected) {
         const row = spec.table[attribute];
@@ -166,7 +160,6 @@ describe("the elements' documented API", () => {
     "packages/element/playground.ts",
     "packages/element/control.ts",
     "packages/element/output.ts",
-    "packages/element/items.ts",
   ];
 
   test("the documented parts are the ones the markup names, and nothing else", () => {
@@ -219,9 +212,6 @@ describe("the elements' documented API", () => {
       InstanceType<typeof Entry.PaidiaOutput>
     >().toEqualTypeOf<Entry.PaidiaOutputElement>();
     expectTypeOf<
-      InstanceType<typeof Entry.PaidiaItems>
-    >().toEqualTypeOf<Entry.PaidiaItemsElement>();
-    expectTypeOf<
       InstanceType<typeof Entry.PaidiaControl>
     >().toEqualTypeOf<Entry.PaidiaControlElement>();
     expectTypeOf<typeof Entry.PaidiaPlayground.formAssociated>().toEqualTypeOf<boolean>();
@@ -243,7 +233,6 @@ describe("the elements' documented API", () => {
     const documented = (tag: string) =>
       sorted((API.find((e) => e.tag === tag)?.states ?? []).map((s) => s.name));
     expect(documented("paidia-output")).toEqual(sorted([...output]));
-    expect(documented("paidia-items")).toEqual(sorted([...sets("packages/element/items.ts")]));
     expect(documented("paidia-control")).toEqual(sorted([...sets("packages/element/control.ts")]));
   });
 

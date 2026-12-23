@@ -32,7 +32,7 @@ const recordLightWrites = () => {
     new MutationObserver((records) => {
       for (const r of records) {
         const target = r.target as Element;
-        const owner = target.closest?.("paidia-control, paidia-output, paidia-items");
+        const owner = target.closest?.("paidia-control, paidia-output");
         if (!owner) continue;
         // What a site's view draws in its host is the site's own.
         if (target.closest("[data-pg-view], [data-pg-item]")) continue;
@@ -191,7 +191,6 @@ test("a third party's control, feature, item view and words work on a strict pag
       "paidia-control @data-pg-disabled",
       "paidia-control +span[data-pg-view]",
       "paidia-output +div[data-pg-item]",
-      "paidia-items +div[data-pg-item]",
     ];
     expect(writes.length).toBeGreaterThan(0);
     expect([...new Set(writes)].filter((w) => !documented.includes(w))).toEqual([]);

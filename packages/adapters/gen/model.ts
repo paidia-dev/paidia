@@ -8,7 +8,7 @@
  */
 import { propertyOf } from "../../data/attributes.ts";
 import { API, type AttributeMember, type ElementApi, type Member } from "../../element/api.ts";
-import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "../../element/specs.ts";
+import { paidiaControl, paidiaOutput, paidiaPlayground } from "../../element/specs.ts";
 
 /** A name of the API's documented types, the type it is, and where it comes from (a path from `packages/element/generated/`; none: printed in `elements.ts` itself). */
 const TYPES: Record<string, { name: string; from?: string }> = {
@@ -163,14 +163,12 @@ export interface ElementModel {
 const SPECS = {
   "paidia-playground": paidiaPlayground,
   "paidia-output": paidiaOutput,
-  "paidia-items": paidiaItems,
   "paidia-control": paidiaControl,
 } as const;
 
 const COMPONENT: Record<string, string> = {
   "paidia-playground": "Playground",
   "paidia-output": "PlaygroundOutput",
-  "paidia-items": "PlaygroundItems",
   "paidia-control": "PlaygroundControl",
 };
 

@@ -18,6 +18,11 @@
 | `createPlayground({ share: "x" })` | `{ id: "x", share: true }` | none |
 | `createPlayground({ storage })` without `storageKey` kept nothing | the edits are kept under the page's address and `#<id>`, as an element's are | none |
 | `<pre>…</pre><paidia-playground attach></paidia-playground>` | the `<pre>` goes inside: `<paidia-playground><pre>…</pre></paidia-playground>`. For a `<pre>` that other software writes, `upgrade()` or `data-upgrade` | none |
+| `<paidia-items for="p" output="run">`, and `PlaygroundItems` of each wrapper | `<paidia-output for="p" output="run">`, and `PlaygroundOutput`: the same items, with a line where a run failed, "Press Run" before one, and the site's own item views | `sed -i -E 's/\bpaidia-items\b/paidia-output/g; s/\bPlaygroundItems\b/PlaygroundOutput/g; s/\bPaidiaItems/PaidiaOutput/g'` |
+| `items`, `snapshot`, `language` and `base` of `<paidia-items>` | the same of `<paidia-output>`. `snapshot` always reads as a snapshot, and `undefined` takes back what was set, so that it follows its playground again | the line above |
+| `readonly` of `<paidia-items>` | gone: the buttons work only in what the playground shows now. To hide them: `paidia-output::part(actions) { display: none }` | none |
+| `::part(items)`; `:state(live)` | `::part(output)`; `:not(:state(seeded))` | none |
+| `ITEMS_ATTRIBUTES` of `@paidia/core/data` | `OUTPUT_ATTRIBUTES` | none |
 
 ## The language server comes with the editor (D178)
 
@@ -546,7 +551,7 @@ el.addEventListener("playground-items", ({ detail }) => {
 ```
 
 `detail.items` is always the whole output. Draw it whole, or let the framework do it
-(`<paidia-items>`, `itemsToText(items)`):
+(`<paidia-output>`, `itemsToText(items)`):
 
 ```js
 el.addEventListener("playground-items", ({ detail }) => {

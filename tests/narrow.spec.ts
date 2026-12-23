@@ -103,7 +103,7 @@ test("fits a 320 px screen before and after a run, with every output open", {
 
   await test.step("a table or a graph wider than the screen is a tab stop while it scrolls", async () => {
     await page.evaluate(() => {
-      const view = document.createElement("paidia-items") as HTMLElement & { items: unknown[] };
+      const view = document.createElement("paidia-output") as HTMLElement & { items: unknown[] };
       const names = Array.from({ length: 9 }, (_, i) => `column ${i}`);
       view.items = [
         { kind: "application/vnd.playground.table+json", data: { columns: names, rows: [names] } },
@@ -115,7 +115,7 @@ test("fits a 320 px screen before and after a run, with every output open", {
       ];
       document.querySelector("main")?.append(view);
     });
-    const items = page.locator("paidia-items");
+    const items = page.locator("paidia-output");
     const wide = [
       items.getByRole("table", { name: /^column 0, column 1/ }),
       items.getByRole("img", { name: /9/ }),

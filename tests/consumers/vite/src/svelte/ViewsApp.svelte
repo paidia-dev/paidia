@@ -4,7 +4,6 @@
     elementPlayground,
     Playground,
     PlaygroundControl,
-    PlaygroundItems,
     PlaygroundOutput,
     type PlaygroundProps,
   } from "@paidia/svelte";
@@ -16,6 +15,7 @@
 
   const messages = { downloadSize: "[{size}]" };
   const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
+  const given = [{ kind: "text/plain", data: "given by the page" }];
   // Lists from `$state` reach the element as Svelte's Proxies, set before it is defined.
   const at = { line: 0, character: 4 };
   const files = $state([{ name: "lib.echo", text: "x" }]);
@@ -61,7 +61,7 @@
   <PlaygroundOutput for="lesson" output="run" controls />
   <PlaygroundOutput for="lesson" output="rich" />
   <PlaygroundControl for="lesson" name="site.rich" />
-  <PlaygroundItems id="items" for="lesson" output="run" />
+  <PlaygroundOutput id="given" items={given} />
   <!-- A press before the element has made its model would be lost: the button waits for it. -->
   <button
     type="button"

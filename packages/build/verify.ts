@@ -150,7 +150,7 @@ export interface ServedPage extends Served {
   metas: readonly string[];
   /** The one its head begins with. */
   first: string | undefined;
-  /** Whether code runs on it: false where it holds only `<paidia-items>`. */
+  /** Whether code runs on it: false where it holds only `<paidia-output>`s, which show items the page gives. */
   runs: boolean;
   /** The languages its HTML names for that code. */
   languages: readonly string[];
@@ -439,9 +439,9 @@ function codeOf(html: string): Pick<ServedPage, "runs" | "languages"> {
   return { runs: element || languages.length > 0, languages };
 }
 
-/** Whether a page holds a playground: one that runs code, or `<paidia-items>`. */
+/** Whether a page holds a playground: one that runs code, or a `<paidia-output>`. */
 const holdsPlayground = (html: string): boolean =>
-  /<paidia-items\b/i.test(html) || codeOf(html).runs;
+  /<paidia-output\b/i.test(html) || codeOf(html).runs;
 
 /** A document without its scripts: a host may add one with a number of its own to each answer. */
 function withoutScripts(html: string): string {

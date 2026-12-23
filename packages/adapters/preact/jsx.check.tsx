@@ -7,7 +7,7 @@ export const accepted = (
   <>
     <paidia-playground language="python" readonly storage-key="k" />
     <paidia-output for="p" output="run" controls />
-    <paidia-items language="python" />
+    <paidia-output language="python" />
   </>
 );
 

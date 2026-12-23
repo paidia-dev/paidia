@@ -1,6 +1,6 @@
 /**
  * A chat's code block (docs/plan.md D65): the editor alone (`chrome="none"`),
- * run and stopped by the page, its outputs drawn by `<paidia-items>`
+ * run and stopped by the page, its outputs drawn by `<paidia-output>`
  * with working buttons, static code coloured by `highlight()` with the
  * editor's classes, the editor's geometry set by tokens, and items as
  * Markdown. And D66: the language server's answers without a visible
@@ -318,7 +318,7 @@ test("a playground removed with its panes in one subtree takes them along quietl
     const box = document.createElement("div");
     box.innerHTML = [
       '<paidia-playground id="gone" language="echo" base="/" chrome="none" scope="gone">echo</paidia-playground>',
-      '<paidia-items for="gone" output="run"></paidia-items>',
+      '<paidia-output for="gone" output="run"></paidia-output>',
       '<paidia-output for="gone" output="run"></paidia-output>',
     ].join("");
     document.querySelector("main")?.append(box);

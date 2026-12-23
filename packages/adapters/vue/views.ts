@@ -11,7 +11,7 @@
  *
  * The component gets the props `item` and `ctx` (controls: `control`, `context` and `version`),
  * is teleported by the wrapper component that owns the element (`<Playground>`,
- * `<PlaygroundOutput>`, `<PlaygroundItems>`, `<PlaygroundControl>`) into the host the framework
+ * `<PlaygroundOutput>`, `<PlaygroundControl>`) into the host the framework
  * made in the element's light DOM, so the app's `provide`d values and plugins reach it and the
  * site's stylesheet styles it. A host no wrapper owns (a bare `<paidia-output>`) gets an app of
  * its own, without the page's app context. Props are updated in place; the component unmounts

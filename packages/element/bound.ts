@@ -1,5 +1,5 @@
 /**
- * What `<paidia-output>`, `<paidia-items>` and `<paidia-control>` share (docs/plan.md D69, D139):
+ * What `<paidia-output>` and `<paidia-control>` share (docs/plan.md D69, D139):
  * the playground they show, found by the `playground` property or by `for` (`bind.ts`) and found
  * again whenever a `<paidia-playground>` makes or drops a model; `playground-bind` when the model
  * shown changes; the `messages` property. Each view draws the model its own way.

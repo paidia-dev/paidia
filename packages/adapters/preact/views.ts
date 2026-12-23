@@ -10,7 +10,7 @@
  *   });
  *
  * The component is rendered with `createPortal` (Preact 11's own, as `preact/compat` makes one, without importing compat) by the wrapper component that owns the element
- * (`<Playground>`, `<PlaygroundOutput>`, `<PlaygroundItems>`, `<PlaygroundControl>`), into the
+ * (`<Playground>`, `<PlaygroundOutput>`, `<PlaygroundControl>`), into the
  * host the framework made in the element's light DOM: the site's contexts reach it and the site's
  * stylesheet styles it. A host no wrapper owns (a bare `<paidia-output>`) gets a root of its own,
  * and loses the contexts. Props are updated in place; the component unmounts when the view is

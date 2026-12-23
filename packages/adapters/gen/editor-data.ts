@@ -10,7 +10,6 @@ import {
   ATTRIBUTES,
   type AttributeRow,
   CONTROL_ATTRIBUTES,
-  ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
 } from "../../data/attributes.ts";
 import { API } from "../../element/api.ts";
@@ -35,7 +34,6 @@ const OPEN_WORDS: Record<string, Record<string, readonly string[]>> = {
 const TABLES: Record<string, Readonly<Record<string, AttributeRow>>> = {
   "paidia-playground": ATTRIBUTES,
   "paidia-output": OUTPUT_ATTRIBUTES,
-  "paidia-items": ITEMS_ATTRIBUTES,
   "paidia-control": CONTROL_ATTRIBUTES,
 };
 

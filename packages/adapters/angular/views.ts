@@ -59,7 +59,7 @@ function mount<Component>(
   const owner = ownerOf(host.parentElement);
   if (!owner)
     throw new TypeError(
-      "itemView and controlView mount in a wrapper's component (<Playground>, <PlaygroundOutput>, <PlaygroundItems>, <PlaygroundControl>): a bare element has no Angular injector",
+      "itemView and controlView mount in a wrapper's component (<Playground>, <PlaygroundOutput>, <PlaygroundControl>): a bare element has no Angular injector",
     );
   const ref: ComponentRef<Component> = createComponent(component, {
     hostElement: host,

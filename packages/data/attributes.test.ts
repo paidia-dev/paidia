@@ -8,7 +8,6 @@ import {
   CONTROL_ATTRIBUTES,
   contentNames,
   GLOBAL_CONTENT,
-  ITEMS_ATTRIBUTES,
   type OptionOf,
   OUTPUT_ATTRIBUTES,
   optionOf,
@@ -43,7 +42,7 @@ describe("what content may set", () => {
       "unstyled",
       "variant",
     ]);
-    for (const table of [OUTPUT_ATTRIBUTES, ITEMS_ATTRIBUTES, CONTROL_ATTRIBUTES])
+    for (const table of [OUTPUT_ATTRIBUTES, CONTROL_ATTRIBUTES])
       expect(none(table)).toEqual(Object.keys(table));
   });
 

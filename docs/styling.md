@@ -266,7 +266,7 @@ Manifest (`cssParts`, with `cssProperties` for the tokens). In short:
 
 | Part | Is |
 |---|---|
-| `root` | the outer container (all four elements); re-lay it out here |
+| `root` | the outer container (all three elements); re-lay it out here |
 | `toolbar`, `language`, `run`, `stop`, `reset`, `edit`, `copy`, `download`, `expand`, `undo-reset`, `undo`, `redo`, `examples`, `keymap`, `step-back`, `step`, `step-to`, `hint`, `solution`, `note` | the toolbar and what is in it (`edit`, `copy`, `download`, `expand`, `undo`, `redo` and the step controls only where a page names them in `toolbar`; `hint` and `solution` in the row below the code, or where a page names them); the same parts are the buttons a `<paidia-control>` draws |
 | `run-label`, `run-size`, `stop-label`, `reset-label`, `edit-label`, `copy-label`, `download-label`, `expand-label`, `hint-label`, `hint-size`, `solution-label` | the pieces of a button: its words (Run's are Refresh or Activate where there is nothing to run), Run's download size, and how many hints are left |
 | `indicator`, `indicator-track`, `indicator-arc`, `indicator-cross` | the status indicator beside Run and its drawn pieces |
@@ -523,8 +523,7 @@ elements, so everything above applies as it is: set the tokens on the element or
 reach a part with `::part()` (from the page's own sheet, or a framework's scoped style through
 `::part`, which scoping leaves alone), and add sheets with `addStyleSheet()` and
 `setDefaultStyles()` from `@paidia/core/element/define`. The Solid wrapper draws nothing of its own:
-`<Playground>` is `<paidia-playground>`, `<PlaygroundOutput>` and `<PlaygroundItems>` are
-`<paidia-output>` and `<paidia-items>`. For `unstyled`, set the attribute (a prop of the
+`<Playground>` is `<paidia-playground>`, `<PlaygroundOutput>` is `<paidia-output>`. For `unstyled`, set the attribute (a prop of the
 wrapper) and call `setDefaultStyles(false)`.
 
 ## Responsive

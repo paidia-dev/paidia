@@ -327,9 +327,9 @@ describe("verifySite", () => {
         `<!doctype html><head>${meta("content-security-policy", "frame-src 'self'")}</head><body>${playground}`,
       ),
     ).toEqual([]);
-    // `<paidia-items>`, and a code block that `upgrade()` turns into a playground, are playgrounds too.
+    // `<paidia-output>`, and a code block that `upgrade()` turns into a playground, are playgrounds too.
     for (const page of [
-      "<!doctype html><paidia-items></paidia-items>",
+      "<!doctype html><paidia-output></paidia-output>",
       '<!doctype html><script type="module" src="/a.js"></script><pre><code class="language-echo">x</code></pre>',
     ])
       expect(await pageFailures(`  Content-Security-Policy: ${OTHERS}\n`, page), page).toHaveLength(
@@ -462,7 +462,7 @@ describe("a page isolated whole (docs/hosts.md, Threads)", () => {
     const remote = await echoPackage((source) => {
       for (const worker of source.workers as Worker[]) worker.remote = { build: "0".repeat(64) };
     });
-    const items = '<paidia-items type="application/json">[]</paidia-items>';
+    const items = '<paidia-output language="echo"></paidia-output>';
     const alone = `\n/page*\n${embedder("require-corp")}`;
     const cases: [string, string | undefined, Parameters<typeof site>[1], RegExp][] = [
       [ISOLATED, items, {}, /: an item that needs a frame, HTML, is not drawn there$/],

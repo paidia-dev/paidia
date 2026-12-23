@@ -4,7 +4,7 @@
  * host that keeps a document of its own (a chat's message, a note), the same
  * in every host. One way only: Markdown loses what items carry (graphs'
  * layout, buttons, refs, links to the code), so a host stores the items
- * themselves as JSON, which `seed` and `<paidia-items>` take back.
+ * themselves as JSON, which `seed` and `<paidia-output>` take back.
  *
  *   text, ANSI        a fenced block (ANSI's escapes removed)
  *   code              a fenced block in its language

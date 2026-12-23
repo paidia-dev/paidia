@@ -17,7 +17,6 @@ import {
   ATTRIBUTES,
   type AttributeTable,
   CONTROL_ATTRIBUTES,
-  ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
   parseAttribute,
   propertyOf,
@@ -28,7 +27,7 @@ import { saveData } from "../data/save-data.ts";
 import { parseVariant, variantOption } from "../data/variant.ts";
 import type { Marker } from "../data/fence.ts";
 import type { Note, SiblingFile } from "../data/notes.ts";
-import type { ItemsDetail, OutputSnapshot } from "../data/snapshot.ts";
+import type { OutputSnapshot } from "../data/snapshot.ts";
 import { settings } from "../kernel/index.ts";
 import type { Item } from "../protocol/outputs.ts";
 import {
@@ -128,12 +127,8 @@ export interface PlaygroundMembers {
 
 /** What `<paidia-output>`'s chunk implements. */
 export interface OutputMembers extends BoundMembers {
-  readonly snapshot: OutputSnapshot;
-}
-
-/** What `<paidia-items>`'s chunk implements. */
-export interface ItemsMembers extends BoundMembers {
-  get snapshot(): OutputSnapshot | ItemsDetail | undefined;
+  /** What is shown; set: what to show instead of the playground's output. */
+  get snapshot(): OutputSnapshot;
   set snapshot(value: unknown);
   get items(): Item[];
   set items(value: unknown);
@@ -354,31 +349,13 @@ const outputEarly = {
   playground: none,
   messages: none,
   snapshot: (host) => idleSnapshot(host.getAttribute("output") ?? ""),
+  items: empty,
 } satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES>["early"];
 
 export const paidiaOutput: ShellSpec = {
   tag: "paidia-output",
   ...observe(OUTPUT_ATTRIBUTES, outputEarly),
   early: outputEarly,
-  writable: ["playground", "messages"],
-  checks: { playground: CHECKS.playground, messages: CHECKS.messages },
-  methods: [],
-  args: {},
-  load: () => import("./output.ts").then((m) => m.create),
-  needs: named("for"),
-} satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES>;
-
-const itemsEarly = {
-  playground: none,
-  messages: none,
-  snapshot: none,
-  items: empty,
-} satisfies TypedSpec<ItemsMembers, typeof ITEMS_ATTRIBUTES>["early"];
-
-export const paidiaItems: ShellSpec = {
-  tag: "paidia-items",
-  ...observe(ITEMS_ATTRIBUTES, itemsEarly),
-  early: itemsEarly,
   writable: ["playground", "snapshot", "items", "messages"],
   checks: {
     playground: CHECKS.playground,
@@ -388,9 +365,9 @@ export const paidiaItems: ShellSpec = {
   },
   methods: [],
   args: {},
-  load: () => import("./items.ts").then((m) => m.create),
+  load: () => import("./output.ts").then((m) => m.create),
   needs: named("for"),
-} satisfies TypedSpec<ItemsMembers, typeof ITEMS_ATTRIBUTES>;
+} satisfies TypedSpec<OutputMembers, typeof OUTPUT_ATTRIBUTES>;
 
 const controlEarly = {
   playground: none,

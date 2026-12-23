@@ -143,7 +143,7 @@ test("an image of pixels has its box before it decodes, its name, and its text w
   await servePage(
     page,
     `${FULL}/images.html`,
-    '<!doctype html><html lang="en"><head><title>Images</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-items></paidia-items></main></body></html>',
+    '<!doctype html><html lang="en"><head><title>Images</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output></main></body></html>',
   );
   await openPage(page, `${FULL}/images.html`);
   const jpeg = PIXELS["image/jpeg"];
@@ -174,7 +174,9 @@ test("an image of pixels has its box before it decodes, its name, and its text w
   ];
   // Each image's box and natural width as it is put in, and once it is decoded, by its `alt`.
   const { first, last, pane } = await page.evaluate(async (list) => {
-    const el = document.querySelector("paidia-items") as HTMLElement & { items: object[] };
+    const el = document.querySelector("paidia-output") as HTMLElement & { items: object[] };
+    // With no playground it draws nothing until the page gives it items, be it none.
+    el.items = [];
     while (!el.shadowRoot) await new Promise((done) => setTimeout(done, 10));
     const root = el.shadowRoot;
     const measure = (img: HTMLImageElement): Box => {
@@ -223,7 +225,7 @@ test("an image of pixels has its box before it decodes, its name, and its text w
   // Other bytes in the broken image's place are drawn, and no URL outlives its image.
   const show = (list: object[]) =>
     page.evaluate((next) => {
-      (document.querySelector("paidia-items") as HTMLElement & { items: object[] }).items = next;
+      (document.querySelector("paidia-output") as HTMLElement & { items: object[] }).items = next;
     }, list);
   const held = () => page.evaluate(() => (window as unknown as { held: Set<string> }).held.size);
   expect(await held()).toBe(8);
@@ -237,14 +239,14 @@ test("an image of pixels has its box before it decodes, its name, and its text w
   large.writeUInt32BE(8193, 20);
   const tooLarge = { base64: large.toString("base64"), alt: "a map" };
   await show([{ id: "broken", kind: "image/png", data: tooLarge }]);
-  await expect(page.locator("paidia-items")).toHaveText(
+  await expect(page.locator("paidia-output")).toHaveText(
     /a map\s*Image not shown: too many pixels\./,
   );
-  await expect(page.locator("paidia-items").locator("img")).toHaveCount(0);
+  await expect(page.locator("paidia-output").locator("img")).toHaveCount(0);
   expect(await held()).toBe(0);
   await show([{ ...items.at(-1), data: { base64: PIXELS["image/png"], alt: "mended" } }]);
   await expect(page.getByRole("img", { name: "mended" })).toBeVisible();
-  await expect(page.locator("paidia-items")).toHaveText("");
+  await expect(page.locator("paidia-output")).toHaveText("");
   // A file whose size cannot be read: its text alone, and the browser never sees it either.
   const odd = Buffer.from(PIXELS["image/png"], "base64").toString("latin1");
   const unread = Buffer.from(odd.replace("IHDR", "prVt"), "latin1").toString("base64");
@@ -252,8 +254,8 @@ test("an image of pixels has its box before it decodes, its name, and its text w
     { id: "a", kind: "image/png", data: { base64: unread, alt: "unread" } },
     { id: "b", kind: "image/png", data: { base64: unread, alt: "" } },
   ]);
-  await expect(page.locator("paidia-items")).toHaveText("unread");
-  await expect(page.locator("paidia-items").locator("p")).toHaveCount(1);
+  await expect(page.locator("paidia-output")).toHaveText("unread");
+  await expect(page.locator("paidia-output").locator("p")).toHaveCount(1);
   expect(await held()).toBe(0);
   await show([]);
   await expect(page.getByRole("img")).toHaveCount(0);
@@ -266,7 +268,7 @@ test("what replaces an image keeps its place: no late event of the old file, no 
   await servePage(
     page,
     `${FULL}/replaced.html`,
-    '<!doctype html><html lang="en"><head><title>Replaced</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-items></paidia-items></main></body></html>',
+    '<!doctype html><html lang="en"><head><title>Replaced</title><script type="module" src="/element/define.js"></script></head><body><main><paidia-output></paidia-output></main></body></html>',
   );
   await openPage(page, `${FULL}/replaced.html`);
   const png = (base64: string, alt: string) => ({
@@ -277,7 +279,8 @@ test("what replaces an image keeps its place: no late event of the old file, no 
   const good = PIXELS["image/png"];
   const seen = await page.evaluate(
     async ({ first, broken }) => {
-      const el = document.querySelector("paidia-items") as HTMLElement & { items: object[] };
+      const el = document.querySelector("paidia-output") as HTMLElement & { items: object[] };
+      el.items = [];
       while (!el.shadowRoot) await new Promise((done) => setTimeout(done, 10));
       const root = el.shadowRoot;
       const frame = () => new Promise(requestAnimationFrame);

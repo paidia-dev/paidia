@@ -213,16 +213,7 @@ export const OUTPUT_ATTRIBUTES = {
   layout: { type: "string", live: "view", values: ["unified", "split"] },
   controls: { type: "boolean", live: "view" },
   chrome: { type: "string", live: "view", values: CHROME },
-  unstyled: { type: "boolean", live: "view" },
-  load: { type: "string", live: "view", values: LOAD },
-} as const satisfies Readonly<Record<string, AttributeRow>>;
-
-/** `<paidia-items>`'s attributes. */
-export const ITEMS_ATTRIBUTES = {
-  for: FOR,
-  output: { type: "string", live: "view" },
-  chrome: { type: "string", live: "view", values: CHROME },
-  readonly: { type: "boolean", live: "view", property: "readOnly" },
+  // Of `items` the page gives, which name no package: whose renderers draw them, and from where.
   language: { type: "string", live: "view" },
   base: { type: "string", live: "view" },
   unstyled: { type: "boolean", live: "view" },

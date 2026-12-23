@@ -805,13 +805,9 @@
       --_ctl: 44px;
     }
   }
-  .pg-output.pg-bare,
-  .pg-items.pg-bare {
+  .pg-output.pg-bare {
     padding: 0;
     min-height: 0;
-  }
-  .pg-items {
-    padding: var(--pg-space-3, var(--pgd-space-3)) var(--pg-pad, var(--pgd-pad));
   }
   /* An output on its own (`<paidia-output>`, `<PlaygroundOutput>`, D40): its toolbar bleeds to the frame. */
   .pg-output > .pg-pane-toolbar {

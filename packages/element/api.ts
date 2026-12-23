@@ -18,12 +18,11 @@ import {
   type AttributeRow,
   type AttributeTable,
   CONTROL_ATTRIBUTES,
-  ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
 } from "../data/attributes.ts";
 import { CONTROLS } from "../core/controls/builtin.ts";
 import { OUTPUT_STATUSES, type OutputStatus } from "../data/snapshot.ts";
-import { paidiaControl, paidiaItems, paidiaOutput, paidiaPlayground } from "./specs.ts";
+import { paidiaControl, paidiaOutput, paidiaPlayground } from "./specs.ts";
 
 export interface Member {
   name: string;
@@ -911,7 +910,7 @@ export const API: ElementApi[] = [
     tag: "paidia-output",
     className: "PaidiaOutput",
     summary:
-      "Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property.",
+      "Shows an output of a `paidia-playground`, a part of one or several, anywhere on the page. It finds the playground by `for` (an id in the same tree) or by its `playground` property. Given `items` or a `snapshot`, it draws those instead, with no playground at all if there is none.",
     attributes: attributesOf(OUTPUT_ATTRIBUTES, {
       for: "The id of the `paidia-playground` to show.",
       output:
@@ -921,6 +920,9 @@ export const API: ElementApi[] = [
       layout: "How `compare` draws the diff: `unified` (default) or `split`, side by side.",
       controls: "A run button and the status.",
       chrome: "`full` or `none`.",
+      language:
+        "For `items` the page gives, which name no package: the language whose renderers draw them.",
+      base: "For `items` or a `snapshot` with no playground: where the packages are served from.",
       unstyled: "Leaves out the default look; what function needs stays.",
       load: LOAD_DOC,
     }),
@@ -930,7 +932,14 @@ export const API: ElementApi[] = [
       m(
         "snapshot",
         "OutputSnapshot",
-        "What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's.",
+        "What is shown: the output's snapshot, `idle` while unbound. Of a part it is the whole output's (`partItems` of `@paidia/core/items` gives the part's items), of several outputs the first one's. Set it (a `playground-items` detail, a stored snapshot) to show that instead; its items' buttons work while it is what the playground shows now. `undefined` or `null` takes it back. One that does not fit is a `TypeError`.",
+        "OutputSnapshot | ItemsDetail | null | undefined",
+      ),
+      m(
+        "items",
+        "Item[]",
+        "The items of `snapshot`. Set it to show bare items instead, in place of a `snapshot` set before; their buttons do nothing. `undefined` or `null` takes them back. An item that does not fit is a `TypeError`.",
+        "Item[] | null | undefined",
       ),
       m("htmlFor", "string", "As `for`."),
       m("output", "string", "As the attribute."),
@@ -938,6 +947,8 @@ export const API: ElementApi[] = [
       m("layout", "string", "As the attribute."),
       m("controls", "boolean", "As the attribute."),
       m("chrome", "string", "As the attribute."),
+      m("language", "string", "As the attribute."),
+      m("base", "string", "As the attribute."),
       m("unstyled", "boolean", "As the attribute."),
       m("load", "string", "As the attribute."),
     ],
@@ -950,7 +961,7 @@ export const API: ElementApi[] = [
       m("bound", "", "It has a model."),
       ...OUTPUT_STATUSES.map((status) => m(status, "", OUTPUT_STATUS_DOC[status])),
       m("stale", "", "It shows an earlier version of the code."),
-      m("seeded", "", "It shows a seeded output."),
+      m("seeded", "", "No run of its playground made what it shows: its buttons do nothing."),
       m(
         "empty",
         "",
@@ -1011,72 +1022,11 @@ export const API: ElementApi[] = [
     ],
     commands: [],
   },
-  {
-    tag: "paidia-items",
-    className: "PaidiaItems",
-    summary:
-      "Draws output items: of a `paidia-playground` (by `for`), or the ones it is given in `items` or `snapshot`, with no model at all.",
-    attributes: attributesOf(ITEMS_ATTRIBUTES, {
-      for: "The id of the `paidia-playground` to show.",
-      output:
-        "With a playground, the output to show; without it, the element draws only the `snapshot` or `items` it is given, and their actions act on the snapshot's output.",
-      chrome: "`full` or `none`.",
-      readonly: "Items offer no actions.",
-      language: "The language whose renderers draw the items, with no playground.",
-      base: "Where the packages are served from.",
-      unstyled: "Leaves out the default look; what function needs stays.",
-      load: LOAD_DOC,
-    }),
-    properties: [
-      viewPlayground(),
-      m("messages", "MessageOverrides | undefined", MESSAGES_DOC),
-      m(
-        "snapshot",
-        "OutputSnapshot | ItemsDetail | undefined",
-        "What to draw: a snapshot (a `playground-items` detail, a stored one). Checked when set: one that does not fit is a `TypeError`.",
-        "OutputSnapshot | ItemsDetail | null | undefined",
-      ),
-      m(
-        "items",
-        "Item[]",
-        "What to draw, as bare items. Checked when set: an item that does not fit is a `TypeError`.",
-        "Item[] | null | undefined",
-      ),
-      m("htmlFor", "string", "As `for`."),
-      m("output", "string", "As the attribute."),
-      m("chrome", "string", "As the attribute."),
-      m("readOnly", "boolean", "As the `readonly` attribute."),
-      m("language", "string", "As the attribute."),
-      m("base", "string", "As the attribute."),
-      m("unstyled", "boolean", "As the attribute."),
-      m("load", "string", "As the attribute."),
-    ],
-    methods: [],
-    events: [
-      m("playground-bind", "{ playground: Playground | null }", "It found, or lost, its model."),
-      m("playground-render", "{ width: number; height: number }", "Its content's size changed."),
-    ],
-    states: [
-      m("empty", "", "There is nothing to draw."),
-      m("bound", "", "It has a model."),
-      m("live", "", "Its output follows the code."),
-      m("stale", "", "It shows an earlier version of the code."),
-    ],
-    parts: [
-      m("root", "", "The outer container."),
-      m("items", "", "The list of items."),
-      ...itemParts(),
-    ],
-    slots: [],
-    commands: [],
-  },
 ];
 
 /** The names `specs.ts` implements for a tag, by kind. */
 export function implemented(tag: string) {
-  const spec = [paidiaPlayground, paidiaOutput, paidiaItems, paidiaControl].find(
-    (s) => s.tag === tag,
-  );
+  const spec = [paidiaPlayground, paidiaOutput, paidiaControl].find((s) => s.tag === tag);
   if (!spec) throw new Error(`no element ${tag}`);
   return {
     attributes: [...spec.attributes],
@@ -1173,7 +1123,7 @@ export function markdown(): string {
   const parts = [
     `# Elements
 
-The reference of the four custom elements, generated from \`packages/element/api.ts\` (do not
+The reference of the three custom elements, generated from \`packages/element/api.ts\` (do not
 edit it by hand: \`node packages/adapters/gen/write.ts --write\`). \`@paidia/core/element/define\` defines
 them under these names; \`@paidia/core/element\` exports the classes alone. How to use them is in
 [sites.md](sites.md); the look, with every custom property and how to add a stylesheet, is in
@@ -1229,8 +1179,7 @@ script) (docs/plan.md D118):
    a \`<paidia-control>\`'s own \`data-pg-act\` and \`data-pg-disabled\`, the \`disabled\`,
    \`aria-busy\` and \`aria-pressed\` of the site's element it wraps (only those it set itself), and
    the \`<span data-pg-view>\` it appends for a site control's \`view\`; and the
-   \`<div slot="…" data-pg-item>\` a \`<paidia-output>\` or \`<paidia-items>\` appends for each item
-   a site's item view draws.
+   \`<div slot="…" data-pg-item>\` a \`<paidia-output>\` appends for each item a site's item view draws.
 2. Removing an element and putting it back in the same task (a framework moving a node, also
    across \`await\`s of promises) keeps its editor, its selection and its undo history; a removal
    that lasts past the task tears it down.

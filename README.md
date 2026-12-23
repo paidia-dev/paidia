@@ -73,7 +73,7 @@ store's links.
 ## Reference
 
 - [docs/elements.md](docs/elements.md): every attribute, property, method, event, part and slot
-  of the four elements.
+  of the three elements.
 - [docs/styling.md](docs/styling.md): the look, its tokens and parts, theme presets, languages of
   the page.
 - [docs/fences.md](docs/fences.md): the notation of a Markdown fence.

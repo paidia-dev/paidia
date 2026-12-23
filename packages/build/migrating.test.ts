@@ -85,6 +85,12 @@ const scoped = (old: string, now: string) => [`import "${old}";`, `import "${now
 
 /** Old text and new, by the command as the page prints it. */
 const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
+  "sed -i -E 's/\\bpaidia-items\\b/paidia-output/g; s/\\bPlaygroundItems\\b/PlaygroundOutput/g; s/\\bPaidiaItems/PaidiaOutput/g'":
+    [
+      ['<paidia-items for="p"></paidia-items>', '<paidia-output for="p"></paidia-output>'],
+      ['<PlaygroundItems for="p" />', '<PlaygroundOutput for="p" />'],
+      ["let items: PaidiaItemsElement;", "let items: PaidiaOutputElement;"],
+    ],
   "s/el\\.state\\b/el.playground?.state/g": [["el.state === 1", "el.playground?.state === 1"]],
   "s/el\\.outputs\\b/el.playground?.outputs/g": [["el.outputs", "el.playground?.outputs"]],
   "s/el\\.diagnostics\\b/el.playground?.snapshot.diagnostics/g": [

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allowedAttributes } from "../element/upgrade.ts";
-import { paidiaItems, paidiaOutput, paidiaPlayground } from "../element/specs.ts";
+import { paidiaOutput, paidiaPlayground } from "../element/specs.ts";
 import { fenceAttributes, parseFence } from "../data/fence.ts";
 import { directoryIndex } from "../protocol/directory.ts";
 import { manifestSchema } from "../protocol/manifest.ts";
@@ -501,7 +501,7 @@ describe("where the sandbox is never read from (D105)", () => {
   });
 
   it("an element's attributes", () => {
-    for (const spec of [paidiaPlayground, paidiaOutput, paidiaItems])
+    for (const spec of [paidiaPlayground, paidiaOutput])
       for (const name of spec.attributes) expect(name).not.toMatch(/sandbox|level|network|consent/);
   });
 

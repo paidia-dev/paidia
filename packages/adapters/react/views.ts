@@ -11,7 +11,7 @@
  *   });
  *
  * The component is rendered with `createPortal` by the wrapper component that owns the element
- * (`<Playground>`, `<PlaygroundOutput>`, `<PlaygroundItems>`, `<PlaygroundControl>`), into the
+ * (`<Playground>`, `<PlaygroundOutput>`, `<PlaygroundControl>`), into the
  * host the framework made in the element's light DOM: the site's contexts reach it and the site's
  * stylesheet styles it. A host no wrapper owns (a bare `<paidia-output>`) gets a root of its own,
  * and loses the contexts. React hydrates a server's page in its own time: a view drawn before the

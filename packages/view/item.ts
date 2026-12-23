@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * One item in its frame (docs/plan.md D40, D65, D69, D118, D126): what an output pane and
- * `<paidia-items>` draw for each item. The frame keeps what every kind shares: hover and focus
+ * the view of a page's own items draw for each. The frame keeps what every kind shares: hover and focus
  * on the item mark its source in the editor, `pg-linked` and `pg-marked` follow the document,
  * the item's buttons (`act`). What a program wrote to its error stream has a hidden word before it,
  * outside its text, which is copied as the program wrote it (D185). Text without tags and ANSI are

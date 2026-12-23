@@ -1,7 +1,7 @@
 # Paidia on a site
 
 For a site's author: how to put playgrounds on a page (from a script tag, from npm or from a CDN),
-the four elements, buttons and commands, what a playground can do, the wrappers, the look and the
+the three elements, buttons and commands, what a playground can do, the wrappers, the look and the
 security settings. Then recipes by kind of site: content written by others, forms, pages that
 morph their HTML, docs generators, server frameworks and front ends in other languages.
 
@@ -110,9 +110,9 @@ with a client of 5 KB: [framed-embed.md](framed-embed.md).
 A language's own embed, which names its languages, belongs to the
 languages repository.
 
-## The four elements
+## The three elements
 
-`define.js` defines the four elements; each loads its code when it comes within one viewport
+`define.js` defines the three elements; each loads its code when it comes within one viewport
 of the visible area (`load="idle"`, `"click"` or `"eager"` say otherwise), and answers before
 then. It also exports `addStyleSheet()`, `setDefaultStyles()` and
 `configure()`, for a page without a bundler. Every attribute, property, method, event and state
@@ -171,20 +171,14 @@ them. `pg.language` (`pg` is the element's `playground`) lists the names:
 <paidia-output for="p2" output="result" controls></paidia-output>
 ```
 
-More in [playgrounds.md](playgrounds.md#outputs-apart-marks-and-comparisons).
+Its property `items`, or `snapshot`, shows what the page has instead, such as a result it stored
+([model.md](model.md#a-page-with-its-own-interface)). More in
+[playgrounds.md](playgrounds.md#outputs-apart-marks-and-comparisons).
 
 **`<paidia-control>`** is a button of your own for a playground ([below](#buttons-controls-and-commands)):
 
 ```html
 <paidia-control for="p1" name="run"></paidia-control>
-```
-
-**`<paidia-items>`** draws the items an output keeps, buttons included, for a page that draws its
-own controls and outputs (a chat, say; [model.md](model.md#a-page-with-its-own-interface)):
-
-```html
-<paidia-playground id="p1" language="python" chrome="none">…</paidia-playground>
-<paidia-items for="p1" output="run"></paidia-items>
 ```
 
 Editors: `@paidia/core/html-custom-data.json` (VS Code: `"html.customData"`),
@@ -361,7 +355,7 @@ page's `color-scheme`. It fits any width down to 320 px and is sized for touch.
 
 ## Wrappers and Astro
 
-Each wrapper is the four elements as components with typed props and events, printed from the
+Each wrapper is the three elements as components with typed props and events, printed from the
 elements' API (D87, D89, D127):
 
 | Framework | Install | Use |

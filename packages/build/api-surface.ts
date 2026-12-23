@@ -49,7 +49,6 @@ import {
   type AttributeRow,
   CONTROL_ATTRIBUTES,
   GLOBAL_CONTENT,
-  ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
 } from "../data/attributes.ts";
 import { THEMED } from "../themes/theme.ts";
@@ -517,7 +516,7 @@ function referenced(
 
 /**
  * A file with no exports that augments other modules' types (a framework's JSX or component
- * types): each interface member it declares, by its path (`vue.GlobalComponents."paidia-items"`).
+ * types): each interface member it declares, by its path (`vue.GlobalComponents."paidia-output"`).
  */
 function augmentations(file: ts.SourceFile): [string, string][] {
   const out: [string, string][] = [];
@@ -705,7 +704,6 @@ const TABLES = {
   ATTRIBUTES,
   CONTROL_ATTRIBUTES,
   GLOBAL_CONTENT,
-  ITEMS_ATTRIBUTES,
   OUTPUT_ATTRIBUTES,
 };
 

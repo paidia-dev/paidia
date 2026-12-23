@@ -307,7 +307,7 @@ async function pass(selector: string, options: UpgradeOptions): Promise<HTMLElem
     if (!checks.has(language)) checks.set(language, Promise.resolve(known(language)));
     if (!(await checks.get(language))) continue;
     // The page may have changed while the index loaded.
-    if (!pre.isConnected || pre.closest("paidia-playground, paidia-output, paidia-items")) continue;
+    if (!pre.isConnected || pre.closest("paidia-playground, paidia-output")) continue;
     const element = document.createElement("paidia-playground");
     element.setAttribute("language", language);
     for (const [name, value] of Object.entries(allowedAttributes(pre, code)))

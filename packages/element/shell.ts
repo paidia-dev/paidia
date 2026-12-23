@@ -1,6 +1,6 @@
 /**
  * An element that answers before its chunk is there (docs/plan.md D69). The
- * four elements are defined by `define.js` as these small shells; each loads
+ * three elements are defined by `define.js` as these small shells; each loads
  * its implementation (the model, the plain-DOM view) when its `load` attribute says
  * (D110): `visible` (the default) when it comes within one viewport of the
  * visible area, `idle` when the browser is idle, `click` on the first pointer,

@@ -160,8 +160,19 @@ the editor (`state.editor` is `ready`); `--pg-tooltip-bg`, `-fg`, `-border`,
 ## A page with its own interface
 
 A page that draws its own controls and outputs (a chat, say) uses `chrome="none"`, the editor
-alone, with `run()`, `stop()` and the events; `<paidia-items for="p1" output="run">`
-draws the items it keeps, buttons included; `itemsToMarkdown(items)` gives a readable copy.
+alone, with `run()`, `stop()` and the events; `<paidia-output for="p1" output="run">` shows what a
+run prints, buttons included. To draw what the page itself holds, give a `<paidia-output>` its items;
+no playground need be on the page:
+
+```js
+el.addEventListener("playground-items", ({ detail }) => store.save(toStorable(detail)));
+// Later, or on another page: the package whose renderers draw it is the snapshot's own.
+output.snapshot = await store.load();
+output.items = [{ kind: "text/plain", data: "42" }]; // or bare items
+```
+
+A result the page gives counts as foreign (D115), and its buttons work only while it is what the
+playground named by `for` shows now. `itemsToMarkdown(items)` gives a readable copy.
 Its buttons read the toolbar's logic from `@paidia/core/controls` ([sites.md](sites.md#buttons-controls-and-commands)).
 
 `highlight(language, code)` from `@paidia/core/highlight` colours static code as the editor does

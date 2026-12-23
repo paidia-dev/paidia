@@ -985,12 +985,12 @@ test("on paper a plain field, files, marks, tables and images are what a reader 
       '<paidia-playground id="files" editor="plain" notes language="echo" base="/"><pre><code>main</code></pre>',
       '<template data-file="a.echo">in a</template><template data-file="b.echo">in b</template></paidia-playground>',
       '<paidia-playground id="marked" markers="{1}" language="echo" base="/"><pre><code>marked\nlast</code></pre></paidia-playground>',
-      "<paidia-items></paidia-items></main></body></html>",
+      "<paidia-output></paidia-output></main></body></html>",
     ].join("\n"),
   );
   await openPage(page, `${FULL}/paper.html`);
   const files = page.locator("#files");
-  const items = page.locator("paidia-items");
+  const items = page.locator("paidia-output");
   await files.getByRole("button", { name: "a.echo" }).click();
   await page.locator("#marked .cm-line").first().click();
   await items.evaluate((e) => {

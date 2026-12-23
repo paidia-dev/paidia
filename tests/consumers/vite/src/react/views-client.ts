@@ -32,6 +32,6 @@ defineControl({
 void defineElements().then(() =>
   document.documentElement.setAttribute(
     "data-defined",
-    String(customElements.get("paidia-items") !== undefined),
+    String(customElements.get("paidia-output") !== undefined),
   ),
 );
