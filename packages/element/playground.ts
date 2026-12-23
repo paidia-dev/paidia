@@ -41,6 +41,7 @@ import {
 import type { Marker } from "../data/fence.ts";
 import { type Note, readNotes, type SiblingFile } from "../data/notes.ts";
 import { parsePreload } from "../data/preload.ts";
+import type { StatesSource } from "../data/states.ts";
 import { parseVariant } from "../data/variant.ts";
 import {
   mountPlayground,
@@ -579,6 +580,7 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
     };
     const stored = this.#host.querySelector(":scope > template[data-outputs]");
     if (stored instanceof HTMLTemplateElement) this.#seedStored(model, stored);
+    this.#publishStates(model);
     this.#setForm(model.code);
     this.#watchLight();
     for (const resolve of this.#waiting.splice(0)) resolve(model);
@@ -700,6 +702,22 @@ class PaidiaPlaygroundImpl implements Implementation<Table>, PlaygroundMembers {
       // does (D115).
       this.#code = text;
       this.#foreign = foreignTexts.has(text);
+    }
+  }
+
+  /**
+   * The states of a proof a build wrote (D199): `<template data-states>` names the file, which the
+   * `steps` feature fetches at the first press.
+   */
+  #publishStates(model: Model): void {
+    const template = this.#host.querySelector(":scope > template[data-states]");
+    if (!(template instanceof HTMLTemplateElement)) return;
+    try {
+      const given = JSON.parse(templateContent(template)) as StatesSource;
+      // The `steps` feature checks it, and fetches only from the page's own origin.
+      model.publish({ ...given, src: new URL(given.src, document.baseURI).href });
+    } catch {
+      // Not JSON, or no address: no published states.
     }
   }
 

@@ -8,6 +8,8 @@ import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { documentHash } from "../../data/prefix.ts";
+import type { StatesFile } from "../../data/states.ts";
 import { readerToken } from "../../kernel/node.ts";
 import type * as Reader from "../../kernel/reader.ts";
 import { applyTextChanges } from "../changes.ts";
@@ -21,7 +23,7 @@ import { createModel, type Model } from "../model/model.ts";
 import type { StepsKeys } from "../model/types.ts";
 import { languageFrom } from "./node-rig.ts";
 import { follow } from "./follow.ts";
-import { type StepsApi, steps, VIEW_DELAY } from "./steps.ts";
+import { noEngineAnswers, type StepsApi, steps, VIEW_DELAY } from "./steps.ts";
 import { FEATURES } from "./table.ts";
 
 const fakes = vi.hoisted(() => new Map<string, unknown>());
@@ -386,4 +388,167 @@ describe("the steps feature", () => {
     await expect(api.step("next")).rejects.toMatchObject({ code: "foreign-code" });
     expect(keys(model).checked?.to).toBe(17);
   }, 30000);
+
+  describe("with the states a build published (D199)", () => {
+    const goalsAt = (n: number) => ({
+      output: "goals",
+      status: "ok" as const,
+      items: [{ id: "goal", kind: "text/plain" as const, data: `published ${n}` }],
+    });
+    const published = (hash = documentHash(CODE)): StatesFile => ({
+      states: 1,
+      language: "steps",
+      documentHash: hash,
+      steps: [
+        { at: 0, outputs: [goalsAt(0)] },
+        { at: 8, outputs: [goalsAt(1)] },
+        { at: 17, outputs: [goalsAt(2)] },
+        { at: 24 },
+      ],
+    });
+    const source = {
+      states: 1 as const,
+      src: "https://site.test/states.json",
+      documentHash: documentHash(CODE),
+    };
+    const here = "https://site.test/page";
+    /** A `fetch` that, as a browser's with `mode: "same-origin"`, refuses another origin. */
+    const serving = (file: StatesFile | undefined, failures = 0) => {
+      let failing = failures;
+      const fetching = vi.fn(async (url: string, init?: { mode?: string }) => {
+        if (init?.mode === "same-origin" && new URL(url).origin !== new URL(here).origin)
+          throw new TypeError("Failed to fetch");
+        if (failing-- > 0) throw new TypeError("Failed to fetch");
+        return { ok: file !== undefined, json: async () => file };
+      });
+      vi.stubGlobal("fetch", fetching);
+      return fetching;
+    };
+    afterEach(() => vi.unstubAllGlobals());
+    const shown = (model: Model) =>
+      (model.output("goals").items[0] as { data: string } | undefined)?.data;
+
+    it("answers a step from them while the code is as published: nothing starts, and the goals are the published ones", async () => {
+      const fetching = serving(published());
+      const { model, api } = await stepping();
+      model.publish(source);
+      // Nothing is fetched before the first press.
+      expect(fetching).not.toHaveBeenCalled();
+      await api.step("next");
+      expect(keys(model).checked).toMatchObject({ from: 0, to: 8 });
+      expect(shown(model)).toBe("published 1");
+      await api.step("next");
+      expect(shown(model)).toBe("published 2");
+      await api.step(30);
+      expect(keys(model).checked?.to).toBe(24);
+      expect(shown(model)).toBe("published 2");
+      await api.step("previous");
+      expect(keys(model).checked?.to).toBe(17);
+      // The last step has no further one.
+      await api.step("next");
+      await api.step("next");
+      expect(keys(model).checked?.to).toBe(24);
+      expect(fetching).toHaveBeenCalledTimes(1);
+      expect(model.snapshot.state.engine).toBe("idle");
+      api.leave();
+      expect(keys(model).checked).toBeUndefined();
+      expect(model.snapshot.state.engine).toBe("idle");
+    }, 30000);
+
+    it("leaves a text that was edited to the engine, which answers as for any text", async () => {
+      const fetching = serving(published());
+      const { model, api } = await stepping();
+      model.publish(source);
+      await api.step("next");
+      expect(model.snapshot.state.engine).toBe("idle");
+      model.applyChanges([{ from: 20, to: 20, insert: " " }]);
+      await api.step("next", { by: readerToken() });
+      expect(keys(model).checked?.to).toBe(17);
+      expect(model.snapshot.state.engine).toBe("ready");
+      // What was shown is of the text as it was.
+      expect(model.isStale(model.output("goals"))).toBe(true);
+      expect(fetching).toHaveBeenCalledTimes(1);
+    }, 30000);
+
+    it("never answers a stranger's text from them for its hash, but answers the page's own text, whoever wrote it", async () => {
+      const other = "intro z.\nintro y.\nsimpl.\n";
+      const fetching = serving(published(documentHash(other)));
+      const stranger = await stepping();
+      stranger.model.loadText(other, { provenance: "foreign" });
+      stranger.model.publish({ ...source, documentHash: documentHash(other) });
+      await expect(stranger.api.step("next")).rejects.toMatchObject({ code: "foreign-code" });
+      expect(fetching).not.toHaveBeenCalled();
+      // A stranger's text equal to the page's, character by character, is the page's text.
+      serving(published());
+      const same = await stepping(CODE, "foreign");
+      same.model.publish(source);
+      await same.api.step("next");
+      expect(shown(same.model)).toBe("published 1");
+      expect(same.model.snapshot.state.engine).toBe("idle");
+    }, 30000);
+
+    it("answers again once the reader's edit is undone", async () => {
+      serving(published());
+      const { model, api } = await stepping();
+      model.publish(source);
+      await api.step("next");
+      model.applyChanges([{ from: 24, to: 24, insert: "x" }]);
+      model.applyChanges([{ from: 24, to: 25, insert: "" }]);
+      await api.step("next", { by: readerToken() });
+      expect(shown(model)).toBe("published 2");
+      expect(model.snapshot.state.engine).toBe("idle");
+      expect(model.isStale(model.output("goals"))).toBe(false);
+    }, 30000);
+
+    it.each([
+      ["no-variant", "idle", true],
+      ["engine-failed", "failed", true],
+      ["foreign-code", "idle", false],
+      ["remote-consent", "idle", false],
+      ["aborted", "ready", false],
+    ])(
+      "takes the refusal %s with the engine %s as a failure of the engine: %s",
+      (code, engine, failed) => {
+        expect(noEngineAnswers(code, engine)).toBe(failed);
+      },
+    );
+
+    it("runs the outputs again at the first step the engine answers after the file did", async () => {
+      serving(published(), 1);
+      const { model, api } = await stepping();
+      model.publish(source);
+      await goals(model, readerToken());
+      // The first file did not come: the engine answers and holds the goals at 8.
+      await api.step("next", { by: readerToken() });
+      expect(keys(model).checked?.to).toBe(8);
+      // The file comes at the next press and answers it.
+      await api.step("next");
+      expect(shown(model)).toBe("published 2");
+      model.applyChanges([{ from: 24, to: 24, insert: " " }]);
+      // The engine goes back to 8 and must produce the goals there, not leave the published ones.
+      await api.step(8, { by: readerToken() });
+      await vi.waitFor(() => expect(shown(model) ?? "").not.toContain("published"), {
+        timeout: 5000,
+      });
+    }, 30000);
+
+    it("does not take a file that is not of this text, or that cannot be had, nor one of another site", async () => {
+      for (const [file, address] of [
+        [published("another"), source.src],
+        [undefined, source.src],
+        [published(), "https://elsewhere.test/states.json"],
+      ] as const) {
+        const fetching = serving(file);
+        const { model, api } = await stepping();
+        model.publish({ ...source, src: address });
+        await api.step("next");
+        expect(keys(model).checked?.to).toBe(8);
+        expect(model.snapshot.state.engine).toBe("ready");
+        expect(shown(model) ?? "").not.toContain("published");
+        expect(fetching.mock.calls.length).toBe(1);
+        expect(fetching.mock.calls[0]?.[1]).toMatchObject({ mode: "same-origin" });
+        vi.unstubAllGlobals();
+      }
+    }, 30000);
+  });
 });

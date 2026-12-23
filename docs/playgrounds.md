@@ -377,6 +377,47 @@ the page (D202).
 
 The row above the page is the part `page-controls`, the slider in it `page-width` ([styling.md](styling.md)).
 
+## Proof states
+
+A language that checks its code a sentence at a time (a proof assistant: the reader's Step buttons, D95) can
+have the result of each sentence written into the page by the build. The reader presses Step and sees the goals
+after each sentence, and no engine starts: for a language that only runs on a server, a site with none shows
+the proof anyway.
+
+````md
+```rocq playground states
+Lemma t : forall n : nat, n + 0 = n.
+Proof. intro n. induction n; simpl; auto. Qed.
+```
+````
+
+- **Asked by** the fence's word `states` (`data-build="states"` in HTML; the words of `data-build` are
+  separated by white space, `fails states`), or for every playground whose package steps by
+  `paidia pages --states` (`states: true` of `buildPages`). The step `states` of `paidia pages` does it
+  ([building.md](building.md#a-built-sites-pages)); the Astro integration does it for each fence with the word.
+- **What it does.** The package's workers step through the code: after each step the outputs that follow the
+  cursor (`follow: "cursor"`, the goals) are produced at that place. A proof that does not check, a step
+  or output that fails and a proof of more than 5000 steps fail the build, naming the step; `fails` keeps the
+  states up to the failure. A playground in a `session` has none, and a package that does not declare `steps`
+  cannot be asked.
+- **Where they are.** One file for the playground, `paidia-states/<hash>.json` at the site's root beside
+  `paidia-images/`, and a `<template data-states>` at the end of the element that names it (about 120
+  bytes). The page does not fetch the file until the reader's first press of Step, so a page that nobody steps
+  costs that template and nothing else. An output whose items did not change at a step is left out of the file;
+  a proof of 100 sentences whose hypotheses grow at each is 437 kB raw, 6 kB gzipped, 2 kB with Brotli.
+  A site's policy needs `connect-src 'self'` (the default).
+- **What the reader gets.** The same controls and view as with an engine. While the code is the text the
+  build checked, each press is answered from the file and starts no engine. The page takes the file only from
+  its own origin, as its own files come, and checks it as any stored output is checked. Only the page's own text
+  is answered from it, as text and whoever wrote it: an edit undone is answered again, and a stranger's text
+  that only has the same hash goes to the engine.
+- **After an edit** the file no longer belongs to the code: the engine answers, as for any text. Where the site
+  has none for it (a language that runs on a remote only, on a site with no remote), the page says why under
+  the goals ("This language cannot run here."), and they stay marked "This output may be out of date."
+- **Without a script** nothing of it is shown: the proof's sentences are in the page as its code, and the states
+  would put the whole file, which grows with the square of the proof, into every view.
+- **Not in the file:** the details of a tag (`inspect`), which the reader's pointer asks the engine for.
+
 ## Outputs apart, marks and comparisons
 
 Outputs can live anywhere on the page, each styled on its own: `tabs="none"` (or a list of

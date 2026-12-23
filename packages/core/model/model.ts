@@ -37,6 +37,7 @@
 import type { PreloadStage } from "../../data/preload.ts";
 import { SESSION_NAME } from "../../data/attributes.ts";
 import type { CodeRange, ItemsDetail, OutputSnapshot, RunResult } from "../../data/snapshot.ts";
+import type { StatesSource } from "../../data/states.ts";
 import { type By, type CatalogView, catalog, checkVariant } from "../../kernel/index.ts";
 import { own } from "../../protocol/freeze.ts";
 import { METHOD, type OutputDecl, type Range } from "../../protocol/index.ts";
@@ -451,6 +452,19 @@ export class Model extends EventTarget {
 
   seed(given: OutputSnapshot | readonly OutputSnapshot[]): void {
     seed(this.#m, given);
+  }
+
+  /**
+   * Tells the playground where the states of its proof, which a build wrote (D199), are: while the
+   * code is the one they were computed from, a step is answered from them and starts no engine.
+   * The source is the page's `<template data-states>`; the `steps` feature checks it, and what it
+   * names, when it first reads them.
+   */
+  publish(source: StatesSource): void {
+    this.#m.hosts.published = {
+      source: Object.freeze({ ...source }),
+      code: this.#m.document.original,
+    };
   }
 
   activate(options: { by?: By } = {}): Promise<void> {

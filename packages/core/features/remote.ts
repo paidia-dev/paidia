@@ -9,7 +9,8 @@
  * out never sends code anywhere: where Run's worker is there, a run and `activate()` reject with
  * `remote-consent`; where only the language server is, Run works in the browser and the playground
  * has no server and no error (D125). The table loads it when a playground names a remote or its
- * package has a worker that runs on one. A remote the site does not have is the model's error.
+ * package has a worker that runs on one. A remote the site does not have is the model's error, and
+ * where the site names none a package that runs on one only is refused with `no-variant`.
  */
 import { PlaygroundError } from "../../protocol/index.ts";
 import { type CorePort, coreFeature, type RemoteNow } from "../model/core-port.ts";

@@ -33,6 +33,13 @@
  */
 import type { By } from "../../kernel/index.ts";
 import type { CodeRange, RangeInput } from "../../data/snapshot.ts";
+import {
+  readSource,
+  type StatesFile,
+  snapshotsAt,
+  stepIndex,
+  validateStates,
+} from "../../data/states.ts";
 import { METHOD, type Position, type Range } from "../../protocol/index.ts";
 import { offsetAt } from "../../protocol/text.ts";
 import {
@@ -109,6 +116,25 @@ const after = (a: Position, b: Position) =>
 const codeEnd = (layout: DocumentLayout): Position =>
   toDocumentRange(codeRangeOf(layout.code, layout.code.length, layout.code.length), layout).end;
 
+/**
+ * The states file at `src`, checked; none when it cannot be had. The request is for the page's own
+ * origin alone (`same-origin`: the browser refuses another, and a redirect to one), with the
+ * credentials the page's own files come with, as a site behind a login needs. It is read as data:
+ * nothing in it is run or drawn but through the item views.
+ */
+async function statesAt(src: string): Promise<StatesFile | undefined> {
+  const response = await fetch(src, { mode: "same-origin" });
+  return response.ok ? validateStates(await response.json()) : undefined;
+}
+
+/**
+ * Whether a refusal to start the engine means that none can answer: no variant runs here, or the
+ * engine did not start. A refusal that waits for the reader (`foreign-code`, `remote-consent`) and a
+ * step that was superseded are not.
+ */
+export const noEngineAnswers = (code: string, engine: string): boolean =>
+  code === "no-variant" || engine === "failed";
+
 /** The first offset where two texts differ; the shorter one's length if one starts the other. */
 function firstDifference(a: string, b: string): number {
   const end = Math.min(a.length, b.length);
@@ -138,11 +164,77 @@ export const steps = coreFeature({
       follow.then((f) => (offset === undefined ? f.release() : f.hold(offset))).catch(() => {});
     };
 
-    const show = (offset: number | undefined) => {
+    /**
+     * What the file seeded is no run: the outputs that follow the cursor are not live, and the
+     * follower leaves them alone. The first step the engine answers after it runs them again.
+     */
+    let seeded = false;
+
+    /**
+     * A page whose proof has published states, and no engine to check an edited text: the goals on
+     * show are the published text's, and say so in the words a failed run has. Only where no engine
+     * can answer: no variant runs here (the words of "cannot run here"), or the engine did not start.
+     * A refusal that waits for the reader (`foreign-code`, `remote-consent`) is no failure.
+     */
+    const cannotCheck = (error: unknown) => {
+      if (!core.published()) return;
+      const { code = "engine", message = "" } = (error ?? {}) as {
+        code?: string;
+        message?: string;
+      };
+      const language = model.language?.id;
+      if (language === undefined) return;
+      if (!noEngineAnswers(code, model.snapshot.state.engine)) return;
+      for (const o of model.outputs) {
+        if (o.follow !== "cursor") continue;
+        const shown = model.output(o.id);
+        model.seed({
+          snapshot: 1,
+          output: o.id,
+          language,
+          items: [...shown.items],
+          status: "failed",
+          error: { code, message },
+          ...(shown.documentHash === undefined ? {} : { documentHash: shown.documentHash }),
+        });
+      }
+    };
+
+    /** `follows`: what follows the cursor is produced at the new place (by the engine). */
+    const show = (offset: number | undefined, follows = true) => {
       const was = at;
       at = offset === undefined ? undefined : Math.min(offset, model.code.length);
       slice.set({ checked: at === undefined ? undefined : codeRangeOf(model.code, 0, at) });
-      if (at !== was) followAt(at);
+      if (at !== was && follows) followAt(at);
+    };
+
+    /**
+     * Whether the code is the page's own, as text, and the file belongs to the document composed of
+     * it. Whoever wrote the text, and wherever it came from, equal text has the states' proof; a text
+     * that only has the same hash has not (the hash says which text a file is of, and decides
+     * nothing about a stranger's).
+     */
+    const ownText = (source: { documentHash: string }): boolean =>
+      model.code === core.published()?.code &&
+      source.documentHash === host.document.composed().hash;
+
+    /** The states a build published, fetched once; never for text other than the one they are of. */
+    let fetched: { src: string; file: Promise<StatesFile | undefined> } | undefined;
+    const published = (): Promise<StatesFile | undefined> => {
+      const source = readSource(core.published()?.source);
+      if (!source || !ownText(source)) return Promise.resolve(undefined);
+      if (fetched?.src !== source.src) {
+        const file = statesAt(source.src).then(
+          (loaded) => (loaded?.documentHash === source.documentHash ? loaded : undefined),
+          () => undefined,
+        );
+        fetched = { src: source.src, file };
+        // A file that did not come is asked for again at the next step.
+        void file.then((loaded) => {
+          if (loaded === undefined && fetched?.file === file) fetched = undefined;
+        });
+      }
+      return (fetched as { file: Promise<StatesFile | undefined> }).file;
     };
 
     /** A place of the reader's code as a position of the document. */
@@ -160,9 +252,29 @@ export const steps = coreFeature({
       const controller = new AbortController();
       asking = controller;
       const by = options.by ?? "host";
+      // The code is as the build published it: the step is answered from its states, and nothing
+      // starts (D199). After an edit the engine answers, as for any text.
+      const states = core.published() ? await published() : undefined;
+      if (controller.signal.aborted) return;
+      if (states && ownText(states)) {
+        const target =
+          typeof to === "object" ? offsetAt(model.code, to) : (to as "next" | "previous" | number);
+        asking = undefined;
+        const i = stepIndex(states, at, target);
+        if (i === undefined) return;
+        show(states.steps[i]?.at, false);
+        seeded = true;
+        model.seed(snapshotsAt(states, i));
+        return;
+      }
       // The engine started, and the worker told the document as the press admits it, so that the
       // step is on the text the worker holds: with no session and no run before it too (D95).
-      await model.activate({ by });
+      try {
+        await model.activate({ by });
+      } catch (error) {
+        if (!controller.signal.aborted) cannotCheck(error);
+        throw error;
+      }
       if (controller.signal.aborted) return;
       // The code and layout the step is asked on, taken in the turn the sync takes the text it
       // tells: the answer is a place in that document, and an edit while the sync waits is not
@@ -194,6 +306,13 @@ export const steps = coreFeature({
       // no text that changed since the step was asked counts as checked.
       const where = toCodeRange({ start: answered, end: answered }, layout);
       show(Math.min(where.part ? 0 : where.to, firstDifference(asked, model.code)));
+      if (seeded && at !== undefined) {
+        seeded = false;
+        for (const o of model.outputs) {
+          if (o.follow !== "cursor" || model.isLive(o.id)) continue;
+          void model.run(o.id, { range: { from: at, to: at }, by }).catch(() => {});
+        }
+      }
     }
 
     // What the worker still checks, in the reader's code: hidden text is not the reader's to see.

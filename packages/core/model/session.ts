@@ -375,6 +375,11 @@ export async function engineReady(
   await installed(me);
   const unknown = remoteUnknown(me);
   if (unknown) throw unknown;
+  if (reachesRemote(l, "outputs") && !l.remote.facts)
+    throw new PlaygroundError(
+      "no-variant",
+      `no variant of ${l.package.manifest.name} runs here, and the site names no remote to take its workers`,
+    );
   // Without the feature that asks the reader, nothing is sent to a remote.
   if (reachesRemote(l, "outputs") && !me.hosts.remote)
     throw new PlaygroundError(

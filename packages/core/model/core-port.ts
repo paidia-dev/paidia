@@ -12,6 +12,7 @@
  */
 
 import type { PreloadStage } from "../../data/preload.ts";
+import type { StatesSource } from "../../data/states.ts";
 import type { By, EngineState, Prepared, RemoteFacts } from "../../kernel/index.ts";
 import type { Role } from "../../protocol/index.ts";
 import type { HeldDocument, LspLink } from "../lsp-session.ts";
@@ -220,6 +221,11 @@ export interface CorePort {
    * (`playground/checking`) is of text the reader no longer has.
    */
   told(): number | undefined;
+  /**
+   * The states a build published for this playground (`Model.publish`, D199) and the code the page
+   * gave it, which they are true of; none if it has none.
+   */
+  published(): { source: StatesSource; code: string } | undefined;
   /**
    * Which engine the playground is on, a number (`Connection.engineId`): two that share one have
    * the same, whatever scope, remote or choice of variants keeps others apart. None before its

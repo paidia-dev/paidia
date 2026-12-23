@@ -6,6 +6,7 @@
  * listener a listener.
  */
 
+import type { StatesSource } from "../../data/states.ts";
 import type { AutorunFacts, By, Connection } from "../../kernel/index.ts";
 import { freeze, own } from "../../protocol/freeze.ts";
 import { METHOD, type Method } from "../../protocol/index.ts";
@@ -82,6 +83,8 @@ export class HostsState {
   readonly features = new Map<string, unknown>();
   readonly loading = new Map<string, Promise<unknown>>();
   readonly disposers: (() => void)[] = [];
+  /** The states a build published for the code as the page has it (`Model.publish`, D199). */
+  published: { source: StatesSource; code: string } | undefined;
   /** The features' hooks (`FeatureHost`), each kind in a set of its own, asked in the order they came. */
   readonly hooks = {
     /** The engine is ready, or a run or `activate()` is about to use it (`engine.onReady`). */
@@ -613,6 +616,7 @@ function port(me: Parts): CorePort {
       };
     },
     told: () => me.session.told,
+    published: () => me.hosts.published,
     hold: (question) => hook(me.hosts.hooks.hold, (start) => question(start)),
   };
 }

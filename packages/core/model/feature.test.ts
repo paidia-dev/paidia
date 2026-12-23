@@ -47,7 +47,7 @@ const manifest = {
 let rigs = 0;
 /** What the test's engine was last asked, beside what its `call` answered. */
 let asked: { params: unknown; options: object } | undefined;
-function modelOf(code = "a", away: { remote?: boolean } = {}): Model {
+function modelOf(code = "a", away: { remote?: boolean; run?: "named" | "none" } = {}): Model {
   const listeners = new Set<(s: EngineState) => void>();
   const engine = {
     state: { kind: "idle" } as EngineState,
@@ -57,9 +57,10 @@ function modelOf(code = "a", away: { remote?: boolean } = {}): Model {
     },
     download: { variant: 0, runtime: "wasm", bytes: 1 },
     downloadOf: () => ({ variant: 0, runtime: "wasm", bytes: 1 }),
-    // The language server's worker on the site's remote, which no foreign text was allowed on.
-    remoteWorkers: away.remote ? ["s"] : [],
-    remote: away.remote ? { name: "r", host: "remote.test" } : undefined,
+    // The language server's worker on the site's remote, which no foreign text was allowed on; or
+    // Run's worker, which runs on a remote only, on a site that names one or none.
+    remoteWorkers: away.run ? ["w"] : away.remote ? ["s"] : [],
+    remote: away.remote || away.run === "named" ? { name: "r", host: "remote.test" } : undefined,
     negotiated: { host: [], worker: [] },
     channel: {} as Channel,
   };
@@ -521,6 +522,17 @@ describe("the core's port for the language server", () => {
 });
 
 describe("the remote feature on the model core", () => {
+  it.each([
+    ["named", "remote-consent"],
+    ["none", "no-variant"],
+  ] as const)(
+    "without it, a package that runs on a remote only, on a site with a remote %s, is refused with %s",
+    async (run, code) => {
+      const model = modelOf("a", { run });
+      await expect(model.activate()).rejects.toMatchObject({ code });
+    },
+  );
+
   it("makes a remote the site does not have an error state, and a plain model has none", async () => {
     const plain = modelOf();
     plain.use(remote);

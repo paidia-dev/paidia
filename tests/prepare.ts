@@ -110,6 +110,24 @@ for (const [id, dir] of Object.entries(packages)) {
   await assemble(target, { ...source, id: "notebook", name: "Notebook", outputs });
   dirs.push(target);
 }
+// The steps package as one that runs on a remote only (D162): no browser variant, its features
+// named by the remote. A site with no remote shows a proof of it from the states of its build.
+{
+  const target = join(parts, "packages", "steps-remote");
+  await cp(packages["steps"] as string, target, { recursive: true });
+  const source = JSON.parse(await readFile(join(target, "source.json"), "utf8")) as ManifestSource;
+  await rm(join(target, "worker.js"));
+  const [worker] = source.workers;
+  if (!worker) throw new Error("the steps package has no worker");
+  const features = worker.variants[0]?.features ?? [];
+  await assemble(target, {
+    ...source,
+    id: "steps-remote",
+    name: "Steps on a remote",
+    workers: [{ ...worker, variants: [], remote: { build: "0".repeat(64), features } }],
+  });
+  dirs.push(target);
+}
 // Built language packages: each subdirectory of PLAYGROUND_PACKAGES is one,
 // named by its id (Nix's `e2e-packages'). Without it, their specs skip.
 const built = process.env["PLAYGROUND_PACKAGES"];
@@ -1270,6 +1288,43 @@ await writeFile(
   ].join("\n"),
 );
 await buildPages(out, { playgrounds: out, only: ["outputs"], timeoutMs: 20_000 });
+
+// A proof whose states the build wrote (D199): a site of its own, `goals/`, with its file of states
+// beside the page.
+await mkdir(join(out, "goals"), { recursive: true });
+await writeFile(
+  join(out, "goals", "index.html"),
+  [
+    "<!doctype html>",
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Playgrounds proof states test</title>',
+    '<script type="module" src="/element/define.js"></script></head>',
+    "<body><main>",
+    '<paidia-playground id="g" language="steps" base="/" toolbar="step-back step step-to" data-build="states">',
+    "  <pre><code>intro n.\nintro m.\nsimpl.\n</code></pre>",
+    "</paidia-playground>",
+    "</main></body>",
+    "</html>",
+    "",
+  ].join("\n"),
+);
+await buildPages(join(out, "goals"), { playgrounds: out, only: ["states"], timeoutMs: 20_000 });
+// The same page and file for the package that runs on a remote only: the build above ran the worker
+// of `steps`; the page of `steps-remote` shows what it gave, for a site that operates no remote.
+{
+  const page = await readFile(join(out, "goals", "index.html"), "utf8");
+  const [name] = await readdir(join(out, "goals", "paidia-states"));
+  const states = await readFile(join(out, "goals", "paidia-states", name ?? ""), "utf8");
+  await mkdir(join(out, "goals-remote", "paidia-states"), { recursive: true });
+  await writeFile(
+    join(out, "goals-remote", "index.html"),
+    page.replace('language="steps"', 'language="steps-remote"'),
+  );
+  await writeFile(
+    join(out, "goals-remote", "paidia-states", name ?? ""),
+    states.replace('"language":"steps"', '"language":"steps-remote"'),
+  );
+}
 
 // Code before the reader's (D49): a setup and a prelude as child templates.
 await writeFile(

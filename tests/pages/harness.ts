@@ -57,7 +57,7 @@ interface Index {
 
 const engines = new Map<string, { engine: Engine; client: Client }>();
 /** The playgrounds `editorPart` made, by the id of their editor's host. */
-const playgrounds = new Map<string, Pick<Model, "update">>();
+const playgrounds = new Map<string, Pick<Model, "update" | "publish">>();
 const editors = new Map<string, Editor>();
 const sessions = new Map<string, LspSession>();
 /** What the page sent each engine, by method: for tests. */
@@ -357,8 +357,12 @@ const harness = {
    * `startTestServer({ remote })`), every worker there first: the page configures it from its
    * server, never from its URL. Run then asks the reader before it sends the code.
    */
-  async playground(id: string, host: string, options: { code?: string; remote?: boolean } = {}) {
-    const { code = "", remote = false } = options;
+  async playground(
+    id: string,
+    host: string,
+    options: { code?: string; remote?: boolean; toolbar?: string[] } = {},
+  ) {
+    const { code = "", remote = false, toolbar } = options;
     configure({ base: "/" });
     // The page names its remotes once, before a playground runs (D93).
     if (remote) {
@@ -371,7 +375,11 @@ const harness = {
     element.id = host;
     document.body.append(element);
     playgrounds.set(host, pg);
-    mountPlayground(element, pg, {});
+    mountPlayground(element, pg, toolbar ? { toolbar } : {});
+  },
+  /** Names the file of proof states a build wrote for the playground (`Playground.publish`, D199). */
+  publish(host: string, source: { states: 1; src: string; documentHash: string }) {
+    playgrounds.get(host)?.publish(source);
   },
   update(host: string, changes: PlaygroundUpdate) {
     playgrounds.get(host)?.update(changes);

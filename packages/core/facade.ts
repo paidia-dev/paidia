@@ -6,6 +6,7 @@
  */
 
 import type { PreloadStage } from "../data/preload.ts";
+import type { StatesSource } from "../data/states.ts";
 import { type By, type CatalogView, siteSettings } from "../kernel/index.ts";
 import { own } from "../protocol/freeze.ts";
 import type { OutputDecl, Range } from "../protocol/index.ts";
@@ -205,6 +206,11 @@ export interface PlaygroundCore extends EventTarget {
   isLive(snapshot: string | OutputSnapshot | ItemsDetail): boolean;
   isStale(snapshot: OutputSnapshot | ItemsDetail): boolean;
   seed(snapshots: OutputSnapshot | readonly OutputSnapshot[]): void;
+  /**
+   * Names the file of proof states a build wrote for this playground (D199): while the code is the
+   * one they were computed from, a step is answered from them and no engine starts.
+   */
+  publish(source: StatesSource): void;
   tokens(): readonly Token[];
   /** Lines of hidden code (setup, prelude, terminators) before the reader's code, as the package sees the document now. */
   readonly firstLine: number;

@@ -51,6 +51,7 @@ export type { Prefix } from "../data/prefix.ts";
 export type { Preload, PreloadStage } from "../data/preload.ts";
 export type { Position, Renderers } from "../protocol/index.ts";
 export type { RangeInput } from "../data/snapshot.ts";
+export type { StatesSource } from "../data/states.ts";
 export type {
   EditorAdapter,
   EditorFactory,

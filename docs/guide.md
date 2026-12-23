@@ -258,6 +258,13 @@ In TypeScript, `serve()` takes `step`, `inspect` and `viewRange` handlers and re
 `Serving`, whose `checking(document, ranges)` sends what is still checked; the page draws the
 Step controls (`toolbar="step-back step step-to"`).
 
+A site can have the build write the states of a proof into its pages (D199, `paidia pages`,
+[playgrounds.md](playgrounds.md#proof-states)). Nothing in the package changes, but it must
+declare `steps` in a variant's `features`, answer `playground/step` for `to: "next"` from `from`
+(none: the start), and have an output with `follow: "cursor"` that needs a position, which the build
+produces at the end of each step. A proof that does not check must end a step, or that output, with an error:
+that fails the build.
+
 **In TypeScript**, `serve()` does all of this: you write the handlers
 (`templates/typescript/src/server.ts`). It checks each answer and each emitted item against
 the protocol's limits (the `MAX_*` of `@paidia/protocol`) and ends a run that breaks one with an
