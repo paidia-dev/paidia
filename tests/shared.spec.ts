@@ -39,7 +39,9 @@ test("a stranger's text that yCollab writes into the editor is foreign, and runs
     await page.keyboard.type("1");
     expect(await call(page, "now", "a")).toBe('reader: echo "ours"1');
     expect(await call(page, "run", "a")).toBe("ran");
-    await expect.poll(() => call(page, "ran", "a")).toContain('lines: echo "ours"1');
+    // All of them: one that ends later would look like a run of the other person's text below.
+    const follow = ["graph", "lines", "rich", "session"].map((id) => `${id}: echo "ours"1`);
+    await expect.poll(() => call(page, "ran", "a")).toEqual(expect.arrayContaining(follow));
   });
 
   await test.step("the other person's text is not", async () => {
