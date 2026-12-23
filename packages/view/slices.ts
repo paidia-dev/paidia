@@ -17,7 +17,7 @@ export const toolbarSlice =
     name: s.language?.name ?? "",
     examples: s.language?.examples,
     uses: s.uses,
-    fallback: s.state.variant?.fallback,
+    fallback: s.state.fallback,
     controls: controlSnapshot(pg, facts()),
   });
 
@@ -53,7 +53,7 @@ export const codeSlice =
     coloured: () => { code: string; tokens: readonly Token[] } | undefined,
   ): ((s: PlaygroundSnapshot) => CodeSlice | undefined) =>
   (s) => {
-    if (s.state.editor !== "none") return undefined;
+    if (s.state.editorReady) return undefined;
     const kept = coloured();
     const field = s.editorRung === "none" || s.editorRung === "plain";
     const wrap = field || s.wrap;
@@ -88,7 +88,7 @@ export const fixedSlice = (s: PlaygroundSnapshot): FixedSlice | undefined => {
   const { prelude, after } = s.fixed;
   if (!prelude && !after) return undefined;
   const field = s.editorRung === "none" || s.editorRung === "plain";
-  if (!field && s.state.editor === "ready") return undefined;
+  if (!field && s.state.editorReady) return undefined;
   const wrap = field || s.wrap;
   return { prelude, after, wrap, numbered: wrap && !field, edited: s.editorRung !== "none" };
 };

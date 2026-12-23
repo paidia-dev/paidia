@@ -71,7 +71,7 @@ export interface ControlLanguage {
  */
 export type ControlSnapshot = Pick<
   PlaygroundSnapshot,
-  "phase" | "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
+  "state" | "outputs" | "progress" | "usesError" | "readOnly" | "keymap" | "examples"
 > & {
   /** Long lines of the code wrap (`wrap`, D191). */
   readonly wrap?: boolean | undefined;
@@ -641,7 +641,6 @@ function onExpansion(pg: Model, listener: () => void): () => void {
 /** The snapshot a control reads: the model's, with what the view adds. */
 export function controlSnapshot(pg: Model, view: ViewFacts = {}): ControlSnapshot {
   const {
-    phase,
     state,
     outputs,
     progress,
@@ -656,7 +655,6 @@ export function controlSnapshot(pg: Model, view: ViewFacts = {}): ControlSnapsho
   // A name that is no output's is read by a chunk (D174): the controls draw again once it is in.
   const shown = shownBy(pg, language, view.output, () => tell(saidOf(pg).listeners));
   return {
-    phase,
     state,
     outputs,
     progress,

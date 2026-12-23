@@ -36,7 +36,7 @@ declare const angular: typeof angularSignal;
 /** The slice of each, read through every framework's hook. */
 export function slices(): void {
   // A bare model: its own snapshot, the core's keys, and each feature's as optional.
-  expectTypeOf(react(bare, (s) => s.phase)).toEqualTypeOf<SnapshotOf<Bare>["phase"] | undefined>();
+  expectTypeOf(react(bare, (s) => s.state)).toEqualTypeOf<SnapshotOf<Bare>["state"] | undefined>();
   expectTypeOf(react(bare)).toEqualTypeOf<SnapshotOf<Bare> | undefined>();
   expectTypeOf(react(bare, (s) => s.diagnostics)).toEqualTypeOf<
     SnapshotOf<Model>["diagnostics"] | undefined

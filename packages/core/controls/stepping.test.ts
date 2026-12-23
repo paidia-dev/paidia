@@ -14,7 +14,6 @@ import { step, stepBack, stepTo } from "./stepping.ts";
 const t = Object.assign((key: string) => `<${key}>`, { lang: "en" }) as never;
 
 const snap = (state: Partial<ControlSnapshot["state"]> = {}, steps = true): ControlSnapshot => ({
-  phase: "mounted",
   outputs: {},
   progress: {},
   usesError: undefined,
@@ -26,7 +25,7 @@ const snap = (state: Partial<ControlSnapshot["state"]> = {}, steps = true): Cont
   language: { name: "Steps", download: 0, foreign: false, outputs: [] },
   state: {
     package: "loaded",
-    editor: "ready",
+    editorReady: true,
     engine: "idle",
     server: "none",
     running: [],

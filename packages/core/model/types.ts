@@ -195,8 +195,8 @@ export interface LanguageInfo {
 export interface PlaygroundState {
   /** The manifest and the grammar. */
   package: "loading" | "loaded" | "failed";
-  /** The editor is drawn. */
-  editor: "none" | "ready";
+  /** The editor is drawn; never with `editor="none"`. */
+  editorReady: boolean;
   /** `starting`: the files are here and the workers start. */
   engine: "idle" | "loading" | "starting" | "ready" | "restarting" | "failed";
   /**
@@ -206,11 +206,14 @@ export interface PlaygroundState {
    */
   server: "none" | "off" | "starting" | "ready" | "failed";
   /**
-   * While `engine` is `loading`, while the files of a language server that is `starting` come (D178),
+   * The bytes that came and that are to come, while `engine` is `loading`, while the files of a language server that is `starting` come (D178),
    * and while a run or the server waits for a lazy file (D189).
    */
-  progress?: { loaded: number; total: number };
-  variant?: { runtime: "wasm" | "js"; fallback?: Fallback };
+  download?: { loaded: number; total: number };
+  /** What the package's workers run on, once the engine is ready. */
+  runtime?: "wasm" | "js";
+  /** Why the first variant of the package did not run, where another does (`snapshot.variant`). */
+  fallback?: Fallback;
   /** Output ids. */
   running: readonly string[];
   stale: readonly string[];
@@ -233,7 +236,7 @@ export interface PlaygroundState {
 /**
  * The variant the engine chose (D8, D160), the snapshot's `variant`: chosen once, at its first
  * start, by the requirements and probes of each variant in the package's order, and kept across
- * restarts. Its runtime, and why the first did not run, are `state.variant`'s. With no variant
+ * restarts. Its runtime is `state.runtime`, and why the first did not run `state.fallback`. With no variant
  * possible there is none: the engine is `failed` with the error `no-variant`, whose text says why
  * of each variant and whose `requires` names what was unmet.
  */
@@ -291,9 +294,6 @@ export interface RunProgress {
   by?: RunInfo["by"];
 }
 
-/** Where a playground is in its life (docs/plan.md D79). */
-export type Phase = "static" | "mounted" | "active" | "running" | "ended";
-
 /** When an attached host gets its editor (`attach()`). */
 export type LoadMode = "visible" | "idle" | "click" | "eager";
 
@@ -305,12 +305,6 @@ export type LoadMode = "visible" | "idle" | "click" | "eager";
 export interface CoreKeys {
   /** Counts the changes of the snapshot. */
   readonly version: number;
-  /**
-   * `static`: no editor yet. `mounted`: a host is attached. `active`: the
-   * engine is loading or ready. `running`: an output is being produced.
-   * `ended`: disposed, or the engine let go after being used.
-   */
-  readonly phase: Phase;
   readonly code: string;
   /** Who wrote the code (D105): the site, the reader, or a foreign source (a share link, another user). */
   readonly provenance: Provenance;

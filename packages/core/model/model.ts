@@ -122,7 +122,6 @@ import type {
   RunProgress,
   LoadMode,
   ModelSnapshot,
-  Phase,
   PlaygroundOptions,
   PlaygroundState,
   PlaygroundUpdate,
@@ -306,10 +305,6 @@ export class ModelCore extends EventTarget implements Model {
 
   select<T>(pick: (snapshot: ModelSnapshot) => T): Selection<T> {
     return this.#m.state.store.select(pick);
-  }
-
-  get phase(): Phase {
-    return this.#m.state.store.get().phase;
   }
 
   get load(): LoadMode {

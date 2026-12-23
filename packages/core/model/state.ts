@@ -20,18 +20,11 @@ import { snapshotOf, staleOuts } from "./outputs.ts";
 import type { Parts } from "./parts.ts";
 import { hasLanguageServer, remoteNow, remoteUnknown } from "./session.ts";
 import { fixedParts } from "./tokens.ts";
-import type {
-  Phase,
-  ModelSnapshot,
-  PlaygroundEventMap,
-  PlaygroundState,
-  RunProgress,
-} from "./types.ts";
+import type { ModelSnapshot, PlaygroundEventMap, PlaygroundState, RunProgress } from "./types.ts";
 
 /** A model's observable state: the store, the last state computed, the slices. */
 export class SnapshotState {
   store!: Store<ModelSnapshot>;
-  everActive = false;
   current: PlaygroundState;
   /** The state the `playground-state` listeners were last told; none before the first `refresh()`. */
   told: PlaygroundState | undefined;
@@ -43,7 +36,7 @@ export class SnapshotState {
   constructor() {
     this.current = {
       package: "loading",
-      editor: "none",
+      editorReady: false,
       engine: "idle",
       server: "off",
       running: [],
@@ -102,21 +95,21 @@ function computeState(me: Parts): PlaygroundState {
     (server === "ready" && waits("lsp")) ||
     (me.outputs.running.size > 0 && waits("outputs"));
   const files = engine?.kind === "loading" ? engine : engine?.kind === "ready" && its && arriving;
-  const progress = files ? { loaded: files.loaded, total: files.total } : undefined;
-  const variant =
+  const download = files ? { loaded: files.loaded, total: files.total } : undefined;
+  const runs =
     engine?.kind === "ready" && l
       ? ({
           runtime: l.package.download.runtime.includes("js") ? "js" : "wasm",
           ...(engine.fallbackInfo ? { fallback: engine.fallbackInfo } : {}),
         } as const)
-      : undefined;
+      : {};
   return {
     package: me.session.packageError ? "failed" : l ? "loaded" : "loading",
-    editor: me.attach.editor ? "ready" : "none",
+    editorReady: me.attach.editor !== undefined,
     engine: kind,
     server,
-    ...(progress ? { progress } : {}),
-    ...(variant ? { variant } : {}),
+    ...(download ? { download } : {}),
+    ...runs,
     running: [...me.outputs.running],
     stale: staleOuts(me),
     ...(me.outputs.due.size > 0 ? { due: [...me.outputs.due] } : {}),
@@ -173,20 +166,9 @@ function statesOf(me: Parts, state: PlaygroundState): readonly string[] {
   if (state.stale.length > 0) states.push("stale");
   if (state.server === "starting") states.push("server-starting");
   if (state.server === "ready") states.push("server-ready");
-  if (state.variant?.fallback) states.push("fallback");
+  if (state.fallback) states.push("fallback");
   // A built-in feature may hold a name the model gives itself too: listed once.
   return [...new Set(states)].sort();
-}
-
-function phase(me: Parts): Phase {
-  if (me.disposed) return "ended";
-  if (me.outputs.running.size > 0) return "running";
-  if (me.state.current.engine !== "idle") {
-    me.state.everActive = true;
-    return "active";
-  }
-  if (me.state.everActive) return "ended";
-  return me.attach.host || me.attach.editor ? "mounted" : "static";
 }
 
 /** The core's slices: what each reads, from the part of the model that owns it. */
@@ -207,7 +189,6 @@ function coreSlices(me: Parts): CoreSlices {
     state: slice(() => ({
       state: me.state.current,
       states: statesOf(me, me.state.current),
-      phase: phase(me),
       examples: me.session.conn?.package.manifest.examples.length ?? 0,
     })),
     outputs: slice(() => outputKeys(me)),

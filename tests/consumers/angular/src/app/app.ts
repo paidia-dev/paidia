@@ -5,15 +5,15 @@
 import { Component, signal, viewChild } from "@angular/core";
 import { form, FormField } from "@angular/forms/signals";
 import { elementPlayground, Playground, PlaygroundOutput } from "@paidia/angular";
-import { Phase } from "./phase";
+import { Engine } from "./engine";
 
 @Component({
   selector: "app-root",
-  imports: [Playground, PlaygroundOutput, FormField, Phase],
+  imports: [Playground, PlaygroundOutput, FormField, Engine],
   template: `
     <main>
       <p id="mirror">{{ code() }}</p>
-      <app-phase [model]="model()" />
+      <app-engine [model]="model()" />
       <paidia-playground
         #lesson
         id="lesson"

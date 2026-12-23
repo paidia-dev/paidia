@@ -32,26 +32,29 @@ const renders = (globalThis as { __renders?: Record<string, number> }).__renders
 const refs = (globalThis as { __refs?: string[] }).__refs ?? [];
 (globalThis as { __refs?: string[] }).__refs = refs;
 
-/** Reads one slice of the model, and nothing else: it renders when the phase changes. */
-const Phase = memo(function Phase(props: { model: PlaygroundModel | undefined }) {
-  const phase = usePlaygroundState(props.model, (s) => s.phase);
-  renders["phase"] = (renders["phase"] ?? 0) + 1;
-  return h("p", { id: "phase" }, phase ?? "none");
+/** Reads one slice of the model, and nothing else: it renders when the engine's state changes. */
+const Engine = memo(function Engine(props: { model: PlaygroundModel | undefined }) {
+  const engine = usePlaygroundState(props.model, (s) => s.state.engine);
+  renders["engine"] = (renders["engine"] ?? 0) + 1;
+  return h("p", { id: "engine" }, engine ?? "none");
 });
 
 /**
  * The same slice through `@paidia/preact/signals`: a signal of the element, its model's signal,
- * the phase's signal, and an effect that writes it into the page.
+ * the signal of the engine's state, and an effect that writes it into the page.
  */
-function SignalPhase(props: { element: RefObject<PaidiaPlaygroundElement | null> }) {
+function SignalEngine(props: { element: RefObject<PaidiaPlaygroundElement | null> }) {
   const element = useMemo(() => signal<PaidiaPlaygroundElement | null>(null), []);
-  const phase = useMemo(() => playgroundSignal(elementPlayground(element), (s) => s.phase), []);
+  const engine = useMemo(
+    () => playgroundSignal(elementPlayground(element), (s) => s.state.engine),
+    [],
+  );
   const [shown, setShown] = useState("none");
   useEffect(() => {
     element.value = props.element.current;
-    return effect(() => setShown(phase.value ?? "none"));
+    return effect(() => setShown(engine.value ?? "none"));
   }, []);
-  return h("p", { id: "signal-phase" }, shown);
+  return h("p", { id: "signal-engine" }, shown);
 }
 
 /** The site's own context: the item view below reads it through the wrapper's portal. */
@@ -110,7 +113,7 @@ export function App() {
       "main",
       null,
       h("p", { id: "mirror" }, code),
-      h(Phase, { model }),
+      h(Engine, { model }),
       h(Playground, {
         ref,
         id: "lesson",
@@ -136,7 +139,7 @@ export function App() {
       h(PlaygroundOutput, { htmlFor: "lesson", output: "rich" }),
       h(PlaygroundControl, { htmlFor: "lesson", name: "site.rich" }),
       h(PlaygroundOutput, { id: "given", items: GIVEN }),
-      h(SignalPhase, { element: ref }),
+      h(SignalEngine, { element: ref }),
       kept ? h(PlaygroundOutput, { htmlFor: "lesson", output: "lines", ref: tracked }) : null,
       h("button", { type: "button", id: "drop", onClick: () => setKept(false) }, "Drop"),
       h(

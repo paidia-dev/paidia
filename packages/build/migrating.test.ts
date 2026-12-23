@@ -179,6 +179,15 @@ const SAMPLES: Record<string, readonly (readonly [string, string])[]> = {
   "sed -i 's/registry={/packages={/g'": [
     ["<ItemView registry={r} />", "<ItemView packages={r} />"],
   ],
+  "s/\\bstate\\.progress\\b/state.download/g": [["pg.state.progress", "pg.state.download"]],
+  "s/\\bstate\\.variant?*\\.runtime\\b/state.runtime/g; s/\\bstate\\.variant?*\\.fallback\\b/state.fallback/g":
+    [
+      ["pg.state.variant?.fallback", "pg.state.fallback"],
+      ["pg.state.variant.runtime", "pg.state.runtime"],
+    ],
+  's/\\bstate\\.editor === "ready"/state.editorReady/g': [
+    ['pg.state.editor === "ready"', "pg.state.editorReady"],
+  ],
   "s/\\bPlaygroundCore\\b/Model/g": [["press(pg: PlaygroundCore)", "press(pg: Model)"]],
   "s/\\bPlaygroundCoreSnapshot\\b/ModelSnapshot/g; s/\\bCoreSnapshot\\b/ModelSnapshot/g": [
     ["(s: PlaygroundCoreSnapshot, t: CoreSnapshot)", "(s: ModelSnapshot, t: ModelSnapshot)"],

@@ -91,7 +91,6 @@ function snap(
 ): ControlSnapshot {
   const { state, declared = [{ id: "run", triggers: ["run"] }], ...rest } = over;
   return {
-    phase: "mounted",
     outputs: {},
     progress: {},
     usesError: undefined,
@@ -102,7 +101,7 @@ function snap(
     language: { name: "Echo", download: 840_000, foreign: false, outputs: declared },
     state: {
       package: "loaded",
-      editor: "ready",
+      editorReady: true,
       engine: "idle",
       server: "none",
       running: [],
@@ -260,13 +259,13 @@ describe("the built-in definitions", () => {
 
   test("Undo and Redo follow the editor's history, and are not there where the editor has none (D171)", async () => {
     const history = { undo: true, redo: false };
-    const ready = { state: { editor: "ready" as const } };
+    const ready = { state: { editorReady: true as const } };
     const shown = snap({ ...ready, history, editorRung: "full" });
     expect(stateOf("undo", shown)).toEqual({ label: "Undo", disabled: false });
     expect(stateOf("redo", shown)).toEqual({ label: "Redo", disabled: true });
     expect(stateOf("undo", { ...shown, readOnly: true }).disabled).toBe(true);
     // Before the editor is there they keep their place; one without a history has none.
-    const coming = snap({ state: { editor: "none" }, editorRung: "full" });
+    const coming = snap({ state: { editorReady: false }, editorRung: "full" });
     expect(stateOf("undo", coming)).toEqual({ label: "Undo", disabled: true });
     expect(stateOf("undo", snap(ready)).hidden).toBe(true);
     for (const editorRung of ["none", "plain"] as const)

@@ -124,7 +124,7 @@ test("a wrapper from npm beside a script tag uses the elements the page has", {
   await openPage(page, `${FRAMEWORKS}/tag-and-wrapper/`);
   await page.locator("#lesson .pg-run").click();
   expect(await playground(page, "#lesson").settled("run")).toMatchObject({ status: "ok" });
-  await expect(page.locator("#phase")).not.toHaveText("none");
+  await expect(page.locator("#engine")).not.toHaveText("none");
   // It is the script tag's kernel that runs.
   const kernel = await page.evaluate(
     () =>

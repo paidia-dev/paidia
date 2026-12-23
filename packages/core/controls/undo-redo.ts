@@ -14,7 +14,7 @@ function step(name: "undo" | "redo"): Control {
     messages: [name],
     state(s, t) {
       const none = s.editorRung === "none" || s.editorRung === "plain";
-      if (none || (s.state.editor === "ready" && !s.history)) return { label: "", hidden: true };
+      if (none || (s.state.editorReady && !s.history)) return { label: "", hidden: true };
       return { label: t(name), disabled: s.readOnly || s.history?.[name] !== true };
     },
     press(pg) {

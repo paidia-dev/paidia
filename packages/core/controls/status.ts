@@ -40,12 +40,12 @@ export function playgroundStatus(pg: PlaygroundModel, t: Translator = pageLangua
   if (failed && remote?.status === "refused" && remote.retrySeconds !== undefined)
     return t("remoteMaintenance", { host: remote.host, seconds: t.number(remote.retrySeconds) });
   // The engine's files, those of a language server that joins it (D178), or a lazy one (D189).
-  const { progress } = state;
-  if (state.engine === "loading" || progress) {
-    if (!progress || progress.total <= 0)
+  const { download } = state;
+  if (state.engine === "loading" || download) {
+    if (!download || download.total <= 0)
       return name ? t("downloading", { name }) : t("downloadingUnnamed");
     const percent = t.number(
-      Math.min(1, Math.round((100 * progress.loaded) / progress.total) / 100),
+      Math.min(1, Math.round((100 * download.loaded) / download.total) / 100),
       { style: "percent" },
     );
     return name
@@ -159,9 +159,9 @@ export function playgroundActivity(
   if (chain) return { kind: "failed", text: chain.message };
   const text = state.stuck ? "" : playgroundStatus(pg, t);
   if (text) {
-    const { progress } = state;
-    return progress && progress.total > 0
-      ? { kind: "busy", text, fraction: Math.min(1, Math.max(0, progress.loaded / progress.total)) }
+    const { download } = state;
+    return download && download.total > 0
+      ? { kind: "busy", text, fraction: Math.min(1, Math.max(0, download.loaded / download.total)) }
       : { kind: "busy", text };
   }
   if (running !== undefined) return { kind: "busy", text: runningStatus(pg, running, now, t) };

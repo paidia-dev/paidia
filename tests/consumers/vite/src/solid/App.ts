@@ -28,28 +28,28 @@ const h = (
 const renders = (globalThis as { __renders?: Record<string, number> }).__renders ?? {};
 (globalThis as { __renders?: Record<string, number> }).__renders = renders;
 
-/** Reads one slice of the model, and nothing else: its effect runs when the phase changes. */
-function Phase(props: { phase: Accessor<string | undefined> }): JSX.Element {
+/** Reads one slice of the model, and nothing else: its effect runs when the engine's state changes. */
+function Engine(props: { engine: Accessor<string | undefined> }): JSX.Element {
   createEffect(
-    () => props.phase(),
+    () => props.engine(),
     () => {
-      renders["phase"] = (renders["phase"] ?? 0) + 1;
+      renders["engine"] = (renders["engine"] ?? 0) + 1;
     },
   );
-  return h("p", { id: "phase" }, () => props.phase() ?? "none");
+  return h("p", { id: "engine" }, () => props.engine() ?? "none");
 }
 
 export function App(): JSX.Element {
   const [code, setCode] = createSignal('echo "solid"');
   const [events, setEvents] = createSignal<string[]>([]);
   const [model, ref] = createElementPlayground();
-  const phase = createPlaygroundState(model, (s) => s.phase);
+  const engine = createPlaygroundState(model, (s) => s.state.engine);
   const heard = (name: string) => setEvents((list) => [...list, name]);
   return h(
     "main",
     null,
     h("p", { id: "mirror" }, code),
-    createComponent(Phase, { phase }),
+    createComponent(Engine, { engine }),
     createComponent(Playground, {
       ref,
       id: "lesson",

@@ -95,10 +95,13 @@ test("editor=none keeps the page's code and downloads no editor, and the rung is
   expect(
     await page.evaluate(
       () =>
-        (document.getElementById("p") as never as { playground: { state: { editor: string } } })
-          .playground.state.editor,
+        (
+          document.getElementById("p") as never as {
+            playground: { state: { editorReady: boolean } };
+          }
+        ).playground.state.editorReady,
     ),
-  ).toBe("none");
+  ).toBe(false);
 
   // basic: CodeMirror, and no language server.
   await page.locator("#p").evaluate((el) => el.setAttribute("editor", "basic"));

@@ -50,7 +50,6 @@ import type {
   CoreKeys,
   ModelSnapshot,
   OutputSnapshot,
-  Phase,
   PlaygroundEventMap,
   PlaygroundOptions,
   PlaygroundSnapshot,
@@ -82,7 +81,6 @@ export interface Model extends EventTarget {
   readonly state: PlaygroundState;
   /** Immutable; the same object until something changes. Also `getSnapshot()`. */
   readonly snapshot: ModelSnapshot;
-  readonly phase: Phase;
   readonly load: LoadMode;
   readonly outputs: readonly OutputDecl[];
   /**

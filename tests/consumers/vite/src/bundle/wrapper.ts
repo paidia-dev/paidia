@@ -11,11 +11,11 @@ import { createRoot } from "react-dom/client";
 
 function App() {
   const ref = useRef<PaidiaPlaygroundElement>(null);
-  const phase = usePlaygroundState(useElementPlayground(ref), (s) => s.phase);
+  const engine = usePlaygroundState(useElementPlayground(ref), (s) => s.state.engine);
   return h(
     "main",
     null,
-    h("p", { id: "phase" }, phase ?? "none"),
+    h("p", { id: "engine" }, engine ?? "none"),
     h(Playground, { ref, id: "lesson", language: "echo", defaultValue: 'echo "wrapped"' }),
   );
 }

@@ -1,4 +1,4 @@
-// Reads one slice of the model, and nothing else: its view is checked when the phase changes.
+// Reads one slice of the model, and nothing else: its view is checked when the engine's state changes.
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { type PlaygroundModel, playgroundSignal } from "@paidia/angular";
 
@@ -8,17 +8,17 @@ holder.__renders ??= {};
 const renders = holder.__renders;
 
 @Component({
-  selector: "app-phase",
+  selector: "app-engine",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<p id="phase">{{ phase() ?? "none" }}{{ counted() }}</p>`,
+  template: `<p id="engine">{{ engine() ?? "none" }}{{ counted() }}</p>`,
 })
-export class Phase {
+export class Engine {
   readonly model = input<PlaygroundModel | undefined>();
-  readonly phase = playgroundSignal(this.model, (s) => s.phase);
+  readonly engine = playgroundSignal(this.model, (s) => s.state.engine);
 
   /** The view calls this when it renders: nothing is printed. */
   counted(): string {
-    renders["phase"] = (renders["phase"] ?? 0) + 1;
+    renders["engine"] = (renders["engine"] ?? 0) + 1;
     return "";
   }
 }

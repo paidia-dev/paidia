@@ -12,7 +12,7 @@
  *   <paidia-playground language="python" [(value)]="code" (items)="log($event)" />
  *   <paidia-playground language="python" [formField]="form.code" />
  *
- *   state = playgroundSignal(this.pg, (s) => s.phase);   // Signal<Phase | undefined>
+ *   engine = playgroundSignal(this.pg, (s) => s.state.engine);
  */
 import {
   type ElementRef,

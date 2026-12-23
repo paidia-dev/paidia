@@ -2,7 +2,7 @@
 // A Vue page that uses `@paidia/vue` as a site would: the server renders it, the client hydrates it.
 import { Playground, PlaygroundOutput, useElementPlayground } from "@paidia/vue";
 import { ref } from "vue";
-import PhaseReader from "./PhaseReader.vue";
+import EngineReader from "./EngineReader.vue";
 
 const messages = { downloadSize: "[{size}]" };
 const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
@@ -17,7 +17,7 @@ const heard = (name: string) => events.value.push(name);
 <template>
   <main>
     <p id="mirror">{{ code }}</p>
-    <PhaseReader :model="model" />
+    <EngineReader :model="model" />
     <Playground
       id="lesson"
       ref="lesson"

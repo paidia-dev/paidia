@@ -430,7 +430,7 @@ export function mountPlayground(
     if (failed) return failed;
     // Without the percentage, which would be said at every step.
     if (pg.state.engine === "ready" && pg.state.server === "starting")
-      return pg.state.progress && name ? tr("loadingLanguage", { name }) : tr("serverStarting");
+      return pg.state.download && name ? tr("loadingLanguage", { name }) : tr("serverStarting");
     // A program asks for a line, and the playground draws it (D97).
     if (pg.snapshot.asking?.line) return tr("inputWaiting");
     if (statuses.includes("running")) return tr("srRunning");
@@ -551,7 +551,7 @@ export function mountPlayground(
       "pg-one-row",
       options.toolbar === undefined && toolbarSlot.assignedNodes().length === 0 && !agrees,
     );
-    const f = pg.state.variant?.fallback;
+    const f = pg.state.fallback;
     const fallback =
       f?.kind === "missing"
         ? tr("missingFeatures", { features: tr.list(f.probes) })

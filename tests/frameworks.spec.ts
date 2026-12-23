@@ -44,7 +44,7 @@ const problems = (page: Page) => {
 /** How many times the page's reader of one slice has rendered (the page counts, in `__renders`). */
 const renders = (page: Page) =>
   page.evaluate(
-    () => (globalThis as { __renders?: Record<string, number> }).__renders?.["phase"] ?? 0,
+    () => (globalThis as { __renders?: Record<string, number> }).__renders?.["engine"] ?? 0,
   );
 
 for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
@@ -84,13 +84,13 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
       // A property that is not text, set after hydration: the button reads the message.
       await expect(element.locator(".pg-run")).toContainText("[");
-      await expect(page.locator("#phase")).not.toContainText("none");
+      await expect(page.locator("#engine")).not.toContainText("none");
       expect(found, found.join("\n")).toEqual([]);
     });
 
     await test.step("a component that reads one slice renders when it changes, not for the code", async () => {
       await expect(element.locator(".cm-content")).toContainText('echo "');
-      // The page settles: the model, the phase, the editor.
+      // The page settles: the model, the engine's state, the editor.
       let before = await renders(page);
       await expect
         .poll(async () => {
@@ -302,7 +302,7 @@ for (const framework of ["vue", "svelte"] as const) {
 // `stdin` prop reaches (Vue's and Svelte's pages also pass `files` and `noteList` from the
 // framework's state), and
 // `defineElements()` resolves once the elements are defined. React's page also reads a bare model of `createModel()` with the hook, and Preact's the
-// phase through `@paidia/preact/signals`.
+// engine's state through `@paidia/preact/signals`.
 for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"] as const) {
   test(`${framework}: PlaygroundOutput with items of the page's, and defineElements, as a page uses them`, async ({
     page,
@@ -340,11 +340,11 @@ for (const framework of ["react", "preact", "vue", "svelte", "solid", "angular"]
       });
     if (framework === "preact")
       await test.step("@paidia/preact/signals gives the same slice as the hook", async () => {
-        const phase = page.locator("#phase");
-        await expect(phase).not.toHaveText("none");
+        const engine = page.locator("#engine");
+        await expect(engine).not.toHaveText("none");
         await expect
-          .poll(async () => page.locator("#signal-phase").textContent())
-          .toBe(await phase.textContent());
+          .poll(async () => page.locator("#signal-engine").textContent())
+          .toBe(await engine.textContent());
       });
     expect(found, found.join("\n")).toEqual([]);
   });

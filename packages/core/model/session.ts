@@ -329,7 +329,7 @@ export function asksServer(me: Parts): boolean {
 /**
  * The variant the engine runs, once it is ready (D160): its index, where the code a run evaluates
  * goes, what it lacks in the package's words, and each better one passed over with why. The
- * runtime and the first variant's fallback stay `state.variant`'s.
+ * runtime and the first variant's fallback stay `state.runtime` and `state.fallback`.
  */
 export function variantState(me: Parts): VariantState | undefined {
   const l = me.session.conn;

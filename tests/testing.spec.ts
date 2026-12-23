@@ -23,7 +23,7 @@ test("the handle waits for the editor, runs, reads the output, the model and the
   const first = playground(page, "#first");
   await first.listen("playground-state");
   await first.ready();
-  expect((await first.state()).editor).toBe("ready");
+  expect((await first.state()).editorReady).toBe(true);
 
   const run = await first.run("run");
   expect(run.status).toBe("ok");

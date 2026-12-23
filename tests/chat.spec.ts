@@ -222,7 +222,7 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
 }) => {
   const result = await page.evaluate(async () => {
     type Model = {
-      state: { editor: string };
+      state: { editorReady: boolean };
       insertText(text: string, options?: { at?: "end" | "cursor" }): Promise<boolean>;
     };
     type El = HTMLElement & {
@@ -240,7 +240,7 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
     const events: string[] = [];
     const ready = new Promise<void>((resolve) =>
       el.addEventListener("playground-state", () => {
-        if (el.playground?.state.editor === "ready") resolve();
+        if (el.playground?.state.editorReady) resolve();
       }),
     );
     el.addEventListener("playground-change", (e) =>
@@ -250,7 +250,7 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
     // Typed before the editor is there: held until it is.
     const pg = await el.ready;
     const typed = pg.insertText(" one");
-    const before = pg.state.editor;
+    const before = pg.state.editorReady;
     await ready;
     await typed;
     await el.focus({ at: "end" });
@@ -259,11 +259,11 @@ test("the host types into an editor just begun, and focuses it", { tag: "@cross-
     let active: Element | null | undefined = document.activeElement;
     while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
     const focused = active?.classList.contains("cm-content") ?? false;
-    return { before, after: pg.state.editor, code: el.value, events, focused };
+    return { before, after: pg.state.editorReady, code: el.value, events, focused };
   });
   expect(result).toEqual({
-    before: "none",
-    after: "ready",
+    before: false,
+    after: true,
     code: "echo one two",
     events: ["echo one", "echo one two"],
     focused: true,
@@ -329,11 +329,11 @@ test("a playground removed with its panes in one subtree takes them along quietl
     ].join("");
     document.querySelector("main")?.append(box);
     const gone = box.firstElementChild as HTMLElement & {
-      playground?: { state: { editor: string } };
+      playground?: { state: { editorReady: boolean } };
     };
     await new Promise<void>((resolve) =>
       gone.addEventListener("playground-state", () => {
-        if (gone.playground?.state.editor === "ready") resolve();
+        if (gone.playground?.state.editorReady) resolve();
       }),
     );
     box.remove();

@@ -44,8 +44,8 @@ export interface Selectable<S> {
  * is a getter (it may read `$state`, which is tracked); while it gives no model, `current` is
  * `undefined`.
  *
- *   const phase = playgroundState(() => lesson?.element?.playground, (s) => s.phase);
- *   {#if phase.current === "ready"}…{/if}
+ *   const engine = playgroundState(() => lesson?.element?.playground, (s) => s.state.engine);
+ *   {#if engine.current === "ready"}…{/if}
  */
 export function playgroundState<S = PlaygroundSnapshot>(
   playground: () => Selectable<S> | null | undefined,

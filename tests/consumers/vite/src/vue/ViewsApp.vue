@@ -8,7 +8,7 @@ import {
   useElementPlayground,
 } from "@paidia/vue";
 import { provide, reactive, ref } from "vue";
-import PhaseReader from "./PhaseReader.vue";
+import EngineReader from "./EngineReader.vue";
 
 // The site's own context, read by the item view.
 provide("theme", "ocean");
@@ -33,7 +33,7 @@ const heard = (name: string) => events.value.push(name);
 <template>
   <main>
     <p id="mirror">{{ code }}</p>
-    <PhaseReader :model="model" />
+    <EngineReader :model="model" />
     <Playground
       id="lesson"
       ref="lesson"

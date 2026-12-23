@@ -288,7 +288,7 @@ describe("the variant the engine runs (D160)", () => {
     expect(model.snapshot.variant).toEqual(expected);
     await vi.waitFor(() => expect(seen.at(-1)).toEqual(expected));
     // Why the first did not run is the state's too, as for a probe or a refusal.
-    expect(model.snapshot.state.variant).toMatchObject({ fallback });
+    expect(model.snapshot.state).toMatchObject({ fallback });
   });
 
   it("runs on the remote with nothing lacking", async () => {

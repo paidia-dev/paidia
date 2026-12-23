@@ -13,17 +13,17 @@ import {
   PlaygroundOutput,
   PlaygroundTabs,
 } from "@paidia/angular";
-import { Phase } from "../app/phase";
+import { Engine } from "../app/engine";
 import { THEME } from "../app/shout";
 
 @Component({
   selector: "app-root",
-  imports: [Playground, PlaygroundControl, PlaygroundOutput, PlaygroundTabs, FormField, Phase],
+  imports: [Playground, PlaygroundControl, PlaygroundOutput, PlaygroundTabs, FormField, Engine],
   providers: [{ provide: THEME, useValue: "ocean" }],
   template: `
     <main>
       <p id="mirror">{{ code() }}</p>
-      <app-phase [model]="model()" />
+      <app-engine [model]="model()" />
       <paidia-playground
         #lesson
         id="lesson"

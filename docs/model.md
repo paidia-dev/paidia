@@ -38,8 +38,9 @@ the newest of each output, and always its final one, so it misses no item.
 `pg.snapshot` (also `pg.getSnapshot()`) is immutable and the same object until something changes
 (`Object.is`; parts that did not change keep their identity). `pg.subscribe(listener)` and
 `pg.getSnapshot()` are each one function bound to the model for its life; the listener gets no argument and runs at most once per microtask, so
-`useSyncExternalStore(pg.subscribe, pg.getSnapshot)` works as it is. `snapshot.phase` is
-`static`, `mounted`, `active`, `running` or `ended`. `createPlayground({ load })` says when
+`useSyncExternalStore(pg.subscribe, pg.getSnapshot)` works as it is. `snapshot.state`
+says where the playground is: `package`, `engine` and `server` each with their own steps, `editorReady`, and the
+outputs that are `running`. `createPlayground({ load })` says when
 `attach()` makes the editor: `eager` (default), `visible`, `idle` or `click`.
 
 The titles of outputs, options and examples in `snapshot.language` are in the page's language where the package
@@ -65,8 +66,8 @@ code goes; with no variant that runs here, `index` is the last), `lacks` what it
 package's own words (nothing on the remote), and `skipped` each better variant passed over (a `SkippedVariant`: its `index`, and `kind`
 `excluded` when the site left it out ([sites.md](sites.md#which-variant-runs)), `unmet` with the
 `requires` that do not hold here and why, `missing` with the failed `probes`,
-or `refused` with the error). `state.variant` keeps the runtime (`wasm` or `js`) and, as
-`fallback`, why the first variant did not run. The choice is made once, at the engine's first
+or `refused` with the error). `state.runtime` is `wasm` or `js`, and `state.fallback` says
+why the first variant did not run. The choice is made once, at the engine's first
 start; a restart keeps it. When no variant runs here and the site's remote takes none of the
 workers, the engine fails before anything is fetched: `state.error.code` is `no-variant`, its
 `message` says why of each variant, `state.error.requires` names what is missing, and the element
@@ -184,7 +185,7 @@ An element that is never shown still answers from its language server
 (`snapshot.diagnostics` of the model `await el.ready` gives, `hover(position)` and
 `inlayHints()` of its `lsp` feature, the `playground-diagnostics` event); the model's
 `insertText(text)` and `el.focus({ at: "end" })` type and focus as the reader would, waiting for
-the editor (`state.editor` is `ready`); `--pg-tooltip-bg`, `-fg`, `-border`,
+the editor (`state.editorReady`); `--pg-tooltip-bg`, `-fg`, `-border`,
 `-font` and `-radius` style its tooltips (D66).
 
 ## A page with its own interface

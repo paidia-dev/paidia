@@ -6,7 +6,7 @@
     PlaygroundOutput,
     type PlaygroundProps,
   } from "@paidia/svelte";
-  import Phase from "./Phase.svelte";
+  import Engine from "./Engine.svelte";
 
   const messages = { downloadSize: "[{size}]" };
   const examples = [{ id: "one", label: "One", code: 'echo "one"' }];
@@ -20,7 +20,7 @@
 
 <main>
   <p id="mirror">{code}</p>
-  <Phase model={model.current} />
+  <Engine model={model.current} />
   <Playground
     id="lesson"
     bind:element

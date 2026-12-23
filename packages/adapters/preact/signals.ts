@@ -6,7 +6,7 @@
  * unread one costs nothing and a component or effect that reads `.value` re-runs on the slice
  * alone. `@preact/signals-core` is an optional peer.
  *
- *   const phase = playgroundSignal(model, (s) => s.phase);   // ReadonlySignal<Phase | undefined>
+ *   const engine = playgroundSignal(model, (s) => s.state.engine);
  */
 import { type ReadonlySignal, signal } from "@preact/signals-core";
 import type {

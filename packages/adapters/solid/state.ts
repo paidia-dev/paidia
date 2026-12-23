@@ -28,7 +28,7 @@ export interface Selectable<S> {
  * `playground` is a model or an accessor of one (`createElementPlayground` gives one).
  *
  *   const [model, ref] = createElementPlayground();
- *   const phase = createPlaygroundState(model, (s) => s.phase);
+ *   const engine = createPlaygroundState(model, (s) => s.state.engine);
  */
 export function createPlaygroundState<S = PlaygroundSnapshot>(
   playground: Selectable<S> | Accessor<Selectable<S> | null | undefined>,

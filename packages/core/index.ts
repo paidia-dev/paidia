@@ -85,7 +85,6 @@ export {
   type Live,
   type RunProgress,
   type LoadMode,
-  type Phase,
   PlaygroundError,
   type PlaygroundModel,
   type Model,

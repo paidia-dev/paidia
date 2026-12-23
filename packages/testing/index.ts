@@ -137,8 +137,8 @@ export function playground(page: BrowserPage, selector = "paidia-playground"): P
     await page.waitForFunction(
       (sel: string) => {
         const el = document.querySelector(sel) as Host | null;
-        const model = el?.["playground"] as { state: { editor?: string } } | undefined;
-        return model?.state.editor === "ready";
+        const model = el?.["playground"] as { state: { editorReady?: boolean } } | undefined;
+        return model?.state.editorReady === true;
       },
       selector,
       { timeout: options?.timeout ?? DEFAULT_TIMEOUT },

@@ -1968,7 +1968,7 @@ describe("the model: snapshot", () => {
     const first = pg.getSnapshot();
     expect(pg.snapshot).toBe(first);
     expect(pg.getSnapshot()).toBe(first);
-    expect(first).toMatchObject({ phase: "static", code: "let x = 1" });
+    expect(first).toMatchObject({ code: "let x = 1" });
     expect(Object.keys(first.outputs)).toEqual(["run", "lines", "tree", "both"]);
     marks.mark([{ from: 0, to: 1 }]);
     const second = pg.getSnapshot();
@@ -2033,32 +2033,6 @@ describe("the model: snapshot", () => {
     expect(codeChanges).toBe(1);
     expect(diagnostics.get()).toBe(first);
     expect(diagnosticChanges).toBe(0);
-  });
-
-  it("follows the phases: static, running, active, then ended on dispose", async () => {
-    const { pg, engine } = rig();
-    await pg.ready;
-    const phases: string[] = [];
-    engine.handler = async (p) => {
-      phases.push(pg.phase);
-      return { status: "ok", items: [{ kind: "text/plain", data: p.output }] };
-    };
-    phases.push(pg.phase);
-    await pg.run("run");
-    phases.push(pg.phase);
-    expect(phases).toEqual(["static", "running", "active"]);
-    pg.dispose();
-    expect(pg.phase).toBe("ended");
-    expect(pg.snapshot.phase).toBe("ended");
-  });
-
-  it("is `ended` after the engine is let go, and `active` again when it is back", async () => {
-    const { pg, engine } = rig();
-    await pg.run("run");
-    engine.set({ kind: "idle" });
-    expect(pg.phase).toBe("ended");
-    engine.set({ kind: "ready", variant: 0 });
-    expect(pg.phase).toBe("active");
   });
 
   it("carries an output's items in the snapshot after a run", async () => {
@@ -2383,16 +2357,16 @@ describe("the model: a language server with a worker of its own (D178)", () => {
     expect(pg.state).toMatchObject({
       engine: "ready",
       server: "starting",
-      progress: { loaded: 50, total: 200 },
+      download: { loaded: 50, total: 200 },
     });
     come();
     await vi.waitFor(() => expect(pg.state.server).toBe("ready"));
     // Of other files (another playground's, on the same engine) this one says nothing; of a lazy one
     // that its server waits for, it does (D189).
-    expect(pg.state.progress).toBeUndefined();
+    expect(pg.state.download).toBeUndefined();
     Object.assign(engine, { arriving: { loaded: 50, total: 200, waiting: ["lsp"] } });
     pg.update({ wrap: true });
-    expect(pg.state.progress).toEqual({ loaded: 50, total: 200 });
+    expect(pg.state.download).toEqual({ loaded: 50, total: 200 });
   });
 
   it("focus before the first Run starts nothing; that Run brings the server too, and does not wait for it", async () => {
@@ -2645,8 +2619,7 @@ describe("the model: load modes", () => {
     await pg.ready;
     const h = host();
     await pg.attach(h.el);
-    expect(pg.snapshot.phase).toBe("mounted");
-    expect(pg.state.editor).toBe("none");
+    expect(pg.state.editorReady).toBe(false);
     expect(h.count()).toBe(2);
     pg.detach();
     expect(h.count()).toBe(0);
@@ -2661,7 +2634,7 @@ describe("the model: load modes", () => {
       await pg.ready;
       await pg.attach(host().el);
       expect(calls).toHaveLength(1);
-      expect(pg.state.editor).toBe("none");
+      expect(pg.state.editorReady).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -2682,7 +2655,7 @@ describe("the model: load modes", () => {
       const h = host();
       await pg.attach(h.el);
       expect(observed).toEqual([h.el]);
-      expect(pg.state.editor).toBe("none");
+      expect(pg.state.editorReady).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -2691,7 +2664,7 @@ describe("the model: load modes", () => {
   it("defer still means: only record the host", async () => {
     const { pg } = rig({ load: "eager" });
     await pg.attach(host().el, { defer: true });
-    expect(pg.state.editor).toBe("none");
+    expect(pg.state.editorReady).toBe(false);
   });
 });
 

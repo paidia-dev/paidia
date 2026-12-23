@@ -17,11 +17,11 @@ const MESSAGES = { downloadSize: "[{size}]" };
 const renders = (globalThis as { __renders?: Record<string, number> }).__renders ?? {};
 (globalThis as { __renders?: Record<string, number> }).__renders = renders;
 
-/** Reads one slice of the model, and nothing else: it renders when the phase changes. */
-const Phase = memo(function Phase(props: { model: PlaygroundModel | undefined }) {
-  const phase = usePlaygroundState(props.model, (s) => s.phase);
-  renders["phase"] = (renders["phase"] ?? 0) + 1;
-  return h("p", { id: "phase" }, phase ?? "none");
+/** Reads one slice of the model, and nothing else: it renders when the engine's state changes. */
+const Engine = memo(function Engine(props: { model: PlaygroundModel | undefined }) {
+  const engine = usePlaygroundState(props.model, (s) => s.state.engine);
+  renders["engine"] = (renders["engine"] ?? 0) + 1;
+  return h("p", { id: "engine" }, engine ?? "none");
 });
 
 export function App() {
@@ -34,7 +34,7 @@ export function App() {
     "main",
     null,
     h("p", { id: "mirror" }, code),
-    h(Phase, { model }),
+    h(Engine, { model }),
     h(Playground, {
       ref,
       id: "lesson",

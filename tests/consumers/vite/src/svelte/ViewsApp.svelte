@@ -9,7 +9,7 @@
     type PlaygroundProps,
   } from "@paidia/svelte";
   import { setContext } from "svelte";
-  import Phase from "./Phase.svelte";
+  import Engine from "./Engine.svelte";
 
   // The site's own context, read by the item view.
   setContext("theme", "ocean");
@@ -33,7 +33,7 @@
 
 <main>
   <p id="mirror">{code}</p>
-  <Phase model={model.current} />
+  <Engine model={model.current} />
   <Playground
     id="lesson"
     bind:element

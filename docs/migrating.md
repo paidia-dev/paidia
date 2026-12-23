@@ -14,6 +14,15 @@ A value or a name means one thing wherever it stands. No old name stays as an al
 | `by: "remote"` of a feature's `host.document.onCode()`; `by: "host"` of `playground-change` for text that an editor extension brought from elsewhere | `by: "foreign"` for both | none |
 | `applyChanges(changes, { as: "reader" })` | `applyChanges(changes, { provenance: "reader" })`; without it the text is foreign, as before (`as: "host"` said that) | `s/{ as: "reader" }/{ provenance: "reader" }/g` |
 
+**The model's state**
+
+| Before | Now | `sed` |
+|---|---|---|
+| `snapshot.phase`, `playground.phase` and the type `Phase` | gone: `snapshot.state` says it. An `engine` other than `idle` was `active`, `running` with an output in it was `running`, and `mounted` said that a host was attached | none |
+| `state.progress`, the engine's files | `state.download`. `snapshot.progress`, the runs' steps, is as before | `s/\bstate\.progress\b/state.download/g` |
+| `state.variant.runtime`, `state.variant.fallback` | `state.runtime`, `state.fallback`. `snapshot.variant`, the variant that runs, is as before | `s/\bstate\.variant?*\.runtime\b/state.runtime/g; s/\bstate\.variant?*\.fallback\b/state.fallback/g` |
+| `state.editor`, `"ready"` or `"none"` | `state.editorReady`, true or false: `editor="none"` means that there never is one | `s/\bstate\.editor === "ready"/state.editorReady/g` |
+
 **The model's types**
 
 | Before | Now | `sed` |
@@ -158,7 +167,7 @@ works as before.
 | a run started the language server's worker too, so `playground-diagnostics`, `snapshot.diagnostics` and `state.server` told of it without the reader in the code | where the server has a worker of its own, they do once the reader turns to the editor. A page that needs them after a run calls `await playground.activate()`, or `await (await playground.feature("lsp")).diagnosticsSettled()` | none |
 | `diagnostics()` of the handle of `@paidia/core/testing` read `snapshot.diagnostics` | it starts the server, if it waits, and waits for its answer about the code as it is now. A test that reads `snapshot.diagnostics` (`get("snapshot")`) after a run finds it empty: call `diagnostics()` | none |
 | `language.download` counted both workers once an element was attached | it counts what a press of Run downloads: both once the reader turned to the editor | none |
-| `state.progress` was there only while `state.engine` was `loading` | it is also there while `state.server` is `starting` and its files come | none |
+| `state.progress` was there only while `state.engine` was `loading` | `state.download` is also there while `state.server` is `starting` and its files come | none |
 | a query of the `lsp` feature after a run answered with nothing while the server was not there | it starts the server, if the editor's rung is `full`, and waits for it | none |
 
 ## Sessions computed at build time (D176)
@@ -306,7 +315,7 @@ works as before.
 | `<template>` children of the element (setup, prelude, tests, examples) | props, set as properties of the element: `setup`, `prelude`, `tests`, `examples` | pass them as props |
 | A slot as a child with a `slot` attribute | a prop (`runIcon`, `stopLabel`; a slot named like an attribute, `toolbar`, is `toolbarSlot`), a Svelte snippet, a Vue named slot, an Angular `slot="…"` child; each is drawn in a `<span slot>` | rename the prop |
 | `StaticCode`'s `html` prop (`paidia/react/server`) | `tokens` (`{ from, to, classes }`, from `highlightRanges` or `Highlighter.tokenize`): spans, no HTML | pass tokens |
-| `playgroundStore(pg)` (Svelte) | `playgroundState(() => pg, (s) => s.phase).current`: a slice of `select()` | pass a pick |
+| `playgroundStore(pg)` (Svelte) | `playgroundState(() => pg, (s) => s.state).current`: a slice of `select()` | pass a pick |
 | `paidia/solid`: `Playground`, `PlaygroundOutput`, `PlaygroundItems` (Solid components that drew the views), the item components (`ItemView`, `CodeItem`, `TreeItem`, `TableItem`, `DiagnosticsItem`, `VerdictsItem`, `GraphItem`, `SvgItem`, `CustomItem`, `TextItem`, `AnsiItem`) and `RemoteNotice` (D126) | the same three names, generated wrappers of the elements, and `PlaygroundControl`; an item's view is plain DOM in the element, one chunk each; `Playground` takes `value`, `defaultValue` and `onChange(value, detail)` | none |
 | `paidia/solid`: `createPlayground`, `trackPlayground`, `untracked` | `createModel` from `paidia/core`; `createPlaygroundState(model, pick)` is an accessor over a slice, and `const [model, ref] = createElementPlayground()` gives the model of an element (pass `ref` to `Playground`) | `createPlayground(` to `createModel(` |
 | `paidia/solid`: `configure` | `configure` from `paidia/element/define` | change the import |
@@ -456,7 +465,7 @@ Removed without a replacement of the same name:
 | Before | Now |
 |---|---|
 | `<script src=".../element/code-playground.js">`, the one file with every entry's exports | `.../element/define.js` registers the elements; import from `index.js`, `highlight.js` or `items.js` beside it |
-| `playground-ready` event | `state.editor === "ready"` (the `playground-state` event, or `playground(page).ready()` in tests) |
+| `playground-ready` event | `state.editorReady` (the `playground-state` event, or `playground(page).ready()` in tests) |
 | `data-status`, `data-output` on the host | the same attributes on the pane inside the shadow root; CSS states `:state(running)`, `:state(stale)`, … on the host |
 | `el.items()`, `el.status()`, `el.declaredOutputs()` | `el.output(id)` (a snapshot with `items` and `status`), `el.outputs`; since D139 `el.playground?.output(id)`, `el.playground?.outputs` |
 | `run` event detail `trigger: "user"` | `run.by` and `run.trigger` in the detail of `playground-items` |
